@@ -84,14 +84,14 @@ export function PipelineScelta({
   const tutte = pipeline.every((p) => p.tutte);
 
   return (
-    <section className="rounded-xl border bg-card p-3 shadow-sm">
+    <section className="rounded-xl border bg-card p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <GitBranch className="h-3.5 w-3.5 text-muted-foreground" />
-        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h4 className="text-xs font-semibold">
           Questo cliente ha {numero(pipeline.length)} pipeline
         </h4>
         {tutte && (
-          <span className="text-[11px] text-amber-700 dark:text-amber-400">
+          <span className="text-[11px] text-orange-700 dark:text-orange-300">
             adesso i numeri le sommano tutte, import storici compresi
           </span>
         )}

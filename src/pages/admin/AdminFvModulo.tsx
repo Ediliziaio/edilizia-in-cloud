@@ -1,16 +1,6 @@
-import { UniformSelect } from "@/components/ui/uniform-select";
 /**
- * Pagina SuperAdmin AEDIX per gestione del modulo Fotovoltaico:
- *   - Tab Catalogo Incentivi: CRUD su fv_incentivi_catalogo (aliquote, plafond,
- *     cumulabilità, validità) — aggiornabile senza redeploy quando cambia la
- *     normativa (Legge di Bilancio annuale).
- *   - Tab Parametri Calcolo: CRUD su fv_parametri_calcolo (degradazione,
- *     PR, perdite, tassi finanziari, fattore CO2).
- *   - Tab API & Secrets: status di GOOGLE_SOLAR_API_KEY, MAPBOX_TOKEN, ecc.
- *     (lettura: i secret reali si configurano dal dashboard Supabase).
- *   - Tab Statistiche: utilizzo Solar API (call/mese, cost/cache hit rate).
- *
- * Accesso: solo super_admin (gating via AdminLayout).
+ * Modulo Fotovoltaico: catalogo incentivi (fv_incentivi_catalogo) e parametri di calcolo (fv_parametri_calcolo), che si
+ * aggiornano senza pubblicare quando cambia la normativa; secret che servono e consumo della Solar API.
  */
 
 import { useMemo, useState } from "react";
@@ -21,16 +11,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { TabsContent } from "@/components/ui/tabs";
+import { UniformSelect } from "@/components/ui/uniform-select";
 import {
   Dialog,
   DialogContent,
@@ -38,19 +20,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Sun,
-  Sparkles,
-  Settings,
-  Key,
-  BarChart3,
-  Pencil,
-  Plus,
-  ExternalLink,
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { BarChart3, ExternalLink, Key, Loader2, Pencil, Settings, Sparkles, Sun } from "lucide-react";
+import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 
 interface IncentivoRow {
@@ -81,73 +58,48 @@ interface ParametroRow {
   ultima_modifica: string;
 }
 
+const SCHEDE = [
+  { id: "incentivi", label: "Catalogo incentivi", icon: Sparkles },
+  { id: "parametri", label: "Parametri calcolo", icon: Settings },
+  { id: "api", label: "API & Secrets", icon: Key },
+  { id: "stats", label: "Utilizzo", icon: BarChart3 },
+] as const;
+type Scheda = (typeof SCHEDE)[number]["id"];
+
+const TIPI_INCENTIVO: Record<string, string> = {
+  detrazione_irpef: "Detrazione IRPEF",
+  fondo_perduto: "Fondo perduto",
+  tariffa_incentivante: "Tariffa incentivante",
+  sconto_iva: "Sconto IVA",
+  deducibilita_fiscale: "Deducibilità fiscale",
+  informativa: "Informativa",
+};
+
+const Attesa = () => <div className="flex justify-center py-12"><Loader2 aria-label="Caricamento" className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+
+function NonLetto({ cosa, riprova }: { cosa: string; riprova: () => void }) {
+  return <Avviso critico azioni={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={riprova}>Riprova</Button>}>Non riesco a leggere {cosa}.</Avviso>;
+}
+
 export default function AdminFvModulo() {
-  const [activeTab, setActiveTab] = useState("incentivi");
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(["incentivi"]));
-  const onTabChange = (v: string) => {
-    setActiveTab(v);
-    setVisitedTabs((prev) => {
-      if (prev.has(v)) return prev;
-      const next = new Set(prev);
-      next.add(v);
-      return next;
-    });
-  };
-  const isMounted = (k: string) => visitedTabs.has(k);
-
+  const [scheda, setScheda] = useState<Scheda>("incentivi");
   return (
-    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-4">
-      <div className="flex items-center gap-3">
-        <Sun className="h-8 w-8 text-amber-500" />
-        <div>
-          <h1 className="text-2xl font-bold">Modulo Fotovoltaico — SuperAdmin</h1>
-          <p className="text-sm text-muted-foreground">
-            Gestione catalogo incentivi, parametri di calcolo e configurazione API.
-          </p>
-        </div>
-      </div>
-
-      <Tabs value={activeTab} onValueChange={onTabChange}>
-        <TabsList>
-          <TabsTrigger value="incentivi">
-            <Sparkles className="h-4 w-4 mr-1" />
-            Catalogo incentivi
-          </TabsTrigger>
-          <TabsTrigger value="parametri">
-            <Settings className="h-4 w-4 mr-1" />
-            Parametri calcolo
-          </TabsTrigger>
-          <TabsTrigger value="api">
-            <Key className="h-4 w-4 mr-1" />
-            API & Secrets
-          </TabsTrigger>
-          <TabsTrigger value="stats">
-            <BarChart3 className="h-4 w-4 mr-1" />
-            Utilizzo
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="incentivi" className="mt-3">
-          {isMounted("incentivi") && <TabIncentivi />}
-        </TabsContent>
-        <TabsContent value="parametri" className="mt-3">
-          {isMounted("parametri") && <TabParametri />}
-        </TabsContent>
-        <TabsContent value="api" className="mt-3">
-          {isMounted("api") && <TabApiSecrets />}
-        </TabsContent>
-        <TabsContent value="stats" className="mt-3">
-          {isMounted("stats") && <TabStatistiche />}
-        </TabsContent>
-      </Tabs>
-    </div>
+    <PaginaAzienda titolo="Modulo Fotovoltaico" icona={Sun}
+      schede={{ label: "Sezioni del modulo fotovoltaico", voci: [...SCHEDE], scelta: scheda, onCambia: (id) => setScheda(id as Scheda) }}>
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+        {scheda === "incentivi" && <TabIncentivi />}
+        {scheda === "parametri" && <TabParametri />}
+        {scheda === "api" && <TabApiSecrets />}
+        {scheda === "stats" && <TabStatistiche />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
 // ─── TAB Incentivi ──────────────────────────────────────────────────────────
 function TabIncentivi() {
   const qc = useQueryClient();
-  const { data: incentivi = [], isLoading } = useQuery({
+  const { data: incentivi = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-fv-incentivi"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -180,84 +132,36 @@ function TabIncentivi() {
   });
 
   return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="flex items-center justify-between p-4 border-b">
-          <div>
-            <h3 className="font-semibold">Catalogo incentivi 2026</h3>
-            <p className="text-xs text-muted-foreground">
-              Aggiorna senza redeploy quando cambia la normativa fiscale italiana.
-            </p>
-          </div>
-          <Button size="sm" onClick={() => setEditing({} as IncentivoRow)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Nuovo incentivo
-          </Button>
-        </div>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Codice</TableHead>
-                <TableHead>Nome</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead className="text-right">Aliquota</TableHead>
-                <TableHead className="text-right">Plafond</TableHead>
-                <TableHead>Durata</TableHead>
-                <TableHead>Validità</TableHead>
-                <TableHead>Stato</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading && (
-                <TableRow>
-                  <TableCell colSpan={9} className="text-center py-4 text-muted-foreground">
-                    Caricamento…
-                  </TableCell>
-                </TableRow>
-              )}
-              {incentivi.map((i) => (
-                <TableRow key={i.id}>
-                  <TableCell className="font-mono text-xs">{i.codice}</TableCell>
-                  <TableCell className="font-medium">{i.nome}</TableCell>
-                  <TableCell className="text-xs">
-                    <Badge variant="outline">{i.tipo}</Badge>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {i.aliquota != null ? `${(i.aliquota * 100).toFixed(0)}%` : "—"}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {i.plafond_max_eur != null
-                      ? `€ ${i.plafond_max_eur.toLocaleString("it-IT")}`
-                      : "—"}
-                  </TableCell>
-                  <TableCell>{i.durata_anni ? `${i.durata_anni} anni` : "—"}</TableCell>
-                  <TableCell className="text-xs">
-                    {i.data_fine_validita ? `fino ${i.data_fine_validita}` : "no scadenza"}
-                  </TableCell>
-                  <TableCell>
-                    {i.attivo ? (
-                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
-                        Attivo
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="bg-muted">
-                        Inattivo
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(i)}>
-                      <Pencil className="h-3 w-3" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuovo incentivo", breve: "Nuovo", onClick: () => setEditing({} as IncentivoRow) }} />
+      {isError ? <NonLetto cosa="il catalogo incentivi" riprova={() => void refetch()} /> : isLoading ? <Attesa /> : (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            {incentivi.length === 0 ? <StatoVuoto icona={Sparkles} titolo="Nessun incentivo nel catalogo" /> : (
+              <ElencoTabella<IncentivoRow>
+                nome="Catalogo incentivi"
+                righe={incentivi}
+                chiave={(i) => i.id}
+                colonne={[
+                  { titolo: "Nome", classe: "max-w-72 truncate", suggerimento: (i) => i.descrizione_breve || i.nome, cella: (i) => i.nome },
+                  { titolo: "Stato", telefono: "destra", cella: (i) => i.attivo ? <Stato tono="buono">Attivo</Stato> : <Stato tono="spento">Inattivo</Stato> },
+                  { titolo: "Codice", classe: "font-mono text-xs", cella: (i) => i.codice },
+                  { titolo: "Tipo", cella: (i) => TIPI_INCENTIVO[i.tipo] ?? i.tipo },
+                  { titolo: "Aliquota", numero: true, cella: (i) => i.aliquota != null ? `${(i.aliquota * 100).toFixed(0)}%` : "—" },
+                  { titolo: "Plafond", numero: true, cella: (i) => i.plafond_max_eur != null ? `${i.plafond_max_eur.toLocaleString("it-IT")} €` : "—" },
+                  { titolo: "Durata", cella: (i) => i.durata_anni ? `${i.durata_anni} anni` : "—" },
+                  { titolo: "Validità", cella: (i) => i.data_fine_validita ? `Fino al ${new Date(i.data_fine_validita).toLocaleDateString("it-IT")}` : "Senza scadenza" },
+                ]}
+                comandi={(i) => (
+                  <Button variant="ghost" size="icon" className="h-8 w-8" title="Modifica" aria-label={`Modifica ${i.nome}`} onClick={() => setEditing(i)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              />
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {editing && (
         <DialogIncentivo
@@ -267,7 +171,7 @@ function TabIncentivi() {
           saving={upsert.isPending}
         />
       )}
-    </Card>
+    </>
   );
 }
 
@@ -306,7 +210,7 @@ function DialogIncentivo({
             <Input value={data.nome ?? ""} onChange={(e) => update("nome", e.target.value)} />
           </div>
           <div className="sm:col-span-2">
-            <Label>Descrizione breve (max 140 char)</Label>
+            <Label>Descrizione breve (massimo 140 caratteri)</Label>
             <Textarea
               value={data.descrizione_breve ?? ""}
               onChange={(e) => update("descrizione_breve", e.target.value)}
@@ -322,12 +226,7 @@ function DialogIncentivo({
               onChange={(e) => update("tipo", e.target.value)}
             >
               <option value="">Seleziona…</option>
-              <option value="detrazione_irpef">Detrazione IRPEF</option>
-              <option value="fondo_perduto">Fondo perduto</option>
-              <option value="tariffa_incentivante">Tariffa incentivante</option>
-              <option value="sconto_iva">Sconto IVA</option>
-              <option value="deducibilita_fiscale">Deducibilità fiscale</option>
-              <option value="informativa">Informativa</option>
+              {Object.entries(TIPI_INCENTIVO).map(([valore, nome]) => <option key={valore} value={valore}>{nome}</option>)}
             </UniformSelect>
           </div>
           <div>
@@ -414,7 +313,7 @@ function DialogIncentivo({
 // ─── TAB Parametri Calcolo ──────────────────────────────────────────────────
 function TabParametri() {
   const qc = useQueryClient();
-  const { data: parametri = [] } = useQuery({
+  const { data: parametri = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-fv-parametri"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -443,195 +342,108 @@ function TabParametri() {
     },
   });
 
-  const grouped = useMemo(() => {
-    const map: Record<string, ParametroRow[]> = {};
-    for (const p of parametri) {
-      const cat = p.categoria ?? "altro";
-      if (!map[cat]) map[cat] = [];
-      map[cat].push(p);
-    }
-    return map;
-  }, [parametri]);
+  if (isError) return <NonLetto cosa="i parametri di calcolo" riprova={() => void refetch()} />;
+  if (isLoading) return <Attesa />;
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Settings className="h-4 w-4" />
-        <AlertTitle>Parametri di calcolo motore FV</AlertTitle>
-        <AlertDescription>
-          Modifica i valori usati dalle edge functions <code>fv-calcolo-finanziario</code>,{" "}
-          <code>fv-solar-api-fetch</code>. Le modifiche hanno effetto immediato sui nuovi calcoli (i
-          progetti già emessi mantengono i valori storici).
-        </AlertDescription>
-      </Alert>
-
-      {Object.entries(grouped).map(([cat, rows]) => (
-        <Card key={cat}>
-          <CardContent className="py-4">
-            <h4 className="font-semibold mb-3 capitalize">{cat}</h4>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Chiave</TableHead>
-                  <TableHead>Descrizione</TableHead>
-                  <TableHead className="text-right">Valore</TableHead>
-                  <TableHead>Unità</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((p) => (
-                  <TableRow key={p.chiave}>
-                    <TableCell className="font-mono text-xs">{p.chiave}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{p.descrizione}</TableCell>
-                    <TableCell className="text-right">
-                      <Input
-                        type="number"
-                        step="0.0001"
-                        defaultValue={p.valore}
-                        onBlur={(e) => {
-                          const v = Number(e.target.value);
-                          if (!Number.isFinite(v) || v === p.valore) return;
-                          upsert.mutate({ chiave: p.chiave, valore: v });
-                        }}
-                        className="w-32 text-right tabular-nums inline-block"
-                      />
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{p.unita}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+    <>
+      <p className="text-xs text-muted-foreground">
+        Il valore si salva uscendo dal campo e vale subito per i nuovi calcoli: i progetti già emessi mantengono i loro.
+      </p>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {parametri.length === 0 ? <StatoVuoto icona={Settings} titolo="Nessun parametro di calcolo" /> : (
+            <ElencoTabella<ParametroRow>
+              nome="Parametri di calcolo"
+              righe={parametri}
+              chiave={(p) => p.chiave}
+              colonne={[
+                { titolo: "Parametro", classe: "max-w-96 truncate", suggerimento: (p) => p.descrizione, cella: (p) => p.descrizione || p.chiave },
+                { titolo: "Categoria", telefono: "destra", classe: "capitalize", cella: (p) => <Stato tono="spento" className="capitalize">{p.categoria ?? "altro"}</Stato> },
+                { titolo: "Valore", numero: true, cella: (p) => (
+                  <Input
+                    // Dopo il salvataggio riparte dal valore nuovo.
+                    key={p.valore}
+                    type="number"
+                    step="0.0001"
+                    aria-label={p.descrizione || p.chiave}
+                    defaultValue={p.valore}
+                    onBlur={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v) || v === p.valore) return;
+                      upsert.mutate({ chiave: p.chiave, valore: v });
+                    }}
+                    className="inline-block h-8 w-28 text-right tabular-nums"
+                  />
+                ) },
+                { titolo: "Unità", cella: (p) => p.unita || "—" },
+                { titolo: "Chiave", classe: "font-mono text-xs text-muted-foreground", cella: (p) => p.chiave },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
 
 // ─── TAB API & Secrets ──────────────────────────────────────────────────────
+const SECRET = [
+  { chiave: "GOOGLE_SOLAR_API_KEY", uso: "Analisi del tetto dal satellite (10.000 chiamate al mese gratis, poi 5 $ ogni 1.000)", serve: true, link: "https://console.cloud.google.com/apis/library/solar.googleapis.com" },
+  { chiave: "GOOGLE_STATIC_MAPS_API_KEY", uso: "Immagini satellitari per il PDF Vendita (28.000 chiamate al mese gratis)", serve: true, link: "https://developers.google.com/maps/documentation/maps-static" },
+  { chiave: "MAPBOX_TOKEN", uso: "Mappa interattiva nel passo 4 del percorso (alternativa a Google Maps)", serve: true, link: "https://account.mapbox.com/access-tokens/" },
+  { chiave: "OPENAI_API_KEY", uso: "Assistente AI (seconda fase: proposte aggiuntive automatiche, tono delle email)", serve: false, link: null },
+];
+
+const FUNZIONI = [
+  { nome: "fv-onboarding-cliente", uso: "Validazione e prima verifica degli incentivi" },
+  { nome: "fv-solar-api-fetch", uso: "Chiama la Solar API: dati riusati per 180 giorni, controllo della quota, dati di prova senza chiave" },
+  { nome: "fv-pvgis-fetch", uso: "Alternativa gratuita PVGIS (dati riusati per 365 giorni)" },
+  { nome: "fv-calcolo-finanziario", uso: "Motore completo (NPV, IRR, sensibilità, ipotesi)" },
+  { nome: "fv-genera-pdf", uso: "Vendita 12 pagine, Tecnico 6 pagine, Mobile 3 pagine" },
+];
+
 function TabApiSecrets() {
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Key className="h-4 w-4" />
-        <AlertTitle>Configurazione secret API</AlertTitle>
-        <AlertDescription>
-          I secret vengono configurati direttamente nel dashboard Supabase (Project Settings → Edge
-          Functions → Secrets). Le edge functions del modulo FV li leggono via <code>Deno.env.get()</code>.
-          Se un secret manca, le edge function attivano automaticamente il <strong>mock dev</strong> per
-          consentire test E2E senza chiavi reali.
-        </AlertDescription>
-      </Alert>
-
-      <Card>
-        <CardContent className="py-4 space-y-3">
-          <h4 className="font-semibold">Secret necessari per il modulo FV</h4>
-          <div className="space-y-3">
-            <SecretRow
-              key_name="GOOGLE_SOLAR_API_KEY"
-              uso="Analisi tetto satellitare (10.000 chiamate/mese gratis, poi $5/1000)"
-              stato="da configurare"
-              link="https://console.cloud.google.com/apis/library/solar.googleapis.com"
-            />
-            <SecretRow
-              key_name="GOOGLE_STATIC_MAPS_API_KEY"
-              uso="Immagini satellitari per PDF Vendita (28.000 chiamate/mese gratis)"
-              stato="da configurare"
-              link="https://developers.google.com/maps/documentation/maps-static"
-            />
-            <SecretRow
-              key_name="MAPBOX_TOKEN"
-              uso="Mappa interattiva nel wizard Step 4 (alternativa a Google Maps JS)"
-              stato="da configurare"
-              link="https://account.mapbox.com/access-tokens/"
-            />
-            <SecretRow
-              key_name="OPENAI_API_KEY"
-              uso="AI Assistant (Wave 2 — upsell automatici, sentiment email)"
-              stato="non necessario W1"
-              link={null}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="py-4 space-y-3">
-          <h4 className="font-semibold">Edge functions deployate</h4>
-          <ul className="space-y-2 text-sm">
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <code>fv-onboarding-cliente</code> — validazione + pre-qualifica incentivi
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <code>fv-solar-api-fetch</code> — chiama Solar API con cache 180gg + quota guard + mock dev
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <code>fv-pvgis-fetch</code> — fallback gratuito PVGIS (cache 365gg)
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <code>fv-calcolo-finanziario</code> — motore completo (NPV, IRR, sensitivity, what-if)
-            </li>
-            <li className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <code>fv-genera-pdf</code> — Vendita 12pp + Tecnico 6pp + Mobile 3pp
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function SecretRow({
-  key_name,
-  uso,
-  stato,
-  link,
-}: {
-  key_name: string;
-  uso: string;
-  stato: string;
-  link: string | null;
-}) {
-  return (
-    <div className="border rounded-md p-3 flex items-start justify-between gap-3">
-      <div className="flex-1">
-        <div className="font-mono text-sm font-medium">{key_name}</div>
-        <p className="text-xs text-muted-foreground mt-0.5">{uso}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Badge
-          variant="outline"
-          className={
-            stato === "configurato"
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-              : stato === "non necessario W1"
-              ? "bg-muted"
-              : "bg-amber-50 text-amber-700 border-amber-200"
-          }
-        >
-          {stato === "configurato" ? <CheckCircle2 className="h-3 w-3 mr-1" /> : <XCircle className="h-3 w-3 mr-1" />}
-          {stato}
-        </Badge>
-        {link && (
-          <Button asChild variant="ghost" size="sm">
-            <a href={link} target="_blank" rel="noopener noreferrer">
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </Button>
-        )}
-      </div>
-    </div>
+    <>
+      <p className="text-xs text-muted-foreground">
+        I secret si configurano su Supabase (Project Settings → Edge Functions → Secrets). Se ne manca uno, le funzioni usano dati di prova.
+      </p>
+      <Riquadro pieno titolo="Secret necessari per il modulo FV" icona={Key}>
+        <ElencoTabella
+          nome="Secret necessari per il modulo FV"
+          righe={SECRET}
+          chiave={(k) => k.chiave}
+          colonne={[
+            { titolo: "Secret", classe: "font-mono text-xs", cella: (k) => k.chiave },
+            { titolo: "Stato", cella: (k) => k.serve ? <Stato tono="attenzione">Da configurare</Stato> : <Stato tono="spento">Non necessario</Stato> },
+            { titolo: "A cosa serve", telefono: "intera", classe: "max-w-2xl truncate", suggerimento: (k) => k.uso, cella: (k) => k.uso },
+          ]}
+          comandi={(k) => k.link && (
+            <Button asChild variant="ghost" size="icon" className="h-8 w-8">
+              <a href={k.link} target="_blank" rel="noopener noreferrer" title="Apri la pagina della chiave" aria-label={`Apri la pagina di ${k.chiave}`}><ExternalLink className="h-3.5 w-3.5" /></a>
+            </Button>
+          )}
+        />
+      </Riquadro>
+      <Riquadro pieno titolo="Edge function pubblicate">
+        <ElencoTabella
+          nome="Edge function pubblicate"
+          righe={FUNZIONI}
+          chiave={(f) => f.nome}
+          colonne={[
+            { titolo: "Funzione", classe: "font-mono text-xs", cella: (f) => f.nome },
+            { titolo: "Cosa fa", telefono: "intera", classe: "max-w-2xl truncate", suggerimento: (f) => f.uso, cella: (f) => f.uso },
+          ]}
+        />
+      </Riquadro>
+    </>
   );
 }
 
 // ─── TAB Statistiche ────────────────────────────────────────────────────────
 function TabStatistiche() {
-  const { data: usage = [] } = useQuery({
+  const { data: usage = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-fv-solar-usage"],
     queryFn: async () => {
       const meseCorrente = new Date().toISOString().slice(0, 7);
@@ -656,51 +468,22 @@ function TabStatistiche() {
     return { api, cache, errors, total, cost, hitRate: total > 0 ? cache / total : 0 };
   }, [usage]);
 
-  return (
-    <div className="space-y-4">
-      <h4 className="font-semibold">Solar API — utilizzo mese corrente</h4>
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card>
-          <CardContent className="py-3">
-            <p className="text-xs text-muted-foreground">Chiamate totali</p>
-            <p className="text-2xl font-bold tabular-nums">{stats.total}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-3">
-            <p className="text-xs text-muted-foreground">Da API</p>
-            <p className="text-2xl font-bold tabular-nums text-amber-600">{stats.api}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-3">
-            <p className="text-xs text-muted-foreground">Da cache</p>
-            <p className="text-2xl font-bold tabular-nums text-emerald-600">{stats.cache}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-3">
-            <p className="text-xs text-muted-foreground">Cache hit rate</p>
-            <p className="text-2xl font-bold tabular-nums">{(stats.hitRate * 100).toFixed(0)}%</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="py-3">
-            <p className="text-xs text-muted-foreground">Costo stimato</p>
-            <p className="text-2xl font-bold tabular-nums">€ {stats.cost.toFixed(2)}</p>
-          </CardContent>
-        </Card>
-      </div>
+  if (isError) return <NonLetto cosa="l'utilizzo della Solar API" riprova={() => void refetch()} />;
 
+  return (
+    <>
+      <NumeriPagina titolo="Solar API, mese corrente" inAttesa={isLoading} numeri={[
+        { nome: "Chiamate totali", valore: stats.total },
+        { nome: "Da API", valore: stats.api, spiega: "Gratis fino a 10.000 al mese", tono: stats.api > 8000 ? "attenzione" : undefined },
+        { nome: "Da cache", valore: stats.cache, spiega: "Risposte già in memoria: non si pagano" },
+        { nome: "Cache usata", valore: `${(stats.hitRate * 100).toFixed(0)}%`, spiega: "Quota delle chiamate servita dalla cache" },
+        { nome: "Costo stimato", valore: formatCurrency(stats.cost) },
+      ]} />
       {stats.api > 8000 && (
-        <Alert variant="destructive">
-          <AlertTitle>⚠ Soft limit superato</AlertTitle>
-          <AlertDescription>
-            Hai superato 8.000 chiamate Solar API questo mese (free tier 10.000). Le nuove chiamate
-            potrebbero generare costi.
-          </AlertDescription>
-        </Alert>
+        <Avviso>
+          <strong>Quasi al limite gratuito</strong>: superate le 8.000 chiamate Solar API questo mese (gratis fino a 10.000). Le nuove chiamate potrebbero generare costi.
+        </Avviso>
       )}
-    </div>
+    </>
   );
 }

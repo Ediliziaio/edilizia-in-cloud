@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
 import { Input } from "@/components/ui/input";
 
 export function ElencoSalute({ title, description, toolbar, children }: {
@@ -40,14 +41,7 @@ export function Filtro({ label, value, onChange, children }: {
   children: ReactNode;
 }) {
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-8 max-w-full rounded-md border bg-background px-2.5 text-xs max-sm:min-w-0 max-sm:grow max-sm:basis-32 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {children}
-    </select>
+    <TendinaBarra etichetta={label} valore={value} onCambia={onChange}>{children}</TendinaBarra>
   );
 }
 

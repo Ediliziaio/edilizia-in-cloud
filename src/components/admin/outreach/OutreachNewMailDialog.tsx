@@ -135,7 +135,7 @@ export function OutreachNewMailDialog({
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
               {/* ── Da: casella mittente ── */}
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Da · casella</Label>
+                <Label className="text-[11px] font-medium text-muted-foreground">Da · casella</Label>
                 <Select value={senderId} onValueChange={setSenderId}>
                   <SelectTrigger className="h-10 rounded-lg">
                     <span className="flex items-center gap-2 truncate">
@@ -150,7 +150,7 @@ export function OutreachNewMailDialog({
                       compose.senders.map((s) => (
                         <SelectItem key={s.id} value={s.id}>
                           {s.display_name ? `${s.display_name} · ${s.email}` : s.email}
-                          {s.status === "warming" && <span className="ml-1 text-[10px] text-amber-600">(in riscaldamento)</span>}
+                          {s.status === "warming" && <span className="ml-1 text-[11px] text-orange-600">(in riscaldamento)</span>}
                         </SelectItem>
                       ))
                     )}
@@ -160,7 +160,7 @@ export function OutreachNewMailDialog({
 
               {/* ── A: contatto dalla rubrica OPPURE email libera ── */}
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">A · destinatario</Label>
+                <Label className="text-[11px] font-medium text-muted-foreground">A · destinatario</Label>
                 {selectedContact ? (
                   <div className="flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/[0.05] px-3 py-2">
                     <User2 className="h-4 w-4 shrink-0 text-primary" />
@@ -203,7 +203,7 @@ export function OutreachNewMailDialog({
 
               {/* ── Oggetto ── */}
               <div className="space-y-1.5">
-                <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Oggetto</Label>
+                <Label className="text-[11px] font-medium text-muted-foreground">Oggetto</Label>
                 <Input
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -215,7 +215,7 @@ export function OutreachNewMailDialog({
               {/* ── Corpo + variabili + AI ── */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Corpo</Label>
+                  <Label className="text-[11px] font-medium text-muted-foreground">Corpo</Label>
                   <Button
                     type="button" size="sm" variant="ghost"
                     className="h-7 gap-1.5 px-2 text-[11px] text-primary hover:text-primary"
@@ -234,7 +234,7 @@ export function OutreachNewMailDialog({
                       key={v.token}
                       type="button"
                       onClick={() => insertAtCursor(v.token)}
-                      className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[10px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                      className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                       title={`Inserisci ${v.token}`}
                     >
                       {v.label}

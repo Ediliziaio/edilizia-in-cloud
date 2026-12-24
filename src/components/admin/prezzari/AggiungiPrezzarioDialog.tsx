@@ -21,6 +21,7 @@ import {
 import { readInvokeError } from "@/lib/readInvokeError";
 import { controlloUnitaMisura, messaggioUnitaMancanti } from "../../../../supabase/functions/_shared/prezzarioUnita";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -524,7 +525,7 @@ export function AggiungiPrezzarioDialog({ regione, onChiudi }: { regione?: strin
                   <span className="text-sm text-muted-foreground">Nessuna colonna riconosciuta.</span>
                 ) : (
                   detectedFields.map((f) => (
-                    <Badge key={f} variant="secondary">
+                    <Badge key={f} variant="outline">
                       {FIELD_LABEL[f]} · col {(result.detectedColumns[f] ?? 0) + 1}
                     </Badge>
                   ))
@@ -579,11 +580,11 @@ export function AggiungiPrezzarioDialog({ regione, onChiudi }: { regione?: strin
                           </TableCell>
                           <TableCell>
                             {hasErr ? (
-                              <Badge variant="destructive" title={v.errors.join(" ")}>Errore</Badge>
+                              <Stato tono="critico" title={v.errors.join(" ")}>Errore</Stato>
                             ) : hasWarn ? (
-                              <Badge variant="outline" title={v.warnings.join(" ")}>Warning</Badge>
+                              <Stato tono="attenzione" title={v.warnings.join(" ")}>Avviso</Stato>
                             ) : (
-                              <Badge variant="secondary">OK</Badge>
+                              <Stato tono="buono">OK</Stato>
                             )}
                           </TableCell>
                         </TableRow>
@@ -641,7 +642,7 @@ function StatBox({
     tone === "ok"
       ? "text-emerald-600 dark:text-emerald-400"
       : tone === "warn"
-        ? "text-amber-600 dark:text-amber-400"
+        ? "text-orange-700 dark:text-orange-400"
         : "text-foreground";
   return (
     <div className="rounded-lg border bg-card p-3">

@@ -10,7 +10,9 @@ import { useMemo, useState } from "react";
 import { Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro } from "./Riquadro";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCopiaModulo, useModuliPiattaforma, chiedeConferma } from "@/hooks/useLibreriaModuli";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -45,11 +47,8 @@ export function CopiaModuloCantiere({ companyId, companyName }: { companyId: str
   };
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">Modulo di cantiere</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
+    <Riquadro titolo="Modulo di cantiere">
+      <CardContent className="space-y-2 p-3">
         <p className="text-xs text-muted-foreground">
           {suoi.length
             ? `${companyName ?? "L'azienda"} ha ${suoi.length === 1 ? "un modulo" : `${suoi.length} moduli`}: ${suoi.map(m => `${m.nome} (${m.tipo})`).join(", ")}.`
@@ -58,7 +57,7 @@ export function CopiaModuloCantiere({ companyId, companyName }: { companyId: str
         <div className="flex flex-wrap items-center gap-2">
           <UniformSelect aria-label="Modulo da copiare" value={sorgente} disabled={isLoading || copia.isPending}
             onChange={e => setSorgente(e.target.value)}
-            className="h-9 min-w-64 flex-1 rounded-md border bg-background px-2 text-sm">
+            className="h-8 min-w-64 flex-1 rounded-lg border bg-background px-2 text-sm">
             <option value="">{isLoading ? "Carico i moduli…" : "Scegli il modulo da copiare…"}</option>
             {altrui.map(m => (
               <option key={m.id} value={m.id}>
@@ -66,8 +65,8 @@ export function CopiaModuloCantiere({ companyId, companyName }: { companyId: str
               </option>
             ))}
           </UniformSelect>
-          <Button type="button" size="sm" className="h-9" disabled={!sorgente || copia.isPending} onClick={() => void esegui(false)}>
-            {copia.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Copy className="mr-1.5 h-4 w-4" />}
+          <Button type="button" size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!sorgente || copia.isPending} onClick={() => void esegui(false)}>
+            {copia.isPending ? <Loader2 className="animate-spin" /> : <Copy />}
             Copia qui
           </Button>
         </div>
@@ -75,6 +74,6 @@ export function CopiaModuloCantiere({ companyId, companyName }: { companyId: str
           <p className="text-xs text-muted-foreground">Nessun'altra azienda ha un modulo da copiare.</p>
         )}
       </CardContent>
-    </Card>
+    </Riquadro>
   );
 }

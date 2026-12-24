@@ -10,33 +10,27 @@
  *
  * Persistenza: upsert batch su company_feature_overrides.
  */
-import { useEffect, useMemo, useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  ArrowLeft, Sparkles, Save, Package, AlertCircle, Search, Calendar, Loader2, Image as ImageIcon, Layers, Download, ShieldAlert,
-} from "lucide-react";
-import {
-  useFeatureBundles,
-  useApplyFeatureBundle,
-  useApplyCustomFeatures,
-  useCreateFeatureBundle,
-  type FeatureBundle,
-} from "@/hooks/useFeatureBundles";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ArrowLeft, Save, Package, Search, Loader2, Download, ShieldAlert } from "lucide-react";
+import { useFeatureBundles, useApplyFeatureBundle, useApplyCustomFeatures, useCreateFeatureBundle, type FeatureBundle } from "@/hooks/useFeatureBundles";
 import type { OfferFeature } from "@/lib/pacchetto-custom/exportOfferPdf";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface FlagRow {
@@ -66,21 +60,22 @@ interface CompanyRow {
   email: string;
 }
 
-const CATEGORY_LABELS: Record<string, { label: string; icon: typeof ImageIcon; color: string }> = {
-  addon: { label: "Add-on AI", icon: Sparkles, color: "bg-violet-50 text-violet-700 border-violet-200" },
-  modulo_vendita: { label: "Moduli Vendita", icon: Layers, color: "bg-orange-50 text-orange-700 border-orange-200" },
-  core: { label: "Funzionalità Core", icon: Package, color: "bg-sky-50 text-sky-700 border-sky-200" },
-  marketing: { label: "Marketing", icon: Sparkles, color: "bg-rose-50 text-rose-700 border-rose-200" },
-  other: { label: "Altro", icon: Package, color: "bg-slate-50 text-slate-700 border-slate-200" },
+type Selezione = Record<string, { enabled: boolean; price?: number | null }>;
+
+const CATEGORIE: Record<string, string> = {
+  addon: "Add-on AI",
+  modulo_vendita: "Moduli Vendita",
+  core: "Funzionalità Core",
+  marketing: "Marketing",
+  other: "Altro",
 };
 
 export default function CompanyPacchettoCustom() {
   const { id: companyId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { user } = useAuth();
 
   const [search, setSearch] = useState("");
-  const [selectedFeatures, setSelectedFeatures] = useState<Record<string, { enabled: boolean; price?: number | null }>>({});
+  const [scelte, setScelte] = useState<Selezione>({});
   const [expiresAt, setExpiresAt] = useState<string>("");
   const [saveBundleOpen, setSaveBundleOpen] = useState(false);
   const [bundleName, setBundleName] = useState("");
@@ -140,22 +135,12 @@ export default function CompanyPacchettoCustom() {
   const applyCustom = useApplyCustomFeatures();
   const createBundle = useCreateFeatureBundle();
 
-  // Hydrate selectedFeatures dagli override esistenti
-  useEffect(() => {
-    if (currentOverrides.length === 0) return;
-    setSelectedFeatures((prev) => {
-      const next = { ...prev };
-      for (const o of currentOverrides) {
-        if (next[o.feature_key] === undefined) {
-          next[o.feature_key] = {
-            enabled: o.is_enabled === true,
-            price: o.price_override,
-          };
-        }
-      }
-      return next;
-    });
-  }, [currentOverrides]);
+  // Si parte dagli override dell'azienda; ciò che si tocca qui vince.
+  const dallAzienda = useMemo(
+    () => Object.fromEntries(currentOverrides.map((o) => [o.feature_key, { enabled: o.is_enabled === true, price: o.price_override }])) as Selezione,
+    [currentOverrides],
+  );
+  const selectedFeatures = useMemo<Selezione>(() => ({ ...dallAzienda, ...scelte }), [dallAzienda, scelte]);
 
   // Raggruppa flags per categoria
   const flagsByCategory = useMemo(() => {
@@ -186,26 +171,26 @@ export default function CompanyPacchettoCustom() {
   }, [selectedFeatures, flags]);
 
   const toggleFeature = (key: string, enabled: boolean) => {
-    setSelectedFeatures((prev) => ({
+    setScelte((prev) => ({
       ...prev,
-      [key]: { enabled, price: prev[key]?.price },
+      [key]: { enabled, price: (prev[key] ?? dallAzienda[key])?.price },
     }));
   };
 
   const setFeaturePrice = (key: string, price: number | null) => {
-    setSelectedFeatures((prev) => ({
+    setScelte((prev) => ({
       ...prev,
-      [key]: { enabled: prev[key]?.enabled ?? false, price },
+      [key]: { enabled: (prev[key] ?? dallAzienda[key])?.enabled ?? false, price },
     }));
   };
 
   const handleApplyBundle = (bundle: FeatureBundle) => {
     if (!companyId) return;
     // Aggiorna anche local state per riflettere subito
-    setSelectedFeatures((prev) => {
+    setScelte((prev) => {
       const next = { ...prev };
       for (const fk of bundle.feature_keys) {
-        next[fk] = { enabled: true, price: prev[fk]?.price };
+        next[fk] = { enabled: true, price: (prev[fk] ?? dallAzienda[fk])?.price };
       }
       return next;
     });
@@ -335,295 +320,142 @@ export default function CompanyPacchettoCustom() {
     return <div className="p-6">ID azienda mancante</div>;
   }
 
+  const campoPrezzo = (f: FlagRow) => {
+    const sel = selectedFeatures[f.key];
+    return (
+      <Input
+        type="number" step="0.01" min="0" inputMode="decimal"
+        aria-label={`Prezzo al mese di ${f.name}`}
+        value={sel?.price ?? f.price_per_month ?? ""}
+        onChange={(e) => setFeaturePrice(f.key, e.target.value === "" ? null : Number(e.target.value))}
+        disabled={!sel?.enabled}
+        placeholder={f.price_per_month ? String(f.price_per_month) : "0"}
+        className="h-8 w-24 text-right text-sm tabular-nums"
+      />
+    );
+  };
+  const interruttore = (f: FlagRow) => <Switch aria-label={`Attiva ${f.name}`} checked={selectedFeatures[f.key]?.enabled ?? false} onCheckedChange={(v) => toggleFeature(f.key, v)} />;
+  const nome = (f: FlagRow) => <>{f.name}{f.is_beta && <span className="font-normal text-orange-700 dark:text-orange-300"> · beta</span>}</>;
+  const gruppi = Object.entries(flagsByCategory);
+
   return (
-    <div className="min-h-screen bg-background pb-32">
-      {/* Header */}
-      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur border-b">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button variant="ghost" size="sm" asChild>
-              <Link to={`/admin/companies/${companyId}`}>
-                <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Torna a {company?.name ?? "azienda"}
-              </Link>
-            </Button>
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold leading-tight truncate">
-                Pacchetto custom — {company?.name ?? "…"}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                Seleziona le funzionalità abilitate per questo cliente. Override per-azienda persistito su <code className="text-[10px]">company_feature_overrides</code>.
-              </p>
-            </div>
+    <PaginaAzienda titolo={`Pacchetto custom — ${company?.name ?? "…"}`} icona={Package}
+      azioni={<>
+        <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to={`/admin/companies/${companyId}`}><ArrowLeft />Torna a {company?.name ?? "azienda"}</Link></Button>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to="/admin/feature-bundles">Gestisci bundle</Link></Button>
+      </>}>
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Preset rapidi <span className="font-normal text-muted-foreground">· un clic applica tutte le feature del bundle</span></h2>
+        {bundles.length === 0 ? (
+          <StatoVuoto icona={Package} titolo="Nessun bundle preset." testo="La migration 20270519100000_feature_bundles include 3 preset di default (Solo Render AI, Render + Preventivatore, Pacchetto Marketing AI)." />
+        ) : (
+          <Table>
+            <TableHeader><TableRow className="whitespace-nowrap">
+              <TableHead>Bundle</TableHead><TableHead className="max-md:hidden">Descrizione</TableHead><TableHead className="max-md:hidden">Categoria</TableHead>
+              <TableHead className="text-right max-md:hidden">Feature</TableHead><TableHead className="text-right">Al mese</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {bundles.map((b) => (
+                <TableRow key={b.id} className="whitespace-nowrap">
+                  <TableCell className="max-w-64 truncate font-medium max-lg:max-w-44 max-md:max-w-36" title={b.name}>{b.name}</TableCell>
+                  <TableCell className="max-w-[34rem] truncate text-muted-foreground max-lg:max-w-40 max-md:hidden" title={b.description ?? undefined}>{b.description || "—"}</TableCell>
+                  <TableCell className="max-md:hidden">{b.category || "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums max-md:hidden">{b.feature_keys.length}</TableCell>
+                  <TableCell className="text-right tabular-nums">{b.price_monthly ? formatEuro(b.price_monthly) : "—"}</TableCell>
+                  <TableCell className="py-1 text-right">
+                    <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => handleApplyBundle(b)} disabled={applyBundle.isPending} aria-label={`Applica ${b.name}`}>
+                      {applyBundle.isPending && <Loader2 className="animate-spin" />}Applica
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent></Card>
+
+      <BarraElenco label="Catalogo feature">
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca feature per nome o key..." aria-label="Cerca feature" className="h-8 pl-8 text-xs" />
+        </div>
+      </BarraElenco>
+
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
+          <h2 className="text-sm font-semibold">Catalogo feature <span className="font-normal text-muted-foreground">· i prezzi sono indicativi, si possono cambiare per ogni feature</span></h2>
+  <div className="flex items-center gap-2" title="Se impostata, le feature attivate si disattivano automaticamente alla data.">
+            <Label htmlFor="expires-at" className="shrink-0 text-xs">Scadenza (opzionale)</Label>
+            <Input id="expires-at" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="h-8 w-48 text-xs" />
           </div>
         </div>
-      </div>
-
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-6">
-
-        {/* ── Preset rapidi ─────────────────────────────────────────── */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Sparkles className="h-4 w-4 text-orange-500" />
-                  Preset rapidi
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Bundle preconfigurati: 1 click applica tutte le feature del bundle.
-                </CardDescription>
-              </div>
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/admin/feature-bundles">Gestisci bundle</Link>
-              </Button>
+        {flagsLoading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Caricamento…</p>
+        ) : gruppi.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Nessuna feature corrispondente alla ricerca.</p>
+        ) : (
+          <>
+            <div className="md:hidden">
+              {gruppi.map(([cat, items]) => (
+                <section key={cat}>
+                  <h3 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold">{CATEGORIE[cat] ?? CATEGORIE.other} · {items.length}</h3>
+                  <ul className="divide-y">
+                    {items.map((f) => (
+                      <li key={f.key} className="flex items-center gap-2 px-3 py-2">
+                        {interruttore(f)}
+                        <div className="min-w-0 flex-1"><p className="text-sm font-medium">{nome(f)}</p>{f.description && <p className="line-clamp-2 text-xs text-muted-foreground">{f.description}</p>}</div>
+                        {campoPrezzo(f)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
-          </CardHeader>
-          <CardContent>
-            {bundles.length === 0 ? (
-              <div className="text-center py-8 text-sm text-muted-foreground">
-                Nessun bundle preset. La migration <code>20270519100000_feature_bundles</code> include
-                3 preset di default (Solo Render AI, Render + Preventivatore, Pacchetto Marketing AI).
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {bundles.map((b) => (
-                  <div key={b.id} className="rounded-lg border bg-card p-4 hover:shadow-sm transition-shadow flex flex-col">
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="min-w-0">
-                        <h3 className="font-semibold text-sm truncate">{b.name}</h3>
-                        <p className="text-[11px] text-muted-foreground">
-                          {b.feature_keys.length} feature
-                          {b.price_monthly ? ` · ${formatEuro(b.price_monthly)}/mese` : ""}
-                        </p>
-                      </div>
-                      {b.category && (
-                        <Badge variant="outline" className="text-[10px] shrink-0">{b.category}</Badge>
-                      )}
-                    </div>
-                    {b.description && (
-                      <p className="text-xs text-muted-foreground line-clamp-3 mb-3 flex-1">{b.description}</p>
-                    )}
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      onClick={() => handleApplyBundle(b)}
-                      disabled={applyBundle.isPending}
-                    >
-                      {applyBundle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Sparkles className="h-3.5 w-3.5 mr-1.5" />}
-                      Applica
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+            <Table wrapperClassName="hidden md:block">
+              <TableHeader><TableRow className="whitespace-nowrap">
+                <TableHead>Attiva</TableHead><TableHead>Feature</TableHead><TableHead>Key</TableHead><TableHead>Descrizione</TableHead><TableHead className="text-right">€ al mese</TableHead>
+              </TableRow></TableHeader>
+              {gruppi.map(([cat, items]) => (
+                <TableBody key={cat}>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={5} className="py-1.5 text-xs font-semibold">{CATEGORIE[cat] ?? CATEGORIE.other} · {items.length}</TableCell></TableRow>
+                  {items.map((f) => (
+                    <TableRow key={f.key} className="whitespace-nowrap">
+                      <TableCell>{interruttore(f)}</TableCell>
+                      <TableCell className="max-w-72 truncate font-medium max-lg:max-w-48" title={f.name}>{nome(f)}</TableCell>
+                      <TableCell className="max-w-52 truncate text-muted-foreground max-lg:max-w-32" title={f.key}>{f.key}</TableCell>
+                      <TableCell className="max-w-[34rem] truncate text-muted-foreground max-lg:max-w-40" title={f.description ?? undefined}>{f.description || "—"}</TableCell>
+                      <TableCell className="py-1"><div className="flex justify-end">{campoPrezzo(f)}</div></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              ))}
+            </Table>
+          </>
+        )}
+      </CardContent></Card>
 
-        {/* ── Catalogo feature ──────────────────────────────────────── */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Package className="h-4 w-4" />
-              Catalogo feature
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Seleziona singolarmente quali feature attivare per questo cliente.
-              I prezzi sono indicativi; puoi sovrascrivere per ogni feature.
-            </CardDescription>
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cerca feature per nome o key..."
-                className="pl-9"
-              />
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {flagsLoading ? (
-              <div className="text-sm text-muted-foreground py-8 text-center">Caricamento…</div>
-            ) : Object.keys(flagsByCategory).length === 0 ? (
-              <div className="text-sm text-muted-foreground py-8 text-center">
-                Nessuna feature corrispondente alla ricerca.
-              </div>
-            ) : (
-              Object.entries(flagsByCategory).map(([cat, items]) => {
-                const meta = CATEGORY_LABELS[cat] ?? CATEGORY_LABELS.other;
-                const Icon = meta.icon;
-                return (
-                  <div key={cat}>
-                    <div className="flex items-center gap-2 mb-2.5 pb-1 border-b">
-                      <div className={`h-6 w-6 rounded flex items-center justify-center ${meta.color}`}>
-                        <Icon className="h-3.5 w-3.5" />
-                      </div>
-                      <h3 className="text-xs font-semibold uppercase tracking-wide">
-                        {meta.label} <span className="text-muted-foreground font-normal">({items.length})</span>
-                      </h3>
-                    </div>
-                    <div className="grid gap-2">
-                      {items.map((f) => {
-                        const sel = selectedFeatures[f.key];
-                        const isOn = sel?.enabled ?? false;
-                        const price = sel?.price ?? f.price_per_month;
-                        return (
-                          <div
-                            key={f.key}
-                            className={`flex items-start gap-3 rounded-lg border p-3 transition-colors ${isOn ? "bg-primary/5 border-primary/30" : "bg-card"}`}
-                          >
-                            <Switch
-                              checked={isOn}
-                              onCheckedChange={(v) => toggleFeature(f.key, v)}
-                              className="mt-1"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-medium text-sm">{f.name}</span>
-                                <code className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{f.key}</code>
-                                {f.is_beta && (
-                                  <Badge variant="outline" className="text-[9px] h-4 bg-amber-50 text-amber-700">BETA</Badge>
-                                )}
-                              </div>
-                              {f.description && (
-                                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{f.description}</p>
-                              )}
-                            </div>
-                            <div className="flex flex-col items-end gap-1 shrink-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[11px] text-muted-foreground">€</span>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  value={price ?? ""}
-                                  onChange={(e) => {
-                                    const v = e.target.value;
-                                    setFeaturePrice(f.key, v === "" ? null : Number(v));
-                                  }}
-                                  disabled={!isOn}
-                                  placeholder={f.price_per_month ? String(f.price_per_month) : "0"}
-                                  className="h-7 w-20 text-xs"
-                                />
-                                <span className="text-[11px] text-muted-foreground">/mese</span>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+      <p className="text-xs text-muted-foreground">
+        Ogni feature attivata qui vince sul piano dell'azienda (company_feature_overrides); le altre restano sotto il piano.
+        La configurazione si può salvare come bundle riutilizzabile e applicarla ad altri clienti dai «Preset rapidi».
+      </p>
 
-        {/* ── Opzioni avanzate ─────────────────────────────────────── */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Opzioni avanzate</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-1.5 max-w-sm">
-              <Label htmlFor="expires-at" className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5" />
-                Scadenza (opzionale)
-              </Label>
-              <Input
-                id="expires-at"
-                type="datetime-local"
-                value={expiresAt}
-                onChange={(e) => setExpiresAt(e.target.value)}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Se impostata, le feature attivate si disattivano automaticamente alla data.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Info */}
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Come funziona</AlertTitle>
-          <AlertDescription className="text-xs space-y-1">
-            <p>
-              Ogni feature attivata qui crea un <strong>override per-azienda</strong> che vince sul piano.
-              Le feature non gestite restano sotto il piano.
-            </p>
-            <p>
-              Puoi salvare la configurazione corrente come <strong>bundle riutilizzabile</strong> per applicarla
-              ad altri clienti in 1 click dalla sezione "Preset rapidi" in alto.
-            </p>
-          </AlertDescription>
-        </Alert>
-      </div>
-
-      {/* ── Footer fisso con totale + applica ─────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 bg-card/95 backdrop-blur border-t shadow-lg z-30">
-        <div className="max-w-6xl mx-auto px-6 py-3 space-y-2">
-          {/* Toggle modalità esclusiva */}
-          <div className="flex items-center gap-2 text-xs">
-            <Switch
-              checked={exclusiveMode}
-              onCheckedChange={setExclusiveMode}
-              id="exclusive-mode"
-            />
-            <Label htmlFor="exclusive-mode" className="cursor-pointer flex items-center gap-1.5">
-              <ShieldAlert className={`h-3.5 w-3.5 ${exclusiveMode ? "text-amber-600" : "text-muted-foreground"}`} />
-              Modalità esclusiva — disabilita anche tutte le altre feature non incluse
-              {exclusiveMode && (
-                <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-semibold">ATTIVA</span>
-              )}
-            </Label>
-          </div>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-5">
-              <div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">Totale mensile</div>
-                <div className="text-xl font-bold tabular-nums">{formatEuro(totals.monthly)}</div>
-              </div>
-              <div className="hidden sm:block">
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">Annuale</div>
-                <div className="text-sm font-semibold tabular-nums">{formatEuro(totals.yearly)}</div>
-              </div>
-              <div className="hidden md:block">
-                <div className="text-[10px] text-muted-foreground uppercase tracking-wide">Feature</div>
-                <div className="text-sm font-semibold">{totals.enabledCount} attive</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="hidden sm:inline-flex"
-                onClick={handleExportPdf}
-                disabled={totals.enabledCount === 0}
-                title="Genera PDF dell'offerta da inviare al cliente"
-              >
-                <Download className="h-3.5 w-3.5 mr-1.5" />
-                Esporta offerta PDF
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSaveBundleOpen(true)}
-                disabled={totals.enabledCount === 0}
-              >
-                <Save className="h-3.5 w-3.5 mr-1.5" />
-                Salva come bundle
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => handleApplyCustom()}
-                disabled={applyCustom.isPending || Object.keys(selectedFeatures).length === 0}
-              >
-                {applyCustom.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
-                Applica configurazione
-              </Button>
-            </div>
-          </div>
+      {/* Totale e comandi restano in vista mentre si scorre il catalogo. */}
+      <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2 shadow-lg max-sm:gap-x-3 max-md:bottom-24 md:pr-16">
+        <p className="text-sm">Totale mensile <b className="tabular-nums">{formatEuro(totals.monthly)}</b></p>
+        <p className="text-sm text-muted-foreground">Annuale <b className="tabular-nums text-foreground">{formatEuro(totals.yearly)}</b></p>
+        <p className="text-sm text-muted-foreground"><b className="tabular-nums text-foreground">{totals.enabledCount}</b> attive</p>
+        <div className="flex items-center gap-2">
+          <Switch checked={exclusiveMode} onCheckedChange={setExclusiveMode} id="exclusive-mode" />
+          <Label htmlFor="exclusive-mode" className={cn("cursor-pointer text-xs", exclusiveMode && "text-orange-700 dark:text-orange-300")} title="Disabilita anche tutte le altre feature non incluse">
+            Modalità esclusiva<span className="font-normal max-sm:hidden"> — spegne anche tutte le altre feature</span>
+          </Label>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={handleExportPdf} disabled={totals.enabledCount === 0} title="Genera PDF dell'offerta da inviare al cliente"><Download />Esporta offerta PDF</Button>
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setSaveBundleOpen(true)} disabled={totals.enabledCount === 0}><Save />Salva come bundle</Button>
+          <Button size="sm" className={BOTTONE_NUOVO} onClick={() => handleApplyCustom()} disabled={applyCustom.isPending || Object.keys(selectedFeatures).length === 0}>
+            {applyCustom.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Applica configurazione
+          </Button>
         </div>
       </div>
 
@@ -631,7 +463,7 @@ export default function CompanyPacchettoCustom() {
       <Dialog open={confirmExclusiveOpen} onOpenChange={setConfirmExclusiveOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-700">
+            <DialogTitle className="flex items-center gap-2 text-orange-700">
               <ShieldAlert className="h-5 w-5" />
               Conferma modalità esclusiva
             </DialogTitle>
@@ -640,7 +472,7 @@ export default function CompanyPacchettoCustom() {
                 Stai per applicare una configurazione che <strong>disabilita esplicitamente tutte le altre feature</strong>
                 non incluse nelle {totals.enabledCount} selezionate.
               </span>
-              <span className="block text-amber-700 font-medium">
+              <span className="block text-orange-700 font-medium">
                 Il cliente vedrà SOLO le feature che hai attivato qui. Operazione reversibile (puoi cambiare configurazione in qualsiasi momento).
               </span>
             </DialogDescription>
@@ -700,6 +532,6 @@ export default function CompanyPacchettoCustom() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PaginaAzienda>
   );
 }

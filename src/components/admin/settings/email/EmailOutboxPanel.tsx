@@ -6,9 +6,14 @@ import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { ComandiScheda } from "@/components/admin/settings/SchedaAperta";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -44,15 +49,6 @@ const STATUS_LABELS: Record<string, string> = {
   sent: "Inviata",
   failed: "Fallita",
   cancelled: "Annullata",
-};
-
-const STATUS_STYLES: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-800",
-  queued: "bg-blue-100 text-blue-800",
-  sending: "bg-amber-100 text-amber-800",
-  sent: "bg-green-100 text-green-800",
-  failed: "bg-destructive/10 text-destructive",
-  cancelled: "bg-muted text-muted-foreground",
 };
 
 const COUNT_STATUSES = ["draft", "queued", "sending", "sent", "failed", "cancelled"] as const;
@@ -128,114 +124,84 @@ export function EmailOutboxPanel() {
   });
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Inbox className="h-5 w-5" />
-              Email Outbox
-            </CardTitle>
-            <CardDescription>
-              Coda persistente con retry, lease worker e dead-letter
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={cn("h-4 w-4 mr-2", isFetching && "animate-spin")} />
-              Aggiorna
-            </Button>
-            <Button size="sm" onClick={() => processQueue.mutate()} disabled={processQueue.isPending}>
-              <Play className="h-4 w-4 mr-2" />
-              Processa 50
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Select value={status} onValueChange={(value) => setStatus(value as OutboxStatus)}>
-            <SelectTrigger className="w-48">
-              <SelectValue placeholder="Stato" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti</SelectItem>
-              {(["queued", "processing", "sent", "failed", "dead", "suppressed"] as const).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {STATUS_LABELS[s]} {counts[s] ? `(${counts[s]})` : ""}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {counts.dead > 0 && (
-            <Badge variant="destructive" className="gap-1">
-              <AlertTriangle className="h-3 w-3" />
-              {counts.dead} in dead-letter
-            </Badge>
-          )}
-        </div>
+    <div className="space-y-3">
+      <ComandiScheda
+        azioni={<BottoneAggiorna onClick={() => void refetch()} disabled={isFetching} inCorso={isFetching} />}
+        nuovo={
+          <Button size="sm" className="h-8 text-xs" onClick={() => processQueue.mutate()} disabled={processQueue.isPending}>
+            <Play />Processa 50
+          </Button>
+        } />
+      <BarraElenco label="Filtra la coda email">
+        <Select value={status} onValueChange={(value) => setStatus(value as OutboxStatus)}>
+          <SelectTrigger aria-label="Stato" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Stato" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti gli stati</SelectItem>
+            {COUNT_STATUSES.map((s) => (
+              <SelectItem key={s} value={s}>{STATUS_LABELS[s]}{counts[s] ? ` (${counts[s]})` : ""}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {counts.failed > 0 && <StatoTesto icona={AlertTriangle} tono="errore">{counts.failed} fallite</StatoTesto>}
+      </BarraElenco>
 
-        {isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 w-full" />)}
-          </div>
-        ) : error ? (
-          <Alert variant="destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
-              <span>Errore caricamento coda email: {formatError(error)}</span>
-              <Button variant="outline" size="sm" onClick={() => refetch()} className="h-7 gap-1 text-xs">
-                <RefreshCw className="h-3 w-3" /> Riprova
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : rows.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            Nessun job email trovato per questo filtro.
-          </div>
-        ) : (
-          <div className="rounded-md border overflow-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Destinatario</TableHead>
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Tentativi</TableHead>
-                  <TableHead>ID messaggio</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell
-                      className="whitespace-nowrap text-xs"
-                      title={`Creata: ${format(new Date(row.created_at), "dd MMM yy HH:mm", { locale: it })}`}
-                    >
-                      {format(new Date(row.scheduled_for || row.created_at), "dd MMM yy HH:mm", { locale: it })}
-                    </TableCell>
-                    <TableCell>
-                      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES[row.status] ?? "bg-muted text-muted-foreground")}>
-                        {STATUS_LABELS[row.status] ?? row.status}
-                      </span>
-                      {row.last_error && (
-                        <p className="mt-1 max-w-[260px] truncate text-xs text-destructive" title={row.last_error}>
-                          {row.last_error}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{(row.to_emails ?? []).join(", ") || "-"}</TableCell>
-                    <TableCell className="max-w-[280px] truncate" title={row.subject}>{row.subject}</TableCell>
-                    <TableCell>{row.attempts}/{row.max_attempts}</TableCell>
-                    <TableCell className="font-mono text-xs">{row.provider_message_id ?? "-"}</TableCell>
+      {error && (
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
+            <span>Errore caricamento coda email: {formatError(error)}</span>
+            <Button variant="outline" size="sm" onClick={() => refetch()} className="h-7 gap-1 text-xs">
+              <RefreshCw className="h-3 w-3" /> Riprova
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {!error && (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            {isLoading ? (
+              <div className="space-y-2 p-3">
+                {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+              </div>
+            ) : rows.length === 0 ? (
+              <StatoVuoto icona={Inbox} titolo="Nessun job email trovato per questo filtro." />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="whitespace-nowrap">
+                    <TableHead>Data</TableHead>
+                    <TableHead>Destinatario</TableHead>
+                    <TableHead>Stato</TableHead>
+                    <TableHead>Oggetto</TableHead>
+                    <TableHead>Errore</TableHead>
+                    <TableHead className="text-right">Tentativi</TableHead>
+                    <TableHead>ID messaggio</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((row) => {
+                    const destinatari = (row.to_emails ?? []).join(", ");
+                    return (
+                      <TableRow key={row.id} className="whitespace-nowrap">
+                        <TableCell className="tabular-nums text-muted-foreground" title={`Creata: ${format(new Date(row.created_at), "dd MMM yy HH:mm", { locale: it })}`}>
+                          {format(new Date(row.scheduled_for || row.created_at), "dd MMM yy HH:mm", { locale: it })}
+                        </TableCell>
+                        <TableCell className="max-w-56 truncate font-medium" title={destinatari || undefined}>{destinatari || "—"}</TableCell>
+                        <TableCell className={cn(row.status === "failed" && "font-medium text-destructive")}>{STATUS_LABELS[row.status] ?? row.status}</TableCell>
+                        <TableCell className="max-w-72 truncate" title={row.subject}>{row.subject}</TableCell>
+                        <TableCell className="max-w-56 truncate text-destructive" title={row.last_error ?? undefined}>{row.last_error || <span className="text-muted-foreground">—</span>}</TableCell>
+                        <TableCell className="text-right tabular-nums">{row.attempts}/{row.max_attempts}</TableCell>
+                        <TableCell className="max-w-48 truncate font-mono text-xs text-muted-foreground" title={row.provider_message_id ?? undefined}>{row.provider_message_id ?? "—"}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 }

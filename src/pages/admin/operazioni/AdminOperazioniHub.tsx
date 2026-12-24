@@ -94,22 +94,20 @@ export default function AdminOperazioniHub() {
     );
   };
 
-  // I vecchi link ?tab=alert e ?tab=audit mettono in evidenza il pulsante che li sostituisce.
-  const segnalato = "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200";
+  const altrePagine = [
+    { vecchiaScheda: "alert", etichetta: "Errori e allarmi", icona: HeartPulse, percorso: "/admin/salute", visibile: permissions.can_view_platform_stats },
+    { vecchiaScheda: "audit", etichetta: "Registro attività", icona: ShieldAlert, percorso: "/admin/impostazioni/audit", visibile: permissions.can_manage_companies },
+  ].filter((p) => p.visibile);
+  // Chi arriva da un vecchio link ?tab=alert o ?tab=audit trova in testata, in evidenza, la pagina che lo sostituisce.
+  const cercata = altrePagine.find((p) => p.vecchiaScheda === tabParam);
   return (
     <PaginaAzienda titolo="Operazioni" icona={Wrench}
-      azioni={<>
-        {permissions.can_view_platform_stats && (
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, tabParam === "alert" && segnalato)} title="Errori e allarmi: Salute piattaforma" onClick={() => navigate("/admin/salute")}>
-            <HeartPulse />Errori e allarmi
-          </Button>
-        )}
-        {permissions.can_manage_companies && (
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, tabParam === "audit" && segnalato)} onClick={() => navigate("/admin/impostazioni/audit")}>
-            <ShieldAlert />Registro attività
-          </Button>
-        )}
-      </>}
+      azioni={cercata && (
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200")} onClick={() => navigate(cercata.percorso)}>
+          <cercata.icona aria-hidden="true" />{cercata.etichetta}
+        </Button>
+      )}
+      altre={altrePagine.map(({ etichetta, icona, percorso }) => ({ etichetta, icona, onSelect: () => navigate(percorso) }))}
       schede={{ label: "Sezioni operazioni", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as OperazioniTab) }}>
       <TabsContent value={activeTab} className="mt-0 space-y-3">
         <Suspense fallback={<HubTabSkeleton />}>

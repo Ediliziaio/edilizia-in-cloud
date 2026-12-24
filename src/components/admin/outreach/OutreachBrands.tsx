@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avviso, Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
@@ -47,7 +49,6 @@ interface Peso {
 }
 const PESO_VUOTO: Peso = { domini: 0, caselle: 0, caselleConFirma: 0, sequenze: 0, sequenzeAttive: 0, ultimoInvio: null };
 
-const COLONNE = "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_5.5rem]";
 
 function FinestraEditor({ value, onChange }: { value: Finestra | null; onChange: (v: Finestra | null) => void }) {
   const f = value ?? FINESTRA_PREDEFINITA;
@@ -254,7 +255,7 @@ export function OutreachBrands({ companyId }: { companyId: string }) {
   });
 
   if (q.isLoading) {
-    return <section className="rounded-xl border border-border bg-muted/30 p-4"><div className="h-24 animate-pulse rounded-lg bg-muted/70" /></section>;
+    return <div className="h-24 animate-pulse rounded-xl border bg-card" />;
   }
   if (q.error && isMissingTableError(q.error)) {
     return <MigrationGate title="Brand (pool mittenti) — pronto" unlocks={[
@@ -263,7 +264,7 @@ export function OutreachBrands({ companyId }: { companyId: string }) {
       "From-name e reply-to dedicati per brand.",
     ]} />;
   }
-  if (q.error) return <Card><CardContent className="p-4 text-sm text-red-600">Errore: {q.error instanceof Error ? q.error.message : "imprevisto"}</CardContent></Card>;
+  if (q.error) return <Avviso ruolo="alert">Errore: {q.error instanceof Error ? q.error.message : "imprevisto"}</Avviso>;
 
   const brands = q.data ?? [];
   const attivi = brands.filter((b) => b.status === "active").length;
@@ -272,53 +273,45 @@ export function OutreachBrands({ companyId }: { companyId: string }) {
   const pesoEliminare = daEliminare ? pesoDi(daEliminare.id) : PESO_VUOTO;
 
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 shadow-sm sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <Building2 className="h-4 w-4 text-primary" /> Brand · pool mittenti
-            {brands.length > 0 && <span className="text-xs font-normal text-muted-foreground">{brands.length} · {attivi} attivi</span>}
-          </h3>
-          <p className="mt-0.5 max-w-2xl text-xs text-muted-foreground">
-            Ogni brand è un pool isolato di domini e caselle: le sequenze scelgono il brand e spediscono solo da lì, così la reputazione resta separata per marchio.
-          </p>
-        </div>
-        {!nuovo && <Button size="sm" variant="outline" className="h-8 gap-1.5 bg-card" onClick={() => { setNuovo(true); setAperto(null); }}><Plus className="h-3.5 w-3.5" /> Brand</Button>}
-      </header>
-
+    <Riquadro titolo="Brand · pool mittenti" icona={Building2} tabella={brands.length > 0}
+      nota={brands.length > 0 && `${brands.length} · ${attivi} attivi`}
+      destra={!nuovo && <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => { setNuovo(true); setAperto(null); }}><Plus aria-hidden="true" /> Brand</Button>}>
       {nuovo && (
-        <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-          <p className="mb-3 text-sm font-semibold text-foreground">Nuovo brand</p>
+        <div className={brands.length > 0 ? "border-b p-3" : ""}>
+          <p className="mb-3 text-[13px] font-medium">Nuovo brand</p>
           <BrandForm iniziale={valoriDaBrand()} salvando={crea.isPending} etichetta="Crea brand"
             onSalva={(v) => crea.mutate(v)} onAnnulla={() => setNuovo(false)} />
         </div>
       )}
-
       {brands.length === 0 ? (
-        !nuovo && (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card px-6 py-8 text-center">
-            <p className="text-sm font-semibold text-foreground">Nessun brand</p>
-            <p className="mt-1 max-w-sm text-xs text-muted-foreground">Creane uno per ogni marchio (es. «EIC cold», «Marketing edile»): domini, firma e identità mittente dedicate.</p>
-            <Button size="sm" className="mt-3 gap-1.5" onClick={() => setNuovo(true)}><Plus className="h-3.5 w-3.5" /> Crea brand</Button>
-          </div>
-        )
+        !nuovo && <p className="text-sm text-muted-foreground"><strong className="font-medium text-foreground">Nessun brand.</strong> Creane uno per ogni marchio (es. «EIC cold», «Marketing edile»): domini, firma e identità mittente dedicate.</p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className={`hidden gap-3 border-b border-border bg-muted/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid ${COLONNE}`}>
-            <span>Brand</span><span>Pool</span><span>Mittente · firma</span><span>Orari · ritmo</span><span>Stile</span><span>Link · footer</span><span className="text-right">Azioni</span>
-          </div>
-          {brands.map((b) => (
-            <RigaBrand key={b.id} brand={b} peso={pesoDi(b.id)} pesoNoto={!!pesi.data}
-              aperta={aperto === b.id}
-              onApri={() => { setAperto(aperto === b.id ? null : b.id); setNuovo(false); }}
-              onSalva={(v) => salva.mutate({ id: b.id, v })} salvando={salva.isPending}
-              onAttiva={() => cambiaStato.mutate({ id: b.id, attivo: true })}
-              onPausa={() => setDaFermare(b)}
-              onElimina={() => setDaEliminare(b)}
-              occupato={cambiaStato.isPending || elimina.isPending} />
-          ))}
-        </div>
+        <Table>
+          <TableHeader className="max-md:sr-only">
+            <TableRow>
+              <TableHead>Brand</TableHead><TableHead>Stato</TableHead><TableHead className="text-right">Domini</TableHead><TableHead className="text-right">Caselle</TableHead>
+              <TableHead className="text-right" title="Sequenze attive su quelle del brand">Sequenze attive</TableHead><TableHead>Ultimo invio</TableHead><TableHead>Mittente</TableHead><TableHead>Risposte a</TableHead>
+              <TableHead>Firma</TableHead><TableHead>Orari</TableHead><TableHead title="Primi contatti al giorno per casella">Nuovi al giorno</TableHead><TableHead>Stile</TableHead><TableHead title="La frase che invita a rispondere no">Frase «no»</TableHead>
+              <TableHead>Link</TableHead><TableHead>Footer</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {brands.map((b) => (
+              <RigaBrand key={b.id} brand={b} peso={pesoDi(b.id)} pesoNoto={!!pesi.data}
+                aperta={aperto === b.id}
+                onApri={() => { setAperto(aperto === b.id ? null : b.id); setNuovo(false); }}
+                onSalva={(v) => salva.mutate({ id: b.id, v })} salvando={salva.isPending}
+                onAttiva={() => cambiaStato.mutate({ id: b.id, attivo: true })}
+                onPausa={() => setDaFermare(b)}
+                onElimina={() => setDaEliminare(b)}
+                occupato={cambiaStato.isPending || elimina.isPending} />
+            ))}
+          </TableBody>
+        </Table>
       )}
+      <p className={brands.length > 0 ? "border-t px-3 py-2 text-xs text-muted-foreground" : "mt-1 text-xs text-muted-foreground"}>
+        Ogni brand è un pool isolato di domini e caselle: le sequenze scelgono il brand e spediscono solo da lì, così la reputazione resta separata per marchio.
+      </p>
 
       <Conferma
         aperta={!!daFermare} onChiudi={() => setDaFermare(null)} distruttiva={false}
@@ -336,7 +329,7 @@ export function OutreachBrands({ companyId }: { companyId: string }) {
         conferma="Elimina brand"
         onConferma={() => { if (daEliminare) elimina.mutate(daEliminare.id); }}
       />
-    </section>
+    </Riquadro>
   );
 }
 
@@ -349,106 +342,65 @@ function RigaBrand({ brand: b, peso, pesoNoto, aperta, onApri, onSalva, salvando
   const firma = riassuntoFirma(b.signature, peso.caselle, peso.caselleConFirma);
   const umano = b.stile_umano !== false;
   const bloccoElimina = pesoNoto ? motivoNonEliminabile(peso.sequenzeAttive) : "Sto contando le sequenze del brand…";
-  const ambra = "text-amber-700";
-  const muto = "text-muted-foreground/70";
+  const daSistemare = "text-orange-700 dark:text-orange-300";
+  const TESTO = "max-w-48 truncate";
+  // Attivo non vuol dire che spedisca: la data dell'ultima email lo dice.
+  const contate = pesoNoto && peso.caselle > 0;
+  const fermo = contate && brandFermo(b, peso.sequenzeAttive, peso.ultimoInvio);
+  const giorni = peso.ultimoInvio ? giorniDa(peso.ultimoInvio) : 0;
 
   return (
-    <div className={`border-b border-border/70 last:border-0 ${attivo ? "" : "bg-muted/20"}`}>
-      {/* Telefono: nome e azioni in alto, i dati su due colonne sotto. Da lg una riga sola. */}
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-3 py-2 text-xs lg:items-center ${COLONNE}`}>
-        {/* Brand e stato */}
-        <div className="flex min-w-0 items-start gap-2 max-lg:row-start-1">
-          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${attivo ? "bg-emerald-500" : "bg-muted-foreground/40"}`} aria-hidden />
-          <div className="min-w-0">
-            <button type="button" onClick={onApri} className="block max-w-full truncate text-left text-sm font-semibold text-foreground hover:underline" title={`Modifica ${b.name}`}>{b.name}</button>
-            <span className={`block text-[11px] ${attivo ? "text-emerald-700" : "text-muted-foreground"}`}>
-              {attivo ? "attivo" : b.status === "paused" ? "in pausa: non spedisce" : b.status === "archived" ? "archiviato" : b.status}
-            </span>
-          </div>
-        </div>
-        <div className="col-span-2 grid grid-cols-2 gap-x-3 gap-y-1.5 lg:contents">
-        {/* Pool */}
-        <div className="text-muted-foreground">
-          <span className="lg:hidden">Pool: </span>
-          {peso.domini === 0 && peso.caselle === 0
-            ? <span className={muto}>nessun dominio</span>
-            : <span className="text-foreground">{peso.domini} domini · {peso.caselle} caselle</span>}
-          <span className="block">{peso.sequenze === 0 ? "nessuna sequenza" : `${peso.sequenzeAttive}/${peso.sequenze} sequenze attive`}</span>
-          {pesoNoto && peso.caselle > 0 && (() => {
-            // Attivo non vuol dire che spedisca: la data dell'ultima email lo dice.
-            const fermo = brandFermo(b, peso.sequenzeAttive, peso.ultimoInvio);
-            const quando = peso.ultimoInvio
-              ? `ultimo invio ${dataBreve(peso.ultimoInvio)}${giorniDa(peso.ultimoInvio) ? ` · ${giorniDa(peso.ultimoInvio)} gg fa` : " · oggi"}`
-              : "mai spedito";
-            return (
-              <span className={`block ${fermo ? `font-medium ${ambra}` : ""}`}
-                title={fermo ? "Il brand è attivo e ha sequenze attive, ma da più di una settimana non parte niente dalle sue caselle: guarda freni e iscritti delle sequenze in «Sequenze»." : "L'ultima email di outreach partita da una casella del brand (il warm-up non conta)"}>
-                {quando}
-              </span>
-            );
-          })()}
-        </div>
-        {/* Mittente e firma */}
-        <div className="min-w-0">
-          <span className="block truncate text-foreground" title={b.from_name ?? undefined}>{b.from_name || <span className={muto}>nome della casella</span>}</span>
-          <span className="block truncate text-muted-foreground" title={b.reply_to ? `Le risposte vanno a ${b.reply_to}` : "Nessun reply-to: si risponde alla casella che ha scritto"}>
-            firma <span className={firma.tono === "attenzione" ? ambra : ""}>{firma.testo}</span>
-            {b.reply_to && <> · <span className="font-mono">↩ {b.reply_to}</span></>}
-          </span>
-        </div>
-        {/* Orari e ritmo */}
-        <div className="min-w-0">
-          <span className="block text-foreground lg:truncate" title={descriviFinestra(b.send_window)}>{descriviFinestra(b.send_window)}</span>
-          {b.new_per_day != null
-            ? <span className="block text-muted-foreground">{b.new_per_day} nuovi/g per casella</span>
-            : <span className={`block ${ambra}`} title="Senza tetto ai primi contatti i nuovi si mangiano il posto dei follow-up">nessun tetto ai nuovi</span>}
-        </div>
-        {/* Stile */}
-        <div className="min-w-0">
-          {umano
-            ? <span className="block text-emerald-700">stile umano</span>
-            : <span className={`block ${ambra}`} title="List-Unsubscribe, link tracciati e pixel">stile mailer</span>}
-          {umano && (
-            <span className="block truncate text-muted-foreground" title={b.frase_uscita ?? FRASE_USCITA_DEFAULT}>
-              {b.frase_uscita_automatica === false ? "senza frase «no»" : b.frase_uscita ? "frase «no» propria" : "frase «no» standard"}
-            </span>
-          )}
-        </div>
-        {/* Link e footer */}
-        <div className="min-w-0">
-          {umano
-            ? <span className={`block ${muto}`}>link non tracciati</span>
-            : b.tracking_base_url
-              ? <span className="block truncate font-mono text-foreground" title={b.tracking_base_url}>{b.tracking_base_url}</span>
-              : <span className={`block ${ambra}`}>link su dominio di piattaforma</span>}
-          {b.footer_address
-            ? <span className="block truncate text-muted-foreground" title={b.footer_address}>{b.footer_address}</span>
-            : <span className={`block ${ambra}`}>footer senza indirizzo</span>}
-        </div>
-        </div>
-        {/* Azioni */}
-        <div className="flex items-center gap-0.5 justify-end max-lg:col-start-2 max-lg:row-start-1">
-          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onApri} title={aperta ? "Chiudi" : "Modifica"} aria-label={`${aperta ? "Chiudi" : "Modifica"} ${b.name}`}>
-            {aperta ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
-          </Button>
-          {attivo ? (
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={occupato} onClick={onPausa} title="Metti in pausa" aria-label={`Metti in pausa ${b.name}`}><Pause className="h-3.5 w-3.5" /></Button>
-          ) : (
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={occupato} onClick={onAttiva} title="Attiva" aria-label={`Attiva ${b.name}`}><Play className="h-3.5 w-3.5" /></Button>
-          )}
-          {/* Il title sta sullo span: su un bottone disabilitato non compare. */}
-          <span title={bloccoElimina ?? "Elimina"}>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" disabled={occupato || !!bloccoElimina} onClick={onElimina} aria-label={`Elimina ${b.name}`}>
-              <Trash2 className="h-3.5 w-3.5" />
+    <>
+      <RigaScheda className={attivo ? "" : "bg-muted/20"}>
+        <TableCell className={`${TESTO} font-medium`}>
+          <button type="button" onClick={onApri} className="max-w-full truncate text-left hover:text-primary hover:underline" title={`Modifica ${b.name}`}>{b.name}</button>
+        </TableCell>
+        <TableCell title={b.status === "paused" ? "In pausa: non spedisce" : undefined}>
+          <span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full ${attivo ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
+          {attivo ? "Attivo" : b.status === "paused" ? "In pausa" : b.status === "archived" ? "Archiviato" : b.status}
+        </TableCell>
+        <Dato nome="Domini" className="text-right tabular-nums">{peso.domini}</Dato>
+        <Dato nome="Caselle" className="text-right tabular-nums">{peso.caselle}</Dato>
+        <Dato nome="Sequenze attive" className="text-right tabular-nums">{peso.sequenzeAttive}/{peso.sequenze}</Dato>
+        <Dato nome="Ultimo invio" className={fermo ? `font-medium ${daSistemare}` : ""}
+          title={fermo ? "Il brand è attivo e ha sequenze attive, ma da più di una settimana non parte niente dalle sue caselle: guarda freni e iscritti delle sequenze in «Sequenze»." : "L'ultima email di outreach partita da una casella del brand (il warm-up non conta)"}>
+          {!contate ? "—" : !peso.ultimoInvio ? "mai spedito" : `${dataBreve(peso.ultimoInvio)}${giorni ? ` · ${giorni} gg fa` : " · oggi"}`}
+        </Dato>
+        <Dato nome="Mittente" className={TESTO} title={b.from_name ?? undefined}>{b.from_name || <span className="text-muted-foreground">nome della casella</span>}</Dato>
+        <Dato nome="Risposte a" className={TESTO} title={b.reply_to ? `Le risposte vanno a ${b.reply_to}` : "Nessun reply-to: si risponde alla casella che ha scritto"}>{b.reply_to || <span className="text-muted-foreground">chi ha scritto</span>}</Dato>
+        <Dato nome="Firma" className={firma.tono === "attenzione" ? daSistemare : ""}>{firma.testo}</Dato>
+        <Dato nome="Orari" className={TESTO} title={descriviFinestra(b.send_window)}>{descriviFinestra(b.send_window)}</Dato>
+        <Dato nome="Nuovi al giorno" className={b.new_per_day != null ? "tabular-nums" : daSistemare} title={b.new_per_day != null ? "Per casella" : "Senza tetto ai primi contatti i nuovi si mangiano il posto dei follow-up"}>{b.new_per_day ?? "nessun tetto"}</Dato>
+        <Dato nome="Stile" className={umano ? "" : daSistemare} title={umano ? undefined : "List-Unsubscribe, link tracciati e pixel"}>{umano ? "umano" : "mailer"}</Dato>
+        <Dato nome="Frase «no»" title={umano ? b.frase_uscita ?? FRASE_USCITA_DEFAULT : undefined}>{!umano ? "—" : b.frase_uscita_automatica === false ? "senza" : b.frase_uscita ? "propria" : "standard"}</Dato>
+        <Dato nome="Link" className={umano || b.tracking_base_url ? TESTO : daSistemare} title={b.tracking_base_url ?? undefined}>{umano ? "non tracciati" : b.tracking_base_url || "su dominio di piattaforma"}</Dato>
+        <Dato nome="Footer" className={b.footer_address ? TESTO : daSistemare} title={b.footer_address ?? undefined}>{b.footer_address || "senza indirizzo"}</Dato>
+        <TableCell className="!py-1 text-right max-md:col-span-2">
+          <span className="inline-flex items-center gap-0.5 max-md:-ml-1.5">
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onApri} title={aperta ? "Chiudi" : "Modifica"} aria-label={`${aperta ? "Chiudi" : "Modifica"} ${b.name}`}>
+              {aperta ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
             </Button>
+            {attivo ? (
+              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={occupato} onClick={onPausa} title="Metti in pausa" aria-label={`Metti in pausa ${b.name}`}><Pause className="h-3.5 w-3.5" /></Button>
+            ) : (
+              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" disabled={occupato} onClick={onAttiva} title="Attiva" aria-label={`Attiva ${b.name}`}><Play className="h-3.5 w-3.5" /></Button>
+            )}
+            {/* Il title sta sullo span: su un bottone disabilitato non compare. */}
+            <span title={bloccoElimina ?? "Elimina"}>
+              <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive" disabled={occupato || !!bloccoElimina} onClick={onElimina} aria-label={`Elimina ${b.name}`}>
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </span>
           </span>
-        </div>
-      </div>
+        </TableCell>
+      </RigaScheda>
       {aperta && (
-        <div className="border-t border-border/70 bg-muted/20 p-3">
-          <BrandForm iniziale={valoriDaBrand(b)} salvando={salvando} etichetta="Salva" onSalva={onSalva} onAnnulla={onApri} />
-        </div>
+        <TableRow className="bg-muted/20 hover:bg-muted/20">
+          <TableCell colSpan={16} className="!p-3">
+            <BrandForm iniziale={valoriDaBrand(b)} salvando={salvando} etichetta="Salva" onSalva={onSalva} onAnnulla={onApri} />
+          </TableCell>
+        </TableRow>
       )}
-    </div>
+    </>
   );
 }

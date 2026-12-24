@@ -84,7 +84,7 @@ export function Tabella({ titolo, colonne, righe, totale }: {
                       </Tag>
                     );
                   })}
-                  {espandibile && <td className="py-1 pr-2 text-right">
+                  {espandibile && <td className="text-clip px-1 py-1 text-right">
                     {apribile && <button type="button" aria-expanded={aperta} aria-label={"Dettagli: " + riga.nome} onClick={() => cambia(riga.chiave)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform", aperta && "rotate-180")} />

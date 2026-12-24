@@ -1,20 +1,11 @@
-/**
- * AIHealthDashboard — health del sistema AI per super_admin
- *
- * Aggrega le 4 view DB esistenti:
- * - v_silvio_agent_mission_health (active, waiting_approval, failed_7d, ...)
- * - v_silvio_agent_performance (per agent: tasks_total, completed, failed)
- * - v_silvio_agent_tool_health (tool_name, calls_7d, failures, latency)
- * - silvio_self_improvement_log (ultime iterazioni learning)
- *
- * Usato da AIMonitorPage tab "Health" per dare un quadro a colpo d'occhio.
- */
+/** Salute dell'AI: missioni della settimana, lavoro di ogni agente, strumenti, ultime analisi di apprendimento. */
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Activity, AlertTriangle, CheckCircle2, Clock, Zap } from "lucide-react";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 
 interface MissionHealth {
   active_missions: number;
@@ -119,189 +110,76 @@ export function AIHealthDashboard() {
     staleTime: 60 * 1000,
   });
 
+  const numero = (n: number | null | undefined) => n?.toFixed(0) ?? "—";
   return (
-    <div className="space-y-4">
-      {/* Mission Health KPI */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Activity className="h-4 w-4" /> Missioni Multi-Agent (ultimi 7 giorni)
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingMission ? (
-            <Skeleton className="h-20 w-full" />
-          ) : !missionHealth ? (
-            <p className="text-sm text-muted-foreground">Nessun dato disponibile.</p>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-              <div>
-                <div className="text-2xl font-bold">{missionHealth.active_missions}</div>
-                <div className="text-xs text-muted-foreground">Attive ora</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-amber-600">
-                  {missionHealth.waiting_approval_missions}
-                </div>
-                <div className="text-xs text-muted-foreground">In attesa approval</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-rose-600">
-                  {missionHealth.failed_missions_7d}/{missionHealth.missions_7d}
-                </div>
-                <div className="text-xs text-muted-foreground">Failed/total 7gg</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold">${missionHealth.total_cost_usd_7d?.toFixed(2)}</div>
-                <div className="text-xs text-muted-foreground">Costo 7gg</div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+    <>
+      <NumeriPagina titolo="Missioni, 7 giorni" inAttesa={loadingMission} numeri={[
+        { nome: "Attive ora", valore: missionHealth?.active_missions ?? "—" },
+        { nome: "Da approvare", valore: missionHealth?.waiting_approval_missions ?? "—", tono: missionHealth?.waiting_approval_missions ? "attenzione" : "neutro" },
+        { nome: "Fallite", valore: missionHealth ? `${missionHealth.failed_missions_7d} su ${missionHealth.missions_7d}` : "—", tono: missionHealth?.failed_missions_7d ? "critico" : "neutro" },
+        { nome: "Costo", valore: missionHealth ? `${missionHealth.total_cost_usd_7d?.toFixed(2).replace(".", ",")} $` : "—" },
+      ]} />
+      <p className="px-1 text-xs text-muted-foreground">
+        Missioni e coda si gestiscono in <Link to="/admin/ai?tab=agents" className="font-medium text-foreground underline underline-offset-2">Operativo</Link>, i costi azienda per azienda in <Link to="/admin/ai?section=monitor&tab=usage" className="font-medium text-foreground underline underline-offset-2">Consumi e costi</Link>.
+      </p>
 
-      {/* Agent performance */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4" /> Performance per Agent
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingAgents ? (
-            <Skeleton className="h-32 w-full" />
-          ) : agentPerf.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nessun agent ha eseguito task.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Agent</th>
-                    <th className="px-3 py-2 text-right">Tasks tot</th>
-                    <th className="px-3 py-2 text-right">Done</th>
-                    <th className="px-3 py-2 text-right">Failed</th>
-                    <th className="px-3 py-2 text-right">QA blocked</th>
-                    <th className="px-3 py-2 text-right">Avg sec</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {agentPerf.map((a) => (
-                    <tr key={a.agent_key} className="border-t">
-                      <td className="px-3 py-2 font-mono text-xs">
-                        {a.display_name}
-                        {!a.enabled ? (
-                          <Badge variant="outline" className="ml-2 text-[9px]">disabled</Badge>
-                        ) : null}
-                      </td>
-                      <td className="px-3 py-2 text-right">{a.tasks_total}</td>
-                      <td className="px-3 py-2 text-right text-emerald-600">{a.tasks_completed}</td>
-                      <td className="px-3 py-2 text-right text-rose-600">{a.tasks_failed}</td>
-                      <td className="px-3 py-2 text-right text-amber-600">{a.qa_blocked_count}</td>
-                      <td className="px-3 py-2 text-right">{a.avg_seconds?.toFixed(0) ?? "–"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Riquadro titolo="Agenti" pieno>
+        {loadingAgents ? <Skeleton className="m-4 h-24" /> : agentPerf.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessun agente ha ancora lavorato.</p> : (
+          <ElencoTabella
+            nome="Lavoro degli agenti"
+            righe={agentPerf}
+            chiave={(a) => a.agent_key}
+            colonne={[
+              { titolo: "Agente", cella: (a) => a.display_name },
+              { titolo: "Stato", cella: (a) => <Stato tono={a.enabled ? "buono" : "spento"}>{a.enabled ? "Attivo" : "Spento"}</Stato>, telefono: "destra" },
+              { titolo: "Compiti", numero: true, cella: (a) => a.tasks_total },
+              { titolo: "Fatti", numero: true, cella: (a) => a.tasks_completed },
+              { titolo: "Falliti", numero: true, cella: (a) => a.tasks_failed > 0 ? <span className="text-red-700">{a.tasks_failed}</span> : 0 },
+              { titolo: "Fermati dal controllo", numero: true, cella: (a) => a.qa_blocked_count > 0 ? <span className="text-orange-700">{a.qa_blocked_count}</span> : 0 },
+              { titolo: "Durata media (s)", numero: true, cella: (a) => numero(a.avg_seconds) },
+            ]}
+          />
+        )}
+      </Riquadro>
 
-      {/* Tool health */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Clock className="h-4 w-4" /> Tool Health (top 20 ultimi 7gg)
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingTools ? (
-            <Skeleton className="h-32 w-full" />
-          ) : toolHealth.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nessun tool call recente.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Tool</th>
-                    <th className="px-3 py-2 text-right">Calls</th>
-                    <th className="px-3 py-2 text-right">Failed</th>
-                    <th className="px-3 py-2 text-right">Avg ms</th>
-                    <th className="px-3 py-2 text-right">P95 ms</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {toolHealth.map((t) => {
-                    const failRate = t.total_calls_7d > 0
-                      ? (t.failed_calls_7d / t.total_calls_7d) * 100
-                      : 0;
-                    return (
-                      <tr key={t.tool_name} className="border-t">
-                        <td className="px-3 py-2 font-mono text-xs">{t.tool_name}</td>
-                        <td className="px-3 py-2 text-right">{t.total_calls_7d}</td>
-                        <td className={`px-3 py-2 text-right ${failRate > 10 ? "text-rose-600 font-medium" : ""}`}>
-                          {t.failed_calls_7d}
-                          {failRate > 0 ? ` (${failRate.toFixed(0)}%)` : ""}
-                        </td>
-                        <td className="px-3 py-2 text-right">{t.avg_duration_ms?.toFixed(0) ?? "–"}</td>
-                        <td className="px-3 py-2 text-right">{t.p95_duration_ms?.toFixed(0) ?? "–"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Riquadro titolo="Strumenti" nota="I 20 più usati negli ultimi 7 giorni." pieno>
+        {loadingTools ? <Skeleton className="m-4 h-24" /> : toolHealth.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessuno strumento usato di recente.</p> : (
+          <ElencoTabella
+            nome="Strumenti degli agenti"
+            righe={toolHealth}
+            chiave={(t) => t.tool_name}
+            colonne={[
+              { titolo: "Strumento", cella: (t) => t.tool_name },
+              { titolo: "Chiamate", numero: true, cella: (t) => t.total_calls_7d },
+              { titolo: "Fallite", numero: true, cella: (t) => {
+                const quota = t.total_calls_7d > 0 ? (t.failed_calls_7d / t.total_calls_7d) * 100 : 0;
+                return <Stato tono={quota > 10 ? "critico" : "neutro"}>{t.failed_calls_7d}{quota > 0 ? ` (${quota.toFixed(0)}%)` : ""}</Stato>;
+              } },
+              { titolo: "Tempo medio (ms)", numero: true, cella: (t) => numero(t.avg_duration_ms) },
+              { titolo: "Le più lente (ms)", numero: true, cella: (t) => numero(t.p95_duration_ms) },
+              { titolo: "Ultimo errore", cella: (t) => t.last_error_message ? <TestoLungo testo={t.last_error_message} /> : "—" },
+            ]}
+          />
+        )}
+      </Riquadro>
 
-      {/* Self-learning recent runs */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Zap className="h-4 w-4" /> Self-Improvement (ultime 8 run)
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingLearning ? (
-            <Skeleton className="h-24 w-full" />
-          ) : learning.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nessuna run di self-improvement ancora eseguita.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {learning.map((l) => (
-                <div key={l.id} className="flex items-center justify-between text-xs border-b pb-1">
-                  <span className="font-mono">{new Date(l.run_at).toLocaleString("it-IT")}</span>
-                  <div className="flex gap-2">
-                    <Badge variant="outline" className={l.ok ? "text-emerald-700" : "text-rose-700"}>
-                      {l.ok ? "ok" : "errore"}
-                    </Badge>
-                    <span>+{l.gold_added} gold</span>
-                    <span>+{l.avoid_added} avoid</span>
-                    <span>↑{l.promoted_to_memory} promoted</span>
-                    <span>{l.duration_ms != null ? `${Math.round(l.duration_ms / 1000)}s` : "—"}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Note alert */}
-      <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/10 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-        <span>
-          Per dettaglio missioni e gestione coda azioni vai a{" "}
-          <a href="/admin/ai-operate" className="underline font-medium">AI Operate</a>.
-          Per dettaglio costi azienda-per-azienda vai a{" "}
-          <a href="/admin/ai-monitor?tab=usage" className="underline font-medium">AI Monitor → Usage</a>.
-        </span>
-      </div>
-    </div>
+      <Riquadro titolo="Apprendimento" nota="Le ultime 8 analisi." pieno>
+        {loadingLearning ? <Skeleton className="m-4 h-24" /> : learning.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessuna analisi ancora eseguita.</p> : (
+          <ElencoTabella
+            nome="Ultime analisi di apprendimento"
+            righe={learning}
+            chiave={(l) => l.id}
+            colonne={[
+              { titolo: "Data", cella: (l) => new Date(l.run_at).toLocaleString("it-IT") },
+              { titolo: "Esito", cella: (l) => <Stato tono={l.ok ? "buono" : "critico"}>{l.ok ? "Riuscita" : "Errore"}</Stato>, telefono: "destra" },
+              { titolo: "Esempi utili", numero: true, cella: (l) => `+${l.gold_added}` },
+              { titolo: "Da evitare", numero: true, cella: (l) => `+${l.avoid_added}` },
+              { titolo: "In memoria", numero: true, cella: (l) => l.promoted_to_memory },
+              { titolo: "Durata", numero: true, cella: (l) => l.duration_ms != null ? `${Math.round(l.duration_ms / 1000)} s` : "—" },
+            ]}
+          />
+        )}
+      </Riquadro>
+    </>
   );
 }

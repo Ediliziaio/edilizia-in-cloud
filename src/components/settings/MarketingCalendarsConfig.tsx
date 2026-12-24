@@ -156,7 +156,7 @@ function normalizeSettingsTab(value: string | null) {
     : "calendars";
 }
 
-export default function MarketingCalendarsConfig() {
+export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le schede le disegna la pagina sopra (area superadmin). */ schedeInTestata?: boolean } = {}) {
   const t = useT();
   const { effectiveCompany, user, role } = useAuth();
   const effectiveCompanyId = effectiveCompany?.id;
@@ -837,12 +837,12 @@ export default function MarketingCalendarsConfig() {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         {/* Schede nell'ordine in cui si usano. I valori nell'indirizzo (?tab=availability, ?tab=preferences) non cambiano: ricerca e
             collegamenti già in giro continuano ad aprire la scheda giusta. */}
-        <TabsList className="w-full sm:w-auto max-w-full h-auto flex-wrap justify-start gap-1 sm:flex-nowrap overflow-x-auto">
+        {!schedeInTestata && <TabsList className="w-full sm:w-auto max-w-full h-auto flex-wrap justify-start gap-1 sm:flex-nowrap overflow-x-auto">
           <TabsTrigger value="calendars" className="gap-2 shrink-0 max-md:min-h-11"><CalendarDays className="h-4 w-4" />{t("Calendari")}</TabsTrigger>
           <TabsTrigger value="availability" className="gap-2 shrink-0 max-md:min-h-11"><Clock className="h-4 w-4" />{t("Orari")}</TabsTrigger>
           <TabsTrigger value="preferences" className="gap-2 shrink-0 max-md:min-h-11"><Route className="h-4 w-4" />{t("Spostamenti")}</TabsTrigger>
           <TabsTrigger value="connections" className="gap-2 shrink-0 max-md:min-h-11"><Link2 className="h-4 w-4" />{t("Collegamenti")}</TabsTrigger>
-        </TabsList>
+        </TabsList>}
 
         {/* TAB: CALENDARI */}
         {/* 09/09/2026 — I quattro pannelli erano montati a forza tutti insieme:

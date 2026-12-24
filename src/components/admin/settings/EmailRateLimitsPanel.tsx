@@ -15,11 +15,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Gauge, Info, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 // ── Config: limiti noti da codice (single source of truth: Edge Functions) ──
 interface RateLimitEntry {
@@ -101,109 +100,55 @@ export function EmailRateLimitsPanel() {
   });
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          I limiti di rate sono costanti di codice nelle Edge Functions per
-          predicibilità e resilienza. Per modificarli serve un deploy.
-          Questa pagina è di sola lettura e serve a controllare il carico
-          corrente.
-        </AlertDescription>
-      </Alert>
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        I limiti di rate sono costanti di codice nelle Edge Functions per predicibilità e resilienza: per modificarli serve un
+        deploy. Questa pagina è di sola lettura e serve a controllare il carico corrente (chiamate nell'ultima ora, tracciate in{" "}
+        <code>edge_function_rate_limits</code>).
+        {usageQuery.isFetching && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" aria-label="Aggiornamento conteggi…" />}
+      </p>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Gauge className="h-4 w-4" />
-            Rate limit Edge Functions email
-          </CardTitle>
-          <CardDescription>
-            Limiti correnti + chiamate nell'ultima ora (tracciate in
-            <code className="text-xs bg-muted px-1.5 py-0.5 rounded mx-1">
-              edge_function_rate_limits
-            </code>
-            ).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-muted-foreground border-b">
-                  <th className="py-2 pr-4">Funzione</th>
-                  <th className="py-2 pr-4">Scope</th>
-                  <th className="py-2 pr-4 text-right">Limite</th>
-                  <th className="py-2 pr-4 text-right">Throughput</th>
-                  <th className="py-2 text-right">Ultima ora</th>
-                </tr>
-              </thead>
-              <tbody>
-                {LIMITS.map((l) => {
-                  const usage = usageQuery.data?.[l.functionName];
-                  const hasUsageTracking = l.functionName === "send-transactional-v2";
-                  return (
-                    <tr key={l.functionName} className="border-b last:border-b-0 hover:bg-muted/30">
-                      <td className="py-3 pr-4">
-                        <p className="font-medium">{l.humanName}</p>
-                        <p className="text-xs text-muted-foreground">{l.purpose}</p>
-                        <p className="text-xs text-muted-foreground font-mono mt-0.5">
-                          {l.source}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <Badge variant="outline" className="text-xs font-normal">
-                          {l.scope}
-                        </Badge>
-                      </td>
-                      <td className="py-3 pr-4 text-right font-mono text-sm whitespace-nowrap">
-                        {l.maxCalls.toLocaleString("it-IT")} / {formatWindow(l.windowSeconds)}
-                      </td>
-                      <td className="py-3 pr-4 text-right font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {formatRate(l.maxCalls, l.windowSeconds)}
-                      </td>
-                      <td className="py-3 text-right font-mono text-sm whitespace-nowrap">
-                        {hasUsageTracking ? (
-                          usageQuery.isLoading ? (
-                            <Skeleton className="h-4 w-10 ml-auto" />
-                          ) : (
-                            <span
-                              className={
-                                (usage ?? 0) > l.maxCalls * 0.8
-                                  ? "text-destructive font-semibold"
-                                  : "text-muted-foreground"
-                              }
-                            >
-                              {(usage ?? 0).toLocaleString("it-IT")}
-                            </span>
-                          )
-                        ) : (
-                          <span className="text-xs text-muted-foreground italic">
-                            RPC-based
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {usageQuery.isFetching && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground mt-3">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Aggiornamento conteggi…
-            </div>
-          )}
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead>Funzione</TableHead>
+                <TableHead className="text-right">Limite</TableHead>
+                <TableHead className="text-right">Throughput</TableHead>
+                <TableHead className="text-right">Ultima ora</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead>A cosa serve</TableHead>
+                <TableHead>Sorgente</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {LIMITS.map((l) => {
+                const usage = usageQuery.data?.[l.functionName] ?? 0;
+                return (
+                  <TableRow key={l.functionName} className="whitespace-nowrap">
+                    <TableCell className="font-medium">{l.humanName}</TableCell>
+                    <TableCell className="text-right tabular-nums">{l.maxCalls.toLocaleString("it-IT")} / {formatWindow(l.windowSeconds)}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{formatRate(l.maxCalls, l.windowSeconds)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {l.functionName !== "send-transactional-v2" ? <span className="text-muted-foreground">RPC-based</span>
+                        : usageQuery.isLoading ? <Skeleton className="ml-auto h-4 w-10" />
+                        : <span className={usage > l.maxCalls * 0.8 ? "font-semibold text-destructive" : undefined}>{usage.toLocaleString("it-IT")}</span>}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{l.scope}</TableCell>
+                    <TableCell className="max-w-72 truncate text-muted-foreground" title={l.purpose}>{l.purpose}</TableCell>
+                    <TableCell className="max-w-64 truncate font-mono text-xs text-muted-foreground" title={l.source}>{l.source}</TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Note operative</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground space-y-2">
+        <CardHeader className="p-3 pb-1"><CardTitle className="text-sm font-semibold">Note operative</CardTitle></CardHeader>
+        <CardContent className="space-y-2 p-3 pt-0 text-xs text-muted-foreground">
           <p>
             <strong className="text-foreground">send-transactional-v2</strong> conta
             per-utente: una fattura run batch di 100 email consuma 100 chiamate
@@ -212,13 +157,13 @@ export function EmailRateLimitsPanel() {
           <p>
             <strong className="text-foreground">manage-email-domain</strong> usa una
             RPC dedicata ({""}
-            <code className="text-xs bg-muted px-1 py-0.5 rounded">
+            <code>
               check_email_domain_rate_limit
             </code>
             ) che conta separatamente add vs verify e si resetta automaticamente
             allo scadere della finestra di 1 ora.
           </p>
-          <p className="text-xs">
+          <p>
             Se una company viene rate-limitata persistentemente, verificare log
             Supabase Edge Functions per pattern di abuso o bug nel retry del client.
           </p>

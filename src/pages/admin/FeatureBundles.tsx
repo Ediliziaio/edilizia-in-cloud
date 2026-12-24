@@ -5,32 +5,23 @@
  * + delete (soft via is_active).
  */
 import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
-  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, Plus, Package, Pencil, Trash2, Search, Sparkles } from "lucide-react";
-import {
-  useFeatureBundles,
-  useCreateFeatureBundle,
-  useUpdateFeatureBundle,
-  useDeleteFeatureBundle,
-  type FeatureBundle,
-  type FeatureBundleInput,
-} from "@/hooks/useFeatureBundles";
+import { Plus, Package, Pencil, Trash2, Search } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { useFeatureBundles, useCreateFeatureBundle, useUpdateFeatureBundle, useDeleteFeatureBundle, type FeatureBundle, type FeatureBundleInput } from "@/hooks/useFeatureBundles";
 
 interface FlagRow {
   key: string;
@@ -135,103 +126,65 @@ export default function FeatureBundles() {
   const formatEuro = (n: number | null | undefined) =>
     n == null ? "—" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(n);
 
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-[1600px] mx-auto px-4 py-4 sm:px-6 sm:py-8 space-y-6">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/admin"><ArrowLeft className="h-4 w-4 mr-1.5" />Admin</Link>
-            </Button>
-            <div>
-              <h1 className="text-2xl font-bold flex items-center gap-2">
-                <Package className="h-6 w-6 text-orange-500" />
-                Feature Bundles
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Bundle riutilizzabili di feature da applicare in 1 click a una company.
-              </p>
-            </div>
-          </div>
-          <Button onClick={openCreate}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            Nuovo bundle
-          </Button>
-        </div>
+  const azioni = (b: FeatureBundle) => (
+    <span className="flex shrink-0 items-center justify-end">
+      <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Modifica bundle ${b.name}`} title="Modifica" onClick={() => openEdit(b)}><Pencil className="h-4 w-4" /></Button>
+      <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label={`Elimina bundle ${b.name}`} title="Elimina" onClick={() => setDeleteTarget(b)}><Trash2 className="h-4 w-4" /></Button>
+    </span>
+  );
+  const nomi = (b: FeatureBundle) => b.feature_keys.map((k) => flags.find((f) => f.key === k)?.name ?? k).join(", ");
 
-        {isLoading ? (
-          <div className="text-sm text-muted-foreground py-12 text-center">Caricamento…</div>
-        ) : bundles.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Package className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
-              <p className="text-base font-medium mb-1">Nessun bundle creato</p>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">
-                Crea il tuo primo bundle riutilizzabile. Potrai applicarlo a qualsiasi company
-                con un click dalla pagina "Pacchetto custom" del cliente.
-              </p>
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4 mr-1.5" />
-                Crea primo bundle
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {bundles.map((b) => (
-              <Card key={b.id} className="flex flex-col">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base flex items-center gap-2 min-w-0">
-                      <Sparkles className="h-4 w-4 text-orange-500 shrink-0" />
-                      <span className="truncate">{b.name}</span>
-                    </CardTitle>
-                    {b.category && <Badge variant="outline" className="text-[10px] shrink-0">{b.category}</Badge>}
-                  </div>
-                  {b.description && (
-                    <CardDescription className="text-xs line-clamp-2">{b.description}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="space-y-3 flex-1 flex flex-col">
-                  <div className="text-xs text-muted-foreground">
-                    <strong className="text-foreground">{b.feature_keys.length}</strong> feature ·
-                    <strong className="text-foreground ml-1">{formatEuro(b.price_monthly)}/mese</strong>
-                  </div>
-                  <div className="flex flex-wrap gap-1 max-h-24 overflow-hidden">
-                    {b.feature_keys.slice(0, 6).map((k) => (
-                      <Badge key={k} variant="secondary" className="text-[10px] font-mono">
-                        {k}
-                      </Badge>
-                    ))}
-                    {b.feature_keys.length > 6 && (
-                      <Badge variant="outline" className="text-[10px]">+{b.feature_keys.length - 6}</Badge>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 pt-3 mt-auto border-t">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => openEdit(b)}
-                    >
-                      <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                      Modifica
-                    </Button>
-                    <Button
-                      size="icon" aria-label={`Elimina bundle ${b.name}`}
-                      variant="ghost"
-                      className="h-8 w-8 text-destructive"
-                      onClick={() => setDeleteTarget(b)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+  return (
+    <PaginaAzienda titolo="Feature Bundles" icona={Package} nuovo={{ etichetta: "Nuovo bundle", breve: "Bundle", onClick: openCreate }}>
+        <Card className="overflow-hidden"><CardContent className="p-0">
+          {isLoading ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">Caricamento…</p>
+          ) : bundles.length === 0 ? (
+            <StatoVuoto icona={Package} titolo="Nessun bundle creato"
+              testo={'Crea il tuo primo bundle riutilizzabile. Potrai applicarlo a qualsiasi azienda con un click dalla pagina "Pacchetto custom" del cliente.'}
+              azione={<Button variant="outline" size="sm" onClick={openCreate}><Plus className="mr-1 h-4 w-4" />Crea primo bundle</Button>} />
+          ) : (
+            <>
+              <ul className="divide-y md:hidden">
+                {bundles.map((b) => (
+                  <li key={b.id} className="flex items-start gap-2 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{b.name}</p>
+                      <p className="text-xs text-muted-foreground">{b.feature_keys.length} feature · {formatEuro(b.price_monthly)}/mese{b.category ? ` · ${b.category}` : ""}</p>
+                      {b.description && <p className="line-clamp-2 text-xs text-muted-foreground">{b.description}</p>}
+                      <p className="line-clamp-2 text-xs text-muted-foreground">{nomi(b)}</p>
+                    </div>
+                    {azioni(b)}
+                  </li>
+                ))}
+              </ul>
+              <Table wrapperClassName="hidden md:block">
+                <TableHeader><TableRow className="whitespace-nowrap">
+                  <TableHead>Bundle</TableHead>
+                  <TableHead>Descrizione</TableHead>
+                  <TableHead>Categoria</TableHead>
+                  <TableHead className="text-right">Al mese</TableHead>
+                  <TableHead className="text-right">Feature</TableHead>
+                  <TableHead>Quali</TableHead>
+                  <TableHead><span className="sr-only">Azioni</span></TableHead>
+                </TableRow></TableHeader>
+                <TableBody>
+                  {bundles.map((b) => (
+                    <TableRow key={b.id} className="whitespace-nowrap">
+                      <TableCell className="max-w-64 truncate font-medium max-lg:max-w-40" title={b.name}>{b.name}</TableCell>
+                      <TableCell className="max-w-72 truncate text-muted-foreground max-lg:max-w-32" title={b.description ?? undefined}>{b.description || "—"}</TableCell>
+                      <TableCell>{b.category || "—"}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{formatEuro(b.price_monthly)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{b.feature_keys.length}</TableCell>
+                      <TableCell className="max-w-96 truncate text-muted-foreground max-lg:max-w-32" title={nomi(b)}>{nomi(b)}</TableCell>
+                      <TableCell className="py-1">{azioni(b)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </>
+          )}
+        </CardContent></Card>
 
       {/* Dialog create/edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -303,7 +256,7 @@ export default function FeatureBundles() {
               <div className="border rounded-md max-h-72 overflow-y-auto p-2 space-y-3">
                 {Object.entries(flagsByCategory).map(([cat, items]) => (
                   <div key={cat}>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+                    <p className="text-xs font-semibold text-muted-foreground mb-1">
                       {cat}
                     </p>
                     {items.map((f) => (
@@ -313,9 +266,9 @@ export default function FeatureBundles() {
                           onCheckedChange={() => toggleFlag(f.key)}
                         />
                         <span className="flex-1 truncate">{f.name}</span>
-                        <code className="text-[10px] text-muted-foreground bg-muted px-1 py-0.5 rounded">{f.key}</code>
+                        <code className="text-xs text-muted-foreground bg-muted px-1 py-0.5 rounded">{f.key}</code>
                         {f.price_per_month != null && (
-                          <span className="text-[10px] text-muted-foreground shrink-0">€{f.price_per_month}/m</span>
+                          <span className="text-xs text-muted-foreground shrink-0">€{f.price_per_month}/m</span>
                         )}
                       </label>
                     ))}
@@ -364,6 +317,6 @@ export default function FeatureBundles() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PaginaAzienda>
   );
 }

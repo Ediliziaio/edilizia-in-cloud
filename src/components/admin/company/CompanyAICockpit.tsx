@@ -10,6 +10,10 @@
  *   - Quick actions: trigger Sofia kickoff, Elena health, Tommaso insight manuale
  */
 import { useCompanyHealthScore } from "@/hooks/useHealthScores";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { cn } from "@/lib/utils";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 import { HealthScoreBadge } from "./HealthScoreBadge";
 import { useCompanyPlanPriceOverride } from "@/hooks/useCompanyPlanPriceOverride";
 import { getEffectiveMRR } from "@/lib/paymentStatus";
@@ -20,36 +24,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { EmptyState } from "@/components/ui/empty-state";
-import {
-  Activity,
-  Mail,
-  Brain,
-  Zap,
-  AlertTriangle,
-  CheckCircle2,
-  Send,
-} from "lucide-react";
-import {
-  useCustomerProfile,
-  useCustomerContext,
-  type CustomerProfile,
-} from "@/lib/customer-os/customerProfile";
-import {
-  enqueueWorkflow,
-  type WorkflowKey,
-} from "@/lib/customer-os/workflowRunner";
+import { Activity, Mail, Brain, Zap, Send } from "lucide-react";
+import { useCustomerProfile, useCustomerContext, type CustomerProfile } from "@/lib/customer-os/customerProfile";
+import { enqueueWorkflow, type WorkflowKey } from "@/lib/customer-os/workflowRunner";
 import { format, formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -154,28 +134,21 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
 
   if (profileLoading || contextLoading) {
     return (
-      <div className="space-y-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-48 w-full" />
-        <Skeleton className="h-32 w-full" />
-      </div>
+      <Card><SchedaInAttesa /></Card>
     );
   }
 
   if (!profile) {
     return (
-      <EmptyState
-        icon={Brain}
-        size="md"
-        title="Customer OS non ancora popolato"
-        description="Il sistema agentico inizierà a tracciare dati appena gli eventi prodotto fluiscono. Attendere 24h dopo l'attivazione."
-      />
+      <Card>
+        <StatoVuoto icona={Brain} titolo="Customer OS non ancora popolato"
+          testo="Il sistema agentico inizierà a tracciare dati appena gli eventi prodotto fluiscono. Attendere 24h dopo l'attivazione." />
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Profilo header */}
+    <div className="space-y-3">
       <ProfileCard
         profile={profile}
         companyId={companyId}
@@ -183,45 +156,21 @@ export function CompanyAICockpit({ companyId, company, currentPlan }: Props) {
         currentPlan={currentPlan}
       />
 
-      {/* Tabs interne */}
       <Tabs defaultValue="signals" className="space-y-3">
-        <TabsList>
-          <TabsTrigger value="signals" className="gap-2">
-            <Activity className="h-4 w-4" /> Segnali AI
-          </TabsTrigger>
-          <TabsTrigger value="interactions" className="gap-2">
-            <Mail className="h-4 w-4" /> Interazioni
-          </TabsTrigger>
-          <TabsTrigger value="events" className="gap-2">
-            <Zap className="h-4 w-4" /> Eventi prodotto
-          </TabsTrigger>
-          <TabsTrigger value="workflows" className="gap-2">
-            <Brain className="h-4 w-4" /> Workflow Run
-          </TabsTrigger>
+        <TabsList className="h-auto max-w-full justify-start overflow-x-auto bg-muted/50 p-0.5">
+          <TabsTrigger value="signals" className="h-7 text-xs">Segnali AI</TabsTrigger>
+          <TabsTrigger value="interactions" className="h-7 text-xs">Interazioni</TabsTrigger>
+          <TabsTrigger value="events" className="h-7 text-xs">Eventi prodotto</TabsTrigger>
+          <TabsTrigger value="workflows" className="h-7 text-xs">Workflow Run</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="signals" className="space-y-3">
+        <TabsContent value="signals" className="mt-0 space-y-3">
           <HealthHistoryChart history={healthHistory} />
-          <QuickActions
-            profile={profile}
-            onTrigger={(key) => triggerMutation.mutate(key)}
-            pending={triggerMutation.isPending}
-          />
+          <QuickActions profile={profile} onTrigger={(key) => triggerMutation.mutate(key)} pending={triggerMutation.isPending} />
         </TabsContent>
-
-        <TabsContent value="interactions">
-          <RecentInteractions
-            interactions={context?.recent_interactions ?? []}
-          />
-        </TabsContent>
-
-        <TabsContent value="events">
-          <RecentEvents events={context?.recent_events ?? []} />
-        </TabsContent>
-
-        <TabsContent value="workflows">
-          <WorkflowRunsList runs={workflowRuns} />
-        </TabsContent>
+        <TabsContent value="interactions" className="mt-0"><RecentInteractions interactions={context?.recent_interactions ?? []} /></TabsContent>
+        <TabsContent value="events" className="mt-0"><RecentEvents events={context?.recent_events ?? []} /></TabsContent>
+        <TabsContent value="workflows" className="mt-0"><WorkflowRunsList runs={workflowRuns} /></TabsContent>
       </Tabs>
     </div>
   );
@@ -240,92 +189,29 @@ function ProfileCard({
   const nominalPrice =
     price.data ?? currentPlan?.price_monthly ?? profile.plan_price_monthly ?? 0;
   const effectiveMrr = company ? getEffectiveMRR(company, nominalPrice) : null;
+  const segnali = [
+    health.data && health.data.score < 50 && { testo: "At-risk", rosso: true },
+    profile.is_upsell_candidate && { testo: "Upsell candidate" },
+    profile.angry_msgs_30d > 0 && { testo: `${profile.angry_msgs_30d} msg negativi ultimi 30gg`, rosso: true },
+  ].filter((s): s is { testo: string; rosso?: boolean } => !!s);
   return (
     <Card>
-      <CardContent className="p-4">
-        <div className="grid gap-3 md:grid-cols-4">
-          <div>
-            <p className="text-xs uppercase text-slate-500">Health Score</p>
-            {health.isError ? (
-              <p role="alert" className="text-sm">
-                Punteggio non disponibile
-              </p>
-            ) : health.isLoading ? (
-              <p>Caricamento…</p>
-            ) : (
-              <HealthScoreBadge
-                companyId={companyId}
-                healthScore={health.data}
-              />
-            )}
-            <p className="text-xs text-muted-foreground">
-              Stessa metrica del riepilogo azienda
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Onboarding</p>
-            <p className="text-base font-semibold">
-              {profile.onboarding_phase ?? "—"}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Day {profile.days_since_signup}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Engagement 30gg</p>
-            <p className="text-base font-semibold">
-              {profile.login_count_30d} login ·{" "}
-              {profile.features_used_30d_count} feat
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {profile.team_size} utenti team
-            </p>
-          </div>
-          <div>
-            <p className="text-xs uppercase text-slate-500">Piano</p>
-            <p className="text-base font-semibold">
-              {currentPlan?.name ?? profile.plan_name ?? "—"}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Listino: {formatCurrency(nominalPrice)}/mese
-            </p>
-            <p className="text-xs">
-              MRR effettivo:{" "}
-              {effectiveMrr == null
-                ? "Non disponibile"
-                : `${formatCurrency(effectiveMrr)}/mese`}
-              {company?.payment_method === "comped"
-                ? " · Accesso gratuito"
-                : ""}
-            </p>
-          </div>
+      <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-sm">
+        <div className="flex items-center gap-2" title="Stessa metrica del riepilogo azienda">
+          <span className="text-muted-foreground">Health Score</span>
+          {health.isError ? <p role="alert" className="text-destructive">Punteggio non disponibile</p>
+            : health.isLoading ? <p>Caricamento…</p>
+              : <HealthScoreBadge companyId={companyId} healthScore={health.data} />}
         </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {health.data && health.data.score < 50 && (
-            <Badge
-              variant="outline"
-              className="border-rose-200 bg-rose-50 text-rose-700 gap-1"
-            >
-              <AlertTriangle className="h-3 w-3" /> At-risk
-            </Badge>
-          )}
-          {profile.is_upsell_candidate && (
-            <Badge
-              variant="outline"
-              className="border-emerald-200 bg-emerald-50 text-emerald-700 gap-1"
-            >
-              <CheckCircle2 className="h-3 w-3" /> Upsell candidate
-            </Badge>
-          )}
-          {profile.angry_msgs_30d > 0 && (
-            <Badge
-              variant="outline"
-              className="border-amber-200 bg-amber-50 text-amber-700"
-            >
-              {profile.angry_msgs_30d} msg negativi ultimi 30gg
-            </Badge>
-          )}
-        </div>
+        <p><span className="text-muted-foreground">Onboarding</span> <strong>{profile.onboarding_phase ?? "—"}</strong> · giorno {profile.days_since_signup}</p>
+        <p><span className="text-muted-foreground">Engagement 30gg</span> <strong>{profile.login_count_30d} login · {profile.features_used_30d_count} feat</strong> · {profile.team_size} utenti team</p>
+        <p><span className="text-muted-foreground">Piano</span> <strong>{currentPlan?.name ?? profile.plan_name ?? "—"}</strong></p>
+        <p>Listino: {formatCurrency(nominalPrice)}/mese</p>
+        <p>
+          MRR effettivo: {effectiveMrr == null ? "Non disponibile" : `${formatCurrency(effectiveMrr)}/mese`}
+          {company?.payment_method === "comped" ? " · Accesso gratuito" : ""}
+        </p>
+        {segnali.map(({ testo, rosso }) => <p key={testo} className={rosso ? "font-medium text-destructive" : "font-medium text-emerald-700 dark:text-emerald-400"}>{testo}</p>)}
       </CardContent>
     </Card>
   );
@@ -333,142 +219,55 @@ function ProfileCard({
 
 function HealthHistoryChart({ history }: { history: HealthSnapshot[] }) {
   if (history.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-4">
-          <EmptyState
-            icon={Activity}
-            size="sm"
-            title="No history yet"
-            description="Elena CS popola questo grafico ogni giorno (cron 06:00 UTC)"
-          />
-        </CardContent>
-      </Card>
-    );
+    return <Card><StatoVuoto icona={Activity} titolo="Nessuno storico ancora" testo="Elena CS popola questo grafico ogni giorno (cron 06:00 UTC)" /></Card>;
   }
 
   const max = Math.max(...history.map((h) => h.health_score), 100);
+  const giorno = (h: HealthSnapshot) => new Date(h.snapshot_date).toLocaleDateString("it-IT");
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">
-          Health Score · ultimi {history.length} snapshot
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-end gap-1 h-24">
-          {history.map((h) => {
-            const pct = (h.health_score / max) * 100;
-            const barColor =
-              h.health_score >= 80
-                ? "bg-emerald-500"
-                : h.health_score >= 50
-                  ? "bg-amber-500"
-                  : "bg-red-500";
-            return (
+    <Riquadro titolo={`Health Score · ultimi ${history.length} snapshot`}>
+      <CardContent className="p-3">
+        <div className="flex h-24 items-end gap-1">
+          {history.map((h) => (
+            <div key={h.snapshot_date} className="flex h-full flex-1 items-end" title={`${h.snapshot_date}: ${h.health_score} (${h.health_label})`}>
               <div
-                key={h.snapshot_date}
-                className="h-full flex-1 flex flex-col items-center justify-end gap-1"
-                title={`${h.snapshot_date}: ${h.health_score} (${h.health_label})`}
-              >
-                <div
-                  className={`w-full rounded-t ${barColor}`}
-                  style={{ height: `${pct}%`, minHeight: 4 }}
-                />
-              </div>
-            );
-          })}
+                className={cn("w-full rounded-t", h.health_score >= 80 ? "bg-emerald-500" : h.health_score >= 50 ? "bg-orange-500" : "bg-red-500")}
+                style={{ height: `${(h.health_score / max) * 100}%`, minHeight: 4 }}
+              />
+            </div>
+          ))}
         </div>
-        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1">
-          <span>
-            {history[0]
-              ? new Date(history[0].snapshot_date).toLocaleDateString("it-IT")
-              : ""}
-          </span>
-          <span>
-            {history.length
-              ? new Date(
-                  history[history.length - 1].snapshot_date,
-                ).toLocaleDateString("it-IT")
-              : ""}
-          </span>
-        </div>
+        <div className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{giorno(history[0])}</span><span>{giorno(history[history.length - 1])}</span></div>
       </CardContent>
-    </Card>
+    </Riquadro>
   );
 }
 
-function QuickActions({
-  profile,
-  onTrigger,
-  pending,
-}: {
+function QuickActions({ profile, onTrigger, pending }: {
   profile: CustomerProfile;
   onTrigger: (key: WorkflowKey) => void;
   pending: boolean;
 }) {
+  const azioni: { key: WorkflowKey; nome: string; icona: typeof Send; ferma?: boolean }[] = [
+    { key: "onboarding.day_7_first_value", nome: "Sofia: email first-value", icona: Send, ferma: !["kickoff", "first_login", "first_value"].includes(profile.onboarding_phase ?? "") },
+    { key: "cs.daily_health_scoring", nome: "Elena: aggiorna analisi AI", icona: Activity },
+    { key: "insight.upsell_signal", nome: "Tommaso: upsell analysis", icona: Zap, ferma: !profile.is_upsell_candidate },
+    { key: "sales.proposal_generator", nome: "Marco: genera proposta", icona: Brain },
+  ];
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">Trigger manuale workflow</CardTitle>
-        <CardDescription>
-          Forza l'esecuzione di un agent su questo cliente
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-2 md:grid-cols-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onTrigger("onboarding.day_7_first_value")}
-          disabled={
-            pending ||
-            !["kickoff", "first_login", "first_value"].includes(
-              profile.onboarding_phase ?? "",
-            )
-          }
-          className="justify-start gap-2"
-        >
-          <Send className="h-4 w-4 text-orange-500" />
-          Sofia: email first-value
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onTrigger("cs.daily_health_scoring")}
-          disabled={pending}
-          className="justify-start gap-2"
-        >
-          <Activity className="h-4 w-4 text-blue-500" />
-          Elena: aggiorna analisi AI
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onTrigger("insight.upsell_signal")}
-          disabled={pending || !profile.is_upsell_candidate}
-          className="justify-start gap-2"
-        >
-          <Zap className="h-4 w-4 text-emerald-500" />
-          Tommaso: upsell analysis
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onTrigger("sales.proposal_generator")}
-          disabled={pending}
-          className="justify-start gap-2"
-        >
-          <Brain className="h-4 w-4 text-violet-500" />
-          Marco: genera proposta
-        </Button>
+    <Riquadro titolo="Trigger manuale workflow" nota="Forza l'esecuzione di un agent su questo cliente">
+      <CardContent className="flex flex-wrap gap-2 p-3">
+        {azioni.map(({ key, nome, icona: Icona, ferma }) => (
+          <Button key={key} variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onTrigger(key)} disabled={pending || ferma}><Icona />{nome}</Button>
+        ))}
       </CardContent>
-    </Card>
+    </Riquadro>
   );
 }
 
-function RecentInteractions({
-  interactions,
-}: {
+const fa = (data: string) => formatDistanceToNow(new Date(data), { addSuffix: true, locale: it });
+
+function RecentInteractions({ interactions }: {
   interactions: Array<{
     id: string;
     channel: string;
@@ -480,80 +279,31 @@ function RecentInteractions({
     occurred_at: string;
   }>;
 }) {
-  if (interactions.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-2">
-          <EmptyState
-            icon={Mail}
-            size="sm"
-            title="Nessuna interazione registrata"
-          />
-        </CardContent>
-      </Card>
-    );
-  }
-
+  if (interactions.length === 0) return <Card><StatoVuoto icona={Mail} titolo="Nessuna interazione registrata" /></Card>;
+  const umore = (s: string | null) => s && s !== "unknown" && (
+    <span className={cn(s === "angry" ? "text-destructive" : s === "frustrated" ? "text-orange-700 dark:text-orange-300" : s === "positive" && "text-emerald-700 dark:text-emerald-400")}>{s}</span>
+  );
   return (
-    <Card>
-      <CardContent className="p-3 space-y-2">
-        {interactions.map((interaction) => (
-          <div
-            key={interaction.id}
-            className="border-l-2 border-slate-200 pl-3 py-1"
-          >
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <Badge variant="outline" className="text-[10px] font-mono">
-                {interaction.channel}
-              </Badge>
-              <span className="text-[10px] text-slate-500">
-                {formatDistanceToNow(new Date(interaction.occurred_at), {
-                  addSuffix: true,
-                  locale: it,
-                })}
-              </span>
-            </div>
-            {interaction.subject && (
-              <p className="text-sm font-medium">{interaction.subject}</p>
-            )}
-            {interaction.body_preview && (
-              <p className="text-xs text-slate-600 line-clamp-2">
-                {interaction.body_preview}
-              </p>
-            )}
-            <div className="flex items-center gap-2 mt-1">
-              {interaction.sentiment && interaction.sentiment !== "unknown" && (
-                <Badge
-                  variant="outline"
-                  className={`text-[9px] ${
-                    interaction.sentiment === "angry"
-                      ? "border-rose-200 bg-rose-50 text-rose-700"
-                      : interaction.sentiment === "frustrated"
-                        ? "border-amber-200 bg-amber-50 text-amber-700"
-                        : interaction.sentiment === "positive"
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          : "border-slate-200"
-                  }`}
-                >
-                  {interaction.sentiment}
-                </Badge>
-              )}
-              {interaction.ai_persona_key && (
-                <span className="text-[10px] text-slate-500">
-                  via {interaction.ai_persona_key}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
-      </CardContent>
+    <Card className="overflow-hidden">
+      <TabellaScheda righe={interactions} chiave={(r) => r.id}
+        colonne={[
+          { nome: "Quando", cella: (r) => fa(r.occurred_at) },
+          { nome: "Canale", cella: (r) => r.channel },
+          { nome: "Oggetto", cella: (r) => r.subject || "—", classe: "max-w-56 truncate font-medium", title: (r) => r.subject ?? undefined },
+          { nome: "Testo", cella: (r) => r.body_preview || "—", classe: "max-w-md truncate text-muted-foreground max-lg:max-w-48", title: (r) => r.body_preview ?? undefined },
+          { nome: "Umore", cella: (r) => umore(r.sentiment) || "—" },
+          { nome: "Via", cella: (r) => r.ai_persona_key || "—" },
+        ]}
+        telefono={(r) => <>
+          <p className="flex justify-between gap-2"><span className="truncate font-medium">{r.subject || r.channel}</span><span className="shrink-0 text-xs text-muted-foreground">{fa(r.occurred_at)}</span></p>
+          {r.body_preview && <p className="line-clamp-2 text-muted-foreground">{r.body_preview}</p>}
+          <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">{r.channel}{umore(r.sentiment)}{r.ai_persona_key && <span>via {r.ai_persona_key}</span>}</p>
+        </>} />
     </Card>
   );
 }
 
-function RecentEvents({
-  events,
-}: {
+function RecentEvents({ events }: {
   events: Array<{
     event_name: string;
     category: string;
@@ -561,59 +311,29 @@ function RecentEvents({
     properties: Record<string, unknown>;
   }>;
 }) {
-  // Group by category for compactness
   const byCategory = useMemo(() => {
     const m = new Map<string, typeof events>();
-    for (const e of events) {
-      const arr = m.get(e.category) ?? [];
-      arr.push(e);
-      m.set(e.category, arr);
-    }
+    for (const e of events) m.set(e.category, [...(m.get(e.category) ?? []), e]);
     return Array.from(m.entries());
   }, [events]);
 
   if (events.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-2">
-          <EmptyState
-            icon={Zap}
-            size="sm"
-            title="Nessun evento tracciato"
-            description="Tommaso popolerà ogni giorno (cron 07:00 UTC)"
-          />
-        </CardContent>
-      </Card>
-    );
+    return <Card><StatoVuoto icona={Zap} titolo="Nessun evento tracciato" testo="Tommaso popolerà ogni giorno (cron 07:00 UTC)" /></Card>;
   }
 
   return (
-    <div className="grid gap-2 md:grid-cols-2">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {byCategory.map(([cat, evts]) => (
-        <Card key={cat}>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm capitalize">
-              {cat} ({evts.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-2">
-            <ul className="space-y-1 text-xs">
-              {evts.slice(0, 5).map((e, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span className="font-mono text-slate-700 truncate">
-                    {e.event_name}
-                  </span>
-                  <span className="text-slate-500 shrink-0">
-                    {formatDistanceToNow(new Date(e.occurred_at), {
-                      addSuffix: false,
-                      locale: it,
-                    })}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+        <Riquadro key={cat} titolo={<span className="capitalize">{cat}</span>} nota={evts.length}>
+          <ul className="divide-y text-sm">
+            {evts.slice(0, 5).map((e, i) => (
+              <li key={i} className="flex justify-between gap-2 px-3 py-1.5">
+                <span className="truncate font-mono text-xs" title={e.event_name}>{e.event_name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{formatDistanceToNow(new Date(e.occurred_at), { addSuffix: false, locale: it })}</span>
+              </li>
+            ))}
+          </ul>
+        </Riquadro>
       ))}
     </div>
   );
@@ -621,57 +341,26 @@ function RecentEvents({
 
 function WorkflowRunsList({ runs }: { runs: WorkflowRun[] }) {
   if (runs.length === 0) {
-    return (
-      <Card>
-        <CardContent className="p-2">
-          <EmptyState
-            icon={Brain}
-            size="sm"
-            title="Nessun workflow run su questo cliente"
-            description="I primi workflow scattano automaticamente via cron o eventi"
-          />
-        </CardContent>
-      </Card>
-    );
+    return <Card><StatoVuoto icona={Brain} titolo="Nessun workflow run su questo cliente" testo="I primi workflow scattano automaticamente via cron o eventi" /></Card>;
   }
-
+  const avvio = (r: WorkflowRun) => format(new Date(r.started_at), "dd MMM HH:mm", { locale: it });
+  const costo = (r: WorkflowRun) => (r.cost_usd === null ? "—" : `$${Number(r.cost_usd).toFixed(4)}`);
+  const stato = (r: WorkflowRun) => <span className={cn(r.status === "completed" ? "text-emerald-700 dark:text-emerald-400" : r.status === "failed" && "text-destructive")}>{r.status}</span>;
   return (
-    <Card>
-      <CardContent className="p-3 space-y-2">
-        {runs.map((r) => (
-          <div
-            key={r.id}
-            className="flex items-start gap-2 border-l-2 border-slate-200 pl-3 py-1"
-          >
-            <Badge
-              variant="outline"
-              className={`text-[10px] mt-0.5 ${
-                r.status === "completed"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : r.status === "failed"
-                    ? "border-rose-200 bg-rose-50 text-rose-700"
-                    : r.status === "running"
-                      ? "border-blue-200 bg-blue-50 text-blue-700"
-                      : "border-slate-200"
-              }`}
-            >
-              {r.status}
-            </Badge>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-mono">{r.workflow_key}</p>
-              <p className="text-[10px] text-slate-500">
-                {format(new Date(r.started_at), "dd MMM HH:mm", { locale: it })}
-                {r.cost_usd !== null && ` · $${Number(r.cost_usd).toFixed(4)}`}
-              </p>
-              {r.error_message && (
-                <p className="text-[11px] text-rose-600 mt-1">
-                  ⚠ {r.error_message}
-                </p>
-              )}
-            </div>
-          </div>
-        ))}
-      </CardContent>
+    <Card className="overflow-hidden">
+      <TabellaScheda righe={runs} chiave={(r) => r.id}
+        colonne={[
+          { nome: "Workflow", cella: (r) => r.workflow_key, classe: "font-mono text-xs" },
+          { nome: "Stato", cella: stato },
+          { nome: "Avviato", cella: avvio },
+          { nome: "Costo", cella: costo, destra: true },
+          { nome: "Errore", cella: (r) => r.error_message || "—", classe: "max-w-md truncate text-destructive max-lg:max-w-40", title: (r) => r.error_message ?? undefined },
+        ]}
+        telefono={(r) => <>
+          <p className="truncate font-mono text-xs">{r.workflow_key}</p>
+          <p className="text-xs text-muted-foreground">{stato(r)} · {avvio(r)}{r.cost_usd !== null && ` · ${costo(r)}`}</p>
+          {r.error_message && <p className="text-xs text-destructive">{r.error_message}</p>}
+        </>} />
     </Card>
   );
 }

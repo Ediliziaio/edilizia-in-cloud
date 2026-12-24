@@ -13,15 +13,17 @@ import { queryKeys } from "@/lib/queryKeys";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Plus, CheckCircle, Clock, AlertCircle, RefreshCw, Search, X, Play, Undo2,
-  Trash2, ArrowRight,
-} from "lucide-react";
+import { AlertCircle, CheckCircle, SlidersHorizontal } from "lucide-react";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
+import { Avviso, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { format, startOfDay, addDays, isToday, isTomorrow, isPast } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
@@ -327,18 +329,6 @@ function TeamTable({storageKey}:{storageKey:string}) {
     setSelected(next);
   };
 
-  // UI helpers
-  const priorityBadge = (p: string) => {
-    if (p === "high") return <Badge variant="destructive" className="text-xs">Alta</Badge>;
-    if (p === "low") return <Badge variant="outline" className="text-xs">Bassa</Badge>;
-    return <Badge variant="secondary" className="text-xs">Media</Badge>;
-  };
-  const statusIcon = (s: string) => {
-    if (s === "completed") return <CheckCircle className="h-4 w-4 text-green-600" />;
-    if (s === "in_progress") return <Clock className="h-4 w-4 text-amber-600" />;
-    return <AlertCircle className="h-4 w-4 text-blue-600" />;
-  };
-
   const [detailId,setDetailId] = useState<string | null>(null);
   const detail = visibleTasks.find(t=>t.id===detailId);
   const owner=(t:CSTask)=><select aria-label={"Responsabile · "+t.title} disabled={peopleError||edit.isPending} className="w-full truncate bg-transparent py-1 text-xs" title={people.find(p=>p.id===t.assigned_to)?.email??undefined} value={t.assigned_to??""} onChange={e=>edit.mutate({ids:[t.id],patch:{assigned_to:e.target.value||null}})}>
@@ -346,7 +336,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
     {t.assigned_to&&!people.some(p=>p.id===t.assigned_to)&&<option value={t.assigned_to}>Assegnata</option>}
     {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
   </select>;
-  const priority=(t:CSTask)=><select aria-label={"Priorità · "+t.title} disabled={edit.isPending} className={cn("w-full bg-transparent py-1 text-xs",t.priority==="high"&&"text-rose-700")} value={t.priority} onChange={e=>edit.mutate({ids:[t.id],patch:{priority:e.target.value}})}>
+  const priority=(t:CSTask)=><select aria-label={"Priorità · "+t.title} disabled={edit.isPending} className={cn("w-full bg-transparent py-1 text-xs",t.priority==="high"&&"text-red-700 dark:text-red-300")} value={t.priority} onChange={e=>edit.mutate({ids:[t.id],patch:{priority:e.target.value}})}>
     <option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
   </select>;
   const status=(t:CSTask)=><select aria-label={"Stato · "+t.title} disabled={updateStatus.isPending} className="w-full bg-transparent py-1 text-xs" value={t.status} onChange={e=>updateStatus.mutate({id:t.id,status:e.target.value})}>
@@ -362,7 +352,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
   if (!canManageTasks) return <AccessDenied />;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {permissions.super_admin && plan && <Dialog open onOpenChange={open=>{if(!open)setPlan(null)}}>
         <DialogContent>
           <DialogTitle>{plan.intent}</DialogTitle>
@@ -404,233 +394,100 @@ function TeamTable({storageKey}:{storageKey:string}) {
       </Dialog>
       <NewTaskDialog open={showNew} onOpenChange={setShowNew} />
 
-      {isLoading ? <Skeleton className="h-10 w-full"/> : !isError && (
-      <div className="flex items-center gap-1 overflow-x-auto rounded-lg border bg-card p-1">
-        <KpiCard
-          label="Da fare"
-          value={taskStats.open}
-          accent="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-          active={filterStatus === "open"}
-          onClick={() => setFilterStatus(filterStatus === "open" ? "all" : "open")}
-        />
-        <KpiCard
-          label="In lavorazione"
-          value={taskStats.inProgress}
-          accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-          active={filterStatus === "in_progress"}
-          onClick={() => setFilterStatus(filterStatus === "in_progress" ? "all" : "in_progress")}
-        />
-        <KpiCard
-          label="Alta priorità"
-          value={taskStats.urgent}
-          accent={filterPriority === "high"
-            ? "bg-rose-200 text-rose-800 dark:bg-rose-900 dark:text-rose-200"
-            : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"}
-          active={filterPriority === "high"}
-          onClick={() => setFilterPriority(filterPriority === "high" ? "all" : "high")}
-        />
-        <KpiCard
-          label="In scadenza oggi"
-          value={taskStats.dueToday}
-          accent="bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
-          active={filterDate === "today"}
-          onClick={() => setFilterDate(filterDate === "today" ? "all" : "today")}
-        />
-        <KpiCard
-          label="Scadute"
-          value={taskStats.overdue}
-          accent={taskStats.overdue > 0
-            ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300"
-            : "bg-muted text-muted-foreground"}
-          active={filterDate === "overdue"}
-          onClick={() => setFilterDate(filterDate === "overdue" ? "all" : "overdue")}
-        />
-        <KpiCard
-          label="Senza responsabile"
-          value={taskStats.unassigned}
-          active={unassignedOnly}
-          onClick={()=>{setAssignee("all");setFilterStatus("active");setUnassignedOnly(!unassignedOnly)}}
-          accent="bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300"
-        />
-        <Button size="sm" className="ml-auto shrink-0" onClick={()=>setShowNew(true)}>Nuova attività</Button>
-      </div>)}
+      <ComandiPagina nuovo={{ etichetta: "Nuova attività", breve: "Nuova", onClick: () => setShowNew(true) }} />
+      {!isError && <NumeriPagina titolo="Attività" inAttesa={isLoading} numeri={[
+        { nome: "Da fare", valore: taskStats.open, attivo: filterStatus === "open", onClick: () => setFilterStatus(filterStatus === "open" ? "all" : "open") },
+        { nome: "In lavorazione", valore: taskStats.inProgress, attivo: filterStatus === "in_progress", onClick: () => setFilterStatus(filterStatus === "in_progress" ? "all" : "in_progress") },
+        { nome: "Alta priorità", valore: taskStats.urgent, attivo: filterPriority === "high", onClick: () => setFilterPriority(filterPriority === "high" ? "all" : "high") },
+        { nome: "Per oggi", valore: taskStats.dueToday, spiega: "In scadenza oggi", attivo: filterDate === "today", onClick: () => setFilterDate(filterDate === "today" ? "all" : "today") },
+        { nome: "Scadute", valore: taskStats.overdue, tono: "critico", attivo: filterDate === "overdue", onClick: () => setFilterDate(filterDate === "overdue" ? "all" : "overdue") },
+        { nome: "Senza responsabile", valore: taskStats.unassigned, attivo: unassignedOnly, onClick: () => { setAssignee("all"); setFilterStatus("active"); setUnassignedOnly(!unassignedOnly); } },
+      ]} />}
 
-      {/* Filters toolbar */}
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[180px] flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Cerca titolo, descrizione, azienda…"
-              className="pl-9 h-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                onClick={() => setSearch("")}
-                aria-label="Pulisci ricerca"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          <Select value={filterStatus} onValueChange={value=>{setFilterStatus(value);if(value==="completed")setUnassignedOnly(false)}}>
-            <SelectTrigger className="w-[120px] h-9"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti gli stati</SelectItem>
-              <SelectItem value="active">Aperte</SelectItem>
-              <SelectItem value="open">Da fare</SelectItem>
-              <SelectItem value="in_progress">In Corso</SelectItem>
-              <SelectItem value="completed">Completati</SelectItem>
-            </SelectContent>
-          </Select>
-          <select aria-label="Categoria" className="h-9 rounded-md border bg-background px-2 text-sm" value={kind} onChange={e=>setKind(e.target.value)}>
-            <option value="all">Tutte le categorie</option>{TASK_TYPES.map(t=><option key={t.value} value={t.value}>{t.value==="support"?"Assistenza":t.label}</option>)}
-          </select>
-          <select aria-label="Verifiche" className="h-9 rounded-md border bg-background px-2 text-sm" value={queue} onChange={e=>setQueue(e.target.value)}>
-            <option value="all">Tutte le verifiche</option><option value="urgent">Scadute urgenti</option><option value="old">Scadute da 30+ giorni</option><option value="duplicate">Possibili duplicati</option>
-          </select>
-          <Button variant="outline" size="sm" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}>Filtri e colonne</Button>
-          {permissions.super_admin && <select aria-label="Chiedi a Silvio" className="h-9 rounded-md border bg-background px-2 text-sm text-primary" value="" disabled={!scope.some(t=>t.status!=="completed")} onChange={e=>advise(e.target.value)}>
-            <option value="" disabled>Silvio AI</option>{["Organizza la giornata","Chi devo richiamare?","Verifica possibili duplicati","Pianifica il recupero degli arretrati","Quali attività potrebbero essere superate?"].map(q=><option key={q}>{q}</option>)}
-          </select>}
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => {
-              setAssignee("all");setKind("all");setQueue("all");setUnassignedOnly(false); setFilterStatus("active"); setGroupBy("none"); setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
-            }}>
-              <X className="h-3.5 w-3.5 mr-1" /> Azzera filtri
-            </Button>
-          )}
-          <span className="ml-auto text-xs text-muted-foreground">
-            {visibleTasks.length === tasks.length
-              ? `${tasks.length} attività`
-              : `${visibleTasks.length}/${tasks.length} attività`}
-          </span>
-        </div>
+      <BarraElenco label="Filtra le attività" classeFiltri={FILTRI_A_CAPO} destra={<>
+        <span className="text-xs text-muted-foreground">{visibleTasks.length === tasks.length ? `${tasks.length} attività` : `${visibleTasks.length} di ${tasks.length} attività`}</span>
+        {permissions.super_admin && <TendinaBarra etichetta="Chiedi a Silvio" valore="" disabled={!scope.some(t => t.status !== "completed")} onCambia={advise}>
+          <option value="" disabled>Chiedi a Silvio</option>
+          {["Organizza la giornata", "Chi devo richiamare?", "Verifica possibili duplicati", "Pianifica il recupero degli arretrati", "Quali attività potrebbero essere superate?"].map(q => <option key={q}>{q}</option>)}
+        </TendinaBarra>}
+      </>}>
+        <CampoRicerca rigaIntera etichetta="Cerca attività" placeholder="Cerca titolo, descrizione, azienda…" valore={search} onCambia={setSearch} />
+        <TendinaBarra etichetta="Stato" valore={filterStatus} onCambia={value => { setFilterStatus(value); if (value === "completed") setUnassignedOnly(false); }}>
+          <option value="all">Tutti gli stati</option>
+          <option value="active">Aperte</option>
+          <option value="open">Da fare</option>
+          <option value="in_progress">In corso</option>
+          <option value="completed">Completate</option>
+        </TendinaBarra>
+        <TendinaBarra etichetta="Categoria" valore={kind} onCambia={setKind}>
+          <option value="all">Tutte le categorie</option>{TASK_TYPES.map(t => <option key={t.value} value={t.value}>{t.value === "support" ? "Assistenza" : t.label}</option>)}
+        </TendinaBarra>
+        <TendinaBarra etichetta="Verifiche" valore={queue} onCambia={setQueue}>
+          <option value="all">Tutte le verifiche</option><option value="urgent">Scadute urgenti</option><option value="old">Scadute da 30+ giorni</option><option value="duplicate">Possibili duplicati</option>
+        </TendinaBarra>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-expanded={settings} onClick={() => setSettings(v => !v)}><SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />Filtri e colonne</Button>
+        {hasActiveFilters && <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => {
+          setAssignee("all"); setKind("all"); setQueue("all"); setUnassignedOnly(false); setFilterStatus("active"); setGroupBy("none"); setFilterPriority("all"); setFilterCompany("all"); setFilterDate("all"); setSearch("");
+        }}>Azzera filtri</Button>}
+      </BarraElenco>
 
-        {settings && <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
-          <div className="flex flex-wrap gap-2">
-          <select aria-label="Filtra per responsabile" className="h-9 max-w-48 rounded-md border bg-background px-2 text-sm" value={assignee} onChange={e=>{setAssignee(e.target.value);setUnassignedOnly(false)}}>
+      {settings && <div className="space-y-3 rounded-lg border bg-card p-3">
+        <div className="flex flex-wrap gap-2">
+          <TendinaBarra etichetta="Filtra per responsabile" valore={assignee} onCambia={value => { setAssignee(value); setUnassignedOnly(false); }}>
             <option value="all">Tutti i responsabili</option>
-            {people.map(p=><option key={p.id} value={p.id}>{[p.first_name,p.last_name].filter(Boolean).join(" ")||p.email}</option>)}
-          </select>
-          <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-[120px] h-9"><SelectValue placeholder="Priorità" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Ogni priorità</SelectItem>
-              <SelectItem value="high">Alta</SelectItem>
-              <SelectItem value="medium">Media</SelectItem>
-              <SelectItem value="low">Bassa</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterDate} onValueChange={(v) => setFilterDate(v as DateRangePreset)}>
-            <SelectTrigger className="w-[160px] h-9"><SelectValue placeholder="Scadenza" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Ogni scadenza</SelectItem>
-              <SelectItem value="overdue">Scaduti</SelectItem>
-              <SelectItem value="today">Oggi</SelectItem>
-              <SelectItem value="tomorrow">Domani</SelectItem>
-              <SelectItem value="week">Entro 7 giorni</SelectItem>
-              <SelectItem value="nodate">Senza scadenza</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={filterCompany} onValueChange={setFilterCompany}>
-            <SelectTrigger className="w-[180px] h-9"><SelectValue placeholder="Azienda" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutte le aziende</SelectItem>
-              {companies.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
-            <SelectTrigger className="w-[130px] h-9"><SelectValue placeholder="Raggruppa" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Raggruppa</SelectItem>
-              <SelectItem value="company">Per azienda</SelectItem>
-              <SelectItem value="priority">Per priorità</SelectItem>
-              <SelectItem value="duedate">Per scadenza</SelectItem>
-            </SelectContent>
-          </Select>
-          </div>
-          {!isMobile && <div className="flex flex-wrap gap-3 text-xs">{columns.map(([key,label,width])=><div key={key} className="flex items-center gap-1"><label className="flex items-center gap-1">
-            <input type="checkbox" checked={!hidden.includes(key)} disabled={key==="title"} onChange={e=>saveLayout({widths,hidden:e.target.checked?hidden.filter(x=>x!==key):[...hidden,key]})}/>{label}</label>
-            <input type="range" className="w-14" aria-label={"Larghezza "+label} min={Math.max(70,width-40)} max={width+260} value={widths[key]??width} onChange={e=>saveLayout({hidden,widths:{...widths,[key]:Number(e.target.value)}})}/>
-          </div>)}
-          <Button size="sm" variant="ghost" onClick={()=>saveLayout(defaults)}>Ripristina colonne</Button>
-          <span className="self-center text-muted-foreground">{localOnly?"Preferenze temporanee · memoria locale non disponibile":"Preferenze su questo dispositivo"}</span></div>}
-        </div>}
-        {queue==="duplicate" && <p className="text-xs text-muted-foreground">Da verificare · stesso titolo, azienda, tipo, responsabile e data. Nessuna eliminazione automatica.</p>}
-        {peopleError && <p role="alert">Responsabili non disponibili. Riprova più tardi.</p>}
-        {/* Bulk action bar */}
-        {selected.size > 0 && (
-          <div className="flex items-center justify-between bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 gap-2 flex-wrap">
-            <span className="text-sm font-medium">
-              {selected.size} attività selezionat{selected.size === 1 ? "a" : "e"}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" onClick={()=>schedule([...selected])}>Riprogramma</Button>
-              <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "in_progress" })} disabled={bulkUpdateStatus.isPending}>
-                <Play className="h-3 w-3 mr-1" /> Avvia
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "completed" })} disabled={bulkUpdateStatus.isPending}>
-                <CheckCircle className="h-3 w-3 mr-1" /> Completa
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "open" })} disabled={bulkUpdateStatus.isPending}>
-                <Undo2 className="h-3 w-3 mr-1" /> Riapri
-              </Button>
-              <Select onValueChange={(v) => bulkUpdatePriority.mutate({ ids: Array.from(selected), priority: v })}>
-                <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Priorità…" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="high">Alta</SelectItem>
-                  <SelectItem value="medium">Media</SelectItem>
-                  <SelectItem value="low">Bassa</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => {if(window.confirm("Eliminare le "+selected.size+" attività selezionate?"))bulkDelete.mutate(Array.from(selected))}} disabled={bulkDelete.isPending}>
-                <Trash2 className="h-3 w-3 mr-1" /> Elimina
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                Deseleziona
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+            {people.map(p => <option key={p.id} value={p.id}>{[p.first_name, p.last_name].filter(Boolean).join(" ") || p.email}</option>)}
+          </TendinaBarra>
+          <TendinaBarra etichetta="Priorità" valore={filterPriority} onCambia={setFilterPriority}>
+            <option value="all">Ogni priorità</option><option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
+          </TendinaBarra>
+          <TendinaBarra etichetta="Scadenza" valore={filterDate} onCambia={v => setFilterDate(v as DateRangePreset)}>
+            <option value="all">Ogni scadenza</option><option value="overdue">Scadute</option><option value="today">Oggi</option><option value="tomorrow">Domani</option><option value="week">Entro 7 giorni</option><option value="nodate">Senza scadenza</option>
+          </TendinaBarra>
+          <TendinaBarra etichetta="Azienda" valore={filterCompany} onCambia={setFilterCompany} className="lg:max-w-56">
+            <option value="all">Tutte le aziende</option>
+            {companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </TendinaBarra>
+          <TendinaBarra etichetta="Raggruppa" valore={groupBy} onCambia={v => setGroupBy(v as GroupBy)}>
+            <option value="none">Senza gruppi</option><option value="company">Per azienda</option><option value="priority">Per priorità</option><option value="duedate">Per scadenza</option>
+          </TendinaBarra>
+        </div>
+        {!isMobile && <div className="flex flex-wrap gap-3 text-xs">{columns.map(([key,label,width])=><div key={key} className="flex items-center gap-1"><label className="flex items-center gap-1">
+          <input type="checkbox" className="accent-orange-600" checked={!hidden.includes(key)} disabled={key==="title"} onChange={e=>saveLayout({widths,hidden:e.target.checked?hidden.filter(x=>x!==key):[...hidden,key]})}/>{label}</label>
+          <input type="range" className="w-14 accent-orange-600" aria-label={"Larghezza "+label} min={Math.max(70,width-40)} max={width+260} value={widths[key]??width} onChange={e=>saveLayout({hidden,widths:{...widths,[key]:Number(e.target.value)}})}/>
+        </div>)}
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={()=>saveLayout(defaults)}>Ripristina colonne</Button>
+        <span className="self-center text-muted-foreground">{localOnly?"Preferenze temporanee · memoria locale non disponibile":"Preferenze su questo dispositivo"}</span></div>}
+      </div>}
+      {queue==="duplicate" && <p className="text-xs text-muted-foreground">Da verificare · stesso titolo, azienda, tipo, responsabile e data. Nessuna eliminazione automatica.</p>}
+      {peopleError && <Avviso critico>Responsabili non disponibili. Riprova più tardi.</Avviso>}
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 [&_button]:h-7 [&_button]:px-2 [&_button]:text-xs">
+          <span className="mr-auto text-xs font-medium">{selected.size} attività selezionat{selected.size === 1 ? "a" : "e"}</span>
+          <Button size="sm" variant="outline" onClick={() => schedule([...selected])}>Riprogramma</Button>
+          <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "in_progress" })} disabled={bulkUpdateStatus.isPending}>Avvia</Button>
+          <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "completed" })} disabled={bulkUpdateStatus.isPending}>Completa</Button>
+          <Button size="sm" variant="outline" onClick={() => bulkUpdateStatus.mutate({ ids: Array.from(selected), status: "open" })} disabled={bulkUpdateStatus.isPending}>Riapri</Button>
+          <TendinaBarra etichetta="Cambia priorità" valore="" onCambia={v => bulkUpdatePriority.mutate({ ids: Array.from(selected), priority: v })}>
+            <option value="" disabled>Priorità…</option><option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
+          </TendinaBarra>
+          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => { if (window.confirm("Eliminare le "+selected.size+" attività selezionate?")) bulkDelete.mutate(Array.from(selected)); }} disabled={bulkDelete.isPending}>Elimina</Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deseleziona</Button>
+        </div>
+      )}
 
-      {/* Content */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="p-4 space-y-2">
-              {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
+            <div className="space-y-2 p-3">
+              {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-8 w-full" />)}
             </div>
           ) : isError ? (
-            <div className="text-center py-10 space-y-2">
-              <AlertCircle className="h-8 w-8 mx-auto text-destructive" />
-              <p className="text-muted-foreground text-sm">Errore nel caricamento dei task.</p>
-              <button onClick={() => refetch()} className="text-primary text-sm underline inline-flex items-center gap-1">
-                <RefreshCw className="h-3 w-3" /> Riprova
-              </button>
-            </div>
+            <Avviso critico className="m-3" azioni={<Button size="sm" variant="outline" onClick={() => refetch()}>Riprova</Button>}>Errore nel caricamento delle attività.</Avviso>
           ) : tasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <CheckCircle className="h-9 w-9 text-muted-foreground" />
-              <div>
-                <p className="font-medium">Nessuna attività trovata</p>
-                <p className="text-sm text-muted-foreground">Crea un follow-up CS o cambia filtro.</p>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => setShowNew(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Nuova attività
-              </Button>
-            </div>
+            <StatoVuoto icona={CheckCircle} titolo="Nessuna attività trovata" testo="Crea un seguito per un cliente o cambia filtro."
+              azione={<Button variant="outline" size="sm" onClick={() => setShowNew(true)}>Nuova attività</Button>} />
           ) : visibleTasks.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
-              <AlertCircle className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">Nessuna attività corrisponde ai filtri.</p>
-            </div>
+            <StatoVuoto icona={AlertCircle} titolo="Nessuna attività corrisponde ai filtri." />
           ) : isMobile ? (
             <div className="divide-y">
               {groupedTasks.map((group) => (
@@ -647,10 +504,9 @@ function TeamTable({storageKey}:{storageKey:string}) {
                       selected={selected.has(task.id)}
                       onToggleSelect={() => toggleOne(task.id)}
                       companyName={companyMap.get(task.company_id ?? "")}
-                      statusIcon={statusIcon(task.status)}
-                      priorityBadge={priorityBadge(task.priority)}
                       isOverdue={isOverdue(task)}
                       updating={updateStatus.isPending}
+                      onApri={() => setDetailId(task.id)}
                       onStatus={(s) => updateStatus.mutate({ id: task.id, status: s })}
                     />
                   ))}
@@ -663,6 +519,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
+                      aria-label="Seleziona tutte"
                       checked={allVisibleSelected ? true : someSelected ? "indeterminate" : false}
                       onCheckedChange={toggleAll}
                     />
@@ -720,82 +577,35 @@ function TeamTable({storageKey}:{storageKey:string}) {
   );
 }
 
-// ============================================================================
-// Subcomponents
-// ============================================================================
-
-function KpiCard({
-  label, value, accent, active, onClick,
-}: {
-  label: string;
-  value: number;
-
-  accent: string;
-  active?: boolean;
-  onClick?: () => void;
-}) {
-  return (
-    <button type="button" aria-label={label+" "+value} aria-pressed={active} onClick={onClick}
-      className={cn("flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs hover:bg-muted", active && "bg-primary/10 text-primary ring-1 ring-inset ring-primary/30")}>
-      {label}<span className={cn("rounded px-1.5 font-semibold tabular-nums",accent)}>{value}</span>
-    </button>
-  );
-}
-
-function MobileRow({
-  task, selected, onToggleSelect, companyName, statusIcon, priorityBadge,
-  isOverdue: overdue, updating, onStatus,
-}: {
+/** Da telefono: titolo e priorità, azienda e scadenza, poi il passo successivo. */
+function MobileRow({ task, selected, onToggleSelect, companyName, isOverdue: overdue, updating, onApri, onStatus }: {
   task: CSTask;
   selected: boolean;
   onToggleSelect: () => void;
   companyName?: string;
-  statusIcon: React.ReactNode;
-  priorityBadge: React.ReactNode;
   isOverdue: boolean;
   updating: boolean;
+  onApri: () => void;
   onStatus: (s: string) => void;
 }) {
+  const [passo, dopo] = task.status === "open" ? ["Inizia", "in_progress"] : task.status === "in_progress" ? ["Completa", "completed"] : ["Riapri", "open"];
   return (
-    <div className={cn("p-3 space-y-2", selected && "bg-muted/40", overdue && "bg-red-50/30 dark:bg-red-950/10")}>
-      <div className="flex items-start gap-2">
-        <Checkbox checked={selected} onCheckedChange={onToggleSelect} />
-        <span className="mt-0.5">{statusIcon}</span>
-        <div className="flex-1 min-w-0">
-          <p className="font-medium text-sm">{task.title}</p>
-          {task.description && <p className="text-xs text-muted-foreground truncate">{task.description}</p>}
+    <div className={cn("flex gap-2.5 px-3 py-2.5 text-xs", selected && "bg-muted/40")}>
+      <Checkbox aria-label={`Seleziona ${task.title}`} checked={selected} onCheckedChange={onToggleSelect} className="mt-0.5" />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-start justify-between gap-2">
+          <button type="button" className="min-w-0 break-words text-left text-sm font-medium" onClick={onApri}>{compactTitle(task.title)}</button>
+          <Stato tono={task.priority === "high" ? "critico" : "spento"}>{task.priority === "high" ? "Alta" : task.priority === "low" ? "Bassa" : "Media"}</Stato>
         </div>
-        {priorityBadge}
-      </div>
-      <div className="flex items-center justify-between text-xs text-muted-foreground pl-10">
-        {task.company_id && companyName ? <Link to={`/admin/aziende/${task.company_id}`} className="text-primary hover:underline">
-          {companyName}
-        </Link> : <span>{!task.company_id || task.company_id === PLATFORM_ADMIN_COMPANY_ID ? "Attività interna" : "Azienda non disponibile"}</span>}
-        <span className={overdue ? "text-destructive font-medium" : ""}>
-          {task.due_date ? format(new Date(task.due_date), "dd/MM/yy") : ""}
-        </span>
-      </div>
-      {overdue && (
-        <div className="pl-10">
-          <Badge variant="destructive" className="text-xs">Scaduto</Badge>
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
+            {task.company_id && companyName ? <Link to={`/admin/aziende/${task.company_id}`} className="truncate text-foreground hover:underline">{companyName}</Link>
+              : <span>{!task.company_id || task.company_id === PLATFORM_ADMIN_COMPANY_ID ? "Attività interna" : "Azienda non disponibile"}</span>}
+            <span>{task.status === "completed" ? "Completata" : task.status === "in_progress" ? "In corso" : "Da fare"}</span>
+            {task.due_date && <Stato tono={overdue ? "critico" : "neutro"}>{format(new Date(task.due_date), "dd/MM/yy")}{overdue && " · Scaduta"}</Stato>}
+          </div>
+          <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={updating} onClick={() => onStatus(dopo)}>{passo}</Button>
         </div>
-      )}
-      <div className="pl-10 flex gap-1">
-        {task.status === "open" && (
-          <Button variant="outline" size="sm" className="h-7 text-xs" disabled={updating} onClick={() => onStatus("in_progress")}>
-            <Play className="h-3 w-3 mr-1" /> Inizia
-          </Button>
-        )}
-        {task.status === "in_progress" && (
-          <Button variant="outline" size="sm" className="h-7 text-xs" disabled={updating} onClick={() => onStatus("completed")}>
-            <ArrowRight className="h-3 w-3 mr-1" /> Completa
-          </Button>
-        )}
-        {task.status === "completed" && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs" disabled={updating} onClick={() => onStatus("open")}>
-            Riapri
-          </Button>
-        )}
       </div>
     </div>
   );

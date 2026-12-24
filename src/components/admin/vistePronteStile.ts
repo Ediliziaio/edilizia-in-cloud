@@ -1,4 +1,6 @@
-/** Aspetto comune delle viste in fila: quelle pronte e quelle salvate dalla persona. */
-export const PILLOLA = "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
-export const SCELTA = "border-blue-300 bg-blue-50 text-blue-900 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-100";
-export const NON_SCELTA = "border-transparent text-foreground hover:bg-muted";
+/** Aspetto comune dei pulsanti nella barra degli elenchi di Clienti e Utenti, alti come le tendine. */
+export const PULSANTE_BARRA = "h-8 shrink-0 gap-1.5 px-2.5 text-xs font-normal [&_svg]:h-3.5 [&_svg]:w-3.5";
+/** Quando filtra l'elenco: lo stesso arancio delle voci scelte nel resto dell'app. */
+export const PULSANTE_BARRA_SCELTO = "border-orange-200 bg-orange-50 font-medium text-[color:var(--blu)] hover:bg-orange-100 dark:bg-orange-500/15 dark:text-white";
+/** Un filtro attivo sotto la barra, con la sua crocetta. */
+export const FILTRO_ATTIVO = "h-7 max-w-full gap-1 rounded-md border-orange-200 bg-orange-50 px-2 text-xs font-normal text-orange-900 hover:bg-orange-100 hover:text-orange-900 dark:bg-orange-500/15 dark:text-orange-100";

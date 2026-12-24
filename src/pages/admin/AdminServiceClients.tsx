@@ -4,7 +4,7 @@
  * Gestisce public.aedix_service_clients: le relazioni RICORRENTI cliente ↔ servizio
  * (es. le aziende clienti di Marketing Edile a provvigione mensile). Il cliente può
  * essere collegato a un contatto CRM o a un'azienda piattaforma (o solo un nome).
- * Due schede: «Clienti e contratti» (una riga per cliente, coi suoi contratti e
+ * Due schede: «Pagamenti e contratti» (una riga per cliente, coi suoi contratti e
  * quanto deve) e «Risultati marketing» (la console di lead, vendite e spesa).
  * I conti stanno in contiServizi.ts.
  */
@@ -18,30 +18,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
-import { Users, Plus, Trash2, Loader2, Building2, UserRound, Link2, CalendarCheck } from "lucide-react";
-import { HeroAurora } from "@/components/admin/HeroAurora";
+import { Users, Plus, Trash2, Loader2, Building2, UserRound, Link2, CalendarCheck, Megaphone, Wallet } from "lucide-react";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { ServiceBillingsDialog, type ContrattoIncassi } from "@/components/admin/settings/ServiceBillingsDialog";
 import { ChiusuraMeseDialog } from "@/components/admin/settings/ChiusuraMeseDialog";
 import { RegistroPagamenti } from "@/components/admin/settings/RegistroPagamenti";
 import { eur, giornoAnno, oggiLocale } from "@/components/admin/settings/formatoServizi";
 import { leggiTutto } from "@/components/admin/settings/letturaServizi";
-import { contiPerContratto, daProporreNelMese, incassatoNelMese, mesiDaRegistrare, ricorrenteMese, scadenzaRinnovata, sommaConti, unaTantum, type EventoCliente, type IncassoRegistro, type Pagamento } from "@/components/admin/settings/contiServizi";
+import {
+  contiPerContratto, daProporreNelMese, incassatoNelMese, mesiDaRegistrare, ricorrenteMese, scadenzaRinnovata, sommaConti, unaTantum,
+  type EventoCliente, type IncassoRegistro, type Pagamento,
+} from "@/components/admin/settings/contiServizi";
 import { ClientiMarketingPanel, type PeriodoConsole } from "@/components/admin/clienti-marketing/ClientiMarketingPanel";
 import { ReportClienteMarketing } from "@/components/admin/clienti-marketing/ReportClienteMarketing";
 import { ScaglioniEditor } from "@/components/admin/clienti-marketing/ScaglioniEditor";
 import { useClientiMarketing } from "@/components/admin/clienti-marketing/useClientiMarketing";
-import {
-  SCAGLIONI_STANDARD, meseChiave, meseLeggibile, normalizzaScaglioni, righeDaScaglioni, scaglioniDaRighe, totaliMese, variazione, type RigaScaglione,
-} from "@/components/admin/clienti-marketing/provvigioni";
+import { SCAGLIONI_STANDARD, meseChiave, meseLeggibile, normalizzaScaglioni, righeDaScaglioni, scaglioniDaRighe, totaliMese, variazione, type RigaScaglione } from "@/components/admin/clienti-marketing/provvigioni";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -408,19 +409,11 @@ export default function AdminServiceClients() {
     else setBillClient(r);
   };
   const deltaLead = variazione(totali.lead, totali.leadPrec);
-  const kpiMarketing = [
-    { l: "Clienti seguiti", v: String(totali.clienti) },
-    { l: periodo ? "Lead nel periodo" : "Lead del mese", v: `${totali.lead.toLocaleString("it-IT")}${deltaLead == null ? "" : ` (${deltaLead > 0 ? "+" : ""}${deltaLead}%)`}` },
-    { l: "Appuntamenti", v: totali.appuntamenti.toLocaleString("it-IT") },
-    { l: "Vendite chiuse", v: `${totali.vinte.toLocaleString("it-IT")} · ${eur(totali.valoreVinto)}` },
-    { l: "Spesa ads", v: eur(totali.spesa) },
-    { l: "Provvigioni stimate", v: eur(totali.provvigioni) },
-  ];
 
   if (reportId) {
     const cliente = riepilogo.data?.find((r) => r.service_client_id === reportId);
     return (
-      <div className="space-y-5">
+      <div className="space-y-3">
         {riepilogo.isLoading ? (
           <Skeleton className="mx-auto h-[70vh] max-w-3xl rounded-xl" />
         ) : !cliente ? (
@@ -436,63 +429,30 @@ export default function AdminServiceClients() {
   }
 
   return (
-    <div className="space-y-3">
-      {/* Il blu delle altre pagine admin, ma in una fascia sola: qui conta il registro sotto. */}
-      <header className="relative overflow-hidden rounded-xl bg-eic-navy-deep text-white">
-        <HeroAurora />
-        <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-3 px-3 py-3 sm:px-5 sm:py-4">
-        {/* Da telefono il titolo è già nella barra in alto. */}
-        <div className="flex items-center gap-3 max-md:sr-only">
-          <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber"><Users className="h-5 w-5" /></span>
-          <h1 className="text-lg font-semibold">Clienti Servizi</h1>
-        </div>
-        <dl className="flex items-baseline gap-x-5 max-sm:w-full max-sm:gap-x-2 max-sm:justify-between md:border-l md:border-white/15 md:pl-5">
-          {[
-            { l: "Da incassare", v: billings ? eur(kpi.daIncassare) : "—", nota: kpi.inRitardo > 0 ? `${eur(kpi.inRitardo)} in ritardo` : "" },
-            { l: "Incassato nel mese", v: pagamenti ? eur(incassatoNelMese(pagamenti, currentMonth)) : "—", nota: "" },
-            { l: "Ricorrente al mese", v: isLoading || isError ? "—" : eur(Math.round(kpi.ricorrente)), nota: "" },
-            { l: "Clienti attivi", v: isLoading || isError ? "—" : String(kpi.clienti), nota: "" },
-          ].map((k) => (
-            <div key={k.l} className={k.l === "Clienti attivi" ? "max-xl:hidden" : undefined}>
-              <dt title={k.l === "Incassato nel mese" ? "Tutti i pagamenti entrati in questo mese, anche per mesi precedenti" : undefined} className="whitespace-nowrap text-[11px] leading-tight text-blue-50/75 sm:text-xs">{k.l}</dt>
-              <dd className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">{k.v}{k.nota && <span className="ml-2 rounded-full bg-orange-500/25 px-2 py-0.5 text-[11px] font-medium text-orange-100 whitespace-nowrap align-middle max-lg:hidden">{k.nota}</span>}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex items-center gap-2 max-sm:w-full sm:ml-auto">
-          <Button variant="outline" size="sm" onClick={() => setChiusuraOpen(true)} className="gap-1.5 !border-white/25 !bg-white/10 !text-white hover:!bg-white/20 max-sm:flex-1" title={daRegistrare ? `${daRegistrare === 1 ? "Un contratto" : `${daRegistrare} contratti`} da registrare` : undefined}>
-            <CalendarCheck className="h-4 w-4" /> Chiudi {daRegistrare ? meseLeggibile(currentMonth).split(" ")[0].toLowerCase() : "il mese"}
-            {daRegistrare > 0 && <span className="rounded-full bg-white px-1.5 text-[11px] font-semibold tabular-nums text-eic-navy-deep">{daRegistrare}<span className="sr-only"> da registrare</span></span>}
-          </Button>
-          <Button size="sm" onClick={openNew} className="gap-1.5 max-sm:flex-1"><Plus className="h-4 w-4" /> Nuovo contratto</Button>
-        </div>
-        </div>
-      </header>
-
-      <div className="flex gap-5 border-b">
-        {([["contratti", "Pagamenti e contratti"], ["marketing", "Risultati marketing"]] as const).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            aria-pressed={vista === v}
-            onClick={() => (v === "marketing" ? vaiA() : setSearchParams({}))}
-            className={`-mb-px border-b-2 pb-2 pt-1 text-sm transition-colors ${vista === v ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
+    <PaginaAzienda titolo="Clienti Servizi" icona={Users}
+      schede={{
+        label: "Sezioni clienti servizi", scelta: vista, onCambia: (id) => (id === "marketing" ? vaiA() : setSearchParams({})),
+        voci: [{ id: "contratti", label: "Pagamenti e contratti", icon: Wallet }, { id: "marketing", label: "Risultati marketing", icon: Megaphone }],
+      }}
+      azioni={
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setChiusuraOpen(true)} aria-label={daRegistrare ? `Chiudi ${meseLeggibile(currentMonth).split(" ")[0].toLowerCase()}, ${daRegistrare} da registrare` : "Chiudi il mese"} title={daRegistrare ? `${daRegistrare === 1 ? "Un contratto" : `${daRegistrare} contratti`} da registrare` : undefined}>
+          <CalendarCheck /><span className="max-sm:hidden">Chiudi {daRegistrare ? meseLeggibile(currentMonth).split(" ")[0].toLowerCase() : "il mese"}</span>
+          {daRegistrare > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 tabular-nums text-white">{daRegistrare}</span>}
+        </Button>
+      }
+      nuovo={{ etichetta: "Nuovo contratto", breve: "Contratto", onClick: openNew }}>
+      <TabsContent value={vista} className="mt-0 space-y-3">
       {vista === "marketing" ? (<>
         {!schedaId && totali.clienti > 0 && (
-          <dl className="grid grid-cols-3 gap-x-4 gap-y-2 rounded-xl border px-4 py-3 lg:grid-cols-6">
-            {kpiMarketing.map((k) => (
-              <div key={k.l} className="min-w-0">
-                <dt className="truncate text-[11px] text-muted-foreground">{k.l}</dt>
-                <dd className="truncate text-base font-semibold tabular-nums">{k.v}</dd>
-              </div>
-            ))}
-          </dl>
+          <NumeriPagina titolo="Marketing" icona={Megaphone} numeri={[
+            { nome: "Clienti seguiti", valore: totali.clienti },
+            { nome: periodo ? "Lead nel periodo" : "Lead del mese", valore: totali.lead.toLocaleString("it-IT"), spiega: `Prima: ${totali.leadPrec.toLocaleString("it-IT")}`, variazione: deltaLead == null ? undefined : { testo: `${deltaLead > 0 ? "+" : ""}${deltaLead}%`, su: deltaLead >= 0 } },
+            { nome: "Appuntamenti", valore: totali.appuntamenti.toLocaleString("it-IT") },
+            { nome: "Vendite chiuse", valore: totali.vinte.toLocaleString("it-IT") },
+            { nome: "Valore venduto", valore: eur(totali.valoreVinto) },
+            { nome: "Spesa ads", valore: eur(totali.spesa) },
+            { nome: "Provvigioni stimate", valore: eur(totali.provvigioni) },
+          ]} />
         )}
         <ClientiMarketingPanel
           mese={mese}
@@ -514,7 +474,13 @@ export default function AdminServiceClients() {
           onReport={(id) => vaiA({ report: id })}
           onVaiAiContratti={() => setSearchParams({})}
         />
-      </>) : (
+      </>) : (<>
+        <NumeriPagina titolo="Incassi" icona={Wallet} numeri={[
+          { nome: "Da incassare", valore: billings ? eur(kpi.daIncassare) : "—", dettaglio: kpi.inRitardo > 0 ? `${eur(kpi.inRitardo)} in ritardo` : undefined, tono: kpi.inRitardo > 0 ? "attenzione" : undefined },
+          { nome: "Incassato nel mese", valore: pagamenti ? eur(incassatoNelMese(pagamenti, currentMonth)) : "—", spiega: "Tutti i pagamenti entrati in questo mese, anche per mesi precedenti" },
+          { nome: "Ricorrente al mese", valore: isLoading || isError ? "—" : eur(Math.round(kpi.ricorrente)) },
+          { nome: "Clienti attivi", valore: isLoading || isError ? "—" : kpi.clienti },
+        ]} />
         <RegistroPagamenti<ServiceClient>
           contratti={rows}
           incassi={incassiConPagamenti}
@@ -536,7 +502,8 @@ export default function AdminServiceClients() {
           onElimina={setDeleteTarget}
           onRinnova={(r) => { if (r.scadenza && !(rinnova.isPending && rinnova.variables?.id === r.id)) rinnova.mutate({ id: r.id, scadenza: scadenzaRinnovata(r.scadenza, oggiLocale()), prima: r.scadenza }); }}
         />
-      )}
+      </>)}
+      </TabsContent>
 
       {/* Le finestre stanno fuori dal ramo della vista: la scheda contratto e
           l'eliminazione si aprono anche dalla console clienti marketing. */}
@@ -735,6 +702,6 @@ export default function AdminServiceClients() {
         onOpenChange={setChiusuraOpen}
         nomiServizi={new Map(lines.map((l) => [l.id, l.nome]))}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

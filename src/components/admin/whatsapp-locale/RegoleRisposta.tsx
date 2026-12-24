@@ -391,13 +391,13 @@ export function RegoleRisposta({ campagnaId, stopSeRisponde }: { campagnaId: str
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Quando risponde</span>
-        <span className="text-[10px] text-muted-foreground">dall'alto in basso: decide la prima regola che combacia</span>
+        <span className="text-sm font-semibold">Quando risponde</span>
+        <span className="text-[11px] text-muted-foreground">dall'alto in basso: decide la prima regola che combacia</span>
       </div>
 
       <div className="rounded-xl border border-border bg-card">
         <div className="flex items-start gap-3 border-b border-border p-3.5">
-          <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", stopSeRisponde ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-muted text-muted-foreground")}>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
             <Reply className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0 flex-1">
@@ -439,7 +439,7 @@ export function RegoleRisposta({ campagnaId, stopSeRisponde }: { campagnaId: str
                     <p className="text-[11px] font-medium text-foreground">
                       <span className="tabular-nums text-muted-foreground">{i + 1}.</span> {m.nome}
                     </p>
-                    <p className="text-[10px] text-muted-foreground">{m.spiega}</p>
+                    <p className="text-[11px] text-muted-foreground">{m.spiega}</p>
                   </li>
                 );
               })}
@@ -483,7 +483,7 @@ export function RegoleRisposta({ campagnaId, stopSeRisponde }: { campagnaId: str
               {MODELLI.map((m) => (
                 <DropdownMenuItem key={m.chiave} className="flex-col items-start gap-0" onSelect={() => setBozza({ ...bozzaVuota(), ...m.bozza, name: m.nome })}>
                   <span className="text-xs font-medium">{m.nome}</span>
-                  <span className="text-[10px] text-muted-foreground">{m.spiega}</span>
+                  <span className="text-[11px] text-muted-foreground">{m.spiega}</span>
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
@@ -558,20 +558,17 @@ function RigaRegola({
   onElimina: () => void;
 }) {
   return (
-    <li className={cn("flex gap-3 p-3.5 transition-colors", evidenziata && "bg-emerald-50/70 dark:bg-emerald-950/25")}>
-      <span className={cn(
-        "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold tabular-nums",
-        r.enabled ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground",
-      )}>
+    <li className={cn("flex gap-3 p-3.5 transition-colors", evidenziata && "bg-orange-50 dark:bg-orange-950/25")}>
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums bg-muted text-muted-foreground">
         {indice + 1}
       </span>
       <div className={cn("min-w-0 flex-1", !r.enabled && "opacity-55")}>
         <button type="button" className="text-left text-xs font-semibold text-foreground hover:underline" onClick={onModifica}>
           {r.name}
         </button>
-        {!r.enabled && <span className="ml-1.5 text-[10px] text-muted-foreground">spenta</span>}
+        {!r.enabled && <span className="ml-1.5 text-[11px] text-muted-foreground">spenta</span>}
         <p className="mt-0.5 text-[11px] text-muted-foreground">
-          <span className="font-semibold uppercase tracking-wide text-[10px] text-foreground/70">{indice === 0 ? "Se" : "Altrimenti se"}</span>{" "}
+          <span className="font-semibold text-[11px] text-foreground/70">{indice === 0 ? "Se" : "Altrimenti se"}</span>{" "}
           {fraseCondizione(r, indice)}
         </p>
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -589,7 +586,7 @@ function RigaRegola({
             </span>
           ))}
         </div>
-        <p className="mt-1 text-[10px] text-muted-foreground">
+        <p className="mt-1 text-[11px] text-muted-foreground">
           {!scatti ? " " : scatti.volte === 0
             ? "non ancora scattata"
             : `scattata ${scatti.volte.toLocaleString("it-IT")} ${scatti.volte === 1 ? "volta" : "volte"}${scatti.ultima ? ` · l'ultima ${quando(scatti.ultima)}` : ""}`}
@@ -750,7 +747,7 @@ function EditorRegola({ iniziale, staff, stopSeRisponde, salvando, onAnnulla, on
           </div>
 
           <section className="space-y-3 rounded-xl border border-border p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Quando risponde e il messaggio…</p>
+            <p className="text-[11px] font-semibold text-muted-foreground">Quando risponde e il messaggio…</p>
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Tipo di condizione">
               {CONDIZIONI.map((c) => (
                 <button
@@ -807,7 +804,7 @@ function EditorRegola({ iniziale, staff, stopSeRisponde, salvando, onAnnulla, on
           </section>
 
           <section className="space-y-2 rounded-xl border border-border p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">…allora</p>
+            <p className="text-[11px] font-semibold text-muted-foreground">…allora</p>
             <Azione
               icona={Hand}
               titolo="Ferma il flusso"
@@ -900,7 +897,7 @@ function EditorRegola({ iniziale, staff, stopSeRisponde, salvando, onAnnulla, on
         </div>
 
         <DialogFooter className="items-center gap-2 sm:justify-between">
-          <p className="text-[11px] text-amber-700 dark:text-amber-400">{problema ?? " "}</p>
+          <p className="text-[11px] text-orange-700 dark:text-orange-400">{problema ?? " "}</p>
           <div className="flex gap-2">
             <Button variant="outline" onClick={onAnnulla}>Annulla</Button>
             <Button disabled={!!problema || salvando} onClick={() => onSalva(finale)}>

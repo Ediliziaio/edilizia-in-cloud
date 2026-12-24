@@ -1,39 +1,29 @@
 /**
- * AdminSettingsAIPricing — Editor SuperAdmin per economia AI:
- *  • Listino base tier (cost wholesale + retail con markup)
- *  • Offerte speciali / sconti per singola azienda
- *  • Dashboard margini real-time
- *
- * Solo super_admin (RLS protegge le tabelle).
+ * Prezzi dell'AI: per ogni fascia di modello il costo del fornitore e il prezzo per il cliente, più le offerte fatte a
+ * singole aziende. Solo super admin (RLS sulle tabelle).
  */
-
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
-import {
-  TrendingUp, DollarSign, Tag, Pencil, Plus, Trash2,
-  Building2, Percent, Calendar, Sparkles,
-} from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 interface PricingTier {
   id: string;
@@ -79,15 +69,14 @@ interface RevenueDay {
 }
 
 const fmtEur = (n: number | null | undefined, decimals = 4) =>
-  n == null ? "—" : `€ ${Number(n).toLocaleString("it-IT", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  n == null ? "—" : `${Number(n).toLocaleString("it-IT", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} €`;
 
 export default function AdminSettingsAIPricing() {
   const qc = useQueryClient();
   const [editTier, setEditTier] = useState<PricingTier | null>(null);
   const [newOverrideOpen, setNewOverrideOpen] = useState(false);
 
-  // ─── DATA: tiers ──────────────────────────────────────────────────────
-  const { data: tiers, isLoading: tiersLoading } = useQuery({
+  const { data: tiers, isLoading: tiersLoading, error: tiersError } = useQuery({
     queryKey: ["ai_pricing_tiers"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -99,8 +88,7 @@ export default function AdminSettingsAIPricing() {
     },
   });
 
-  // ─── DATA: overrides + company name lookup ────────────────────────────
-  const { data: overrides, isLoading: overridesLoading } = useQuery({
+  const { data: overrides, isLoading: overridesLoading, error: overridesError } = useQuery({
     queryKey: ["ai_pricing_overrides"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -112,8 +100,7 @@ export default function AdminSettingsAIPricing() {
     },
   });
 
-  // ─── DATA: revenue summary (last 30 days) ─────────────────────────────
-  const { data: revenue } = useQuery({
+  const { data: revenue, isLoading: revenueLoading } = useQuery({
     queryKey: ["ai_revenue_summary_30d"],
     queryFn: async () => {
       const since = new Date();
@@ -126,7 +113,6 @@ export default function AdminSettingsAIPricing() {
     },
   });
 
-  // ─── DATA: task count per tier (per analitica adoption) ───────────────
   const { data: tierTaskCount } = useQuery({
     queryKey: ["ai_tier_task_count"],
     queryFn: async () => {
@@ -144,7 +130,6 @@ export default function AdminSettingsAIPricing() {
     },
   });
 
-  // ─── MUTATION: update tier ────────────────────────────────────────────
   const updateTierMut = useMutation({
     mutationFn: async (input: {
       id: string;
@@ -167,14 +152,13 @@ export default function AdminSettingsAIPricing() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Tier aggiornato");
+      toast.success("Fascia aggiornata");
       qc.invalidateQueries({ queryKey: ["ai_pricing_tiers"] });
       setEditTier(null);
     },
     onError: (e: Error) => toast.error(e.message),
   });
 
-  // ─── REVENUE STATS ────────────────────────────────────────────────────
   const stats = (revenue ?? []).reduce(
     (acc, d) => ({
       calls: acc.calls + Number(d.calls),
@@ -186,242 +170,70 @@ export default function AdminSettingsAIPricing() {
   );
   const marginPct = stats.cost > 0 ? (stats.margin / stats.cost) * 100 : 0;
 
+  const nomeFascia = new Map((tiers ?? []).map((t) => [t.tier_key, t.tier_label]));
+
   return (
-    <div className="space-y-6">
-      {/* HEADER STATS */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <DollarSign className="h-3.5 w-3.5" /> Revenue 30gg
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{fmtEur(stats.revenue, 2)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {stats.calls.toLocaleString("it-IT")} chiamate
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Costo reale 30gg</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-700">{fmtEur(stats.cost, 2)}</div>
-            <p className="text-xs text-muted-foreground mt-1">OpenRouter wholesale</p>
-          </CardContent>
-        </Card>
-        <Card className="border-emerald-200 bg-emerald-50/30">
-          <CardHeader className="pb-2">
-            <CardDescription className="flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-600" /> Margine 30gg
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-700">{fmtEur(stats.margin, 2)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              +{marginPct.toFixed(1)}% sul costo
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Tier configurati</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{tiers?.length ?? "—"}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {(overrides ?? []).filter(o => o.enabled).length} offerte attive
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuova offerta", breve: "Offerta", onClick: () => setNewOverrideOpen(true) }} />
+      <NumeriPagina titolo="Ultimi 30 giorni" inAttesa={revenueLoading} numeri={[
+        { nome: "Ricavi", valore: fmtEur(stats.revenue, 2) },
+        { nome: "Costi", valore: fmtEur(stats.cost, 2), spiega: "Quanto abbiamo pagato ai fornitori" },
+        { nome: "Margine", valore: fmtEur(stats.margin, 2) },
+        { nome: "Sul costo", valore: `${marginPct > 0 ? "+" : ""}${marginPct.toFixed(1).replace(".", ",")}%`, spiega: "Margine in percentuale del costo" },
+        { nome: "Chiamate", valore: stats.calls.toLocaleString("it-IT") },
+        { nome: "Offerte attive", valore: (overrides ?? []).filter((o) => o.enabled).length },
+      ]} />
 
-      <Tabs defaultValue="tiers" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="tiers" className="gap-2">
-            <Tag className="h-4 w-4" />
-            Listino base
-          </TabsTrigger>
-          <TabsTrigger value="overrides" className="gap-2">
-            <Sparkles className="h-4 w-4" />
-            Offerte speciali
-          </TabsTrigger>
-        </TabsList>
+      <Riquadro titolo="Listino" nota="Per milione di token. Il prezzo è il costo per il ricarico: 0,25 € al 350% diventano 0,875 €." pieno>
+        {tiersLoading ? <Skeleton className="m-4 h-48" /> : tiersError ? (
+          <Avviso critico className="m-3">Non riesco a leggere il listino: {(tiersError as Error).message}</Avviso>
+        ) : !tiers?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">Nessuna fascia configurata.</p> : (
+          <ElencoTabella
+            nome="Listino per fascia"
+            righe={tiers}
+            chiave={(t) => t.id}
+            colonne={[
+              { titolo: "Fascia", cella: (t) => t.tier_label, suggerimento: (t) => t.tier_key },
+              { titolo: "Il cliente legge", cella: (t) => t.customer_label },
+              { titolo: "Stato", cella: (t) => <Stato tono={t.enabled ? "buono" : "spento"}>{t.enabled ? "Attiva" : "Spenta"}</Stato>, telefono: "destra" },
+              { titolo: "Compiti", numero: true, cella: (t) => tierTaskCount?.get(t.tier_key) ?? 0 },
+              { titolo: "Costo ingresso", numero: true, cella: (t) => fmtEur(t.cost_per_1m_input_eur) },
+              { titolo: "Costo uscita", numero: true, cella: (t) => fmtEur(t.cost_per_1m_output_eur) },
+              { titolo: "Ricarico", numero: true, cella: (t) => `${Number(t.markup_pct).toFixed(0)}%` },
+              { titolo: "Prezzo ingresso", numero: true, cella: (t) => fmtEur(t.retail_per_1m_input_eur) },
+              { titolo: "Prezzo uscita", numero: true, cella: (t) => fmtEur(t.retail_per_1m_output_eur) },
+            ]}
+            comandi={(t) => (
+              <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Modifica ${t.tier_label}`} onClick={() => setEditTier(t)}><Pencil className="h-3.5 w-3.5" /></Button>
+            )}
+          />
+        )}
+      </Riquadro>
 
-        {/* TIERS TAB */}
-        <TabsContent value="tiers">
-          <Card>
-            <CardHeader>
-              <CardTitle>Listino base tier</CardTitle>
-              <CardDescription>
-                Costi wholesale (OpenRouter) + retail (con markup) per fascia modello.
-                Modificabile in autonomia. <strong>Default markup 350% (3.5x)</strong>.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {tiersLoading ? (
-                <Skeleton className="h-64" />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Tier</TableHead>
-                        <TableHead>Cliente vede</TableHead>
-                        <TableHead className="text-center">Task</TableHead>
-                        <TableHead className="text-right">Cost in / 1M</TableHead>
-                        <TableHead className="text-right">Cost out / 1M</TableHead>
-                        <TableHead className="text-right">Markup</TableHead>
-                        <TableHead className="text-right">Retail in / 1M</TableHead>
-                        <TableHead className="text-right">Retail out / 1M</TableHead>
-                        <TableHead></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(tiers ?? []).map((t) => (
-                        <TableRow key={t.id} className={!t.enabled ? "opacity-50" : ""}>
-                          <TableCell>
-                            <div className="font-medium">{t.tier_label}</div>
-                            <div className="text-xs text-muted-foreground">{t.tier_key}</div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="secondary">{t.customer_label}</Badge>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Badge variant="outline" className="font-mono text-xs">
-                              {tierTaskCount?.get(t.tier_key) ?? 0}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {fmtEur(t.cost_per_1m_input_eur, 4)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {fmtEur(t.cost_per_1m_output_eur, 4)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Badge variant={t.markup_pct >= 300 ? "default" : "outline"}>
-                              {Number(t.markup_pct).toFixed(0)}%
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm text-emerald-700">
-                            {fmtEur(t.retail_per_1m_input_eur, 4)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm text-emerald-700">
-                            {fmtEur(t.retail_per_1m_output_eur, 4)}
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setEditTier(t)}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+      <Riquadro titolo="Offerte per azienda" nota="Una sola attiva per azienda e fascia. Le altre aziende pagano il listino." pieno>
+        {overridesLoading ? <Skeleton className="m-4 h-24" /> : overridesError ? (
+          <Avviso critico className="m-3">Non riesco a leggere le offerte: {(overridesError as Error).message}</Avviso>
+        ) : !overrides?.length ? <p className="px-4 py-6 text-sm text-muted-foreground">Nessuna offerta: tutte le aziende pagano il listino.</p> : (
+          <ElencoTabella
+            nome="Offerte per azienda"
+            righe={overrides}
+            chiave={(o) => o.id}
+            colonne={[
+              { titolo: "Azienda", cella: (o) => o.companies?.name ?? "—" },
+              { titolo: "Stato", cella: (o) => <Stato tono={o.enabled ? "buono" : "spento"}>{o.enabled ? "Attiva" : "Spenta"}</Stato>, telefono: "destra" },
+              { titolo: "Fascia", cella: (o) => o.tier_key ? nomeFascia.get(o.tier_key) ?? o.tier_key : "Tutte" },
+              { titolo: "Ricarico", numero: true, cella: (o) => o.custom_markup_pct ? `${Number(o.custom_markup_pct).toFixed(0)}%` : "—" },
+              { titolo: "Sconto", numero: true, cella: (o) => o.discount_pct ? `-${Number(o.discount_pct).toFixed(0)}%` : "—" },
+              { titolo: "Dal", cella: (o) => o.valid_from ? new Date(o.valid_from).toLocaleDateString("it-IT") : "Sempre" },
+              { titolo: "Al", cella: (o) => o.valid_until ? new Date(o.valid_until).toLocaleDateString("it-IT") : "Senza scadenza" },
+              { titolo: "Motivo", cella: (o) => o.reason, classe: "max-w-64 truncate", suggerimento: (o) => o.reason },
+              { titolo: "Codice", cella: (o) => o.promo_code || "—" },
+            ]}
+            comandi={(o) => <DeleteOverrideButton id={o.id} />}
+          />
+        )}
+      </Riquadro>
 
-              <Alert className="mt-4">
-                <AlertDescription className="text-xs">
-                  <strong>Formula:</strong> retail = cost × markup_pct / 100. <br />
-                  <strong>Esempio T1:</strong> €0,25/1M (cost) × 350% = €0,875/1M (retail) → margine €0,625/1M (250%).
-                </AlertDescription>
-              </Alert>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* OVERRIDES TAB */}
-        <TabsContent value="overrides">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between">
-              <div>
-                <CardTitle>Offerte speciali per cliente</CardTitle>
-                <CardDescription>
-                  Sconti, contratti speciali, partner gold. Una sola override attiva per company+tier.
-                </CardDescription>
-              </div>
-              <Button onClick={() => setNewOverrideOpen(true)} className="gap-2">
-                <Plus className="h-4 w-4" /> Nuova offerta
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {overridesLoading ? (
-                <Skeleton className="h-64" />
-              ) : (overrides ?? []).length === 0 ? (
-                <div className="py-12 text-center text-muted-foreground">
-                  <Sparkles className="h-12 w-12 mx-auto mb-3 opacity-30" />
-                  <p>Nessuna offerta speciale attiva</p>
-                  <p className="text-xs mt-1">Tutte le aziende usano il listino base</p>
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Azienda</TableHead>
-                      <TableHead>Tier</TableHead>
-                      <TableHead className="text-right">Markup custom</TableHead>
-                      <TableHead className="text-right">Sconto</TableHead>
-                      <TableHead>Validità</TableHead>
-                      <TableHead>Motivazione</TableHead>
-                      <TableHead></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {(overrides ?? []).map((o) => (
-                      <TableRow key={o.id} className={!o.enabled ? "opacity-50" : ""}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Building2 className="h-4 w-4 text-muted-foreground" />
-                            {o.companies?.name ?? "—"}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {o.tier_key
-                            ? <Badge variant="outline">{o.tier_key}</Badge>
-                            : <Badge>tutti</Badge>}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {o.custom_markup_pct
-                            ? <Badge variant="secondary">{Number(o.custom_markup_pct).toFixed(0)}%</Badge>
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {o.discount_pct
-                            ? <Badge variant="secondary" className="bg-rose-50 text-rose-700">
-                                -{Number(o.discount_pct).toFixed(0)}%
-                              </Badge>
-                            : "—"}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {o.valid_from ? new Date(o.valid_from).toLocaleDateString("it-IT") : "sempre"}
-                          {" → "}
-                          {o.valid_until ? new Date(o.valid_until).toLocaleDateString("it-IT") : "∞"}
-                        </TableCell>
-                        <TableCell className="text-sm max-w-[200px] truncate" title={o.reason}>
-                          {o.reason}
-                          {o.promo_code && <Badge variant="outline" className="ml-2 text-xs">{o.promo_code}</Badge>}
-                        </TableCell>
-                        <TableCell>
-                          <DeleteOverrideButton id={o.id} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {/* EDIT TIER DIALOG */}
       {editTier && (
         <EditTierDialog
           tier={editTier}
@@ -431,19 +243,14 @@ export default function AdminSettingsAIPricing() {
         />
       )}
 
-      {/* NEW OVERRIDE DIALOG */}
       <NewOverrideDialog
         open={newOverrideOpen}
         tiers={tiers ?? []}
         onClose={() => setNewOverrideOpen(false)}
       />
-    </div>
+    </>
   );
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-// SUB-COMPONENTS
-// ════════════════════════════════════════════════════════════════════════════
 
 function EditTierDialog({
   tier, onClose, onSave, saving,
@@ -474,41 +281,35 @@ function EditTierDialog({
         <DialogHeader>
           <DialogTitle>Modifica {tier.tier_label}</DialogTitle>
           <DialogDescription>
-            Aggiorna costi wholesale e markup. I retail sono calcolati automaticamente.
+            Costo del fornitore e ricarico: il prezzo per il cliente si calcola da solo.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label>Etichetta visibile cliente</Label>
+            <Label>Nome che legge il cliente</Label>
             <Input value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Cost input €/1M</Label>
+              <Label>Costo ingresso, € per milione</Label>
               <Input type="number" step="0.001" value={costIn} onChange={(e) => setCostIn(e.target.value)} />
             </div>
             <div>
-              <Label>Cost output €/1M</Label>
+              <Label>Costo uscita, € per milione</Label>
               <Input type="number" step="0.001" value={costOut} onChange={(e) => setCostOut(e.target.value)} />
             </div>
           </div>
           <div>
-            <Label className="flex items-center gap-1.5">
-              <Percent className="h-3.5 w-3.5" /> Markup % <span className="text-xs text-muted-foreground">(min 100%)</span>
-            </Label>
+            <Label>Ricarico, in % del costo (minimo 100)</Label>
             <Input type="number" step="1" min="100" value={markup} onChange={(e) => setMarkup(e.target.value)} />
           </div>
-          <Alert>
-            <AlertDescription className="text-xs space-y-1">
-              <div><strong>Anteprima retail:</strong></div>
-              <div>Input: {fmtEur(previewIn, 4)} / 1M token</div>
-              <div>Output: {fmtEur(previewOut, 4)} / 1M token</div>
-            </AlertDescription>
-          </Alert>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            Tier abilitato
-          </label>
+          <p className="rounded-lg border bg-muted/30 px-3 py-2 text-xs">
+            Il cliente pagherà {fmtEur(previewIn, 4)} in ingresso e {fmtEur(previewOut, 4)} in uscita, per milione di token.
+          </p>
+          <div className="flex items-center gap-2">
+            <Checkbox id="fascia-attiva" checked={enabled} onCheckedChange={(v) => setEnabled(v === true)} />
+            <Label htmlFor="fascia-attiva" className="font-normal">Fascia attiva</Label>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annulla</Button>
@@ -563,7 +364,7 @@ function NewOverrideDialog({
     mutationFn: async () => {
       if (!companyId) throw new Error("Seleziona azienda");
       if (!reason.trim()) throw new Error("Motivazione obbligatoria");
-      if (!markupPct && !discountPct) throw new Error("Specifica markup custom o sconto");
+      if (!markupPct && !discountPct) throw new Error("Scrivi un ricarico o uno sconto");
 
       const { error } = await supabase.from("ai_pricing_overrides").insert({
         company_id: companyId,
@@ -593,7 +394,7 @@ function NewOverrideDialog({
         <DialogHeader>
           <DialogTitle>Nuova offerta speciale</DialogTitle>
           <DialogDescription>
-            Sconto / contratto speciale per una specifica azienda. Una sola attiva per company+tier.
+            Uno sconto o un ricarico diverso per una sola azienda. Una sola offerta attiva per azienda e fascia.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -609,11 +410,11 @@ function NewOverrideDialog({
             </Select>
           </div>
           <div>
-            <Label>Tier interessato</Label>
+            <Label>Fascia</Label>
             <Select value={tierKey} onValueChange={setTierKey}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">Tutti i tier</SelectItem>
+                <SelectItem value="__all__">Tutte le fasce</SelectItem>
                 {tiers.map(t => (
                   <SelectItem key={t.tier_key} value={t.tier_key}>{t.tier_label}</SelectItem>
                 ))}
@@ -622,19 +423,19 @@ function NewOverrideDialog({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Markup custom %</Label>
+              <Label>Ricarico %</Label>
               <Input type="number" placeholder="es. 200" value={markupPct} onChange={(e) => setMarkupPct(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Sostituisce il markup di default</p>
+              <p className="text-xs text-muted-foreground mt-1">Al posto di quello del listino</p>
             </div>
             <div>
-              <Label>Sconto % aggiuntivo</Label>
+              <Label>Sconto %</Label>
               <Input type="number" placeholder="es. 20" value={discountPct} onChange={(e) => setDiscountPct(e.target.value)} />
-              <p className="text-xs text-muted-foreground mt-1">Applicato sul retail finale</p>
+              <p className="text-xs text-muted-foreground mt-1">Sul prezzo finale</p>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label className="flex items-center gap-1"><Calendar className="h-3 w-3" /> Valida fino a</Label>
+              <Label>Valida fino a</Label>
               <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
             </div>
             <div>
@@ -643,10 +444,10 @@ function NewOverrideDialog({
             </div>
           </div>
           <div>
-            <Label>Motivazione *</Label>
+            <Label>Motivo *</Label>
             <Textarea
               rows={2}
-              placeholder="es. Cliente partner gold, primo mese omaggio, contratto enterprise…"
+              placeholder="es. partner, primo mese omaggio…"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
@@ -679,12 +480,14 @@ function DeleteOverrideButton({ id }: { id: string }) {
   });
   return (
     <Button
-      size="sm"
+      size="icon"
       variant="ghost"
+      className="h-7 w-7 text-destructive"
+      aria-label="Elimina l'offerta"
       onClick={async () => { if (await confirm({ title: "Eliminare questa offerta?", confirmLabel: "Elimina", variant: "destructive" })) mut.mutate(); }}
       disabled={mut.isPending}
     >
-      <Trash2 className="h-4 w-4 text-rose-600" />
+      <Trash2 className="h-3.5 w-3.5" />
     </Button>
   );
 }

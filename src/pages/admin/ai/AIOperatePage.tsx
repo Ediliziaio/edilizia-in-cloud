@@ -98,8 +98,8 @@ export default function AIOperatePage() {
       countTone: "default" as const,
     },
     { value: "chief", label: "Coordinatore", icon: Activity },
-    { value: "personas", label: "Assistenti del team", icon: Users },
-    { value: "memory", label: "Memoria Admin", icon: Brain },
+    { value: "personas", label: "Assistenti", title: "Assistenti del team", icon: Users },
+    { value: "memory", label: "Memoria", title: "Memoria degli assistenti del team", icon: Brain },
     { value: "cervello", label: "Mappa 3D", icon: Network },
     { value: "learning", label: "Apprendimento", icon: Zap },
   ];
@@ -130,9 +130,9 @@ export default function AIOperatePage() {
                 title="Coda delle azioni"
                 description="Quello che Silvio sta facendo o ha fatto da poco. Filtra per stato (in coda, in corso, fatta, fallita, annullata); quelle fallite si possono rilanciare."
                 bullets={[
-                  "Runner esegue ogni 30s (silvio-action-runner cron)",
-                  "Cancella o retry actions specifiche",
-                  "Workflow runs aggregati (drip/dunning/campaigns)",
+                  "Le azioni in coda partono da sole, ogni 30 secondi",
+                  "Quelle in attesa si cancellano, quelle fallite si riprovano",
+                  "Comprende anche sequenze, solleciti e campagne",
                 ]}
               />
               <QueueTab />
@@ -144,12 +144,12 @@ export default function AIOperatePage() {
                 title="Regole di esecuzione"
                 description="Per ogni tipo di azione scegli come la esegue Silvio, per tutte le aziende: da solo, da solo avvisando, solo dopo il tuo OK, mai."
                 bullets={[
-                  "Override hard: blocked = nessuno può eseguire, mai",
-                  "I permessi per-azienda (in AI Config → Governance) si applicano DOPO questi",
-                  "cancel_subscription, refund, delete_data sono blocked di default",
+                  "«Bloccata» vale per tutti: nessuno può farla eseguire a Silvio",
+                  "I permessi della singola azienda si applicano dopo questi",
+                  "Annullare un abbonamento, rimborsare e cancellare dati nascono bloccate",
                 ]}
                 related={[
-                  { label: "Permessi per-azienda", to: "/admin/ai?section=config&tab=governance" },
+                  { label: "Permessi per azienda", to: "/admin/ai?section=config&tab=governance" },
                 ]}
               />
               <PoliciesTab />
@@ -161,10 +161,10 @@ export default function AIOperatePage() {
                 title="Missioni degli agenti"
                 description="Otto agenti specializzati (pianificazione, crescita, vendite, finanza, prodotto, assistenza clienti, controlli, coordinamento) lavorano da soli, a confronto o in catena su una missione."
                 bullets={[
-                  "Templates rapidi: MRR+cassa, SEO/Ads, Bug/UX, Sales OS, GDPR/AI Act",
-                  "Blackboard pattern: agent condividono fact/insight/risk/recommendation",
-                  "QA gate: qa_compliance_agent valuta prima del coordinator synthesis",
-                  "Cost guard: max_cost_usd + max_runtime_seconds per agent",
+                  "Modelli pronti per ricavi e cassa, crescita, prodotto, vendite e conformità",
+                  "Gli agenti si passano fatti, osservazioni, rischi e consigli negli appunti condivisi",
+                  "Prima della sintesi un agente controlla la qualità delle prove",
+                  "Ogni agente ha un tetto di spesa e di tempo",
                 ]}
               />
               <AgentsMissionTab />
@@ -176,10 +176,10 @@ export default function AIOperatePage() {
                 title="Coordinatore"
                 description="Riepilogo strategico ogni mattina, indicatori fissi, eventi da tenere d'occhio ed esperimenti di crescita. Si aggiorna ogni giorno alle 08:15."
                 bullets={[
-                  "Brief: top_priorities, decisions_needed, risks, experiments_suggested",
-                  "Strategic objectives: MRR growth, lead conversion, churn, AI cost, stability",
-                  "Monitor rules: trigger automatici su soglie (es. costo AI > X €/giorno)",
-                  "Growth experiments: AI suggerisce, tu approvi, sistema esegue",
+                  "Il riepilogo dice priorità, decisioni da prendere, rischi ed esperimenti proposti",
+                  "Gli obiettivi fissi: ricavi, conversione dei contatti, abbandoni, costo AI, stabilità",
+                  "I segnali scattano da soli sopra una soglia, per esempio il costo AI del giorno",
+                  "Gli esperimenti li propone l'AI, li approvi tu, li esegue il sistema",
                 ]}
               />
               <ChiefOfStaffTab />
@@ -191,13 +191,13 @@ export default function AIOperatePage() {
                 title="Assistenti del team"
                 description="I 21 assistenti che Silvio chiama in causa per le domande strategiche nella chat di Silvio: Beatrice (finanza), Marco (marketing), Sofia (operazioni) e gli altri."
                 bullets={[
-                  "Diverse dalle Personas Cliente (in AI Config → Personas)",
-                  "system_prompt_addendum aggiunto al prompt costituzionale base",
-                  "scope_topics + forbidden_topics governano l'attivazione automatica",
-                  "panel_partners + debate_opponent abilitano modalità multi-voice",
+                  "Sono diversi dagli assistenti che vedono le aziende clienti",
+                  "Le istruzioni aggiuntive si sommano a quelle di base di Silvio",
+                  "Argomenti e argomenti vietati decidono quando entrano in gioco",
+                  "Possono lavorare insieme o confrontarsi tra loro",
                 ]}
                 related={[
-                  { label: "Personas Cliente", to: "/admin/ai?section=config&tab=personas" },
+                  { label: "Assistenti dei clienti", to: "/admin/ai?section=config&tab=personas" },
                 ]}
               />
               <AdminPersonasTab />
@@ -209,13 +209,13 @@ export default function AIOperatePage() {
                 title="Memoria degli assistenti"
                 description="Fatti, preferenze, decisioni e cose da evitare che ogni assistente ricorda nel tempo. Cresce da sola con le risposte e i rifiuti."
                 bullets={[
-                  "5 tipi: fact, preference, decision, pattern (good), avoid (negative)",
-                  "Confidence + hits_count: i pattern usati più spesso salgono di priorità",
-                  "Cron self-improvement (Domenica 03:00 UTC) promuove gold patterns",
+                  "Cinque tipi: fatto, preferenza, decisione, pratica vincente, da evitare",
+                  "Quelle usate più spesso contano di più",
+                  "Ogni domenica gli esempi migliori, una volta verificati, diventano memoria",
                 ]}
                 related={[
-                  { label: "Memoria sistema/azienda", to: "/admin/ai?section=config&tab=governance" },
-                  { label: "Visualizza in 3D", to: "/admin/ai?tab=cervello" },
+                  { label: "Memoria delle aziende", to: "/admin/ai?section=config&tab=governance" },
+                  { label: "Vedi in 3D", to: "/admin/ai?tab=cervello" },
                 ]}
               />
               <MemoryTab />
@@ -227,14 +227,14 @@ export default function AIOperatePage() {
                 title="Mappa 3D della conoscenza"
                 description="I 21 assistenti e le loro memorie in 3D: si vede cosa sanno e cosa li collega."
                 bullets={[
-                  "Sorgente dati: silvio_admin_personas + silvio_persona_memory (scope globale platform)",
-                  "Modalità vista: 2D piatto · 3D libero · Nucleo rotante (orbit camera)",
-                  "Filtra per persona, tipo di memoria o range temporale (7d/30d/90d)",
-                  "Real-time: nuove memorie appaiono live con pulse animation",
+                  "Mostra gli assistenti del team e le loro memorie",
+                  "Si guarda in piano, in 3D o a nucleo rotante",
+                  "Si filtra per assistente, tipo di memoria e periodo",
+                  "Le memorie nuove compaiono da sole",
                 ]}
                 related={[
                   { label: "Gestisci memorie", to: "/admin/ai?tab=memory" },
-                  { label: "Configura Personas", to: "/admin/ai?tab=personas" },
+                  { label: "Configura gli assistenti", to: "/admin/ai?tab=personas" },
                 ]}
               />
               <Suspense fallback={<BrainGraphSkeleton />}>
@@ -248,13 +248,12 @@ export default function AIOperatePage() {
                 title="Apprendimento"
                 description="Ogni settimana raccoglie i voti degli utenti alle risposte: le migliori diventano esempi da seguire, le peggiori cose da evitare, e finiscono nella memoria degli assistenti."
                 bullets={[
-                  "Cron Domenica 03:00 UTC (silvio-self-improvement)",
-                  "Threshold promozione: hits_count >= 5 in 7gg",
-                  "Visualizza ultime run + force run manuale",
-                  "Embedding OpenAI text-embedding-3-small per similarity",
+                  "Pensata per girare ogni domenica notte; si può avviare anche a mano",
+                  "Un esempio è promosso se usato almeno 5 volte in 7 giorni",
+                  "Qui sotto trovi l'esito delle ultime analisi",
                 ]}
                 related={[
-                  { label: "Test Lab (rating system)", to: "/admin/ai?section=monitor&tab=test-lab" },
+                  { label: "Voti alle risposte", to: "/admin/ai?section=monitor&tab=test-lab" },
                 ]}
               />
               <LearningTab />

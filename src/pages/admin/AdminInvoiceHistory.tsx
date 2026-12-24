@@ -1,17 +1,21 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Download, Loader2, FileText } from 'lucide-react';
-import { RigaRiepilogo, StatoVuoto } from '@/components/admin/fatturato/AreaUI';
-import { format } from 'date-fns';
-import { it } from 'date-fns/locale';
-import { useSuperAdminPermissions } from '@/hooks/useSuperAdminPermissions';
-import { AccessDenied } from '@/components/admin/AccessDenied';
-import { exportToCSV } from '@/lib/csvExport';
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Download, Loader2, FileText } from "lucide-react";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
+import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
+import { AccessDenied } from "@/components/admin/AccessDenied";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
+import { exportToCSV } from "@/lib/csvExport";
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(value);
@@ -76,7 +80,7 @@ export default function AdminInvoiceHistory() {
     // dal primo del mese: il 30, «30 febbraio» diventava marzo (marzo due volte, febbraio sparito)
     const oggi = new Date();
     const d = new Date(oggi.getFullYear(), oggi.getMonth() - i, 1);
-    return { value: format(d, 'yyyy-MM'), label: format(d, 'MMMM yyyy', { locale: it }) };
+    return { value: format(d, 'yyyy-MM'), label: format(d, 'MMMM yyyy', { locale: it }).replace(/^./, (c) => c.toUpperCase()) };
   });
 
   const totalAmount = data.reduce((s, r) => s + (r.amount_eur ?? 0), 0);
@@ -109,41 +113,28 @@ export default function AdminInvoiceHistory() {
   };
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Titolo e sottotitolo li dà già l'hub Fatturato (unico punto d'accesso): qui solo le azioni. */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:self-auto">
-          <Select value={monthFilter} onValueChange={setMonthFilter}>
-            <SelectTrigger className="w-full sm:w-44">
-              <SelectValue placeholder="Tutti i mesi" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti i mesi</SelectItem>
-              {months.map((m) => (
-                <SelectItem key={m.value} value={m.value}>
-                  {m.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {/* Export CSV nascosto su mobile (feedback_no_mobile_export). */}
-          <Button variant="outline" onClick={handleExport} disabled={data.length === 0} className="hidden sm:inline-flex sm:w-auto">
-            <Download className="h-4 w-4 mr-2" /> Esporta CSV
-          </Button>
-        </div>
-      </div>
-
-      <RigaRiepilogo
-        voci={[
-          { etichetta: "Totale periodo", valore: isLoading ? "…" : formatCurrency(totalAmount), tono: "buono" },
-          { etichetta: "Fatture", valore: isLoading ? "…" : data.length },
-          { etichetta: "Importo medio", valore: isLoading ? "…" : data.length ? formatCurrency(totalAmount / data.length) : "—" },
-          { etichetta: "Aziende", valore: isLoading ? "…" : new Set(data.map((r) => r.company?.name ?? r.id)).size, dettaglio: "che hanno pagato" },
-        ]}
-      />
+    <>
+      {/* Export CSV nascosto su mobile (feedback_no_mobile_export). */}
+      <ComandiPagina azioni={
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, 'max-sm:hidden')} onClick={handleExport} disabled={data.length === 0}><Download />Esporta CSV</Button>
+      } />
+      <NumeriPagina titolo="Fatture" icona={FileText} inAttesa={isLoading} numeri={[
+        { nome: 'Totale periodo', valore: formatCurrency(totalAmount) },
+        { nome: 'Fatture', valore: data.length },
+        { nome: 'Importo medio', valore: data.length ? formatCurrency(totalAmount / data.length) : '—' },
+        { nome: 'Aziende', valore: new Set(data.map((r) => r.company?.name ?? r.id)).size, spiega: 'Che hanno pagato' },
+      ]} destra={
+        <Select value={monthFilter} onValueChange={setMonthFilter}>
+          <SelectTrigger className="h-8 w-44 text-xs" aria-label="Mese"><SelectValue placeholder="Tutti i mesi" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti i mesi</SelectItem>
+            {months.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      } />
 
       {/* Raggruppate per mese: col filtro «Tutti i mesi» si legge l'andamento. */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="py-8"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></div>
@@ -180,10 +171,9 @@ export default function AdminInvoiceHistory() {
                   </section>
                 ))}
               </div>
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
+                <Table wrapperClassName="hidden md:block">
                   <TableHeader>
-                    <TableRow>
+                    <TableRow className="whitespace-nowrap">
                       <TableHead>Azienda</TableHead>
                       <TableHead>P.IVA</TableHead>
                       <TableHead>N. Fattura</TableHead>
@@ -198,16 +188,16 @@ export default function AdminInvoiceHistory() {
                         <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">{formatCurrency(g.totale)}</TableCell>
                       </TableRow>
                       {g.righe.map((r) => (
-                        <TableRow key={r.id}>
-                          <TableCell className="font-medium">{r.company?.name ?? '---'}</TableCell>
-                          <TableCell className="font-mono text-xs">{r.company?.vat_number ?? '---'}</TableCell>
+                        <TableRow key={r.id} className="whitespace-nowrap">
+                          <TableCell className="max-w-80 truncate font-medium" title={r.company?.name}>{r.company?.name ?? '---'}</TableCell>
+                          <TableCell className="tabular-nums">{r.company?.vat_number ?? '---'}</TableCell>
                           <TableCell>
                             {r.invoice_number ?? <span className="text-muted-foreground">---</span>}
                           </TableCell>
                           <TableCell>
                             {format(new Date(r.created_at), 'dd/MM/yyyy', { locale: it })}
                           </TableCell>
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right tabular-nums">
                             {formatCurrency(r.amount_eur)}
                           </TableCell>
                         </TableRow>
@@ -215,11 +205,10 @@ export default function AdminInvoiceHistory() {
                     </TableBody>
                   ))}
                 </Table>
-              </div>
             </>
           )}
         </CardContent>
       </Card>
-    </div>
+    </>
   );
 }

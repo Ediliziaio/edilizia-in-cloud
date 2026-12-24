@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Briefcase, Plus, Loader2, ArrowRight } from "lucide-react";
-import { avatarTint } from "./outreachAvatar";
 import { OutreachBookDemoAction } from "./OutreachBookDemoAction";
 
 /**
@@ -98,7 +97,7 @@ export function OutreachConvertContactDialog({ companyId, onCreated, trigger, in
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        {trigger ?? <Button variant="outline" className="gap-2"><Plus className="h-4 w-4" /> Crea opportunità</Button>}
+        {trigger ?? <Button size="sm" variant="outline"><Plus aria-hidden="true" /> Crea opportunità</Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -114,7 +113,7 @@ export function OutreachConvertContactDialog({ companyId, onCreated, trigger, in
         ) : (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Contatto</Label>
+              <Label className="text-[11px] text-muted-foreground">Contatto</Label>
               <Select value={contactId} onValueChange={(v) => { setContactId(v); const c = contacts.data?.find((x) => x.id === v); if (c && !name) setName(`${c.first_name} ${c.last_name ?? ""}`.trim()); }}>
                 <SelectTrigger className="h-10"><SelectValue placeholder={contacts.isLoading ? "Carico…" : "Scegli contatto"} /></SelectTrigger>
                 <SelectContent>
@@ -123,7 +122,7 @@ export function OutreachConvertContactDialog({ companyId, onCreated, trigger, in
               </Select>
               {selected && (
                 <div className="mt-2 flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 p-2.5">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${avatarTint(selected.id)}`}>{initials(selected)}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">{initials(selected)}</span>
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-foreground">{`${selected.first_name} ${selected.last_name ?? ""}`.trim() || "—"}</div>
                     {selected.company_name && <div className="truncate text-xs text-muted-foreground">{selected.company_name}</div>}
@@ -131,8 +130,8 @@ export function OutreachConvertContactDialog({ companyId, onCreated, trigger, in
                 </div>
               )}
             </div>
-            <div className="space-y-1.5"><Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Nome opportunità</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="es. Gestionale per Rossi Srl" className="h-10" /></div>
-            <div className="space-y-1.5"><Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Valore stimato (€)</Label><Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" className="h-10" /></div>
+            <div className="space-y-1.5"><Label className="text-[11px] text-muted-foreground">Nome opportunità</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="es. Gestionale per Rossi Srl" className="h-10" /></div>
+            <div className="space-y-1.5"><Label className="text-[11px] text-muted-foreground">Valore stimato (€)</Label><Input type="number" value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" className="h-10" /></div>
             {pipeline.data && (
               <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-[11px] text-muted-foreground">
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-primary" />

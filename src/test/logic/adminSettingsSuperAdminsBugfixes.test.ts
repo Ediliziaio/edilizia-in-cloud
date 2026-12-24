@@ -37,9 +37,9 @@ describe("AdminSettingsSuperAdmins — bugfix P0/P1", () => {
       expect(pageSource).toContain('"multi-company"');
     });
 
-    it("usa AdminHeroHeader coerente con altri hub admin", () => {
-      expect(pageSource).toContain("AdminHeroHeader");
-      expect(pageSource).toContain('title="Gestione Team"');
+    it("usa la testata comune delle pagine admin", () => {
+      expect(pageSource).toContain("<PaginaAzienda");
+      expect(pageSource).toContain('titolo="Gestione Team"');
     });
   });
 
@@ -57,7 +57,7 @@ describe("AdminSettingsSuperAdmins — bugfix P0/P1", () => {
 
     it("roleCounts usa tally con primary role (no double-count)", () => {
       expect(platformTeamSource).toContain("getPrimaryRole(u.roles)");
-      // Non deve più usare il vecchio pattern .filter().length per stat card
+      // Non deve più usare il vecchio pattern .filter().length per i numeri del riepilogo
       expect(platformTeamSource).not.toContain("rc.role === \"super_admin\"\n        ? u.roles.includes(\"super_admin\")");
     });
   });
@@ -152,12 +152,9 @@ describe("AdminSettingsSuperAdmins — bugfix P0/P1", () => {
       expect(authTypes).toContain("export const SUPER_ADMIN_COLOR");
     });
 
-    it("PlatformTeamTab non hardcoda più bg-red-100 per super_admin", () => {
-      // L'oggetto ROLE_STAT_CARDS adesso usa SUPER_ADMIN_COLOR/LABEL
+    it("PlatformTeamTab prende il nome del ruolo da auth.ts e lo scrive come testo, senza colori suoi", () => {
       expect(platformTeamSource).toContain("SUPER_ADMIN_LABEL");
-      expect(platformTeamSource).toContain("SUPER_ADMIN_COLOR");
-      // Il badge inline nel render del ruolo NON ha più la classe hardcoded
-      expect(platformTeamSource).not.toMatch(/className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">Super Admin</);
+      expect(platformTeamSource).not.toContain("bg-red-100");
     });
   });
 

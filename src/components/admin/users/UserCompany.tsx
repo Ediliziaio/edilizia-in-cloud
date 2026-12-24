@@ -17,7 +17,7 @@ import type { AdminUserRow } from "@/hooks/superadmin/useAdminUsers";
 const STATO_ACCESSO: Record<string, string> = { invited: "invitato", suspended: "sospeso" };
 const COLLEGAMENTO = "text-primary underline-offset-2 hover:underline dark:text-blue-300";
 const VERDE = "text-emerald-800 dark:text-emerald-300";
-const AMBRA = "text-amber-800 dark:text-amber-300";
+const AMBRA = "text-orange-800 dark:text-orange-300";
 const ROSSO = "text-red-700 dark:text-red-400";
 
 /** Stessa regola del ricavo nella pagina Clienti, detta a parole. */

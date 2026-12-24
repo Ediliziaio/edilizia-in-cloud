@@ -15,14 +15,15 @@ import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { BrandPageHeader } from "@/components/admin/BrandPageHeader";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from "@/components/ui/dialog";
@@ -35,9 +36,10 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  Package, Plus, Pencil, Trash2, Loader2, Cloud, Megaphone, Trophy, BarChart3, Handshake, Layers, Users,
+  Package, Pencil, Trash2, Loader2, Cloud, Megaphone, Trophy, BarChart3, Handshake, Layers, Users,
 } from "lucide-react";
 import { ProductPackagesDialog } from "@/components/admin/settings/ProductPackagesDialog";
+import { cn } from "@/lib/utils";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface ProductLine {
@@ -57,12 +59,12 @@ interface ProductLine {
   ordine: number;
 }
 
-const CATEGORIE: { value: string; label: string; badge: string }[] = [
-  { value: "saas", label: "SaaS", badge: "bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300" },
-  { value: "consulenza", label: "Consulenza", badge: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300" },
-  { value: "agenzia", label: "Agenzia / retainer", badge: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300" },
-  { value: "performance", label: "Performance", badge: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" },
-  { value: "una_tantum", label: "Una-tantum", badge: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" },
+const CATEGORIE = [
+  { value: "saas", label: "SaaS" },
+  { value: "consulenza", label: "Consulenza" },
+  { value: "agenzia", label: "Agenzia / retainer" },
+  { value: "performance", label: "Performance" },
+  { value: "una_tantum", label: "Una-tantum" },
 ];
 const RICORRENZE = [
   { value: "mensile", label: "Mensile" },
@@ -74,7 +76,6 @@ const ICON_MAP: Record<string, typeof Package> = { Package, Cloud, Megaphone, Tr
 const COLORI = [1, 2, 3, 4, 5].map((n) => `hsl(var(--chart-${n}))`);
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
-const catMeta = (c: string) => CATEGORIE.find((x) => x.value === c) ?? { value: c, label: c, badge: "bg-muted text-muted-foreground" };
 const slugify = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
 type Draft = Partial<ProductLine>;
@@ -158,97 +159,78 @@ export default function AdminSettingsProductLines() {
   const canSave = !!draft.nome?.trim() && !!draft.categoria;
 
   return (
-    <div className="space-y-5">
-      <BrandPageHeader
-        icon={Package}
-        eyebrow="Impostazioni"
-        title="Prodotti & Servizi"
-        subtitle="Il catalogo dei servizi che vendi oltre a Edilizia in Cloud — con la natura (consulenza, agenzia, performance…). Alimenta le card CRM e la futura sezione Fatturato Servizi."
-        actions={
-          <>
-            <Button asChild variant="outline" className="gap-2 bg-white/10 text-white border-white/25 hover:bg-white/20 hover:text-white">
-              <Link to="/admin/marketing/clienti-servizio"><Users className="h-4 w-4" /> Clienti-Servizio</Link>
-            </Button>
-            <Button onClick={openNew} className="gap-2"><Plus className="h-4 w-4" /> Nuovo servizio</Button>
-          </>
-        }
-      />
+    <PaginaAzienda titolo="Prodotti & Servizi" icona={Package}
+      azioni={
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/admin/marketing/clienti-servizio" aria-label="Clienti-Servizio"><Users /><span className="max-sm:hidden">Clienti-Servizio</span></Link>
+        </Button>
+      }
+      nuovo={{ etichetta: "Nuovo servizio", onClick: openNew }}>
+      <p className="text-xs text-muted-foreground">
+        I servizi che vendi oltre a Edilizia in Cloud: alimentano le card CRM.
+        {rows.length > 0 && ` ${totali.tot} servizi in catalogo · ${totali.attivi} attivi`}
+      </p>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
           ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <Package className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">Nessun servizio nel catalogo. Aggiungi il primo.</p>
-              <Button onClick={openNew} className="gap-2"><Plus className="h-4 w-4" /> Nuovo servizio</Button>
-            </div>
+            <StatoVuoto icona={Package} titolo="Nessun servizio nel catalogo" testo="Aggiungi il primo con «Nuovo servizio»." />
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[820px]">
-                <TableHeader className="[&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500">
-                  <TableRow>
-                    <TableHead>Servizio</TableHead>
-                    <TableHead>Categoria</TableHead>
-                    <TableHead className="text-right">Prezzo</TableHead>
-                    <TableHead className="text-right">LTV</TableHead>
-                    <TableHead className="text-center">Clienti/mese</TableHead>
-                    <TableHead>Ricorrenza</TableHead>
-                    <TableHead className="text-center">Pacchetti</TableHead>
-                    <TableHead className="text-center">Attivo</TableHead>
-                    <TableHead className="text-right">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((r) => {
-                    const Icon = ICON_MAP[r.icona ?? "Package"] ?? Package;
-                    const cat = catMeta(r.categoria);
-                    return (
-                      <TableRow key={r.id} className={r.attivo ? "" : "opacity-55"}>
-                        <TableCell>
-                          <div className="flex items-center gap-2.5">
-                            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: r.colore ?? "hsl(var(--chart-1))" }}>
-                              <Icon className="h-4 w-4" />
-                            </span>
-                            <div className="min-w-0">
-                              <div className="font-medium leading-tight">{r.nome}</div>
-                              <div className="truncate text-xs text-muted-foreground">{r.tipo}</div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell><Badge variant="secondary" className={`border-0 ${cat.badge}`}>{cat.label}</Badge></TableCell>
-                        <TableCell className="text-right tabular-nums">{eur(r.prezzo_indicativo)}</TableCell>
-                        <TableCell className="text-right tabular-nums font-medium">{eur(r.ltv_target)}</TableCell>
-                        <TableCell className="text-center tabular-nums">{r.quota_mensile}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{RICORRENZE.find((x) => x.value === r.ricorrenza)?.label ?? r.ricorrenza}</TableCell>
-                        <TableCell className="text-center">
-                          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setPkgLine({ id: r.id, nome: r.nome })}>
-                            <Layers className="h-3.5 w-3.5" /> {pkgCounts[r.id] ?? 0}
-                          </Button>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Switch checked={r.attivo} onCheckedChange={(v) => save.mutate({ ...r, attivo: v })} aria-label="Attivo" />
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label="Modifica"><Pencil className="h-4 w-4" /></Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteLine(r)} aria-label="Elimina"><Trash2 className="h-4 w-4" /></Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow className="whitespace-nowrap">
+                  <TableHead>Servizio</TableHead>
+                  <TableHead>Attivo</TableHead>
+                  <TableHead>Categoria</TableHead>
+                  <TableHead className="text-right">Prezzo</TableHead>
+                  <TableHead>Ricorrenza</TableHead>
+                  <TableHead className="text-right">LTV</TableHead>
+                  <TableHead className="text-right">Clienti/mese</TableHead>
+                  <TableHead>Pacchetti</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead><span className="sr-only">Azioni</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((r) => {
+                  const Icon = ICON_MAP[r.icona ?? "Package"] ?? Package;
+                  return (
+                    <TableRow key={r.id} className={cn("whitespace-nowrap", !r.attivo && "text-muted-foreground")}>
+                      <TableCell>
+                        {/* Il colore è quello scelto per il servizio, lo stesso delle card del CRM. */}
+                        <span className="flex max-w-64 items-center gap-2 font-medium" title={r.nome}>
+                          <Icon aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: r.colore ?? "hsl(var(--chart-1))" }} />
+                          <span className="truncate">{r.nome}</span>
+                        </span>
+                      </TableCell>
+                      <TableCell><Switch checked={r.attivo} onCheckedChange={(v) => save.mutate({ ...r, attivo: v })} aria-label={r.attivo ? `Disattiva ${r.nome}` : `Attiva ${r.nome}`} /></TableCell>
+                      <TableCell>{CATEGORIE.find((x) => x.value === r.categoria)?.label ?? r.categoria}</TableCell>
+                      <TableCell className="text-right tabular-nums">{eur(r.prezzo_indicativo)}</TableCell>
+                      <TableCell className="text-muted-foreground">{RICORRENZE.find((x) => x.value === r.ricorrenza)?.label ?? r.ricorrenza}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{eur(r.ltv_target)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.quota_mensile}</TableCell>
+                      <TableCell className="py-1">
+                        <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" aria-label={`Pacchetti di ${r.nome}: ${pkgCounts[r.id] ?? 0}`} onClick={() => setPkgLine({ id: r.id, nome: r.nome })}>
+                          <Layers className="h-3.5 w-3.5" /> {pkgCounts[r.id] ?? 0}
+                        </Button>
+                      </TableCell>
+                      <TableCell className="max-w-56 truncate text-muted-foreground" title={r.tipo ?? undefined}>{r.tipo || "—"}</TableCell>
+                      <TableCell className="py-1">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label={`Modifica ${r.nome}`}><Pencil className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteLine(r)} aria-label={`Elimina ${r.nome}`}><Trash2 className="h-4 w-4" /></Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
-
-      {rows.length > 0 && (
-        <p className="text-xs text-muted-foreground">{totali.tot} servizi in catalogo · {totali.attivi} attivi</p>
-      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
@@ -347,6 +329,6 @@ export default function AdminSettingsProductLines() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PaginaAzienda>
   );
 }

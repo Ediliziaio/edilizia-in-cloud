@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { AITabsList } from "@/components/admin/ai-shared/AITabsList";
 import { SectionIntro } from "@/components/admin/ai-shared/SectionIntro";
-import { AICostHealthPanel } from "@/components/admin/ai-monitor/AICostHealthPanel";
 
 const AIUsageMonitor = lazy(() =>
   import("@/components/admin/settings/AIUsageMonitor").then((m) => ({ default: m.AIUsageMonitor })),
@@ -61,15 +60,14 @@ export default function AIMonitorPage() {
             <>
               <SectionIntro
                 title="Consumi e costi per azienda"
-                description="Aggregato costi/ricavi/margini per giorno, mese e azienda. Drill-down per feature (render/chat/voice/doc/automation), provider (OpenAI/Anthropic/...) e modello specifico."
+                description="Quanto costa l'AI, quanto rende e che margine lascia: per giorno, azienda, funzione, fornitore e modello."
                 bullets={[
-                  "KPI: costo totale, ricavi, margine %, top spender",
-                  "Diagnostic banner: alert su anomalie (RLS rotta, render senza costo)",
-                  "Export CSV per analisi offline",
-                  "Soglie alert per piano (configurabili)",
+                  "Costo totale, ricavi, margine e aziende che consumano di più",
+                  "Un avviso segnala le anomalie, per esempio un render senza costo",
+                  "I dati si esportano in CSV",
+                  "Le soglie di avviso dipendono dal piano e si possono cambiare",
                 ]}
               />
-              <AICostHealthPanel />
               <Suspense fallback={fallback}>
                 <AIUsageMonitor />
               </Suspense>
@@ -79,16 +77,16 @@ export default function AIMonitorPage() {
           "test-lab": (
             <>
               <SectionIntro
-                title="AI Test Lab"
-                description="Confronto modelli AI per (cost · latency · quality rating). Aggregato da ai_test_runs su 6 feature × N modelli."
+                title="Prove modelli"
+                description="I modelli a confronto su costo, velocità e voti degli utenti, funzione per funzione."
                 bullets={[
-                  "Filtra per periodo (24h/7d/30d/90d) e feature specifica",
-                  "Tabella confronto: n° calls · costo medio · p50/p95 latency · ⭐ rating",
-                  "Bottone KB Ingest mega-cervello.md",
-                  "Rating utenti alimenta self-improvement loop (in AI Operate → Learning)",
+                  "Si filtra per periodo e per funzione",
+                  "Per ogni modello: chiamate, costo medio, tempi di risposta e voto",
+                  "Da «Altre azioni» si ricarica la base di conoscenza",
+                  "I voti servono anche all'apprendimento di Silvio",
                 ]}
                 related={[
-                  { label: "Self-learning loop", to: "/admin/ai?tab=learning" },
+                  { label: "Apprendimento", to: "/admin/ai?tab=learning" },
                 ]}
               />
               <Suspense fallback={fallback}>
@@ -101,12 +99,12 @@ export default function AIMonitorPage() {
             <>
               <SectionIntro
                 title="Salute AI"
-                description="Stato del sistema AI a colpo d'occhio. Aggrega 4 view DB: missioni multi-agent, performance per agent, tool health, self-learning runs."
+                description="Se l'AI sta bene: missioni, agenti, strumenti e apprendimento."
                 bullets={[
-                  "Missioni: attive, in attesa approval, failed/total ultimi 7gg",
-                  "Performance per agent: tasks_total/done/failed/QA blocked",
-                  "Tool health: % failure rate, latenza p95",
-                  "Learning: ultime 8 run con gold/avoid/promoted",
+                  "Missioni attive, da approvare e fallite negli ultimi 7 giorni",
+                  "Per ogni agente: compiti fatti, falliti e fermati dal controllo qualità",
+                  "Per ogni strumento: percentuale di errori e tempi",
+                  "Le ultime 8 analisi di apprendimento",
                 ]}
               />
               <Suspense fallback={fallback}>

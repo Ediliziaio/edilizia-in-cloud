@@ -6,6 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -214,7 +215,7 @@ export function ServiceBillingsDialog({
                   <div className="text-xs text-muted-foreground">
                     {eur(r.importo_incassato)} / {eur(r.importo_dovuto)}
                     {r.societa ? ` · ${r.societa}` : ""}
-                    {r.provvigione_importo > 0 ? ` · prov. ${eur(r.provvigione_importo)}${r.provvigione_commerciale ? ` (${r.provvigione_commerciale})` : ""} ${r.provvigione_stato === "pagata" ? "✓" : "⏳"}` : ""}
+                    {r.provvigione_importo > 0 ? ` · prov. ${eur(r.provvigione_importo)}${r.provvigione_commerciale ? ` (${r.provvigione_commerciale})` : ""} ${r.provvigione_stato === "pagata" ? "pagata" : "da pagare"}` : ""}
                   </div>
                   {(r.pagamenti?.length ?? 0) > 0 && (
                     <div className="mt-1 flex flex-wrap gap-1">
@@ -222,7 +223,7 @@ export function ServiceBillingsDialog({
                     </div>
                   )}
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] ${r.stato === "incassato" ? "bg-emerald-100 text-emerald-700" : r.stato === "parziale" ? "bg-amber-100 text-amber-700" : "bg-slate-200 text-slate-600"}`}>{NOME_STATO[r.stato] ?? r.stato}</span>
+                <span className={cn("text-xs font-medium", r.stato === "incassato" ? "text-emerald-700 dark:text-emerald-400" : r.stato === "parziale" ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{NOME_STATO[r.stato] ?? r.stato}</span>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEditRow(r)} aria-label="Modifica"><Pencil className="h-4 w-4" /></Button>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteId(r.id)} aria-label="Elimina"><Trash2 className="h-4 w-4" /></Button>
               </div>

@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -12,13 +13,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import {
   AlertTriangle,
   CheckCircle2,
-  Circle,
   Copy,
   Eye,
   EyeOff,
   ExternalLink,
   Info,
+  KeyRound,
   Loader2,
+  Megaphone,
   Send,
   ShieldCheck,
   XCircle,
@@ -37,12 +39,12 @@ const STREAM_LABELS = {
   marketing: {
     title: "Campagne ed email di servizio",
     desc: "Provider per tutto ciò che non è un accesso: campagne, avvisi, preventivi, fatture, firme",
-    icon: "📧",
+    icon: Megaphone,
   },
   transactional: {
     title: "Email di accesso",
     desc: "Provider per codici di accesso, inviti e password. Nient'altro parte da qui",
-    icon: "⚡",
+    icon: KeyRound,
   },
 };
 
@@ -91,16 +93,16 @@ const PROVIDER_ENDPOINT_HINTS: Record<"marketing" | "transactional", Partial<Rec
   },
 };
 
-const healthBadge = (status?: ProviderHealthStatus) => {
+const statoSalute = (status?: ProviderHealthStatus) => {
   switch (status) {
     case "healthy":
-      return <Badge className="gap-1 bg-green-600"><CheckCircle2 className="h-3 w-3" /> API OK</Badge>;
+      return <StatoTesto icona={CheckCircle2}>API OK</StatoTesto>;
     case "degraded":
-      return <Badge variant="secondary" className="gap-1"><AlertTriangle className="h-3 w-3" /> Degraded</Badge>;
+      return <StatoTesto icona={AlertTriangle} tono="attenzione">Degraded</StatoTesto>;
     case "down":
-      return <Badge variant="destructive" className="gap-1"><XCircle className="h-3 w-3" /> Down</Badge>;
+      return <StatoTesto icona={XCircle} tono="errore">Down</StatoTesto>;
     default:
-      return <Badge variant="outline" className="gap-1">Non verificato</Badge>;
+      return <StatoTesto>Non verificato</StatoTesto>;
   }
 };
 
@@ -188,6 +190,7 @@ export function EmailProviderConfig({ stream }: Props) {
   useEffect(() => {
     if (settings && !userEditedRef.current) {
       const get = (k: string) => settings.find((s) => s.key === k)?.value || "";
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- riempie i campi quando arrivano le impostazioni salvate; mai sopra ciò che si sta scrivendo
       if (get(providerKey)) setProvider(get(providerKey));
       if (get(apiKeyKey)) setApiKey(get(apiKeyKey));
       if (get(fromAddressKey)) setFromAddress(get(fromAddressKey));
@@ -230,32 +233,16 @@ export function EmailProviderConfig({ stream }: Props) {
   // si continua a caricarlo e salvarlo com'è, ma non si mostra più.
   const senderReady = !!fromAddress.trim();
 
-  const statusBadge = () => {
+  const statoConnessione = () => {
     switch (connStatus.status) {
       case "tested_ok":
-        return (
-          <Badge variant="default" className="gap-1 bg-green-600">
-            <Circle className="h-2 w-2 fill-current" /> Connesso
-          </Badge>
-        );
+        return <StatoTesto icona={CheckCircle2}>Connesso</StatoTesto>;
       case "tested_fail":
-        return (
-          <Badge variant="destructive" className="gap-1">
-            <Circle className="h-2 w-2 fill-current" /> Errore
-          </Badge>
-        );
+        return <StatoTesto icona={XCircle} tono="errore">Errore</StatoTesto>;
       case "configured":
-        return (
-          <Badge variant="secondary" className="gap-1">
-            <Circle className="h-2 w-2 fill-current" /> Da verificare
-          </Badge>
-        );
+        return <StatoTesto icona={AlertTriangle} tono="attenzione">Da verificare</StatoTesto>;
       default:
-        return (
-          <Badge variant="destructive" className="gap-1">
-            <XCircle className="h-3 w-3" /> Non configurato
-          </Badge>
-        );
+        return <StatoTesto icona={XCircle} tono="errore">Non configurato</StatoTesto>;
     }
   };
 
@@ -387,12 +374,12 @@ export function EmailProviderConfig({ stream }: Props) {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
-              <span>{label.icon}</span> {label.title}
+              <label.icon className="h-4 w-4" /> {label.title}
             </CardTitle>
             <CardDescription>{label.desc}</CardDescription>
           </div>
           <div className="flex flex-col items-end gap-1">
-            {statusBadge()}
+            {statoConnessione()}
             {connStatus.lastTest && (
               <span className="text-xs text-muted-foreground">
                 Ultimo test: {new Date(connStatus.lastTest).toLocaleDateString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
@@ -401,35 +388,26 @@ export function EmailProviderConfig({ stream }: Props) {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {/* Transactional info note */}
         {stream === "transactional" && (
-          <Alert className="border-blue-200 bg-blue-50">
-            <Info className="h-4 w-4 text-blue-600" />
-            <AlertDescription className="text-xs text-blue-700">
-              Da qui partono solo le email di accesso: codici, inviti, link per entrare o per scegliere la password.
-              Avvisi, preventivi, fatture e firme escono dall'altro provider, così il tetto giornaliero resta libero per chi deve entrare.
-            </AlertDescription>
-          </Alert>
+          <p className="text-xs text-muted-foreground">
+            Da qui partono solo le email di accesso: codici, inviti, link per entrare o per scegliere la password.
+            Avvisi, preventivi, fatture e firme escono dall'altro provider, così il tetto giornaliero resta libero per chi deve entrare.
+          </p>
         )}
         {stream === "marketing" && provider === "elastic_email" && (
-          <Alert className="border-emerald-200 bg-emerald-50">
-            <Info className="h-4 w-4 text-emerald-600" />
-            <AlertDescription className="text-xs text-emerald-700">
-              Elastic Email e il provider consigliato per campagne e newsletter. Configura una API key con permesso
-              <strong> SendHttp</strong>, imposta il webhook qui sotto e usa un dominio marketing verificato per massimizzare deliverability e tracking.
-            </AlertDescription>
-          </Alert>
+          <p className="text-xs text-muted-foreground">
+            Elastic Email è il provider consigliato per campagne e newsletter. Configura una API key con permesso
+            <strong> SendHttp</strong>, imposta il webhook qui sotto e usa un dominio marketing verificato per massimizzare deliverability e tracking.
+          </p>
         )}
 
         {streamHealth && streamHealth.provider !== provider && (
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              Hai cambiato provider ma non hai ancora salvato. La diagnostica API qui sotto si riferisce a
-              <strong> {streamHealth.providerLabel}</strong>, cioe al provider attualmente attivo in produzione.
-            </AlertDescription>
-          </Alert>
+          <AvvisoArancio icona={Info}>
+            Hai cambiato provider ma non hai ancora salvato. La diagnostica API qui sotto si riferisce a
+            <strong> {streamHealth.providerLabel}</strong>, cioè al provider attualmente attivo in produzione.
+          </AvvisoArancio>
         )}
 
         {streamHealth && !streamHealth.webhookSecretConfigured && (
@@ -446,7 +424,7 @@ export function EmailProviderConfig({ stream }: Props) {
           <div className="rounded-lg border p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium">Diagnostica provider</p>
-              {healthBadge(streamHealth?.status)}
+              {statoSalute(streamHealth?.status)}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Provider attivo: {streamHealth?.providerLabel || getProviderLabel(provider)}
@@ -462,10 +440,9 @@ export function EmailProviderConfig({ stream }: Props) {
           <div className="rounded-lg border p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium">Webhook</p>
-              <Badge variant={streamHealth?.webhookSecretConfigured ? "default" : "destructive"} className="gap-1">
-                <ShieldCheck className="h-3 w-3" />
-                {streamHealth?.webhookSecretConfigured ? "Pronto" : "Da configurare"}
-              </Badge>
+              {streamHealth?.webhookSecretConfigured
+                ? <StatoTesto icona={ShieldCheck}>Pronto</StatoTesto>
+                : <StatoTesto icona={ShieldCheck} tono="errore">Da configurare</StatoTesto>}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Secret sorgente: {streamHealth?.webhookSecretSource === "env"
@@ -482,10 +459,7 @@ export function EmailProviderConfig({ stream }: Props) {
           <div className="rounded-lg border p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium">Sender operativo</p>
-              <Badge variant={senderReady ? "default" : "secondary"} className="gap-1">
-                <CheckCircle2 className="h-3 w-3" />
-                {senderReady ? "Completo" : "Da completare"}
-              </Badge>
+              <StatoTesto icona={CheckCircle2} tono={senderReady ? undefined : "attenzione"}>{senderReady ? "Completo" : "Da completare"}</StatoTesto>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
               Endpoint check: {endpointHint || "n/d"}
@@ -502,7 +476,7 @@ export function EmailProviderConfig({ stream }: Props) {
         </div>
 
         {/* Row 1: Provider + API Key */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label>Provider</Label>
             <Select value={provider} onValueChange={(v) => { markEdited(); setProvider(v); }}>
@@ -527,6 +501,7 @@ export function EmailProviderConfig({ stream }: Props) {
                 variant="ghost" size="icon"
                 className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7"
                 onClick={() => setShowKey(!showKey)}
+                aria-label={showKey ? "Nascondi la chiave" : "Mostra la chiave"}
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </Button>
@@ -535,7 +510,7 @@ export function EmailProviderConfig({ stream }: Props) {
         </div>
 
         {/* Row 2: From Address + From Name */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label>Email Mittente</Label>
             <Input
@@ -606,7 +581,7 @@ export function EmailProviderConfig({ stream }: Props) {
               value={webhookUrl}
               className="font-mono text-xs bg-muted"
             />
-            <Button variant="outline" size="icon" className="shrink-0" onClick={copyWebhook}>
+            <Button variant="outline" size="icon" className="shrink-0" aria-label="Copia l'indirizzo del webhook" onClick={copyWebhook}>
               <Copy className="h-4 w-4" />
             </Button>
           </div>
@@ -617,18 +592,18 @@ export function EmailProviderConfig({ stream }: Props) {
 
         {/* Test + Save */}
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Input
               placeholder="test@example.com"
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
-              className="w-64"
+              className="w-64 min-w-0 shrink"
             />
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
                   {/* span wrapper: i bottoni disabilitati non emettono eventi mouse */}
-                  <span>
+                  <span className="shrink-0">
                     <Button variant="outline" size="sm" onClick={handleTest} disabled={isTesting || isDirty}>
                       {isTesting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Send className="h-4 w-4 mr-1" />}
                       Invia Test
@@ -643,7 +618,7 @@ export function EmailProviderConfig({ stream }: Props) {
               </Tooltip>
             </TooltipProvider>
             {testResult && (
-              <span className={`text-sm ${testResult.ok ? "text-green-600" : "text-destructive"}`}>
+              <span className={`text-sm ${testResult.ok ? "text-muted-foreground" : "text-destructive"}`}>
                 {testResult.message}
               </span>
             )}

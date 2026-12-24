@@ -603,7 +603,7 @@ export function AdminLayout() {
             scrollava. Ramo solo-mobile (isMobile) → niente override md:.
             relative: àncora la bottom nav flottante (absolute) come in azienda. */}
         {/* Mobile header — clean, native-style */}
-        <header data-app-header className="flex h-11 border-b items-center px-3 bg-background sticky top-0 z-40">
+        <header data-app-header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b bg-background px-2">
           <div className="flex-1 min-w-0">
             <AdminBreadcrumb />
           </div>
@@ -617,7 +617,7 @@ export function AdminLayout() {
         {/* Settings sub-navigation on mobile */}
         {isSettingsRoute && <AdminMobileSettingsNav />}
 
-        <main id="main-content" aria-label={t("Contenuto principale")} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-28 bg-muted/30">
+        <main id="main-content" aria-label={t("Contenuto principale")} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-[calc(7rem+env(safe-area-inset-bottom))] bg-muted/30">
           <BarreTabelle />
           <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
             <Outlet />

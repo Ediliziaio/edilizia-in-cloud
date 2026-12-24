@@ -5,12 +5,17 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuth } from "@/contexts/AuthContext";
-import { CustomerSuccessDetails, CustomerSuccessSectionHeader } from "@/components/admin/support/CustomerSuccessSection";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -23,11 +28,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
-import {
-  Plus, Trash2, ListChecks, Pencil, Copy, Eye, Search,
-  GripVertical, Loader2, Save, CheckCircle2, Users2, Activity,
-  ArrowLeft, Sparkles, TrendingUp, AlertCircle,
-} from "lucide-react";
+import { CheckCircle2, Copy, Eye, GripVertical, ListChecks, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -264,11 +265,6 @@ export default function AdminOnboardingConfig() {
     stepCompletions.forEach(c => m.set(c.step_id, c.completions));
     return m;
   }, [stepCompletions]);
-
-  const maxCompletions = useMemo(
-    () => Math.max(1, ...stepCompletions.map(c => c.completions)),
-    [stepCompletions],
-  );
 
   const selectedTemplate = useMemo(
     () => templates.find(t => t.id === selectedTemplateId) ?? null,
@@ -519,132 +515,104 @@ export default function AdminOnboardingConfig() {
   // ─── Render ─────────────────────────────────────────────
 
   return (
-    <div className="space-y-3">
-      <CustomerSuccessSectionHeader
-        title="Avvio clienti"
-        description="Configura i modelli e i passaggi guidati che le nuove aziende seguono per iniziare."
-        actions={(
-          <Button size="sm" onClick={() => setShowNewTemplate(true)}>
-            <Plus aria-hidden="true" className="mr-2 h-4 w-4" /> Nuovo modello
-          </Button>
-        )}
-      />
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuovo modello", breve: "Nuovo", onClick: () => setShowNewTemplate(true) }} />
+      <AccantoPagina>
+        <VisteElenco<string> label="Sezioni avvio clienti" valore={showProgress ? "avanzamento" : "modelli"} onCambia={(id) => setShowProgress(id === "avanzamento")}
+          viste={[{ id: "modelli", nome: "Modelli" }, { id: "avanzamento", nome: "Avanzamento aziende" }]} />
+      </AccantoPagina>
 
-      {/* Master-detail layout */}
-      <div className={cn(
-        "grid gap-4",
-        selectedTemplate ? "lg:grid-cols-[360px_1fr]" : "grid-cols-1",
-      )}>
-        {/* Left column — template list */}
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              aria-label="Cerca modello"
-              placeholder="Cerca modello…"
-              className="pl-9 h-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      <NumeriPagina titolo="Avvio" inAttesa={loadingTemplates} numeri={[
+        { nome: "Modelli", valore: globalStats.totalTemplates, spiega: globalStats.defaultSet ? "1 modello predefinito" : "Nessun modello predefinito", tono: !globalStats.defaultSet && globalStats.totalTemplates > 0 ? "attenzione" : "neutro" },
+        { nome: "Aziende in percorso", valore: globalStats.totalAssignments, spiega: "Aziende con un percorso di avvio" },
+        { nome: "Percorsi completati", valore: globalStats.totalCompleted },
+        { nome: "Completamento", valore: globalStats.completionRate !== null ? `${globalStats.completionRate}%` : "—", spiega: globalStats.totalAssignments > 0 ? `${globalStats.totalCompleted} su ${globalStats.totalAssignments}` : "Nessun percorso assegnato" },
+      ]} />
 
-          {loadingTemplates && (
-            <div className="space-y-2">
-              {[1, 2, 3].map(i => <Skeleton key={i} className="h-24 rounded-lg" />)}
-            </div>
+      {showProgress ? (
+        <Riquadro pieno titolo="Avanzamento aziende"
+          nota={progress.data ? `${progress.data.length} aziende attive e in prova, demo escluse · ${progress.data.filter(r => r.ready).length} con requisiti completati da chiudere · ${progress.data.filter(r => r.stalled).length} ferme da almeno 7 giorni` : "Aziende attive e in prova, demo escluse"}>
+          {progress.isError ? (
+            <Avviso critico className="m-3" azioni={<Button variant="outline" size="sm" onClick={() => void progress.refetch()}>Riprova</Button>}>Dati incompleti.</Avviso>
+          ) : !progress.data ? <Skeleton className="m-3 h-24" /> : !progress.data.length ? (
+            <StatoVuoto icona={ListChecks} titolo="Nessuna azienda con un percorso di avvio" />
+          ) : (
+            <ElencoTabella nome="Avanzamento aziende" righe={progress.data} chiave={(r) => r.company_id} colonne={[
+              { titolo: "Azienda", cella: (r) => r.name, classe: "max-w-64 truncate", suggerimento: (r) => r.name },
+              { titolo: "Modello", cella: (r) => templates.find(t => t.id === r.template_id)?.name ?? "—", classe: "max-w-56 truncate" },
+              { titolo: "Obbligatori", numero: true, cella: (r) => r.total ? (r.total - r.remaining) + "/" + r.total : "—" },
+              { titolo: "Stato", telefono: "destra", cella: (r) => <Stato tono={r.stalled ? "attenzione" : r.ready ? "buono" : "neutro"}>{r.label}</Stato> },
+              { titolo: "Da completare", telefono: "intera", cella: (r) => <TestoLungo testo={r.pending} className="text-xs text-muted-foreground md:max-w-sm xl:max-w-2xl" /> },
+            ]} />
           )}
-
+        </Riquadro>
+      ) : (
+        <>
           {templatesError && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm">
-              Impossibile caricare i modelli.
-              <Button variant="outline" size="sm" onClick={() => void refetchTemplates()}>Riprova</Button>
-            </div>
+            <Avviso critico azioni={<Button variant="outline" size="sm" onClick={() => void refetchTemplates()}>Riprova</Button>}>Impossibile caricare i modelli.</Avviso>
           )}
-
+          {loadingTemplates && <Skeleton className="h-40 rounded-lg" />}
           {!loadingTemplates && !templatesError && templates.length === 0 && (
-            <EmptyState onCreate={() => setShowNewTemplate(true)} />
-          )}
-
-          {!loadingTemplates && templates.length > 0 && filteredTemplates.length === 0 && (
             <Card>
-              <CardContent className="py-8 text-center space-y-2">
-                <p className="text-sm text-muted-foreground">Nessun modello corrisponde a «{search}».</p>
-                <Button variant="outline" size="sm" onClick={() => setSearch("")}>Azzera ricerca</Button>
-              </CardContent>
+              <StatoVuoto icona={ListChecks} titolo="Nessun modello di avvio" testo="I modelli guidano le nuove aziende nei passi iniziali: caricare il logo, importare i clienti, creare il primo ordine."
+                azione={<Button size="sm" variant="outline" onClick={() => setShowNewTemplate(true)}>Crea il primo modello</Button>} />
             </Card>
           )}
-
-          <div className="rounded-lg border">
-            <button type="button" className="w-full p-3 text-left text-sm font-medium hover:bg-muted" aria-expanded={showProgress} onClick={() => setShowProgress(!showProgress)}>
-              {showProgress ? "▾" : "▸"} Verifica avanzamento · attive e in prova, demo escluse
-            </button>
-            {showProgress && (progress.isError ? <Button variant="outline" onClick={() => void progress.refetch()}>Dati incompleti · Riprova</Button>
-              : !progress.data ? <p className="p-3 text-sm">Caricamento…</p> :
-              <div className="max-h-96 overflow-auto">
-                <p className="px-3 pb-3 text-sm text-muted-foreground">{progress.data.length} aziende · {progress.data.filter(r => r.ready).length} con requisiti completati da chiudere · {progress.data.filter(r => r.stalled).length} ferme da almeno 7 giorni</p>
-                <table className="w-full whitespace-nowrap text-left text-sm">
-                  <thead className="sticky top-0 bg-muted"><tr>{["Azienda","Modello","Obbligatori","Stato","Da completare"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
-                  <tbody>{progress.data.map(row => <tr key={row.company_id} className="border-t">
-                    <td className="p-2">{row.name}</td><td className="p-2">{templates.find(t => t.id === row.template_id)?.name ?? "—"}</td>
-                    <td className="p-2">{row.total ? (row.total - row.remaining) + "/" + row.total : "—"}</td>
-                    <td className={row.stalled ? "p-2 text-amber-700" : "p-2"}>{row.label}</td><td className="p-2">{row.pending || "—"}</td>
-                  </tr>)}</tbody>
-                </table>
-              </div>)}
-          </div>
-
-          <div className="space-y-2">
-            {filteredTemplates.map((t) => (
-              <TemplateCard
-                key={t.id}
-                template={t}
-                stats={statsById.get(t.id)}
-                selected={selectedTemplateId === t.id}
-                onSelect={() => setSelectedTemplateId(t.id)}
-                onEdit={() => setEditTemplate(t)}
-                onDuplicate={() => setDuplicateSource(t)}
-                onDelete={() => setDeleteTemplateTarget(t)}
-                onSetDefault={() => setDefault.mutate(t.id)}
-                onPreview={() => setPreviewTemplate(t)}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Right column — editor */}
-        {selectedTemplate && (
-          <div>
-            <StepsEditor
-              template={selectedTemplate}
-              steps={steps}
-              loading={loadingSteps}
-              completionsByStep={completionsByStep}
-              maxCompletions={maxCompletions}
-              sensorsSetup={dndSensors}
-              onClose={() => setSelectedTemplateId(null)}
-              onDragEnd={handleDragEnd}
-              onAddStep={(payload) => addStep.mutate(payload)}
-              addingStep={addStep.isPending}
-              onEditStep={(s) => setEditStep(s)}
-              onDeleteStep={(s) => setDeleteStepTarget(s)}
-              onToggleRequired={(s, val) =>
-                updateStep.mutate({
-                  id: s.id,
-                  title: s.title,
-                  description: s.description,
-                  is_required: val,
-                  auto_check_key: s.auto_check_key,
-                })
-              }
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Dialogs */}
-      <CustomerSuccessDetails label="Statistiche di avvio">
-        <KpiOverview stats={globalStats} loading={loadingTemplates} />
-      </CustomerSuccessDetails>
+          {templates.length > 0 && (
+            <>
+              <BarraElenco label="Filtra i modelli">
+                <CampoRicerca etichetta="Cerca modello" placeholder="Cerca modello…" valore={search} onCambia={setSearch} />
+              </BarraElenco>
+              <Card className="overflow-hidden">
+                {filteredTemplates.length === 0 ? (
+                  <StatoVuoto icona={ListChecks} titolo={`Nessun modello corrisponde a «${search}».`} azione={<Button variant="outline" size="sm" onClick={() => setSearch("")}>Azzera ricerca</Button>} />
+                ) : (
+                  <ElencoTabella nome="Modelli di avvio" righe={filteredTemplates} chiave={(t) => t.id} scelta={selectedTemplateId} onRiga={(t) => setSelectedTemplateId(t.id)}
+                    colonne={[
+                      { titolo: "Modello", cella: (t) => <button type="button" className="max-w-full truncate text-left hover:underline" aria-pressed={selectedTemplateId === t.id} onClick={() => setSelectedTemplateId(t.id)}>{t.name}</button>, classe: "max-w-72 truncate" },
+                      { titolo: "Descrizione", telefono: "intera", cella: (t) => <TestoLungo testo={t.description} className="text-xs text-muted-foreground md:max-w-48 xl:max-w-xl" /> },
+                      { titolo: "Aziende", numero: true, cella: (t) => statsById.get(t.id)?.assigned ?? "—" },
+                      { titolo: "Percorsi chiusi", numero: true, cella: (t) => statsById.get(t.id)?.completed ?? "—" },
+                      { titolo: "Predefinito", telefono: "destra", cella: (t) => t.is_default
+                        ? <Stato tono="buono">Predefinito</Stato>
+                        : <Button variant="ghost" size="sm" className="-ml-2 h-7 px-2 text-xs" disabled={setDefault.isPending} onClick={() => setDefault.mutate(t.id)}>Rendi predefinito</Button> },
+                    ]}
+                    comandi={(t) => <>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Anteprima" aria-label={`Anteprima di ${t.name}`} onClick={() => setPreviewTemplate(t)}><Eye /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Duplica" aria-label={`Duplica ${t.name}`} onClick={() => setDuplicateSource(t)}><Copy /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Modifica" aria-label={`Modifica ${t.name}`} onClick={() => setEditTemplate(t)}><Pencil /></Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" title="Elimina" aria-label={`Elimina ${t.name}`} onClick={() => setDeleteTemplateTarget(t)}><Trash2 /></Button>
+                    </>} />
+                )}
+              </Card>
+              {selectedTemplate ? (
+                <StepsEditor
+                  template={selectedTemplate}
+                  steps={steps}
+                  loading={loadingSteps}
+                  completionsByStep={completionsByStep}
+                  sensorsSetup={dndSensors}
+                  onClose={() => setSelectedTemplateId(null)}
+                  onDragEnd={handleDragEnd}
+                  onAddStep={(payload) => addStep.mutate(payload)}
+                  addingStep={addStep.isPending}
+                  onEditStep={(s) => setEditStep(s)}
+                  onDeleteStep={(s) => setDeleteStepTarget(s)}
+                  onToggleRequired={(s, val) =>
+                    updateStep.mutate({
+                      id: s.id,
+                      title: s.title,
+                      description: s.description,
+                      is_required: val,
+                      auto_check_key: s.auto_check_key,
+                    })
+                  }
+                />
+              ) : <p className="text-xs text-muted-foreground">Tocca un modello per vederne e cambiarne i passi.</p>}
+            </>
+          )}
+        </>
+      )}
 
       {showNewTemplate && (
         <NewTemplateDialog
@@ -757,7 +725,7 @@ export default function AdminOnboardingConfig() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }
 
@@ -765,167 +733,10 @@ export default function AdminOnboardingConfig() {
 // Subcomponenti
 // ============================================================================
 
-function KpiOverview({
-  stats,
-  loading,
-}: {
-  stats: { totalTemplates: number; defaultSet: boolean; totalAssignments: number; totalCompleted: number; completionRate: number | null };
-  loading: boolean;
-}) {
-  if (loading) {
-    return (
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-20 rounded-lg" />)}
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <StatPill
-        icon={<ListChecks className="h-4 w-4" />}
-        label="Modelli"
-        value={stats.totalTemplates}
-        subtitle={stats.defaultSet ? "1 modello predefinito" : "Nessun modello predefinito"}
-        accent="bg-primary/10 text-primary"
-        warning={!stats.defaultSet && stats.totalTemplates > 0}
-      />
-      <StatPill
-        icon={<Users2 className="h-4 w-4" />}
-        label="Aziende con un percorso di avvio"
-        value={stats.totalAssignments}
-        accent="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-      />
-      <StatPill
-        icon={<CheckCircle2 className="h-4 w-4" />}
-        label="Percorsi completati"
-        value={stats.totalCompleted}
-        accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-      />
-      <StatPill
-        icon={<TrendingUp className="h-4 w-4" />}
-        label="Tasso di completamento"
-        value={stats.completionRate !== null ? `${stats.completionRate}%` : "—"}
-        subtitle={stats.totalAssignments > 0 ? `${stats.totalCompleted}/${stats.totalAssignments}` : "Nessun percorso assegnato"}
-        accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-      />
-    </div>
-  );
-}
-
-function StatPill({
-  icon, label, value, subtitle, accent, warning,
-}: {
-  icon: React.ReactNode; label: string; value: string | number; subtitle?: string; accent: string; warning?: boolean;
-}) {
-  return (
-    <Card className={cn(warning && "ring-1 ring-amber-400")}>
-      <CardContent className="p-3 flex items-start gap-2.5">
-        <div className={cn("p-1.5 rounded-lg shrink-0", accent)}>{icon}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wide truncate">{label}</p>
-          <p className="text-xl font-bold leading-tight mt-0.5">{value}</p>
-          {subtitle && <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <Card>
-      <CardContent className="py-12 flex flex-col items-center gap-4 text-center">
-        <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-          <Sparkles className="h-8 w-8 text-primary" />
-        </div>
-        <div className="max-w-sm">
-          <h3 className="font-semibold">Nessun template di onboarding</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            I template guidano le nuove aziende attraverso i passi iniziali: caricare il logo, importare clienti, creare il primo ordine.
-          </p>
-        </div>
-        <Button onClick={onCreate}>
-          <Plus className="h-4 w-4 mr-2" /> Crea il primo template
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function TemplateCard({
-  template, stats, selected,
-  onSelect, onEdit, onDuplicate, onDelete, onSetDefault, onPreview,
-}: {
-  template: Template;
-  stats: TemplateStats | undefined;
-  selected: boolean;
-  onSelect: () => void;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  onSetDefault: () => void;
-  onPreview: () => void;
-}) {
-  return (
-    <Card
-      className={cn(
-        "cursor-pointer transition-all hover:border-primary/50",
-        selected && "ring-2 ring-primary border-primary",
-      )}
-      onClick={onSelect}
-    >
-      <CardContent className="p-3 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-semibold text-sm truncate">{template.name}</span>
-              {template.is_default && <Badge variant="default" className="text-[10px] h-5">Default</Badge>}
-            </div>
-            {template.description && (
-              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{template.description}</p>
-            )}
-          </div>
-        </div>
-
-        {stats && stats.assigned > 0 && (
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-            <Users2 className="h-3 w-3" />
-            <span>{stats.assigned} aziende</span>
-            <span>·</span>
-            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-            <span>{stats.completed} percorsi chiusi</span>
-          </div>
-        )}
-
-        <div className="flex items-center gap-1 pt-1">
-          <Button variant="ghost" size="icon" className="h-7 w-7" title="Anteprima" onClick={(e) => { e.stopPropagation(); onPreview(); }}>
-            <Eye className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" title="Duplica" onClick={(e) => { e.stopPropagation(); onDuplicate(); }}>
-            <Copy className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7" title="Modifica" onClick={(e) => { e.stopPropagation(); onEdit(); }}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" title="Elimina" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-          {!template.is_default && (
-            <Button variant="outline" size="sm" className="ml-auto h-7 text-[10px]" onClick={(e) => { e.stopPropagation(); onSetDefault(); }}>
-              Imposta default
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 // --- Steps editor ------------------------------------------------------------
 
 function StepsEditor({
-  template, steps, loading, completionsByStep, maxCompletions,
+  template, steps, loading, completionsByStep,
   sensorsSetup, onClose, onDragEnd, onAddStep, addingStep,
   onEditStep, onDeleteStep, onToggleRequired,
 }: {
@@ -933,7 +744,6 @@ function StepsEditor({
   steps: Step[];
   loading: boolean;
   completionsByStep: Map<string, number>;
-  maxCompletions: number;
   sensorsSetup: ReturnType<typeof useSensors>;
   onClose: () => void;
   onDragEnd: (e: DragEndEvent) => void;
@@ -966,203 +776,113 @@ function StepsEditor({
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b bg-muted/30">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="h-8 w-8 lg:hidden" onClick={onClose}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex-1 min-w-0">
-            <CardTitle className="text-base truncate">{template.name}</CardTitle>
-            <p className="text-xs text-muted-foreground">
-              {steps.length} {steps.length === 1 ? "step" : "step"} · {steps.filter(s => s.is_required).length} obbligatori
-            </p>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4 space-y-4">
-        {/* Steps list */}
-        {loading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 rounded-md" />)}
-          </div>
-        ) : steps.length === 0 ? (
-          <div className="text-center py-8 text-sm text-muted-foreground">
-            Nessuno step. Aggiungine uno qui sotto.
-          </div>
-        ) : (
-          <DndContext sensors={sensorsSetup} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-2">
-                {steps.map((step, i) => (
-                  <SortableStepRow
-                    key={step.id}
-                    step={step}
-                    index={i}
-                    completions={completionsByStep.get(step.id) ?? 0}
-                    maxCompletions={maxCompletions}
-                    onEdit={() => onEditStep(step)}
-                    onDelete={() => onDeleteStep(step)}
-                    onToggleRequired={(val) => onToggleRequired(step, val)}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-          </DndContext>
-        )}
+    <Riquadro pieno titolo={<>Passi di «{template.name}»</>} nota={`${steps.length} passi · ${steps.filter(s => s.is_required).length} obbligatori · trascina per cambiare l’ordine`}
+      azioni={<Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Chiudi i passi" title="Chiudi" onClick={onClose}><X /></Button>}>
+      {loading ? <Skeleton className="m-3 h-24" /> : steps.length === 0 ? (
+        <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nessun passo. Aggiungine uno qui sotto.</p>
+      ) : (
+        <DndContext sensors={sensorsSetup} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={steps.map(s => s.id)} strategy={verticalListSortingStrategy}>
+            <div aria-hidden="true" className={cn(RIGA_PASSO, "hidden py-2 text-xs font-medium text-muted-foreground md:grid")}>
+              <span /><span>N.</span><span>Passo</span><span>Come si completa</span><span className="text-right">Completato da</span><span>Obbligatorio</span><span />
+            </div>
+            <ol aria-label="Passi del modello" className="divide-y border-t">
+              {steps.map((step, i) => (
+                <SortableStepRow
+                  key={step.id}
+                  step={step}
+                  index={i}
+                  completions={completionsByStep.get(step.id) ?? 0}
+                  onEdit={() => onEditStep(step)}
+                  onDelete={() => onDeleteStep(step)}
+                  onToggleRequired={(val) => onToggleRequired(step, val)}
+                />
+              ))}
+            </ol>
+          </SortableContext>
+        </DndContext>
+      )}
 
-        {/* Add step form */}
-        <div className="border-t pt-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-sm font-semibold">Aggiungi nuovo step</h4>
-            {steps.length === 0 && (
-              <Badge variant="outline" className="text-[10px]">Il primo step</Badge>
-            )}
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Label className="text-xs">Titolo *</Label>
-              <Input
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Es. Importa i tuoi clienti"
-                className="h-9"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Descrizione</Label>
-              <Input
-                value={newDesc}
-                onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="Opzionale — cosa deve fare l'utente"
-                className="h-9"
-              />
-            </div>
-            <div>
-              <Label className="text-xs">Verifica automatica</Label>
-              <Select value={newAutoKey} onValueChange={setNewAutoKey}>
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue placeholder="Manuale (checkbox utente)" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">Manuale (checkbox utente)</SelectItem>
-                  {AUTO_CHECK_KEYS.map(k => (
-                    <SelectItem key={k.value} value={k.value}>
-                      <span className="flex flex-col">
-                        <span>{k.label}</span>
-                        <span className="text-[10px] text-muted-foreground">{k.value}</span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="md:col-span-2 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Switch id="new-step-required" checked={newRequired} onCheckedChange={setNewRequired} />
-                <Label htmlFor="new-step-required" className="text-sm cursor-pointer">
-                  Step obbligatorio (blocca chi non lo completa)
-                </Label>
-              </div>
-              <Button onClick={handleAdd} disabled={!canAdd} size="sm">
-                {addingStep ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
-                Aggiungi
-              </Button>
-            </div>
-          </div>
+      <form className="flex flex-wrap items-end gap-3 border-t bg-muted/20 p-3 sm:px-4" onSubmit={(e) => { e.preventDefault(); handleAdd(); }}>
+        <div className="min-w-0 flex-[2_1_14rem]">
+          <Label htmlFor="nuovo-passo-titolo" className="text-xs">Nuovo passo *</Label>
+          <Input id="nuovo-passo-titolo" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Es. Importa i tuoi clienti" className="h-8 text-xs" />
         </div>
-      </CardContent>
-    </Card>
+        <div className="min-w-0 flex-[2_1_14rem]">
+          <Label htmlFor="nuovo-passo-descrizione" className="text-xs">Descrizione</Label>
+          <Input id="nuovo-passo-descrizione" value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Facoltativa: cosa deve fare l’utente" className="h-8 text-xs" />
+        </div>
+        <div className="min-w-0 flex-[1_1_13rem]">
+          <Label htmlFor="nuovo-passo-verifica" className="text-xs">Come si completa</Label>
+          <Select value={newAutoKey} onValueChange={setNewAutoKey}>
+            <SelectTrigger id="nuovo-passo-verifica" className="h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">Lo segna l’utente</SelectItem>
+              {AUTO_CHECK_KEYS.map(k => <SelectItem key={k.value} value={k.value} title={k.hint}>{k.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex h-8 items-center gap-2" title="Blocca chi non lo completa">
+          <Switch id="new-step-required" checked={newRequired} onCheckedChange={setNewRequired} />
+          <Label htmlFor="new-step-required" className="cursor-pointer text-xs">Obbligatorio</Label>
+        </div>
+        <Button type="submit" variant="outline" size="sm" className="h-8" disabled={!canAdd}>
+          {addingStep && <Loader2 className="animate-spin" />}Aggiungi
+        </Button>
+      </form>
+    </Riquadro>
   );
 }
 
+/** Le stesse colonne per l'intestazione e per ogni passo; da telefono il passo va su due righe. */
+const RIGA_PASSO = "items-center gap-x-3 px-3 sm:px-4 md:grid-cols-[1rem_1.25rem_minmax(0,1fr)_minmax(0,13rem)_6.5rem_5.5rem_3.75rem]";
+
 function SortableStepRow({
-  step, index, completions, maxCompletions,
+  step, index, completions,
   onEdit, onDelete, onToggleRequired,
 }: {
   step: Step;
   index: number;
   completions: number;
-  maxCompletions: number;
   onEdit: () => void;
   onDelete: () => void;
   onToggleRequired: (val: boolean) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-
-  const completionPct = maxCompletions > 0 ? (completions / maxCompletions) * 100 : 0;
   const autoKeyMeta = AUTO_CHECK_KEYS.find(k => k.value === canonicalAutoKey(step.auto_check_key));
 
   return (
-    <div
+    <li
       ref={setNodeRef}
-      style={style}
-      className={cn(
-        "group flex items-center gap-2 p-3 rounded-lg border bg-card",
-        isDragging && "opacity-60 shadow-lg z-10",
-      )}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn(RIGA_PASSO, "relative flex flex-wrap gap-y-1 bg-card py-2 text-xs md:grid", isDragging && "z-10 opacity-60 shadow-lg")}
     >
       <button
         type="button"
-        className="touch-none text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing shrink-0"
-        aria-label="Trascina per riordinare"
+        className="shrink-0 cursor-grab touch-none text-muted-foreground hover:text-foreground active:cursor-grabbing"
+        aria-label={`Trascina per riordinare: ${step.title}`}
         {...attributes}
         {...listeners}
       >
         <GripVertical className="h-4 w-4" />
       </button>
-
-      <div className="h-6 w-6 shrink-0 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary">
-        {index + 1}
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-medium text-sm truncate">{step.title}</span>
-          {step.is_required && <Badge variant="outline" className="text-[10px] h-4 border-amber-400 text-amber-700">obbligatorio</Badge>}
-          {autoKeyMeta ? (
-            <Badge variant="outline" className="text-[10px] h-4 border-blue-300 text-blue-700" title={autoKeyMeta.hint}>
-              auto: {autoKeyMeta.label}
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-[10px] h-4 text-muted-foreground">manuale</Badge>
-          )}
-        </div>
-        {step.description && (
-          <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{step.description}</p>
-        )}
-        {/* Completion bar (se ci sono dati reali) */}
-        {completions > 0 && (
-          <div className="mt-1.5 flex items-center gap-2">
-            <div className="h-1 flex-1 bg-muted rounded-full overflow-hidden max-w-[200px]">
-              <div
-                className="h-full bg-emerald-500 transition-all"
-                style={{ width: `${Math.min(100, completionPct)}%` }}
-              />
-            </div>
-            <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-              {completions} completati
-            </span>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-1 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
-        <Switch
-          checked={step.is_required}
-          onCheckedChange={onToggleRequired}
-          className="scale-75"
-          aria-label="Obbligatorio"
-        />
-        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit} title="Modifica">
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
-        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={onDelete} title="Elimina">
-          <Trash2 className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    </div>
+      <span className="tabular-nums text-muted-foreground">{index + 1}</span>
+      <p className="min-w-0 flex-1 text-sm md:truncate" title={step.description ?? undefined}>
+        <span className="font-medium">{step.title}</span>
+        {step.description && <span className="ml-2 text-xs text-muted-foreground max-md:ml-0 max-md:block">{step.description}</span>}
+      </p>
+      <span aria-hidden="true" className="basis-full md:hidden" />
+      <span className="min-w-0 truncate max-md:ml-14 max-md:flex-1" title={autoKeyMeta?.hint}>{autoKeyMeta ? autoKeyMeta.label : <span className="text-muted-foreground">Lo segna l’utente</span>}</span>
+      <span className={cn("tabular-nums md:text-right", !completions && "max-md:hidden")}>{completions || "—"}<span className="md:hidden"> completati</span></span>
+      <span className="flex items-center gap-1.5">
+        <Switch checked={step.is_required} onCheckedChange={onToggleRequired} className="scale-75" aria-label={`Obbligatorio: ${step.title}`} />
+        <span className="text-muted-foreground md:hidden">{step.is_required ? "obbligatorio" : "facoltativo"}</span>
+      </span>
+      <span className="flex justify-end">
+        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEdit} title="Modifica" aria-label={`Modifica ${step.title}`}><Pencil /></Button>
+        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={onDelete} title="Elimina" aria-label={`Elimina ${step.title}`}><Trash2 /></Button>
+      </span>
+    </li>
   );
 }
 
@@ -1288,31 +1008,19 @@ function NewTemplateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            Nuovo Template Onboarding
-          </DialogTitle>
-          <DialogDescription>
-            Scegli un template pre-configurato dalla libreria, o crea da zero.
-          </DialogDescription>
+          <DialogTitle>Nuovo modello di avvio</DialogTitle>
+          <DialogDescription>Scegli un modello già pronto per settore o parti da zero.</DialogDescription>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="library">
-              <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-              Dalla libreria ({TEMPLATE_LIBRARY.length})
-            </TabsTrigger>
-            <TabsTrigger value="custom">
-              <Plus className="h-3.5 w-3.5 mr-1.5" />
-              Parti da zero
-            </TabsTrigger>
+            <TabsTrigger value="library">Modelli pronti ({TEMPLATE_LIBRARY.length})</TabsTrigger>
+            <TabsTrigger value="custom">Parti da zero</TabsTrigger>
           </TabsList>
 
           <TabsContent value="library" className="mt-4 space-y-3">
             <p className="text-xs text-muted-foreground">
-              Template già configurati per settore. Clicca per selezionare, poi crea.
-              Potrai editare ogni step dopo la creazione.
+              Potrai cambiare ogni passo dopo la creazione.
             </p>
             <div className="grid gap-3 md:grid-cols-2">
               {TEMPLATE_LIBRARY.map((lib) => {
@@ -1323,36 +1031,24 @@ function NewTemplateDialog({
                     type="button"
                     onClick={() => setSelectedLib(lib)}
                     className={cn(
-                      "text-left rounded-lg border p-3 transition-all",
-                      isSelected
-                        ? "border-primary ring-2 ring-primary/30 bg-primary/5"
-                        : "border-border hover:border-primary/50",
+                      "rounded-lg border p-3 text-left transition-colors",
+                      isSelected ? "border-orange-300 bg-orange-50 dark:bg-orange-950/40" : "hover:border-orange-200 hover:bg-muted/40",
                     )}
+                    aria-pressed={isSelected}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-sm truncate">{lib.name}</span>
-                          <Badge variant="secondary" className="text-[10px] h-4 shrink-0">{lib.sector}</Badge>
+                          <span className="shrink-0 text-xs text-muted-foreground">{lib.sector}</span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{lib.description}</p>
                       </div>
-                      {isSelected && <CheckCircle2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />}
+                      {isSelected && <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />}
                     </div>
-                    <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <ListChecks className="h-3 w-3" />
-                        {lib.steps.length} step
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <AlertCircle className="h-3 w-3" />
-                        {lib.steps.filter(s => s.is_required).length} obbligatori
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Activity className="h-3 w-3" />
-                        {lib.steps.filter(s => s.auto_check_key).length} auto
-                      </span>
-                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {lib.steps.length} passi · {lib.steps.filter(s => s.is_required).length} obbligatori · {lib.steps.filter(s => s.auto_check_key).length} si completano da soli
+                    </p>
                   </button>
                 );
               })}
@@ -1361,22 +1057,18 @@ function NewTemplateDialog({
             {/* Preview step selezionati */}
             {selectedLib && (
               <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
-                <p className="text-xs font-semibold">Anteprima step:</p>
+                <p className="text-xs font-semibold">Passi del modello</p>
                 <ol className="space-y-1 text-xs text-muted-foreground">
                   {selectedLib.steps.map((s, i) => (
                     <li key={i} className="flex items-start gap-2">
-                      <span className="font-mono text-[10px] w-4 shrink-0 mt-0.5">{i + 1}.</span>
+                      <span className="w-4 shrink-0 tabular-nums">{i + 1}.</span>
                       <div className="flex-1">
                         <span className="font-medium text-foreground">{s.title}</span>
                         {s.is_required && (
-                          <Badge variant="outline" className="ml-2 text-[9px] h-3 border-amber-400 text-amber-700">
-                            obbligatorio
-                          </Badge>
+                          <Stato tono="attenzione" className="ml-2">obbligatorio</Stato>
                         )}
                         {s.auto_check_key && (
-                          <Badge variant="outline" className="ml-2 text-[9px] h-3 border-blue-300 text-blue-700">
-                            auto
-                          </Badge>
+                          <Stato tono="spento" className="ml-2">si completa da solo</Stato>
                         )}
                       </div>
                     </li>
@@ -1388,7 +1080,7 @@ function NewTemplateDialog({
 
           <TabsContent value="custom" className="mt-4 space-y-4">
             <p className="text-xs text-muted-foreground">
-              Crea un template vuoto e aggiungi gli step uno per uno dopo la creazione.
+              Crea un modello vuoto e aggiungi i passi uno per uno.
             </p>
             <div>
               <Label>Nome *</Label>
@@ -1410,15 +1102,13 @@ function NewTemplateDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>Annulla</Button>
           {tab === "library" ? (
             <Button onClick={handleCreateFromLibrary} disabled={!selectedLib || creating}>
-              {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              <Sparkles className="h-4 w-4 mr-2" />
-              {selectedLib ? `Usa "${selectedLib.name}"` : "Seleziona un template"}
+              {creating && <Loader2 className="animate-spin" />}
+              {selectedLib ? `Usa "${selectedLib.name}"` : "Seleziona un modello"}
             </Button>
           ) : (
             <Button onClick={handleCreateCustom} disabled={!name.trim() || creating}>
-              {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              <Plus className="h-4 w-4 mr-2" />
-              Crea Template
+              {creating && <Loader2 className="animate-spin" />}
+              Crea modello
             </Button>
           )}
         </DialogFooter>
@@ -1444,12 +1134,12 @@ function DuplicateTemplateDialog({
         <DialogHeader>
           <DialogTitle>Duplica "{source.name}"</DialogTitle>
           <DialogDescription>
-            Verrà creato un nuovo template con tutti gli step dell'originale.
+            Verrà creato un nuovo modello con tutti i passi dell'originale.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 pt-2">
           <div>
-            <Label>Nome del nuovo template *</Label>
+            <Label>Nome del nuovo modello *</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         </div>
@@ -1459,8 +1149,7 @@ function DuplicateTemplateDialog({
             onClick={() => onDuplicate(name.trim())}
             disabled={!name.trim() || creating}
           >
-            {creating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            <Copy className="h-4 w-4 mr-2" />
+            {creating && <Loader2 className="animate-spin" />}
             Duplica
           </Button>
         </DialogFooter>
@@ -1484,7 +1173,7 @@ function EditTemplateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Modifica template</DialogTitle>
+          <DialogTitle>Modifica modello</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
           <div>
@@ -1502,8 +1191,7 @@ function EditTemplateDialog({
             onClick={() => onSave({ id: template.id, name: name.trim(), description: desc.trim() || null })}
             disabled={!name.trim() || saving}
           >
-            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            <Save className="h-4 w-4 mr-2" />
+            {saving && <Loader2 className="animate-spin" />}
             Salva
           </Button>
         </DialogFooter>
@@ -1533,7 +1221,7 @@ function EditStepDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Modifica step</DialogTitle>
+          <DialogTitle>Modifica passo</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 pt-2">
           <div>
@@ -1545,13 +1233,13 @@ function EditStepDialog({
             <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} />
           </div>
           <div>
-            <Label>Verifica automatica</Label>
+            <Label>Come si completa</Label>
             <Select value={autoKey} onValueChange={setAutoKey}>
               <SelectTrigger className="h-9 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__none__">Manuale (checkbox utente)</SelectItem>
+                <SelectItem value="__none__">Lo segna l’utente</SelectItem>
                 {AUTO_CHECK_KEYS.map(k => (
                   <SelectItem key={k.value} value={k.value}>{k.label}</SelectItem>
                 ))}
@@ -1560,7 +1248,7 @@ function EditStepDialog({
           </div>
           <div className="flex items-center gap-2">
             <Switch id="edit-step-required" checked={required} onCheckedChange={setRequired} />
-            <Label htmlFor="edit-step-required" className="text-sm cursor-pointer">Step obbligatorio</Label>
+            <Label htmlFor="edit-step-required" className="cursor-pointer text-sm">Passo obbligatorio</Label>
           </div>
         </div>
         <DialogFooter>
@@ -1575,8 +1263,7 @@ function EditStepDialog({
             })}
             disabled={!title.trim() || saving}
           >
-            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            <Save className="h-4 w-4 mr-2" />
+            {saving && <Loader2 className="animate-spin" />}
             Salva
           </Button>
         </DialogFooter>
@@ -1612,10 +1299,7 @@ function PreviewDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Eye className="h-5 w-5 text-primary" />
-            Anteprima — {template.name}
-          </DialogTitle>
+          <DialogTitle>Anteprima: {template.name}</DialogTitle>
           <DialogDescription>
             Come appare il percorso all'azienda cliente.
           </DialogDescription>
@@ -1625,31 +1309,25 @@ function PreviewDialog({
           {isLoading && <Skeleton className="h-32 rounded-md" />}
 
           {!isLoading && steps.length === 0 && (
-            <div className="text-center py-8 text-sm text-muted-foreground">
-              <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-40" />
-              Questo template non ha ancora step configurati.
-            </div>
+            <p className="py-6 text-center text-sm text-muted-foreground">Questo modello non ha ancora passi.</p>
           )}
 
           {!isLoading && steps.length > 0 && (
             <div className="rounded-lg border divide-y">
               {steps.map((s, i) => (
                 <div key={s.id} className="p-3 flex items-start gap-3">
-                  <div className="h-8 w-8 rounded-full border-2 border-primary/30 flex items-center justify-center shrink-0 mt-0.5 text-sm font-semibold text-primary">
-                    {i + 1}
-                  </div>
+                  <span className="w-4 shrink-0 text-sm tabular-nums text-muted-foreground">{i + 1}.</span>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm">{s.title}</span>
-                      {s.is_required && <Badge variant="outline" className="text-[10px] h-4 border-amber-400 text-amber-700">obbligatorio</Badge>}
+                      {s.is_required && <Stato tono="attenzione">obbligatorio</Stato>}
                     </div>
                     {s.description && (
                       <p className="text-xs text-muted-foreground mt-1">{s.description}</p>
                     )}
                     {s.auto_check_key && (
-                      <p className="text-[10px] text-blue-700 dark:text-blue-300 mt-1 flex items-center gap-1">
-                        <Activity className="h-3 w-3" />
-                        Si completa automaticamente: {AUTO_CHECK_KEYS.find(k => k.value === canonicalAutoKey(s.auto_check_key))?.label ?? s.auto_check_key}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Si completa da solo: {AUTO_CHECK_KEYS.find(k => k.value === canonicalAutoKey(s.auto_check_key))?.label ?? s.auto_check_key}
                       </p>
                     )}
                   </div>
@@ -1659,8 +1337,8 @@ function PreviewDialog({
           )}
 
           {!isLoading && steps.length > 0 && (
-            <p className="text-[10px] text-muted-foreground text-center">
-              {steps.filter(s => s.is_required).length} step obbligatori · {steps.filter(s => s.auto_check_key).length} verifiche automatiche · {steps.length} totali
+            <p className="text-xs text-muted-foreground">
+              {steps.length} passi · {steps.filter(s => s.is_required).length} obbligatori · {steps.filter(s => s.auto_check_key).length} si completano da soli
             </p>
           )}
         </div>

@@ -1,25 +1,25 @@
-import { useState, useEffect, useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { queryKeys } from "@/lib/queryKeys";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  Building2, Users, ShoppingCart, Server, Wrench, Info, ExternalLink, Bot,
-  Activity, ShieldCheck, Webhook, Mail, Cpu, BarChart3, FileText,
-  Globe, AlertCircle, CheckCircle2, Copy, Check,
+  Server, Wrench, Info, ExternalLink, Bot,
+  Activity, ShieldCheck, Webhook, Mail, Cpu, FileText,
+  Globe, AlertCircle, Copy, Check,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -40,103 +40,37 @@ interface PlatformStats {
   mrr?: number;
 }
 
-// ─── KPI Card ────────────────────────────────────────────
+// ─── Numeri ──────────────────────────────────────────────
 
-function KpiCard({
-  icon: Icon, label, value, subtitle, accent, loading,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: string | number;
-  subtitle?: string;
-  accent?: string;
-  loading?: boolean;
-}) {
+function NumeriPiattaforma({ stats, inAttesa, errore }: { stats: PlatformStats | undefined; inAttesa: boolean; errore: boolean }) {
+  const fmt = (n?: number) => (n ?? 0).toLocaleString("it-IT");
+  const attive = stats?.totalCompanies && stats.activeCompanies
+    ? `${Math.round((stats.activeCompanies / stats.totalCompanies) * 100)}% attive` : undefined;
+
   return (
-    <Card>
-      <CardContent className="p-4 flex items-start gap-3">
-        <div className={cn("rounded-lg p-2 shrink-0", accent ?? "bg-primary/10 text-primary")}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wide truncate">
-            {label}
-          </p>
-          {/* div, non p: lo Skeleton è un div e dentro un paragrafo non può stare */}
-          <div className="text-xl font-bold leading-tight mt-0.5">
-            {loading ? <Skeleton className="h-6 w-16 mt-1" /> : value}
-          </div>
-          {subtitle && !loading && (
-            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{subtitle}</p>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <NumeriPagina titolo="Piattaforma" icona={Server} inAttesa={inAttesa} errore={errore} numeri={[
+      { nome: "Aziende", valore: fmt(stats?.totalCompanies), dettaglio: attive },
+      { nome: "Attive", valore: fmt(stats?.activeCompanies) },
+      ...(stats?.trialCompanies !== undefined ? [{ nome: "In trial", valore: fmt(stats.trialCompanies) }] : []),
+      { nome: "Sospese", valore: fmt(stats?.suspendedCompanies), tono: (stats?.suspendedCompanies ?? 0) > 0 ? "attenzione" as const : undefined },
+      ...(stats?.churnedCompanies ? [{ nome: "Churn", valore: fmt(stats.churnedCompanies) }] : []),
+      { nome: "Utenti", valore: fmt(stats?.totalUsers) },
+      { nome: "Ordini", valore: fmt(stats?.totalOrders) },
+      {
+        nome: "MRR", spiega: "Ricavo mensile ricorrente",
+        valore: stats?.mrr === undefined ? "—"
+          : stats.mrr.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }),
+      },
+    ]} />
   );
 }
 
-// ─── KPI Overview ────────────────────────────────────────
-
-function PlatformKPIs({ stats, loading }: { stats: PlatformStats | undefined; loading: boolean }) {
-  const fmt = (n?: number) => (n ?? 0).toLocaleString("it-IT");
-  const fmtEur = (n?: number) =>
-    (n ?? 0).toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
-
-  const activeRate = useMemo(() => {
-    if (!stats?.totalCompanies || !stats?.activeCompanies) return null;
-    return Math.round((stats.activeCompanies / stats.totalCompanies) * 100);
-  }, [stats]);
-
+/** Un dato per riga: nome a sinistra, valore a destra. */
+function Voce({ nome, children }: { nome: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-      <KpiCard
-        icon={Building2}
-        label="Aziende"
-        value={fmt(stats?.totalCompanies)}
-        subtitle={activeRate !== null ? `${activeRate}% attive` : undefined}
-        accent="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-        loading={loading}
-      />
-      <KpiCard
-        icon={CheckCircle2}
-        label="Attive"
-        value={fmt(stats?.activeCompanies)}
-        subtitle={stats?.trialCompanies !== undefined ? `${stats.trialCompanies} in trial` : undefined}
-        accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-        loading={loading}
-      />
-      <KpiCard
-        icon={Users}
-        label="Utenti"
-        value={fmt(stats?.totalUsers)}
-        accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-        loading={loading}
-      />
-      <KpiCard
-        icon={ShoppingCart}
-        label="Ordini"
-        value={fmt(stats?.totalOrders)}
-        accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-        loading={loading}
-      />
-      <KpiCard
-        icon={BarChart3}
-        label="MRR"
-        value={stats?.mrr !== undefined ? fmtEur(stats.mrr) : "—"}
-        subtitle="Ricavo mensile ricorrente"
-        accent="bg-primary/10 text-primary"
-        loading={loading}
-      />
-      <KpiCard
-        icon={AlertCircle}
-        label="Sospese"
-        value={fmt(stats?.suspendedCompanies)}
-        subtitle={stats?.churnedCompanies ? `${stats.churnedCompanies} churn` : undefined}
-        accent={(stats?.suspendedCompanies ?? 0) > 0
-          ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
-          : "bg-muted text-muted-foreground"}
-        loading={loading}
-      />
+    <div className="flex items-center justify-between gap-3 border-t py-2 text-sm first:border-t-0">
+      <dt className="text-muted-foreground">{nome}</dt>
+      <dd className="min-w-0 truncate font-medium tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -156,30 +90,21 @@ function MaintenanceCard({
   return (
     <>
       {isActive && (
-        <Alert variant="destructive">
-          <Wrench className="h-4 w-4" />
-          <AlertTitle>Manutenzione attiva</AlertTitle>
-          <AlertDescription>
-            La piattaforma è in <strong>modalità manutenzione</strong>. Gli utenti non-admin
-            vedono una pagina di manutenzione. Disattiva lo switch qui sotto per ripristinare
-            l'accesso.
-          </AlertDescription>
-        </Alert>
+        <AvvisoArancio icona={Wrench} titolo="Manutenzione attiva">
+          La piattaforma è in <strong>modalità manutenzione</strong>. Gli utenti non-admin vedono una pagina di manutenzione.
+          Disattiva lo switch qui sotto per ripristinare l'accesso.
+        </AvvisoArancio>
       )}
       <Card>
-        <CardContent className="flex items-center justify-between p-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="rounded-lg bg-orange-100 dark:bg-orange-900/30 p-2 shrink-0">
-              <Wrench className="h-5 w-5 text-orange-600 dark:text-orange-400" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium">Modalità manutenzione</p>
-              <p className="text-xs text-muted-foreground">
-                Mostra una pagina di manutenzione a tutti gli utenti non-admin
-              </p>
-            </div>
+        <CardContent className="flex items-center justify-between gap-3 !p-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Wrench className="h-4 w-4" />Modalità manutenzione</p>
+            <p className="text-xs text-muted-foreground">
+              Mostra una pagina di manutenzione a tutti gli utenti non-admin
+            </p>
           </div>
           <Switch
+            aria-label="Modalità manutenzione"
             checked={isActive}
             onCheckedChange={(v) => onToggle(v)}
             disabled={isSaving || isLoading}
@@ -223,14 +148,10 @@ function SiteUrlCard({
   isSaving: boolean;
 }) {
   const current = settings?.["site_url"]?.value ?? "";
-  const [value, setValue] = useState("");
+  // `null` = campo non toccato: mostra l'indirizzo salvato.
+  const [bozza, setBozza] = useState<string | null>(null);
+  const value = bozza ?? current;
   const [copied, setCopied] = useState(false);
-
-  // Prefill del valore attuale una volta caricato dal server
-  useEffect(() => {
-    if (current && !value) setValue(current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current]);
 
   const validation = useMemo(() => validateSiteUrl(value), [value]);
   const isDirty = value.trim() !== current.trim() && value.trim() !== "";
@@ -254,10 +175,7 @@ function SiteUrlCard({
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2">
-          <Globe className="h-5 w-5 text-primary" />
-          <CardTitle>URL Applicazione</CardTitle>
-        </div>
+        <CardTitle className="flex items-center gap-2"><Globe className="h-4 w-4" />URL Applicazione</CardTitle>
         <CardDescription className="flex items-center gap-1">
           URL pubblico dell'app
           <TooltipProvider>
@@ -273,14 +191,14 @@ function SiteUrlCard({
           </TooltipProvider>
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         <div className="space-y-2">
-          <label className="text-sm font-medium">URL Applicazione</label>
           <div className="flex gap-2">
             <Input
+              aria-label="URL Applicazione"
               placeholder="https://app.example.com"
               value={value}
-              onChange={(e) => setValue(e.target.value)}
+              onChange={(e) => setBozza(e.target.value)}
               className={cn(
                 value && !validation.ok && "border-destructive focus-visible:ring-destructive"
               )}
@@ -293,8 +211,9 @@ function SiteUrlCard({
                 size="icon"
                 onClick={handleCopy}
                 title="Copia URL attuale"
+                aria-label="Copia URL attuale"
               >
-                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               </Button>
             )}
           </div>
@@ -322,7 +241,7 @@ function SiteUrlCard({
             {isSaving ? "Salvataggio..." : "Salva"}
           </Button>
           {isDirty && (
-            <Button variant="ghost" onClick={() => setValue(current)} disabled={isSaving}>
+            <Button variant="ghost" onClick={() => setBozza(null)} disabled={isSaving}>
               Annulla
             </Button>
           )}
@@ -360,11 +279,6 @@ function SystemStatusCard() {
     : health?.db ? "Operativo"
     : "Errore";
 
-  const statusColor =
-    isLoading ? "bg-muted text-muted-foreground"
-    : health?.db ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-    : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300";
-
   const latencyLabel = health?.latency
     ? health.latency < 200 ? "veloce"
     : health.latency < 500 ? "nella norma"
@@ -374,30 +288,15 @@ function SystemStatusCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Activity className="h-5 w-5 text-primary" /> Stato sistema
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2"><Activity className="h-4 w-4" />Stato sistema</CardTitle>
         <CardDescription>Salute connessione Supabase in tempo reale</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="flex items-center justify-between p-3 rounded-lg border">
-            <span className="text-sm text-muted-foreground">Database</span>
-            <Badge variant="secondary" className={statusColor}>{statusLabel}</Badge>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-lg border">
-            <span className="text-sm text-muted-foreground">Latenza</span>
-            <span className="text-sm font-medium">
-              {isLoading ? "..." : health?.latency ? `${health.latency}ms ${latencyLabel}` : "—"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between p-3 rounded-lg border">
-            <span className="text-sm text-muted-foreground">RLS</span>
-            <Badge variant="secondary" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              <ShieldCheck className="h-3 w-3 mr-1" /> attivo
-            </Badge>
-          </div>
-        </div>
+        <dl>
+          <Voce nome="Database"><span className={cn(health && !health.db && "text-destructive")}>{statusLabel}</span></Voce>
+          <Voce nome="Latenza">{isLoading ? "..." : health?.latency ? `${health.latency}ms ${latencyLabel}` : "—"}</Voce>
+          <Voce nome="RLS">attivo</Voce>
+        </dl>
         {health?.error && (
           <Alert variant="destructive" className="mt-3">
             <AlertCircle className="h-4 w-4" />
@@ -416,56 +315,48 @@ const QUICK_LINKS: Array<{
   icon: LucideIcon;
   label: string;
   desc: string;
-  accent: string;
 }> = [
   {
     to: "/admin/impostazioni/audit",
     icon: FileText,
     label: "Registro attività",
     desc: "Cronologia delle azioni dei super admin",
-    accent: "bg-slate-100 text-slate-700 dark:bg-slate-900 dark:text-slate-300",
   },
   {
     to: "/admin/ai?section=monitor",
     icon: Cpu,
     label: "Utilizzo AI",
     desc: "Utilizzo e costi dei modelli AI",
-    accent: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
   },
   {
     to: "/admin/impostazioni/integrazioni",
     icon: Server,
     label: "Integrazioni",
     desc: "API keys e provider esterni",
-    accent: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
   },
   {
     to: "/admin/impostazioni/api-mcp",
     icon: Bot,
     label: "API & MCP",
     desc: "Collega Claude e agenti AI alla piattaforma",
-    accent: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   },
   {
     to: "/admin/impostazioni/webhooks",
     icon: Webhook,
     label: "Webhook",
     desc: "Indirizzi esterni da avvisare",
-    accent: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
   },
   {
     to: "/admin/impostazioni/email",
     icon: Mail,
     label: "Email",
     desc: "Mittente, dominio, modelli e consegna",
-    accent: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   },
   {
     to: "/admin/impostazioni/sicurezza",
     icon: ShieldCheck,
     label: "Sicurezza",
     desc: "2FA, sessioni, password",
-    accent: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
   },
 ];
 
@@ -473,30 +364,17 @@ function QuickLinksCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ExternalLink className="h-5 w-5 text-primary" /> Accesso rapido
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2"><ExternalLink className="h-4 w-4" />Accesso rapido</CardTitle>
         <CardDescription>Sezioni amministrative frequenti</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {QUICK_LINKS.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/50 transition-colors group"
-            >
-              <div className={cn("rounded-lg p-2 shrink-0", link.accent)}>
-                <link.icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{link.label}</p>
-                <p className="text-xs text-muted-foreground truncate">{link.desc}</p>
-              </div>
-              <ExternalLink className="h-3.5 w-3.5 text-muted-foreground shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </Link>
-          ))}
-        </div>
+      <CardContent className="!p-0">
+        {QUICK_LINKS.map(({ to, icon: Icona, label, desc }) => (
+          <Link key={to} to={to} className="flex items-center gap-3 border-t px-3 py-2 text-sm transition-colors hover:bg-muted/50">
+            <Icona aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="w-32 shrink-0 font-medium">{label}</span>
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{desc}</span>
+          </Link>
+        ))}
       </CardContent>
     </Card>
   );
@@ -515,26 +393,15 @@ function PlatformInfoCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Server className="h-5 w-5" /> Informazioni piattaforma
-        </CardTitle>
+        <CardTitle className="flex items-center gap-2"><Server className="h-4 w-4" />Informazioni piattaforma</CardTitle>
         <CardDescription>Versione e configurazione ambiente</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="p-3 rounded-lg bg-muted/50">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Versione</p>
-            <p className="text-sm font-mono font-medium mt-1">v{version}</p>
-          </div>
-          <div className="p-3 rounded-lg bg-muted/50">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Commit</p>
-            <p className="text-sm font-mono font-medium mt-1">{commit ?? "—"}</p>
-          </div>
-          <div className="p-3 rounded-lg bg-muted/50">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-wide">Ambiente</p>
-            <p className="text-sm font-mono font-medium mt-1 capitalize">{env}</p>
-          </div>
-        </div>
+        <dl>
+          <Voce nome="Versione">v{version}</Voce>
+          <Voce nome="Commit">{commit ?? "—"}</Voce>
+          <Voce nome="Ambiente"><span className="capitalize">{env}</span></Voce>
+        </dl>
       </CardContent>
     </Card>
   );
@@ -545,7 +412,7 @@ function PlatformInfoCard() {
 export default function PlatformInfoTab() {
   const queryClient = useQueryClient();
 
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, isError } = useQuery({
     queryKey: queryKeys.admin.platformStats,
     queryFn: async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -591,14 +458,12 @@ export default function PlatformInfoTab() {
   });
 
   return (
-    <div className="space-y-4">
-      {/* Riepilogo in alto: numeri della piattaforma */}
-      <PlatformKPIs stats={stats} loading={isLoading} />
+    <>
+      <NumeriPiattaforma stats={stats} inAttesa={isLoading} errore={isError} />
 
-      {/* Da xl due colonne: a sinistra cosa si cambia (manutenzione, indirizzo), a destra lo stato dei servizi.
-          Prima erano sei card una sotto l'altra con metà schermo vuota. */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <div className="min-w-0 space-y-4">
+      {/* Da xl due colonne: a sinistra cosa si cambia (manutenzione, indirizzo), a destra lo stato dei servizi. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-2">
+        <div className="min-w-0 space-y-3">
           <MaintenanceCard
             settings={settings}
             isLoading={settingsLoading}
@@ -613,11 +478,11 @@ export default function PlatformInfoTab() {
           />
           <PlatformInfoCard />
         </div>
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-3">
           <SystemStatusCard />
           <QuickLinksCard />
         </div>
       </div>
-    </div>
+    </>
   );
 }

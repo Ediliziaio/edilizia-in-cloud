@@ -1,44 +1,19 @@
 /**
- * AIPricingValidator — pannello unificato di validazione & pricing per TUTTI i
- * sistemi AI della piattaforma.
- *
- * RISOLVE: avere un solo posto dove super-admin vede e modifica i listini di
- * tutte le AI (render, chat, voice, vision, automazioni) invece di un pannello
- * isolato solo per il render.
- *
- * STRUTTURA:
- *   ├─ Catalogo pricing ufficiale (cheat-sheet 14 modelli, link doc provider)
- *   └─ Tabs:
- *       ├─ Render API     → tabella `render_provider_pricing`
- *       │                   (letta da generate-render/_shared/renderCost.ts)
- *       ├─ Markup per Task → tabella `ai_pricing_markup`
- *       │                   (letta da _shared/ai-provider/billing.ts)
- *       └─ Agenti AI       → tabella `ai_agent_pricing`
- *                            (Anthropic Haiku/Sonnet, ElevenLabs voice)
- *
- * Le edit sono inline (no dialog) per essere veloci. Toast in caso di
- * successo/errore. Le modifiche sono in real-time per le edge function:
- * la prossima invocazione AI userà i nuovi valori.
+ * Listini AI modificabili sul posto: costo dei render (`render_provider_pricing`), ricarico per compito
+ * (`ai_pricing_markup`), agenti (`ai_agent_pricing`), con i prezzi ufficiali dei fornitori per confronto. Le
+ * funzioni del server li rileggono a ogni chiamata; quanto già registrato non cambia.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Collapsible, CollapsibleContent, CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import {
-  Calculator, ChevronDown, ChevronUp, Edit2, Info, Loader2, Save, X, RefreshCw,
-} from "lucide-react";
 import { toast } from "sonner";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { formatError } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -221,7 +196,7 @@ function refKey(p: { provider_key: string; model: string }) {
 }
 
 function fmtEur(n: number, digits = 6) {
-  return `${n.toFixed(digits)} €`;
+  return `${n.toFixed(digits).replace(".", ",")} €`;
 }
 
 const parseNum = (v: string) => {
@@ -292,8 +267,8 @@ function RenderPricingTab() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "render-provider-pricing"] });
-      toast.success("Pricing render aggiornato", {
-        description: "I prossimi render useranno questi valori. Quelli già salvati restano frozen.",
+      toast.success("Listino dei render aggiornato", {
+        description: "Vale dal prossimo render: quelli già salvati tengono il loro costo.",
       });
       setEditingId(null);
       setDraft(null);
@@ -341,138 +316,31 @@ function RenderPricingTab() {
     });
   }, [pricingQuery.data]);
 
+  const cifra = (row: RenderPricingRow, campo: keyof RenderDraft, digits = 6) => editingId === row.id && draft
+    ? <CampoCifra nome={`${campo} ${row.model}`} valore={draft[campo]} passo="0.000001" onCambia={(v) => setDraft({ ...draft, [campo]: v })} />
+    : fmtEur(Number(row[campo]), digits);
+
   return (
-    <div className="space-y-3">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-xs">
-          Tabella <code className="bg-muted px-1 rounded">render_provider_pricing</code>.
-          Letta da <code className="bg-muted px-1 rounded">generate-render</code> in tempo reale per calcolare{" "}
-          <code className="bg-muted px-1 rounded">cost_real_api</code> usando token usage del provider.
-          ⚠️ I render già salvati restano con il loro costo frozen.
-        </AlertDescription>
-      </Alert>
-
-      {pricingQuery.isLoading ? (
-        <div className="space-y-2">
-          {[1, 2].map((i) => <Skeleton key={i} className="h-20 w-full" />)}
-        </div>
-      ) : pricingQuery.error ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
-            <span>Errore: {formatError(pricingQuery.error)}</span>
-            <Button size="sm" variant="outline" onClick={() => pricingQuery.refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground py-6 text-center">
-          Nessuna riga di pricing render. Fallback su{" "}
-          <code className="bg-muted px-1 rounded">render_provider_config.cost_real_per_render</code>.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {rows.map((row) => {
-            const isEditing = editingId === row.id;
-            const ref = row.ref;
-            return (
-              <div key={row.id} className="rounded-lg border p-3 bg-muted/20">
-                <div className="flex items-start justify-between gap-3 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="font-mono text-xs">
-                        {row.provider_key}/{row.model}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px] capitalize">
-                        {row.pricing_mode.replace("_", " ")}
-                      </Badge>
-                      {row.diffPct != null && (
-                        <Badge
-                          variant={Math.abs(row.diffPct) > 30 ? "destructive" : Math.abs(row.diffPct) > 10 ? "default" : "secondary"}
-                          className="text-[10px]"
-                          title="Discrepanza vs prezzo ufficiale"
-                        >
-                          {row.diffPct > 0 ? "+" : ""}{row.diffPct.toFixed(0)}% vs ufficiale
-                        </Badge>
-                      )}
-                    </div>
-                    {row.notes && (
-                      <p className="text-[11px] text-muted-foreground mt-1 italic">{row.notes}</p>
-                    )}
-                  </div>
-                  {!isEditing && (
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(row)} className="h-7 gap-1 text-xs">
-                      <Edit2 className="h-3 w-3" /> Modifica
-                    </Button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3 text-xs">
-                  <FieldEdit
-                    label="€/immagine output"
-                    isEditing={isEditing}
-                    value={isEditing ? draft!.price_output_image_eur : row.price_output_image_eur}
-                    onChange={(v) => setDraft((d) => d ? { ...d, price_output_image_eur: v } : d)}
-                    referenceValue={ref?.example_eur}
-                  />
-                  <FieldEdit
-                    label="€/token input"
-                    isEditing={isEditing}
-                    value={isEditing ? draft!.price_input_token_eur : row.price_input_token_eur}
-                    onChange={(v) => setDraft((d) => d ? { ...d, price_input_token_eur: v } : d)}
-                    digits={10}
-                  />
-                  <FieldEdit
-                    label="€/token output"
-                    isEditing={isEditing}
-                    value={isEditing ? draft!.price_output_token_eur : row.price_output_token_eur}
-                    onChange={(v) => setDraft((d) => d ? { ...d, price_output_token_eur: v } : d)}
-                    digits={10}
-                  />
-                  <FieldEdit
-                    label="Fallback per call"
-                    isEditing={isEditing}
-                    value={isEditing ? draft!.fallback_cost_per_call_eur : row.fallback_cost_per_call_eur}
-                    onChange={(v) => setDraft((d) => d ? { ...d, fallback_cost_per_call_eur: v } : d)}
-                  />
-                </div>
-
-                {ref && (
-                  <div className="mt-3 pt-2 border-t border-dashed text-[11px] text-muted-foreground">
-                    <p>
-                      🔗 <strong className="text-foreground">{ref.label}</strong> —{" "}
-                      <a href={ref.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                        docs ufficiali ↗
-                      </a>
-                    </p>
-                    <p className="mt-0.5">{ref.notes}</p>
-                    <p className="mt-0.5">
-                      Stima ufficiale: <code className="bg-muted px-1 rounded">{fmtEur(ref.example_eur, 4)}</code>
-                    </p>
-                  </div>
-                )}
-
-                {isEditing && (
-                  <div className="mt-3 flex items-center gap-2 justify-end pt-2 border-t">
-                    <Button size="sm" variant="ghost" onClick={cancelEdit} disabled={updateMutation.isPending} className="h-7 gap-1 text-xs">
-                      <X className="h-3 w-3" /> Annulla
-                    </Button>
-                    <Button size="sm" onClick={() => saveEdit(row.id)} disabled={updateMutation.isPending} className="h-7 gap-1 text-xs">
-                      {updateMutation.isPending ? (
-                        <><Loader2 className="h-3 w-3 animate-spin" /> Salvo…</>
-                      ) : (
-                        <><Save className="h-3 w-3" /> Salva</>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <Listino query={pricingQuery} vuoto="Nessun listino per i render: si usa il costo fisso impostato nella configurazione del fornitore."
+      nota="I render già salvati tengono il loro costo: i valori nuovi valgono dal prossimo.">
+      <ElencoTabella
+        nome="Listino dei render"
+        righe={rows}
+        chiave={(r) => r.id}
+        colonne={[
+          { titolo: "Modello", cella: (r) => `${r.provider_key}/${r.model}` },
+          { titolo: "Si paga", cella: (r) => MODI_PREZZO[r.pricing_mode] ?? r.pricing_mode },
+          { titolo: "Per immagine", numero: true, cella: (r) => cifra(r, "price_output_image_eur") },
+          { titolo: "Token in ingresso", numero: true, cella: (r) => cifra(r, "price_input_token_eur", 10) },
+          { titolo: "Token in uscita", numero: true, cella: (r) => cifra(r, "price_output_token_eur", 10) },
+          { titolo: "Se manca il dato", numero: true, cella: (r) => cifra(r, "fallback_cost_per_call_eur") },
+          { titolo: "Ufficiale", numero: true, cella: (r) => r.ref ? <a href={r.ref.url} target="_blank" rel="noopener noreferrer" title={`${r.ref.label}: ${r.ref.notes}`} className="underline underline-offset-2">{fmtEur(r.ref.example_eur, 4)}</a> : "—" },
+          { titolo: "Differenza", numero: true, cella: (r) => r.diffPct == null ? "—" : <Stato tono={Math.abs(r.diffPct) > 30 ? "critico" : Math.abs(r.diffPct) > 10 ? "attenzione" : "neutro"} title="Rispetto al prezzo ufficiale">{r.diffPct > 0 ? "+" : ""}{r.diffPct.toFixed(0)}%</Stato> },
+          { titolo: "Note", cella: (r) => r.notes ? <TestoLungo testo={r.notes} className="md:max-w-56 xl:max-w-64" /> : "—" },
+        ]}
+        comandi={(r) => <Comandi aperto={editingId === r.id} inCorso={updateMutation.isPending} onModifica={() => startEdit(r)} onAnnulla={cancelEdit} onSalva={() => saveEdit(r.id)} />}
+      />
+    </Listino>
   );
 }
 
@@ -528,8 +396,8 @@ function MarkupTab() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "ai-pricing-markup"] });
-      toast.success("Markup aggiornato", {
-        description: "Le prossime chiamate AI applicheranno il nuovo moltiplicatore.",
+      toast.success("Ricarico aggiornato", {
+        description: "Vale dalla prossima chiamata.",
       });
       setEditingId(null);
       setDraft(null);
@@ -545,135 +413,38 @@ function MarkupTab() {
     });
   };
 
+  const annulla = () => { setEditingId(null); setDraft(null); };
+  const salva = (row: MarkupRow) => {
+    if (!draft) return;
+    const m = parseNum(draft.markup_multiplier);
+    if (m < 1 || m > 20) {
+      toast.error("Markup deve essere tra 1.0 e 20.0");
+      return;
+    }
+    updateMutation.mutate({ id: row.id, payload: { markup_multiplier: m, min_charge_eur: parseNum(draft.min_charge_eur) } });
+  };
+
   return (
-    <div className="space-y-3">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-xs">
-          Tabella <code className="bg-muted px-1 rounded">ai_pricing_markup</code>.
-          Letta da <code className="bg-muted px-1 rounded">deduct_ai_credits_with_markup</code> per applicare il
-          margine al costo reale del provider in base al tipo di task.
-        </AlertDescription>
-      </Alert>
-
-      {markupQuery.isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full" />)}
-        </div>
-      ) : markupQuery.error ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
-            <span>Errore: {formatError(markupQuery.error)}</span>
-            <Button size="sm" variant="outline" onClick={() => markupQuery.refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : (markupQuery.data ?? []).length === 0 ? (
-        <p className="text-xs text-muted-foreground py-6 text-center">
-          Nessuna policy markup configurata. Esegui la migration MP05.
-        </p>
-      ) : (
-        <div className="rounded-lg border divide-y">
-          {(markupQuery.data ?? []).map((row) => {
-            const isEditing = editingId === row.id;
-            return (
-              <div key={row.id} className="px-3 py-2.5 hover:bg-muted/20">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium">{row.display_label}</p>
-                      <Badge variant="outline" className="font-mono text-[10px]">{row.task_kind}</Badge>
-                      {!row.enabled && <Badge variant="destructive" className="text-[10px]">Disattivo</Badge>}
-                    </div>
-                    {row.description && (
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{row.description}</p>
-                    )}
-                  </div>
-
-                  {!isEditing ? (
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono text-sm font-semibold tabular-nums">
-                        ×{Number(row.markup_multiplier).toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        min {fmtEur(Number(row.min_charge_eur), 4)}
-                      </span>
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(row)} className="h-7 gap-1 text-xs">
-                        <Edit2 className="h-3 w-3" /> Modifica
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                      <div className="flex flex-col">
-                        <label className="text-[9px] uppercase text-muted-foreground tracking-wide">Markup ×</label>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="1"
-                          max="20"
-                          value={draft!.markup_multiplier}
-                          onChange={(e) => setDraft((d) => d ? { ...d, markup_multiplier: e.target.value } : d)}
-                          className="h-7 w-20 font-mono text-xs"
-                        />
-                      </div>
-                      <div className="flex flex-col">
-                        <label className="text-[9px] uppercase text-muted-foreground tracking-wide">Min €</label>
-                        <Input
-                          type="number"
-                          step="0.001"
-                          min="0"
-                          value={draft!.min_charge_eur}
-                          onChange={(e) => setDraft((d) => d ? { ...d, min_charge_eur: e.target.value } : d)}
-                          className="h-7 w-24 font-mono text-xs"
-                        />
-                      </div>
-                      <div className="flex gap-1 self-end">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => { setEditingId(null); setDraft(null); }}
-                          disabled={updateMutation.isPending}
-                          className="h-7 gap-1 text-xs"
-                        >
-                          <X className="h-3 w-3" /> Annulla
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            if (!draft) return;
-                            const m = parseNum(draft.markup_multiplier);
-                            if (m < 1 || m > 20) {
-                              toast.error("Markup deve essere tra 1.0 e 20.0");
-                              return;
-                            }
-                            updateMutation.mutate({
-                              id: row.id,
-                              payload: {
-                                markup_multiplier: m,
-                                min_charge_eur: parseNum(draft.min_charge_eur),
-                              },
-                            });
-                          }}
-                          disabled={updateMutation.isPending}
-                          className="h-7 gap-1 text-xs"
-                        >
-                          {updateMutation.isPending ? (
-                            <><Loader2 className="h-3 w-3 animate-spin" /> Salvo…</>
-                          ) : (
-                            <><Save className="h-3 w-3" /> Salva</>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <Listino query={markupQuery} vuoto="Nessun ricarico configurato." nota="Il ricarico moltiplica il costo vero del fornitore, compito per compito.">
+      <ElencoTabella
+        nome="Ricarico per compito"
+        righe={markupQuery.data ?? []}
+        chiave={(r) => r.id}
+        colonne={[
+          { titolo: "Compito", cella: (r) => r.display_label },
+          { titolo: "Ricarico", numero: true, cella: (r) => editingId === r.id && draft
+            ? <CampoCifra nome={`Ricarico ${r.display_label}`} valore={draft.markup_multiplier} passo="0.1" min="1" max="20" onCambia={(v) => setDraft({ ...draft, markup_multiplier: v })} />
+            : `×${Number(r.markup_multiplier).toFixed(2).replace(".", ",")}` },
+          { titolo: "Minimo", numero: true, cella: (r) => editingId === r.id && draft
+            ? <CampoCifra nome={`Minimo ${r.display_label}`} valore={draft.min_charge_eur} passo="0.001" onCambia={(v) => setDraft({ ...draft, min_charge_eur: v })} />
+            : fmtEur(Number(r.min_charge_eur), 4) },
+          { titolo: "Stato", cella: (r) => <Attivo si={r.enabled} />, telefono: "destra" },
+          { titolo: "Descrizione", cella: (r) => r.description ? <TestoLungo testo={r.description} /> : "—" },
+          { titolo: "Codice", cella: (r) => r.task_kind, telefono: "no" },
+        ]}
+        comandi={(r) => <Comandi aperto={editingId === r.id} inCorso={updateMutation.isPending} onModifica={() => startEdit(r)} onAnnulla={annulla} onSalva={() => salva(r)} />}
+      />
+    </Listino>
   );
 }
 
@@ -746,352 +517,118 @@ function AgentPricingTab() {
     });
   };
 
+  const annulla = () => { setEditingId(null); setDraft(null); };
+  const cifra = (row: AgentPricingRow, campo: keyof AgentDraft, scritto: string) => editingId === row.id && draft
+    ? <CampoCifra nome={`${campo} ${row.label ?? row.provider}`} valore={draft[campo]} passo={campo === "markup_multiplier" ? "0.1" : "0.0001"} min={campo === "markup_multiplier" ? "1" : "0"} onCambia={(v) => setDraft({ ...draft, [campo]: v })} />
+    : scritto;
+
   return (
-    <div className="space-y-3">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-xs">
-          Tabella <code className="bg-muted px-1 rounded">ai_agent_pricing</code>.
-          Listino per agenti AI conversazionali (Anthropic Haiku/Sonnet, ElevenLabs voice).
-          Markup applicato dal motore di billing per calcolare il costo addebitato all'azienda.
-        </AlertDescription>
-      </Alert>
-
-      {agentQuery.isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
-        </div>
-      ) : agentQuery.error ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
-            <span>Errore: {formatError(agentQuery.error)}</span>
-            <Button size="sm" variant="outline" onClick={() => agentQuery.refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : (agentQuery.data ?? []).length === 0 ? (
-        <p className="text-xs text-muted-foreground py-6 text-center">
-          Nessun listino agente configurato.
-        </p>
-      ) : (
-        <div className="rounded-lg border divide-y">
-          {(agentQuery.data ?? []).map((row) => {
-            const isEditing = editingId === row.id;
-            const margin = Number(row.cost_billed_per_unit) - Number(row.cost_real_per_unit);
-            const marginPct = Number(row.cost_billed_per_unit) > 0
-              ? (margin / Number(row.cost_billed_per_unit)) * 100
-              : 0;
-            return (
-              <div key={row.id} className="px-3 py-2.5 hover:bg-muted/20">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="text-sm font-medium">{row.label ?? row.provider}</p>
-                      <Badge variant="outline" className="font-mono text-[10px]">{row.provider}</Badge>
-                      <Badge variant="secondary" className="text-[10px] capitalize">{row.model_tier}</Badge>
-                      {!row.is_active && <Badge variant="destructive" className="text-[10px]">Disattivo</Badge>}
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Unità: <code className="bg-muted px-1 rounded">{row.unit_label}</code>
-                    </p>
-                  </div>
-
-                  {!isEditing ? (
-                    <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                      <div className="text-right">
-                        <p className="text-[10px] text-muted-foreground">Costo reale</p>
-                        <p className="font-mono text-xs">{fmtEur(Number(row.cost_real_per_unit), 4)}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] text-muted-foreground">Addebitato</p>
-                        <p className="font-mono text-xs">{fmtEur(Number(row.cost_billed_per_unit), 4)}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-[10px] text-muted-foreground">Margine</p>
-                        <p className={cn("font-mono text-xs font-semibold", margin > 0 ? "text-emerald-600" : "text-destructive")}>
-                          {marginPct.toFixed(0)}%
-                        </p>
-                      </div>
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(row)} className="h-7 gap-1 text-xs">
-                        <Edit2 className="h-3 w-3" /> Modifica
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-end gap-2 shrink-0 flex-wrap">
-                      <div className="flex flex-col">
-                        <label className="text-[9px] uppercase text-muted-foreground tracking-wide">Costo reale</label>
-                        <Input
-                          type="number"
-                          step="0.0001"
-                          min="0"
-                          value={draft!.cost_real_per_unit}
-                          onChange={(e) => setDraft((d) => d ? { ...d, cost_real_per_unit: e.target.value } : d)}
-                          className="h-7 w-24 font-mono text-xs"
-                        />
-                      </div>
-                      <div className="flex flex-col">
-                        <label className="text-[9px] uppercase text-muted-foreground tracking-wide">Addebitato</label>
-                        <Input
-                          type="number"
-                          step="0.0001"
-                          min="0"
-                          value={draft!.cost_billed_per_unit}
-                          onChange={(e) => setDraft((d) => d ? { ...d, cost_billed_per_unit: e.target.value } : d)}
-                          className="h-7 w-24 font-mono text-xs"
-                        />
-                      </div>
-                      <div className="flex flex-col">
-                        <label className="text-[9px] uppercase text-muted-foreground tracking-wide">Markup ×</label>
-                        <Input
-                          type="number"
-                          step="0.1"
-                          min="1"
-                          value={draft!.markup_multiplier}
-                          onChange={(e) => setDraft((d) => d ? { ...d, markup_multiplier: e.target.value } : d)}
-                          className="h-7 w-20 font-mono text-xs"
-                        />
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => { setEditingId(null); setDraft(null); }}
-                          disabled={updateMutation.isPending}
-                          className="h-7 gap-1 text-xs"
-                        >
-                          <X className="h-3 w-3" /> Annulla
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            if (!draft) return;
-                            updateMutation.mutate({
-                              id: row.id,
-                              payload: {
-                                cost_real_per_unit: parseNum(draft.cost_real_per_unit),
-                                cost_billed_per_unit: parseNum(draft.cost_billed_per_unit),
-                                markup_multiplier: parseNum(draft.markup_multiplier),
-                              },
-                            });
-                          }}
-                          disabled={updateMutation.isPending}
-                          className="h-7 gap-1 text-xs"
-                        >
-                          {updateMutation.isPending ? (
-                            <><Loader2 className="h-3 w-3 animate-spin" /> Salvo…</>
-                          ) : (
-                            <><Save className="h-3 w-3" /> Salva</>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+    <Listino query={agentQuery} vuoto="Nessun listino agente configurato." nota="Gli agenti che conversano (testo e voce): quanto costano a noi e quanto paga l'azienda.">
+      <ElencoTabella
+        nome="Listino degli agenti"
+        righe={agentQuery.data ?? []}
+        chiave={(r) => r.id}
+        colonne={[
+          { titolo: "Agente", cella: (r) => r.label ?? r.provider },
+          { titolo: "Fornitore", cella: (r) => r.provider },
+          { titolo: "Fascia", cella: (r) => FASCE_AGENTE[r.model_tier] ?? r.model_tier },
+          { titolo: "Unità", cella: (r) => r.unit_label },
+          { titolo: "Costo vero", numero: true, cella: (r) => cifra(r, "cost_real_per_unit", fmtEur(Number(r.cost_real_per_unit), 4)) },
+          { titolo: "Addebitato", numero: true, cella: (r) => cifra(r, "cost_billed_per_unit", fmtEur(Number(r.cost_billed_per_unit), 4)) },
+          { titolo: "Ricarico", numero: true, cella: (r) => cifra(r, "markup_multiplier", `×${Number(r.markup_multiplier).toFixed(2).replace(".", ",")}`) },
+          { titolo: "Margine", numero: true, cella: (r) => {
+            const addebitato = Number(r.cost_billed_per_unit), margine = addebitato - Number(r.cost_real_per_unit);
+            return <Stato tono={margine > 0 ? "neutro" : "critico"}>{(addebitato > 0 ? (margine / addebitato) * 100 : 0).toFixed(0)}%</Stato>;
+          } },
+          { titolo: "Stato", cella: (r) => <Attivo si={r.is_active} />, telefono: "destra" },
+        ]}
+        comandi={(r) => (
+          <Comandi aperto={editingId === r.id} inCorso={updateMutation.isPending} onModifica={() => startEdit(r)} onAnnulla={annulla}
+            onSalva={() => draft && updateMutation.mutate({ id: r.id, payload: {
+              cost_real_per_unit: parseNum(draft.cost_real_per_unit),
+              cost_billed_per_unit: parseNum(draft.cost_billed_per_unit),
+              markup_multiplier: parseNum(draft.markup_multiplier),
+            } })} />
+        )}
+      />
+    </Listino>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FIELD EDIT (shared)
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Pezzi comuni ai tre listini ────────────────────────────────────────────
 
-function FieldEdit({
-  label,
-  value,
-  isEditing,
-  onChange,
-  referenceValue,
-  digits = 6,
-}: {
-  label: string;
-  value: string | number;
-  isEditing: boolean;
-  onChange: (v: string) => void;
-  referenceValue?: number;
-  digits?: number;
-}) {
-  const numericValue = typeof value === "number" ? value : Number(value || 0);
-  const refDiff = referenceValue != null && referenceValue > 0
-    ? ((numericValue - referenceValue) / referenceValue) * 100
-    : null;
+function Listino({ query, nota, vuoto, children }: { query: { isLoading: boolean; error: unknown; data?: unknown[]; refetch: () => unknown }; nota: string; vuoto: string; children: ReactNode }) {
+  if (query.isLoading) return <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>;
+  if (query.error) return <Avviso critico className="m-3" azioni={<Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => query.refetch()}>Riprova</Button>}>Errore: {formatError(query.error)}</Avviso>;
+  if (!query.data?.length) return <p className="px-4 py-6 text-sm text-muted-foreground">{vuoto}</p>;
+  return <><p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">{nota}</p>{children}</>;
+}
+
+function CampoCifra({ nome, valore, passo, min = "0", max, onCambia }: { nome: string; valore: string; passo: string; min?: string; max?: string; onCambia: (v: string) => void }) {
+  return <Input type="number" aria-label={nome} step={passo} min={min} max={max} value={valore} onChange={(e) => onCambia(e.target.value)} className="ml-auto h-7 w-28 text-right text-xs tabular-nums" />;
+}
+
+function Comandi({ aperto, inCorso, onModifica, onAnnulla, onSalva }: { aperto: boolean; inCorso: boolean; onModifica: () => void; onAnnulla: () => void; onSalva: () => void }) {
+  if (!aperto) return <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onModifica}>Modifica</Button>;
   return (
-    <div className="space-y-0.5">
-      <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</p>
-      {isEditing ? (
-        <Input
-          type="number"
-          step="0.000001"
-          min="0"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-7 font-mono text-xs"
-        />
-      ) : (
-        <p className="font-mono text-xs">
-          {fmtEur(numericValue, digits)}
-          {refDiff != null && Math.abs(refDiff) > 5 && (
-            <span className={cn("ml-1 text-[10px]", refDiff > 0 ? "text-emerald-600" : "text-amber-600")}>
-              ({refDiff > 0 ? "+" : ""}{refDiff.toFixed(0)}%)
-            </span>
-          )}
-        </p>
-      )}
-    </div>
+    <>
+      <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onAnnulla} disabled={inCorso}>Annulla</Button>
+      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onSalva} disabled={inCorso}>{inCorso ? "Salvo…" : "Salva"}</Button>
+    </>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// REFERENCE CATALOG (cheat-sheet)
-// ─────────────────────────────────────────────────────────────────────────────
+function Attivo({ si }: { si: boolean }) {
+  return <Stato tono={si ? "buono" : "spento"}>{si ? "Attivo" : "Spento"}</Stato>;
+}
 
-function PricingReferenceCatalog() {
-  const [expanded, setExpanded] = useState(false);
-  const grouped = useMemo(() => {
-    const map = new Map<PricingRef["category"], Array<{ key: string } & PricingRef>>();
-    for (const [key, ref] of Object.entries(OFFICIAL_PRICING_REFERENCE)) {
-      if (!map.has(ref.category)) map.set(ref.category, []);
-      map.get(ref.category)!.push({ key, ...ref });
-    }
-    return map;
-  }, []);
+const CATEGORIE: Record<PricingRef["category"], string> = {
+  image: "Immagini", chat: "Testo", voice: "Voce", transcription: "Trascrizione", embedding: "Ricerca nei documenti", vision: "Lettura documenti",
+};
+const MODI_PREZZO: Record<RenderPricingRow["pricing_mode"], string> = { per_image: "A immagine", per_token: "A token", hybrid: "Misto" };
+const FASCE_AGENTE: Record<AgentPricingRow["model_tier"], string> = { standard: "Base", advanced: "Avanzata", voice: "Voce" };
 
-  const CATEGORY_LABELS: Record<PricingRef["category"], { label: string; emoji: string }> = {
-    image: { label: "Image generation (Render)", emoji: "🖼" },
-    chat: { label: "Chat / Completions", emoji: "💬" },
-    voice: { label: "Voice / TTS", emoji: "🎙" },
-    transcription: { label: "Transcription", emoji: "🎧" },
-    embedding: { label: "Embeddings (RAG)", emoji: "🔎" },
-    vision: { label: "Vision / OCR documenti", emoji: "👁" },
-  };
-
+function PrezziUfficiali() {
   return (
-    <Collapsible open={expanded} onOpenChange={setExpanded}>
-      <div className="rounded-lg border bg-muted/10">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="w-full flex items-center justify-between p-3 hover:bg-muted/30 transition-colors"
-          >
-            <div className="flex items-center gap-2">
-              <Info className="h-3.5 w-3.5 text-muted-foreground" />
-              <span className="text-xs font-medium">
-                Catalogo prezzi ufficiali (cheat-sheet) — {Object.keys(OFFICIAL_PRICING_REFERENCE).length} modelli AI tracciati
-              </span>
-            </div>
-            {expanded
-              ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
-              : <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />}
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <div className="p-3 pt-0 space-y-3">
-            {(["image", "chat", "voice", "transcription", "embedding", "vision"] as const).map((cat) => {
-              const items = grouped.get(cat);
-              if (!items || items.length === 0) return null;
-              const meta = CATEGORY_LABELS[cat];
-              return (
-                <div key={cat} className="space-y-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    {meta.emoji} {meta.label}
-                  </p>
-                  <div className="rounded-md border divide-y">
-                    {items.map((item) => (
-                      <div key={item.key} className="px-3 py-2 flex items-start justify-between gap-3 text-xs hover:bg-muted/30">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium">{item.label}</p>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">{item.notes}</p>
-                          <code className="text-[10px] text-muted-foreground/80 mt-0.5 inline-block">{item.key}</code>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="font-mono text-xs">{item.example_eur.toFixed(6)} €</p>
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] text-primary hover:underline"
-                          >
-                            docs ↗
-                          </a>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            <p className="text-[10px] text-muted-foreground italic pt-1">
-              Prezzi in € (cambio USD ~1.07). Aggiornare se cambiano i listini provider.
-            </p>
-          </div>
-        </CollapsibleContent>
-      </div>
-    </Collapsible>
+    <>
+      <p className="px-3 py-2 text-xs text-muted-foreground sm:px-4">Prezzi in euro, con il dollaro a circa 1,07. Da aggiornare a mano se cambiano i listini.</p>
+      <ElencoTabella
+        nome="Prezzi ufficiali dei fornitori"
+        righe={Object.entries(OFFICIAL_PRICING_REFERENCE)}
+        chiave={([codice]) => codice}
+        colonne={[
+          { titolo: "Modello", cella: ([, r]) => r.label },
+          { titolo: "Tipo", cella: ([, r]) => CATEGORIE[r.category] },
+          { titolo: "Esempio", numero: true, cella: ([, r]) => fmtEur(r.example_eur) },
+          { titolo: "Come si paga", cella: ([, r]) => r.notes, telefono: "intera" },
+          { titolo: "Codice", cella: ([codice]) => codice, telefono: "no" },
+        ]}
+        comandi={([, r]) => <a href={r.url} target="_blank" rel="noopener noreferrer" className="text-xs font-medium underline-offset-2 hover:underline">Listino ufficiale</a>}
+      />
+    </>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN COMPONENT
-// ─────────────────────────────────────────────────────────────────────────────
+const LISTINI = {
+  render: { nome: "Render", contenuto: RenderPricingTab },
+  markup: { nome: "Ricarico per compito", contenuto: MarkupTab },
+  agent: { nome: "Agenti", contenuto: AgentPricingTab },
+  ufficiali: { nome: "Prezzi ufficiali", contenuto: PrezziUfficiali },
+};
 
 export function AIPricingValidator() {
-  const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"render" | "markup" | "agent">("render");
-
+  // Chiuso finché non serve: i listini si leggono solo aprendoli.
+  const [scelto, setScelto] = useState<keyof typeof LISTINI | null>(null);
+  const Contenuto = scelto && LISTINI[scelto].contenuto;
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
-      <Card>
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="w-full flex items-center justify-between p-4 hover:bg-muted/30 transition-colors text-left"
-            aria-expanded={open}
-          >
-            <div className="flex items-center gap-2">
-              <Calculator className="h-4 w-4 text-primary" />
-              <div>
-                <p className="text-sm font-semibold">Validazione & Pricing AI</p>
-                <p className="text-xs text-muted-foreground">
-                  Listini centrali per render, markup per task e agenti AI · cheat-sheet prezzi ufficiali provider
-                </p>
-              </div>
-            </div>
-            {open
-              ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
-              : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-          </button>
-        </CollapsibleTrigger>
-
-        <CollapsibleContent>
-          <CardContent className="pt-0 space-y-3">
-            {/* Catalogo riferimento prezzi ufficiali */}
-            <PricingReferenceCatalog />
-
-            {/* Tabs sui 3 listini configurabili */}
-            <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-              <TabsList className="grid grid-cols-3 w-full">
-                <TabsTrigger value="render" className="text-xs">🖼 Render API</TabsTrigger>
-                <TabsTrigger value="markup" className="text-xs">📈 Markup per Task</TabsTrigger>
-                <TabsTrigger value="agent" className="text-xs">🤖 Agenti AI</TabsTrigger>
-              </TabsList>
-              <TabsContent value="render" className="mt-3">
-                <RenderPricingTab />
-              </TabsContent>
-              <TabsContent value="markup" className="mt-3">
-                <MarkupTab />
-              </TabsContent>
-              <TabsContent value="agent" className="mt-3">
-                <AgentPricingTab />
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+    <Riquadro titolo="Listini AI" pieno nota="Costi dei fornitori, ricarichi e agenti: si modificano sul posto."
+      azioni={
+        <div className="flex max-w-full gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          <VisteElenco<string> label="Listino" valore={scelto ?? ""} onCambia={(id) => setScelto(id === scelto ? null : id as keyof typeof LISTINI)}
+            viste={Object.entries(LISTINI).map(([id, { nome }]) => ({ id, nome }))} />
+        </div>
+      }>
+      {Contenuto && <Contenuto />}
+    </Riquadro>
   );
 }

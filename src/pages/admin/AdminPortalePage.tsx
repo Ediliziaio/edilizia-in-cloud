@@ -4,8 +4,6 @@
  * Riusa PortalePage.tsx (5500+ righe di UI condivisa) con prop
  * `portalContext="admin"` per:
  *   - niente seed cantiere
- *   - hero header nascosto (qui sopra c'è già PaginaAzienda)
- *   - tab Procedure/Accessi/Persone nascoste (azienda-edile specific)
  *   - niente sync localStorage (single source of truth: DB Supabase)
  *
  * Scoping: PlatformCompanyProvider sostituisce effectiveCompany con la
@@ -17,8 +15,8 @@
  *   2. Corsi "template" da concedere alle aziende clienti via grant
  *      (corso marketing, corso vendita serramenti, sicurezza, ecc.).
  *
- * AdminPortaleDistributionBar è renderizzata SOLO quando esistono corsi
- * (niente promessa di funzione non utilizzabile su DB vuoto).
+ * AdminPortaleDistributionBar («Gestisci accessi» in testata) compare SOLO
+ * quando esistono corsi da aprire.
  */
 import { lazy, Suspense } from "react";
 import { GraduationCap } from "lucide-react";
@@ -43,8 +41,6 @@ export default function AdminPortalePage() {
 
 function AdminPortaleInner() {
   // ── Conta i corsi platform per decidere se mostrare la DistributionBar.
-  // Se 0 corsi, la barra "Concedi accesso" sarebbe inutile e disturba l'UX
-  // di un team che sta appena iniziando a creare il primo corso.
   //
   // staleTime ridotto a 5s + refetchOnWindowFocus → quando l'utente crea il
   // primo corso e poi torna sul tab, la barra appare quasi subito invece di
@@ -66,8 +62,6 @@ function AdminPortaleInner() {
 
   return (
     <PaginaAzienda titolo="Portale Formazione" icona={GraduationCap}>
-
-      {/* Barra distribuzione visibile solo quando esistono corsi da condividere */}
       {hasCourses && <AdminPortaleDistributionBar />}
 
       <Suspense fallback={<PortaleSkeleton />}>
@@ -79,14 +73,9 @@ function AdminPortaleInner() {
 
 function PortaleSkeleton() {
   return (
-    <div className="space-y-4">
-      <Skeleton className="h-32 w-full" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+    <div className="space-y-3">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-10 w-full" />
       <Skeleton className="h-80 w-full" />
     </div>
   );

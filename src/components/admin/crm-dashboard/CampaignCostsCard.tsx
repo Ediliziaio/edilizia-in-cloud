@@ -13,10 +13,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { importoSpesa } from "@/lib/admin/dashboardCrm";
 import { useCrmSegmenti } from "./useCrmSegmenti";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Euro, Loader2, Plus, Trash2 } from "lucide-react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
+import { Riquadro } from "./Riquadro";
 
 const eur = (n: number) =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 2, useGrouping: "always" }).format(n);
@@ -130,100 +133,47 @@ export function CampaignCostsCard({ companyId }: { companyId: string }) {
       .reduce((s, c) => s + (c.spend_amount ?? 0), 0);
   }, [costs.data, nowMs]);
 
+  const campo = "h-8 text-xs";
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Euro className="h-4 w-4" aria-hidden="true" /> Spese per canale
-          <span className="ml-auto text-xs font-normal text-muted-foreground">
-            ultimi 30gg: {eur(totale30gg)}
-          </span>
-        </div>
-
-        {/* Form inserimento */}
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_110px_140px_auto]">
-          <div>
-            <Input
-              list="campaign-cost-sources"
-              placeholder="Fonte (es. Meta Lead Ads)"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              aria-label="Fonte della spesa"
-            />
-            <datalist id="campaign-cost-sources">
-              {fonti.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
-          </div>
-          <Input
-            type="text"
-            inputMode="decimal"
-            placeholder="€"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            aria-label="Importo in euro"
-          />
-          <Input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            aria-label="Data della spesa"
-          />
-          <Button
-            size="sm"
-            className="h-10"
-            onClick={() => addMut.mutate()}
-            disabled={addMut.isPending}
-          >
-            {addMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            <span className="ml-1 hidden sm:inline">Aggiungi</span>
-          </Button>
-          <Input
-            className="col-span-2 sm:col-span-4"
-            placeholder="Nota (facoltativa — es. campagna 'Ristrutturatori Nord')"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            aria-label="Nota"
-          />
-        </div>
-
-        {/* Storico recente */}
-        {costs.isLoading ? (
-          <div className="flex items-center justify-center py-6 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : (costs.data ?? []).length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted-foreground">
-            Nessuna spesa registrata: aggiungi la prima qui sopra per calcolare il costo per lead e per cliente.
-          </p>
-        ) : (
-          <ul className="divide-y text-[13px]">
+    <Riquadro titolo="Spese per canale" icona={Euro} nota={`ultimi 30gg: ${eur(totale30gg)}`} tabella>
+      <form className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5.5rem_9rem_auto]" onSubmit={(e) => { e.preventDefault(); if (!addMut.isPending) addMut.mutate(); }}>
+        <Input list="campaign-cost-sources" placeholder="Fonte (es. Meta Lead Ads)" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Fonte della spesa" className={cn(campo, "max-sm:col-span-2")} />
+        <datalist id="campaign-cost-sources">{fonti.map((s) => <option key={s} value={s} />)}</datalist>
+        <Input placeholder="Nota (es. campagna Nord)" title="Facoltativa — es. campagna 'Ristrutturatori Nord'" value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Nota" className={cn(campo, "max-sm:col-span-2")} />
+        <Input type="text" inputMode="decimal" placeholder="€" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Importo in euro" className={campo} />
+        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Data della spesa" className={campo} />
+        <Button type="submit" size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:col-span-2")} disabled={addMut.isPending}>
+          {addMut.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Plus aria-hidden="true" />} Aggiungi
+        </Button>
+      </form>
+      {costs.isLoading ? (
+        <div className="flex justify-center border-t py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
+      ) : (costs.data ?? []).length === 0 ? (
+        <p className="border-t px-3 py-4 text-center text-sm text-muted-foreground">Nessuna spesa registrata: aggiungi la prima qui sopra per calcolare il costo per lead e per cliente.</p>
+      ) : (
+        <Table wrapperClassName="max-h-72 border-t">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Data</TableHead><TableHead>Fonte</TableHead><TableHead>Nota</TableHead><TableHead className="text-right">Importo</TableHead><TableHead><span className="sr-only">Elimina</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {(costs.data ?? []).map((c) => (
-              <li key={c.id} className="flex items-center gap-3 py-2">
-                <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
-                  {new Date(c.date).toLocaleDateString("it-IT")}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {c.source}
-                  {c.notes ? <span className="ml-2 font-normal text-muted-foreground">· {c.notes}</span> : null}
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums">{eur(c.spend_amount)}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => delMut.mutate(c)}
-                  disabled={delMut.isPending}
-                  aria-label={`Elimina spesa ${c.source} del ${c.date}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </li>
+              <TableRow key={c.id}>
+                <TableCell className="tabular-nums">{new Date(c.date).toLocaleDateString("it-IT")}</TableCell>
+                <TableCell className="font-medium">{c.source}</TableCell>
+                <TableCell className="max-w-56 truncate" title={c.notes ?? undefined}>{c.notes || "—"}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{eur(c.spend_amount)}</TableCell>
+                <TableCell className="text-right">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => delMut.mutate(c)} disabled={delMut.isPending} aria-label={`Elimina spesa ${c.source} del ${c.date}`}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </TableCell>
+              </TableRow>
             ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+          </TableBody>
+        </Table>
+      )}
+    </Riquadro>
   );
 }

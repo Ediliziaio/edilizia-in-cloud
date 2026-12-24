@@ -1,27 +1,25 @@
 /**
  * CrmHotTable — "Da lavorare adesso": i lead più caldi e le opportunità più
- * calde in una tabella interattiva (sparkline engagement, pill fonte/stadio,
- * probabilità a barrette, azione al volo, selezione multipla + export CSV).
+ * calde in una tabella (attività, punteggio, selezione multipla + export CSV).
  *
  * Dati reali:
  *  - Lead: marketing_contacts ordinati per ai_score (fallback: attività recente)
  *  - Sparkline: marketing_contact_activities aggregate per settimana (8 bucket)
  *  - Opportunità: marketing_opportunities aperte ordinate per valore×probabilità
- *
- * Sostituisce CrmHotLeadsCard (griglia statica di card).
  */
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { supabase } from "@/integrations/supabase/client";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Card } from "@/components/ui/card";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Flame, Target, ArrowUpRight, Download, X, Loader2, CalendarClock, AlertTriangle,
-} from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Flame, Download, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Riquadro } from "./Riquadro";
 
 /* ────────────────────────── formatters ────────────────────────── */
 
@@ -88,76 +86,9 @@ const leadHeat = (l: LeadRow): Heat => {
 
 const oppHeat = (p: number): Heat => (p >= 0.6 ? "hot" : p >= 0.3 ? "warm" : "cold");
 
-/* ────────────────────────── pill helpers ────────────────────────── */
-
-const HEAT_STYLES: Record<Heat, { pill: string; label: string; bars: number }> = {
-  hot: {
-    pill: "bg-orange-50 text-orange-600 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800/30",
-    label: "ALTA",
-    bars: 3,
-  },
-  warm: {
-    pill: "bg-yellow-50 text-yellow-600 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800/30",
-    label: "MEDIA",
-    bars: 2,
-  },
-  cold: {
-    pill: "bg-sky-50 text-sky-600 border-sky-200 dark:bg-sky-900/20 dark:text-sky-400 dark:border-sky-800/30",
-    label: "BASSA",
-    bars: 1,
-  },
-};
-
-/** Fonti "organiche" (verde) vs campagne/strumenti (blu). */
-const ORGANIC_SOURCES = ["manuale", "manual", "organic", "organico", "referral", "passaparola", "import", "csv"];
-
-function SourcePill({ source }: { source: string | null }) {
-  const s = (source || "—").trim();
-  const isOrganic = ORGANIC_SOURCES.some((o) => s.toLowerCase().includes(o));
-  return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-1 truncate rounded-lg border px-2 py-1 text-[11px] font-medium",
-        isOrganic
-          ? "border-green-200 bg-green-50 text-green-600 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400"
-          : "border-blue-200 bg-blue-50 text-blue-600 dark:border-blue-800/30 dark:bg-blue-900/20 dark:text-blue-400",
-      )}
-      title={s}
-    >
-      <span className="truncate">{s.toUpperCase()}</span>
-      {!isOrganic && <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />}
-    </span>
-  );
-}
-
-function ProbabilityPill({ heat, extra }: { heat: Heat; extra?: string }) {
-  const cfg = HEAT_STYLES[heat];
-  return (
-    <span className={cn("inline-flex items-center gap-2 rounded-lg border px-2 py-1 text-[11px] font-medium", cfg.pill)}>
-      <span className="flex items-end gap-0.5" aria-hidden="true">
-        {[1, 2, 3].map((bar) => (
-          <span
-            key={bar}
-            className={cn("w-1 rounded-full", bar <= cfg.bars ? "bg-current" : "bg-current/25")}
-            style={{ height: bar === 1 ? 4 : bar === 2 ? 8 : 12 }}
-          />
-        ))}
-      </span>
-      <span className="tracking-wide">{cfg.label}</span>
-      {extra && <span className="font-normal opacity-70">{extra}</span>}
-    </span>
-  );
-}
-
-function ScorePill({ score, heat }: { score: number | null; heat: Heat }) {
-  const cfg = HEAT_STYLES[heat];
-  return (
-    <span className={cn("inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold", cfg.pill)}>
-      {heat === "hot" && <Flame className="h-3 w-3" aria-hidden="true" />}
-      {score != null ? Math.round(score) : "—"}
-    </span>
-  );
-}
+const HEAT_LABEL: Record<Heat, string> = { hot: "Alta", warm: "Media", cold: "Bassa" };
+/** L'arancio dice dove mettere le mani: solo i più caldi. */
+const HEAT_TONO: Record<Heat, string> = { hot: "font-semibold text-orange-700 dark:text-orange-300", warm: "", cold: "text-muted-foreground" };
 
 /** Sparkline 8 punti: trend su → verde, giù → rosso, piatta → grigio. */
 function Sparkline({ data }: { data: number[] }) {
@@ -186,19 +117,6 @@ function Sparkline({ data }: { data: number[] }) {
         <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
         {!flat && <circle cx={60} cy={lastY} r="2.5" fill="currentColor" />}
       </svg>
-    </span>
-  );
-}
-
-function Avatar({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p.charAt(0).toUpperCase())
-    .join("");
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/30 bg-muted/40 text-xs font-semibold text-muted-foreground">
-      {initials || "?"}
     </span>
   );
 }
@@ -319,11 +237,9 @@ type View = "leads" | "opps";
 
 export function CrmHotTable({ companyId }: { companyId: string }) {
   const navigate = useNavigate();
-  const reduceMotion = useReducedMotion();
   const [nowMs] = useState(() => Date.now());
   const [view, setView] = useState<View>("leads");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [hoveredRow, setHoveredRow] = useState<string | null>(null);
 
   const { leads, sparkByContact } = useHotLeads(companyId, nowMs);
   const { opps, stageName } = useHotOpps(companyId);
@@ -400,308 +316,124 @@ export function CrmHotTable({ companyId }: { companyId: string }) {
     URL.revokeObjectURL(url);
   };
 
-  const containerVariants = {
-    hidden: {},
-    visible: { transition: reduceMotion ? {} : { staggerChildren: 0.04, delayChildren: 0.05 } },
-  };
-  const rowVariants = {
-    hidden: reduceMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.99, filter: "blur(3px)" },
-    visible: {
-      opacity: 1, y: 0, scale: 1, filter: "blur(0px)",
-      transition: { type: "spring" as const, stiffness: 400, damping: 26, mass: 0.7 },
-    },
-  };
-
   const scoredLeads = leadRows.filter((l) => (l.ai_score ?? 0) > 0).length;
   // Finché nessuno ha un punteggio, tre colonne vuote e «BASSA» per tutti non dicono niente.
   const conPunteggio = scoredLeads > 0;
-  const colonneLead = conPunteggio ? "grid-cols-[auto_2fr_1fr_1fr_1fr_1fr_1fr_1.4fr]" : "grid-cols-[auto_2fr_1fr_1fr_1.4fr]";
+
+  const tutti = (
+    <TableHead className="w-9">
+      <Checkbox checked={allSelected ? true : someSelected ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label={view === "leads" ? "Seleziona tutti" : "Seleziona tutte"} />
+    </TableHead>
+  );
+  const scelta = (id: string, nome: string) => (
+    <TableCell onClick={(e) => e.stopPropagation()}>
+      <Checkbox checked={selected.has(id)} onCheckedChange={() => toggleOne(id)} aria-label={`Seleziona ${nome}`} />
+    </TableCell>
+  );
 
   return (
-    <Card className="overflow-hidden">
-      {/* Header: titolo + switch Lead/Opportunità */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Flame className="h-4 w-4 text-orange-500" aria-hidden="true" />
-          Da lavorare adesso
-          <span className="text-xs font-normal text-muted-foreground">· oggi, indipendente dal periodo</span>
-        </div>
-        <span className="hidden text-xs text-muted-foreground sm:inline">
-          {view === "leads"
-            ? scoredLeads > 0
-              ? "i lead più caldi per punteggio AI"
-              : "quelli che si sono mossi per ultimi"
-            : "prima il valore più alto, poi le azioni scadute"}
-        </span>
-        <div className="ml-auto inline-flex overflow-hidden rounded-lg border">
-          {(
-            [
-              { key: "leads", label: scoredLeads > 0 ? "Lead caldi" : "Lead recenti", icon: Flame },
-              { key: "opps", label: "Trattative", icon: Target },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => switchView(t.key)}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors",
-                view === t.key ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/50",
-              )}
-            >
-              <t.icon className="h-3.5 w-3.5" aria-hidden="true" />
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="flex items-center justify-center py-14 text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-1.5 py-12 text-center">
-          <Flame className="h-6 w-6 text-muted-foreground/40" aria-hidden="true" />
-          <p className="text-sm text-muted-foreground">
-            {isError ? "Elenco non disponibile. Usa «Aggiorna» in alto." : view === "leads"
-              ? "Nessun contatto nel CRM: importa lead o attiva lo scraper."
-              : "Nessuna opportunità aperta in pipeline."}
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <div className={view === "leads" && !conPunteggio ? "min-w-[560px]" : "min-w-[960px]"}>
-            {/* Intestazioni */}
-            {view === "leads" ? (
-              <div className={cn("grid items-center gap-3 border-b border-border/30 bg-muted/20 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:px-5", colonneLead)}>
-                <Checkbox
-                  checked={allSelected ? true : someSelected ? "indeterminate" : false}
-                  onCheckedChange={toggleAll}
-                  aria-label="Seleziona tutti"
-                />
-                <div>Lead</div>
-                <div>Fonte</div>
-                {conPunteggio && <><div>Punteggio AI</div><div>Valore previsto</div></>}
-                <div>Attività 8 sett.</div>
-                {conPunteggio && <div>Probabilità</div>}
-                <div>{conPunteggio ? "Prossima mossa" : "Ultima attività"}</div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-[auto_2fr_1.2fr_1fr_1fr_1fr_1.6fr] items-center gap-3 border-b border-border/30 bg-muted/20 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70 sm:px-5">
-                <Checkbox
-                  checked={allSelected ? true : someSelected ? "indeterminate" : false}
-                  onCheckedChange={toggleAll}
-                  aria-label="Seleziona tutte"
-                />
-                <div>Opportunità</div>
-                <div>Stadio</div>
-                <div>Valore</div>
-                <div>Forecast</div>
-                <div>Probabilità</div>
-                <div>Prossima azione</div>
-              </div>
-            )}
-
-            {/* Righe */}
-            <motion.div key={view} variants={containerVariants} initial="hidden" animate="visible">
-              {view === "leads"
-                ? leadRows.map((l, i) => {
-                    const heat = leadHeat(l);
-                    const name = leadName(l);
-                    const spark = sparkByContact.get(l.id) ?? Array.from({ length: SPARK_WEEKS }, () => 0);
-                    return (
-                      <motion.div key={l.id} variants={rowVariants}>
-                        <div
-                          className={cn(
-                            colonneLead,
-                            "group grid cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 sm:px-5",
-                            selected.has(l.id) && "bg-primary/5",
-                            i < leadRows.length - 1 && "border-b border-border/20",
-                          )}
-                          onMouseEnter={() => setHoveredRow(l.id)}
-                          onMouseLeave={() => setHoveredRow(null)}
-                          onClick={() => navigate(`/admin/marketing/contatti/${l.id}`)}
-                        >
-                          <span onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selected.has(l.id)}
-                              onCheckedChange={() => toggleOne(l.id)}
-                              aria-label={`Seleziona ${name}`}
-                            />
-                          </span>
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <Avatar name={name} />
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium">{name}</div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {l.email || l.company_name || "—"}
-                              </div>
-                            </div>
-                          </div>
-                          <div className="min-w-0"><SourcePill source={l.source} /></div>
-                          {conPunteggio && <><div><ScorePill score={l.ai_score} heat={heat} /></div>
-                          <div className="text-sm font-semibold">
-                            {l.ai_predicted_value_eur ? eurCompact(l.ai_predicted_value_eur) : <span className="text-muted-foreground">—</span>}
-                          </div></>}
-                          <div><Sparkline data={spark} /></div>
-                          {conPunteggio && <div><ProbabilityPill heat={heat} /></div>}
-                          <div className="min-w-0">
-                            <AnimatePresence mode="wait" initial={false}>
-                              {hoveredRow === l.id ? (
-                                <motion.span
-                                  key="action"
-                                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, filter: "blur(3px)" }}
-                                  animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-                                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, filter: "blur(3px)" }}
-                                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
-                                >
-                                  Apri contatto <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                                </motion.span>
-                              ) : (
-                                <motion.span
-                                  key="info"
-                                  initial={{ opacity: 0 }}
-                                  animate={{ opacity: 1 }}
-                                  exit={{ opacity: 0 }}
-                                  transition={{ duration: 0.08 }}
-                                  className="block truncate text-xs text-muted-foreground"
-                                  title={l.ai_next_action ?? undefined}
-                                >
-                                  {l.ai_next_action || (conPunteggio ? `Ultima attività: ${shortDate(l.last_activity_at ?? l.created_at)}` : shortDate(l.last_activity_at ?? l.created_at))}
-                                </motion.span>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })
-                : oppRows.map((o, i) => {
-                    const prob = normProb(o.probability);
-                    const heat = oppHeat(prob);
-                    const forecast = (o.value ?? 0) * prob;
-                    const overdue = o.next_action_date ? new Date(o.next_action_date).getTime() < nowMs - 86_400_000 : false;
-                    return (
-                      <motion.div key={o.id} variants={rowVariants}>
-                        <div
-                          className={cn(
-                            "group grid cursor-pointer grid-cols-[auto_2fr_1.2fr_1fr_1fr_1fr_1.6fr] items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 sm:px-5",
-                            selected.has(o.id) && "bg-primary/5",
-                            i < oppRows.length - 1 && "border-b border-border/20",
-                          )}
-                          onMouseEnter={() => setHoveredRow(o.id)}
-                          onMouseLeave={() => setHoveredRow(null)}
-                          onClick={() => navigate(`/admin/marketing/opportunita?apri=${o.id}`)}
-                        >
-                          <span onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selected.has(o.id)}
-                              onCheckedChange={() => toggleOne(o.id)}
-                              aria-label={`Seleziona ${o.name ?? "opportunità"}`}
-                            />
-                          </span>
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <Avatar name={o.name ?? o.company_name ?? "?"} />
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium">{o.name || "Opportunità"}</div>
-                              <div className="truncate text-xs text-muted-foreground">{o.company_name || "—"}</div>
-                            </div>
-                          </div>
-                          <div className="min-w-0">
-                            <span className="inline-flex max-w-full items-center truncate rounded-lg border border-border/60 bg-muted/40 px-2 py-1 text-[11px] font-medium text-foreground/80">
-                              <span className="truncate">{stageName.get(o.stage_id ?? "") ?? "—"}</span>
-                            </span>
-                          </div>
-                          <div className="text-sm font-semibold">{o.value ? eurCompact(o.value) : "—"}</div>
-                          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
-                            {forecast ? eurCompact(forecast) : "—"}
-                          </div>
-                          <div><ProbabilityPill heat={heat} extra={`${Math.round(prob * 100)}%`} /></div>
-                          <div className="min-w-0">
-                            <AnimatePresence mode="wait" initial={false}>
-                              {hoveredRow === o.id ? (
-                                <motion.span
-                                  key="action"
-                                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, filter: "blur(3px)" }}
-                                  animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-                                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -8, filter: "blur(3px)" }}
-                                  transition={{ type: "spring", stiffness: 500, damping: 28 }}
-                                  className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
-                                >
-                                  Apri trattativa <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
-                                </motion.span>
-                              ) : (
-                                <motion.span
-                                  key="info"
-                                  initial={{ opacity: 0 }}
-                                  animate={{ opacity: 1 }}
-                                  exit={{ opacity: 0 }}
-                                  transition={{ duration: 0.08 }}
-                                  className={cn(
-                                    "flex min-w-0 items-center gap-1 text-xs",
-                                    overdue ? "font-medium text-red-600 dark:text-red-400" : "text-muted-foreground",
-                                  )}
-                                  title={o.next_action ?? undefined}
-                                >
-                                  {overdue ? (
-                                    <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  ) : (
-                                    <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  )}
-                                  <span className="truncate">
-                                    {o.next_action
-                                      ? `${o.next_action}${o.next_action_date ? ` · ${shortDate(o.next_action_date)}` : ""}`
-                                      : `Aggiornata: ${shortDate(o.last_activity_at ?? o.updated_at)}`}
-                                  </span>
-                                </motion.span>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-            </motion.div>
-          </div>
+    <Riquadro titolo="Da lavorare adesso" icona={Flame} tabella inAttesa={isLoading}
+      nota={<>oggi, indipendente dal periodo · {view === "leads"
+        ? conPunteggio ? "i lead più caldi per punteggio AI" : "quelli che si sono mossi per ultimi"
+        : "prima il valore più alto, poi le azioni scadute"}</>}
+      destra={<VisteElenco label="Cosa lavorare" valore={view} onCambia={switchView} viste={[
+        { id: "leads", nome: conPunteggio ? "Lead caldi" : "Lead recenti" },
+        { id: "opps", nome: "Trattative" },
+      ]} />}
+      vuoto={rows.length === 0 && (isError ? "Elenco non disponibile. Usa «Aggiorna» in alto." : view === "leads"
+        ? "Nessun contatto nel CRM: importa lead o attiva lo scraper."
+        : "Nessuna opportunità aperta in pipeline.")}>
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-orange-50/60 px-3 py-1.5 text-xs dark:bg-orange-500/10">
+          <span className="font-medium" role="status">
+            {selected.size} {view === "leads" ? "lead" : "opportunità"} selezionat{selected.size === 1 ? "a" : "e"}
+          </span>
+          {/* Da telefono niente esportazioni (regola del progetto). */}
+          <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={exportCsv}><Download aria-hidden="true" /> Esporta CSV</Button>
+          <Button size="sm" variant="ghost" className={BOTTONE_SECONDARIO} onClick={() => setSelected(new Set())}><X aria-hidden="true" /> Deseleziona</Button>
         </div>
       )}
-
-      {/* Barra azioni selezione */}
-      <AnimatePresence>
-        {selected.size > 0 && (
-          <motion.div
-            initial={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0, filter: "blur(6px)" }}
-            animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-            exit={reduceMotion ? { opacity: 0 } : { y: 60, opacity: 0, filter: "blur(6px)" }}
-            transition={{ type: "spring", stiffness: 400, damping: 30, mass: 0.8 }}
-            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2"
-          >
-            <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/95 px-4 py-2 shadow-2xl backdrop-blur-lg">
-              <span className="text-xs font-medium">
-                {selected.size} {view === "leads" ? (selected.size === 1 ? "lead" : "lead") : (selected.size === 1 ? "opportunità" : "opportunità")} selezionat{selected.size === 1 ? "a" : "e"}
-              </span>
-              {/* Export CSV: nascosto su mobile (regola no-export mobile,
-                  feedback_no_mobile_export) — resta su tablet/desktop. */}
-              <button
-                type="button"
-                onClick={exportCsv}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" /> Esporta CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelected(new Set())}
-                className="inline-flex items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted/70"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" /> Deseleziona
-              </button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Card>
+      {view === "leads" ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {tutti}
+              <TableHead>Lead</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Azienda</TableHead>
+              <TableHead>Fonte</TableHead>
+              {conPunteggio && <><TableHead className="text-right">Punteggio AI</TableHead><TableHead className="text-right">Valore previsto</TableHead></>}
+              <TableHead>Attività 8 sett.</TableHead>
+              {conPunteggio && <><TableHead>Probabilità</TableHead><TableHead>Prossima mossa</TableHead></>}
+              <TableHead>Ultima attività</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {leadRows.map((l) => {
+              const heat = leadHeat(l);
+              const name = leadName(l);
+              return (
+                <TableRow key={l.id} data-state={selected.has(l.id) ? "selected" : undefined} className="cursor-pointer whitespace-nowrap" onClick={() => navigate(`/admin/marketing/contatti/${l.id}`)}>
+                  {scelta(l.id, name)}
+                  <TableCell><Link to={`/admin/marketing/contatti/${l.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{name}</Link></TableCell>
+                  <TableCell>{l.email || "—"}</TableCell>
+                  <TableCell className="max-w-64 truncate" title={l.company_name ?? undefined}>{l.company_name || "—"}</TableCell>
+                  <TableCell>{(l.source || "—").trim()}</TableCell>
+                  {conPunteggio && <>
+                    <TableCell className={cn("text-right tabular-nums", HEAT_TONO[heat])}>{l.ai_score != null ? Math.round(l.ai_score) : "—"}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{l.ai_predicted_value_eur ? eurCompact(l.ai_predicted_value_eur) : "—"}</TableCell>
+                  </>}
+                  <TableCell><Sparkline data={sparkByContact.get(l.id) ?? Array.from({ length: SPARK_WEEKS }, () => 0)} /></TableCell>
+                  {conPunteggio && <>
+                    <TableCell className={HEAT_TONO[heat]}>{HEAT_LABEL[heat]}</TableCell>
+                    <TableCell className="max-w-72 truncate" title={l.ai_next_action ?? undefined}>{l.ai_next_action || "—"}</TableCell>
+                  </>}
+                  <TableCell>{shortDate(l.last_activity_at ?? l.created_at)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {tutti}
+              <TableHead>Opportunità</TableHead>
+              <TableHead>Azienda</TableHead>
+              <TableHead>Stadio</TableHead>
+              <TableHead className="text-right">Valore</TableHead>
+              <TableHead className="text-right">Forecast</TableHead>
+              <TableHead>Probabilità</TableHead>
+              <TableHead>Prossima azione</TableHead>
+              <TableHead>Entro il</TableHead>
+              <TableHead>Aggiornata</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {oppRows.map((o) => {
+              const prob = normProb(o.probability);
+              const heat = oppHeat(prob);
+              const forecast = (o.value ?? 0) * prob;
+              const overdue = o.next_action_date ? new Date(o.next_action_date).getTime() < nowMs - 86_400_000 : false;
+              return (
+                <TableRow key={o.id} data-state={selected.has(o.id) ? "selected" : undefined} className="cursor-pointer whitespace-nowrap" onClick={() => navigate(`/admin/marketing/opportunita?apri=${o.id}`)}>
+                  {scelta(o.id, o.name ?? "opportunità")}
+                  <TableCell className="max-w-72 truncate" title={o.name ?? undefined}><Link to={`/admin/marketing/opportunita?apri=${o.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{o.name || "Opportunità"}</Link></TableCell>
+                  <TableCell className="max-w-64 truncate" title={o.company_name ?? undefined}>{o.company_name || "—"}</TableCell>
+                  <TableCell>{stageName.get(o.stage_id ?? "") ?? "—"}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{o.value ? eurCompact(o.value) : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{forecast ? eurCompact(forecast) : "—"}</TableCell>
+                  <TableCell className={HEAT_TONO[heat]}>{HEAT_LABEL[heat]} · {Math.round(prob * 100)}%</TableCell>
+                  <TableCell className="max-w-72 truncate" title={o.next_action ?? undefined}>{o.next_action || "—"}</TableCell>
+                  <TableCell className={overdue ? "font-medium text-red-600 dark:text-red-400" : undefined} title={overdue ? "Azione scaduta" : undefined}>{shortDate(o.next_action_date)}</TableCell>
+                  <TableCell>{shortDate(o.last_activity_at ?? o.updated_at)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      )}
+    </Riquadro>
   );
 }

@@ -7,6 +7,7 @@ import PlatformInfoTab from "@/components/admin/settings/PlatformInfoTab";
 import { PlatformBrandingTab } from "@/components/admin/settings/PlatformBrandingTab";
 import { PlatformAnalyticsTab } from "@/components/admin/settings/PlatformAnalyticsTab";
 import { RichiamoACaldoTab } from "@/components/admin/settings/RichiamoACaldoTab";
+import { AspettoImpostazioni } from "@/components/admin/settings/AspettoImpostazioni";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { TabsContent } from "@/components/ui/tabs";
 import { Server, Palette, ChartBar, PhoneOutgoing } from "lucide-react";
@@ -44,12 +45,12 @@ export default function AdminSettingsPlatform() {
         scelta: scheda,
         onCambia: (id) => cambiaScheda(id as SchedaPiattaforma),
       }}>
-      <TabsContent value={scheda} className="mt-0 space-y-3">
+      <TabsContent value={scheda} className="mt-0"><AspettoImpostazioni>
         {scheda === "generale" && <PlatformInfoTab />}
         {scheda === "branding" && <PlatformBrandingTab />}
         {scheda === "analytics" && <PlatformAnalyticsTab />}
         {scheda === "richiamo" && <RichiamoACaldoTab />}
-      </TabsContent>
+      </AspettoImpostazioni></TabsContent>
     </PaginaAzienda>
   );
 }

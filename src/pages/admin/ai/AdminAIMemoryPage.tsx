@@ -69,7 +69,7 @@ const TYPE_LABEL: Record<MemoryRow["memory_type"], { label: string; color: strin
   fact:       { label: "Fatto",        color: "bg-blue-100 text-blue-700 border-blue-300" },
   preference: { label: "Preferenza",    color: "bg-violet-100 text-violet-700 border-violet-300" },
   decision:   { label: "Decisione",     color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
-  pattern:    { label: "Pattern",       color: "bg-amber-100 text-amber-700 border-amber-300" },
+  pattern:    { label: "Pattern",       color: "bg-orange-100 text-orange-700 border-orange-300" },
   avoid:      { label: "Da evitare",    color: "bg-rose-100 text-rose-700 border-rose-300" },
 };
 

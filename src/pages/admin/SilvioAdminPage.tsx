@@ -14,11 +14,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Avviso, Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Loader2, Sparkles, AlertTriangle, MessageCircle, Calendar, RefreshCw, ShieldCheck } from "lucide-react";
+import { Calendar, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -88,163 +91,43 @@ export default function SilvioAdminPage() {
     onError: (e) => toast.error("Errore generazione", { description: String(e) }),
   });
 
-  if (error) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center p-6">
-        <Card className="max-w-md">
-          <CardContent className="p-6 text-center space-y-2">
-            <AlertTriangle className="h-8 w-8 text-amber-600 mx-auto" />
-            <h2 className="text-lg font-semibold">Errore Silvio Superadmin</h2>
-            <p className="text-sm text-muted-foreground">{error}</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const numeri = briefing?.highlights;
+  const euro = (n: number | undefined, decimali = 0) => `${(n ?? 0).toLocaleString("it-IT", { minimumFractionDigits: decimali, maximumFractionDigits: 2, useGrouping: "always" })} €`;
 
   return (
-    <div className="space-y-4 max-w-[1600px] mx-auto p-4">
-      {/* HEADER — stesso stile arancione di Silvio cliente */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <div className="h-12 w-12 rounded-full bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber flex items-center justify-center text-white shrink-0 ring-1 ring-orange-300/40 shadow-sm shadow-orange-300/30">
-            <Sparkles className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">Silvio</h1>
-            <p className="text-xs text-muted-foreground">
-              Socio AI · vede tutte le aziende
+    <PaginaAzienda titolo="Silvio" icona={Sparkles}
+      azioni={<Button variant="outline" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/ai?tab=approvals")}><ShieldCheck />Approvazioni</Button>}
+      nuovo={<Button className={BOTTONE_NUOVO} disabled={!channelId} onClick={() => channelId && navigate(`/admin/chat?channel=${channelId}`)}><MessageCircle />Apri chat</Button>}>
+      {error && <Avviso critico><strong>Errore Silvio Superadmin.</strong> {error}</Avviso>}
+
+      {numeri && <NumeriPagina titolo="Oggi" numeri={[
+        { nome: "MRR", valore: euro(numeri.mrr_eur), spiega: "Canoni mensili ricorrenti" },
+        { nome: "Aziende paganti", valore: numeri.n_paying ?? 0 },
+        { nome: "Insoluti", valore: numeri.n_unpaid ?? 0, tono: (numeri.n_unpaid ?? 0) > 0 ? "critico" : undefined },
+        { nome: "Costo AI del mese", valore: euro(numeri.ai_cost_mtd_eur, 2) },
+      ]} />}
+
+      <Riquadro titolo="Briefing di oggi" icona={Calendar} nota={format(new Date(), "EEEE d MMMM yyyy", { locale: it })}
+        azioni={<Button size="sm" variant="outline" className="h-8 text-xs" disabled={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
+          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${generateMutation.isPending ? "animate-spin" : ""}`} />{briefing ? "Rigenera" : "Genera ora"}
+        </Button>}>
+        {loadingBriefing ? <Skeleton className="h-48" /> : briefing ? (
+          <>
+            <div className="prose prose-sm prose-zinc max-w-none dark:prose-invert" dangerouslySetInnerHTML={{ __html: briefingToHtml(briefing.content_md) }} />
+            <p className="border-t pt-3 text-[11px] text-muted-foreground">
+              Generato {format(new Date(briefing.created_at), "HH:mm", { locale: it })} con <code>{briefing.generated_by}</code>
             </p>
+          </>
+        ) : (
+          <div className="py-6 text-center">
+            <p className="text-sm text-muted-foreground">Briefing non ancora generato per oggi.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Arriva da solo ogni giorno alle 06:00 UTC (08:00 in estate). Oppure premi «Genera ora».</p>
           </div>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => navigate("/admin/ai?tab=approvals")}
-          >
-            <ShieldCheck className="h-4 w-4 mr-1.5" />
-            Approvazioni
-          </Button>
-          <Button
-            disabled={!channelId}
-            onClick={() => channelId && navigate(`/admin/chat?channel=${channelId}`)}
-          >
-            <MessageCircle className="h-4 w-4 mr-1.5" />
-            Apri chat
-          </Button>
-        </div>
-      </div>
+        )}
+      </Riquadro>
 
-      {/* BRIEFING CARD */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-orange-500" />
-              Briefing di oggi
-              <span className="text-xs font-normal text-muted-foreground">
-                · {format(new Date(), "EEEE d MMMM yyyy", { locale: it })}
-              </span>
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={generateMutation.isPending}
-              onClick={() => generateMutation.mutate()}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${generateMutation.isPending ? "animate-spin" : ""}`} />
-              {briefing ? "Rigenera" : "Genera ora"}
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingBriefing ? (
-            <Skeleton className="h-48" />
-          ) : briefing ? (
-            <>
-              {/* Highlights snapshot */}
-              {briefing.highlights && (
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                  <HighlightCard label="MRR" value={`€${(briefing.highlights.mrr_eur ?? 0).toLocaleString("it-IT")}`} />
-                  <HighlightCard label="Paying" value={String(briefing.highlights.n_paying ?? 0)} />
-                  <HighlightCard
-                    label="Insoluti"
-                    value={String(briefing.highlights.n_unpaid ?? 0)}
-                    tone={(briefing.highlights.n_unpaid ?? 0) > 0 ? "rose" : "default"}
-                  />
-                  <HighlightCard
-                    label="AI Cost MTD"
-                    value={`€${(briefing.highlights.ai_cost_mtd_eur ?? 0).toFixed(2)}`}
-                  />
-                </div>
-              )}
-              {/* Markdown content */}
-              <div
-                className="prose prose-sm prose-zinc dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: briefingToHtml(briefing.content_md) }}
-              />
-              <p className="text-[10px] text-muted-foreground mt-3 pt-3 border-t">
-                Generato {format(new Date(briefing.created_at), "HH:mm", { locale: it })} con{" "}
-                <code>{briefing.generated_by}</code>
-              </p>
-            </>
-          ) : (
-            <div className="text-center py-8">
-              <Loader2 className={`h-6 w-6 mx-auto mb-2 ${generateMutation.isPending ? "animate-spin text-orange-500" : "text-muted-foreground/30"}`} />
-              <p className="text-sm text-muted-foreground">
-                Briefing non ancora generato per oggi.
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Cron giornaliero alle 06:00 UTC (08:00 IT in estate). Oppure click "Genera ora".
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* QUICK CHAT START */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex items-center gap-3">
-            <MessageCircle className="h-5 w-5 text-orange-500 shrink-0" />
-            <div className="flex-1">
-              <p className="text-sm font-medium">Chiedi a Silvio</p>
-              <p className="text-xs text-muted-foreground">
-                Es. "Quanto è il MRR?" · "Chi è insoluto?" · "Forecast 6 mesi"
-              </p>
-            </div>
-            <Button
-              disabled={!channelId}
-              onClick={() => channelId && navigate(`/admin/chat?channel=${channelId}`)}
-            >
-              Apri chat →
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function HighlightCard({
-  label, value, tone = "default",
-}: {
-  label: string;
-  value: string;
-  tone?: "default" | "rose" | "emerald";
-}) {
-  const colorMap: Record<string, string> = {
-    default: "",
-    rose: "text-rose-600",
-    emerald: "text-emerald-600",
-  };
-  return (
-    <Card>
-      <CardContent className="p-3">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className={`text-xl font-bold mt-0.5 ${colorMap[tone]}`}>{value}</p>
-      </CardContent>
-    </Card>
+      <p className="text-xs text-muted-foreground">Socio AI: vede tutte le aziende. In chat puoi chiedere «Quanto è il MRR?», «Chi è insoluto?», «Forecast 6 mesi».</p>
+    </PaginaAzienda>
   );
 }
 

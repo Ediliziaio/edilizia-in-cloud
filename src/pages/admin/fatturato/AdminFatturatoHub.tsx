@@ -9,27 +9,8 @@ import { lazy, Suspense } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  Wallet,
-  LineChart as LineChartIcon,
-  Package as PackageIcon,
-  CreditCard,
-  FileText,
-  Ticket,
-  Settings2,
-  AlertCircle,
-  Sparkles,
-} from "lucide-react";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Bar,
-  Line,
-  Tooltip as RechartsTooltip,
-} from "recharts";
+import { Wallet, LineChart as LineChartIcon, Package as PackageIcon, CreditCard, FileText, Ticket, Settings2, AlertCircle, Sparkles } from "lucide-react";
+import { ResponsiveContainer, ComposedChart, CartesianGrid, XAxis, YAxis, Bar, Line, Tooltip as RechartsTooltip } from "recharts";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -39,13 +20,7 @@ import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { incassatoNelMese, type Pagamento } from "@/components/admin/settings/contiServizi";
-import {
-  getAdminRevenueBreakdown,
-  isRevenueEligibleCompany,
-  applyPlanPriceOverride,
-  ADMIN_REVENUE_COMPANY_SELECT,
-  type AdminRevenueCompanyLike,
-} from "@/lib/adminRevenue";
+import { getAdminRevenueBreakdown, isRevenueEligibleCompany, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 
 // Tutte le pagine sono lazy-loaded — solo il tab attivo paga il bundle cost.
 const AdminRevenueDashboard = lazy(() => import("@/pages/admin/AdminRevenueDashboard"));
@@ -258,7 +233,7 @@ export default function AdminFatturatoHub() {
           <section aria-label="Andamento dei ricavi ricorrenti" className="rounded-xl border bg-card p-3">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
               <h2 className="text-sm font-semibold text-foreground" title="Storico mensile disponibile, fino a 12 mesi">MRR per mese</h2>
-              {[["#3b82f6", "Stripe"], ["#f97316", "Interno"], ["#0f172a", "Aziende"]].map(([colore, nome]) => (
+              {[["#3b82f6", "Stripe"], ["#f97316", "Interno"], ["#64748b", "Aziende"]].map(([colore, nome]) => (
                 <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full dark:ring-1 dark:ring-white/40" style={{ background: colore }} />{nome}</span>
               ))}
               <dl className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">
@@ -343,7 +318,7 @@ export default function AdminFatturatoHub() {
                   />
                   <Bar yAxisId="money" dataKey="mrrStripe" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={14} />
                   <Bar yAxisId="money" dataKey="mrrInterno" fill="#f97316" radius={[4, 4, 0, 0]} barSize={14} />
-                  <Line yAxisId="count" type="monotone" dataKey="aziende" stroke="#0f172a" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line yAxisId="count" type="monotone" dataKey="aziende" stroke="#64748b" strokeWidth={2} dot={{ r: 3 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             )}

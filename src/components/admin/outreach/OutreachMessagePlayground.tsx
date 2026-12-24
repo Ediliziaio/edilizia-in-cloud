@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Wand2, ArrowRight, Sparkles, Loader2, Send, ShieldCheck, AlertTriangle, ShieldAlert, Shuffle } from "lucide-react";
+import { Wand2, ArrowRight, Sparkles, Loader2, Send, ShieldCheck, AlertTriangle, ShieldAlert } from "lucide-react";
+import { Avviso, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { renderTemplate, contactToVars, hashSeed } from "../../../../supabase/functions/_shared/outreach-template";
 import { spamScore } from "../../../../supabase/functions/_shared/outreach-spam-score";
 import { lintEmail, puoPartire } from "../../../../supabase/functions/_shared/outreach-linter";
@@ -38,12 +40,12 @@ const ANGLE_PRESETS = [
 ];
 
 const LEVEL_META = {
-  ok: { label: "Buono", cls: "text-emerald-600", bar: "bg-emerald-500", Icon: ShieldCheck },
-  attenzione: { label: "Attenzione", cls: "text-amber-600", bar: "bg-amber-500", Icon: AlertTriangle },
-  rischio: { label: "Rischio spam", cls: "text-red-600", bar: "bg-red-500", Icon: ShieldAlert },
+  ok: { label: "Buono", cls: "text-emerald-600", Icon: ShieldCheck },
+  attenzione: { label: "Attenzione", cls: "text-orange-600", Icon: AlertTriangle },
+  rischio: { label: "Rischio spam", cls: "text-red-600", Icon: ShieldAlert },
 } as const;
 
-const SEV_DOT = { low: "bg-amber-400", med: "bg-orange-500", high: "bg-red-500" } as const;
+const SEV_DOT = { low: "bg-orange-400", med: "bg-orange-500", high: "bg-red-500" } as const;
 
 export function OutreachMessagePlayground({ companyId }: { companyId: string }) {
   const [subject, setSubject] = useState(DEFAULT_SUBJECT);
@@ -193,39 +195,19 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card shadow-sm">
-      {/* header */}
-      <header className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Wand2 className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold leading-tight">Anteprima &amp; editor messaggio</h3>
-          <p className="text-xs text-muted-foreground">Variabili, spintax e spam-score su un contatto reale</p>
-        </div>
-      </header>
-
-      <div className="space-y-3 p-4">
+    <Riquadro titolo={<>Anteprima &amp; editor messaggio</>} icona={Wand2} nota="Variabili, spintax e spam-score su un contatto reale">
+      <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
           Scrivi oggetto e corpo, prova variabili e <strong>spintax</strong> su un contatto vero, controlla lo <strong>spam-score</strong> e invia un test a te prima di lanciare. Lo spintax <code className="rounded bg-muted px-1 font-mono">{"{Ciao|Salve}"}</code> varia il messaggio tra destinatari (meno spam).
         </p>
 
-        {/* AI bar */}
-        <div className="space-y-2 rounded-lg border border-primary/20 bg-primary/[0.04] p-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-            <Input value={angle} onChange={(e) => setAngle(e.target.value)} placeholder="Angle (opzionale): es. risparmio su fatturazione e cantieri" className="h-8 flex-1 text-xs" />
-            <Button size="sm" className="h-8 gap-1" disabled={aiBusy} onClick={generateAI}>
-              {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Genera con AI
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1 pl-6">
-            {ANGLE_PRESETS.map((a) => (
-              <button key={a} type="button" onClick={() => setAngle(a)}
-                className="rounded-full border border-primary/20 bg-card px-2 py-0.5 text-[10px] text-primary transition-colors hover:bg-primary/10">
-                {a}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <Input value={angle} onChange={(e) => setAngle(e.target.value)} aria-label="Taglio dell'email" placeholder="Angle (opzionale): es. risparmio su fatturazione e cantieri" className="h-8 flex-1 basis-60 text-xs" />
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={aiBusy} onClick={generateAI}>
+            {aiBusy ? <Loader2 className="animate-spin" /> : <Sparkles />} Genera con AI
+          </Button>
+          <div className="flex basis-full flex-wrap gap-x-3 gap-y-1 text-xs">
+            {ANGLE_PRESETS.map((a) => <button key={a} type="button" onClick={() => setAngle(a)} className="text-primary hover:underline">{a}</button>)}
           </div>
         </div>
 
@@ -235,7 +217,7 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">Oggetto</Label>
-                <span className={`text-[10px] ${renderedSubject.length > 65 ? "text-amber-600" : "text-muted-foreground"}`}>{renderedSubject.length} caratteri</span>
+                <span className={`text-[11px] ${renderedSubject.length > 65 ? "text-orange-600" : "text-muted-foreground"}`}>{renderedSubject.length} caratteri</span>
               </div>
               <Input ref={subjRef} value={subject} onFocus={() => setActiveField("subject")} onChange={(e) => setSubject(e.target.value)}
                 placeholder="Oggetto della mail…" className="h-8 text-xs" />
@@ -243,16 +225,16 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">Corpo</Label>
-                <span className="text-[10px] text-muted-foreground">{bodyWords} parole · {renderedBody.length} caratteri</span>
+                <span className="text-[11px] text-muted-foreground">{bodyWords} parole · {renderedBody.length} caratteri</span>
               </div>
               <Textarea ref={bodyRef} value={tpl} onFocus={() => setActiveField("body")} onChange={(e) => setTpl(e.target.value)} rows={8} className="font-mono text-xs" />
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] text-muted-foreground">Clicca per inserire al cursore ({activeField === "subject" ? "oggetto" : "corpo"}):</p>
+              <p className="text-[11px] text-muted-foreground">Clicca per inserire al cursore ({activeField === "subject" ? "oggetto" : "corpo"}):</p>
               <div className="flex flex-wrap gap-1">
                 {CHIPS.map((c) => (
                   <button key={c} type="button" onClick={() => insertChip(c)}
-                    className="rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
+                    className="rounded border border-border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary">
                     {c}
                   </button>
                 ))}
@@ -277,7 +259,7 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
             </div>
             <div className="min-h-[180px] overflow-hidden rounded-lg border border-border bg-muted/20 text-sm">
               <div className="border-b border-border bg-card px-3 py-2">
-                <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Oggetto</span>
+                <span className="text-[11px] font-medium text-muted-foreground">Oggetto</span>
                 <p className="font-medium leading-snug">{renderedSubject || <span className="text-muted-foreground">(vuoto)</span>}</p>
               </div>
               <div className="whitespace-pre-wrap px-3 py-2.5 leading-relaxed">{renderedBody}</div>
@@ -290,84 +272,40 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
           </div>
         </div>
 
-        {/* copertura variabili — avvisa se una variabile senza fallback resta vuota */}
+        {/* Una variabile senza valore e senza ripiego resta vuota nell'email. */}
         {coverage.length > 0 && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50/60 p-3 dark:border-amber-700 dark:bg-amber-950/20">
-            <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="h-3.5 w-3.5" /> Variabili senza valore
-            </p>
-            <ul className="space-y-1">
+          <Avviso>
+            <strong>Variabili senza valore</strong>
+            <ul className="mt-0.5 space-y-0.5 text-xs">
               {coverage.map((c) => (
-                <li key={c.variable} className="text-[11px] text-amber-800 dark:text-amber-300">
-                  <code className="rounded bg-amber-100 px-1 font-mono dark:bg-amber-900/40">{`{{${c.variable}}}`}</code>{" "}
-                  è vuota per <strong>{c.missing}</strong> dei {c.total} contatti d'anteprima — aggiungi un fallback, es.{" "}
-                  <code className="rounded bg-amber-100 px-1 font-mono dark:bg-amber-900/40">{`{{${c.variable}|…}}`}</code>
+                <li key={c.variable}>
+                  <code className="font-mono">{`{{${c.variable}}}`}</code> è vuota per <strong>{c.missing}</strong> dei {c.total} contatti d'anteprima — aggiungi un fallback, es.{" "}
+                  <code className="font-mono">{`{{${c.variable}|…}}`}</code>
                 </li>
               ))}
             </ul>
-          </div>
+          </Avviso>
         )}
 
-        {/* spam-score */}
-        <div className="rounded-lg border border-border p-3">
-          <div className="mb-2 flex items-center gap-2">
-            <level.Icon className={`h-4 w-4 ${level.cls}`} />
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Spam-score</span>
-            <span className={`text-sm font-semibold tabular-nums ${level.cls}`}>{score.score}<span className="text-xs font-normal text-muted-foreground">/100</span></span>
-            <span className={`text-xs font-medium ${level.cls}`}>· {level.label}</span>
-            <div className="ml-auto h-1.5 w-32 overflow-hidden rounded-full bg-muted">
-              <div className={`h-full rounded-full ${level.bar}`} style={{ width: `${score.score}%` }} />
-            </div>
-          </div>
-          {score.signals.length === 0 ? (
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /> Nessun segnale di rischio. Email pulita e pronta.
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {score.signals.map((s, i) => (
-                <li key={i} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[s.severity]}`} /> {s.label}
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="grid items-start gap-3 border-t pt-3 md:grid-cols-2">
+          <Controllo titolo="Spam-score" esito={<span className={level.cls}><level.Icon className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" /><span className="tabular-nums">{score.score}/100</span> · {level.label}</span>}
+            vuoto="Nessun segnale di rischio. Email pulita e pronta."
+            righe={score.signals.map((s) => ({ testo: s.label, punto: SEV_DOT[s.severity] }))} />
+          {/* Regole italiane e firme da testo generato. */}
+          <Controllo titolo="Controllo pre-invio" esito={<>
+            <span className={ok ? "text-emerald-600" : "text-destructive"}>{ok ? "Può partire" : `${blocchi.length} da correggere`}</span>
+            {avvisi.length > 0 && <span className="font-normal text-orange-700"> · {avvisi.length} da pesare</span>}
+          </>}
+            vuoto="Niente parole bruciate, niente frasi da testo generato, forma a posto."
+            righe={[...blocchi, ...avvisi].map((r) => ({ testo: r.messaggio, punto: r.gravita === "blocco" ? "bg-red-500" : "bg-orange-500" }))} />
         </div>
 
-        {/* Verdetto pre-invio: regole italiane + firme da testo generato */}
-        <div className={`rounded-lg border p-3 ${ok ? "border-emerald-200 bg-emerald-50/50" : "border-red-200 bg-red-50/50"}`}>
-          <div className="mb-2 flex items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ok ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"}`}>
-              {ok ? "Può partire" : `${blocchi.length} da correggere`}
-            </span>
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Controllo pre-invio</span>
-            {avvisi.length > 0 && (
-              <span className="ml-auto text-[11px] text-amber-700">{avvisi.length} da pesare</span>
-            )}
-          </div>
-          {rilievi.length === 0 ? (
-            <p className="text-[11px] text-muted-foreground">
-              Niente parole bruciate, niente frasi da testo generato, forma a posto.
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {[...blocchi, ...avvisi].map((r, i) => (
-                <li key={i} className="flex items-start gap-1.5 text-[11px]">
-                  <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${r.gravita === "blocco" ? "bg-red-500" : "bg-amber-500"}`} />
-                  <span className={r.gravita === "blocco" ? "text-foreground" : "text-muted-foreground"}>{r.messaggio}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* varianti spintax */}
         {variants.length > 0 && (
-          <div className="rounded-lg border border-border p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"><Shuffle className="h-3.5 w-3.5 text-primary" /> Come variano gli invii (spintax)</p>
-            <div className="grid gap-2 sm:grid-cols-3">
+          <div className="border-t pt-3">
+            <h3 className="mb-2 text-[13px] font-medium">Come variano gli invii (spintax)</h3>
+            <div className="grid gap-3 sm:grid-cols-3">
               {variants.map((v, i) => (
-                <div key={i} className="rounded-md border border-border bg-muted/30 p-2 text-[11px]">
+                <div key={i} className="border-l-2 pl-2.5 text-xs">
                   <p className="mb-1 font-medium leading-tight">{v.subject}</p>
                   <p className="line-clamp-3 whitespace-pre-wrap text-muted-foreground">{v.body}</p>
                 </div>
@@ -376,16 +314,27 @@ export function OutreachMessagePlayground({ companyId }: { companyId: string }) 
           </div>
         )}
 
-        {/* invia test */}
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 p-2">
-          <Send className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder={me.data ? `Invia test a… (${me.data})` : "Invia test a… (la tua email)"}
-            className="h-8 flex-1 text-xs" type="email" />
-          <Button size="sm" variant="outline" className="h-8 gap-1" disabled={testBusy} onClick={sendTest}>
-            {testBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Invia test a me
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <Input value={testEmail} onChange={(e) => setTestEmail(e.target.value)} aria-label="Email a cui mandare il test" placeholder={me.data ? `Invia test a… (${me.data})` : "Invia test a… (la tua email)"}
+            className="h-8 flex-1 basis-60 text-xs" type="email" />
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={testBusy} onClick={sendTest}>
+            {testBusy ? <Loader2 className="animate-spin" /> : <Send />} Invia test a me
           </Button>
         </div>
       </div>
+    </Riquadro>
+  );
+}
+
+function Controllo({ titolo, esito, vuoto, righe }: { titolo: string; esito: ReactNode; vuoto: string; righe: { testo: string; punto: string }[] }) {
+  return (
+    <section>
+      <h3 className="mb-1 flex flex-wrap items-baseline gap-x-2 text-[13px] font-medium">{titolo}<span className="font-semibold">{esito}</span></h3>
+      {righe.length === 0 ? <p className="text-xs text-muted-foreground">{vuoto}</p> : (
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {righe.map((r, i) => <li key={i} className="flex items-start gap-1.5"><span aria-hidden="true" className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${r.punto}`} />{r.testo}</li>)}
+        </ul>
+      )}
     </section>
   );
 }

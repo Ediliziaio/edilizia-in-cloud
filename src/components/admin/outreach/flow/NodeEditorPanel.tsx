@@ -104,7 +104,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
     sms: { icon: Smartphone, title: "SMS", color: "text-sky-600" },
     call: { icon: Phone, title: "Chiamata", color: "text-indigo-600" },
     wait: { icon: Clock, title: "Attesa", color: "text-purple-600" },
-    condition: { icon: GitBranch, title: "Condizione", color: "text-amber-600" },
+    condition: { icon: GitBranch, title: "Condizione", color: "text-orange-600" },
     end: { icon: Flag, title: "Fine", color: "text-muted-foreground" },
   };
   const m = meta[type] ?? meta.email;
@@ -205,7 +205,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
           <>
             <WhatsAppTemplatePicker data={data} onChange={onChange} />
             {!data.template_name?.trim() && (
-              <p className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+              <p className="flex items-start gap-1.5 rounded-lg border border-orange-300 bg-orange-50 p-2 text-[11px] text-orange-700 dark:border-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 A freddo (fuori dalla finestra 24h) serve un template approvato: senza, il messaggio di testo viene saltato. Usa il testo libero solo per i follow-up entro la finestra.
               </p>
@@ -233,7 +233,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
               <Label className="text-xs">
                 {type === "email" ? "Corpo" : isCall ? "Script / promemoria" : "Messaggio"}
                 {type === "whatsapp" && data.template_name?.trim() && (
-                  <span className="ml-1 font-normal text-[10px] text-muted-foreground">(testo libero, solo in finestra 24h)</span>
+                  <span className="ml-1 font-normal text-[11px] text-muted-foreground">(testo libero, solo in finestra 24h)</span>
                 )}
               </Label>
               <Textarea
@@ -252,11 +252,11 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
               </Label>
               <div className="flex flex-wrap gap-1">
                 {VAR_CHIPS.map((c) => (
-                  <button key={c} type="button" onClick={() => insertChip(c)} className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] hover:bg-muted">
+                  <button key={c} type="button" onClick={() => insertChip(c)} className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] hover:bg-muted">
                     {c}
                   </button>
                 ))}
-                <button type="button" onClick={() => insertChip(SPINTAX_CHIP)} className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] hover:bg-muted" title="Spintax: varia il testo tra destinatari">
+                <button type="button" onClick={() => insertChip(SPINTAX_CHIP)} className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] hover:bg-muted" title="Spintax: varia il testo tra destinatari">
                   {"{a|b}"}
                 </button>
               </div>
@@ -266,7 +266,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
                   <Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={addVariant} title="Variante A/Z separata da ===">
                     <Split className="h-3.5 w-3.5" /> Variante A/Z
                   </Button>
-                  {bodyVariants.length > 1 && <Badge variant="secondary" className="text-[10px]">A/Z ×{bodyVariants.length}</Badge>}
+                  {bodyVariants.length > 1 && <Badge variant="secondary" className="text-[11px]">A/Z ×{bodyVariants.length}</Badge>}
                 </div>
               )}
             </div>
@@ -284,7 +284,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
                     <button
                       type="button"
                       onClick={() => setPreviewIdx((i) => i + 1)}
-                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-primary hover:bg-primary/10"
+                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-primary hover:bg-primary/10"
                       title="Prova su un altro contatto reale"
                     >
                       <RefreshCw className="h-3 w-3" /> cambia contatto
@@ -297,7 +297,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
                   )}
                   <p className="line-clamp-6 whitespace-pre-wrap leading-relaxed">{previewBody}</p>
                   {bodyVariants.length > 1 && (
-                    <p className="mt-1 text-[10px] italic text-muted-foreground">Variante A — il dispatcher ruota le {bodyVariants.length} varianti tra i destinatari.</p>
+                    <p className="mt-1 text-[11px] italic text-muted-foreground">Variante A — il dispatcher ruota le {bodyVariants.length} varianti tra i destinatari.</p>
                   )}
                 </div>
               </div>
@@ -323,7 +323,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               Le condizioni su apertura richiedono il tracking aperture attivo sulla sequenza.
               {!trackOpens && (data.condition_type === "opened" || data.condition_type === "not_opened") && (
-                <span className="font-medium text-amber-600"> Attualmente è disattivo: l'apertura sarà considerata "non avvenuta".</span>
+                <span className="font-medium text-orange-600"> Attualmente è disattivo: l'apertura sarà considerata "non avvenuta".</span>
               )}
             </p>
             <p className="text-[11px] text-muted-foreground">
@@ -350,7 +350,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
                   onChange={(e) => onChange({ delay_days: Math.max(0, Number(e.target.value) || 0) })}
                   className="h-8 w-20"
                 />
-                <span className="block text-center text-[10px] text-muted-foreground">giorni</span>
+                <span className="block text-center text-[11px] text-muted-foreground">giorni</span>
               </div>
               <div className="space-y-1">
                 <Input
@@ -361,7 +361,7 @@ export function NodeEditorPanel({ node, trackOpens, onChange, onDelete, onClose,
                   onChange={(e) => onChange({ delay_hours: Math.max(0, Number(e.target.value) || 0) })}
                   className="h-8 w-20"
                 />
-                <span className="block text-center text-[10px] text-muted-foreground">ore</span>
+                <span className="block text-center text-[11px] text-muted-foreground">ore</span>
               </div>
             </div>
             {/* Ritardo 0 su un nodo d'azione = parte INSIEME allo step precedente:
@@ -476,7 +476,7 @@ function WhatsAppTemplatePicker({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-6 gap-1 px-1.5 text-[10px]"
+          className="h-6 gap-1 px-1.5 text-[11px]"
           title="Sincronizza i template approvati da Meta"
           disabled={sync.isPending}
           onClick={() => sync.mutate(undefined)}
@@ -517,7 +517,7 @@ function WhatsAppTemplatePicker({
             return (
               <div key={pos} className="space-y-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="w-10 shrink-0 font-mono text-[10px] text-muted-foreground">{`{{${pos}}}`}</span>
+                  <span className="w-10 shrink-0 font-mono text-[11px] text-muted-foreground">{`{{${pos}}}`}</span>
                   <Select value={selectValue} onValueChange={(v) => onParamChoice(pos, v)}>
                     <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Scegli…" /></SelectTrigger>
                     <SelectContent>
@@ -539,7 +539,7 @@ function WhatsAppTemplatePicker({
               </div>
             );
           })}
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             Le variabili vengono compilate col dato del contatto all'invio.
           </p>
         </div>
