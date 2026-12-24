@@ -50,6 +50,9 @@ export function moduli(dir) {
   for (const m of html.matchAll(/(?:src|href)=["'](\/assets-cb3\/[\w.-]+\.(?:js|css))["']/g)) paths.add(m[1]);
   const js = readFileSync(join(dir,main),"utf8");
   for (const m of js.matchAll(/(?:^|["'/])((?:adminRoutes|companyRoutes|Login|LoginForm|search)-[\w-]{8,}\.js)/g)) paths.add(prefix+m[1]);
+  // L'app carica gli stessi moduli coi nomi stabili: dove sono lo dice la mappa (scripts/pezzi-stabili.mjs).
+  const mappa = [...paths].find(path=>path.startsWith(prefix+"mappa-"));
+  if (mappa) for (const m of readFileSync(join(dir,mappa),"utf8").matchAll(/:((?:adminRoutes|companyRoutes|Login|LoginForm|search)-[\w-]{8,})(?=[,"])/g)) paths.add(prefix+m[1]+".js");
   return new Map([...paths].map(path=>[path,readFileSync(join(dir,path))]));
 }
 

@@ -48,6 +48,22 @@ it("un avvio tardivo annulla il recupero senza toccare la pagina aperta", async 
   expect(document.getElementById("eic-boot-guard")).toBeNull();
 });
 
+it("se manca la mappa dei file rinfresca quella, poi ricarica una volta", async () => {
+  const win = avvia("/azienda") as ReturnType<typeof avvia> & {
+    __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;
+  };
+  const fetchMappa = vi.fn(async () => ({
+    ok: true,
+    headers: { get: () => "text/javascript" },
+    text: async () => "(function(){})()",
+  }));
+  Object.assign(win, { fetch: fetchMappa, AbortController, clearTimeout });
+  win.__EIC_RECOVER_BOOT__("asset-load-error", "https://app.ediliziaincloud.com/assets-cb3/mappa-a1b2c3d4.js");
+  await vi.advanceTimersByTimeAsync(1300);
+  expect(fetchMappa).toHaveBeenCalledWith("/assets-cb3/mappa-a1b2c3d4.js", expect.objectContaining({ cache: "reload" }));
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
 it.each([true, false])("verifica il modulo prima dell'unica ricarica, ripristino %s", async ripristino => {
   const win = avvia("/admin") as ReturnType<typeof avvia> & {
     __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;

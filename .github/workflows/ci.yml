@@ -1273,6 +1273,9 @@ jobs:
           src/test/logic/errorBoundaryTelemetria.test.ts
           src/test/ui/errorBoundaryChunkRecovery.test.tsx
           src/test/ui/chunkRecoveryBudget.test.tsx
+          src/test/logic/pezziStabili.test.ts
+          src/test/logic/deployNuovo.test.ts
+          src/test/logic/ripresaAvvioPrivato.test.ts
           src/test/ui/supabaseRichiesteAutorizzate.test.tsx
           src/test/ui/fotoQualitaSchema.test.tsx
 

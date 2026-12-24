@@ -54,6 +54,19 @@ test("HTML 200, modulo troncato e versione inattesa bloccano la pubblicazione",a
   await assert.rejects(verifica(entry(readFileSync(join(b,"index.html"),"utf8")),moduli(a),async()=>new Response(html)),/inattesa/);
   await check(null,"application/javascript");
 });
+test("coi nomi stabili la versione è nel commento e si controllano online anche mappa e moduli nuovi",t=>{
+  const [a]=fixture(t);
+  const metti=(nome,testo)=>writeFileSync(join(a,"assets-cb3",nome),testo);
+  metti("mappa-a1b2c3d4.js",'"x1:index-nuovo001,x2:Login-nuovo002,x3:LoginForm-nuovo003,x4:Altra-nuovo004,x5:companyRoutes-nuovo005.css".split(",")');
+  for(const nome of ["index-nuovo001","Login-nuovo002","LoginForm-nuovo003","Altra-nuovo004"]) metti(nome+".js",nome);
+  writeFileSync(join(a,"index.html"),`<!-- versione: <script type="module" crossorigin src="/assets-cb3/index-11111111.js"></script> -->
+    <link rel="preload" as="script" crossorigin href="/assets-cb3/index-nuovo001.js">
+    <script defer fetchpriority="high" src="/assets-cb3/mappa-a1b2c3d4.js"></script>`);
+  assert.equal(entry(readFileSync(join(a,"index.html"),"utf8")),"/assets-cb3/index-11111111.js");
+  const nomi=[...moduli(a).keys()];
+  assert.equal(nomi[0],"/assets-cb3/index-11111111.js");
+  assert.deepEqual(nomi.map(n=>n.slice(12)).sort(),["Login-11111111.js","Login-nuovo002.js","LoginForm-nuovo003.js","index-11111111.js","index-nuovo001.js","mappa-a1b2c3d4.js"]);
+});
 test("il periodo stabile riparte dopo ogni errore e ha un limite",async()=>{
   let n=0;
   const check=async()=>{if(++n===3)throw Error("guasto simulato")};

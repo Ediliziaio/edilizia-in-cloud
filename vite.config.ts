@@ -19,6 +19,7 @@ import { viteLocalCacheKey } from "./config/viteLocalCache";
 import { viteBuildMemoryProfile } from "./config/viteBuildMemory";
 import { viteNamedImports } from "./config/viteNamedImports";
 import { vitePrebuiltBrowserAssets } from "./config/vitePrebuiltBrowserAssets";
+import { vitePezziStabili } from "./config/vitePezziStabili";
 import { localPlanOcrPlugin } from "./dev/preventivatore-ai/planOcrPlugin.mts";
 import { localQuoteChatProxy } from "./dev/preventivatore-ai/chatProxyPlugin.mts";
 import { PERCORSO_MIMIT, rispostaPrezziMimit } from "./shared/carburanti/mimit";
@@ -112,6 +113,8 @@ export default defineConfig(({ command, mode }) => {
     clonedPublic(),
     dizionariComeJson(),
     ...vitePrebuiltBrowserAssets(__dirname),
+    // Solo per il web: l'app installata porta i file con sé e non li riscarica.
+    ...(isMobile ? [] : [vitePezziStabili(/^(?:vendor|icone)-/)]),
     viteNamedImports(__dirname),
     viteBuildMemoryProfile(process.env.EIC_BUILD_PROFILE, __dirname),
     localWarehousePlugin(),
@@ -414,8 +417,16 @@ export default defineConfig(({ command, mode }) => {
             handler: "CacheFirst",
             options: {
               cacheName: "eic-assets-v1",
-              expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 },
+              // Una commessa da sola usa 820 file, e coi nomi stabili restano buoni anche dopo un
+              // aggiornamento (config/vitePezziStabili.ts): con 400 posti si buttavano a ogni apertura.
+              expiration: { maxEntries: 1200, maxAgeSeconds: 30 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
+              // Un file che manca risponde 200 con la pagina dell'app: tenuta al suo posto lo
+              // romperebbe finché il nome resta lo stesso, cioè non più fino al prossimo aggiornamento.
+              plugins: [{
+                cacheWillUpdate: async ({ response }) =>
+                  response.headers.get("content-type")?.includes("text/html") ? null : response,
+              }],
             },
           },
           // NESSUNA regola su /auth, /rest, /functions, /storage di Supabase: la
@@ -564,6 +575,10 @@ export default defineConfig(({ command, mode }) => {
       // si limita soltanto il lavoro contemporaneo, senza escludere moduli.
       maxParallelFileOps: 32,
       output: {
+        // Fra un pezzo e l'altro restano i nomi veri e non sigle progressive («a», «b», «a1»): con le
+        // sigle, una funzione o un'icona in più in un pezzo condiviso le sposta tutte, e cambiano
+        // contenuto gli 800 file che lo importano (vedi config/vitePezziStabili.ts).
+        minifyInternalExports: false,
         // Consolidate date-fns and react-day-picker into a single named chunk.
         // Previously these were split into dozens of tiny per-function files
         // (addDays-*.js, endOfDay-*.js, en-US-*.js, dist-*.js …) whose hashes

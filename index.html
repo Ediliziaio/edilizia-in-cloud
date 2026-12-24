@@ -883,7 +883,7 @@
           var entry;
           try {
             var file = new URL(asset, location.href);
-            if (file.origin === location.origin && /^\/assets-(?:v|cb)\d+\/index-[\w-]+\.js$/.test(file.pathname)) {
+            if (file.origin === location.origin && /^\/assets-(?:v|cb)\d+\/(?:index|mappa)-[\w-]+\.js$/.test(file.pathname)) {
               entry = file.pathname;
             }
           } catch (e) {}
