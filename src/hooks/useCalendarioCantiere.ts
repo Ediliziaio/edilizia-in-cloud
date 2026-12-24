@@ -10,6 +10,8 @@ export interface CalendarioCantiere {
   chiusure: ReadonlySet<string>;
   sabato: boolean;
   setSabato: (sabato: boolean) => void;
+  /** Le chiusure dell'azienda si stanno ancora leggendo: per ora ci sono solo le feste nazionali. */
+  chiusureInLettura?: boolean;
 }
 
 const CHIAVE_SABATO = "eic.cantiere.sabato";
@@ -20,8 +22,8 @@ const CHIAVE_SABATO = "eic.cantiere.sabato";
  * dispositivo), mai la domenica né le chiusure dell'azienda (Personale →
  * festività) e le feste nazionali.
  */
-export function useCalendarioCantiere(anno = new Date().getFullYear()): CalendarioCantiere {
-  const { data: festivita } = useHrFestivita();
+export function useCalendarioCantiere(anno = new Date().getFullYear(), abilitato = true): CalendarioCantiere {
+  const { data: festivita, isLoading: chiusureInLettura } = useHrFestivita(abilitato);
   const [sabato, impostaSabato] = useState(() => {
     try { return localStorage.getItem(CHIAVE_SABATO) === "1"; } catch { return false; }
   });
@@ -41,5 +43,5 @@ export function useCalendarioCantiere(anno = new Date().getFullYear()): Calendar
     impostaSabato(v);
     try { localStorage.setItem(CHIAVE_SABATO, v ? "1" : "0"); } catch { /* il sabato vale solo per questa visita */ }
   };
-  return { lavorativo, chiusure, sabato, setSabato };
+  return { lavorativo, chiusure, sabato, setSabato, chiusureInLettura };
 }

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   collega: vi.fn(),
   anagraficaError: null as { message: string } | null,
   ricercaPerNome: vi.fn(),
+  aziendaInLettura: false,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -35,7 +36,7 @@ vi.mock("@/integrations/supabase/client", () => {
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/hooks/useDocumentiFiscali", () => ({ useCreateDocumento: () => ({ mutateAsync: mocks.crea, isPending: false }) }));
 vi.mock("@/hooks/billing/useFatturaOrdineLink", () => ({ useLinkFatturaOrdine: () => ({ mutateAsync: mocks.collega, isPending: false }) }));
-vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { iban_principale: "IT60X0542811101000000123456" } }) }));
+vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => mocks.aziendaInLettura ? { data: undefined, isLoading: true } : { data: { iban_principale: "IT60X0542811101000000123456" }, isLoading: false } }));
 vi.mock("@/hooks/useBonusFiscaliFlags", () => ({ useBonusFiscaliFlags: () => ({ bonusMultipli: false }) }));
 vi.mock("@/components/fatturazione/PreviewFattura", () => ({ PreviewFattura: (): null => null }));
 
@@ -60,6 +61,7 @@ beforeEach(() => {
   mocks.crea.mockResolvedValue({id:"nuova-fattura"});
   mocks.collega.mockResolvedValue(undefined);
   mocks.anagraficaError = null;
+  mocks.aziendaInLettura = false;
   mocks.tabelle = {
     order_work_phases: [fase("f1", "Opere murarie", 60, 20000), fase("f2", "Impianti", 0, 10000)],
     order_work_phase_voci: [
@@ -84,6 +86,19 @@ describe("Crea fattura: cosa fatturi", () => {
     expect(mocks.crea.mock.calls[0][0].cliente_snapshot).toMatchObject({ ragione_sociale: "Mario" });
     expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBeUndefined();
     expect(righeCreate()).toEqual([expect.objectContaining({ id: "fase:f1", prezzo_unitario: 12000, aliquota_iva: "10", descrizione: "Opere murarie — avanzamento lavori 60%" })]);
+  });
+
+  it("finché IBAN e regime dell'azienda non sono arrivati la fattura non si crea, e non si dice che l'IBAN manca", async () => {
+    mocks.aziendaInLettura = true;
+    apri();
+    await screen.findByRole("button", { name: "Fasi", pressed: true });
+    expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toBeDisabled();
+    expect(screen.queryByText(/Manca l'IBAN dell'azienda/)).not.toBeInTheDocument();
+    cleanup();
+    mocks.aziendaInLettura = false;
+    apri();
+    await screen.findByRole("button", { name: "Fasi", pressed: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Crea fattura ·/ })).toBeEnabled());
   });
 
   it("toglie il già fatturato di quella fase, letto dalle fatture", async () => {

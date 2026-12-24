@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AppointmentDialog, type AppointmentData } from "./AppointmentDialog";
 import { APPOINTMENT_LABELS, comparePlanningAppointments, isArchivedAppointment, isLegacyPlanningMarker, planningDay, planningTime } from "@/lib/orders/planning";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useFinestraPigra } from "@/hooks/useFinestraPigra";
 
 interface LinkedAppointmentsProps {
   orderId: string;
@@ -32,6 +33,7 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
   const qc = useQueryClient();
   const readonly = !editable || !companyId;
   const [dialogOpen, setDialogOpen] = useState(false);
+  const finestra = useFinestraPigra(dialogOpen);
   const [editing, setEditing] = useState<AppointmentData | null>(null);
   const [showAll, setShowAll] = useState(false);
   const { data: appointments = [], isLoading, isError, refetch } = useQuery({
@@ -85,7 +87,7 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
       </TesseraVoce>
       <div className="min-w-0 flex-1">
         <button type="button" className={"tap-compact block max-w-full break-words text-left text-sm font-semibold leading-5 enabled:hover:underline " + (apt.is_completed || cancelled ? "text-muted-foreground" : "")}
-          disabled={readonly} onClick={() => edit(apt)}>{apt.title}</button>
+          disabled={readonly} onPointerEnter={readonly ? undefined : finestra.prepara} onFocus={finestra.prepara} onClick={() => edit(apt)}>{apt.title}</button>
         <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{APPOINTMENT_LABELS[apt.appointment_type] ?? apt.appointment_type}</span>
           <span>{day ? format(parseISO(day), "d MMM yyyy", {locale: dateFnsCampo()}) : t("Data da verificare")}</span>
@@ -105,7 +107,7 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
         <h2 className="riquadro-commessa-titolo flex items-center"><ListTodo className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Da fare")}</h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {onNuovaAttivita && <Button aria-label={t("Nuova attività")} variant="outline" size="sm" className="max-sm:px-2" onClick={onNuovaAttivita}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuova attività")}</span><span className="xl:hidden">{t("Attività")}</span></Button>}
-          {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="max-sm:px-2" onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuovo appuntamento")}</span><span className="xl:hidden">{t("Appuntamento")}</span></Button>}
+          {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="max-sm:px-2" onPointerEnter={finestra.prepara} onFocus={finestra.prepara} onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuovo appuntamento")}</span><span className="xl:hidden">{t("Appuntamento")}</span></Button>}
         </div>
       </div>
       <div className="divide-y">
@@ -120,8 +122,8 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress, p
         {!isLoading && !isError && history.length > 0 && <details><summary className="cursor-pointer px-4 py-2 text-xs text-muted-foreground">{t("Storico appuntamenti ({n})", { n: history.length })}</summary><div className="divide-y border-t">{history.map(row)}</div></details>}
       </div>
     </section>
-    <AppointmentDialog open={dialogOpen} onOpenChange={setDialogOpen} appointment={editing}
+    {finestra.montata && <AppointmentDialog open={dialogOpen} onOpenChange={setDialogOpen} appointment={editing}
       onSaved={refresh} onDeleted={refresh} defaultOrderId={orderId} defaultAddress={defaultAddress}
-      defaultAppointmentType="sopralluogo_preventivo" showOrderSelect={false} hideMarketingFields requireTime />
+      defaultAppointmentType="sopralluogo_preventivo" showOrderSelect={false} hideMarketingFields requireTime />}
   </>;
 }

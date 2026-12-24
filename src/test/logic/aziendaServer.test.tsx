@@ -24,8 +24,10 @@ import {
   confrontaAziende,
   controlloDovuto,
   controlloNecessario,
+  sceltaFermaDaPrima,
   testoAvviso,
 } from "@/lib/auth/aziendaServer";
+import { MARGINE_MODIFICA_MS, ripresoDaPrima } from "@/lib/aperturaPagina";
 import { useAziendaDelServer } from "@/hooks/useAziendaDelServer";
 import { AvvisoAziendaServer } from "@/components/layouts/AvvisoAziendaServer";
 
@@ -60,6 +62,42 @@ describe("confronto fra schermata e server", () => {
     expect(testoAvviso(esito, "Alfa", "Beta").titolo).toBe("Stai guardando Alfa, ma il server sta lavorando su Beta");
     expect(testoAvviso(esito, "Alfa", null).titolo).toContain("un'altra azienda");
     expect(testoAvviso({ stato: "nessuna_azienda" }, "Alfa", null).titolo).toContain("non è più attivo");
+  });
+});
+
+describe("all'apertura della pagina", () => {
+  const apertura = Date.parse("2026-12-24T08:00:00Z");
+  const riga = (azienda: string, ms: number) => ({ company_id: azienda, updated_at: new Date(ms).toISOString() });
+
+  it("le letture già partite sono buone solo se la scelta è ferma da prima", () => {
+    expect(sceltaFermaDaPrima(riga("a", apertura - 86_400_000), "a", apertura)).toBe(true);
+    expect(sceltaFermaDaPrima(riga("a", apertura - MARGINE_MODIFICA_MS - 1), "a", apertura)).toBe(true);
+    // Dentro il margine, o dopo l'apertura: potrebbe averla scritta un'altra scheda.
+    expect(sceltaFermaDaPrima(riga("a", apertura - MARGINE_MODIFICA_MS), "a", apertura)).toBe(false);
+    expect(sceltaFermaDaPrima(riga("a", apertura + 300), "a", apertura)).toBe(false);
+  });
+
+  it("nel dubbio la risposta è no", () => {
+    expect(sceltaFermaDaPrima(riga("b", 0), "a", apertura)).toBe(false);
+    expect(sceltaFermaDaPrima(null, "a", apertura)).toBe(false);
+    expect(sceltaFermaDaPrima(undefined, "a", apertura)).toBe(false);
+    expect(sceltaFermaDaPrima(riga("a", 0), null, apertura)).toBe(false);
+    expect(sceltaFermaDaPrima({ company_id: "a", updated_at: "ieri" }, "a", apertura)).toBe(false);
+    // Il server non ha detto che ore sono da lui.
+    expect(sceltaFermaDaPrima(riga("a", 0), "a", null)).toBe(false);
+  });
+
+  it("legge la data come la scrive il database, coi microsecondi", () => {
+    expect(sceltaFermaDaPrima({ company_id: "a", updated_at: "2026-12-23T22:10:05.123456+00:00" }, "a", apertura)).toBe(true);
+    expect(sceltaFermaDaPrima({ company_id: "a", updated_at: "2026-12-24T09:00:01.5+01:00" }, "a", apertura)).toBe(false);
+  });
+
+  it("aggiorna solo i dati ripresi dalla memoria del browser", () => {
+    expect(ripresoDaPrima({ dataUpdatedAt: apertura - 1, fetchStatus: "idle" }, apertura)).toBe(true);
+    expect(ripresoDaPrima({ dataUpdatedAt: apertura - 1, fetchStatus: "fetching" }, apertura)).toBe(false);
+    expect(ripresoDaPrima({ dataUpdatedAt: apertura, fetchStatus: "idle" }, apertura)).toBe(false);
+    // Mai letto, o letto con un errore: non c'è niente di vecchio a schermo.
+    expect(ripresoDaPrima({ dataUpdatedAt: 0, fetchStatus: "idle" }, apertura)).toBe(false);
   });
 });
 
