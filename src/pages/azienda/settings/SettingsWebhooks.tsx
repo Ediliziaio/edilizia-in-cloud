@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import {InboundAutomationWebhooks} from '@/components/settings/InboundAutomationWebhooks';
 import { useEffect, useState } from "react";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
@@ -699,9 +700,11 @@ export default function SettingsWebhooks() {
             {webhooks.length > 0 && <> <span className="whitespace-nowrap font-medium text-foreground">{t("Attivi: {n} su {tot}", { n: activeCount, tot: webhooks.length })}</span></>}
           </p>
         </div>
-        <Button onClick={openCreate} className="h-9 shrink-0 self-start" size="sm" disabled={!canManageWebhooks || isLoading || isError}>
-          <Plus className="h-4 w-4 mr-2" />{t("Crea Webhook")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Crea Webhook"), onClick: openCreate, disabled: !canManageWebhooks || isLoading || isError }}>
+          <Button onClick={openCreate} className="h-9 shrink-0 self-start" size="sm" disabled={!canManageWebhooks || isLoading || isError}>
+            <Plus className="h-4 w-4 mr-2" />{t("Crea Webhook")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {!canManageWebhooks && (

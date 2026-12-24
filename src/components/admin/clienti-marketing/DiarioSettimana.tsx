@@ -46,15 +46,15 @@ function ModuloSettimana({
   return (
     <div className="grid gap-2 md:grid-cols-2">
       <label className="space-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Quali trend hai notato</span>
+        <span className="text-xs font-semibold">Quali trend hai notato</span>
         <Textarea rows={3} value={trend} onChange={(e) => setTrend(e.target.value)} placeholder="Il CPL è salito da 9 a 14 € da giovedì, e i lead del fine settimana non li richiama nessuno." className="resize-y text-sm" />
       </label>
       <label className="space-y-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">La cosa da fare questa settimana</span>
+        <span className="text-xs font-semibold">La cosa da fare questa settimana</span>
         <Textarea rows={3} value={cosaFare} onChange={(e) => setCosaFare(e.target.value)} placeholder="Una cosa sola, con un nome e una scadenza." className="resize-y text-sm" />
       </label>
       <div className="md:col-span-2 flex items-center gap-2">
-        <Button size="sm" disabled={!cambiato || salvataggio} onClick={() => onSalva({ settimana, trend, cosa_fare: cosaFare })} className="gap-1.5">
+        <Button size="sm" variant="outline" disabled={!cambiato || salvataggio} onClick={() => onSalva({ settimana, trend, cosa_fare: cosaFare })} className="gap-1.5">
           {salvataggio ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Salva la settimana
         </Button>
         {!cambiato && (trendIniziale || cosaFareIniziale) && <span className="text-[11px] text-muted-foreground">già scritto</span>}
@@ -69,10 +69,10 @@ export function DiarioSettimana({ righe, oggi, salvataggio, onSalva }: Props) {
   const passate = righe.filter((r) => r.settimana !== settimana).slice(0, 6);
 
   return (
-    <section className="rounded-xl border bg-card p-3 shadow-sm">
+    <section className="rounded-xl border bg-card p-3">
       <div className="mb-2 flex items-center gap-2">
         <NotebookPen className="h-4 w-4 text-muted-foreground" />
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-xs font-semibold">
           Il diario · settimana del {dataBreve(settimana, false, oggi)}
         </h3>
       </div>

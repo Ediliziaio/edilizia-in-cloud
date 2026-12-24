@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarOff, Clock, FileText, Repeat, Timer } from "lucide-react";
+import { CalendarDays, CalendarOff, Clock, FileText, ListChecks, Repeat, Timer } from "lucide-react";
 import { useTaskRecord } from "./taskRecord";
 import { useSecondaryTasks, type TaskRef } from "./TaskLinks";
 import {useT} from "@/lib/campo/lingua/LinguaCampo";
@@ -332,11 +332,16 @@ export function RelatedTasks({
   });
   const data = [...new Map([...(base??[]), ...secondary].map(row=>[row.id,row])).values()].slice(0,50);
   if (!data.length) return null;
+  const quante = data.length === 50 ? "50+" : String(data.length);
   return (
     <details className={"relative text-sm" + (inScheda ? "" : " max-sm:static")}>
       <summary className="flex min-h-8 cursor-pointer list-none items-center whitespace-nowrap rounded-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
-        {t("Attività")} ({data.length}
-        {data.length === 50 ? "+" : ""})
+        {inScheda ? <>{t("Attività")} ({quante})</> : <>
+          {/* Sul telefono la parola schiacciava il logo: icona e numero, il nome resta a chi ascolta. */}
+          <ListChecks className="mr-1 size-4 md:hidden" aria-hidden="true" />
+          <span className="max-md:sr-only">{t("Attività")}&nbsp;</span>
+          <span className="tabular-nums max-md:font-semibold">({quante})</span>
+        </>}
       </summary>
       <div className={"absolute right-0 z-50 max-h-80 w-64 overflow-auto rounded-xl border bg-background p-2 shadow-lg "
         + (inScheda ? "max-sm:w-52" : "max-sm:inset-x-3 max-sm:w-auto")}>

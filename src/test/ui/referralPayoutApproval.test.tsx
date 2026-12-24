@@ -51,18 +51,20 @@ it("mostra le richieste in distinta, scarica la stessa causale e riconcilia la r
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={queryClient}><PayoutApprovalTab /></QueryClientProvider>);
-  expect(await screen.findByText("Da riconciliare")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Distinta CSV" }));
+  const daRiconciliare = within(await screen.findByRole("table", { name: "Pagamenti approvati e da riconciliare" }));
+  expect(daRiconciliare.getByText("Da riconciliare")).toBeTruthy();
+  fireEvent.click(daRiconciliare.getByRole("button", { name: "Distinta CSV" }));
   await vi.waitFor(() => expect(demo.csv).toHaveBeenCalledWith(
     [expect.objectContaining({ amount: "82.00", reference: "EIC-DEMO-ALFA" })],
     expect.any(Array), "distinta-EIC-DEMO-ALFA.csv",
   ));
-  fireEvent.click(screen.getByRole("button", { name: "Riconcilia" }));
+  fireEvent.click(daRiconciliare.getByRole("button", { name: "Riconcilia" }));
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByLabelText("Riferimento transazione"), { target: { value: "DEMO-TRN-ALFA" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Conferma incrocio con la banca" }));
-  expect(await screen.findByText("DEMO-TRN-ALFA")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Riconcilia" })).toBeNull();
+  const storico = within(await screen.findByRole("table", { name: "Storico pagamenti" }));
+  expect(storico.getByText("DEMO-TRN-ALFA")).toBeTruthy();
+  expect(screen.queryAllByRole("button", { name: "Riconcilia" })).toHaveLength(0);
   expect(demo.rpc).toHaveBeenCalledWith("referral_payout_transition", {
     p_payout_id: "payout-a", p_action: "confirm", p_reference: "DEMO-TRN-ALFA",
   });

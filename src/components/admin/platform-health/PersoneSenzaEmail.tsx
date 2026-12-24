@@ -100,11 +100,11 @@ export function PersoneSenzaEmail() {
         {persone ? "Aggiornamento non riuscito: questo è l’ultimo elenco letto." : "Non riesco a leggere l’elenco delle persone."}
         <Button type="button" variant="outline" size="sm" onClick={() => void lettura.refetch()}>Riprova</Button>
       </div>}
-      {lettura.data?.troncato && <p role="note" className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 sm:px-5">
+      {lettura.data?.troncato && <p role="note" className="border-b border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:bg-orange-950/30 dark:text-orange-200 sm:px-4">
         Troppe email per leggerle tutte: l’elenco può non essere completo. Scegli un periodo più breve.
       </p>}
       {persone && (risultati.length ? <>
-        <p className="border-b px-4 py-2 text-xs text-muted-foreground sm:px-5">
+        <p className="border-b px-3 py-2 text-xs text-muted-foreground sm:px-4">
           {quante(risultati.length, "persona", "persone")} · {quante(risultati.reduce((n, p) => n + p.email.length, 0), "email non arrivata", "email non arrivate")}
         </p>
         <Tabella titolo="Chi non ha ricevuto le email" colonne={colonne} righe={risultati.slice(0, visibili).map((p) => rigaPersona(p, oggi))} />

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
-import { Tabs } from "@/components/ui/tabs";
-import { CompanyDetailNavigation } from "@/components/admin/company/CompanyDetailNavigation";
+import { Building2 } from "lucide-react";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { CompanyDetailNavigation, useAreeAzienda } from "@/components/admin/company/CompanyDetailNavigation";
 import {
   COMPANY_AREAS,
   COMPANY_SECTIONS,
@@ -32,26 +33,22 @@ describe("Scheda azienda in sei aree", () => {
     function Demo() {
       const [value, setValue] = useState("panoramica");
       return (
-        <Tabs value={value} onValueChange={setValue}>
+        <PaginaAzienda titolo="Azienda" icona={Building2} schede={useAreeAzienda({ value, onChange: setValue })}>
           <CompanyDetailNavigation value={value} onChange={setValue} />
-        </Tabs>
+        </PaginaAzienda>
       );
     }
     render(<Demo />);
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Relazione cliente" }));
-    expect(screen.getAllByRole("tab")).toHaveLength(4);
-    fireEvent.mouseDown(
-      screen.getByRole("tab", { name: "Percorso di avvio" }),
-      { button: 0, ctrlKey: false },
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Riepilogo" }),
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Relazione cliente" }));
-    expect(
-      screen.getByRole("tab", { name: "Percorso di avvio" }),
-    ).toHaveAttribute("aria-selected", "true");
+    const apri = (nome: string) => fireEvent.mouseDown(screen.getByRole("tab", { name: nome }), { button: 0, ctrlKey: false });
+    const sezioni = (area: string) => within(screen.getByRole("tablist", { name: `Sezioni: ${area}` })).getAllByRole("tab");
+    expect(within(screen.getByRole("tablist", { name: "Aree della scheda azienda" })).getAllByRole("tab")).toHaveLength(6);
+    expect(sezioni("Riepilogo")).toHaveLength(2);
+    apri("Relazione cliente");
+    expect(sezioni("Relazione cliente")).toHaveLength(4);
+    fireEvent.click(screen.getByRole("tab", { name: "Percorso di avvio" }));
+    apri("Riepilogo");
+    apri("Relazione cliente");
+    expect(screen.getByRole("tab", { name: "Percorso di avvio" })).toHaveAttribute("aria-selected", "true");
   });
   it("non considera inattivo da 30gg un account creato da 29gg e mai usato", () => {
     expect(

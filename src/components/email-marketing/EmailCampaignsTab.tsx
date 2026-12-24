@@ -419,11 +419,11 @@ export function EmailCampaignsTab() {
               <TableRow>
                 <TableHead>{t("Titolo")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("Invio")}</TableHead>
+                <TableHead>{t("Invio")}</TableHead>
                 {/* Date su una riga (a 1024 andavano a capo in tre: «31 lug / 2026 /
                     07:36») e «Ultima modifica» solo da 1280, per lasciare spazio al titolo. */}
-                <TableHead className="hidden whitespace-nowrap sm:table-cell">{t("Data di invio")}</TableHead>
-                <TableHead className="hidden whitespace-nowrap xl:table-cell">{t("Ultima modifica")}</TableHead>
+                <TableHead className="whitespace-nowrap">{t("Data di invio")}</TableHead>
+                <TableHead className="whitespace-nowrap md:max-xl:hidden">{t("Ultima modifica")}</TableHead>
                 <TableHead className="w-10 max-md:hidden" />
               </TableRow>
             </TableHeader>
@@ -461,7 +461,7 @@ export function EmailCampaignsTab() {
                     <TableCell>
                       <Badge variant={badge.variant} className={badge.className}>{t(badge.label)}</Badge>
                     </TableCell>
-                    <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
+                    <TableCell className="text-sm text-muted-foreground">
                       {c.status === "scheduled" && !isMobile ? (
                         <Button size="sm" variant="outline" onClick={event => {
                           event.stopPropagation();
@@ -475,10 +475,10 @@ export function EmailCampaignsTab() {
                         </Link>
                       ) : esitoInvio(c, t)}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {dataInvio ? format(new Date(dataInvio), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() }) : "—"}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                    <TableCell className="whitespace-nowrap text-muted-foreground md:max-xl:hidden">
                       {format(new Date(c.updated_at), "dd MMM yyyy", { locale: dateFnsCampo() })}
                     </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()} className="max-md:hidden">

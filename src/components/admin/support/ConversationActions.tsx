@@ -96,7 +96,7 @@ export function ConversationActions({
 
       {status !== "resolved" && status !== "closed" && (
         <Button
-          variant="default"
+          variant="outline"
           size="sm"
           className="h-8 text-xs gap-1 ml-auto"
           onClick={onResolve}

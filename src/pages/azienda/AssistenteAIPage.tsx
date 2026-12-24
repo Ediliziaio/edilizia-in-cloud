@@ -13,6 +13,7 @@
  *   4. Storia salvata in ai_persona_sessions + ai_persona_messages
  */
 
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -394,9 +395,11 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
       {embedded && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">{t("Chat con gli assistenti")}</h2>
-          <Button variant="outline" size="sm" onClick={handleNewChat} className="gap-2">
-            <Plus className="h-4 w-4" /> {t("Nuova chat")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: t("Nuova chat"), onClick: handleNewChat }}>
+            <Button variant="outline" size="sm" onClick={handleNewChat} className="gap-2">
+              <Plus className="h-4 w-4" /> {t("Nuova chat")}
+            </Button>
+          </NuovoInTestata>
         </div>
       )}
 

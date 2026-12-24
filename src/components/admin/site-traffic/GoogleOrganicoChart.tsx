@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import type { GiornoGoogleOrganico } from "@/hooks/useSitiGoogleMetriche";
 
@@ -7,7 +8,7 @@ const numero = new Intl.NumberFormat("it-IT");
 const giornoBreve = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", timeZone: "UTC" });
 const giornoIntero = new Intl.DateTimeFormat("it-IT", { dateStyle: "full", timeZone: "UTC" });
 const metriche = [
-  { chiave: "clic", nome: "Clic Search Console", colore: "#2563eb" },
+  { chiave: "clic", nome: "Clic Search Console", colore: "hsl(var(--primary))" },
   { chiave: "sessioni", nome: "Sessioni organiche GA4", colore: "#c2410c", tratteggio: "5 3" },
 ] as const;
 
@@ -23,7 +24,7 @@ export function GoogleOrganicoChart({ serie, giorni, mostraTabella, onMostraTabe
   if (!ciSonoDati) return null;
 
   return (
-    <div className="mt-4 min-w-0 rounded-lg border bg-card">
+    <div className="mt-3 min-w-0 rounded-lg border bg-card">
       <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3 sm:px-4">
         <div>
           <h4 className="text-sm font-semibold">Andamento giornaliero</h4>
@@ -37,7 +38,7 @@ export function GoogleOrganicoChart({ serie, giorni, mostraTabella, onMostraTabe
             ))}
           </div>
         </div>
-        <Button type="button" variant="ghost" size="sm" aria-expanded={mostraTabella} aria-controls={idTabella}
+        <Button type="button" variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-expanded={mostraTabella} aria-controls={idTabella}
           onClick={onMostraTabella}>
           {mostraTabella ? "Nascondi dati giornalieri" : "Mostra dati giornalieri"}
         </Button>

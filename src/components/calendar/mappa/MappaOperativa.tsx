@@ -580,7 +580,7 @@ export default function MappaOperativa({
     <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 dark:bg-background [&_button]:h-8 [&_button]:text-xs [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs">
       <div className="flex items-center gap-1">
         <Button size="icon" variant="ghost" aria-label={t("Giorno precedente")} onClick={() => cambiaData(dataAdiacente(giorno, -1))}><ChevronLeft className="size-4" /></Button>
-        <Input className="w-36" aria-label={t("Giorno della mappa")} type="date" value={giorno} onChange={e => cambiaData(e.target.value)} />
+        <Input className="w-36 md:max-lg:w-32" aria-label={t("Giorno della mappa")} type="date" value={giorno} onChange={e => cambiaData(e.target.value)} />
         <Button size="icon" variant="ghost" aria-label={t("Giorno successivo")} onClick={() => cambiaData(dataAdiacente(giorno, 1))}><ChevronRight className="size-4" /></Button>
       </div>
       <Button variant="outline" size="sm" onClick={() => cambiaData(partiNelFuso(new Date()).giorno)}>{t("Oggi")}</Button>
@@ -600,7 +600,7 @@ export default function MappaOperativa({
         <option value="">{t("Tutti gli stati")}</option>{stati.map(s => <option key={s} value={s}>{t(etichettaStato(s))}</option>)}
         {state.stato && !stati.includes(state.stato) && <option value={state.stato}>{t(etichettaStato(state.stato))}</option>}
       </select>
-      {(vendite || lavori) && <Button variant="outline" size="sm" onClick={() => avviaPosizione("destinazione")}><LocateFixed className="size-4" /> {t("Chi è più vicino?")}</Button>}</>}
+      {(vendite || lavori) && <Button variant="outline" size="sm" aria-label={t("Chi è più vicino?")} title={t("Chi è più vicino?")} onClick={() => avviaPosizione("destinazione")}><LocateFixed className="size-4" /> <span className="md:max-lg:hidden">{t("Chi è più vicino?")}</span></Button>}</>}
       {inBarra && <div className="ml-auto max-sm:ml-0">{inBarra}</div>}
     </div>
 

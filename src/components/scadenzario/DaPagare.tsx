@@ -75,7 +75,7 @@ export function DaPagare(props: Props) {
   // Mentre registra non si chiude: resterebbe a metà senza dire dove è arrivato.
   const [occupato, setOccupato] = useState(false);
   return <>
-    <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-lg:h-10" onClick={() => setAperto(true)}>
+    <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-md:h-10" onClick={() => setAperto(true)}>
       <Landmark aria-hidden="true" className="h-3.5 w-3.5" />{t("Da pagare")}
     </Button>
     <Dialog open={aperto} onOpenChange={v => { if (v || !occupato) setAperto(v); }}>

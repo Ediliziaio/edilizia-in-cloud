@@ -1,7 +1,8 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { quantitaOmogenea, quantitaRicevutaLegacy, formattaQuantitaPerUnita } from "@/lib/ddt/quantitaPerUnita";
 import type * as React from "react";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { useConsegneDDT } from "@/hooks/useConsegneDDT";
 import { PaginaDocumentoGenerale, percorsoDocumentoGenerale, useAspettoOperativo } from "@/components/orders/generali/design/ContestoOperativo";
@@ -124,6 +125,7 @@ function ContenutoDDTRicezioneDetail() {
   const ddtId = useIdDocumento(ddtIdIndirizzo);
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
+  const telefono = useIsMobile();
   const parametri = useParametriDocumento();
   // L1, 07/12/2026: dal caricamento della bolla (?conferma=1) si arriva sulla conferma già proposta.
   const daCaricamento = parametri.get("conferma") === "1";
@@ -559,31 +561,9 @@ function ContenutoDDTRicezioneDetail() {
     consegne?.scrollIntoView({ block: "start" });
   };
 
-  return (
-    <div className="riquadri-commessa space-y-3 pb-10">
-      {/* ═══════════════════════════════════════════════════════════
-          HEADER — back + title + status + azioni rapide
-          ═══════════════════════════════════════════════════════════ */}
-      <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
-        {/* Il numero della bolla tiene tutto lo spazio che gli serve (con sei bottoni accanto si leggeva «DDT TES…», 25/11/2026):
-            i bottoni vanno a capo solo quando non ci stanno davvero. */}
-        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-auto">
-          {!inPopup && !aspettoGenerale && <Button
-            variant="ghost"
-            size="sm"
-            // Torna da dove si è arrivati (Magazzino, ODA, Commesse): prima riportava sempre alla lista DDT di Commesse.
-            onClick={() => ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate("/azienda/ordini?tab=ddt")}
-            aria-label={t("Indietro")}
-            className="shrink-0"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>}
-          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileCheck className="size-5" /></span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-bold truncate">
-                {conSigla("DDT", ddt.numero_ddt)}
-              </h1>
+  // Torna da dove si è arrivati (Magazzino, ODA, Commesse): prima riportava sempre alla lista DDT di Commesse.
+  const indietroDdt = () => ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0 ? navigate(-1) : navigate("/azienda/ordini?tab=ddt");
+  const statoDdt = <>
               <DDTStatusBadge stato={ddt.stato} arrivo={arrivo} />
               {ddt.has_damages && ddt.stato !== "non_conforme" && (
                 <Badge className="bg-orange-50 text-orange-800 text-[10px]">
@@ -591,8 +571,8 @@ function ContenutoDDTRicezioneDetail() {
                   {t("danni segnalati")}
                 </Badge>
               )}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap mt-0.5">
+  </>;
+  const dettagliDdt = <>
               <p className="text-xs text-muted-foreground">
                 <Calendar className="h-3 w-3 inline mr-1" />
                 {format(new Date(ddt.data_ricezione), "dd MMMM yyyy", { locale: dateFnsCampo() })}
@@ -609,11 +589,8 @@ function ContenutoDDTRicezioneDetail() {
                   {t("verificato il {data}", { data: format(new Date(ddt.verified_at), "dd/MM/yyyy HH:mm", { locale: dateFnsCampo() }) })}
                 </p>
               )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
+  </>;
+  const azioniDdt = <>
           {/* 26/11/2026: comandi tutti da 32px come le altre testate; «Confronta» non più azzurro. */}
           <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setOriginaleAperto(true)}>
             <FileText className="size-4 max-sm:hidden" aria-hidden="true" /> {t("Originale")}
@@ -629,7 +606,7 @@ function ContenutoDDTRicezioneDetail() {
               onClick={markVerified}
               // È il passo che resta quando la merce è confermata; prima viene la conferma delle consegne, qui sotto.
               variant={arrivo === "tutta" ? "default" : "outline"}
-              className={BOTTONE_SECONDARIO}
+              className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
               disabled={updateDDT.isPending}
             >
               <ShieldCheck className="h-4 w-4" />
@@ -643,7 +620,7 @@ function ContenutoDDTRicezioneDetail() {
               size="sm"
               variant="outline"
               onClick={markNonConforme}
-              className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
+              className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}
               disabled={updateDDT.isPending}
             >
               <AlertTriangle className="h-4 w-4" />
@@ -652,7 +629,7 @@ function ContenutoDDTRicezioneDetail() {
           )}
           {!isEditingHeader ? (
             <>
-              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
+              <Button variant="outline" size="sm" onClick={startEditHeader} className={cn(BOTTONE_SECONDARIO, "max-lg:hidden")}>
                 <Edit3 className="h-4 w-4" />
                 <span className="hidden sm:inline">{t("Modifica")}</span>
               </Button>
@@ -662,7 +639,7 @@ function ContenutoDDTRicezioneDetail() {
                 onClick={handleDelete}
                 aria-label={t("Elimina il DDT")}
                 title={t("Elimina il DDT")}
-                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-sm:hidden"
+                className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive max-lg:hidden"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
@@ -670,7 +647,7 @@ function ContenutoDDTRicezioneDetail() {
                   bottoni in fila con il cestino rosso a portata di pollice. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8 sm:hidden" aria-label={t("Altre azioni sul DDT")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8 lg:hidden" aria-label={t("Altre azioni sul DDT")}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -703,13 +680,54 @@ function ContenutoDDTRicezioneDetail() {
               >
                 <X aria-hidden="true" /> {t("Annulla")}
               </Button>
-              <Button size="sm" className={BOTTONE_SECONDARIO} onClick={saveEditHeader} disabled={updateDDT.isPending}>
+              <Button size="sm" className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} onClick={saveEditHeader} disabled={updateDDT.isPending}>
                 {updateDDT.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Save aria-hidden="true" />} {t("Salva")}
               </Button>
             </>
           )}
+  </>;
+
+  return (
+    <div className="riquadri-commessa space-y-3 pb-10">
+      {/* ═══════════════════════════════════════════════════════════
+          HEADER — back + title + status + azioni rapide
+          ═══════════════════════════════════════════════════════════ */}
+      {telefono ? (
+        <TestataScheda titolo={conSigla("DDT", ddt.numero_ddt)} icona={FileCheck} azioni={azioniDdt} sotto={<>{statoDdt}{dettagliDdt}</>}
+          indietro={inPopup || aspettoGenerale ? undefined : { etichetta: t("Indietro"), onClick: indietroDdt }}
+          nuovo={isEditingHeader ? { etichetta: t("Salva"), icona: Save, disabled: updateDDT.isPending, onClick: () => void saveEditHeader() }
+            : canVerify ? { etichetta: t("Marca verificato"), icona: ShieldCheck, disabled: updateDDT.isPending, onClick: () => void markVerified() } : undefined} />
+      ) : (
+      <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
+        {/* Il numero della bolla tiene tutto lo spazio che gli serve (con sei bottoni accanto si leggeva «DDT TES…», 25/11/2026):
+            i bottoni vanno a capo solo quando non ci stanno davvero. */}
+        <div className="flex w-full items-center gap-2 min-w-0 sm:w-auto sm:flex-auto">
+          {!inPopup && !aspettoGenerale && <Button
+            variant="ghost"
+            size="sm"
+            onClick={indietroDdt}
+            aria-label={t("Indietro")}
+            className="shrink-0"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>}
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileCheck className="size-5" /></span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-bold truncate">
+                {conSigla("DDT", ddt.numero_ddt)}
+              </h1>
+              {statoDdt}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap mt-0.5">
+              {dettagliDdt}
+            </div>
+          </div>
         </div>
+
+        <div className="flex items-center gap-2 flex-wrap">{azioniDdt}</div>
       </div>
+      )}
 
       {/* ═══════════════════════════════════════════════════════════
           METADATI BASE CARD (con edit inline)

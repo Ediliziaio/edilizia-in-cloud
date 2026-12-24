@@ -1,3 +1,6 @@
+import { haPaginaPrima } from "@/lib/ui/indietro";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { logger } from "@/utils/logger";
 import { useNavigate } from "react-router-dom";
@@ -50,6 +53,7 @@ const PHONE_ALLOWED = /^[0-9+\-\s().]+$/;
 
 export default function CreateCustomer() {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const { effectiveCompany, user } = useAuth();
   const { toast } = useToast();
@@ -409,16 +413,21 @@ export default function CreateCustomer() {
     navigate("/azienda/clienti");
   };
 
+  const tornaIndietro = () => { if (!pendingRef.current && !createdRef.current) { if (haPaginaPrima()) navigate(-1); else navigate("/azienda/clienti", { replace: true }); } };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       {/* Header con pattern h-10 w-10 bg-primary/10 */}
+      {telefono ? (
+        <TestataScheda titolo={tr("Nuovo Cliente")} indietro={{ etichetta: tr("Torna indietro"), disabled: isSubmitting || showSuccessDialog, onClick: tornaIndietro }} />
+      ) : (
       <div className="flex items-start gap-3">
         <Button
           variant="ghost"
           size="icon"
           className="hidden md:inline-flex shrink-0"
           disabled={isSubmitting || showSuccessDialog}
-          onClick={() => { if (!pendingRef.current && !createdRef.current) navigate(-1); }}
+          onClick={tornaIndietro}
           aria-label={tr("Torna indietro")}
         >
           <ArrowLeft className="h-4 w-4" />
@@ -433,6 +442,7 @@ export default function CreateCustomer() {
           </p>
         </div>
       </div>
+      )}
 
       {permissions.solaLettura && (
         <Alert><AlertDescription>{tr("La modalità sola lettura non consente di creare clienti.")}</AlertDescription></Alert>

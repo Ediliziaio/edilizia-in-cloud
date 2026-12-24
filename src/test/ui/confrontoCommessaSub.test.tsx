@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, beforeEach } from "vitest";
 import { ConfrontoSubappalto } from "@/components/orders/ConfrontoSubappalto";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
+import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
+setupRadixMenus();
 const stato = vi.hoisted(() => ({ mutate: vi.fn(), errore: false }));
 vi.mock("@/hooks/useConfrontoSubappalto", () => ({
   useConfrontoSubappalto: () => ({
@@ -73,7 +75,7 @@ it("un errore non diventa un saldo a zero", () => {
   expect(screen.getByRole("alert")).toBeTruthy();
   expect(screen.queryByText("Fatturato netto")).toBeNull();
 });
-it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", () => {
+it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", async () => {
   const view = render(
     <PrevisioneFineLavori
       orderId="C"
@@ -98,11 +100,10 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
   expect(view.container.textContent).toContain("11.000,00");
   const grafico = screen.getByRole("group", { name: "Dal ricavo al risultato" });
   expect(grafico.textContent).toContain("11.000,00");
-  const select = screen.getByRole("combobox", { name: /Simula un ritardo/ });
-  fireEvent.change(select, { target: { value: "1" } });
+  await scegliNelMenu("Simula un ritardo", "Ritardo di 1 mese");
   expect(grafico.textContent).toContain("8.000,00");
   expect(view.container.textContent).toContain("6,67%");
-  fireEvent.change(select, { target: { value: "0" } });
+  await scegliNelMenu("Simula un ritardo", "Nessun ritardo");
   expect(view.container.textContent).toContain("11.000,00");
   expect(stato.mutate).not.toHaveBeenCalled();
 });

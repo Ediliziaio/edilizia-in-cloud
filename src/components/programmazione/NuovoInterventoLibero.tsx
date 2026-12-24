@@ -118,7 +118,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
             <button key={etichetta} type="button" onClick={() => { setMomento(m); setInizio(""); setFine(""); }}
               aria-pressed={!inizio && momento === m}
               className={cn("rounded px-1 py-1 text-[10px] leading-tight",
-                !inizio && momento === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
+                !inizio && momento === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
               {etichetta}
             </button>
           ))}

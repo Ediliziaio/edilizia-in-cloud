@@ -1,10 +1,9 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { purchaseOrderSearchFields, rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, usePurchaseOrderSearchContents, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
-import { createPortal } from "react-dom";
-import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
@@ -116,7 +115,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { PipelineAcquisti } from "@/components/acquisti/PipelineAcquisti";
 import {
   QuoteChip,
-  QuotePrimaryButton,
   type HubTab,
 } from "@/components/marketing/preventivi/ui/builderUI";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -400,7 +398,6 @@ export default function PurchaseOrdersList() {
   // Sul telefono le colonne affiancate non ci stanno: sempre l'elenco (a righe, vedi più sotto),
   // anche quando l'indirizzo chiede «vista=pipeline» (es. «Acquisti da fare»).
   const telefono = useIsMobile(640);
-  const slotAzioni = useSlotAzioniSezione(640);
   const vistaPrincipale = telefono ? "elenco" : filtri.vista;
   const archive = useOperationalArchive(
     "oda_ambito",
@@ -1104,14 +1101,9 @@ export default function PurchaseOrdersList() {
     <div className="space-y-3">
       {odaMovement.dialog}
       {rfqMovement.dialog}
-      {/* Telefono: «+» tondo sulla riga delle sezioni di Commesse, niente barra arancio a tutta riga. */}
-      {slotAzioni && createPortal(
-        <QuotePrimaryButton disabled={!puoAgire} onClick={() => setNewOpen(true)} size="sm" aria-label={tTesto("Nuovo ordine d'acquisto")} className="h-9 w-9 justify-center rounded-full p-0">
-          <Plus className="h-4 w-4" />
-        </QuotePrimaryButton>, slotAzioni)}
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta» nel «⋯», «Nuovo OdA»
           come «Nuova Commessa», niente frase sotto il titolo. */}
-      {!slotAzioni && <TestataScheda
+      <TestataScheda
         icona={ShoppingCart} titolo={tTesto("Acquisti")}
         azioni={
           /* Cosa manca da ordinare ed entro quando, in tutte le commesse. Dal telefono no
@@ -1123,13 +1115,13 @@ export default function PurchaseOrdersList() {
             </Link>
           </Button>
         }
-        altre={[
+        altre={telefono ? undefined : [
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV, disabled: !vedeCosti },
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: !vedeCosti },
           { gruppo: tTesto("OdA filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: !vedeCosti },
         ]}
         nuovo={{ etichetta: tTesto("Nuovo OdA"), onClick: () => setNewOpen(true), disabled: !puoAgire }}
-      />}
+      />
 
       {/* KPI — cliccabili: ognuno filtra la lista sotto, cosi' il numero
           porta direttamente agli ordini che lo compongono. */}
@@ -1526,7 +1518,7 @@ export default function PurchaseOrdersList() {
       ) : isLoading ? (
         <>
           {/* Mobile card skeleton */}
-          <div className="divide-y border rounded-lg sm:hidden">
+          <div className="elenco-telefono divide-y border rounded-lg sm:hidden">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
@@ -1590,34 +1582,21 @@ export default function PurchaseOrdersList() {
           {/* Telefono (collaudo 23/11/2026): schede invece della tabella, che da 390px
               tagliava fornitore e importi e scorreva di lato. Stessi dati, stessa pagina. */}
           {vista === "elenco" && (
-            <ul aria-label={tTesto("Ordini d’acquisto")} className="divide-y overflow-hidden rounded-lg border bg-card sm:hidden">
+            <ElencoTelefono etichetta={tTesto("Ordini d’acquisto")} className="sm:hidden">
               {visibili.map((o) => {
                 const ritardo = giorniDiRitardo(o);
                 return (
-                  <li key={o.id} className={o.status === "annullato" ? "opacity-50" : undefined}>
-                    <button type="button" onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
-                      className="flex w-full items-start gap-3 px-3 py-2.5 text-left active:bg-muted">
-                      <span className="min-w-0 flex-1">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <span className="shrink-0 font-mono text-[11px] font-semibold text-muted-foreground">{o.oda_number}</span>
-                          <QuoteChip variant={STATUS_CHIP_VARIANT[o.status] || "default"}>{tTesto(STATUS_LABELS[o.status] || o.status)}</QuoteChip>
-                        </span>
-                        <span className="mt-0.5 block truncate text-sm font-semibold">{o.suppliers?.name || tTesto("Fornitore da scegliere")}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{o.orders?.order_code ? (o.orders.deleted_at ? tTesto("Commessa {codice} · nel cestino", { codice: o.orders.order_code }) : tTesto("Commessa {codice}", { codice: o.orders.order_code })) : tTesto("Senza commessa")}</span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        {vedeCosti && <span className="block text-sm font-bold tabular-nums">{formatCurrency(Number(o.total))}</span>}
-                        {o.expected_delivery_date && (
-                          <span className={cn("block text-[11px]", ritardo !== null ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                            {ritardo !== null ? tTesto("In ritardo {ritardo}gg", { ritardo: String(ritardo ?? "") }) : tTesto("Arrivo {valore}", { valore: format(new Date(o.expected_delivery_date), "dd/MM", { locale: dateFnsCampo() }) })}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                  </li>
+                  <RigaElenco key={o.id} spenta={o.status === "annullato"} onApri={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
+                    titolo={o.suppliers?.name || tTesto("Fornitore da scegliere")}
+                    nota={note(o.oda_number, o.orders?.order_code ? (o.orders.deleted_at ? tTesto("Commessa {codice} · nel cestino", { codice: o.orders.order_code }) : o.orders.order_code) : tTesto("Senza commessa"))}
+                    altraNota={o.expected_delivery_date && (ritardo !== null
+                      ? <StatoRiga tono="rosso">{tTesto("In ritardo {ritardo}gg", { ritardo: String(ritardo ?? "") })}</StatoRiga>
+                      : tTesto("Arrivo {valore}", { valore: format(new Date(o.expected_delivery_date), "dd/MM", { locale: dateFnsCampo() }) }))}
+                    valore={vedeCosti ? formatCurrency(Number(o.total)) : null}
+                    stato={tTesto(STATUS_LABELS[o.status] || o.status)} />
                 );
               })}
-            </ul>
+            </ElencoTelefono>
           )}
           <div className={cn(vista === "elenco" && "max-sm:hidden")}>
           <OperationalTable label={tTesto("Elenco ordini d’acquisto")}>

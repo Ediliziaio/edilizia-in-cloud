@@ -214,11 +214,11 @@ const COLONNE_PREVENTIVI = [
   { chiave: "numero", etichetta: "Numero", fissa: true },
   { chiave: "cliente", etichetta: "Cliente" },
   { chiave: "oggetto", etichetta: "Oggetto" },
+  { chiave: "stato", etichetta: "Stato" },
+  { chiave: "totale", etichetta: "Totale" },
   { chiave: "tipo", etichetta: "Tipo" },
   { chiave: "modello", etichetta: "Modello" },
   { chiave: "commerciale", etichetta: "Commerciale" },
-  { chiave: "stato", etichetta: "Stato" },
-  { chiave: "totale", etichetta: "Totale" },
   { chiave: "situazione", etichetta: "Situazione" },
   { chiave: "scadenza", etichetta: "Scadenza" },
   { chiave: "creato", etichetta: "Creato", spentaDiSerie: true },
@@ -259,7 +259,7 @@ function formatDateSafe(s: string | null | undefined): string {
 export function UnifiedPreventiviList() {
   const tr = useT();
   const navigate = useNavigate();
-  const isMobile = useIsMobile(1024);
+  const isMobile = useIsMobile();
   const telefono = useIsMobile(640);
   // Telefono: stato, tipo e ordine in un pannello dal basso (erano una barra
   // con cestino e contatore, una riga di chip e una riga di schede di stato).
@@ -1372,7 +1372,7 @@ export function UnifiedPreventiviList() {
       )}
       {/* ─── Telefono: ricerca e bottone dei filtri ─── */}
       <CercaConFiltri
-        className="lg:hidden [&_input]:h-11 [&_input]:text-base [&_button]:h-11 [&_button]:w-11"
+        className="md:hidden [&_input]:h-11 [&_input]:text-base [&_button]:h-11 [&_button]:w-11"
         valore={search}
         onCambia={setSearch}
         segnaposto={tr("Cerca preventivi")}
@@ -1424,12 +1424,12 @@ export function UnifiedPreventiviList() {
       </PannelloFiltri>
 
       {/* Ricerca e filtri restano nello stesso posto nelle due viste. */}
-      <div className="max-lg:hidden">
+      <div className="max-md:hidden">
       <BarraElenco
         label={tr("Filtri")}
         sotto={filtriAttivi || undefined}
         destra={<>
-          <span role="status" className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground">{tr("{n} preventivi", { n: filtered.length })}</span>
+          <span role="status" className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground max-lg:sr-only">{tr("{n} preventivi", { n: filtered.length })}</span>
           {!isMobile && canExportClients && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportExcel} disabled={erroreElenco || isLoading || exporting || !filtered.length} aria-label={tr("Esporta Excel")} title={tr("Esporta Excel")}>{exporting ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}</Button>}
           <BottoneGrafici aperti={insightsOpen} onCambia={setInsightsOpen} />
           {visualizzazione === "elenco" && <SceltaColonne colonne={colonne} compatto />}
@@ -1444,7 +1444,7 @@ export function UnifiedPreventiviList() {
           <option value="all">{tr("Tutti gli stati")} · {tabCounts.all}</option>
           {(["bozza", "in_corso", "vinto", "perso", "altro"] as UnifiedStato[]).map(stato => <option key={stato} value={stato}>{tr(STATO_UNIF_LABEL[stato].label)} · {tabCounts[stato]}</option>)}
         </UniformSelect>
-        <UniformSelect aria-label={tr("Tipo preventivo")} value={filters.tipi.length > 1 ? "multipli" : filters.tipi[0] ?? "tutti"} onChange={e => setFilters({ ...filters, tipi: e.target.value === "tutti" ? [] : [e.target.value as PreventivoTipo] })} className="h-8 w-auto min-w-[110px] text-xs">
+        <UniformSelect aria-label={tr("Tipo preventivo")} value={filters.tipi.length > 1 ? "multipli" : filters.tipi[0] ?? "tutti"} onChange={e => setFilters({ ...filters, tipi: e.target.value === "tutti" ? [] : [e.target.value as PreventivoTipo] })} className="h-8 w-auto min-w-[110px] text-xs max-lg:hidden">
           <option value="tutti">{tr("Tutti i tipi")}</option>
           {filters.tipi.length > 1 && <option value="multipli" disabled>{tr("{n} selezionati", { n: filters.tipi.length })}</option>}
           {Array.from(new Set([...tipiPresenti, ...filters.tipi])).map(tipo => <option key={tipo} value={tipo}>{tr(TIPO_LABEL[tipo].label)}</option>)}
@@ -1454,13 +1454,13 @@ export function UnifiedPreventiviList() {
         {(search !== "" || statoTab !== "all" || vista !== "tutte" || advancedFiltersCount > 0) && <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1 px-2 text-xs" onClick={reset}><X className="size-3.5" /> {tr("Azzera filtri")}</Button>}
       </BarraElenco>
       </div>
-      <div className="flex items-center justify-between gap-2 lg:hidden">
+      <div className="flex items-center justify-between gap-2 md:hidden">
         <span className="px-1 text-xs text-muted-foreground">{tr("{n} preventivi", { n: filtered.length })}</span>
         <OperationalViewSwitch value={visualizzazione} onChange={setVisualizzazione} label="Vista preventivi" />
       </div>
       {vista === "bozze_vuote" && puoEliminare && bozzeVuoteVisibili.length > 0 && <Button variant="outline" size="sm" onClick={() => sel.toggleAll(bozzeVuoteVisibili.map(r => `${r.tipo}:${r.id}`))}>{tr(bozzeVuoteVisibili.every(r => sel.isSelected(`${r.tipo}:${r.id}`)) ? "Deseleziona le {n} bozze vuote" : "Seleziona le {n} bozze vuote", { n: bozzeVuoteVisibili.length })}</Button>}
 
-      {!isMobile && insightsOpen && <section aria-label={tr("Andamento e statistiche dei preventivi")} className="space-y-4 rounded-xl border bg-card p-4 max-lg:hidden">
+      {!isMobile && insightsOpen && <section aria-label={tr("Andamento e statistiche dei preventivi")} className="space-y-4 rounded-xl border bg-card p-4 max-md:hidden">
       {/* ─── Striscia navy avanzata: solo desktop. Su mobile è superflua — i 4 KPI
           sopra bastano e conversione/pipeline sono già nei loro hint. ─── */}
       {!isMobile && (
@@ -1506,16 +1506,16 @@ export function UnifiedPreventiviList() {
               <Skeleton className="h-10" />
             </div>
           ) : allRows.length === 0 ? (
-            <div className="p-10 text-center max-lg:p-5">
-              <Inbox className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-lg:hidden" />
+            <div className="p-10 text-center max-md:p-5">
+              <Inbox className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />
               <p className="text-sm font-medium">{tr("Nessun preventivo ancora")}</p>
-              <p className="text-xs text-muted-foreground mt-1 max-lg:hidden">
+              <p className="text-xs text-muted-foreground mt-1 max-md:hidden">
                 {tr("Crea il primo preventivo dal bottone in alto.")}
               </p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="p-10 text-center max-lg:p-5">
-              <Search className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-lg:hidden" />
+            <div className="p-10 text-center max-md:p-5">
+              <Search className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />
               <p className="text-sm font-medium">{tr("Nessun risultato con i filtri attuali")}</p>
               <div className="flex gap-2 justify-center mt-3">
                 <Button variant="outline" size="sm" onClick={() => isMobile ? setFiltriMobileAperti(true) : setFiltersOpen(true)} className="text-xs gap-1">
@@ -1540,7 +1540,7 @@ export function UnifiedPreventiviList() {
                   puoModificare={canEditPreventivi} puoEliminare={puoEliminare} puoDuplicare={sapDuplicare} inDuplicazione={inDuplicazione}
                   duplica={r => void duplica(r)} cestina={setDaCestinare} sposta={spostaPreventivo} apri={mostra} />
               ) : (
-              <div className="hidden lg:block">
+              <div className="hidden md:block">
                 <BarraScorrimentoOrizzontale contenitore={scrollTabella} className="mx-3 my-2" />
                 <Table wrapperRef={setScrollTabella} className="w-full text-xs [&_td]:px-2 [&_th]:px-2 [&_td]:py-2">
                   <TableHeader><TableRow className="bg-slate-50/60">
@@ -1597,7 +1597,7 @@ export function UnifiedPreventiviList() {
               {/* Telefono: una riga per preventivo (cliente; numero, tipo e data;
                   importo e stato a destra). Erano schede da tre righe con due
                   etichette colorate e l'icona del commerciale: quattro a schermo. */}
-              <div className={cn("lg:hidden divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
+              <div className={cn("md:hidden elenco-telefono divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
                 {pageRows.map((r) => {
                   const tipoCfg = TIPO_LABEL[r.tipo];
                   const statoCfg = targaStato(r);

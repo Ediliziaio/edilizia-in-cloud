@@ -17,6 +17,7 @@
  *   - In sola lettura non compare nessun comando che cambi le carte.
  */
 
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import {
@@ -404,7 +405,7 @@ export default function SettingsDocumentiAzienda() {
         )}
         {/* Anche per chi consulta soltanto: prepara la cartella, non cambia le carte. */}
         {conUnFile && (
-          <Button type="button" variant="outline" className="shrink-0 px-2 sm:px-4" onClick={() => setCartella(true)}>
+          <Button type="button" variant="outline" className="shrink-0 px-2 max-md:hidden sm:px-4" onClick={() => setCartella(true)}>
             <FolderDown className="mr-2 hidden h-4 w-4 sm:block" />
             {t("Cartella per la gara")}
           </Button>
@@ -426,18 +427,21 @@ export default function SettingsDocumentiAzienda() {
                 e.target.value = '';
               }}
             />
-            <Button type="button" variant="outline" className={`shrink-0 px-2 sm:px-4 ${conUnFile ? '' : 'col-span-2'}`} onClick={() => bulkInputRef.current?.click()}>
+            <Button type="button" variant="outline" className="shrink-0 px-2 max-md:hidden sm:px-4" onClick={() => bulkInputRef.current?.click()}>
               <FolderUp className="mr-2 hidden h-4 w-4 sm:block" />
               {t("Carica più file")}
             </Button>
           </>
         )}
-        {puoModificare && (
-          <Button onClick={() => setNuovo(true)} className="col-span-2 shrink-0">
+        <NuovoInTestata dati={puoModificare && { etichetta: t("Aggiungi documento"), onClick: () => setNuovo(true) }} altre={[
+          ...(puoModificare ? [{ etichetta: t("Carica più file"), icona: FolderUp, onSelect: () => bulkInputRef.current?.click() }] : []),
+          ...(conUnFile ? [{ etichetta: t("Cartella per la gara"), icona: FolderDown, onSelect: () => setCartella(true) }] : []),
+        ]}>
+          {puoModificare && <Button onClick={() => setNuovo(true)} className="shrink-0">
             <Plus className="mr-2 h-4 w-4" />
             {t("Aggiungi documento")}
-          </Button>
-        )}
+          </Button>}
+        </NuovoInTestata>
       </div>
       )}
 

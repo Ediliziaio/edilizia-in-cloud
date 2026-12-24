@@ -44,7 +44,8 @@ export function useAssegnaAlleFasi(orderId: string) {
       return data as unknown as EsitoAssegnazione;
     },
     onSuccess: (esito) => {
-      toast.success(testoEsitoAssegnazione(esito));
+      // Stesso id della pianificazione: un salvataggio, un avviso solo.
+      toast.success(testoEsitoAssegnazione(esito), { id: "assegna-fasi" });
       refreshWorkQueries(qc, orderId, companyId);
       void invalidaSquadreCollegate(qc);
     },

@@ -1,13 +1,13 @@
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { useState, useRef, useEffect, useCallback, lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { CategorieCassaConfig } from "@/components/controllo-gestione/CategorieCassaConfig";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, RefreshCw, Loader2, TrendingUp, Settings, Receipt, ChevronDown } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Landmark, LayoutDashboard, CreditCard, ArrowLeftRight, RefreshCw, Loader2, TrendingUp, Settings, Receipt } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { BANKING_QUERY_KEYS } from "@/lib/banking/queryKeys";
@@ -34,7 +34,6 @@ import { useManualTreasury } from "@/hooks/useManualTreasury";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Il collegamento e il recupero delle banche devono restare disponibili anche sul telefono.
@@ -230,18 +229,7 @@ function TesoreriaAzienda() {
 
   if (!hasConnections && !hasManualAccounts) {
     return (
-      <div className="space-y-6 max-sm:space-y-3">
-        <div className="testata-pagina rounded-2xl border border-border bg-gradient-to-br from-card via-card to-orange-50/40 px-4 dark:to-orange-500/5 py-5 shadow-sm sm:px-6">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <Landmark className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{tr("Tesoreria")}</h1>
-              <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">{tr("Gestisci conti bancari e monitora il cash flow in tempo reale.")}</p>
-            </div>
-          </div>
-        </div>
+      <PaginaAzienda titolo={tr("Tesoreria")} icona={Landmark}>
         <BankConnectionsCard onChanged={handleConnectionChanged} handleReturn={false} />
 
         <Button variant="outline" onClick={() => handleTabChange("note-spese")}>
@@ -260,100 +248,32 @@ function TesoreriaAzienda() {
           </div>
           <ManualTreasuryPanel />
         </div>
-      </div>
+      </PaginaAzienda>
     );
   }
 
   const schedaVisibile = activeTab;
-  const SCHEDE_ALTRO = [
-    ...(permessi.canViewForecast && permessi.canViewBankBalances
-      ? [{value:"previsioni",label:tr("Previsioni"),icon:TrendingUp}] : []),
-    { value: "note-spese", label: tr("Note Spese"), icon: Receipt },
-    { value: "impostazioni", label: tr("Impostazioni"), icon: Settings },
+  // Le sei schede stanno tutte nella barra (24/12/2026): prima tre finivano dietro «Altro».
+  const voci = [
+    { id: "overview", label: tr("Panoramica"), icon: LayoutDashboard },
+    { id: "conti", label: tr("Conti e banche"), shortLabel: tr("Conti"), icon: CreditCard },
+    { id: "transazioni", label: tr("Movimenti e riconciliazione"), shortLabel: tr("Movimenti"), icon: ArrowLeftRight },
+    ...(permessi.canViewForecast && permessi.canViewBankBalances ? [{ id: "previsioni", label: tr("Previsioni"), icon: TrendingUp }] : []),
+    { id: "note-spese", label: tr("Note Spese"), icon: Receipt },
+    { id: "impostazioni", label: tr("Impostazioni"), icon: Settings },
   ];
-  const schedaInAltro = SCHEDE_ALTRO.find((s) => s.value === schedaVisibile);
 
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      <div className="testata-pagina rounded-2xl border border-border bg-gradient-to-br from-card via-card to-orange-50/40 px-4 dark:to-orange-500/5 py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <Landmark className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{tr("Tesoreria")}</h1>
-              <p className="mt-0.5 hidden text-sm text-muted-foreground sm:block">
-                {tr("Gestisci conti bancari e monitora il cash flow in tempo reale.")}
-              </p>
-            </div>
-          </div>
-          {/* Mobile: via l'etichetta «Open Banking», sincronizza a sola icona. */}
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" className="text-xs max-sm:hidden">{hasConnections ? tr("Open Banking · PSD2") : tr("Gestione manuale")}</Badge>
-            {hasConnections && (
-              <Button onClick={handleSync} disabled={syncing} size="sm" aria-label={tr("Sincronizza")} className={cn(BOTTONE_NUOVO, "max-sm:h-8 max-sm:w-8 max-sm:px-0")}>
-                {syncing ? <Loader2 className="h-4 w-4 mr-2 animate-spin max-sm:mr-0" /> : <RefreshCw className="h-4 w-4 mr-2 max-sm:mr-0" />}
-                <span className="max-sm:hidden">{tr("Sincronizza")}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <Tabs value={schedaVisibile} onValueChange={handleTabChange} className="space-y-6 max-sm:space-y-3">
-        {/* Mobile: riga singola scrollabile invece di flex-wrap (8 tab = muro
-            di 3-4 righe su 375px). */}
-        {/* Mobile: quattro linguette affiancate, compreso l'accesso alle banche. */}
-        {/* Da 640: icone delle linguette solo da 1536 (senza, a 1280 ci stanno
-            tutte e otto su una riga). */}
-        <TabsList className="flex h-auto w-full flex-nowrap overflow-x-auto scrollbar-hide justify-start sm:flex-wrap sm:overflow-visible [&>button]:shrink-0 sm:max-2xl:[&_[role=tab]>svg]:hidden max-sm:grid max-sm:grid-cols-4 max-sm:rounded-lg max-sm:p-1 max-sm:shadow-none max-sm:[&_svg]:hidden">
-          <TabsTrigger value="overview" className="tap-compact gap-2 max-sm:h-8 max-sm:text-xs">
-            <LayoutDashboard className="h-4 w-4" /> <span>{tr("Panoramica")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="conti" className="tap-compact gap-2 max-sm:h-8 max-sm:text-xs">
-            <CreditCard className="h-4 w-4" /><span className="max-sm:hidden">{tr("Conti e banche")}</span><span className="sm:hidden">{tr("Conti")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="transazioni" className="tap-compact gap-2 max-sm:h-8 max-sm:text-xs">
-            <ArrowLeftRight className="h-4 w-4" /> <span className="max-sm:hidden">{tr("Movimenti e riconciliazione")}</span><span className="sm:hidden">{tr("Movimenti")}</span>
-          </TabsTrigger>
-          {permessi.canViewForecast && permessi.canViewBankBalances && <TabsTrigger value="previsioni" className="hidden gap-2 xl:inline-flex">
-            <TrendingUp className="h-4 w-4" /> {tr("Previsioni")}
-          </TabsTrigger>}
-          <TabsTrigger value="note-spese" className="hidden gap-2 xl:inline-flex">
-            <Receipt className="h-4 w-4" /> {tr("Note Spese")}
-          </TabsTrigger>
-          <TabsTrigger value="impostazioni" className="hidden gap-2 xl:inline-flex">
-            <Settings className="h-4 w-4" /> {tr("Impostazioni")}
-          </TabsTrigger>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-w-0 max-sm:px-1 max-sm:text-xs xl:hidden",
-                  schedaInAltro && "bg-background text-foreground shadow-sm",
-                )}
-              >
-                <span className="truncate">{schedaInAltro ? schedaInAltro.label : tr("Altro")}</span>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {SCHEDE_ALTRO.map((s) => (
-                <DropdownMenuItem
-                  key={s.value}
-                  className={cn("gap-2", s.value === schedaVisibile && "font-semibold")}
-                  onSelect={() => handleTabChange(s.value)}
-                >
-                  <s.icon className="h-4 w-4" />
-                  {s.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </TabsList>
-
+    <PaginaAzienda titolo={tr("Tesoreria")} icona={Landmark}
+      azioni={<>
+        <Badge variant="outline" className="text-xs max-md:hidden">{hasConnections ? tr("Open Banking · PSD2") : tr("Gestione manuale")}</Badge>
+        {hasConnections && (
+          <Button onClick={handleSync} disabled={syncing} size="sm" className={BOTTONE_NUOVO}>
+            {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}{tr("Sincronizza")}
+          </Button>
+        )}
+      </>}
+      schede={{ label: tr("Tesoreria"), voci, scelta: schedaVisibile, onCambia: handleTabChange }}>
         <TabsContent value="overview">
           <TreasuryOverview companyId={effectiveCompany?.id || ""} refreshKey={refreshKey} onNavigateToTransactions={() => handleTabChange("transazioni")} />
         </TabsContent>
@@ -389,7 +309,6 @@ function TesoreriaAzienda() {
             <CategorieCassaConfig />
           </div>
         </TabsContent>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -168,9 +168,9 @@ describe("Portal Course Grants — contratto", () => {
       expect(portalPageSource).toContain("isCourseReadOnly");
     });
 
-    it("CourseCard mostra badge Piattaforma quando platform", () => {
+    it("un corso della piattaforma porta la scritta «Piattaforma»", () => {
       expect(portalPageSource).toContain('course.sourceType === "platform"');
-      expect(portalPageSource).toContain("⚡ Piattaforma");
+      expect(portalPageSource).toContain('{t("Piattaforma")}');
     });
 
     it("CourseBuilder disabilita Modulo/Materiale/Pubblica per platform", () => {

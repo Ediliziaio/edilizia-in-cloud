@@ -288,7 +288,7 @@ export function ForecastCashChart({
       ) : (
         <>
           {estremi && (
-            <div className="mx-5 mt-4 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2 sm:mx-6">
+            <div className="mx-5 mt-4 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2 sm:mx-6">
               <StatGrafico etichetta={t("Più alto")} valore={money(estremi.alto.balance)} nota={dateLabel(estremi.alto.start)} />
               <StatGrafico
                 etichetta={t("Più basso")}

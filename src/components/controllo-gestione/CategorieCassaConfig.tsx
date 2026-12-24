@@ -151,7 +151,7 @@ export function CategorieCassaConfig() {
                   return (
                     <div key={cat.id}>
                       <div className="flex items-center gap-2 px-3 py-2">
-                        <button type="button" onClick={() => apriChiudi(cat.id)} aria-expanded={aperta} className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm">
+                        <button type="button" onClick={() => apriChiudi(cat.id)} aria-expanded={aperta} className="flex min-w-0 flex-1 items-center gap-2 max-[379px]:flex-wrap max-[379px]:gap-y-0 text-left text-sm">
                           <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", !aperta && "-rotate-90")} aria-hidden />
                           <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">{cat.codice}</span>
                           <span className="truncate font-medium">{cat.nome}</span>

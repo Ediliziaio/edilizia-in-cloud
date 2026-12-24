@@ -176,9 +176,10 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     { titolo: t("Variante"), principale: true, cella: odv => (
       <div className="min-w-0">
         <p className="font-medium sm:truncate" title={odv.titolo}><span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground">#{odv.numero_odv}</span>{odv.titolo}</p>
-        <p className="truncate text-xs font-normal text-muted-foreground" title={odv.descrizione}>{odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione}</p>
       </div>
     ) },
+    { titolo: t("Motivo"), soloSePiena: true, cella: odv => { const testo = odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione;
+      return testo ? <span className="block text-xs text-muted-foreground sm:max-w-[13rem] sm:truncate" title={odv.descrizione ?? undefined}>{testo}</span> : VUOTO; } },
     { titolo: t("Importo"), destra: true, cella: odv => odv.impatto_economico === null ? NASCOSTO : <span className="font-medium">{formatCurrency(odv.impatto_economico)}</span> },
     { titolo: t("Giorni"), destra: true, cella: odv => (odv.impatto_giorni > 0 ? `+${odv.impatto_giorni}` : VUOTO) },
     { titolo: t("Stato"), cella: odv => {
@@ -287,10 +288,10 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
             {fasiDaVarianti.isError && <p role="alert" className="mb-2 text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
             <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id}
               barra={<>
+                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
                 <FiltriPillola etichetta={t("Filtra le varianti per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
                   voci={stati.map(([id, nome]) => ({ chiave: id, etichetta: t(nome), sempre: id === "tutti", avviso: id === "in_attesa",
                     valore: (odvList as WorkflowVariation[]).filter(o => corrisponde(o, id)).length }))} />
-                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
               </>}
               vuoto={<EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button>}>{t("Nessuna corrispondenza.")}</EmptyRow>} />
           </div>

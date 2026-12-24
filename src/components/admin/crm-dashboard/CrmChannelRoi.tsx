@@ -9,8 +9,10 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Radar, Loader2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Radar } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Riquadro } from "./Riquadro";
 
 const eur0 = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
 const DAY = 24 * 60 * 60 * 1000;
@@ -98,66 +100,39 @@ export function CrmChannelRoi({ companyId, days }: { companyId: string; days: nu
   const anyCost = (q.data ?? []).some((r) => r.spend > 0);
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Radar className="h-4 w-4" aria-hidden="true" /> ROI per canale
-          <span className="ml-auto text-xs font-normal text-muted-foreground">ultimi {days} giorni · scala i verdi, taglia i rossi</span>
-        </div>
-
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nessuna spesa e nessuna vendita nel periodo: registra le spese per canale per confrontarli.</p>
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
-                <thead>
-                  <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                    <th className="pb-2 font-medium">Canale</th>
-                    <th className="pb-2 text-right font-medium">Spesa</th>
-                    <th className="hidden pb-2 text-right font-medium sm:table-cell">Lead</th>
-                    <th className="hidden pb-2 text-right font-medium sm:table-cell">CPL</th>
-                    <th className="pb-2 text-right font-medium">Ricavo</th>
-                    <th className="pb-2 text-right font-medium">ROAS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const roas = r.spend > 0 ? r.revenue / r.spend : null;
-                    const cpl = r.leads > 0 && r.spend > 0 ? r.spend / r.leads : null;
-                    const color = roas == null ? "hsl(var(--muted-foreground))" : roas >= 3 ? "hsl(160 84% 39%)" : roas >= 1 ? "hsl(43 96% 56%)" : "hsl(0 84% 60%)";
-                    return (
-                      <tr key={r.source} className="border-b last:border-0">
-                        <td className="py-2 pr-2 font-medium">{prettify(r.source)}</td>
-                        <td className="py-2 text-right tabular-nums">{r.spend > 0 ? eur0(r.spend) : "—"}</td>
-                        <td className="hidden py-2 text-right tabular-nums text-muted-foreground sm:table-cell">{r.leads}</td>
-                        <td className="hidden py-2 text-right tabular-nums text-muted-foreground sm:table-cell">{cpl != null ? eur0(cpl) : "—"}</td>
-                        <td className="py-2 text-right tabular-nums">{r.revenue > 0 ? eur0(r.revenue) : "—"}</td>
-                        <td className="py-2 text-right">
-                          {roas != null ? (
-                            <span className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: color }}>
-                              {roas.toFixed(1)}×
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!anyCost && (
-              <p className="mt-2 text-[11px] text-muted-foreground">Registra le spese per canale per calcolare CPL e ROAS.</p>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="ROI per canale" icona={Radar} nota={`ultimi ${days} giorni · scala i verdi, taglia i rossi`} tabella inAttesa={q.isLoading}
+      vuoto={rows.length === 0 && "Nessuna spesa e nessuna vendita nel periodo: registra le spese per canale per confrontarli."}
+      piede={!anyCost && "Registra le spese per canale per calcolare CPL e ROAS."}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Canale</TableHead>
+            <TableHead className="text-right">Spesa</TableHead>
+            <TableHead className="text-right">Lead</TableHead>
+            <TableHead className="text-right">CPL</TableHead>
+            <TableHead className="text-right">Ricavo</TableHead>
+            <TableHead className="text-right">ROAS</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => {
+            const roas = r.spend > 0 ? r.revenue / r.spend : null;
+            const cpl = r.leads > 0 && r.spend > 0 ? r.spend / r.leads : null;
+            return (
+              <TableRow key={r.source}>
+                <TableCell className="font-medium">{prettify(r.source)}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.spend > 0 ? eur0(r.spend) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.leads}</TableCell>
+                <TableCell className="text-right tabular-nums">{cpl != null ? eur0(cpl) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.revenue > 0 ? eur0(r.revenue) : "—"}</TableCell>
+                <TableCell className={cn("text-right font-semibold tabular-nums", roas == null ? "text-muted-foreground" : roas >= 3 ? "text-emerald-700 dark:text-emerald-400" : roas >= 1 ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-400")}>
+                  {roas != null ? `${roas.toFixed(1)}×` : "—"}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }

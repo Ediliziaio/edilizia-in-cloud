@@ -82,7 +82,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
               </div>
               {!serramenti.length && <p className="px-3 pb-3 text-sm text-muted-foreground">{scheda === "finestre" ? t("Nessuna finestra o portafinestra in questo disegno.") : t("Nessun serramento in questo disegno.")}</p>}
               {/* telefono: una scheda per serramento, niente tabella larga */}
-              <ul className="divide-y md:hidden">
+              <ul className="elenco-telefono divide-y md:hidden">
                 {serramenti.map((r) => (
                   <li key={r.id} className="space-y-1 px-3 py-2.5 text-sm">
                     <div className="flex items-center justify-between gap-2">
@@ -149,7 +149,7 @@ export function AbachiPianta({ documento, livelloId, ambito, titolo, iniziale = 
                   <Download className="mr-1.5 h-4 w-4" />{t("Scarica CSV")}
                 </Button>
               </div>
-              <ul className="divide-y md:hidden">
+              <ul className="elenco-telefono divide-y md:hidden">
                 {stanze.map((r) => (
                   <li key={r.id} className="space-y-1.5 px-3 py-2.5 text-sm">
                     <p className="font-medium">{r.nome}{r.stimata && <span className="ml-1 text-primary" title={t("Misure stimate")}>≈</span>}{r.finiture !== "—" && <span className="ml-1 text-xs font-normal text-muted-foreground">· {r.finiture}</span>}</p>

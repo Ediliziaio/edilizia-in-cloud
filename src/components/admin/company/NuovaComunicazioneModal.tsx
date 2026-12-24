@@ -1,23 +1,10 @@
-import { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Loader2, Info } from "lucide-react";
 import type { NuovaComunicazione } from "@/hooks/useComunicazioniAzienda";
@@ -57,9 +44,11 @@ export function NuovaComunicazioneModal({
   };
 
   // FIX: reset on close — prima riaprendo dopo "Annulla" o ESC vedevi il vecchio testo
-  useEffect(() => {
+  const [eraAperto, setEraAperto] = useState(open);
+  if (open !== eraAperto) {
+    setEraAperto(open);
     if (!open) reset();
-  }, [open]);
+  }
 
   const handleSubmit = () => {
     const c = corpo.trim();
@@ -183,7 +172,7 @@ export function NuovaComunicazioneModal({
                     smsOver
                       ? "text-destructive font-bold"
                       : smsCount > 1
-                        ? "text-amber-600 font-medium"
+                        ? "text-orange-700 font-medium dark:text-orange-300"
                         : "text-muted-foreground",
                   )}
                 >
@@ -215,8 +204,8 @@ export function NuovaComunicazioneModal({
               )}
             />
             {tipo === "sms" && smsCount > 1 && !smsOver && (
-              <p className="text-[10px] text-amber-700 dark:text-amber-400">
-                ⚠️ Verrà inviato come {smsCount} SMS concatenati
+              <p className="text-[10px] text-orange-700 dark:text-orange-300">
+                Verrà inviato come {smsCount} SMS concatenati
               </p>
             )}
             {smsOver && (

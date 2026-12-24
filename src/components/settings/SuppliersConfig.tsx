@@ -37,7 +37,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useOperationalSuppliers, type SupplierWithStats } from "@/hooks/useOperationalSuppliers";
 import {
   CLASSI_TABELLA,
-  DueRighe,
   euro,
   useRicordato,
   type MemoriaElenco,
@@ -318,6 +317,8 @@ function Contatti({ s, dita }: { s: Supplier; /** Sul telefono i due recapiti so
   );
 }
 
+const Vuoto = () => <span className="text-muted-foreground">—</span>;
+
 /** Ordine alfabetico, con chi non ha il dato sempre in fondo. */
 const vuotiInFondo = (a?: string | null, b?: string | null) =>
   Number(!a) - Number(!b) || (a ?? "").localeCompare(b ?? "", "it");
@@ -414,21 +415,28 @@ function SupplierTable({
     <Table className={CLASSI_TABELLA}>
       <TableHeader>
         <TableRow>
-          {/* Le colonne meno usate spariscono quando lo spazio si stringe: la tabella non scorre mai di lato. */}
-          <TableHead className="w-[23%] max-lg:w-[34%]">{t("Nome del fornitore")}</TableHead>
-          <TableHead className="max-lg:w-[30%]">Referente e contatti</TableHead>
-          <TableHead className="w-[19%] max-xl:hidden">Categoria e tipo</TableHead>
-          <TableHead className="w-[9%] max-2xl:hidden">{t("Pagamento")}</TableHead>
-          <TableHead className="w-[8%] max-2xl:hidden">{t("Prodotti")}</TableHead>
-          <TableHead className="w-[6.5rem] text-right max-lg:hidden">Ordini</TableHead>
-          <TableHead className="w-[7.75rem] text-right">Da pagare</TableHead>
-          {puoModificare && <TableHead className="w-[5.5rem] text-right">{t("Azioni")}</TableHead>}
+          <TableHead>{t("Nome del fornitore")}</TableHead>
+          <TableHead>{t("Città")}</TableHead>
+          <TableHead>{t("P.IVA")}</TableHead>
+          <TableHead>{t("Referente")}</TableHead>
+          <TableHead>{t("Telefono")}</TableHead>
+          <TableHead>Email</TableHead>
+          <TableHead>{t("Categoria")}</TableHead>
+          <TableHead>{t("Tipo")}</TableHead>
+          <TableHead>{t("Pagamento")}</TableHead>
+          <TableHead className="text-right">{t("Prodotti")}</TableHead>
+          <TableHead className="text-right">{t("Ordini")}</TableHead>
+          <TableHead className="text-right">{t("Ordinato")}</TableHead>
+          <TableHead className="text-right">{t("Da pagare")}</TableHead>
+          <TableHead className="text-right">{t("Scaduto")}</TableHead>
+          {puoModificare && <TableHead className="text-right">{t("Azioni")}</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
         {suppliers.map((supplier) => {
           const m = movimenti.get(supplier.id);
           const prodotti = productCounts[supplier.id] ?? 0;
+          const telefono = supplier.contact_phone || supplier.phone, email = supplier.contact_email || supplier.email;
           return (
             <TableRow
               key={supplier.id}
@@ -436,61 +444,40 @@ function SupplierTable({
               onClick={onApri ? suRiga(() => onApri(supplier.id)) : undefined}
             >
               <TableCell>
-                <DueRighe
-                  sopra={
-                    <span className="flex min-w-0 items-center gap-2">
-                      {nome(supplier, "min-w-0 truncate")}
-                      {!supplier.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
-                    </span>
-                  }
-                  sotto={
-                    [supplier.city, supplier.vat_number && `P.IVA ${supplier.vat_number}`].filter(Boolean).join(" · ") ||
-                    "Città e P.IVA da aggiungere"
-                  }
-                />
+                <span className="flex max-w-[20rem] items-center gap-2">
+                  {nome(supplier, "min-w-0 truncate")}
+                  {!supplier.is_active && <StatoFornitore attivo={false} testo={t("Inattivo")} />}
+                </span>
               </TableCell>
+              <TableCell>{supplier.city || <Vuoto />}</TableCell>
+              <TableCell className="text-xs tabular-nums">{supplier.vat_number || <Vuoto />}</TableCell>
               <TableCell>
-                <DueRighe
-                  sopra={
-                    supplier.contact_name ? (
-                      <span title={[supplier.contact_name, supplier.contact_role].filter(Boolean).join(" · ")}>
-                        {supplier.contact_name}
-                        {supplier.contact_role && <span className="text-muted-foreground"> · {supplier.contact_role}</span>}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">{t("Referente da aggiungere")}</span>
-                    )
-                  }
-                  sotto={<Contatti s={supplier} />}
-                />
+                {supplier.contact_name ? (
+                  <>
+                    {supplier.contact_name}
+                    {supplier.contact_role && <span className="text-muted-foreground"> · {supplier.contact_role}</span>}
+                  </>
+                ) : <Vuoto />}
               </TableCell>
-              <TableCell className="max-xl:hidden">
-                <DueRighe
-                  sopra={categorieFornitore(supplier).join(" · ") || t("Senza categoria")}
-                  sotto={<TipoDelFornitore supplier={supplier} />}
-                />
+              <TableCell className="text-xs">
+                {telefono ? <a className="hover:underline" href={`tel:${telefono.replace(/\s+/g, "")}`}>{telefono}</a> : <Vuoto />}
               </TableCell>
-              <TableCell className="text-xs max-2xl:hidden">{getPaymentMethodLabel(supplier.payment_method)}</TableCell>
-              <TableCell className="text-xs max-2xl:hidden" title={t("Prodotti del listino collegati a questo fornitore")}>
+              <TableCell className="text-xs">
+                {email ? <a className="hover:underline" href={`mailto:${email}`}>{email}</a> : <Vuoto />}
+              </TableCell>
+              <TableCell className="max-w-[16rem] truncate text-xs" title={categorieFornitore(supplier).join(" · ") || undefined}>
+                {categorieFornitore(supplier).join(" · ") || <Vuoto />}
+              </TableCell>
+              <TableCell><TipoDelFornitore supplier={supplier} /></TableCell>
+              <TableCell className="text-xs">{getPaymentMethodLabel(supplier.payment_method)}</TableCell>
+              <TableCell className="text-right text-xs tabular-nums" title={t("Prodotti del listino collegati a questo fornitore")}>
                 {prodotti || "—"}
               </TableCell>
-              <TableCell className="max-lg:hidden">
-                <DueRighe
-                  destra
-                  sopra={m?.oda_count ? euro(m.oda_total ?? 0) : "—"}
-                  sotto={m?.oda_count ? `${m.oda_count} ${m.oda_count === 1 ? "ordine" : "ordini"}` : undefined}
-                />
-              </TableCell>
-              <TableCell>
-                <DueRighe
-                  destra
-                  sopra={m?.scadenze_aperte ? <strong>{euro(m.scadenze_importo ?? 0)}</strong> : "—"}
-                  sotto={
-                    (m?.scaduto_importo ?? 0) > 0 ? (
-                      <span className="text-red-700">{euro(m?.scaduto_importo ?? 0)} scaduti</span>
-                    ) : undefined
-                  }
-                />
+              <TableCell className="text-right tabular-nums">{m?.oda_count || <Vuoto />}</TableCell>
+              <TableCell className="text-right tabular-nums">{m?.oda_count ? euro(m.oda_total ?? 0) : <Vuoto />}</TableCell>
+              <TableCell className="text-right font-semibold tabular-nums">{m?.scadenze_aperte ? euro(m.scadenze_importo ?? 0) : <Vuoto />}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {(m?.scaduto_importo ?? 0) > 0 ? <span className="text-red-700 dark:text-red-400">{euro(m?.scaduto_importo ?? 0)}</span> : <Vuoto />}
               </TableCell>
               {puoModificare && <TableCell>{comandi(supplier)}</TableCell>}
             </TableRow>

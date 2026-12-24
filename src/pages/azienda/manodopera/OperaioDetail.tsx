@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { MagazzinoCampoPermission } from "@/components/users/MagazzinoCampoPermission";
 import type { LivelloMagazzinoCampo } from "../../../../shared/campo-magazzino";
 import { AccessoAppInScheda, useStatiAppOperai } from "@/components/manodopera/AccessoAppOperaio";
@@ -104,6 +106,7 @@ export default function OperaioDetail() {
 
 function Scheda({ s }: { s: SchedaOperaio }) {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const perms = usePermissions();
   const puoModificare = s.puo_modificare && !perms.solaLettura;
@@ -146,23 +149,13 @@ function Scheda({ s }: { s: SchedaOperaio }) {
     );
   };
 
-  return (
-    <div className="space-y-3">
-      <Link to={ELENCO} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Operai")}
-      </Link>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <AvatarOperaio nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} grande />
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">{p.nome} {p.cognome}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+  const chiE = <>
               {p.mansione && <span>{p.mansione}</span>}
               {!p.attivo && <Badge variant="outline" className="border-slate-300 text-slate-600">{t("Non più attivo")}</Badge>}
               {!p.lavora_in_cantiere && <Badge variant="outline" className="border-slate-300 text-slate-600">{t("Non lavora in cantiere")}</Badge>}
               <AccessoAppInScheda profiloId={p.id} />
-            </div>
+  </>;
+  const contatti = <>
             {(p.telefono || p.email) && (
               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 {p.telefono && (
@@ -177,17 +170,14 @@ function Scheda({ s }: { s: SchedaOperaio }) {
                 )}
               </div>
             )}
-          </div>
-        </div>
-
-        {puoModificare && (
-          <div className="flex shrink-0 items-center gap-2">
+  </>;
+  const azioni = <>
             {accesso?.stato === "mai_dato" && perms.isAdmin && p.employee_id && (
               <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLinkAperto(true)}>
                 <Smartphone className="h-4 w-4" aria-hidden="true" />{t("Dagli l'app")}
               </Button>
             )}
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setModificaAperta(true)}>
+            <Button size="sm" variant="outline" className="gap-1.5 max-md:hidden" onClick={() => setModificaAperta(true)}>
               <Pencil className="h-4 w-4" aria-hidden="true" />{t("Modifica")}
             </Button>
             <DropdownMenu>
@@ -217,9 +207,37 @@ function Scheda({ s }: { s: SchedaOperaio }) {
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+  </>;
+
+  return (
+    <div className="space-y-3">
+      {telefono ? (
+        <TestataScheda titolo={`${p.nome} ${p.cognome}`} indietro={{ etichetta: t("Operai"), onClick: () => navigate(ELENCO) }} azioni={puoModificare && azioni} sotto={<>{chiE}{contatti}</>}
+          nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setModificaAperta(true) } : undefined} />
+      ) : <>
+      <Link to={ELENCO} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Operai")}
+      </Link>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <AvatarOperaio nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} grande />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold tracking-tight text-foreground sm:text-2xl">{p.nome} {p.cognome}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+              {chiE}
+            </div>
+            {contatti}
+          </div>
+        </div>
+
+        {puoModificare && (
+          <div className="flex shrink-0 items-center gap-2">
+            {azioni}
           </div>
         )}
       </div>
+      </>}
 
       <div className="flex flex-wrap items-center gap-2">
       {s.squadra ? (

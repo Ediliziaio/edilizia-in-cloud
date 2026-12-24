@@ -4,6 +4,9 @@
  * Pagina admin azienda: lista email ricevute via webhook + classificazione AI.
  * Filtri per category/priority + drill-down per email.
  */
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,6 +58,7 @@ type FilterTab = "all" | "lead" | "cliente_esistente" | "fattura" | "pending" | 
 
 export default function EmailTriagePage() {
   const t = useT();
+  const telefono = useIsMobile();
   const { effectiveCompany } = useAuth();
   const [tab, setTab] = useState<FilterTab>("all");
 
@@ -79,20 +83,7 @@ export default function EmailTriagePage() {
     },
   });
 
-  return (
-    <div className="p-4 md:p-6 max-w-screen-xl mx-auto space-y-4">
-      <div className="flex items-start gap-3">
-        <div className="shrink-0 h-10 w-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-          <Inbox className="h-5 w-5 text-violet-600 dark:text-violet-400" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold">{t("Email Triage AI")}</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            {t("AI legge le email in ingresso, le classifica (lead/cliente/fattura/spam) e suggerisce l'azione.")}
-          </p>
-        </div>
-      </div>
-
+  const avvisoWebhook = (
       <Card className="bg-violet-50/50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-900">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
@@ -110,8 +101,28 @@ export default function EmailTriagePage() {
           </CardDescription>
         </CardHeader>
       </Card>
+  );
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)}>
+  return (
+    <div className={cn("max-w-screen-xl mx-auto", telefono ? "eic-workspace space-y-3" : "space-y-4 p-4 md:p-6")}>
+      {telefono ? <TestataScheda titolo={t("Email Triage AI")} icona={Inbox} /> : <div className="flex items-start gap-3">
+        <div className="shrink-0 h-10 w-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
+          <Inbox className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold">{t("Email Triage AI")}</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {t("AI legge le email in ingresso, le classifica (lead/cliente/fattura/spam) e suggerisce l'azione.")}
+          </p>
+        </div>
+      </div>}
+
+      {!telefono && avvisoWebhook}
+
+      {telefono ? <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)} className="contents"><div className="eic-barra-fissa !mt-3"><WorkspaceTabs label={t("Email Triage AI")} selected={tab} onCambia={(v) => setTab(v as FilterTab)} items={[
+        { id: "all", label: t("Tutte ({n})", { n: emails.length }) }, { id: "alta_priorita", label: t("⚠️ Alta priorità") }, { id: "lead", label: "Lead" },
+        { id: "cliente_esistente", label: t("Clienti") }, { id: "fattura", label: t("Fatture") }, { id: "pending", label: t("Da triagiare") },
+      ]} /></div></Tabs> : <Tabs value={tab} onValueChange={(v) => setTab(v as FilterTab)}>
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="all">{t("Tutte ({n})", { n: emails.length })}</TabsTrigger>
           <TabsTrigger value="alta_priorita">{t("⚠️ Alta priorità")}</TabsTrigger>
@@ -120,7 +131,8 @@ export default function EmailTriagePage() {
           <TabsTrigger value="fattura">{t("Fatture")}</TabsTrigger>
           <TabsTrigger value="pending">{t("Da triagiare")}</TabsTrigger>
         </TabsList>
-      </Tabs>
+      </Tabs>}
+      {telefono && avvisoWebhook}
 
       <Card>
         <CardContent className="p-0">

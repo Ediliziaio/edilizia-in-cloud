@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { TeamCalendars } from "@/components/integrations/TeamCalendars";
 import { cn } from "@/lib/utils";
@@ -156,7 +157,7 @@ function normalizeSettingsTab(value: string | null) {
     : "calendars";
 }
 
-export default function MarketingCalendarsConfig() {
+export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le schede le disegna la pagina sopra (area superadmin). */ schedeInTestata?: boolean } = {}) {
   const t = useT();
   const { effectiveCompany, user, role } = useAuth();
   const effectiveCompanyId = effectiveCompany?.id;
@@ -837,12 +838,12 @@ export default function MarketingCalendarsConfig() {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         {/* Schede nell'ordine in cui si usano. I valori nell'indirizzo (?tab=availability, ?tab=preferences) non cambiano: ricerca e
             collegamenti già in giro continuano ad aprire la scheda giusta. */}
-        <TabsList className="w-full sm:w-auto max-w-full h-auto flex-wrap justify-start gap-1 sm:flex-nowrap overflow-x-auto">
+        {!schedeInTestata && <TabsList className="w-full sm:w-auto max-w-full h-auto flex-wrap justify-start gap-1 sm:flex-nowrap overflow-x-auto">
           <TabsTrigger value="calendars" className="gap-2 shrink-0 max-md:min-h-11"><CalendarDays className="h-4 w-4" />{t("Calendari")}</TabsTrigger>
           <TabsTrigger value="availability" className="gap-2 shrink-0 max-md:min-h-11"><Clock className="h-4 w-4" />{t("Orari")}</TabsTrigger>
           <TabsTrigger value="preferences" className="gap-2 shrink-0 max-md:min-h-11"><Route className="h-4 w-4" />{t("Spostamenti")}</TabsTrigger>
           <TabsTrigger value="connections" className="gap-2 shrink-0 max-md:min-h-11"><Link2 className="h-4 w-4" />{t("Collegamenti")}</TabsTrigger>
-        </TabsList>
+        </TabsList>}
 
         {/* TAB: CALENDARI */}
         {/* 09/09/2026 — I quattro pannelli erano montati a forza tutti insieme:
@@ -852,9 +853,9 @@ export default function MarketingCalendarsConfig() {
         <TabsContent value="calendars" className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             {calendars.length > 1 && (
-              <div className="relative w-52 shrink-0 md:!w-52 max-md:w-full">
+              <div className="relative w-52 shrink-0 md:!w-44 lg:!w-52 max-md:w-full">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="h-9 w-full pl-9 max-md:h-11" />
+                <Input placeholder={t("Cerca calendario…")} aria-label={t("Cerca un calendario")} value={search} onChange={e => setSearch(e.target.value)} className="h-9 w-full pl-9 max-md:h-11 md:h-8 md:text-xs" />
               </div>
             )}
             {calendars.length > 1 && FILTRI.map(f => {
@@ -885,10 +886,12 @@ export default function MarketingCalendarsConfig() {
               {t("Disponibilità non verificate · Riprova")}
             </Button>}
             <div className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
-            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-9 max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
-            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-9 gap-2 max-md:h-11 max-md:flex-1">
-              <Plus className="h-4 w-4" /> {t("Nuovo calendario")}
-            </Button>
+            {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-8 px-2.5 text-xs max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
+            <NuovoInTestata dati={{ etichetta: t("Nuovo calendario"), onClick: () => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }, disabled: !canManageCalendars }}>
+              <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-8 gap-1.5 px-2.5 text-xs max-md:h-11 max-md:flex-1">
+                <Plus className="h-3.5 w-3.5" /> {t("Nuovo calendario")}
+              </Button>
+            </NuovoInTestata>
             </div>
           </div>
 

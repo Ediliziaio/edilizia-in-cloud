@@ -261,7 +261,7 @@ export function ViewAsDropdown() {
           size="sm"
           className={cn(
             "hidden md:flex gap-1.5",
-            isActive && "bg-amber-500 hover:bg-amber-600 border-amber-600 text-white"
+            isActive && "bg-orange-500 hover:bg-orange-600 border-orange-600 text-white"
           )}
           title="Visualizza il pannello come un utente specifico"
         >
@@ -332,7 +332,7 @@ export function ViewAsDropdown() {
                               }}
                               className={cn(
                                 "gap-2 cursor-pointer",
-                                isCurrent && "bg-amber-50 aria-selected:bg-amber-100"
+                                isCurrent && "bg-orange-50 aria-selected:bg-orange-100"
                               )}
                             >
                               <UserAvatar user={u} />
@@ -347,7 +347,7 @@ export function ViewAsDropdown() {
                                 )}
                               </div>
                               {isCurrent ? (
-                                <Check className="h-4 w-4 text-amber-600 shrink-0" />
+                                <Check className="h-4 w-4 text-orange-600 shrink-0" />
                               ) : isPortal ? (
                                 <Badge variant="outline" className="text-[10px] shrink-0 h-5 gap-1 px-1.5">
                                   {isLoadingThis ? (
@@ -378,7 +378,7 @@ export function ViewAsDropdown() {
                       setViewAsRole(null);
                       setOpen(false);
                     }}
-                    className="gap-2 cursor-pointer text-amber-700 aria-selected:bg-amber-50 aria-selected:text-amber-800"
+                    className="gap-2 cursor-pointer text-orange-700 aria-selected:bg-orange-50 aria-selected:text-orange-800"
                   >
                     <LogOut className="h-4 w-4" />
                     Torna come super admin

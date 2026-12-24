@@ -317,16 +317,14 @@ export default function QuoteApprovals() {
   }
 
   // ─── Helper: riga tabella
-  const renderRow = (a: QuoteApproval, idx: number) => {
+  const renderRow = (a: QuoteApproval) => {
     const q = quotesById.get(a.quote_id);
     const isPending = a.decision === null;
     const isThisRowPending = pendingApprovalId === a.id;
     return (
       <TableRow
         key={a.id}
-        className={`transition-colors ${
-          idx % 2 === 1 ? "bg-muted/30 hover:bg-muted/60" : "hover:bg-muted/40"
-        }`}
+        className="transition-colors hover:bg-muted/40"
       >
         <TableCell>
           <div className="font-mono text-sm font-medium">
@@ -550,7 +548,7 @@ export default function QuoteApprovals() {
               <TableHead className="text-right">{t("Azioni")}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>{rows.map((r, idx) => renderRow(r, idx))}</TableBody>
+          <TableBody>{rows.map((r) => renderRow(r))}</TableBody>
         </Table>
       </div>
       {/* Mobile cards */}

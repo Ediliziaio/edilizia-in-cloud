@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import {raggruppaBanche,ritardoBanca,guidaBanca,intervalliVuoti} from "@/lib/banking/diagnostica";
 import { FreeUpgrade } from "@/components/billing/FreeUpgrade";
 import { blocksBankConnection } from "../../../shared/freemium";
@@ -305,10 +306,16 @@ function CompanyBankConnections({
   // Un unico canale attivo per tutti i pulsanti: Distyra.
   const tentativi = connections.filter(c=>c.status==="pending");
   const recente = tentativi.some(c=>c.created_at && ora-Date.parse(c.created_at)<60000);
+  const nuovoCollegamento = {
+    etichetta: recente ? tr("Tentativo appena avviato") : tr("Collega conto"), onClick: () => {setRetryBank(undefined);setStarting(true);},
+    disabled: connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances,
+  };
   const pulsanteCollega = (
-    <Button size="sm" onClick={() => {setRetryBank(undefined);setStarting(true);}} disabled={connecting || recente || !canEditSettingsIntegrations || !canViewBankBalances} className="shrink-0">
-      <Plus className="h-4 w-4 mr-1" /> {recente ? tr("Tentativo appena avviato") : tr("Collega conto")}
-    </Button>
+    <NuovoInTestata dati={nuovoCollegamento}>
+      <Button size="sm" onClick={nuovoCollegamento.onClick} disabled={nuovoCollegamento.disabled} className="shrink-0">
+        <Plus className="h-4 w-4 mr-1" /> {nuovoCollegamento.etichetta}
+      </Button>
+    </NuovoInTestata>
   );
 
   const {principali,storico}=raggruppaBanche(connections,ora);

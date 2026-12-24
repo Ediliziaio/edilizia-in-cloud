@@ -182,7 +182,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
           <p className="text-xs text-muted-foreground">{t("Puoi preparare le voci anche senza prezzo e completarlo dopo.")}</p>
         </div>}
         {!!capitoli.length && <div aria-label={t("Elenco dei capitoli")} role="region" tabIndex={0} className="rounded-lg border bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 md:overflow-x-auto">
-          <table role="table" className="w-full table-fixed border-collapse text-xs max-md:block md:min-w-[650px]">
+          <table role="table" className="tabella-libera w-full table-fixed border-collapse text-xs max-md:block md:min-w-[650px]">
             <caption className="sr-only">{t("Lavorazioni del computo. Descrizione, unità, quantità e prezzo si modificano nella riga.")}</caption>
             <colgroup className="max-md:hidden"><col /><col className="w-[76px]" /><col className="w-[76px]" /><col className="w-[96px]" /><col className="w-[110px]" /><col className={onStima ? "w-24" : "w-16"} /></colgroup>
             <thead className="bg-slate-50 text-[11px] font-medium text-slate-500 max-md:hidden"><tr><th scope="col" className="px-3 py-2 text-left font-medium">{t("Lavorazione")}</th><th scope="col" className="px-2 py-2 text-left font-medium">U.M.</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Quantità")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Prezzo unit. €")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Importo €")}</th><th scope="col"><span className="sr-only">{t("Azioni della voce")}</span></th></tr></thead>

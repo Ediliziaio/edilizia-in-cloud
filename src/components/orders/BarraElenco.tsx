@@ -9,11 +9,14 @@
  */
 import { createPortal } from "react-dom";
 import type { ElementType, ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { SceltaColonne, type PannelloColonne } from "@/components/tabelle/SceltaColonne";
 import { cn } from "@/lib/utils";
 
-/** La ricerca nella barra: 288px dove c'è posto, si stringe fino a 192 (128 sotto i 1440) prima di mandare a capo i filtri. */
-export const RICERCA_ELENCO = "relative min-w-0 max-w-72 flex-[1_1_12rem] sm:max-[1439px]:basis-32 max-sm:max-w-none max-sm:flex-1 [&_input]:text-ellipsis";
+/** La ricerca nella barra: 288px dove c'è posto, si stringe fino a 192 (128 sotto i 1440, 96 su tablet) prima di mandare a capo i filtri. */
+export const RICERCA_ELENCO = "relative min-w-0 max-w-72 flex-[1_1_12rem] sm:max-md:basis-32 md:max-lg:basis-24 lg:max-[1439px]:basis-32 max-sm:max-w-none max-sm:flex-1 [&_input]:text-ellipsis";
 
 export function BarraElenco({ label, children, destra, sotto, className, classeFiltri }: {
   label: string;
@@ -29,13 +32,25 @@ export function BarraElenco({ label, children, destra, sotto, className, classeF
   classeFiltri?: string;
 }) {
   return (
-    <section aria-label={label} className={cn("rounded-xl border bg-white p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0", className)}>
+    <section aria-label={label} className={cn("eic-barra-elenco rounded-xl border bg-white p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0", className)}>
       <div className="flex flex-wrap items-start gap-2 lg:flex-nowrap">
-        <div className={cn("flex min-w-0 flex-[1_1_22rem] items-center gap-2 max-sm:basis-full sm:flex-wrap lg:basis-0 [&_[role=combobox]]:text-left sm:max-[1439px]:[&_[role=combobox]]:w-auto sm:max-[1439px]:[&_[role=combobox]]:max-w-40", classeFiltri)}>{children}</div>
+        <div className={cn("flex min-w-0 flex-[1_1_22rem] items-center gap-2 max-sm:basis-full sm:flex-wrap md:max-lg:basis-72 md:max-lg:gap-1.5 md:max-lg:[&_[role=combobox]]:max-w-max md:max-lg:[&_[role=combobox]]:shrink md:max-lg:[&_[role=combobox]]:grow md:max-lg:[&_[role=combobox]]:basis-[5.25rem] lg:basis-0 [&_[role=combobox]]:text-left sm:max-[1439px]:[&_[role=combobox]]:w-auto sm:max-md:[&_[role=combobox]]:max-w-40 lg:max-[1439px]:[&_[role=combobox]]:max-w-40", classeFiltri)}>{children}</div>
         {destra && <div className="ml-auto flex max-w-full shrink-0 items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:empty:hidden">{destra}</div>}
       </div>
       {sotto}
     </section>
+  );
+}
+
+/** Tablet: le tendine meno usate stanno nel pannello «Filtri» del telefono, così quelle in vista si leggono per intero
+ *  e la barra resta su una riga. Da computer non c'è: lì le tendine sono tutte in vista. */
+export function FiltriTablet({ attivi, onApri }: { attivi: number; onApri: () => void }) {
+  const t = useT();
+  return (
+    <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 px-2.5 text-xs max-md:hidden lg:hidden" onClick={onApri}>
+      <SlidersHorizontal aria-hidden="true" className="size-3.5" />{t("Filtri")}
+      {attivi > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 text-white">{attivi}</span>}
+    </Button>
   );
 }
 
@@ -71,7 +86,7 @@ export function VisteElenco<T extends string>({ valore, onCambia, viste, label, 
             {...(comeSchede ? { role: "tab", "aria-selected": scelta } : { "aria-pressed": scelta })}
             onClick={() => onCambia(id)}
             className={cn(
-              "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-orange-500",
               // Telefono: con l'icona basta quella (il nome resta per i lettori di schermo).
               Icona && "max-sm:h-8 max-sm:px-2",
               scelta

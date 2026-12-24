@@ -20,22 +20,27 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
-  Boxes, Check, Plus, Search, Pencil, Copy, Trash2, Download, Loader2, Grid3x3,
-  Image as ImageIcon, X, Minus, ChevronDown, ChevronRight, Layers, Library, Tags, MoreHorizontal,
+  Boxes, Check, Plus, Pencil, Copy, Trash2, Download, Loader2, Grid3x3,
+  Image as ImageIcon, X, Minus, ChevronRight, Layers, Library, Tags, MoreHorizontal,
 } from "lucide-react";
 import { GlobalPhotoLibraryPicker } from "@/components/admin/GlobalPhotoLibraryPicker";
-import { HeroAurora } from "@/components/admin/HeroAurora";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { LibreriaMarcheSerie } from "@/components/admin/LibreriaMarcheSerie";
 import { ImportaCatalogoProntoDialog } from "@/components/admin/listino/ImportaCatalogoProntoDialog";
 import { ModelliAreaTab } from "@/components/admin/listino/ModelliAreaTab";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card } from "@/components/ui/card";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -54,6 +59,7 @@ import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { useLibreriaMarche } from "@/hooks/useLibreriaMarche";
 import { useModelliArea } from "@/hooks/useModelliArea";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { VERTICALI_GALLERIA } from "@/lib/verticalMapping";
 import { cn } from "@/lib/utils";
 interface GridDefault { xs: number[]; ys: number[]; m: (number | null)[][] }
@@ -86,7 +92,7 @@ const etichettaVerticale = (slug: string) =>
 const SCHEDE = ["aree", "prodotti", "marche"] as const;
 type Scheda = (typeof SCHEDE)[number];
 
-/** Cosa c'è nella scheda aperta, detto sotto il titolo: niente riquadri in più sopra gli elenchi. */
+/** Cosa c'è nella scheda aperta, su una riga: niente riquadri in più sopra gli elenchi. */
 const SPIEGAZIONE: Record<Scheda, string> = {
   aree: "Le aziende possono importare e modificare una copia dei modelli di area.",
   prodotti: "I prodotti visibili sono disponibili alle aziende in «Importa → Modelli pronti».",
@@ -96,6 +102,7 @@ const SPIEGAZIONE: Record<Scheda, string> = {
 export default function AdminArticleTemplates() {
   const qc = useQueryClient();
   const confirm = useConfirm();
+  const telefono = useIsMobile();
   // La scheda aperta sta nell'indirizzo: si ricarica e si linka.
   const [parametri, setParametri] = useSearchParams();
   const richiesta = parametri.get("scheda");
@@ -267,59 +274,75 @@ export default function AdminArticleTemplates() {
     onError: (e: unknown) => toast.error("Copia non creata", { description: (e as Error).message }),
   });
 
-  const numeri = [
-    { l: "Modelli di area", v: modelli?.length },
-    { l: "Prodotti singoli", v: isLoading || isError ? undefined : templates.length },
-    { l: "Marche", v: marche?.marche.length },
-    { l: "Serie", v: marche?.serie.length },
-  ];
+  const azioniProdotto = (t: ProdottoLibreria) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Altre azioni per ${t.nome}`}><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setEditingId(t.id)}><Pencil className="mr-2 h-4 w-4" /> Modifica</DropdownMenuItem>
+        <DropdownMenuItem disabled={duplicate.isPending} onSelect={() => duplicate.mutate(t.id)}><Copy className="mr-2 h-4 w-4" /> Duplica</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void eliminaProdotto(t)}><Trash2 className="mr-2 h-4 w-4" /> Elimina</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const visibile = (t: ProdottoLibreria) => (
+    <Switch checked={t.is_active} disabled={toggleActive.isPending} onCheckedChange={() => toggleActive.mutate(t)} title="Visibile alle aziende" aria-label={`${t.nome}: visibile alle aziende`} />
+  );
+  const nomeProdotto = (t: ProdottoLibreria) => (
+    <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingId(t.id)} aria-label={`Modifica ${t.nome}`}>
+      <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded border bg-muted/40", !t.is_active && "opacity-60")}>
+        {t.image_url ? <img src={t.image_url} alt="" className="h-full w-full object-contain" loading="lazy" /> : <ImageIcon className="h-4 w-4 text-muted-foreground/50" />}
+      </span>
+      <span className="min-w-0">
+        <span className={cn("block text-sm font-medium max-md:line-clamp-2 max-md:break-words md:truncate", !t.is_active && "text-muted-foreground")}>{t.nome}</span>
+        <span className="block text-xs text-muted-foreground md:hidden">
+          {[t.tipologia, t.modalita_prezzo_base && etichettaModalita(t.modalita_prezzo_base), !t.is_active && "nascosto"].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </button>
+  );
+  const testataGruppo = (g: (typeof groups)[number]) => {
+    const aperto = !collapsed.has(g.chiave);
+    return (
+      <button type="button" onClick={() => toggleGroup(g.chiave)} aria-expanded={aperto} className="flex w-full items-center gap-2 text-left text-xs font-semibold">
+        <ChevronRight aria-hidden="true" className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", aperto && "rotate-90")} />
+        {etichettaSlug(g.categoria)}{piuVerticali && ` · ${etichettaVerticale(g.verticale)}`} · {g.prodotti.length}
+      </button>
+    );
+  };
 
   return (
-    <div className="min-w-0 max-w-[1600px] space-y-3">
-      <header className="relative overflow-hidden rounded-xl bg-eic-navy-deep text-white">
-        <HeroAurora />
-        <div className="relative z-10 flex flex-wrap items-center gap-x-7 gap-y-3 px-3 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-3 max-md:sr-only">
-            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber"><Library className="h-5 w-5" /></span>
-            <h1 className="text-lg font-semibold">Libreria listino</h1>
-          </div>
-          <dl className="flex items-baseline gap-x-7 max-sm:w-full max-sm:justify-between max-sm:gap-x-2 md:border-l md:border-white/15 md:pl-7">
-            {numeri.map((n) => (
-              <div key={n.l}>
-                <dt className="whitespace-nowrap text-[11px] leading-tight text-blue-50/75 sm:text-xs">{n.l}</dt>
-                <dd className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">{n.v ?? "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </header>
-      <Tabs value={scheda} onValueChange={cambiaScheda} className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <TabsList className="h-auto max-w-full justify-start sm:flex-wrap">
-            <TabsTrigger value="aree" className="gap-1.5">
-              <Layers className="h-4 w-4" aria-hidden="true" /> Modelli di area
-            </TabsTrigger>
-            <TabsTrigger value="prodotti" className="gap-1.5">
-              <Boxes className="h-4 w-4" aria-hidden="true" /> Prodotti singoli
-            </TabsTrigger>
-            <TabsTrigger value="marche" className="gap-1.5">
-              <Tags className="h-4 w-4" aria-hidden="true" /> Marche e serie
-            </TabsTrigger>
-          </TabsList>
-          <p className="text-sm text-muted-foreground max-sm:hidden">{SPIEGAZIONE[scheda]}</p>
-        </div>
+    <PaginaAzienda titolo="Libreria listino" icona={Library} schede={{
+      label: "Sezioni della libreria", scelta: scheda, onCambia: cambiaScheda,
+      voci: [
+        { id: "aree", label: "Modelli di area", icon: Layers },
+        { id: "prodotti", label: "Prodotti singoli", icon: Boxes },
+        { id: "marche", label: "Marche e serie", icon: Tags },
+      ],
+    }}>
+      <NumeriPagina numeri={[
+        { nome: "Modelli di area", valore: modelli?.length ?? "—" },
+        { nome: "Prodotti singoli", valore: isLoading || isError ? "—" : templates.length },
+        { nome: "Marche", valore: marche?.marche.length ?? "—" },
+        { nome: "Serie", valore: marche?.serie.length ?? "—" },
+      ]} />
 
-        <TabsContent value="aree" className="mt-0">
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+        <p className="text-xs text-muted-foreground max-sm:hidden">{SPIEGAZIONE[scheda]}</p>
+
+        {scheda === "aree" && <>
           <ModelliAreaTab />
-          <section className="mt-5" aria-labelledby="cataloghi-pronti">
-            <h2 id="cataloghi-pronti" className="mb-2 text-sm font-semibold">Cataloghi pronti da trasformare in modello</h2>
+          <section aria-labelledby="cataloghi-pronti" className="space-y-1.5">
+            <h2 id="cataloghi-pronti" className="text-sm font-semibold">Cataloghi pronti da trasformare in modello</h2>
             <ul className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 xl:grid-cols-3">
               {CATALOGHI_PRONTI.filter((item) => item.fonte === "base").map((item) => {
                 const pronto = modelli?.some((m) => m.nome === item.nome);
                 return (
-                  <li key={item.id} className="bg-card">
+                  <li key={item.id} className="bg-card sm:max-xl:last:odd:col-span-2">
                     <button type="button" disabled={pronto} onClick={() => setCatalogo(item)}
-                      className="flex h-full w-full items-center gap-3 px-4 py-2.5 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                      className="flex h-full w-full items-center gap-3 px-3 py-2 text-left transition-colors enabled:hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                       <span className="min-w-0 flex-1">
                         <span className={cn("block text-sm font-medium", pronto && "text-muted-foreground")}>{item.nome}</span>
                         <span className="block text-xs text-muted-foreground">{pronto ? "Già tra i modelli" : item.descrizione}</span>
@@ -333,236 +356,135 @@ export default function AdminArticleTemplates() {
               })}
             </ul>
           </section>
-        </TabsContent>
+        </>}
 
-        <TabsContent value="marche" className="mt-0">
-          {/* Il livello sopra le tipologie: la marca e la serie di profilo, che è
-              il modo in cui un serramentista descrive davvero il suo listino. */}
-          <LibreriaMarcheSerie />
-        </TabsContent>
+        {/* Il livello sopra le tipologie: la marca e la serie di profilo, che è
+            il modo in cui un serramentista descrive davvero il suo listino. */}
+        {scheda === "marche" && <LibreriaMarcheSerie />}
 
-        <TabsContent value="prodotti" className="mt-0 space-y-3">
-          {/* Una riga sola per cercare, restringere e agire; le pastiglie sotto: l'elenco subito. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-60">
-              <Search className="pointer-events-none h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                className="h-9 pl-8"
-                placeholder="Cerca per nome, codice, tag…"
-                aria-label="Cerca un prodotto"
-                value={filtro.cerca}
-                onChange={(e) => cambiaFiltro({ cerca: e.target.value })}
-              />
-            </div>
+        {scheda === "prodotti" && <>
+          <ComandiPagina
+            // I cataloghi interi si aggiungono dal computer.
+            azioni={<Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => setCatalogo(CATALOGHI_PRONTI[0])}><Download aria-hidden="true" /> Aggiungi un catalogo</Button>}
+            nuovo={{ etichetta: "Nuovo prodotto", breve: "Nuovo", onClick: () => setCreatingNew(true) }}
+          />
+          <BarraElenco label="Cerca e filtra i prodotti" classeFiltri={FILTRI_A_CAPO} destra={<>
+            <p role="status" className="text-xs text-muted-foreground">{isLoading ? "Caricamento prodotti…" : isError ? "Prodotti" : testoConteggio(filtered.length, groups.length)}</p>
+            {groups.length > 1 && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={toggleAll}>{allCollapsed ? "Apri tutte" : "Chiudi tutte"}</Button>}
+          </>}>
+            <CampoRicerca rigaIntera etichetta="Cerca un prodotto" placeholder="Cerca per nome, codice, tag…" valore={filtro.cerca} onCambia={(cerca) => cambiaFiltro({ cerca })} />
             {(settori.length > 1 || filtro.settore) && (
               <Select value={filtro.settore ?? "tutti"} onValueChange={(value) => cambiaFiltro({ settore: value === "tutti" ? null : value, categoria: null })}>
-                <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Settore del prodotto"><SelectValue /></SelectTrigger>
+                <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Settore del prodotto"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="tutti">Tutti i settori</SelectItem>
                   {settori.map((settore) => <SelectItem key={settore} value={settore}>{etichettaVerticale(settore)}</SelectItem>)}
                 </SelectContent>
               </Select>
             )}
+            {(categorie.length > 1 || filtro.categoria) && (
+              <Select value={filtro.categoria ?? "tutte"} onValueChange={(value) => cambiaFiltro({ categoria: value === "tutte" ? null : value })}>
+                <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Categoria del prodotto"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tutte">Tutte le categorie</SelectItem>
+                  {categorie.map((c) => <SelectItem key={c.slug} value={c.slug}>{etichettaSlug(c.slug)} ({c.conta})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
             <Select value={filtro.modalita ?? "tutte"} onValueChange={(value) => cambiaFiltro({ modalita: value === "tutte" ? null : value })}>
-              <SelectTrigger className="h-9 min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Modalità prezzo del prodotto"><SelectValue /></SelectTrigger>
+              <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Modalità prezzo del prodotto"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="tutte">Tutti i tipi di prezzo</SelectItem>
                 {MODALITA_PREZZO.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2 max-sm:flex-1 sm:ml-auto">
-              {/* I cataloghi interi si aggiungono dal computer. */}
-              <Button variant="outline" size="sm" className="h-9 max-sm:hidden" onClick={() => setCatalogo(CATALOGHI_PRONTI[0])}>
-                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> Aggiungi un catalogo
+            {(nascosti > 0 || filtro.soloSpenti) && (
+              <Select value={filtro.soloSpenti ? "nascosti" : "tutti"} onValueChange={(value) => cambiaFiltro({ soloSpenti: value === "nascosti" })}>
+                <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Visibilità del prodotto"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="tutti">Visibili e nascosti</SelectItem>
+                  <SelectItem value="nascosti">Nascosti ({nascosti})</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+            {filtro.tag && (
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => cambiaFiltro({ tag: null })} aria-label={`Togli il filtro ${filtro.tag}`}>
+                Tag «{filtro.tag}» <X aria-hidden="true" />
               </Button>
-              <Button size="sm" className="h-9 max-sm:flex-1" onClick={() => setCreatingNew(true)}>
-                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Nuovo prodotto
-              </Button>
-            </div>
-          </div>
+            )}
+            {filtriAttivi && <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setFiltro(FILTRO_VUOTO)}>Togli i filtri</Button>}
+          </BarraElenco>
 
-          {(categorie.length > 1 || nascosti > 0 || filtro.tag) && (
-            <div className="flex items-center gap-1.5 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 max-sm:[scrollbar-width:none] sm:flex-wrap [&>button]:shrink-0 [&>button]:rounded-full" role="group" aria-label="Filtra i prodotti">
-              {categorie.length > 1 && (
-                <>
-                  <Button size="sm" variant={filtro.categoria === null ? "default" : "outline"} className="h-8"
-                    aria-pressed={filtro.categoria === null} onClick={() => cambiaFiltro({ categoria: null })}>
-                    Tutte
-                  </Button>
-                  {categorie.map((c) => (
-                    <Button
-                      key={c.slug}
-                      size="sm"
-                      variant={filtro.categoria === c.slug ? "default" : "outline"}
-                      className="h-8 gap-1.5"
-                      aria-pressed={filtro.categoria === c.slug}
-                      onClick={() => cambiaFiltro({ categoria: filtro.categoria === c.slug ? null : c.slug })}
-                    >
-                      {etichettaSlug(c.slug)} <span className="text-xs opacity-70">{c.conta}</span>
-                    </Button>
-                  ))}
-                </>
-              )}
-              {nascosti > 0 && (
-                <Button
-                  size="sm"
-                  variant={filtro.soloSpenti ? "default" : "outline"}
-                  className="h-8 gap-1.5"
-                  aria-pressed={filtro.soloSpenti}
-                  onClick={() => cambiaFiltro({ soloSpenti: !filtro.soloSpenti })}
-                >
-                  Nascosti <span className="text-xs opacity-70">{nascosti}</span>
-                </Button>
-              )}
-              {filtro.tag && (
-                <Button size="sm" variant="secondary" className="h-8 gap-1" onClick={() => cambiaFiltro({ tag: null })} aria-label={`Togli il filtro ${filtro.tag}`}>
-                  Tag «{filtro.tag}» <X className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              )}
-            </div>
-          )}
-
-          <Card className="overflow-hidden rounded-xl">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-              <p role="status" className="text-sm font-medium">
-                {isLoading ? "Caricamento prodotti…" : isError ? "Prodotti" : testoConteggio(filtered.length, groups.length)}
-              </p>
-              <div className="flex items-center gap-1">
-                {filtriAttivi && (
-                  <Button variant="ghost" size="sm" className="h-7" onClick={() => setFiltro(FILTRO_VUOTO)}>
-                    Togli i filtri
-                  </Button>
-                )}
-                {groups.length > 1 && (
-                  <Button variant="ghost" size="sm" className="h-7" onClick={toggleAll}>
-                    {allCollapsed ? "Apri tutte" : "Chiudi tutte"}
-                  </Button>
-                )}
-              </div>
-            </div>
-            {groups.map((g) => {
-              const isOpen = !collapsed.has(g.chiave);
-              return (
-                <div key={g.chiave} className="border-t">
-                  <button
-                    type="button"
-                    onClick={() => toggleGroup(g.chiave)}
-                    aria-expanded={isOpen}
-                    className="w-full flex items-center gap-2 px-4 py-2 bg-muted/40 hover:bg-muted/60 text-left"
-                  >
-                    {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
-                    <span className="font-semibold text-sm">{etichettaSlug(g.categoria)}</span>
-                    {piuVerticali && <Badge variant="outline" className="text-[10px]">{etichettaVerticale(g.verticale)}</Badge>}
-                    <span className="ml-auto text-xs text-muted-foreground">{g.prodotti.length}</span>
-                  </button>
-                  {isOpen && (
-                    <div className="divide-y">
-                      {g.prodotti.map((t) => (
-                        <div key={t.id} className="flex items-center gap-2 px-4 py-2 hover:bg-muted/40 sm:gap-3">
-                          <button
-                            type="button"
-                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                            onClick={() => setEditingId(t.id)}
-                            aria-label={`Modifica ${t.nome}`}
-                          >
-                            <div className={cn("h-10 w-10 rounded border bg-muted/40 overflow-hidden flex items-center justify-center shrink-0", !t.is_active && "opacity-60")}>
-                              {t.image_url
-                                ? <img src={t.image_url} alt="" className="w-full h-full object-contain" loading="lazy" />
-                                : <ImageIcon className="h-4 w-4 text-muted-foreground/50" />}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className={cn("line-clamp-2 break-words text-sm font-medium", !t.is_active && "text-muted-foreground")}>{t.nome}</span>
-                                {!t.is_active && (
-                                  <Badge variant="outline" className="shrink-0 text-[10px] border-amber-300 text-amber-700 bg-amber-50">nascosto</Badge>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-x-2 text-xs text-muted-foreground flex-wrap mt-0.5">
-                                {t.tipologia && <span className="font-mono">{t.tipologia}</span>}
-                                {t.modalita_prezzo_base && (
-                                  <span className="inline-flex items-center gap-1">
-                                    {t.modalita_prezzo_base === "griglia" && <Grid3x3 className="h-3 w-3" aria-hidden="true" />}
-                                    {etichettaModalita(t.modalita_prezzo_base)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </button>
+          {(!isLoading || groups.length > 0) && <Card className="overflow-hidden">
+            <CardContent className="p-0">
+              {groups.length > 0 && (telefono ? groups.map((g) => (
+                <section key={g.chiave}>
+                  <div className="border-b bg-muted/40 px-3 py-2">{testataGruppo(g)}</div>
+                  {!collapsed.has(g.chiave) && (
+                    <ul className="divide-y">
+                      {g.prodotti.map((t) => <li key={t.id} className="flex items-center gap-2 px-3 py-2">{nomeProdotto(t)}{visibile(t)}{azioniProdotto(t)}</li>)}
+                    </ul>
+                  )}
+                </section>
+              )) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Prodotto</TableHead>
+                      <TableHead>Codice</TableHead>
+                      <TableHead>Prezzo</TableHead>
+                      <TableHead>Tag</TableHead>
+                      <TableHead>Visibile</TableHead>
+                      <TableHead className="sticky right-0 w-12 bg-slate-50 dark:bg-card"><span className="sr-only">Azioni</span></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  {groups.map((g) => (
+                    <TableBody key={g.chiave}>
+                      <TableRow className="bg-muted/40 hover:bg-muted/60"><TableCell colSpan={6} className="py-1.5">{testataGruppo(g)}</TableCell></TableRow>
+                      {!collapsed.has(g.chiave) && g.prodotti.map((t) => (
+                        <TableRow key={t.id} className="whitespace-nowrap">
+                          <TableCell className="max-w-96 py-1.5" title={t.nome}>{nomeProdotto(t)}</TableCell>
+                          <TableCell className="py-1.5 font-mono text-xs text-muted-foreground">{t.tipologia || "—"}</TableCell>
+                          <TableCell className="py-1.5 text-muted-foreground">{etichettaModalita(t.modalita_prezzo_base) || "—"}</TableCell>
                           {/* I tag filtrano l'elenco: al posto della tendina con cinquanta voci. */}
-                          {(t.tags ?? []).length > 0 && (
-                            <div className="hidden max-w-[40%] flex-wrap justify-end gap-1 md:flex">
+                          <TableCell className="py-1.5">
+                            <div className="flex gap-1">
                               {(t.tags ?? []).slice(0, 3).map((x) => (
-                                <button
-                                  key={x}
-                                  type="button"
-                                  onClick={() => cambiaFiltro({ tag: filtro.tag === x ? null : x })}
-                                  title={`Solo i prodotti con «${x}»`}
-                                  aria-pressed={filtro.tag === x}
-                                  className={cn(
-                                    "rounded-full px-2 py-0.5 text-[11px] transition-colors",
-                                    filtro.tag === x ? "bg-primary text-primary-foreground" : "border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                                  )}
-                                >
+                                <button key={x} type="button" onClick={() => cambiaFiltro({ tag: filtro.tag === x ? null : x })} title={`Solo i prodotti con «${x}»`} aria-pressed={filtro.tag === x}
+                                  className={cn("rounded-full border px-2 py-0.5 text-[11px] transition-colors", filtro.tag === x ? "border-orange-200 bg-orange-50 text-orange-800" : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground")}>
                                   {x}
                                 </button>
                               ))}
                             </div>
-                          )}
-                          <Switch
-                            checked={t.is_active}
-                            disabled={toggleActive.isPending}
-                            onCheckedChange={() => toggleActive.mutate(t)}
-                            title="Visibile alle aziende"
-                            aria-label={`${t.nome}: visibile alle aziende`}
-                          />
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={`Altre azioni per ${t.nome}`}>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => setEditingId(t.id)}>
-                                <Pencil className="mr-2 h-4 w-4" /> Modifica
-                              </DropdownMenuItem>
-                              <DropdownMenuItem disabled={duplicate.isPending} onSelect={() => duplicate.mutate(t.id)}>
-                                <Copy className="mr-2 h-4 w-4" /> Duplica
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void eliminaProdotto(t)}>
-                                <Trash2 className="mr-2 h-4 w-4" /> Elimina
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
+                          </TableCell>
+                          <TableCell className="py-1.5">{visibile(t)}</TableCell>
+                          <TableCell className="sticky right-0 bg-card py-1.5">{azioniProdotto(t)}</TableCell>
+                        </TableRow>
                       ))}
-                    </div>
-                  )}
+                    </TableBody>
+                  ))}
+                </Table>
+              ))}
+              {/* Errore di caricamento ONESTO: prima un fetch fallito al primo load
+                  mostrava l'empty-state "Nessun template" (data=[], niente toast). */}
+              {isError && (
+                <div className="flex flex-col items-center gap-3 py-10 text-center">
+                  <p className="text-sm text-destructive">
+                    Non riesco a caricare i prodotti{listError instanceof Error ? `: ${listError.message}` : "."}
+                  </p>
+                  <Button size="sm" variant="outline" onClick={() => refetch()}>Riprova</Button>
                 </div>
-              );
-            })}
-            {/* Errore di caricamento ONESTO: prima un fetch fallito al primo load
-                mostrava l'empty-state "Nessun template" (data=[], niente toast). */}
-            {isError && (
-              <div className="flex flex-col items-center gap-3 py-12 text-center border-t">
-                <p className="text-sm text-destructive">
-                  Non riesco a caricare i prodotti{listError instanceof Error ? `: ${listError.message}` : "."}
-                </p>
-                <Button size="sm" variant="outline" onClick={() => refetch()}>Riprova</Button>
-              </div>
-            )}
-            {!isLoading && !isError && templates.length === 0 && (
-              <div className="py-12 text-center border-t">
-                <p className="font-medium">La libreria dei prodotti è vuota</p>
-                <p className="mt-1 text-sm text-muted-foreground">Parti da un catalogo base o crea il primo prodotto.</p>
-              </div>
-            )}
-            {!isLoading && !isError && templates.length > 0 && filtered.length === 0 && (
-              <div className="py-12 text-center text-muted-foreground text-sm border-t">Nessun prodotto con questi filtri.</div>
-            )}
-          </Card>
-        </TabsContent>
-      </Tabs>
+              )}
+              {!isLoading && !isError && templates.length === 0 && (
+                <StatoVuoto icona={Boxes} titolo="La libreria dei prodotti è vuota" testo="Parti da un catalogo base o crea il primo prodotto." />
+              )}
+              {!isLoading && !isError && templates.length > 0 && filtered.length === 0 && (
+                <p className="py-10 text-center text-sm text-muted-foreground">Nessun prodotto con questi filtri.</p>
+              )}
+            </CardContent>
+          </Card>}
+        </>}
+      </TabsContent>
 
       {catalogo && (
         <ImportaCatalogoProntoDialog
@@ -604,7 +526,7 @@ export default function AdminArticleTemplates() {
           onSaved={() => { setCreatingNew(false); qc.invalidateQueries({ queryKey: ["admin-article-templates"] }); }}
         />
       )}
-    </div>
+    </PaginaAzienda>
   );
 }
 

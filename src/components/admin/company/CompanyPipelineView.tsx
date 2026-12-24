@@ -40,7 +40,7 @@ interface CompanyPipelineViewProps<C extends PipelineCompany> {
   azioni: (company: C) => ReactNode;
 }
 
-const BORDO_SALUTE: Record<string, string> = { healthy: "border-l-emerald-500", at_risk: "border-l-amber-500", critical: "border-l-red-500" };
+const BORDO_SALUTE: Record<string, string> = { healthy: "border-l-emerald-500", at_risk: "border-l-orange-500", critical: "border-l-red-500" };
 /** Schede disegnate per volta in ogni colonna: con centinaia di aziende la pagina resta scorrevole. */
 const PER_VOLTA = 40;
 
@@ -82,7 +82,7 @@ export function CompanyPipelineView<C extends PipelineCompany>({ companies, tota
 
   return (
     <div className="space-y-2">
-      {totale > companies.length && <p role="note" className="text-xs text-amber-800 dark:text-amber-300">Mostro le prime {companies.length} aziende di {totale.toLocaleString("it-IT")}: usa la ricerca o i filtri per vedere le altre.</p>}
+      {totale > companies.length && <p role="note" className="text-xs text-orange-800 dark:text-orange-300">Mostro le prime {companies.length} aziende di {totale.toLocaleString("it-IT")}: usa la ricerca o i filtri per vedere le altre.</p>}
       <div style={misure} className="flex snap-x gap-3 overflow-x-auto pb-1 xl:grid xl:grid-cols-[var(--colonne)] min-[1600px]:grid-cols-[var(--colonne-larghe)]">
         {colonne.map(({ key, label, testata, numero, aziende }) => {
           const canone = aziende.reduce((s, c) => s + (isRevenueEligibleCompany(c) ? getCompanyMonthlyRevenue(c) : 0), 0);

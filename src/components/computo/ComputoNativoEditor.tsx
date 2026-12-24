@@ -703,7 +703,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
   const importiVisibili = !!bozza.voci.length && !senzaPrezzi;
 
   return <section ref={editorElement} className="min-w-0 space-y-2 md:flex md:flex-1 md:flex-col" aria-label={tr("Editor computo metrico")}>
-    <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm max-md:overflow-visible max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:shadow-none">
     <QuotePageHeader className="rounded-none border-0 px-3 py-2 shadow-none sm:px-3 sm:py-2 [&_h1]:text-base sm:[&_h1]:text-lg [&_h1+p]:mt-0.5 [&_h1+p]:block [&_h1+p]:whitespace-normal"
       leading={onBack && <Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label={tr("Torna ai preventivi")} title={tr("Preventivi")} disabled={caricando || esportando} onClick={() => {
         if (piantaInModifica) { toast.info(tr("Salva la pianta o annulla le modifiche prima di uscire.")); return; }

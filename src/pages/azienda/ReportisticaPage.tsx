@@ -2,8 +2,10 @@ import { schedaReport } from "@/lib/reporting/reportRows";
 import { ReportPeriod } from "@/components/reporting/ReportPeriod";
 import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Loader2, PieChart } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import FacebookAdsReport from "@/components/reporting/facebook-ads/FacebookAdsReport";
 import VenditoriPerformanceReport from "@/components/reporting/venditori/VenditoriPerformanceReport";
 import CallCenterReport from "@/components/reporting/callcenter/CallCenterReport";
@@ -14,7 +16,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // «Oggi» è l'ex pagina Sales OS (25/11/2026): due pagine di numeri commerciali con
@@ -80,75 +81,64 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
 
   const muro = <UpgradeScopriWall type="report" inline />;
 
+  const pannelli = (
+    <>
+    {puoOggi && (
+      <TabsContent value="oggi" className="mt-0">
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          }
+        >
+          <SalesOSDashboard incorporata />
+        </Suspense>
+      </TabsContent>
+    )}
+
+    {puoReport && (
+      <>
+        <TabsContent value="facebook-ads" className="mt-0">
+          {reportBloccati ? muro : <FacebookAdsReport />}
+        </TabsContent>
+
+        <TabsContent value="google-ads" className="mt-0">
+          {reportBloccati ? muro : <GoogleAdsReport />}
+        </TabsContent>
+
+        <TabsContent value="crm-vendite" className="mt-0">
+          {reportBloccati ? muro : <ReportPeriod><CrmSalesReportPanel daysBack={180} /></ReportPeriod>}
+        </TabsContent>
+
+        <TabsContent value="venditori" className="mt-0">
+          {reportBloccati ? muro : <ReportPeriod><VenditoriPerformanceReport /></ReportPeriod>}
+        </TabsContent>
+
+        <TabsContent value="calls" className="mt-0">
+          {reportBloccati ? muro : <ReportPeriod><CallCenterReport /></ReportPeriod>}
+        </TabsContent>
+      </>
+    )}
+    </>
+  );
+  // Da telefono le due schede delle campagne non ci sono e «CRM e vendite» si accorcia.
+  const voci = schede
+    .filter((s) => !isMobile || !("soloComputer" in s))
+    .map((s) => ({ id: s.key, label: isMobile && "breve" in s ? tr(s.breve) : tr(s.label), icon: PieChart }));
+
+  // Nell'area superadmin titolo e icona sono già nella testata della pagina: qui restano le schede.
+  if (senzaTitolo) return (
+    <Tabs value={activeTab} onValueChange={cambiaScheda} className="space-y-3">
+      <WorkspaceTabs label={tr("Reportistica")} items={voci} selected={activeTab} onCambia={cambiaScheda} />
+      {pannelli}
+    </Tabs>
+  );
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      {/* Solo il titolo, senza riquadro, icona né spiegazione. */}
-      {!senzaTitolo && <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground max-sm:text-lg">
-        {tr("Reportistica")}<span className="max-sm:hidden"> {tr("marketing e vendite")}</span>
-      </h1>}
-
-      <Tabs value={activeTab} onValueChange={(v) => cambiaScheda(v)}>
-        <TabsList className="flex h-auto w-fit max-w-full flex-wrap justify-start max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto">
-          {schede.map((t) => (
-            <TabsTrigger
-              key={t.key}
-              value={t.key}
-              className={cn(
-                "text-xs sm:text-sm max-sm:flex-1 max-sm:px-2 max-sm:text-[13px]",
-                "soloComputer" in t && "max-sm:hidden",
-              )}
-            >
-              {"breve" in t ? (
-                <>
-                  <span className="max-sm:hidden">{tr(t.label)}</span>
-                  <span className="sm:hidden">{tr(t.breve)}</span>
-                </>
-              ) : (
-                tr(t.label)
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-        {puoOggi && (
-          <TabsContent value="oggi" className="mt-6 max-sm:mt-3">
-            <Suspense
-              fallback={
-                <div className="flex items-center justify-center py-20">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              }
-            >
-              <SalesOSDashboard incorporata />
-            </Suspense>
-          </TabsContent>
-        )}
-
-        {puoReport && (
-          <>
-            <TabsContent value="facebook-ads" className="mt-6">
-              {reportBloccati ? muro : <FacebookAdsReport />}
-            </TabsContent>
-
-            <TabsContent value="google-ads" className="mt-6">
-              {reportBloccati ? muro : <GoogleAdsReport />}
-            </TabsContent>
-
-            <TabsContent value="crm-vendite" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <ReportPeriod><CrmSalesReportPanel daysBack={180} /></ReportPeriod>}
-            </TabsContent>
-
-            <TabsContent value="venditori" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <ReportPeriod><VenditoriPerformanceReport /></ReportPeriod>}
-            </TabsContent>
-
-            <TabsContent value="calls" className="mt-6 max-sm:mt-3">
-              {reportBloccati ? muro : <ReportPeriod><CallCenterReport /></ReportPeriod>}
-            </TabsContent>
-          </>
-        )}
-      </Tabs>
-    </div>
+    <PaginaAzienda titolo={<>{tr("Reportistica")}<span className="max-sm:hidden"> {tr("marketing e vendite")}</span></>} icona={PieChart}
+      schede={{ label: tr("Reportistica"), voci, scelta: activeTab, onCambia: cambiaScheda }}>
+      {pannelli}
+    </PaginaAzienda>
   );
 };
 

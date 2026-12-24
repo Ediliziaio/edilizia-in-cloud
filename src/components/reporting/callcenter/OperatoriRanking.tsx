@@ -156,7 +156,7 @@ export function OperatoriRanking({ kpiList, isLoading }: Props) {
         </div>
       </CardHeader>
       <CardContent className="max-sm:p-0">
-        <div className="divide-y overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y overflow-hidden rounded-lg border bg-card sm:hidden">
           {sorted.map((k, idx) => {
             // I lead senza operatore arrivano con nome e tassi vuoti.
             const stl = k.avg_speed_to_lead_min;

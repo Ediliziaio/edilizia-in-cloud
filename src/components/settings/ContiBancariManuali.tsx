@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -78,9 +79,11 @@ export function ContiBancariManuali() {
         <p className="max-w-lg text-sm text-muted-foreground">
           {t("Aggiungi i conti correnti da usare in prima nota, negli incassi e nei pagamenti anche senza collegare la banca.")}
         </p>
-        {puoGestire && <Button size="sm" onClick={() => apri("nuovo")} disabled={isLoading || !!accountsError}>
-          <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi conto")}
-        </Button>}
+        {puoGestire && <NuovoInTestata dati={{ etichetta: t("Aggiungi conto"), onClick: () => apri("nuovo"), disabled: isLoading || !!accountsError }}>
+          <Button size="sm" onClick={() => apri("nuovo")} disabled={isLoading || !!accountsError}>
+            <Plus className="mr-1.5 h-4 w-4" /> {t("Aggiungi conto")}
+          </Button>
+        </NuovoInTestata>}
       </div>
       {accountsError ? (
         <p role="alert" className="text-sm text-destructive">

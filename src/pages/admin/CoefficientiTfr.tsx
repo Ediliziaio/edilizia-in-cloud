@@ -12,10 +12,11 @@
 import { useState } from "react";
 import { CheckCircle2, Percent, Plus } from "lucide-react";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { MeseTfr } from "@/components/admin/tfr/MeseTfr";
 import { useCoefficientiTfr } from "@/components/admin/tfr/useCoefficientiTfr";
-import { Badge } from "@/components/ui/badge";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -42,19 +43,13 @@ export default function CoefficientiTfr() {
   const nomeProssimo = prossimo && `${MESI[prossimo.mese - 1]}${prossimo.anno === oggi.getFullYear() ? "" : ` ${prossimo.anno}`}`;
 
   return (
-    <div className="space-y-3">
-      <AdminHeroHeader icon={Percent} title="Coefficienti TFR" compact
-        numeri={corrente ? [
-          { nome: `Coefficiente ${corrente.anno}`, valore: formattaPct(coefficienteAnno(corrente.righe).valore), spiega: "Quello che usano adesso i conti delle aziende" },
-          { nome: "Mesi da inserire", valore: String(mancanti.length) },
-        ] : []}
-        actions={prossimo ? (
-          <Button type="button" data-tfr-inserisci aria-label={`Inserisci ${nomeProssimo}`} className="h-9 bg-orange-700 text-white hover:bg-orange-800" onClick={() => setAperto(`${prossimo.anno}-${prossimo.mese}`)}>
-            <Plus aria-hidden="true" className="mr-1.5 h-4 w-4" /><span className="max-sm:first-letter:uppercase"><span className="max-sm:hidden">Inserisci </span>{nomeProssimo}</span>
-          </Button>
-        ) : elenco.data ? (
-          <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-100 text-emerald-950"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />Aggiornati</Badge>
-        ) : undefined} />
+    <PaginaAzienda titolo="Coefficienti TFR" icona={Percent}
+      azioni={elenco.data && !prossimo && <span className="flex items-center gap-1 text-xs text-muted-foreground"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600" />Aggiornati</span>}
+      nuovo={prossimo && { etichetta: `Inserisci ${nomeProssimo}`, breve: nomeProssimo[0].toUpperCase() + nomeProssimo.slice(1), onClick: () => setAperto(`${prossimo.anno}-${prossimo.mese}`) }}>
+      {corrente && <NumeriPagina numeri={[
+        { nome: `Coefficiente ${corrente.anno}`, valore: formattaPct(coefficienteAnno(corrente.righe).valore), spiega: "Quello che usano adesso i conti delle aziende" },
+        { nome: "Mesi da inserire", valore: mancanti.length, tono: mancanti.length > 0 ? "attenzione" : undefined },
+      ]} />}
 
       <p className="text-xs text-muted-foreground">
         Rivalutano il fondo TFR di tutte le aziende. L’ISTAT li pubblica verso il 15 del mese dopo: conta l’ultimo inserito, e con dicembre l’anno diventa definitivo.
@@ -71,7 +66,7 @@ export default function CoefficientiTfr() {
         <div aria-busy="true" aria-label="Caricamento coefficienti" className="space-y-2">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
       )}
       {elenco.data && (
-        <div className="overflow-hidden rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <ul className="divide-y">
             {anni.map(({ anno, righe }) => {
               const usato = coefficienteAnno(righe);
@@ -80,9 +75,9 @@ export default function CoefficientiTfr() {
                 <li key={anno} aria-label={`Anno ${anno}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-3 py-2 min-[1400px]:grid-cols-[90px_minmax(0,1fr)_150px]">
                   <div className="flex items-center gap-2 min-[1400px]:flex-col min-[1400px]:items-start min-[1400px]:gap-0.5">
                     <h2 className="text-base font-semibold leading-tight">{anno}</h2>
-                    <Badge variant="outline" className={usato.stimato ? "border-amber-300 bg-amber-100 px-2 text-[11px] leading-4 text-amber-950 dark:bg-amber-950 dark:text-amber-100" : "border-emerald-300 bg-emerald-100 px-2 text-[11px] leading-4 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100"}>
+                    <Stato tono={usato.stimato ? "attenzione" : "buono"}>
                       {usato.stimato ? "Stimato" : "Definitivo"}
-                    </Badge>
+                    </Stato>
                   </div>
                   <div className="text-right leading-tight min-[1400px]:order-last">
                     <p className="text-base font-semibold tabular-nums">{formattaPct(usato.valore)}</p>
@@ -103,13 +98,13 @@ export default function CoefficientiTfr() {
           </ul>
           {primo !== undefined && primo > 2000 && (
             <div className="border-t px-1 py-0.5">
-              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-blue-700 max-md:h-10 dark:text-blue-300" onClick={() => setDalPrimo(primo - 1)}>
+              <Button type="button" variant="ghost" size="sm" className="h-8 text-xs text-primary max-md:h-10" onClick={() => setDalPrimo(primo - 1)}>
                 <Plus aria-hidden="true" className="mr-1 h-3.5 w-3.5" />Mostra il {primo - 1}
               </Button>
             </div>
           )}
         </div>
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

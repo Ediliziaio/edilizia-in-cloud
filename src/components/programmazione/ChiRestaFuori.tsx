@@ -30,7 +30,7 @@ export function ElencoFuori({ fuori, restano = [], nomeDi }: { fuori: readonly F
         </ul>
       )}
       {ferme.length > 0 && (
-        <div className="rounded-md bg-amber-50 px-3 py-2 text-left text-xs text-amber-900">
+        <div className="rounded-md bg-orange-50 px-3 py-2 text-left text-xs text-orange-900">
           <p className="font-medium">Questi giorni restano come sono</p>
           <ul>{ferme.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>

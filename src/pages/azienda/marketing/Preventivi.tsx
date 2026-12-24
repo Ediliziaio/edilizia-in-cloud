@@ -221,7 +221,7 @@ export default function Preventivi() {
       {activeTab === "lista" && (
         <>
           <ComandiPagina
-            azioni={listini.length > 0 ? (
+            azioni={listini.length > 0 && !telefono ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} title={t("Manodopera e servizi")}>
@@ -240,7 +240,6 @@ export default function Preventivi() {
             altre={[
               ...(permissions.canViewSettingsPricing ? [{ etichetta: t("Modelli dei preventivi"), icona: Library, onSelect: () => navigate("/azienda/impostazioni/template-preventivi") }] : []),
               { etichetta: t("Cestino"), icona: Trash2, onSelect: () => setCestinoOpen(true) },
-              ...(telefono ? listini : []),
             ]}
             nuovo={puoCreare && (
               <NewQuoteDialog fonti={fonti} open={quoteDialogOpen} onOpenChange={handleQuoteDialog} params={searchParams}

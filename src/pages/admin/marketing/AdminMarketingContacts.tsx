@@ -14,11 +14,12 @@ export default function AdminMarketingContacts() {
 
   return (
     <PlatformCompanyProvider>
-      <div className="mb-3 max-sm:hidden">
-        <ColdDbHealthCard companyId={companyId} />
-      </div>
       <Suspense fallback={<div className="flex items-center justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
         <MarketingContacts />
+        {/* Sotto l'elenco: sopra spostava in basso il titolo rispetto alle altre pagine. */}
+        <div className="mt-3 max-sm:hidden">
+          <ColdDbHealthCard companyId={companyId} />
+        </div>
       </Suspense>
     </PlatformCompanyProvider>
   );

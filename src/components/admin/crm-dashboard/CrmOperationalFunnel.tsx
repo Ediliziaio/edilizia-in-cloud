@@ -10,15 +10,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
 import { colloDiBottiglia, percentuale } from "@/lib/admin/dashboardCrm";
-import { Send, Loader2, AlertTriangle } from "lucide-react";
+import { Send, AlertTriangle } from "lucide-react";
+import { Riquadro } from "./Riquadro";
 
-const PHASE = {
-  reach: "hsl(217 91% 60%)",
-  engage: "hsl(43 96% 56%)",
-  convert: "hsl(160 84% 39%)",
-} as const;
+/** Il colore dice la fase; dentro la fase cambia solo l'intensità. */
+const FASI = [
+  { nome: "Raggiungere", colore: "hsl(213 52% 40%)" },
+  { nome: "Coinvolgere", colore: "hsl(24 95% 53%)" },
+  { nome: "Convertire", colore: "hsl(160 60% 36%)" },
+] as const;
 
 interface FunnelData {
   contatti: number;
@@ -127,67 +128,38 @@ export function CrmOperationalFunnel({ companyId }: { companyId: string }) {
   });
 
   const d = q.data;
-  // Colore = fase (legenda) con sfumatura progressiva dentro la fase, così il
-  // funnel a segmenti resta leggibile e coerente con Raggiungere/Coinvolgere/Convertire.
   const stages = d
     ? [
-        { key: "contatti", label: "Contatti", phase: "hsl(217 91% 62%)", n: d.contatti },
-        { key: "inviate", label: "Email inviate", phase: "hsl(217 86% 52%)", n: d.inviate },
-        { key: "aperte", label: "Aperte", phase: "hsl(217 78% 42%)", n: d.aperte },
-        { key: "risposte", label: "Risposte", phase: "hsl(43 96% 50%)", n: d.risposte },
-        { key: "opportunita", label: "Opportunità", phase: "hsl(160 84% 42%)", n: d.opportunita },
-        { key: "vinti", label: "Vinte", phase: "hsl(160 84% 30%)", n: d.vinti },
+        { key: "contatti", label: "Contatti", phase: "hsl(213 40% 58%)", n: d.contatti },
+        { key: "inviate", label: "Email inviate", phase: "hsl(213 46% 46%)", n: d.inviate },
+        { key: "aperte", label: "Aperte", phase: "hsl(213 52% 34%)", n: d.aperte },
+        { key: "risposte", label: "Risposte", phase: "hsl(24 95% 53%)", n: d.risposte },
+        { key: "opportunita", label: "Opportunità", phase: "hsl(160 50% 45%)", n: d.opportunita },
+        { key: "vinti", label: "Vinte", phase: "hsl(160 70% 28%)", n: d.vinti },
       ]
     : [];
   const base = Math.max(1, stages[0]?.n ?? 1);
   const collo = colloDiBottiglia(stages);
 
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-1 flex items-center gap-2 text-sm font-semibold">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          Dal contatto al cliente
-          <span className="text-xs font-normal text-muted-foreground">· da sempre, indipendente dal periodo</span>
-          <span className="ml-auto hidden items-center gap-3 text-[11px] font-normal text-muted-foreground sm:flex">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PHASE.reach }} /> Raggiungere</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PHASE.engage }} /> Coinvolgere</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: PHASE.convert }} /> Convertire</span>
-          </span>
-        </div>
-
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : q.isError ? (
-          <p role="alert" className="py-10 text-center text-sm text-muted-foreground">Dati del funnel non disponibili. Usa «Aggiorna» in alto.</p>
-        ) : (
-          <>
-            {/* Funnel a segmenti affusolati (SVG): altezza ∝ √(n/base), pill = % sul
-                primo stadio, conteggio sopra, etichetta sotto. Curvatura cubica tra
-                stadio e stadio + alone soft dietro ogni segmento. Dati reali. */}
-            <div className="mt-3 overflow-x-auto">
-              <FunnelShape stages={stages.map((s) => ({ label: s.label, n: s.n, color: s.phase }))} base={base} />
-            </div>
-
-            {collo && (
-              <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-300/60 p-2.5 text-[12px] dark:border-amber-800/60">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
-                <span>
-                  <strong>Dove si perde di più:</strong> da «{collo.da}» a «{collo.a}» ({percentuale(collo.quota)}).
-                </span>
-              </p>
-            )}
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Percentuali sul totale dei contatti. Le opportunità arrivano anche da sito e campagne, non solo dalle email.
-              {d?.aperte == null && " Le aperture delle email non vengono misurate."}
-            </p>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Dal contatto al cliente" icona={Send} nota="da sempre, indipendente dal periodo" inAttesa={q.isLoading}
+      errore={q.isError && "Dati del funnel non disponibili. Usa «Aggiorna» in alto."}
+      destra={
+        <span className="flex items-center gap-3 text-[11px] text-muted-foreground max-sm:hidden">
+          {FASI.map((f) => <span key={f.nome} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: f.colore }} /> {f.nome}</span>)}
+        </span>
+      }
+      piede={<>Percentuali sul totale dei contatti. Le opportunità arrivano anche da sito e campagne, non solo dalle email.{d?.aperte == null && " Le aperture delle email non vengono misurate."}</>}>
+      {/* Altezza ∝ √(n/base), pillola = % sul primo stadio, conteggio sopra, etichetta sotto. */}
+      <div className="overflow-x-auto">
+        <FunnelShape stages={stages.map((s) => ({ label: s.label, n: s.n, color: s.phase }))} base={base} />
+      </div>
+      {collo && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />
+          <span><strong>Dove si perde di più:</strong> da «{collo.da}» a «{collo.a}» ({percentuale(collo.quota)}).</span>
+        </p>
+      )}
+    </Riquadro>
   );
 }

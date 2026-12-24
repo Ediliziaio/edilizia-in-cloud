@@ -58,7 +58,7 @@ function RigaVoce({ voce, aperta, onToggle, mostraImporti, extra }: { voce: Voce
           <p className="whitespace-pre-line text-sm text-slate-700">{voce.descrizione_estesa || voce.descrizione_breve}</p>
           {voce.misure.length > 0 && (
             <div className="overflow-x-auto rounded border bg-white">
-              <table className="w-full min-w-[34rem] text-xs">
+              <table className="tabella-libera w-full min-w-[34rem] text-xs">
                 <caption className="sr-only">{tr("Righe di misura della voce {n}", { n })}</caption>
                 <thead className="bg-slate-100 text-slate-600">
                   <tr>

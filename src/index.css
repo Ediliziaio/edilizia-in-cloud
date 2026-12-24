@@ -113,6 +113,8 @@
    che non è in un layer, e ogni <nav>/<header> delle pagine restava alto 64px (le linguette del
    Calendario: bottoni da 60px). Stessa ragione della regola sui bordi qui sotto.
    Fuori dal layer vincerebbe anche sulle utility min-h-*: chi ne dichiara una se la tiene. */
+.eic-azienda main header:not([class*="min-h-"]),
+.eic-azienda main nav:not([class*="min-h-"]),
 .group\/sidebar-wrapper main header:not([class*="min-h-"]),
 .group\/sidebar-wrapper main nav:not([class*="min-h-"]) {
   min-height: 0;
@@ -512,9 +514,9 @@ html.capacitor .fixed.bottom-0 {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Niente più 16px forzati nei campi dell'app: l'ingrandimento di iOS al tocco
-   lo blocca il viewport (src/lib/mobile/zoomCampiIos.ts), e i campi stanno a
-   14px come sul computer. */
+/* L'ingrandimento di iOS al tocco di un campo lo blocca il viewport
+   (src/lib/mobile/zoomCampiIos.ts). Da telefono, nell'area azienda, i campi
+   stanno comunque a 16px: telefono-azienda.css (24/12/2026). */
 
 /* Disable pull-to-refresh in native (Capacitor handles it) */
 html.capacitor {

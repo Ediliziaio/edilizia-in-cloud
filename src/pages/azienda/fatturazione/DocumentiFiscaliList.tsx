@@ -4,8 +4,8 @@ import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCel
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
-import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, MenuAltre } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, FiltriTablet } from "@/components/orders/BarraElenco";
 import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { TabsContent } from "@/components/ui/tabs";
 import { SoloDaTabletOComputer } from "@/components/shared/SoloDaTabletOComputer";
@@ -221,10 +221,9 @@ function DocumentiFiscaliHub() {
 function DocumentiFiscaliListInner() {
   const tr = useT();
   const isMobile = useIsMobile();
-  const schermoStretto = useIsMobile(1024);
-  const [tabellaSuTablet, setTabellaSuTablet] = useState(false);
-  const soloVistaCompatta = tabellaSuTablet ? "sm:hidden" : "lg:hidden";
-  const soloTabella = tabellaSuTablet ? "max-sm:hidden" : "max-lg:hidden";
+  // Le schede solo da telefono: dal tablet in su c'è la tabella con le sue colonne (24/12/2026).
+  const soloVistaCompatta = "md:hidden";
+  const soloTabella = "max-md:hidden";
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTipo = searchParams.get("tipo");
@@ -696,7 +695,7 @@ function DocumentiFiscaliListInner() {
   return (
     <>
     {/* Il tipo di documento: una sotto-sezione, accanto al titolo. Sotto i 1024px sta nel pannello dei filtri. */}
-    {(!schermoStretto || tabellaSuTablet) && (
+    {!isMobile && (
       <AccantoPagina>
         <div role="group" aria-label={tr("Filtra per tipo di documento")} className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5">
           {TIPO_TABS.map((tab) => {
@@ -711,7 +710,7 @@ function DocumentiFiscaliListInner() {
                     : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
                 )}>
                 {tr(tab.label)}{" "}
-                {count > 0 && <span className="tabular-nums text-muted-foreground">{count}</span>}
+                {count > 0 && <span className="tabular-nums text-muted-foreground max-xl:hidden">{count}</span>}
               </button>
             );
           })}
@@ -721,7 +720,7 @@ function DocumentiFiscaliListInner() {
       <ComandiPagina azioni={<>
             {elencoEmesse && !esterna && (
               <Button type="button" variant={soloBozzeFatture ? "secondary" : "outline"} size="sm" aria-pressed={soloBozzeFatture}
-                className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => {
+                className={cn(BOTTONE_SECONDARIO, "max-sm:hidden md:max-xl:hidden")} onClick={() => {
                   // Una scrittura sola: lo stato e l'azzeramento insieme, se no la seconda
                   // navigazione cancella la prima e il filtro non si accende.
                   azzeraFiltriElenco({ stato: soloBozzeFatture ? "" : "bozza" });
@@ -730,40 +729,26 @@ function DocumentiFiscaliListInner() {
                 {tr("Fatture in bozza")}
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={tr("Altre azioni")}>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem asChild>
-                  <Link to="/azienda/documenti/report"><BarChart3 className="mr-2 h-4 w-4" />{tr("Report fiscali")}</Link>
-                </DropdownMenuItem>
-                {/* Abbinare scrive su fatture e rate: lo fa chi ha «Pagamenti» (regola del database). */}
-                {!isCommercialistaMode && effectiveCompany?.id && permissions.canManagePayments && !permissions.solaLettura && (
-                  <DropdownMenuItem onSelect={() => setAbbinaAperto(true)}><Link2 className="mr-2 h-4 w-4" />{tr("Abbina alle commesse")}</DropdownMenuItem>
-                )}
-                <DropdownMenuItem asChild>
-                  <Link to="/azienda/documenti/emesse-importate" title={tr("Fatture emesse con un altro programma e importate, mese per mese")}><FileText className="mr-2 h-4 w-4" />{tr("Emesse importate")}</Link>
-                </DropdownMenuItem>
-                {!isCommercialistaMode && (
+            <MenuAltre etichetta={tr("Altre azioni")} voci={[
+              { etichetta: tr("Report fiscali"), icona: BarChart3, href: "/azienda/documenti/report" },
+              // Abbinare scrive su fatture e rate: lo fa chi ha «Pagamenti» (regola del database).
+              !isCommercialistaMode && !!effectiveCompany?.id && permissions.canManagePayments && !permissions.solaLettura
+                && { etichetta: tr("Abbina alle commesse"), icona: Link2, onSelect: () => setAbbinaAperto(true) },
+              { etichetta: tr("Emesse importate"), icona: FileText, href: "/azienda/documenti/emesse-importate", title: tr("Fatture emesse con un altro programma e importate, mese per mese") },
+              !isCommercialistaMode && { etichetta: tr("Scontrini"), icona: ReceiptText, href: "/azienda/documenti/scontrini" },
+            ]}>
+              {/* Da telefono la fatturazione non si imposta (solo computer o tablet).
+                  Chi importa imposta il collegamento al gestionale, non la numerazione. */}
+              {!isCommercialistaMode && (
+                <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link to="/azienda/documenti/scontrini"><ReceiptText className="mr-2 h-4 w-4" />{tr("Scontrini")}</Link>
+                    <Link to={esterna ? "/azienda/impostazioni/fatturazione" : "/azienda/impostazioni/fatturazione-nativa"}><Settings2 className="mr-2 h-4 w-4" />{tr("Impostazioni")}</Link>
                   </DropdownMenuItem>
-                )}
-                {/* Da telefono la fatturazione non si imposta (solo computer o tablet).
-                    Chi importa imposta il collegamento al gestionale, non la numerazione. */}
-                {!isCommercialistaMode && !isMobile && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link to={esterna ? "/azienda/impostazioni/fatturazione" : "/azienda/impostazioni/fatturazione-nativa"}><Settings2 className="mr-2 h-4 w-4" />{tr("Impostazioni")}</Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </>
+              )}
+            </MenuAltre>
+      </>} nuovo={<>
             {!isCommercialistaMode && (
               <>
                 {puoCreare && (
@@ -906,6 +891,7 @@ function DocumentiFiscaliListInner() {
         )}
 
         {elencoEmesse && <FiltriFattureEmesse valore={filtriEmesse} cambia={cambiaFiltriEmesse} />}
+        {elencoEmesse && <FiltriTablet attivi={nFiltriEmesse} onApri={() => setFiltriMobileAperti(true)} />}
         {hasFilters && (
           <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1 text-xs">
             <X className="h-3 w-3" /> {tr("Azzera filtri")}
@@ -918,12 +904,6 @@ function DocumentiFiscaliListInner() {
       ) : !isTrash && !esterna && activeTab === "nota_credito" && (
         <p className="text-xs text-muted-foreground">{tr("Ordine per anno e numero decrescente. Puoi trovare le bozze con il filtro Bozza.")}</p>
       )}
-
-      <div className="hidden justify-end sm:flex lg:hidden">
-        <Button type="button" variant="outline" className="h-11" onClick={() => setTabellaSuTablet(v => !v)}>
-          {tabellaSuTablet ? tr("Vista compatta") : tr("Vista tabella")}
-        </Button>
-      </div>
 
       {/* ── Bulk Actions Bar ───────────────────────────── */}
       {/* Mobile no: niente selezione multipla. */}
@@ -1039,7 +1019,7 @@ function DocumentiFiscaliListInner() {
                 className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-muted"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold leading-tight">{doc.cliente_snapshot?.ragione_sociale || "—"}</div>
+                  <div className="truncate text-[13px] font-semibold leading-tight">{nomeCliente(doc.cliente_snapshot as never) || "—"}</div>
                   <div className="mt-0.5 break-words text-[11px] leading-tight text-muted-foreground">
                     {doc.numero} · {formatDateShort(doc.data_emissione)}
                     {scadenza?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span></>}
@@ -1065,7 +1045,7 @@ function DocumentiFiscaliListInner() {
             );
           })}
         </div>
-        <div className={cn("overflow-hidden rounded-lg border", soloTabella)}>
+        <div className={cn("overflow-hidden rounded-xl border bg-card", soloTabella)}>
           <BarraScorrimentoOrizzontale contenitore={riquadroTabella} className="mx-3 my-2" />
           <div>
             {/* Una sola andata per sapere quali fatture sono già partite per email. */}
@@ -1086,7 +1066,8 @@ function DocumentiFiscaliListInner() {
                   <TableHead className="w-28">{tr("Stato")}</TableHead>
                   <TableHead>{tr("Cliente")}</TableHead>
                   {showColStorno && <TableHead className="w-36">{tr("Storna Fattura")}</TableHead>}
-                  <TableHead className="w-36">{tr("Data / Numero")}</TableHead>
+                  <TableHead>{tr("Numero")}</TableHead>
+                  <TableHead>{tr("Data")}</TableHead>
                   {showColScadenza && <TableHead className="w-40">{tr("Prox. Scadenza")}</TableHead>}
                   {showColFatturaCollegata && <TableHead className="w-36">{tr("Fattura Collegata")}</TableHead>}
                   <TableHead className="text-right w-28">{tr("Importo")}</TableHead>
@@ -1160,7 +1141,7 @@ function DocumentiFiscaliListInner() {
                       {/* Stato */}
                       <TableCell>
                         {isDdt && !isTrash ? (
-                          <div className="flex flex-wrap items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
+                          <div className="flex items-center gap-1"><StatoSaldoDocumento documento={doc} className="text-[10px]"/>
                           <Badge className={cn("text-[10px]", ddtFatturato ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200")}>
                             {ddtFatturato ? tr("✓ Fatturato") : doc.ddt_fattura_id ? tr("Da fatturare · Bozza collegata") : tr("⏳ Da fatturare")}
                           </Badge></div>
@@ -1185,7 +1166,7 @@ function DocumentiFiscaliListInner() {
 
                       {/* Cliente */}
                       <TableCell className="text-sm font-medium">
-                        {doc.cliente_snapshot?.ragione_sociale || "—"}
+                        {nomeCliente(doc.cliente_snapshot as never) || "—"}
                       </TableCell>
 
                       {/* Storna Fattura (solo NC) */}
@@ -1207,12 +1188,9 @@ function DocumentiFiscaliListInner() {
                         </TableCell>
                       )}
 
-                      {/* Data / Numero */}
-                      <TableCell>
-                        <span className="text-sm">{formatDateShort(doc.data_emissione)}</span>
-                        <br />
-                        <span className="text-xs text-muted-foreground font-mono">{doc.numero}</span>
-                      </TableCell>
+                      {/* Numero e data: una colonna ciascuno */}
+                      <TableCell className="text-sm tabular-nums">{doc.numero}</TableCell>
+                      <TableCell className="text-sm tabular-nums text-muted-foreground">{formatDateShort(doc.data_emissione)}</TableCell>
 
                       {/* Prox. Scadenza (fatture, proforma) */}
                       {showColScadenza && (
@@ -1446,10 +1424,10 @@ function DocumentiFiscaliListInner() {
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground max-sm:text-xs">{tr("Pagina {page} di {totalPages}", { page: page + 1, totalPages: String(totalPages ?? "") })}</p>
           <div className="flex items-center gap-2">
-            <Button aria-label={tr("Pagina precedente")} variant="outline" size="sm" className="max-lg:size-11" disabled={page === 0} onClick={() => { vaiAPagina(page - 1); clearSelection(); }}>
+            <Button aria-label={tr("Pagina precedente")} variant="outline" size="sm" className="max-md:size-11" disabled={page === 0} onClick={() => { vaiAPagina(page - 1); clearSelection(); }}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button aria-label={tr("Pagina successiva")} variant="outline" size="sm" className="max-lg:size-11" disabled={page >= totalPages - 1} onClick={() => { vaiAPagina(page + 1); clearSelection(); }}>
+            <Button aria-label={tr("Pagina successiva")} variant="outline" size="sm" className="max-md:size-11" disabled={page >= totalPages - 1} onClick={() => { vaiAPagina(page + 1); clearSelection(); }}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>

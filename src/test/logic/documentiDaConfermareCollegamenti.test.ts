@@ -26,10 +26,10 @@ describe("agganci", () => {
     expect(rotte).toContain('lazy(() => import("@/pages/azienda/email/DocumentiDaConfermarePage"))');
   });
 
-  it("il riquadro sta in Attività subito sotto «Dal cantiere, da approvare»", () => {
+  it("il riquadro sta in Attività nella riga «Da sistemare», sotto le approvazioni", () => {
     const attivita = leggi("src/pages/azienda/AttivitaStaff.tsx");
-    // Dal 25/11/2026 sono pastiglie nella riga «Da sistemare», una accanto all'altra.
-    expect(attivita).toMatch(/<DaApprovareChip [\s\S]{0,160}<DocumentiDaConfermareBox compatto \/>/);
+    // Dal 24/12/2026 «Da approvare» è un pulsante accanto al titolo; i documenti restano nella riga di pastiglie sotto.
+    expect(attivita).toMatch(/<DaApprovareChip [\s\S]+<DocumentiDaConfermareBox compatto \/>\s*<ScadenzeDittaBox compatto \/>/);
   });
 
   it("la home da computer lo conta tra le cose da sbloccare, solo per chi vede le email", () => {

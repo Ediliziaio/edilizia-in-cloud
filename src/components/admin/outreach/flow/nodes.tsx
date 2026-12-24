@@ -52,7 +52,7 @@ const CARD_BASE =
 
 /** Stato di selezione/warning come anello (primary) o bordo ambra, comune a tutti. */
 function ringClasses(selected?: boolean, hasWarning?: boolean): string {
-  if (hasWarning) return "ring-1 ring-amber-300 dark:ring-amber-600/60";
+  if (hasWarning) return "ring-1 ring-orange-300 dark:ring-orange-600/60";
   if (selected) return "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-lg";
   return "";
 }
@@ -60,7 +60,7 @@ function ringClasses(selected?: boolean, hasWarning?: boolean): string {
 /** Pill ritardo discreta nell'header delle card-nodo. */
 function DelayPill({ d, h, tone }: { d?: number; h?: number; tone: string }) {
   return (
-    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-semibold tabular-nums ${tone}`}>
+    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${tone}`}>
       {delayLabel(d, h)}
     </span>
   );
@@ -78,9 +78,9 @@ function EmailNodeComponent({ data, selected }: NodeProps) {
         <div className="rounded-lg bg-orange-100 p-1.5 text-orange-600 dark:bg-orange-900/60 dark:text-orange-400">
           <Mail className="h-4 w-4" />
         </div>
-        <span className="flex-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Email</span>
+        <span className="flex-1 text-[11px] font-semibold text-muted-foreground">Email</span>
         <DelayPill d={d.delay_days} h={d.delay_hours} tone="bg-orange-100 text-orange-700 dark:bg-orange-900/60 dark:text-orange-300" />
-        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
+        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />}
       </div>
       <div className="border-t border-border/70 px-3 py-2 pl-4">
         <p className="truncate text-sm font-medium text-foreground">
@@ -140,14 +140,14 @@ function MessageNodeCard({
         <div className={`rounded-lg p-1.5 ${styles.iconWrap}`}>
           <Icon className="h-4 w-4" />
         </div>
-        <span className="flex-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+        <span className="flex-1 text-[11px] font-semibold text-muted-foreground">{label}</span>
         <DelayPill d={data.delay_days} h={data.delay_hours} tone={styles.pill} />
-        {data.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
+        {data.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />}
       </div>
       <div className="border-t border-border/70 px-3 py-2 pl-4">
         {/* Badge template approvato (WhatsApp): segnala invio conforme Meta (cold-ready). */}
         {data.template_name?.trim() && (
-          <span className="mb-1 inline-flex max-w-full items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+          <span className="mb-1 inline-flex max-w-full items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
             <FileText className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate">Template: {data.template_name.trim()}</span>
           </span>
@@ -187,7 +187,7 @@ function WaitNodeComponent({ data, selected }: NodeProps) {
     <div className="flex flex-col items-center">
       <Handle type="target" position={Position.Top} className={`!bg-purple-500 ${HANDLE}`} />
       <div
-        className={`flex items-center gap-2 rounded-full border border-purple-200 bg-purple-50 px-4 py-2 shadow-sm transition-all hover:shadow-md dark:border-purple-700/60 dark:bg-purple-950/40 ${selected ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-lg" : ""} ${d.hasWarning ? "ring-1 ring-amber-300" : ""}`}
+        className={`flex items-center gap-2 rounded-full border border-purple-200 bg-purple-50 px-4 py-2 shadow-sm transition-all hover:shadow-md dark:border-purple-700/60 dark:bg-purple-950/40 ${selected ? "ring-2 ring-primary ring-offset-2 ring-offset-background shadow-lg" : ""} ${d.hasWarning ? "ring-1 ring-orange-300" : ""}`}
       >
         <div className="rounded-full bg-purple-100 p-1 text-purple-600 dark:bg-purple-900/60 dark:text-purple-400">
           <Clock className="h-3.5 w-3.5" />
@@ -195,7 +195,7 @@ function WaitNodeComponent({ data, selected }: NodeProps) {
         <span className="whitespace-nowrap text-sm font-medium text-purple-700 dark:text-purple-300">
           Attesa {delayLabel(d.delay_days, d.delay_hours)}
         </span>
-        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
+        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />}
       </div>
       <Handle type="source" position={Position.Bottom} className={`!bg-purple-500 ${HANDLE}`} />
     </div>
@@ -215,22 +215,22 @@ function ConditionNodeComponent({ data, selected }: NodeProps) {
   const condLabel = d.condition_type ? CONDITION_LABELS[d.condition_type] : null;
   return (
     <div className={`relative min-w-[226px] max-w-[284px] overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition-all hover:shadow-md ${ringClasses(selected, d.hasWarning)}`}>
-      <span className="absolute inset-y-0 left-0 w-1 bg-amber-400 dark:bg-amber-500" aria-hidden />
-      <Handle type="target" position={Position.Top} className={`!bg-amber-500 ${HANDLE}`} />
+      <span className="absolute inset-y-0 left-0 w-1 bg-orange-400 dark:bg-orange-500" aria-hidden />
+      <Handle type="target" position={Position.Top} className={`!bg-orange-500 ${HANDLE}`} />
       <div className="flex items-center gap-2 px-3 py-2 pl-4">
-        <div className="rounded-lg bg-amber-100 p-1.5 text-amber-600 dark:bg-amber-900/60 dark:text-amber-400">
+        <div className="rounded-lg bg-orange-100 p-1.5 text-orange-600 dark:bg-orange-900/60 dark:text-orange-400">
           <GitBranch className="h-4 w-4" />
         </div>
-        <span className="flex-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Condizione</span>
-        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />}
+        <span className="flex-1 text-[11px] font-semibold text-muted-foreground">Condizione</span>
+        {d.hasWarning && <AlertTriangle className="h-3.5 w-3.5 text-orange-500" />}
       </div>
       <div className="border-t border-border/70 px-3 py-2 pl-4">
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Se il contatto</p>
+        <p className="text-[11px] font-semibold text-muted-foreground">Se il contatto</p>
         <p className="mt-0.5 truncate text-sm font-medium text-foreground">
           {condLabel || "Scegli condizione…"}
         </p>
       </div>
-      <div className="flex justify-between px-4 pb-2 text-[10px] font-bold">
+      <div className="flex justify-between px-4 pb-2 text-[11px] font-bold">
         <span className="flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
           <Check className="h-3 w-3" /> SÌ
         </span>

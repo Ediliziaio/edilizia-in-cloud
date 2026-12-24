@@ -1,4 +1,5 @@
 import { FiltriSezione } from "@/components/orders/SezioneCommessa";
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { cn } from "@/lib/utils";
 import type { GruppoArticoli, VistaArticoli } from "@/lib/distinta/navigazioneArticoli";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -26,9 +27,8 @@ export function NavigazioneArticoli({ vista, onVista, gruppi, scelto, onGruppo, 
       voci={[{ valore: "fasi", nome: t("Fasi") }, { valore: "fornitori", nome: t("Fornitori") }, { valore: "magazzino", nome: t("Magazzino") }]} />
     {/* Sotto i 768px niente tendina: l'elenco è già diviso per gruppo con i titoli, ed era il
         quarto comando impilato sopra gli articoli (collaudo 23/11/2026). */}
-    <select aria-label={t("Scegli il gruppo di articoli")} value={scelto} onChange={e => onGruppo(e.target.value)} className={cn("h-9 rounded-md border bg-background px-2 text-sm max-md:hidden", inRiga ? "w-52 xl:w-60" : "w-full lg:hidden")}>
-      {voci.map(g => <option key={g.id} value={g.id}>{g.nome} ({g.articoli.length})</option>)}
-    </select>
+    <OfficeSelect label={t("Scegli il gruppo di articoli")} value={scelto} onValueChange={onGruppo} className={cn("h-8 text-xs max-md:hidden", inRiga ? "w-44 xl:w-56" : "w-full lg:hidden")}
+      options={voci.map(g => ({ value: g.id, label: `${g.nome} (${g.articoli.length})` }))} />
     {aggiornamento && <p role="status" className={cn("px-1 text-xs text-muted-foreground", inRiga && SOTTO)}>{t("Verifico le disponibilità…")}</p>}
     {errore && <p role="alert" className={cn("px-1 text-xs text-orange-800", inRiga && SOTTO)}>{t("Disponibilità non verificabile. Apri il piano acquisti per riprovare.")}</p>}
     <nav className={cn("max-h-[65dvh] space-y-0.5 overflow-y-auto", inRiga ? "hidden" : "max-lg:hidden")} aria-label={vista === "fasi" ? t("Fasi degli articoli") : vista === "fornitori" ? t("Fornitori degli articoli") : t("Disponibilità degli articoli")}>

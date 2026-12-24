@@ -19,7 +19,7 @@ describe("ApprovalsTab — deep bugfix v2", () => {
 
     it("usa AlertDialog + Dialog stilizzati", () => {
       expect(tabSource).toContain("ConfirmApprovalDialog");
-      expect(tabSource).toContain('import {\n  Dialog,');
+      expect(tabSource).toMatch(/import \{\s*Dialog,/);
       expect(tabSource).toContain('AlertDialog,');
     });
   });
@@ -31,11 +31,9 @@ describe("ApprovalsTab — deep bugfix v2", () => {
       expect(sharedSource).toContain("company_id?: string | null");
     });
 
-    it("badge rischio renderizzato con tone colorato", () => {
-      expect(tabSource).toContain("RISK_BADGE");
-      expect(tabSource).toContain("ShieldAlert");
-      // Mostrato nella card
-      expect(tabSource).toContain("{RISK_LABEL[risk]} risk");
+    it("il rischio è una colonna, colorata secondo la gravità", () => {
+      expect(tabSource).toMatch(/titolo: "Rischio", cella: \(a\) => <Rischio approval=\{a\} \/>/);
+      expect(tabSource).toContain("<Stato tono={RISK_TONO[risk]}>{RISK_LABEL[risk]}</Stato>");
     });
 
     it("RISK_WEIGHT applicato all'ordinamento per priorità", () => {
@@ -46,7 +44,7 @@ describe("ApprovalsTab — deep bugfix v2", () => {
 
     it("filtro select per risk_level disponibile", () => {
       expect(tabSource).toContain("riskFilter");
-      expect(tabSource).toContain('<SelectTrigger className="h-8 w-[170px]');
+      expect(tabSource).toContain("value={riskFilter} onValueChange={setRiskFilter}");
     });
   });
 
@@ -67,9 +65,9 @@ describe("ApprovalsTab — deep bugfix v2", () => {
   });
 
   describe("P0 — preview_md migliorato + context visibile", () => {
-    it("font-mono rimosso dal preview principale", () => {
-      const previewBlock = tabSource.match(/Preview markdown[\s\S]+?<\/div>/)?.[0] ?? "";
-      expect(previewBlock).not.toContain("font-mono");
+    it("il testo intero dell'azione si legge nella riga aperta e in tutt'e due le conferme", () => {
+      expect(tabSource.match(/<TestoAzione /g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+      expect(tabSource.match(/function TestoAzione[\s\S]+?\n\}/)?.[0] ?? "font-mono").not.toContain("font-mono");
     });
 
     it("context renderizzato in <details> collapsibile", () => {
@@ -89,8 +87,8 @@ describe("ApprovalsTab — deep bugfix v2", () => {
       expect(tabSource).toContain("formatDistanceStrict");
     });
 
-    it("highlight urgent (<15min) con ring + colore", () => {
-      expect(tabSource).toContain("isUrgent && \"ring-1 ring-amber-200\"");
+    it("sotto i 15 minuti la scadenza diventa arancio, scaduta rossa", () => {
+      expect(tabSource).toMatch(/tono=\{isExpired \? "critico" : isUrgent \? "attenzione" : "spento"\}/);
     });
   });
 
@@ -147,9 +145,8 @@ describe("ApprovalsTab — deep bugfix v2", () => {
       expect(tabSource).toContain('queryKey: ["ai-operate-counters"]');
     });
 
-    it("skeleton multiple invece di una sola h-40", () => {
-      // Cerca due Skeleton consecutive nel loading state
-      expect(tabSource).toMatch(/<Skeleton className="h-40" \/>\s*<Skeleton className="h-40" \/>/);
+    it("mentre carica mostra più righe, non un blocco solo", () => {
+      expect(tabSource).toMatch(/<Skeleton className="h-10" \/>\s*<Skeleton className="h-10" \/>/);
     });
   });
 });

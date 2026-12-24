@@ -65,7 +65,7 @@ export function ConsumoBanche({ cerca, scrivi }: { cerca: string; scrivi: (valor
           <p className="text-sm tabular-nums"><strong>{conta(d.usati)}</strong> su {conta(d.quota)} gratuiti · {percento}%</p>
         </div>
         <div role="progressbar" aria-label="Quota usata" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, percento)} className="h-2 overflow-hidden rounded-full bg-muted">
-          <div className={"h-full " + (finita ? "bg-destructive" : alta ? "bg-amber-500" : "bg-primary")} style={{ width: Math.min(100, percento) + "%" }} />
+          <div className={"h-full " + (finita ? "bg-destructive" : alta ? "bg-orange-500" : "bg-primary")} style={{ width: Math.min(100, percento) + "%" }} />
         </div>
         <p className="text-xs text-muted-foreground">
           {finita ? "Quota finita: i movimenti continuano ad arrivare, senza arricchimento." : `Ne restano ${conta(d.quota - d.usati)}.`} Si azzera il {azzera}.

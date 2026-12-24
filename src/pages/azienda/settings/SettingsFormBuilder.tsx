@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useEffect, useMemo, useState } from "react";
 import { useFormBuilder, type FormField, type FormFieldType, type LeadForm } from "@/hooks/useFormBuilder";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -167,9 +168,11 @@ function FormsList({
           <h2 className="text-lg font-semibold">{t("I tuoi moduli")}</h2>
           <p className="text-sm text-muted-foreground">{t("Chi compila un modulo diventa un contatto nel CRM.")}</p>
         </div>
-        <Button size="sm" onClick={onCreate} className="gap-1.5 max-md:h-11 max-sm:w-full" disabled={!canEdit}>
-          <Plus className="h-3.5 w-3.5" /> {t("Nuovo modulo")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuovo modulo"), onClick: onCreate, disabled: !canEdit }}>
+          <Button size="sm" onClick={onCreate} className="gap-1.5 max-md:h-11 max-sm:w-full" disabled={!canEdit}>
+            <Plus className="h-3.5 w-3.5" /> {t("Nuovo modulo")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {forms.length === 0 ? (

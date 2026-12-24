@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { ArrowLeft, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -43,7 +45,7 @@ const ACCENT_DOT: Record<NonNullable<RenderWizardHeaderProps["accent"]>, string>
  * Unified hero header for all "render AI" wizards: dark gradient banner with
  * back link, badge, title, description, and step indicator.
  *
- * Telefono: una riga (titolo e «Passo · 2/6») e la barra sottile; niente
+ * Telefono: la testata di tutte le pagine, con «Passo · 2/6» sotto il titolo, e la barra sottile; niente
  * riquadro scuro, «Indietro» (c'è la freccia in alto), badge, occhiello,
  * descrizione né etichette dei passi che si accavallavano.
  */
@@ -59,6 +61,7 @@ export function RenderWizardHeader({
   accent = "orange",
 }: RenderWizardHeaderProps) {
   const t = useT();
+  const telefono = useIsMobile();
   const dotClass = ACCENT_DOT[accent];
   const totalSteps = Math.max(stepLabels.length, 1);
   const safeCurrentStep = Math.min(Math.max(currentStep, 1), totalSteps);
@@ -66,6 +69,14 @@ export function RenderWizardHeader({
   const progressValue = visibleStepLabels.length > 1
     ? ((safeCurrentStep - 1) / (visibleStepLabels.length - 1)) * 100
     : 0;
+
+  if (telefono) return (
+    <div className="mb-3">
+      <TestataScheda titolo={mobileTitle ?? badgeLabel.replace(/^Render AI\s*—\s*/, "Render ")} indietro={onBack && { etichetta: t("Indietro"), onClick: onBack }}
+        sotto={<span>{visibleStepLabels[safeCurrentStep - 1]} · {safeCurrentStep}/{totalSteps}</span>} />
+      <Progress value={progressValue} className="mt-1.5 h-1 bg-slate-200 dark:bg-white/15" />
+    </div>
+  );
 
   return (
     <div className="eic-riepilogo mb-6 px-4 py-5 sm:px-5 max-md:mb-3 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0">

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Info,
   Loader2,
   ShieldCheck,
   Webhook,
@@ -172,21 +172,17 @@ export function EmailWebhookConfig() {
               Centralizza open, click, bounce, unsubscribe e complaint per Elastic Email e gli altri provider.
             </CardDescription>
           </div>
-          <Badge variant={secretConfigured ? "default" : "destructive"} className="gap-1">
-            {secretConfigured ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
-            {secretConfigured ? "Webhook protetto" : "Secret mancante"}
-          </Badge>
+          {secretConfigured
+            ? <StatoTesto icona={CheckCircle2}>Webhook protetto</StatoTesto>
+            : <StatoTesto icona={AlertTriangle} tono="errore">Secret mancante</StatoTesto>}
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {secretSource === "env" && (
-          <Alert>
-            <ShieldCheck className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              Il webhook usa un secret già configurato nei secret di Supabase. Gli URL qui sotto mostrano un placeholder:
-              per copiare il link completo devi usare il valore reale del secret deployato.
-            </AlertDescription>
-          </Alert>
+          <p className="text-xs text-muted-foreground">
+            Il webhook usa un secret già configurato nei secret di Supabase. Gli URL qui sotto mostrano un placeholder:
+            per copiare il link completo devi usare il valore reale del secret deployato.
+          </p>
         )}
 
         {secretSource === "missing" && (
@@ -200,15 +196,12 @@ export function EmailWebhookConfig() {
         )}
 
         {secretSource === "platform_settings" && (
-          <Alert className="border-emerald-200 bg-emerald-50">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            <AlertDescription className="text-xs text-emerald-700">
-              Il webhook sta usando il secret salvato nella piattaforma. Gli URL qui sotto sono completi e copiabili.
-            </AlertDescription>
-          </Alert>
+          <p className="text-xs text-muted-foreground">
+            Il webhook sta usando il secret salvato nella piattaforma. Gli URL qui sotto sono completi e copiabili.
+          </p>
         )}
 
-        <div className="grid gap-4 lg:grid-cols-[1.2fr,1fr]">
+        <div className="grid gap-3 lg:grid-cols-[1.2fr,1fr]">
           <div className="space-y-2">
             <Label>Webhook secret globale</Label>
             <div className="relative">
@@ -245,7 +238,7 @@ export function EmailWebhookConfig() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           <div className="space-y-2">
             <Label>Firma nativa Resend/Svix</Label>
             <Input
@@ -258,10 +251,7 @@ export function EmailWebhookConfig() {
               Se configurata, ogni evento Resend viene verificato con la firma Svix.
             </p>
             {health?.email_webhook?.resendSigningConfigured && (
-              <Badge variant="secondary" className="gap-1">
-                <ShieldCheck className="h-3 w-3" />
-                Firma attiva
-              </Badge>
+              <StatoTesto icona={ShieldCheck}>Firma attiva</StatoTesto>
             )}
           </div>
         </div>
@@ -274,13 +264,10 @@ export function EmailWebhookConfig() {
         </div>
 
         {hasUnsavedSecret && (
-          <Alert>
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription className="text-xs">
-              Il secret nel campo qui sopra ha modifiche non salvate: gli URL qui sotto usano il secret <strong>salvato</strong>.
-              Salva prima di copiarli, altrimenti il provider punterà a un secret che il webhook rifiuterà.
-            </AlertDescription>
-          </Alert>
+          <AvvisoArancio>
+            Il secret nel campo qui sopra ha modifiche non salvate: gli URL qui sotto usano il secret <strong>salvato</strong>.
+            Salva prima di copiarli, altrimenti il provider punterà a un secret che il webhook rifiuterà.
+          </AvvisoArancio>
         )}
 
         {segretoInChiaro && (
@@ -321,13 +308,10 @@ export function EmailWebhookConfig() {
           </div>
         </div>
 
-        <Alert>
-          <Info className="h-4 w-4" />
-          <AlertDescription className="text-xs">
-            Se il tracking opens/clicks di Elastic Email è attivo, il dominio marketing deve avere SPF e DKIM verificati e il CNAME `tracking`
-            deve puntare a `api.elasticemail.com`.
-          </AlertDescription>
-        </Alert>
+        <p className="text-xs text-muted-foreground">
+          Se il tracking opens/clicks di Elastic Email è attivo, il dominio marketing deve avere SPF e DKIM verificati e il CNAME `tracking`
+          deve puntare a `api.elasticemail.com`.
+        </p>
       </CardContent>
     </Card>
   );

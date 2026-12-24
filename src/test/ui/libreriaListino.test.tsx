@@ -24,6 +24,9 @@ vi.mock("@/components/admin/GlobalPhotoLibraryPicker", () => ({ GlobalPhotoLibra
 
 import AdminArticleTemplates from "@/pages/admin/AdminArticleTemplates";
 
+// Quello che jsdom non ha e che la tendina Radix chiama aprendosi.
+Object.assign(Element.prototype, { hasPointerCapture: () => false, releasePointerCapture: () => {}, setPointerCapture: () => {}, scrollIntoView: () => {} });
+
 const apri = (scheda = "") => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[`/admin/template-articoli${scheda && `?scheda=${scheda}`}`]}><AdminArticleTemplates /></MemoryRouter>
@@ -41,7 +44,7 @@ describe("Libreria listino", () => {
 
   it("i numeri in testata sono quelli veri, qualunque scheda sia aperta", async () => {
     apri("marche");
-    const testata = screen.getByRole("banner");
+    const testata = screen.getByRole("region", { name: "Riepilogo" });
     expect(await within(testata).findByText("2")).toBeInTheDocument();
     expect(within(testata).getByText("0")).toBeInTheDocument();
     expect(within(testata).getAllByText("1")).toHaveLength(2);
@@ -62,7 +65,8 @@ describe("Libreria listino", () => {
     apri("prodotti");
     expect(await screen.findByText("Finestra 1 Anta")).toBeInTheDocument();
     expect(screen.queryByLabelText("Settore del prodotto")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Nascosti/ }));
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Visibilità del prodotto" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("option", { name: "Nascosti (1)" }));
     expect(screen.queryByText("Finestra 1 Anta")).toBeNull();
     expect(screen.getByText("Zanzariera")).toBeInTheDocument();
   });

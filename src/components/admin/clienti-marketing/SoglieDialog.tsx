@@ -142,7 +142,7 @@ function SoglieForm({ cliente, profilo, soglia, benchmark, oggi, onChiudi }: { c
     <>
       <div className="grid gap-4">
         <section className="grid gap-3 rounded-lg border p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Il cliente</div>
+          <div className="text-xs font-semibold">Il cliente</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label>Settore</Label>
@@ -186,7 +186,7 @@ function SoglieForm({ cliente, profilo, soglia, benchmark, oggi, onChiudi }: { c
 
         <section className="grid gap-3 rounded-lg border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Costo per richiesta</div>
+            <div className="text-xs font-semibold">Costo per richiesta</div>
             {bm && <span className="text-[11px] text-muted-foreground">banda di settore {eur(bm.cpl_min)} – {eur(bm.cpl_max)}</span>}
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -230,7 +230,7 @@ function SoglieForm({ cliente, profilo, soglia, benchmark, oggi, onChiudi }: { c
         </section>
 
         <section className="grid gap-3 rounded-lg border p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Zero richieste, appuntamenti, vendite</div>
+          <div className="text-xs font-semibold">Zero richieste, appuntamenti, vendite</div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="grid gap-1.5">
               <Label>Giallo a × il target</Label>

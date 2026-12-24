@@ -90,7 +90,8 @@ export function AdsCallCenterReportPanel({
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("Piattaforma")}</TableHead>
-                  <TableHead>{t("Campagna / sorgente")}</TableHead>
+                  <TableHead>{t("Campagna")}</TableHead>
+                  <TableHead>{t("Sorgente")}</TableHead>
                   <TableHead className="text-right">Lead</TableHead>
                   <TableHead className="text-right">{t("Chiamati")}</TableHead>
                   <TableHead className="text-right">{t("Risposte")}</TableHead>
@@ -106,10 +107,8 @@ export function AdsCallCenterReportPanel({
                     <TableCell>
                       <PlatformBadge platform={row.platform} />
                     </TableCell>
-                    <TableCell className="min-w-[220px]">
-                      <div className="font-medium text-slate-900">{row.campaignName}</div>
-                      <div className="text-xs text-slate-500">{row.sourceLabel}</div>
-                    </TableCell>
+                    <TableCell><span className="block max-w-[22rem] truncate font-medium text-slate-900" title={row.campaignName}>{row.campaignName}</span></TableCell>
+                    <TableCell className="text-xs text-slate-500">{row.sourceLabel}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.leads}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.calledLeads}</TableCell>
                     <TableCell className="text-right tabular-nums font-medium">{row.metrics.answeredLeads}</TableCell>

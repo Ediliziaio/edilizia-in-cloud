@@ -8,9 +8,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Activity, Loader2 } from "lucide-react";
+import { Activity } from "lucide-react";
 import { BrandTrendChart } from "@/components/admin/BrandTrendChart";
+import { Riquadro } from "./Riquadro";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,7 +28,7 @@ function intervalli(days: number) {
 
 // Palette brand: blu (lead), arancione (opportunità). Niente «Totale»: quasi ogni
 // lead apre da sé un'opportunità, e sommarli contava due volte la stessa persona.
-const C_LEAD = "hsl(217 91% 60%)";
+const C_LEAD = "hsl(213 52% 40%)";
 const C_OPP = "hsl(24 95% 53%)";
 
 export function CrmTrendCard({ companyId, days }: { companyId: string; days: number }) {
@@ -95,38 +95,24 @@ export function CrmTrendCard({ companyId, days }: { companyId: string; days: num
   const total = data.reduce((s, d) => s + d.lead + d.opp, 0);
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Activity className="h-4 w-4" aria-hidden="true" /> Andamento · ultimi {days} giorni, per {unita}
-          <span className="ml-auto flex flex-wrap items-center gap-3 text-[11px] font-normal text-muted-foreground">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: C_LEAD }} /> Lead (liste importate escluse)</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: C_OPP }} /> Opportunità</span>
-          </span>
-        </div>
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-12 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : q.isError ? (
-          <p role="alert" className="py-12 text-center text-sm text-muted-foreground">Andamento non disponibile. Usa «Aggiorna» in alto.</p>
-        ) : total === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">
-            Nessuna attività nel periodo.
-          </p>
-        ) : (
-          <BrandTrendChart
-            data={data}
-            xKey="label"
-            height={180}
-            bars={[
-              { key: "lead", name: "Lead", color: C_LEAD },
-              { key: "opp", name: "Opportunità", color: C_OPP },
-            ]}
-            yFormatter={(v) => String(Math.round(v))}
-          />
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Andamento" icona={Activity} nota={`ultimi ${days} giorni, per ${unita}`} inAttesa={q.isLoading}
+      errore={q.isError && "Andamento non disponibile. Usa «Aggiorna» in alto."} vuoto={total === 0 && "Nessuna attività nel periodo."}
+      destra={
+        <span className="flex flex-wrap items-center gap-x-3 text-[11px] text-muted-foreground">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: C_LEAD }} /> Lead (liste importate escluse)</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: C_OPP }} /> Opportunità</span>
+        </span>
+      }>
+      <BrandTrendChart
+        data={data}
+        xKey="label"
+        height={180}
+        bars={[
+          { key: "lead", name: "Lead", color: C_LEAD },
+          { key: "opp", name: "Opportunità", color: C_OPP },
+        ]}
+        yFormatter={(v) => String(Math.round(v))}
+      />
+    </Riquadro>
   );
 }

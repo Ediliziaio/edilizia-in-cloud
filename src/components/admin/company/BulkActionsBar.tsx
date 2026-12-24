@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -231,60 +231,60 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
 
   return (
     <>
-      <div className="flex items-center gap-3 rounded-lg border bg-primary/5 border-primary/20 p-3 animate-in slide-in-from-top-2">
-        <Badge variant="default" className="shrink-0">
+      <div className="flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 animate-in slide-in-from-top-2 dark:bg-orange-500/15">
+        <span className="shrink-0 text-sm font-semibold">
           {count} selezionat{count === 1 ? "a" : "e"}
-        </Badge>
+        </span>
 
         <div className="flex items-center gap-2 flex-1 flex-wrap">
           <Button
             variant="outline"
-            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => setPlanDialog(true)}
             disabled={isPending || !permissions.billing_write || hasUnauthorizedSelection}
           >
-            <CreditCard className="h-3.5 w-3.5 mr-1.5" />
+            <CreditCard aria-hidden="true" />
             Cambia Piano
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => setTrialDialog(true)}
             disabled={isPending || !permissions.billing_write || hasUnauthorizedSelection}
           >
-            <CalendarPlus className="h-3.5 w-3.5 mr-1.5" />
+            <CalendarPlus aria-hidden="true" />
             Allunga la prova
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => setConfirmAction({ type: "suspended", label: "Sospendi", variant: "destructive" })}
             disabled={isPending || !permissions.bulk_actions || hasUnauthorizedSelection}
           >
-            <Pause className="h-3.5 w-3.5 mr-1.5" />
+            <Pause aria-hidden="true" />
             Sospendi
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => setConfirmAction({ type: "active", label: "Riattiva", variant: "default" })}
             disabled={isPending || !permissions.bulk_actions || hasUnauthorizedSelection}
           >
-            <Play className="h-3.5 w-3.5 mr-1.5" />
+            <Play aria-hidden="true" />
             Riattiva
           </Button>
           <Button
             variant="outline"
-            size="sm"
+            className={BOTTONE_SECONDARIO}
             onClick={() => setCsTaskDialog(true)}
             disabled={isPending || !permissions.bulk_actions || hasUnauthorizedSelection}
           >
-            <ClipboardList className="h-3.5 w-3.5 mr-1.5" />
+            <ClipboardList aria-hidden="true" />
             Crea attività
           </Button>
         </div>
 
-        <Button variant="ghost" size="icon" className="shrink-0 h-8 w-8" onClick={onClearSelection}>
+        <Button variant="ghost" size="icon" aria-label="Togli la selezione" className="shrink-0 h-8 w-8" onClick={onClearSelection}>
           <X className="h-4 w-4" />
         </Button>
       </div>

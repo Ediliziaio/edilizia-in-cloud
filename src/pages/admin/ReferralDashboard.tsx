@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Gift, Plus, AlertCircle, RefreshCw, Loader2, BarChart3, Wallet, Award, Compass, MousePointerClick, SlidersHorizontal, LayoutDashboard } from "lucide-react";
+import { Award, BarChart3, Compass, Gift, LayoutDashboard, Loader2, MousePointerClick, Plus, SlidersHorizontal, Wallet } from "lucide-react";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { IntestazioneArea } from "@/components/admin/fatturato/AreaUI";
-import { Badge } from "@/components/ui/badge";
+import { TabsContent } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { ReferralStatCards } from "@/components/admin/referral/ReferralStatCards";
 import { ReferralTable } from "@/components/admin/referral/ReferralTable";
 import { ReferralAnalytics } from "@/components/admin/referral/ReferralAnalytics";
 import { ReferrerDialog } from "@/components/admin/referral/ReferrerDialog";
@@ -156,6 +156,17 @@ export interface ReferralFraudLog {
 
 type CompanyLookupRow = { id: string; name: string; status: string; subscription_plan_id: string | null };
 type PlanLookupRow = { id: string; price_monthly: number };
+
+const SCHEDE = [
+  { id: "panoramica", label: "Panoramica", icon: LayoutDashboard },
+  { id: "regia", label: "Regia", icon: Compass },
+  { id: "referrers", label: "Partner", icon: Gift },
+  { id: "conversions", label: "Conversioni", icon: MousePointerClick },
+  { id: "analytics", label: "Analisi", icon: BarChart3 },
+  { id: "payouts", label: "Pagamenti", icon: Wallet },
+  { id: "tiers", label: "Livelli e materiali", icon: Award },
+  { id: "rules", label: "Regole", icon: SlidersHorizontal },
+];
 
 export default function ReferralDashboard() {
   const { permissions: saPermissions } = useSuperAdminPermissions();
@@ -367,98 +378,35 @@ export default function ReferralDashboard() {
 
   if (!saPermissions.can_manage_referrals) return <AccessDenied />;
 
-  if (isLoading) {
-    return <div className="flex items-center justify-center py-12"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
-  }
-
-  if (isError) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-bold">Programma Referral</h1>
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            <span>Errore nel caricamento dei referrer.</span>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  const logParziali = referralClicksError || referralEventsError || referralLedgerError || referralFraudLogsError || referralConversionsError;
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <IntestazioneArea
-        icona={Gift}
-        titolo="Programma referral"
-        spiegazione="Partner, aziende segnalate, commissioni sugli incassi e pagamenti"
-        azioni={
-          <Button onClick={() => setReferrerDialogOpen(true)} className="gap-2" aria-label="Nuovo partner">
-            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Nuovo partner</span>
-          </Button>
-        }
-      />
+    <PaginaAzienda titolo="Programma referral" icona={Gift}
+      schede={{
+        label: "Sezioni del programma referral",
+        fitta: true,
+        scelta: activeTab,
+        onCambia: setActiveTab,
+        voci: SCHEDE.map((v) => (v.id === "payouts" && pendingPayoutCount > 0 ? {
+          ...v,
+          badge: <span aria-label={`${pendingPayoutCount} da approvare`} className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold leading-none text-white">{pendingPayoutCount}</span>,
+        } : v)),
+      }}
+      nuovo={
+        // `order-last`: resta in fondo anche quando la scheda aperta aggiunge i suoi comandi.
+        <Button size="sm" className={cn(BOTTONE_NUOVO, "order-last")} aria-label="Nuovo partner" onClick={() => setReferrerDialogOpen(true)}>
+          <Plus className="h-3.5 w-3.5" /><span className="sm:hidden">Nuovo</span><span className="max-sm:hidden">Nuovo partner</span>
+        </Button>
+      }>
 
-      <ReferralStatCards
-        referrers={referrers}
-        referralCompanies={referralCompanies}
-        getMonthlyCommission={getMonthlyCommission}
-      />
-
-      {referralCompaniesError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Aziende referral non caricate: commissioni e analytics potrebbero essere parziali.
-          </AlertDescription>
-        </Alert>
+      {isError && (
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => refetch()}>Riprova</Button>}>Errore nel caricamento dei partner.</Avviso>
       )}
+      {referralCompaniesError && <Avviso critico>Aziende referral non caricate: commissioni e analisi potrebbero essere parziali.</Avviso>}
+      {logParziali && <Avviso>Alcuni registri referral non sono disponibili: la pagina resta utilizzabile con dati parziali.</Avviso>}
 
-      {(referralClicksError || referralEventsError || referralLedgerError || referralFraudLogsError || referralConversionsError) && (
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Alcuni log referral avanzati non sono disponibili: la dashboard resta utilizzabile con dati parziali.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex h-auto justify-start gap-1 bg-muted/60 p-1 overflow-x-auto sm:flex-wrap whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
-          <TabsTrigger value="panoramica">
-            <LayoutDashboard className="h-4 w-4 mr-2" /> Panoramica
-          </TabsTrigger>
-          <TabsTrigger value="regia">
-            <Compass className="h-4 w-4 mr-2" /> Regia
-          </TabsTrigger>
-          <TabsTrigger value="referrers">
-            <Gift className="h-4 w-4 mr-2" /> Partner
-          </TabsTrigger>
-          <TabsTrigger value="conversions">
-            <MousePointerClick className="h-4 w-4 mr-2" /> Conversioni
-          </TabsTrigger>
-          <TabsTrigger value="analytics">
-            <BarChart3 className="h-4 w-4 mr-2" /> Analisi
-          </TabsTrigger>
-          <TabsTrigger value="payouts" className="relative">
-            <Wallet className="h-4 w-4 mr-2" /> Pagamenti
-            {pendingPayoutCount > 0 && (
-              <Badge variant="destructive" className="ml-1.5 h-5 min-w-5 px-1 text-xs">
-                {pendingPayoutCount}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="tiers">
-            <Award className="h-4 w-4 mr-2" /> Livelli e materiali
-          </TabsTrigger>
-          <TabsTrigger value="rules">
-            <SlidersHorizontal className="h-4 w-4 mr-2" /> Regole
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="panoramica" className="space-y-4 mt-4">
+      {isLoading ? <div className="flex justify-center py-12"><Loader2 aria-label="Caricamento" className="h-6 w-6 animate-spin text-muted-foreground" /></div> : !isError && <>
+        <TabsContent value="panoramica" className="mt-0">
           <ReferralMegaDashboard
             referrers={referrers}
             referralCompanies={referralCompanies}
@@ -473,7 +421,7 @@ export default function ReferralDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="regia" className="space-y-4 mt-4">
+        <TabsContent value="regia" className="mt-0">
           <ReferralCommandCenter
             referrers={referrers}
             referralCompanies={referralCompanies}
@@ -489,10 +437,10 @@ export default function ReferralDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="referrers" className="space-y-4 mt-4">
+        <TabsContent value="referrers" className="mt-0">
           <ReferralTable
             referrers={referrers}
-            isLoading={isLoading}
+            aziendePortate={referralCompanies.length}
             getCompanyCount={getCompanyCount}
             getMonthlyCommission={getMonthlyCommission}
             onEdit={handleEdit}
@@ -504,7 +452,7 @@ export default function ReferralDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="conversions" className="mt-4">
+        <TabsContent value="conversions" className="mt-0">
           <ReferralConversionsPanel
             referrers={referrers}
             referralCompanies={referralCompanies}
@@ -514,32 +462,18 @@ export default function ReferralDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="analytics" className="mt-4">
-          <ReferralAnalytics
-            referrers={referrers}
-            referralCompanies={referralCompanies}
-            payouts={payouts}
-            getMonthlyCommission={getMonthlyCommission}
-          />
+        <TabsContent value="analytics" className="mt-0">
+          <ReferralAnalytics referrers={referrers} referralCompanies={referralCompanies} getMonthlyCommission={getMonthlyCommission} />
         </TabsContent>
 
-        <TabsContent value="payouts" className="mt-4">
-          <PayoutApprovalTab />
-        </TabsContent>
+        <TabsContent value="payouts" className="mt-0"><PayoutApprovalTab /></TabsContent>
 
-        <TabsContent value="tiers" className="mt-4">
-          <TierMaterialsTab />
-        </TabsContent>
+        <TabsContent value="tiers" className="mt-0"><TierMaterialsTab /></TabsContent>
 
-        <TabsContent value="rules" className="mt-4">
-          <ReferralRulesPanel
-            referrers={referrers}
-            ledger={referralLedger}
-            payouts={payouts}
-            fraudLogs={referralFraudLogs}
-          />
+        <TabsContent value="rules" className="mt-0">
+          <ReferralRulesPanel referrers={referrers} ledger={referralLedger} payouts={payouts} fraudLogs={referralFraudLogs} />
         </TabsContent>
-      </Tabs>
+      </>}
 
       <ReferrerDialog open={referrerDialogOpen} onOpenChange={handleCloseDialog} referrer={editingReferrer} />
       <ReferrerDetailDialog
@@ -553,6 +487,6 @@ export default function ReferralDashboard() {
         fraudLogs={referralFraudLogs.filter((log) => log.referrer_id === detailReferrer?.id)}
       />
       <PayoutDialog referrer={payoutReferrer} onOpenChange={() => setPayoutReferrer(null)} />
-    </div>
+    </PaginaAzienda>
   );
 }

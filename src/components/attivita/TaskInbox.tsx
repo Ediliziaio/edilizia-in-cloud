@@ -154,7 +154,7 @@ export default function TaskInbox() {
     <section ref={posta} className="scroll-mt-20 overflow-hidden rounded-xl border bg-card">
       <h2 className="sr-only">{tr("Posta attività")}</h2>
       <div className="flex items-center border-b pe-2">
-      <nav ref={tabs} className="scrollbar-hide -mb-px flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-2" aria-label={tr("Posta attività")}>
+      <nav ref={tabs} className="scrollbar-hide flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 py-1.5" aria-label={tr("Posta attività")}>
         {[...primary, ...modes.filter(m => !primary.includes(m) && expanded)].map(m => {
           const counter = counters[primary.indexOf(m)];
           return <button type="button" className={taskViewButton} aria-pressed={mode === m} key={m}
@@ -168,11 +168,11 @@ export default function TaskInbox() {
               changePage(0);
             }}>
             <span>{tr(inboxModes[m])}</span>
-            {counter?.isSuccess && <span className="rounded-full bg-muted px-2 text-xs tabular-nums">{counter.data[0]?.total ?? 0}</span>}
+            {counter?.isSuccess && <span className="tabular-nums opacity-70">{counter.data[0]?.total ?? 0}</span>}
           </button>;
         })}
-        {primary.includes(mode) && <button type="button" aria-expanded={expanded} className="flex min-h-10 shrink-0 items-center gap-1 px-2 text-sm text-muted-foreground hover:text-primary" onClick={()=>setMore(!expanded)}>
-          {tr(expanded ? "Nascondi" : "Altre viste")}<ChevronDown className={expanded ? "size-4 rotate-180" : "size-4"}/>
+        {primary.includes(mode) && <button type="button" aria-expanded={expanded} className="tap-compact flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-primary max-sm:h-8" onClick={()=>setMore(!expanded)}>
+          {tr(expanded ? "Nascondi" : "Altre viste")}<ChevronDown className={expanded ? "size-3.5 rotate-180" : "size-3.5"}/>
         </button>}
       </nav>
       <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" disabled={list.isFetching}

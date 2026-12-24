@@ -1,22 +1,21 @@
 import DOMPurify from "dompurify";
 import { useState, useRef, useCallback } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Mail, FileText, Info } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { IntestazioneArea, RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
+import { Mail, Info } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  useDunningTemplatesList,
-  useUpdateDunningTemplate,
-} from "@/hooks/superadmin/useDunningTemplates";
+import { useDunningTemplatesList, useUpdateDunningTemplate } from "@/hooks/superadmin/useDunningTemplates";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import type { DunningTemplate } from "@/hooks/superadmin/useDunningTemplates";
 
 // ─── Valori esempio per l'anteprima ────────────────────────
@@ -54,18 +53,6 @@ function insertAtCursor(
     textarea.focus();
     textarea.setSelectionRange(start + text.length, start + text.length);
   });
-}
-
-// ─── Skeleton lista step ────────────────────────────
-
-function StepListSkeleton() {
-  return (
-    <div className="space-y-2">
-      {[1, 2, 3, 4].map((i) => (
-        <Skeleton key={i} className="h-20 w-full rounded-lg" />
-      ))}
-    </div>
-  );
 }
 
 // ─── Editor template ────────────────────────────────
@@ -111,171 +98,82 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Intestazione editor */}
-      <div>
-        <h3 className="text-base font-semibold">
-          Step {template.step_number} — {template.step_name}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          Invio dopo {template.trigger_days_overdue} giorni di scaduto
-        </p>
+    <Tabs value={editorTab} onValueChange={(v) => setEditorTab(v as "modifica" | "anteprima")} className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="min-w-0 flex-1 text-sm font-semibold max-sm:basis-full">
+          Passo {template.step_number} — {template.step_name}
+          <span className="block text-xs font-normal text-muted-foreground">Invio dopo {template.trigger_days_overdue} giorni di scaduto</span>
+        </h2>
+        <div className="flex items-center gap-2">
+          <Switch id="dunning-active" checked={isActive} onCheckedChange={setIsActive} />
+          <Label htmlFor="dunning-active" className="cursor-pointer text-xs">{isActive ? "Modello attivo" : "Modello spento"}</Label>
+        </div>
+        <Button onClick={handleSave} disabled={mutation.isPending} size="sm" className="h-8">
+          {mutation.isPending ? "Salvataggio..." : "Salva"}
+        </Button>
       </div>
 
-      {/* Campo Oggetto */}
-      <div className="space-y-1.5">
-        <Label htmlFor="dunning-subject">Oggetto email</Label>
-        <Input
-          id="dunning-subject"
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          placeholder="Oggetto del messaggio..."
-        />
+      <div className="space-y-1">
+        <Label htmlFor="dunning-subject" className="text-xs">Oggetto email</Label>
+        <Input id="dunning-subject" className="h-9" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Oggetto del messaggio..." />
       </div>
 
-      {/* Toggle attivo/inattivo */}
-      <div className="flex items-center gap-3">
-        <Switch
-          id="dunning-active"
-          checked={isActive}
-          onCheckedChange={setIsActive}
-        />
-        <Label htmlFor="dunning-active" className="cursor-pointer">
-          {isActive ? "Template attivo" : "Template inattivo"}
-        </Label>
-      </div>
-
-      {/* Editor corpo HTML con tab Modifica / Anteprima */}
-      <div className="space-y-2">
-        <Label>Corpo HTML</Label>
-        <Tabs
-          value={editorTab}
-          onValueChange={(v) => setEditorTab(v as "modifica" | "anteprima")}
-        >
-          <TabsList className="h-8">
-            <TabsTrigger value="modifica" className="text-xs">Modifica</TabsTrigger>
-            <TabsTrigger value="anteprima" className="text-xs">Anteprima</TabsTrigger>
-          </TabsList>
-
-          {/* Tab modifica: textarea */}
-          <TabsContent value="modifica" className="mt-2">
-            <textarea
+      <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="dunning-body-html" className="text-xs">Corpo HTML</Label>
+            <TabsList className="h-8">
+              <TabsTrigger value="modifica" className="text-xs">Modifica</TabsTrigger>
+              <TabsTrigger value="anteprima" className="text-xs">Anteprima</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value="modifica" className="mt-0">
+            <Textarea
+              id="dunning-body-html"
               ref={textareaRef}
-              className="font-mono text-sm w-full rounded-md border border-input bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-y"
-              rows={12}
+              className="resize-y font-mono text-sm"
+              rows={14}
               value={bodyHtml}
               onChange={(e) => setBodyHtml(e.target.value)}
               placeholder="<p>Inserisci il corpo HTML del messaggio...</p>"
             />
           </TabsContent>
-
-          {/* Tab anteprima: rendering HTML */}
-          <TabsContent value="anteprima" className="mt-2">
+          <TabsContent value="anteprima" className="mt-0">
             <div
-              className="min-h-[200px] rounded-md border border-input bg-white p-4 text-sm text-gray-900 overflow-auto prose prose-sm max-w-none"
+              className="prose prose-sm min-h-[200px] max-w-none overflow-auto rounded-md border bg-white p-3 text-sm text-slate-900"
               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(previewBody) }}
             />
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="mt-1 text-xs text-muted-foreground">
               Valori esempio: company_name="{PREVIEW_VARS.company_name}", amount_due="{PREVIEW_VARS.amount_due}", due_date="{PREVIEW_VARS.due_date}"
             </p>
           </TabsContent>
-        </Tabs>
-      </div>
-
-      {/* Corpo testo plain */}
-      <div className="space-y-1.5">
-        <Label htmlFor="dunning-body-text">Corpo testo semplice</Label>
-        <textarea
-          id="dunning-body-text"
-          className="font-mono text-sm w-full rounded-md border border-input bg-background px-3 py-2 text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-y"
-          rows={6}
-          value={bodyText}
-          onChange={(e) => setBodyText(e.target.value)}
-          placeholder="Versione testo semplice del messaggio..."
-        />
-      </div>
-
-      {/* Sidebar variabili disponibili */}
-      {template.variables.available.length > 0 && (
-        <div className="space-y-2">
-          <Label className="text-xs text-muted-foreground">
-            Variabili disponibili — clicca per inserire nel corpo HTML
-          </Label>
-          <div className="flex flex-wrap gap-1.5">
-            {template.variables.available.map((varName) => (
-              <button
-                key={varName}
-                type="button"
-                onClick={() => insertVariable(varName)}
-                className="inline-flex items-center"
-              >
-                <Badge
-                  variant="outline"
-                  className="cursor-pointer font-mono text-xs hover:bg-primary/10 hover:border-primary transition-colors"
-                >
-                  {`{{${varName}}}`}
-                </Badge>
-              </button>
-            ))}
-          </div>
+          {template.variables.available.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Variabili disponibili — clicca per inserire nel corpo HTML</span>
+              {template.variables.available.map((varName) => (
+                <Button key={varName} type="button" variant="outline" size="sm" className="h-7 px-2 font-mono text-xs font-normal" onClick={() => insertVariable(varName)}>{`{{${varName}}}`}</Button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Footer: ultimo aggiornamento + bottone salva */}
-      <div className="flex items-center justify-between pt-2 border-t gap-4 flex-wrap">
-        <p className="text-xs text-muted-foreground">
-          {template.updated_at
-            ? `Ultimo aggiornamento: ${format(new Date(template.updated_at), "dd/MM/yyyy HH:mm", { locale: it })}`
-            : "Mai modificato"}
-        </p>
-        <Button onClick={handleSave} disabled={mutation.isPending} size="sm">
-          {mutation.isPending ? "Salvataggio..." : "Salva"}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// ─── Scheda step nella lista sinistra ─────────────────────────
-
-interface StepCardProps {
-  template: DunningTemplate;
-  isSelected: boolean;
-  onClick: () => void;
-}
-
-function StepCard({ template, isSelected, onClick }: StepCardProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`w-full text-left rounded-lg border p-3 transition-colors ${
-        isSelected
-          ? "border-primary bg-primary/5"
-          : "border-border hover:border-primary/40 hover:bg-muted/40"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold truncate">
-            Step {template.step_number} — {template.step_name}
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Invia dopo {template.trigger_days_overdue} giorni
-          </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="dunning-body-text" className="flex h-8 items-center text-xs">Corpo testo semplice</Label>
+          <Textarea
+            id="dunning-body-text"
+            className="resize-y font-mono text-sm"
+            rows={14}
+            value={bodyText}
+            onChange={(e) => setBodyText(e.target.value)}
+            placeholder="Versione testo semplice del messaggio..."
+          />
         </div>
-        <Badge
-          variant="outline"
-          className={
-            template.is_active
-              ? "bg-green-50 text-green-700 border-green-300 shrink-0"
-              : "bg-gray-50 text-gray-500 border-gray-300 shrink-0"
-          }
-        >
-          {template.is_active ? "Attivo" : "Inattivo"}
-        </Badge>
       </div>
-    </button>
+
+      <p className="text-xs text-muted-foreground">
+        {template.updated_at ? `Ultimo aggiornamento: ${format(new Date(template.updated_at), "dd/MM/yyyy HH:mm", { locale: it })}` : "Mai modificato"}
+      </p>
+    </Tabs>
   );
 }
 
@@ -295,89 +193,64 @@ export default function DunningTemplatesPage() {
     : null;
 
   return (
-    <div className="space-y-4">
-      <IntestazioneArea
-        icona={Mail}
-        titolo="Modelli di recupero"
-        spiegazione="I testi dei solleciti per le aziende con pagamenti scaduti, passo per passo"
-      />
-
-      <RigaRiepilogo
-        voci={[
-          { etichetta: "Passi", valore: isLoading ? "…" : templates?.length ?? 0, dettaglio: "nella sequenza" },
-          { etichetta: "Attivi", valore: isLoading ? "…" : attivi, tono: attivi > 0 ? "buono" : "spento" },
-          { etichetta: "Spenti", valore: isLoading ? "…" : (templates?.length ?? 0) - attivi, tono: "spento" },
-          { etichetta: "Ultimo sollecito", valore: isLoading ? "…" : ultimoGiorno == null ? "—" : `${ultimoGiorno} gg`, dettaglio: "dopo la scadenza" },
-        ]}
-      />
+    <PaginaAzienda titolo="Modelli di recupero" icona={Mail}>
+      <NumeriPagina titolo="Sequenza" icona={Mail} inAttesa={isLoading} numeri={[
+        { nome: "Passi", valore: templates?.length ?? 0 },
+        { nome: "Attivi", valore: attivi },
+        { nome: "Spenti", valore: (templates?.length ?? 0) - attivi },
+        { nome: "Ultimo sollecito", valore: ultimoGiorno == null ? "—" : `${ultimoGiorno} gg`, dettaglio: "dopo la scadenza" },
+      ]} />
 
       {/* Avviso onesto: process-dunning ha i testi scritti nel codice e non
           legge dunning_email_templates; li usa solo execute-playbooks. */}
-      <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-        <Info className="h-4 w-4 text-amber-600" />
-        <AlertDescription>
-          Questi modelli valgono per i playbook; le email automatiche di recupero pagamento usano ancora testi fissi.
-          Modificarli qui non cambia le email che partono da sole per i pagamenti scaduti.
-        </AlertDescription>
-      </Alert>
+      <p role="note" className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>Questi modelli valgono per i playbook; le email automatiche di recupero pagamento usano ancora testi fissi.
+          Modificarli qui non cambia le email che partono da sole per i pagamenti scaduti.</span>
+      </p>
 
-      {/* Layout due colonne */}
-      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[280px_1fr] xl:grid-cols-[320px_1fr]">
-        {/* Colonna sinistra: lista step */}
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1">
-            Sequenza dei solleciti
-          </p>
-
-          {isLoading ? (
-            <StepListSkeleton />
-          ) : !templates || templates.length === 0 ? (
-            <div className="py-8 text-center rounded-lg border border-dashed">
-              <Mail className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">Nessun modello ancora</p>
-              <p className="mt-1 px-3 text-xs text-muted-foreground">I passi della sequenza si creano nel database (tabella dunning_email_templates).</p>
-            </div>
-          ) : (
-            templates.map((template) => (
-              <StepCard
-                key={template.id}
-                template={template}
-                isSelected={
-                  selectedTemplate?.id === template.id
-                }
-                onClick={() => setSelectedId(template.id)}
-              />
-            ))
-          )}
-        </div>
-
-        {/* Colonna destra: editor */}
-        <Card>
-          <CardContent className="pt-5">
+      {!isLoading && !templates?.length ? (
+        <Card><CardContent className="p-0"><StatoVuoto icona={Mail} titolo="Nessun modello ancora" testo="I passi della sequenza si creano nel database (tabella dunning_email_templates)." /></CardContent></Card>
+      ) : (
+        <div className="grid items-start gap-3 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
+          <Card className="overflow-hidden"><CardContent className="p-0">
+            <h2 className="border-b px-3 py-2 text-sm font-semibold">Sequenza dei solleciti</h2>
             {isLoading ? (
-              <div className="space-y-4">
+              <div className="space-y-2 p-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+            ) : (
+              <ul className="divide-y">
+                {templates?.map((template) => {
+                  const scelto = selectedTemplate?.id === template.id;
+                  return (
+                    <li key={template.id}>
+                      <button type="button" aria-current={scelto} onClick={() => setSelectedId(template.id)}
+                        className={cn("w-full border-l-2 px-3 py-2 text-left hover:bg-muted/40", scelto ? "border-l-orange-500 bg-muted/50" : "border-l-transparent")}>
+                        <span className="block truncate text-sm font-medium">{template.step_number}. {template.step_name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          Dopo {template.trigger_days_overdue} giorni · <span className={template.is_active ? "text-emerald-700 dark:text-emerald-400" : undefined}>{template.is_active ? "Attivo" : "Spento"}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent></Card>
+
+          <Card><CardContent className="p-3">
+            {isLoading || !selectedTemplate ? (
+              <div className="space-y-3">
                 <Skeleton className="h-6 w-48" />
-                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-9 w-full" />
                 <Skeleton className="h-56 w-full" />
-                <Skeleton className="h-10 w-24 ml-auto" />
-              </div>
-            ) : !selectedTemplate ? (
-              <div className="py-12 text-center">
-                <FileText className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <p className="text-sm text-muted-foreground">
-                  Seleziona uno step per modificare il template
-                </p>
               </div>
             ) : (
               // Usa la key per resettare lo stato locale quando cambia il template selezionato
-              <DunningTemplateEditor
-                key={selectedTemplate.id}
-                template={selectedTemplate}
-              />
+              <DunningTemplateEditor key={selectedTemplate.id} template={selectedTemplate} />
             )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+          </CardContent></Card>
+        </div>
+      )}
+    </PaginaAzienda>
   );
 }

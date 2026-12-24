@@ -48,7 +48,7 @@ function Modulo({ anno, mese, righe, salva, onFatto }: Dati & { onFatto: () => v
     <form onSubmit={invia} className="space-y-3" noValidate>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-sm font-semibold first-letter:uppercase">{nomeMese}</p>
-        <a href={ISTAT} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded text-xs text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-300">
+        <a href={ISTAT} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Apri ISTAT<ExternalLink aria-hidden="true" className="h-3 w-3" />
         </a>
       </div>
@@ -56,7 +56,7 @@ function Modulo({ anno, mese, righe, salva, onFatto }: Dati & { onFatto: () => v
         <Label htmlFor="tfr-valore" className="text-xs">Coefficiente (%)</Label>
         <Input id="tfr-valore" inputMode="decimal" autoComplete="off" placeholder="es. 4,285617" value={testo} className="h-9 tabular-nums"
           aria-invalid={!!errore} aria-describedby="tfr-esito" onChange={(e) => { setTesto(e.target.value); setErrore(null); }} />
-        <p id="tfr-esito" aria-live="polite" className={cn("text-xs", errore ? "text-destructive" : avviso ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>
+        <p id="tfr-esito" aria-live="polite" className={cn("text-xs", errore ? "text-destructive" : avviso ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
           {errore ?? avviso ?? (!dopo ? "Il numero intero, con tutti i decimali." : dopo.valore === ora.valore && dopo.stimato === ora.stimato ? `Il ${anno} resta a ${formattaPct(ora.valore)}.`
             : `Il ${anno} passa da ${formattaPct(ora.valore)} a ${formattaPct(dopo.valore)}${dopo.stimato ? " (stima)" : ", definitivo"}.`)}
         </p>
@@ -79,7 +79,7 @@ function Modulo({ anno, mese, righe, salva, onFatto }: Dati & { onFatto: () => v
 export function MeseTfr({ aperto, onAperto, manca, oggi, ...dati }: Dati & {
   aperto: boolean; onAperto: (aperto: boolean) => void; manca: boolean; oggi: Date;
 }) {
-  const { anno, mese, righe, salva } = dati;
+  const { anno, mese, righe } = dati;
   const riga = righe.find((r) => r.mese === mese);
   // Conta solo l'ultimo mese inserito: è lui a fare il coefficiente dell'anno.
   const usato = !!riga && riga.mese === Math.max(...righe.map((r) => r.mese));
@@ -103,9 +103,9 @@ export function MeseTfr({ aperto, onAperto, manca, oggi, ...dati }: Dati & {
         <button type="button" title={riga ? riga.fonte ?? undefined : manca ? undefined : inArrivo ? `Di solito esce verso il 15 ${MESI[mese % 12]}` : "Non serve ai conti: conta solo l’ultimo mese dell’anno"}
           aria-label={riga ? `${nomeMese}: ${formattaPct(riga.coefficiente_pct)}${usato ? ", usato per l’anno" : ""}. Correggi` : `${nomeMese}: ${manca ? "da inserire" : inArrivo ? "in uscita" : "vuoto, non serve ai conti"}. Inserisci`}
           className={cn(casella, riga || manca ? largo : stretto, "transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            usato ? "border-emerald-300 bg-emerald-100 text-emerald-950 hover:bg-emerald-200 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
-            : riga ? "border-sky-200 bg-sky-50 text-sky-950 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100"
-            : manca ? "border-orange-400 bg-orange-100 font-medium text-orange-950 hover:bg-orange-200 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-100"
+            usato ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
+            : riga ? "border-border bg-muted/40 text-foreground hover:bg-muted"
+            : manca ? "border-orange-200 bg-orange-50 font-medium text-orange-800 hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-100"
             : "border-transparent text-slate-500 hover:border-slate-300 hover:bg-muted dark:text-slate-400")}>
           <span className="text-[11px] capitalize">{breve}</span>
           {riga ? <span className="text-xs font-semibold tabular-nums">{formattaNumero(riga.coefficiente_pct)}</span>
@@ -115,7 +115,7 @@ export function MeseTfr({ aperto, onAperto, manca, oggi, ...dati }: Dati & {
       </PopoverTrigger>
       <PopoverContent aria-label={`Coefficiente di ${nomeMese}`} className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto p-3" collisionPadding={12}
         // Il pulsante in alto apre questo stesso riquadro: premerlo di nuovo non deve buttare quanto scritto.
-        onInteractOutside={(e) => { if (manca && (e.target as Element).closest("[data-tfr-inserisci]")) e.preventDefault(); }}>
+        onInteractOutside={(e) => { if (manca && (e.target as Element).closest("[aria-label^='Inserisci ']")) e.preventDefault(); }}>
         <Modulo {...dati} onFatto={() => onAperto(false)} />
       </PopoverContent>
     </Popover>

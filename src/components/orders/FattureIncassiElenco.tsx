@@ -134,6 +134,17 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
   // Con un filtro acceso l'elenco è più corto dei totali: solo allora serve dirlo.
   const filtrato = shown.length < counts.attive || filter==='aperte' || filter==='incassate';
   const conteggio = <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p>;
+  // In tabella i comandi stanno sulla riga di «Colonne»: una riga sola.
+  const comandi = <>
+    <CercaSezione valore={search} onCambia={setSearch} etichetta={t("Cerca rata o fattura")} suggerimento={t("Cerca rata, numero fattura o data…")} svuota={t("Cancella ricerca incassi")} />
+    <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+      <OfficeSelect label={t("Mostra rate e documenti")} value={kind} onValueChange={setKind} className="income-document-kind" options={[{value:'tutti',label:t("Rate e documenti")},{value:'senza_fattura',label:t("Rate senza fattura")},{value:'senza_rata',label:t("Fatture senza rata")},{value:'fatture',label:t("Con fattura")},{value:'altri',label:t("Altri documenti e note di credito")}]}/>
+      <FiltriSezione modi etichetta={t("Come mostrare rate e fatture")} scelto={vista} onScegli={setVista} voci={[{ valore: 'tabella', nome: t("Tabella") },{ valore: 'schede', nome: t("Schede") }]} />
+    </div>
+    <FiltriSezione etichetta={t("Filtra rate e fatture")} scelto={filter} onScegli={setFilter}
+      voci={([['tutte','Tutte'],['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate']] as const)
+        .filter(([k])=>k==='attive' || k==='tutte' || k===filter || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />
+  </>;
   return <section aria-label={t("Fatture e incassi della commessa")} className="income-unified space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
     <TestataSezione dettoSopra icona={<FileText />} titolo={t("Fatture e incassi")}
       azioni={<><ComeCollegare />{piano.comandiBanca}{typeof actions === 'function' ? actions() : actions}</>} />
@@ -149,21 +160,11 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
       ]} />
       {!!scarto && <p role="alert" className="text-sm font-semibold text-orange-800 dark:text-orange-300">{t("Scarto di {importo} tra fatturato netto e somma di incassi documentali e residui. Verifica gli storni e i bonifici prima di confermare la cassa.", {importo:formatCurrency(scarto)})}</p>}
       {(fatturatoOltreContratto>0 || incassatoOltreContratto>0 || (stats.residuo != null && stats.residuo>residuoPiano+0.005)) && <section aria-label={t("Fatture e incassi aggiuntivi")} className="rounded-xl border px-3 py-2 text-sm"><div className="flex flex-wrap gap-x-6 gap-y-2">{fatturatoOltreContratto>0 && <p>{t("Fatturato oltre il contratto:")} <strong>{formatCurrency(fatturatoOltreContratto)}</strong></p>}{incassatoOltreContratto>0 && <p>{t("Incassato oltre il contratto:")} <strong>{formatCurrency(incassatoOltreContratto)}</strong></p>}{stats.residuo != null && <p>{t("Residuo delle fatture emesse:")} <strong>{formatCurrency(stats.residuo)}</strong></p>}</div><p className="mt-1 text-xs text-muted-foreground">{t("Il contratto comprende le varianti approvate. Le fatture aggiuntive restano visibili e incassabili anche senza una rata collegata.")}</p></section>}
-      <BarraSezione>
-        <CercaSezione valore={search} onCambia={setSearch} etichetta={t("Cerca rata o fattura")} suggerimento={t("Cerca rata, numero fattura o data…")} svuota={t("Cancella ricerca incassi")} />
-        <FiltriSezione etichetta={t("Filtra rate e fatture")} scelto={filter} onScegli={setFilter}
-          voci={([['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate'],['tutte','Tutte']] as const)
-            .filter(([k])=>k==='attive' || k==='tutte' || k===filter || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto max-sm:w-full">
-          <OfficeSelect label={t("Mostra rate e documenti")} value={kind} onValueChange={setKind} className="income-document-kind" options={[{value:'tutti',label:t("Rate e documenti")},{value:'senza_fattura',label:t("Rate senza fattura")},{value:'senza_rata',label:t("Fatture senza rata")},{value:'fatture',label:t("Con fattura")},{value:'altri',label:t("Altri documenti e note di credito")}]}/>
-          <FiltriSezione modi etichetta={t("Come mostrare rate e fatture")} scelto={vista} onScegli={setVista} voci={[{ valore: 'tabella', nome: t("Tabella") },{ valore: 'schede', nome: t("Schede") }]} />
-        </div>
-      </BarraSezione>
-      {/* In tabella il conteggio sta sulla riga di «Colonne», che da sola occupava una riga intera. */}
-      {!(vista === 'tabella' && shown.length) && conteggio}
+      {!(vista === 'tabella' && shown.length) && <BarraSezione>{comandi}</BarraSezione>}
       {!shown.length ? <EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setFilter('tutte');setKind('tutti');setSearch('');}}>{t("Mostra tutte le voci")}</Button>}>{t("Nessuna voce corrisponde ai filtri.")}</EmptyRow>
-        : vista === 'tabella' ? <TabellaIncassi onCreaFattura={onCreaFattura} barra={conteggio} voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} />
+        : vista === 'tabella' ? <TabellaIncassi onCreaFattura={onCreaFattura} barra={comandi} voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} />
         : <ul aria-label={t("Rate e fatture del cliente")} className="income-unified-list">{shown.map(scheda)}</ul>}
+      {conteggio}
       {piano.notePiano}
       {(filtrato || arrotondamento) && <p className="income-documents-footnote">{filtrato && t("I totali restano riferiti all’intera commessa.")}{arrotondamento && ` ${t("Il piano comprende {importo} di arrotondamento rispetto agli incassi sulle fatture.", { importo: formatCurrency(Math.abs(rounding)) })}`}</p>}
     </>}

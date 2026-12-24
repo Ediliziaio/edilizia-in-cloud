@@ -7,10 +7,12 @@
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ChevronRight, ExternalLink, Library, Loader2, Plus, Search } from "lucide-react";
+import { AlertCircle, ChevronRight, ExternalLink, Library, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { HeroAurora } from "@/components/admin/HeroAurora";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
 import { AggiungiPrezzarioDialog } from "@/components/admin/prezzari/AggiungiPrezzarioDialog";
 import { SchedaRegione } from "@/components/admin/prezzari/SchedaRegione";
 import {
@@ -18,8 +20,13 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { supabase } from "@/integrations/supabase/client";
 import { prezzariPerRegione, type RigaRegione, type StatoEdizione } from "@/lib/prezzario/perRegione";
@@ -31,12 +38,12 @@ import type { PrezzarioFonte, StatoFonte } from "@/lib/prezzario/tipi";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb = () => supabase as any;
 
-const STATO: Record<StatoEdizione, { testo: string; classe: string }> = {
-  manca: { testo: "Manca", classe: "bg-red-100 text-red-900 dark:bg-red-500/20 dark:text-red-200" },
-  bozza: { testo: "Bozza", classe: "bg-muted text-muted-foreground" },
-  da_controllare: { testo: "Da controllare", classe: "bg-orange-100 text-orange-900 dark:bg-orange-500/20 dark:text-orange-200" },
-  prorogata: { testo: "Prorogata", classe: "bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200" },
-  aggiornata: { testo: "Aggiornata", classe: "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200" },
+const STATO: Record<StatoEdizione, { testo: string; tono: TonoNumero }> = {
+  manca: { testo: "Manca", tono: "attenzione" },
+  bozza: { testo: "Bozza", tono: "spento" },
+  da_controllare: { testo: "Da controllare", tono: "attenzione" },
+  prorogata: { testo: "Prorogata", tono: "neutro" },
+  aggiornata: { testo: "Aggiornata", tono: "buono" },
 };
 
 type Filtro = "tutte" | "da_fare" | "bozze";
@@ -50,35 +57,63 @@ function descrizione(r: RigaRegione): string {
   return r.regione === "Toscana" ? `${r.inUso.length} prezzari, uno per provincia` : `${r.inUso.length} prezzari`;
 }
 
-function Riga({ r, onApri }: { r: RigaRegione; onApri: () => void }) {
-  const stato = STATO[r.stato];
-  const extra = [
-    r.bozze.length > 0 && `${r.bozze.length} ${r.bozze.length === 1 ? "bozza" : "bozze"}`,
-    r.precedenti.length > 0 && `${r.precedenti.length} ${r.precedenti.length === 1 ? "edizione precedente" : "edizioni precedenti"}`,
-  ].filter(Boolean).join(" · ");
+function Elenco({ righe, vuoto, telefono, onApri }: { righe: RigaRegione[]; vuoto?: string; telefono: boolean; onApri: (regione: string) => void }) {
+  const stato = (r: RigaRegione) => <Stato tono={STATO[r.stato].tono}>{STATO[r.stato].testo}</Stato>;
   return (
-    <li>
-      <button type="button" onClick={onApri}
-        className="grid w-full grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none md:grid-cols-[13rem_4rem_1fr_auto_auto] md:gap-x-5 md:px-4">
-        <span className="min-w-0">
-          <span className="block truncate font-semibold">{r.regione}</span>
-          <span className="block truncate text-xs text-muted-foreground md:hidden">{descrizione(r)}</span>
-        </span>
-        <span className={`hidden text-base font-semibold tabular-nums md:block ${r.anno === null ? "text-muted-foreground" : ""}`}>{r.anno ?? (r.stato === "bozza" ? r.bozze[0].anno : "—")}</span>
-        <span className="hidden min-w-0 md:block">
-          <span className="block truncate text-sm">{descrizione(r)}</span>
-          {extra && <span className="block text-xs text-muted-foreground">{extra}</span>}
-        </span>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${stato.classe}`}>{stato.testo}</span>
-        <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-      </button>
-    </li>
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        {righe.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{vuoto}</p> : telefono ? (
+          <ul className="divide-y">
+            {righe.map((r) => (
+              <li key={r.regione}>
+                <button type="button" onClick={() => onApri(r.regione)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{r.regione}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{descrizione(r)}</span>
+                  </span>
+                  {stato(r)}
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Zona</TableHead>
+                <TableHead className="text-right">Anno</TableHead>
+                <TableHead>Stato</TableHead>
+                <TableHead>Prezzario</TableHead>
+                <TableHead className="text-right">Bozze</TableHead>
+                <TableHead className="text-right">Edizioni precedenti</TableHead>
+                <TableHead><span className="sr-only">Apri</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {righe.map((r) => (
+                <TableRow key={r.regione} className="cursor-pointer whitespace-nowrap" onClick={() => onApri(r.regione)}>
+                  <TableCell><button type="button" className="font-medium underline-offset-2 hover:underline">{r.regione}</button></TableCell>
+                  <TableCell className="text-right tabular-nums">{r.anno ?? (r.stato === "bozza" ? r.bozze[0].anno : "—")}</TableCell>
+                  <TableCell>{stato(r)}</TableCell>
+                  <TableCell className="max-w-96 truncate" title={descrizione(r)}>{descrizione(r)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.bozze.length || "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{r.precedenti.length || "—"}</TableCell>
+                  <TableCell className="w-10"><ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
 export default function PrezzariRegionali() {
   const { permissions } = useSuperAdminPermissions();
   const qc = useQueryClient();
+  const telefono = useIsMobile();
   const { data: fonti, isLoading, error } = usePrezzarioFontiAdmin();
   const [filtro, setFiltro] = useState<Filtro>("tutte");
   const [cerca, setCerca] = useState("");
@@ -120,45 +155,25 @@ export default function PrezzariRegionali() {
   const rigaAperta = tutte.find((r) => r.regione === aperta);
 
   return (
-    <div className="space-y-3">
-      <header className="relative overflow-hidden rounded-xl bg-eic-navy-deep text-white">
-        <HeroAurora />
-        <div className="relative z-10 flex flex-wrap items-center gap-x-7 gap-y-3 px-3 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-3 max-md:sr-only">
-            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber"><Library className="h-5 w-5" /></span>
-            <h1 className="text-lg font-semibold">Prezzari regionali</h1>
-          </div>
-          <dl className="flex items-baseline gap-x-7 max-sm:w-full max-sm:justify-between max-sm:gap-x-2 md:border-l md:border-white/15 md:pl-7">
-            {[
-              { l: "Zone coperte", v: `${regioni.filter((r) => r.anno !== null).length} su ${regioni.length}` },
-              { l: `Valide nel ${annoCorrente}`, v: regioni.filter((r) => !daFare(r)).length },
-              { l: "Prezzari pubblicati", v: tutte.reduce((n, r) => n + r.inUso.length + r.precedenti.length, 0) },
-            ].map((k) => (
-              <div key={k.l}>
-                <dt className="whitespace-nowrap text-[11px] leading-tight text-blue-50/75 sm:text-xs">{k.l}</dt>
-                <dd className="mt-0.5 text-base font-semibold leading-tight tabular-nums sm:text-lg">{pronto ? k.v : "—"}</dd>
-              </div>
-            ))}
-          </dl>
-          {/* Da telefono si consulta: i file si caricano dal computer. */}
-          <Button size="sm" onClick={() => setAggiungi("")} className="ml-auto gap-1.5 max-md:hidden"><Plus className="h-4 w-4" /> Aggiungi prezzario</Button>
-        </div>
-      </header>
+    <PaginaAzienda titolo="Prezzari regionali" icona={Library}
+      // Da telefono si consulta: i file si caricano dal computer.
+      nuovo={telefono ? undefined : { etichetta: "Aggiungi prezzario", onClick: () => setAggiungi("") }}>
+      <NumeriPagina titolo="Copertura" inAttesa={isLoading} numeri={[
+        { nome: "Zone coperte", valore: pronto ? `${regioni.filter((r) => r.anno !== null).length} su ${regioni.length}` : "—" },
+        { nome: `Valide nel ${annoCorrente}`, valore: pronto ? regioni.filter((r) => !daFare(r)).length : "—" },
+        { nome: "Prezzari pubblicati", valore: pronto ? tutte.reduce((n, r) => n + r.inUso.length + r.precedenti.length, 0) : "—" },
+      ]} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 max-sm:w-full">
-          {([["tutte", "Tutte", tutte.length], ["da_fare", "Da controllare", tutte.filter(daFare).length], ["bozze", "Con bozze", conBozze]] as const).map(([v, etichetta, n]) => (
-            <button key={v} type="button" aria-pressed={filtro === v} onClick={() => setFiltro(v)}
-              className={`h-8 whitespace-nowrap rounded-full border px-3 text-sm transition-colors max-sm:flex-1 max-sm:px-1 ${filtro === v ? "border-primary/40 bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted"}`}>
-              {etichetta} <span className="tabular-nums opacity-70">{pronto ? n : ""}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative max-sm:w-full sm:ml-auto sm:w-60">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca regione o provincia" aria-label="Cerca regione o provincia" className="h-8 pl-8" />
-        </div>
-      </div>
+      <BarraElenco label="Cerca e filtra i prezzari">
+        <CampoRicerca etichetta="Cerca regione o provincia" placeholder="Cerca regione o provincia" valore={cerca} onCambia={setCerca} />
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
+          <SelectTrigger aria-label="Stato dei prezzari" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {([["tutte", "Tutte le zone", tutte.length], ["da_fare", "Da controllare", tutte.filter(daFare).length], ["bozze", "Con bozze", conBozze]] as const)
+              .map(([v, etichetta, n]) => <SelectItem key={v} value={v}>{etichetta}{pronto && ` (${n})`}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {isLoading ? (
         <p className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carico i prezzari…</p>
@@ -169,22 +184,17 @@ export default function PrezzariRegionali() {
         </Alert>
       ) : (
         <>
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {righe.map((r) => <Riga key={r.regione} r={r} onApri={() => setAperta(r.regione)} />)}
-            {righe.length === 0 && <li className="py-8 text-center text-sm text-muted-foreground">{filtro === "da_fare" && !testo ? "Niente da controllare." : "Nessuna regione con questi filtri."}</li>}
-          </ul>
+          <Elenco righe={righe} telefono={telefono} onApri={setAperta} vuoto={filtro === "da_fare" && !testo ? "Niente da controllare." : "Nessuna regione con questi filtri."} />
           {righeAltre.length > 0 && (
-            <section>
-              <h2 className="mb-1.5 mt-5 text-sm font-semibold">Altri prezzari</h2>
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-                {righeAltre.map((r) => <Riga key={r.regione} r={r} onApri={() => setAperta(r.regione)} />)}
-              </ul>
+            <section className="space-y-1.5">
+              <h2 className="text-sm font-semibold">Altri prezzari</h2>
+              <Elenco righe={righeAltre} telefono={telefono} onApri={setAperta} />
             </section>
           )}
         </>
       )}
 
-      <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+      <details className="rounded-xl border bg-card px-3 py-2.5 text-sm">
         <summary className="cursor-pointer font-medium">Altre fonti ufficiali, oltre alle regioni <span className="font-normal text-muted-foreground">{riferimentiEsterni.length}</span></summary>
         <ul className="mt-2 divide-y">
           {riferimentiEsterni.map(([nome, url, nota]) => (
@@ -231,6 +241,6 @@ export default function PrezzariRegionali() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PaginaAzienda>
   );
 }

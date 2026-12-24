@@ -35,7 +35,7 @@ export function PeriodoDocumenti({ periodo, mese, nomeMese, meseCorrente, sposta
           <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Mese precedente")} onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="min-w-[7rem] text-center text-xs font-semibold text-slate-900" aria-live="polite">{nomeMese}</span>
+          <span className="min-w-[7rem] text-center sm:max-lg:min-w-[5.75rem] text-xs font-semibold text-slate-900" aria-live="polite">{nomeMese}</span>
           <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Mese successivo")} disabled={mese >= meseCorrente} onClick={() => imposta({ rap_mese: spostaMese(mese, 1), rap_giorno: null })}>
             <ChevronRight className="h-4 w-4" />
           </Button>
@@ -43,7 +43,7 @@ export function PeriodoDocumenti({ periodo, mese, nomeMese, meseCorrente, sposta
       )}
       <OfficeSelect label={t("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
         options={[{ value: "tutti", label: t("Tutti i periodi") }, { value: "ultimi30", label: t("Ultimi 30 giorni") }, { value: "mese", label: t("Mese") }, { value: "anno", label: t("Quest’anno") }, { value: "personalizzato", label: t("Periodo personalizzato") }]}
-        className="h-8 w-auto text-xs max-sm:flex-1" />
+        className="h-8 w-auto text-xs max-sm:min-w-[5.5rem] max-sm:flex-1" />
     </>
   );
 }

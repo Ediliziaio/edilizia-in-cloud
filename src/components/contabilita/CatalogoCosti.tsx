@@ -114,7 +114,7 @@ export function CatalogoCosti({
         v ? setOpen(true) : !aggiungi.isPending && chiudi()
       }
     >
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setOpen(true)}>
         Catalogo costi
       </Button>
       <DialogContent className="max-w-3xl max-h-[90dvh] flex flex-col">

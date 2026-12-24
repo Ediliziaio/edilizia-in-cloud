@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { CheckCircle2, KeyRound, Loader2, TriangleAlert, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { supabase } from "@/integrations/supabase/client";
 import { leggiDiagnosiRenderAi, leggiProvaRipiego, riassuntoRenderAi, type RigaDiagnosi } from "@/lib/render/diagnosiRenderAi";
 
 const ICONA = { ok: CheckCircle2, attenzione: TriangleAlert, guasto: XCircle } as const;
-const COLORE = { ok: "text-emerald-600", attenzione: "text-amber-600", guasto: "text-red-600" } as const;
+const COLORE = { ok: "text-emerald-600", attenzione: "text-orange-600", guasto: "text-red-600" } as const;
 
 /** «Chiavi dei render»: prova OpenAI e OpenRouter e dice a parole cosa può fermare un render. Solo super admin (lo impone la funzione). */
 export function RenderAiChiavi() {
@@ -40,17 +41,13 @@ export function RenderAiChiavi() {
   const IconaRiassunto = riassunto ? ICONA[riassunto.stato] : null;
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center justify-between gap-2 text-base">
-          <span className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-muted-foreground" />Chiavi dei render AI</span>
-          <Button size="sm" variant="outline" onClick={controlla} disabled={inCorso}>
-            {inCorso ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-            {righe ? "Ricontrolla" : "Controlla ora"}
-          </Button>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
+    <Riquadro titolo="Chiavi dei render AI" icona={KeyRound} azioni={
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={controlla} disabled={inCorso}>
+        {inCorso ? <Loader2 className="animate-spin" /> : null}
+        {righe ? "Ricontrolla" : "Controlla ora"}
+      </Button>
+    }>
+      <div className="space-y-3 text-sm">
         {!righe && !errore && <p className="text-muted-foreground">Prova le chiavi di OpenAI e OpenRouter e dice cosa può fermare un render. Non genera immagini e non costa crediti ai clienti.</p>}
         {errore && <p className="text-red-600">{errore}</p>}
         {riassunto && IconaRiassunto && (
@@ -73,8 +70,8 @@ export function RenderAiChiavi() {
           </ul>
         )}
         <div className="space-y-2 border-t pt-3">
-          <Button size="sm" variant="outline" onClick={provaRipiego} disabled={ripiegoInCorso}>
-            {ripiegoInCorso ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={provaRipiego} disabled={ripiegoInCorso}>
+            {ripiegoInCorso ? <Loader2 className="animate-spin" /> : null}
             Prova approfondita del ripiego
           </Button>
           {ripiego && (
@@ -83,7 +80,7 @@ export function RenderAiChiavi() {
             </p>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </Riquadro>
   );
 }

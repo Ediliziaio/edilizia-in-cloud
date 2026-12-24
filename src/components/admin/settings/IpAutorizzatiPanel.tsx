@@ -26,8 +26,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import { toast } from "sonner";
 import { Plus, Trash2, Loader2, Crosshair, CheckCircle2, Info } from "lucide-react";
 import { format } from "date-fns";
@@ -171,61 +170,60 @@ export function IpAutorizzatiPanel() {
   };
 
   return (
-    <div className="space-y-4">
-      <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        <Info className="h-4 w-4" />
-        <AlertTitle>La lista non è ancora applicata</AlertTitle>
-        <AlertDescription>
-          Oggi l'accesso non viene filtrato per IP: chiunque abbia le credenziali entra da qualsiasi indirizzo,
-          anche se è fuori da questa lista. Puoi preparare l'elenco, ma non protegge niente finché il filtro non verrà fatto.
-        </AlertDescription>
-      </Alert>
+    <div className="space-y-3">
+      <AvvisoArancio icona={Info} titolo="La lista non è ancora applicata">
+        Oggi l'accesso non viene filtrato per IP: chiunque abbia le credenziali entra da qualsiasi indirizzo,
+        anche se è fuori da questa lista. Puoi preparare l'elenco, ma non protegge niente finché il filtro non verrà fatto.
+      </AvvisoArancio>
 
       <Card>
-        <CardContent className="space-y-4 p-4">
+        <CardContent className="p-3">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (ipValidation.ok) addMutation.mutate();
             }}
-            className="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
+            className="grid grid-cols-1 items-end gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]"
           >
             <div className="space-y-1">
-              <Label htmlFor="ip-nuovo">Indirizzo IP</Label>
+              <Label htmlFor="ip-nuovo" className="text-xs">Indirizzo IP</Label>
               <Input
                 id="ip-nuovo"
                 value={newIp}
                 onChange={(e) => setNewIp(e.target.value)}
                 placeholder="192.168.1.1 o 10.0.0.0/24"
-                className={cn(newIp && !ipValidation.ok && "border-destructive focus-visible:ring-destructive")}
+                className={cn("h-8 text-xs", newIp && !ipValidation.ok && "border-destructive focus-visible:ring-destructive")}
               />
               {newIp && !ipValidation.ok && ipValidation.error && (
                 <p className="text-xs text-destructive">{ipValidation.error}</p>
               )}
               {ipValidation.ok && ipValidation.kind && (
-                <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                <p className="text-xs text-muted-foreground">
                   <CheckCircle2 className="mr-0.5 inline h-3 w-3" />
                   {ipValidation.kind.toUpperCase()}
                 </p>
               )}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="ip-etichetta">Etichetta (facoltativa)</Label>
+              <Label htmlFor="ip-etichetta" className="text-xs">Etichetta (facoltativa)</Label>
               <Input
                 id="ip-etichetta"
+                className="h-8 text-xs"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
                 placeholder="Ufficio principale"
               />
             </div>
             <div className="flex gap-2 md:contents">
-              <Button type="submit" className="flex-1 md:flex-none" disabled={!ipValidation.ok || addMutation.isPending}>
+              <Button type="submit" size="sm" className="h-8 flex-1 md:flex-none" disabled={!ipValidation.ok || addMutation.isPending}>
                 {addMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
                 Aggiungi
               </Button>
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                className="h-8"
                 onClick={detectMyIp}
                 disabled={detectingIp}
                 title="Chiede il tuo IP a api.ipify.org e lo scrive nel campo"
@@ -235,7 +233,11 @@ export function IpAutorizzatiPanel() {
               </Button>
             </div>
           </form>
+        </CardContent>
+      </Card>
 
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
             <div className="flex justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -245,7 +247,7 @@ export function IpAutorizzatiPanel() {
           ) : (
             <>
               {/* Telefono: righe compatte al posto della tabella. */}
-              <ul className="divide-y rounded-md border sm:hidden">
+              <ul className="divide-y sm:hidden">
                 {allowlist.map((item) => (
                   <li key={item.id} className="flex items-center gap-2 px-3 py-2">
                     <div className="min-w-0 flex-1">
@@ -264,7 +266,7 @@ export function IpAutorizzatiPanel() {
                     <TableHead>IP</TableHead>
                     <TableHead>Etichetta</TableHead>
                     <TableHead>Aggiunto il</TableHead>
-                    <TableHead className="w-12" />
+                    <TableHead><span className="sr-only">Togli</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -272,18 +274,15 @@ export function IpAutorizzatiPanel() {
                     const isMyIp = myIp && (item.ip_address === myIp || item.ip_address.startsWith(myIp + "/"));
                     return (
                       <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="font-mono">{item.ip_address}</Badge>
-                            {isMyIp && <Badge variant="secondary" className="text-xs">il mio IP</Badge>}
-                          </div>
+                        <TableCell className="font-mono text-xs">
+                          {item.ip_address}{isMyIp && <span className="ml-2 font-sans text-muted-foreground">il mio IP</span>}
                         </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{item.label || "—"}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
+                        <TableCell className="max-w-80 truncate text-muted-foreground" title={item.label ?? undefined}>{item.label || "—"}</TableCell>
+                        <TableCell className="tabular-nums text-muted-foreground">
                           {format(new Date(item.created_at), "dd/MM/yyyy HH:mm", { locale: it })}
                         </TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="icon" aria-label={`Togli ${item.ip_address}`} onClick={() => setDeleteTarget(item)}>
+                        <TableCell className="py-1 text-right">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Togli ${item.ip_address}`} onClick={() => setDeleteTarget(item)}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
                         </TableCell>

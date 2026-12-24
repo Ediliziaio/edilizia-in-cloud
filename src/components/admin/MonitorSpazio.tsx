@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { andamento } from "./andamentoSpazio";
@@ -80,18 +81,15 @@ export function MonitorSpazio({ cerca, modulo: scelto, quasiPiene, scrivi }: {
   return (
     <div className="min-w-0 space-y-3">
       {avviso}
-      <p className="px-1 text-xs text-muted-foreground">Rilevazione giornaliera del {momento(d.rilevato)}, ora italiana.</p>
-      <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {([["Database", oggi.db], ["File, backup compresi", oggi.file], ["Di cui backup", somma("backup")], ["Possibili doppioni", somma("simili")]] as const).map(([nome, valore]) => (
-          <div key={nome} className="min-w-0 rounded-lg border bg-card px-3 py-2">
-            <dt className="truncate text-xs text-muted-foreground">{nome}</dt>
-            <dd className="text-sm font-semibold tabular-nums">{peso(valore)}</dd>
-          </div>
-        ))}
-      </dl>
+      <NumeriPagina titolo="Spazio" destra={<span className="text-xs text-muted-foreground">Rilevazione del {momento(d.rilevato)}, ora italiana</span>} numeri={[
+        { nome: "Database", valore: peso(oggi.db) },
+        { nome: "File, backup compresi", valore: peso(oggi.file) },
+        { nome: "Di cui backup", valore: peso(somma("backup")) },
+        { nome: "Possibili doppioni", valore: peso(somma("simili")) },
+      ]} />
 
       {(piene.length > 0 || d.mancanti.length > 0 || vecchia) && (
-        <div role="alert" className="space-y-1 rounded-lg border border-amber-300 bg-card p-3 text-sm dark:border-amber-800">
+        <div role="alert" className="space-y-1 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
           {piene.length > 0 && <p><strong>Spazio usato all’80% o oltre:</strong> {piene.map((a) => a.azienda).join(", ")}</p>}
           {d.mancanti.length > 0 && <p><strong>Senza backup completo nelle ultime 48 ore:</strong> {d.mancanti.map((a) => a.azienda).join(", ")}</p>}
           {vecchia && <p>L’ultima rilevazione ha più di 36 ore: controlla il lavoro automatico che la esegue.</p>}
@@ -110,7 +108,7 @@ export function MonitorSpazio({ cerca, modulo: scelto, quasiPiene, scrivi }: {
             return { chiave: campo, nome, celle: [nome, peso(oggi[campo]), variazione(giorno), variazione(mese), peso(sei), peso(dodici)] };
           })}
         />
-        <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">Il trattino indica dati insufficienti: le previsioni servono almeno 8 rilevazioni negli ultimi 30 giorni.</p>
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">Il trattino indica dati insufficienti: le previsioni servono almeno 8 rilevazioni negli ultimi 30 giorni.</p>
       </ElencoSalute>
 
       <ElencoSalute
@@ -159,7 +157,7 @@ export function MonitorSpazio({ cerca, modulo: scelto, quasiPiene, scrivi }: {
           {d.aziende.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { cambia({ cerca: "", modulo: "", mostra: "" }); tornaAllaRicerca(); }}>Azzera</Button>}
         </Vuoto>}
         <FineElenco mostrati={visibili} totale={trovate.length} onMore={() => mostra(visibili + pagina)} />
-        <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">
           Doppioni: file con stesse dimensioni e stessa impronta nella stessa azienda. Controlla prima di cancellare.
           {d.senza_peso > 0 && " File di dimensione sconosciuta: " + conta(d.senza_peso) + "."}
           {d.json_grandi > 0 && " Copie dati oltre 30 MiB da verificare: " + peso(d.json_grandi) + "."}
@@ -194,9 +192,9 @@ export function MonitorSpazio({ cerca, modulo: scelto, quasiPiene, scrivi }: {
 
 function Chiuso({ titolo, spiega, children }: { titolo: string; spiega: string; children: ReactNode }) {
   return (
-    <details className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">{titolo}</summary>
-      <p className="border-t px-4 py-2 text-xs text-muted-foreground sm:px-5">{spiega}</p>
+    <details className="min-w-0 overflow-hidden rounded-xl border bg-card">
+      <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4">{titolo}</summary>
+      <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">{spiega}</p>
       {children}
     </details>
   );

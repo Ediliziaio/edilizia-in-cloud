@@ -102,7 +102,7 @@ export function ImpiantiTable({
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       {/* Mobile: righe compatte come l'assistenza. */}
       {/* Righe anche da tablet (fino a 1024): a 768 la tabella scorreva di lato (collaudo 23/11/2026). */}
-      <ul className="divide-y lg:hidden">
+      <ul className="elenco-telefono divide-y lg:hidden">
         {impianti.map((im) => {
           const meta = STATO_MANUT_META[im.stato];
           const cliente = [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ") || "—";
@@ -161,7 +161,7 @@ export function ImpiantiTable({
               const cliente = [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ") || "—";
               const sel = !!selezionati?.has(im.id);
               return (
-                <TableRow key={im.id} onClick={() => onOpen(im.id)} className={cn("cursor-pointer", im.stato === "scaduta" && "bg-red-50/50 dark:bg-red-950/10")}>
+                <TableRow key={im.id} onClick={() => onOpen(im.id)} className="cursor-pointer">
                   {selezionabile && (
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <Checkbox checked={sel} onCheckedChange={() => onToggle?.(im.id)} aria-label={t("Seleziona {tipo_impianto}", { tipo_impianto: String(tipoLabel(im.tipo_impianto) ?? "") })} />

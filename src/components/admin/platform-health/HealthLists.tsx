@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -21,14 +22,14 @@ function Errori({ numero }: { numero: number }) {
   return <span className={numero > 0 ? "font-semibold text-destructive" : "text-muted-foreground"}>{numero.toLocaleString("it-IT")}</span>;
 }
 
-const tonoJob = {
-  guasti: "destructive",
-  fermi: "destructive",
-  rientrati: "outline",
-  regolari: "secondary",
-  "senza-esecuzioni": "outline",
-  disattivati: "outline",
-} as const;
+const tonoJob: Record<keyof typeof statiJob, TonoNumero> = {
+  guasti: "critico",
+  fermi: "critico",
+  rientrati: "attenzione",
+  regolari: "buono",
+  "senza-esecuzioni": "spento",
+  disattivati: "spento",
+};
 
 export function JobPianificati({ job, jobFalliti, riferimento, filtroIniziale = "tutti" }: {
   job: JobRiga[];
@@ -80,7 +81,7 @@ export function JobPianificati({ job, jobFalliti, riferimento, filtroIniziale = 
               nome: entry.job,
               celle: [
                 <span key="n" title={entry.job} className="font-mono text-[13px]">{entry.job}</span>,
-                <Badge key="s" variant={tonoJob[stato]}>{statiJob[stato]}</Badge>,
+                <Stato key="s" tono={tonoJob[stato]}>{statiJob[stato]}</Stato>,
                 frequenza,
                 entry.ultima ? tempoSalute(entry.ultima, riferimento) : "Non in 24 ore",
                 prossima ? tempoSalute(prossima.toISOString(), riferimento) : null,
@@ -229,9 +230,9 @@ export function ErroriRecenti({ filtroIniziale = "", ricercaIniziale = "" }: { f
               nome: messaggio,
               celle: [
                 messaggio,
-                <Badge key="t" variant={entry.categoria === "azione_richiesta" ? "outline" : "destructive"}>
+                <Stato key="t" tono={entry.categoria === "azione_richiesta" ? "attenzione" : "critico"}>
                   {entry.categoria === "azione_richiesta" ? "Azione richiesta" : "Errore tecnico"}
-                </Badge>,
+                </Stato>,
                 entry.componente ? nomeFunzione(entry.componente) ?? entry.componente : null,
                 entry.azienda_nome,
                 entry.codice != null ? "HTTP " + entry.codice : null,
@@ -256,11 +257,11 @@ export function ErroriRecenti({ filtroIniziale = "", ricercaIniziale = "" }: { f
   );
 }
 
-const statiEmail: Record<ServizioRiga["stato"], { nome: string; tono: "destructive" | "outline"; classe?: string }> = {
-  fermo: { nome: "Non partono", tono: "destructive" },
-  errori: { nome: "Con errori", tono: "outline" },
-  ripartito: { nome: "Ripartite", tono: "outline" },
-  ok: { nome: "Nessun blocco", tono: "outline", classe: "border-emerald-200 bg-emerald-50 text-emerald-800" },
+const statiEmail: Record<ServizioRiga["stato"], { nome: string; tono: TonoNumero }> = {
+  fermo: { nome: "Non partono", tono: "critico" },
+  errori: { nome: "Con errori", tono: "attenzione" },
+  ripartito: { nome: "Ripartite", tono: "neutro" },
+  ok: { nome: "Nessun blocco", tono: "buono" },
 };
 
 export function InviiEmail() {
@@ -293,7 +294,7 @@ export function InviiEmail() {
       </div>}
       {dati?.vuoto && <Vuoto>Nessuna email inviata o tentata nelle ultime 48 ore.</Vuoto>}
       {dati && (!dati.vuoto || dati.servizi.length > 0) && <>
-        {dati.troncato && <p role="note" className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 sm:px-5">
+        {dati.troncato && <p role="note" className="border-b bg-orange-50 px-4 py-2 text-xs text-orange-800 dark:bg-orange-950/30 dark:text-orange-200 sm:px-5">
           Troppi invii per leggerli tutti ({numero(dati.partite)} partiti, {numero(dati.fallite)} non partiti): qui sotto ci sono solo i più recenti.
         </p>}
         <div className="border-b"><Tabella
@@ -307,7 +308,7 @@ export function InviiEmail() {
             nome: servizioEmail(servizio.provider).nome,
             celle: [
               servizioEmail(servizio.provider).nome,
-              <Badge key="s" variant={statiEmail[servizio.stato].tono} className={statiEmail[servizio.stato].classe}>{statiEmail[servizio.stato].nome}</Badge>,
+              <Stato key="s" tono={statiEmail[servizio.stato].tono}>{statiEmail[servizio.stato].nome}</Stato>,
               numero(servizio.partite),
               <Errori key="n" numero={servizio.fallite} />,
               dataSalute(servizio.ultimoOk, "d MMM · HH:mm"),

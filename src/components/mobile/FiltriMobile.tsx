@@ -1,3 +1,5 @@
+import { RigaElenco } from "@/components/shared/ElencoTelefono";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
@@ -344,6 +346,7 @@ export function KpiMobili({ voci, coda, className }: { voci: VoceKpiMobile[]; /*
 export function RigaMobile({
   titolo,
   sottotitolo,
+  altra,
   valore,
   stato,
   sinistra,
@@ -353,6 +356,8 @@ export function RigaMobile({
 }: {
   titolo: ReactNode;
   sottotitolo?: ReactNode;
+  /** Una seconda nota, su tutta la larghezza. Solo da telefono. */
+  altra?: ReactNode;
   valore?: ReactNode;
   stato?: ReactNode;
   /** Pallino, avatar o icona piccola prima del titolo. */
@@ -361,6 +366,9 @@ export function RigaMobile({
   onClick?: () => void;
   className?: string;
 }) {
+  // Sotto i 768px la riga è quella di tutti gli elenchi (24/12/2026); sopra resta com'era.
+  const telefono = useIsMobile();
+  if (telefono) return <RigaElenco dentro="div" className={className} segno={sinistra} titolo={titolo} nota={sottotitolo} altraNota={altra} valore={valore} stato={stato} href={to} onApri={onClick} />;
   const corpo = (
     <>
       {sinistra}

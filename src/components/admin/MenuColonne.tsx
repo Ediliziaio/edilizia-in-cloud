@@ -1,6 +1,7 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Columns3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { PULSANTE_BARRA } from "@/components/admin/vistePronteStile";
 import { cn } from "@/lib/utils";
 
 /** Scelta delle colonne di un elenco. Usata da Elenco clienti e Utenti. */
@@ -12,8 +13,8 @@ export function MenuColonne<K extends string>({ colonne, scelta, className }: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" className={cn("h-9 px-2.5", className)} title="Colonne visibili" aria-label="Colonne visibili">
-          <SlidersHorizontal className="h-4 w-4" />
+        <Button type="button" variant="outline" className={cn(PULSANTE_BARRA, className)} title="Colonne visibili" aria-label="Colonne visibili">
+          <Columns3 aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

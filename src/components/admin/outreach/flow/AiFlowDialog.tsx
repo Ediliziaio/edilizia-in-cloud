@@ -47,7 +47,7 @@ export function AiFlowDialog({ open, onClose, pending, hasExistingNodes, onGener
         </div>
 
         {hasExistingNodes && (
-          <p className="flex items-start gap-1.5 rounded-lg border bg-amber-50 p-2 text-[11px] text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+          <p className="flex items-start gap-1.5 rounded-lg border bg-orange-50 p-2 text-[11px] text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             La generazione sostituisce il flusso attualmente sul canvas (non ancora salvato). Le modifiche al DB avvengono solo con "Salva flusso".
           </p>

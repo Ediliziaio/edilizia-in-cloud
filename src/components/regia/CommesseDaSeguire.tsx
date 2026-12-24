@@ -76,8 +76,11 @@ export function CommesseDaSeguire({ commesse, fonte, faseFinale, prontezza, puoM
             <thead className="max-sm:sr-only">
               <tr className="border-b text-left text-xs text-muted-foreground">
                 <th className="py-1.5 pr-2 font-semibold">{t("Commessa")}</th>
+                <th className="px-2 py-1.5 font-semibold max-sm:hidden">{t("Codice")}</th>
+                <th className="px-2 py-1.5 font-semibold max-sm:hidden">{t("Descrizione")}</th>
                 <th className="px-2 py-1.5 font-semibold max-sm:hidden">{t("Fase")}</th>
                 <th className="px-2 py-1.5 font-semibold">{t("Quando")}</th>
+                <th className="px-2 py-1.5 font-semibold max-sm:hidden">{t("Fine lavori")}</th>
                 {conProntezza && <th className="px-2 py-1.5 font-semibold max-sm:hidden">{t("Pronto oggi")}</th>}
                 {puoModificare && <th className="w-20 py-1.5 pl-2 max-sm:hidden"><span className="sr-only">{t("Azioni")}</span></th>}
               </tr>
@@ -90,18 +93,21 @@ export function CommesseDaSeguire({ commesse, fonte, faseFinale, prontezza, puoM
                     <td className="max-w-72 py-2 pr-2 max-sm:max-w-40">
                       <Link to={`/azienda/ordini/${c.id}`} className="block min-w-0 rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         <span className="block truncate font-semibold text-foreground">{c.cliente || c.codice}</span>
-                        {(c.cliente || c.descrizione) && <span className="block truncate text-xs text-muted-foreground">{[c.cliente && c.codice, c.descrizione].filter(Boolean).join(" · ")}</span>}
+                        {(c.cliente || c.descrizione) && <span className="block truncate text-xs text-muted-foreground sm:hidden">{[c.cliente && c.codice, c.descrizione].filter(Boolean).join(" · ")}</span>}
                       </Link>
                     </td>
+                    <td className="px-2 py-2 text-muted-foreground max-sm:hidden">{c.codice}</td>
+                    <td className="max-w-80 truncate px-2 py-2 text-muted-foreground max-sm:hidden" title={c.descrizione ?? undefined}>{c.descrizione || "—"}</td>
                     <td className="max-w-60 truncate px-2 py-2 text-muted-foreground max-sm:hidden">{c.fase ?? "—"}</td>
                     <td className="px-2 py-2 max-sm:pr-0 max-sm:text-right">
                       {c.ritardo !== null ? (
                         <>
                           <span className="font-semibold text-red-700 dark:text-red-400">{t(c.ritardo === 1 ? "{n} giorno di ritardo" : "{n} giorni di ritardo", { n: c.ritardo })}</span>
-                          {c.scadenza && <span className="block text-xs text-muted-foreground">{t("doveva finire il {data}", { data: giornoBreve(c.scadenza) })}</span>}
+                          {c.scadenza && <span className="block text-xs text-muted-foreground sm:hidden">{t("doveva finire il {data}", { data: giornoBreve(c.scadenza) })}</span>}
                         </>
                       ) : c.prossima ? quando(c.prossima) : "—"}
                     </td>
+                    <td className="px-2 py-2 text-muted-foreground max-sm:hidden">{c.scadenza ? giornoBreve(c.scadenza) : "—"}</td>
                     {conProntezza && (
                       <td className="px-2 py-2 max-sm:hidden">
                         {stato && (

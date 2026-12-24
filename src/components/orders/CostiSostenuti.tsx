@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { controlliProspetto } from "@/lib/orders/controlliProspetto";
 import { prospettoDocumenti, type Ripartizione } from "@/lib/orders/prospettoDocumenti";
 import { extraDaConsegna } from "@/lib/orders/economiaFasi";
@@ -644,7 +645,7 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
         </details>}
       </div>
       <div className="ce-documenti overflow-auto rounded-md border bg-background">
-        <table className="w-full whitespace-nowrap text-left tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td]:py-2 [&_th]:py-2">
+        <TabellaASchede className="w-full whitespace-nowrap text-left tabular-nums [&_td]:px-3 [&_th]:px-3 [&_td]:py-2 [&_th]:py-2">
           <caption className="sr-only">Documenti e costi della commessa</caption>
           <thead className="bg-muted text-muted-foreground">
             <tr>
@@ -811,7 +812,7 @@ export function FornitoriMateriali(props: React.ComponentProps<typeof ElencoCost
               })}
             </tbody>
           ))}
-        </table>
+        </TabellaASchede>
       </div>
       {!!delta && <p role="alert">Differenza da verificare {euro(delta / 100)}</p>}
     </div>

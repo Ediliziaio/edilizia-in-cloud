@@ -1,30 +1,20 @@
 /**
- * KbExternalSourcesTab — Gestione fonti esterne con auto-sync.
- *
- * Mostra:
- *   - Lista fonti con stato sync, hash drift, doc target collegato
- *   - Bottone "Sync ora" per source singola (dry-run o reale)
- *   - Bottone "Sync tutte due" (rispetta frequency_hours)
- *   - Drift alerts (overdue, errori consecutivi, doc mai aggiornato in 365gg)
+ * Pagine pubbliche rilette da sole a intervalli (aliquote, codici tributo, contributi, bonus): se il testo cambia, il
+ * vecchio documento viene chiuso e ne nasce uno nuovo (`kb-sync-external-sources`).
  */
-
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import {
-  RefreshCw,
-  PlayCircle,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  Globe,
-} from "lucide-react";
+import { PlayCircle, RefreshCw } from "lucide-react";
 
 interface SourceStatus {
   id: string;
@@ -59,22 +49,23 @@ interface SyncResultItem {
   duration_ms: number;
 }
 
-const DRIFT_BADGE: Record<SourceStatus["drift_severity"], string> = {
-  critical: "border-rose-300 text-rose-700 bg-rose-50",
-  warning: "border-amber-300 text-amber-700 bg-amber-50",
-  info: "border-blue-300 text-blue-700 bg-blue-50",
-  stale: "border-violet-300 text-violet-700 bg-violet-50",
-  ok: "border-emerald-300 text-emerald-700 bg-emerald-50",
+const FRESCHEZZA: Record<SourceStatus["drift_severity"], { nome: string; tono: TonoNumero }> = {
+  critical: { nome: "Grave", tono: "critico" },
+  warning: { nome: "Da guardare", tono: "attenzione" },
+  info: { nome: "Da sapere", tono: "neutro" },
+  stale: { nome: "Vecchia", tono: "attenzione" },
+  ok: { nome: "A posto", tono: "buono" },
 };
 
-const STATUS_BADGE: Record<string, string> = {
-  ok: "border-emerald-300 text-emerald-700 bg-emerald-50",
-  no_change: "border-slate-300 text-slate-700 bg-slate-50",
-  changed: "border-blue-300 text-blue-700 bg-blue-50",
-  error: "border-rose-300 text-rose-700 bg-rose-50",
-  never_run: "border-amber-300 text-amber-700 bg-amber-50",
-  skipped: "border-slate-300 text-slate-600 bg-slate-50",
+const ESITI: Record<string, { nome: string; tono: TonoNumero }> = {
+  ok: { nome: "Riuscita", tono: "buono" },
+  no_change: { nome: "Nessuna novità", tono: "neutro" },
+  changed: { nome: "Aggiornata", tono: "buono" },
+  error: { nome: "Errore", tono: "critico" },
+  never_run: { nome: "Mai letta", tono: "attenzione" },
+  skipped: { nome: "Saltata", tono: "spento" },
 };
+const Esito = ({ codice }: { codice: string }) => <Stato tono={ESITI[codice]?.tono}>{ESITI[codice]?.nome ?? codice}</Stato>;
 
 function formatRelative(iso: string | null): string {
   if (!iso) return "mai";
@@ -84,9 +75,9 @@ function formatRelative(iso: string | null): string {
   if (min < 1) return "ora";
   if (min < 60) return `${min} min fa`;
   const h = Math.floor(min / 60);
-  if (h < 24) return `${h}h fa`;
+  if (h < 24) return `${h} ore fa`;
   const days = Math.floor(h / 24);
-  if (days < 30) return `${days}gg fa`;
+  if (days < 30) return `${days} giorni fa`;
   return d.toLocaleDateString("it-IT");
 }
 
@@ -94,7 +85,7 @@ export function KbExternalSourcesTab() {
   const qc = useQueryClient();
   const [lastRunResults, setLastRunResults] = useState<SyncResultItem[] | null>(null);
 
-  const { data: sources, isLoading } = useQuery({
+  const { data: sources, isLoading, error } = useQuery({
     queryKey: ["admin-kb-ext-sources"],
     refetchInterval: 30_000,
     queryFn: async () => {
@@ -123,12 +114,12 @@ export function KbExternalSourcesTab() {
       qc.invalidateQueries({ queryKey: ["admin-kb-ext-sources"] });
       qc.invalidateQueries({ queryKey: ["admin-kb-quality"] });
       const msg = vars.dryRun
-        ? `Dry-run: ${data.processed} fonti analizzate · ${data.changed} con cambi rilevati`
-        : `Sync: ${data.changed} aggiornate · ${data.errors} errori · ${data.processed} totali`;
-      toast.success("Sync completato", { description: msg });
+        ? `${data.processed} fonti lette, ${data.changed} con novità. Niente è stato salvato.`
+        : `${data.changed} aggiornate, ${data.errors} errori, ${data.processed} in tutto`;
+      toast.success(vars.dryRun ? "Prova finita" : "Fonti aggiornate", { description: msg });
     },
     onError: (e) => {
-      toast.error("Errore sync", { description: String(e) });
+      toast.error("Aggiornamento non riuscito", { description: String(e) });
     },
   });
 
@@ -140,187 +131,70 @@ export function KbExternalSourcesTab() {
   const totalChanged = list.filter(s => s.last_status === "changed").length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h3 className="text-lg font-semibold flex items-center gap-2">
-            <Globe className="h-5 w-5" />
-            Fonti esterne (auto-sync)
-          </h3>
-          <p className="text-xs text-muted-foreground max-w-2xl">
-            Fonti pubbliche scrapate periodicamente per mantenere fresca la KB
-            (aliquote IVA, codici tributo, contributi CCNL, bonus edilizi).
-            Ogni cambio rilevato versiona il vecchio doc (<code>valid_until=now</code>) e crea uno nuovo.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => syncMutation.mutate({ dryRun: true })}
-            disabled={syncMutation.isPending}
-          >
-            <PlayCircle className="h-4 w-4 mr-1.5" />
-            Dry-run
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => syncMutation.mutate({ dryRun: false })}
-            disabled={syncMutation.isPending}
-          >
-            <RefreshCw className={`h-4 w-4 mr-1.5 ${syncMutation.isPending ? "animate-spin" : ""}`} />
-            Sync tutte due
-          </Button>
-        </div>
-      </div>
+    <>
+      <ComandiPagina azioni={<>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} title="Legge le fonti e dice cosa è cambiato, senza salvare" onClick={() => syncMutation.mutate({ dryRun: true })} disabled={syncMutation.isPending}>
+          <PlayCircle aria-hidden="true" />Prova senza salvare
+        </Button>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} title="Rilegge solo le fonti in scadenza" onClick={() => syncMutation.mutate({ dryRun: false })} disabled={syncMutation.isPending}>
+          <RefreshCw aria-hidden="true" className={syncMutation.isPending ? "animate-spin" : undefined} />Rileggi le fonti
+        </Button>
+      </>} />
+      {error && <Avviso critico>Non riesco a leggere le fonti: {(error as Error).message}</Avviso>}
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <SummaryCard label="Fonti totali" value={list.length} />
-        <SummaryCard label="In ritardo" value={overdue} severity={overdue > 0 ? "warning" : "ok"} />
-        <SummaryCard label="Con errori" value={errors} severity={errors > 0 ? "critical" : "ok"} />
-        <SummaryCard label="Doc aggiornati" value={totalChanged} severity="info" />
-      </div>
+      <NumeriPagina numeri={[
+        { nome: "Fonti", valore: list.length },
+        { nome: "In ritardo", valore: overdue, tono: overdue > 0 ? "attenzione" : "neutro" },
+        { nome: "Con errori", valore: errors, tono: errors > 0 ? "critico" : "neutro" },
+        { nome: "Aggiornate", valore: totalChanged, spiega: "Con novità all'ultima lettura" },
+      ]} />
 
-      {/* Risultati ultima esecuzione */}
-      {lastRunResults && lastRunResults.length > 0 && (
-        <Card>
-          <CardContent className="p-3 space-y-1.5">
-            <p className="text-xs font-semibold">Ultima esecuzione</p>
-            {lastRunResults.map(r => (
-              <div key={r.source_id} className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate flex items-center gap-1.5">
-                  {r.status === "changed" && <CheckCircle2 className="h-3 w-3 text-blue-600" />}
-                  {r.status === "no_change" && <Clock className="h-3 w-3 text-slate-500" />}
-                  {r.status === "error" && <AlertTriangle className="h-3 w-3 text-rose-600" />}
-                  <span className="truncate">{r.source_name}</span>
-                </span>
-                <span className="flex items-center gap-2 shrink-0 text-muted-foreground">
-                  {r.content_chars && <span>{r.content_chars} char</span>}
-                  <span>{r.duration_ms}ms</span>
-                  <Badge variant="outline" className={STATUS_BADGE[r.status] ?? ""}>
-                    {r.status}
-                  </Badge>
-                </span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+      {!!lastRunResults?.length && (
+        <Riquadro titolo="Ultima lettura" pieno>
+          <ElencoTabella
+            nome="Esito dell'ultima lettura"
+            righe={lastRunResults}
+            chiave={(r) => r.source_id}
+            colonne={[
+              { titolo: "Fonte", cella: (r) => r.source_name },
+              { titolo: "Esito", cella: (r) => <Esito codice={r.status} />, telefono: "destra" },
+              { titolo: "Caratteri", numero: true, cella: (r) => r.content_chars ? r.content_chars.toLocaleString("it-IT") : "—" },
+              { titolo: "Durata", numero: true, cella: (r) => `${r.duration_ms} ms` },
+              { titolo: "Errore", cella: (r) => r.error || "—", classe: "max-w-80 truncate", suggerimento: (r) => r.error },
+            ]}
+          />
+        </Riquadro>
       )}
 
-      {/* Lista fonti */}
-      {list.length === 0 ? (
-        <Card>
-          <CardContent className="p-6 text-center">
-            <p className="text-sm text-muted-foreground">
-              Nessuna fonte esterna configurata. La migration di seed avrebbe dovuto inserirne 5 di default.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-2">
-          {list.map(src => (
-            <Card key={src.id} className={src.consecutive_errors >= 3 ? "border-rose-300" : ""}>
-              <CardContent className="p-3 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium truncate">{src.name}</span>
-                      <Badge variant="outline" className={DRIFT_BADGE[src.drift_severity]}>
-                        {src.drift_severity}
-                      </Badge>
-                      <Badge variant="outline" className={STATUS_BADGE[src.last_status] ?? ""}>
-                        {src.last_status}
-                      </Badge>
-                      {!src.enabled && (
-                        <Badge variant="outline" className="border-slate-300 text-slate-600">
-                          disabilitata
-                        </Badge>
-                      )}
-                    </div>
-                    <a
-                      href={src.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-1 truncate max-w-full"
-                    >
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                      <span className="truncate">{src.url}</span>
-                    </a>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => syncMutation.mutate({ sourceId: src.id, dryRun: false })}
-                    disabled={syncMutation.isPending}
-                  >
-                    <RefreshCw className="h-3 w-3 mr-1" />
-                    Sync ora
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 text-[10px]">
-                  <Badge variant="outline" className="font-mono">{src.scrape_strategy}</Badge>
-                  <Badge variant="outline">🌐 {src.target_language}</Badge>
-                  {src.target_category_path && (
-                    <Badge variant="outline">📂 {src.target_category_path}</Badge>
-                  )}
-                  <Badge variant="outline">ogni {src.frequency_hours}h</Badge>
-                  <Badge variant="outline">
-                    sync: {formatRelative(src.last_synced_at)}
-                  </Badge>
-                  {src.last_change_detected_at && (
-                    <Badge variant="outline">
-                      ultimo cambio: {formatRelative(src.last_change_detected_at)}
-                    </Badge>
-                  )}
-                  {src.consecutive_errors > 0 && (
-                    <Badge variant="outline" className="border-rose-300 text-rose-700">
-                      ⚠ {src.consecutive_errors} err
-                    </Badge>
-                  )}
-                  {src.target_doc_title ? (
-                    <Badge variant="secondary" className="font-mono truncate max-w-[200px]">
-                      doc: {src.target_doc_title}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="border-amber-300 text-amber-700">
-                      nessun doc collegato
-                    </Badge>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  severity = "ok",
-}: {
-  label: string;
-  value: number;
-  severity?: "ok" | "info" | "warning" | "critical";
-}) {
-  const cls =
-    severity === "critical"
-      ? "border-rose-300 text-rose-700"
-      : severity === "warning"
-      ? "border-amber-300 text-amber-700"
-      : severity === "info"
-      ? "border-blue-300 text-blue-700"
-      : "border-emerald-300 text-emerald-700";
-  return (
-    <Card className={cls}>
-      <CardContent className="p-3">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="text-2xl font-semibold">{value}</p>
-      </CardContent>
-    </Card>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {list.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{error ? "Elenco non disponibile." : "Nessuna fonte esterna configurata: di solito ce ne sono 5, inserite alla creazione del database."}</p>
+          ) : (
+            <ElencoTabella
+              nome="Fonti esterne"
+              righe={list}
+              chiave={(f) => f.id}
+              colonne={[
+                { titolo: "Fonte", cella: (f) => <a href={f.url} target="_blank" rel="noopener noreferrer" title={f.url} className="underline-offset-2 hover:underline">{f.name}</a>, classe: "max-w-72 truncate" },
+                { titolo: "Stato", cella: (f) => f.enabled ? <Stato tono={FRESCHEZZA[f.drift_severity]?.tono}>{FRESCHEZZA[f.drift_severity]?.nome ?? f.drift_severity}</Stato> : <Stato tono="spento">Spenta</Stato>, telefono: "destra" },
+                { titolo: "Ultimo esito", cella: (f) => <Esito codice={f.last_status} /> },
+                { titolo: "Letta", cella: (f) => formatRelative(f.last_synced_at) },
+                { titolo: "Ogni", numero: true, cella: (f) => `${f.frequency_hours} ore` },
+                { titolo: "Ultima novità", cella: (f) => f.last_change_detected_at ? formatRelative(f.last_change_detected_at) : "—" },
+                { titolo: "Errori di fila", numero: true, cella: (f) => f.consecutive_errors > 0 ? <span className="text-red-700">{f.consecutive_errors}</span> : 0 },
+                { titolo: "Documento", cella: (f) => f.target_doc_title ?? <span className="text-orange-700">Non collegato</span>, classe: "max-w-64 truncate", suggerimento: (f) => f.target_doc_title },
+                { titolo: "Categoria", cella: (f) => f.target_category_path ?? "—" },
+                { titolo: "Lingua", cella: (f) => f.target_language },
+                { titolo: "Lettura", cella: (f) => f.scrape_strategy, telefono: "no" },
+              ]}
+              comandi={(f) => (
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => syncMutation.mutate({ sourceId: f.id, dryRun: false })} disabled={syncMutation.isPending}>Rileggi</Button>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }
