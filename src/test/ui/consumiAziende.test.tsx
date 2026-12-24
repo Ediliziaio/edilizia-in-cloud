@@ -293,8 +293,8 @@ it("il costo comprende render ed email, ma non cambia quanto resta dell'AI", asy
 });
 
 const distyra = (extra = {}) => ({ quota: 10000, usati: 8093, prima: 8081, azzera: "2027-01-01T00:00:00+00:00", banche: [
-  { id: "1", company_id: "a", azienda: "Alfa", banca: "Banca Uno", collegata: true, ultima: "2026-12-24T17:01:00Z", errore: null, usati: 12, giri: 2, falliti: 1, scaricati: 90, nuovi: 12, ultimi: [
-    { id: "g1", quando: "2026-12-24T17:00:00Z", automatico: true, stato: "success", scaricati: 90, nuovi: 12, arricchiti: 12, errore: null },
+  { id: "1", company_id: "a", azienda: "Alfa", banca: "Banca Uno", collegata: true, ultima: "2026-12-24T17:01:00Z", errore: null as string | null, usati: 12, giri: 2, falliti: 1, scaricati: 90, nuovi: 12, ultimi: [
+    { id: "g1", quando: "2026-12-24T17:00:00Z", automatico: true, stato: "success", scaricati: 90, nuovi: 12, arricchiti: 12, errore: null as string | null },
     { id: "g2", quando: "2026-12-23T17:00:00Z", automatico: false, stato: "error", scaricati: null, nuovi: null, arricchiti: null, errore: "La banca non risponde" },
   ] },
   { id: "2", company_id: "b", azienda: "Beta", banca: "Banca Due", collegata: false, ultima: null, errore: null, usati: 0, giri: 0, falliti: 0, scaricati: null, nuovi: null, ultimi: [] },
