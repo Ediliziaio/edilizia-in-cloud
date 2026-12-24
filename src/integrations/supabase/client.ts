@@ -2,6 +2,7 @@
 // v2
 import { createClient } from '@supabase/supabase-js';
 import type { AppDatabase } from './appDatabase';
+import { segnaOraServer } from "@/lib/aperturaPagina";
 import { traduciErrorePostgrest } from "@/lib/userErrorMessage";
 import { segnalaBloccoDaRisposta } from "@/lib/creditoEsaurito";
 import { authStorage } from "./authStorage";
@@ -60,9 +61,11 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(projected, init?.method) : projected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;
   const res = await fetchConRipresaAuth(input, init);
-  if (res.ok) return res;
   const url = urlDi(input);
   const eRest = url.includes("/rest/v1/");
+  // Solo il database: un file ripreso dalla memoria del browser porta l'ora di quando fu scaricato.
+  if (eRest) segnaOraServer(res.headers.get("date"));
+  if (res.ok) return res;
   if (!eRest && !url.includes("/functions/v1/")) return res;
   if (!(res.headers.get("content-type") ?? "").includes("application/json")) return res;
 

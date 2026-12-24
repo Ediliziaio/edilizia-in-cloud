@@ -76,6 +76,35 @@ dispositivo o da un altro sottodominio non arriva l'avviso immediato. Riduce il
 rischio, non lo chiude. «Riporta» cambia a sua volta l'azienda delle altre finestre,
 che mostreranno l'avviso.
 
+## All'apertura della pagina (24/12/2026)
+
+Fino a questa data `AuthContext` chiamava `set_active_company` a ogni caricamento e poi
+rileggeva tutto, senza guardare se la riga era già giusta. Riguardava quasi tutti, non
+solo chi ha più aziende: fra gli accessi c'è sempre quella del profilo.
+
+Adesso prima si guarda. Se la riga è ferma da prima dell'apertura, con un minuto di
+margine, quello che la pagina ha letto è buono (`src/lib/aperturaPagina.ts`). Nel dubbio
+si rilegge.
+
+**L'ora è quella del server.** La dice la prima risposta del database, nell'intestazione
+`Date`, che il client legge al volo. L'orologio del computer non va bene: se è avanti di
+qualche minuto, l'azienda cambiata adesso da un'altra scheda sembra ferma da prima, e a
+schermo restano i dati dell'altra. Se il server non dice l'ora si rilegge tutto.
+
+| Cosa trova la pagina | Cosa fa |
+|---|---|
+| La riga dice l'azienda della scheda, ferma da prima dell'apertura | Non scrive niente. Aggiorna solo i dati ripresi dalla memoria del browser, dopo un F5 |
+| La riga dice l'azienda della scheda, ma è cambiata da poco | Può averla scritta un'altra scheda dopo le prime letture: azzera e rilegge tutto |
+| La riga dice un'altra azienda, manca o non si legge | Chiama `set_active_company`, poi azzera e rilegge tutto |
+| `set_active_company` non riesce | Avviso «Azienda attiva non allineata», come prima |
+
+**Azzera, non invalida.** `invalidateQueries()` lascia a schermo il dato vecchio finché
+non arriva quello nuovo, per sempre se la rilettura non riesce, e non rifà le prime
+letture ancora in corso: quelle il server le ha servite con l'azienda di prima.
+`resetQueries()` toglie il dato e rilegge. Vale anche per il cambio dal selettore, dove
+prima c'era `clear()`: un riquadro che non si ridisegna da solo restava coi dati
+dell'altra azienda. Le prove sono in `aziendaAllApertura.test.tsx`.
+
 ## Una finestra deve poter cambiare l'azienda delle altre?
 
 No. Oggi può, perché la riga è una per utente: è il difetto di fondo.
