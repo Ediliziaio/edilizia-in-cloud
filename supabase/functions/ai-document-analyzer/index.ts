@@ -38,6 +38,7 @@ import { erroreAiPerUtente, erroreDaCorpo, type ErroreAiPerUtente } from "../_sh
 import { ESTENSIONI_COMPUTO_NATIVO, MAX_DOCUMENTO_OCR_BYTE, estensioneDocumento, limiteImportazioneDocumento, mimeDocumentoOcr } from "../../../shared/documenti/formati.ts";
 import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
 import { richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione.ts";
+import { propostaSenzaImporti, type PropostaOrdine } from "../../../shared/documenti/proposteOrdine.ts";
 
 interface AnalyzeRequest {
   storage_bucket: string;
@@ -816,7 +817,9 @@ serve(async (req) => {
         headers: { Authorization: req.headers.get("Authorization") ?? "" },
       });
       if (linkerRes && typeof linkerRes === "object") {
-        await saveOwned({ related_entities: (linkerRes as { suggestions?: unknown[] }).suggestions ?? [] }, savedStatus);
+        // L'archivio delle analisi lo legge tutto l'ufficio: gli importi degli ordini non ci vanno, chiunque abbia caricato il file.
+        const proposte = (linkerRes as { suggestions?: PropostaOrdine[] }).suggestions ?? [];
+        await saveOwned({ related_entities: proposte.map(propostaSenzaImporti) }, savedStatus);
       }
     } catch (e) {
       if (e instanceof Response) throw e;

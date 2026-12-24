@@ -160,3 +160,71 @@ describe("Permessi degli endpoint documentali diretti", () => {
     expect(stato.authRpc).not.toHaveBeenCalled();
   });
 });
+
+describe("Il totale degli ordini arriva solo a chi vede i costi", () => {
+  const SPIEGAZIONE = "L'ordine vale €2005,05, vicino al totale del documento.";
+  /** Tutto quello che può sembrare un importo: il segno dell'euro, la parola, un numero coi centesimi. */
+  const IMPORTI = /€|euro|\d[.,]\d{2}\b/i;
+  const senzaPunteggi = (proposte: Record<string, unknown>[]) => JSON.stringify(proposte.map(({ scores: _, ...resto }) => resto));
+  const permesso = (risposta: unknown) => stato.authRpc.mockImplementation(async (nome: string) =>
+    nome === "vede_costi_acquisto" ? risposta : { data: false, error: null });
+  /** Una chiamata da capo, con due ordini e un modello che cita i totali. Rende la risposta, le righe salvate e il testo dato al modello. */
+  async function importa(risposta: unknown) {
+    vi.resetModules(); stato.insert.mockClear(); stato.provider.mockClear(); stato.authRpc.mockClear(); stato.createUserClient.mockClear();
+    ranking(JSON.stringify({ best_reasoning: SPIEGAZIONE, rankings: [
+      { purchase_order_id: "PO-B", ai_score: 0.9, reasoning: SPIEGAZIONE }, { purchase_order_id: "PO-A", ai_score: 0.2, reasoning: SPIEGAZIONE }] }));
+    const candidati = [["PO-A", 2005.05], ["PO-B", null]].map(([purchase_order_id, total_eur]) =>
+      ({ purchase_order_id, oda_number: purchase_order_id, combined_score: 0.8, total_eur, status: "inviato", order_id: "commessa" }));
+    const finto = stato.rpc.getMockImplementation()!;
+    stato.rpc.mockImplementation(async (nome: string) => nome === "ddt_find_purchase_order_candidates" ? { data: candidati, error: null } : finto(nome));
+    permesso(risposta);
+    const { status, body } = await chiama(); expect(status).toBe(200);
+    return { body, salvate: stato.insert.mock.calls[0][0] as Record<string, unknown>[], modello: stato.provider.mock.calls[0][0].messages };
+  }
+
+  it("chi li vede ha la risposta di sempre, spiegazione dell'AI compresa", async () => {
+    const { body } = await importa({ data: true, error: null });
+    expect(body.suggestions.map((s: { label: string }) => s.label)).toEqual(["OdA PO-B · Fornitore autorizzato · €0", "OdA PO-A · Fornitore autorizzato · €2005,05"]);
+    expect(body.suggestions.map((s: { summary: { total_eur: unknown } }) => s.summary.total_eur)).toEqual([null, 2005.05]);
+    expect(body.suggestions.map((s: { reasoning: string }) => s.reasoning)).toEqual([SPIEGAZIONE, SPIEGAZIONE]);
+    expect(body.best_reasoning).toBe(SPIEGAZIONE);
+  });
+
+  it("chi non li vede ha le stesse proposte, nello stesso ordine e coi punteggi uguali, senza nessun importo", async () => {
+    const coi = await importa({ data: true, error: null }), senza = await importa({ data: false, error: null });
+    expect(senza.body.suggestions.map((s: { label: string }) => s.label)).toEqual(["OdA PO-B · Fornitore autorizzato", "OdA PO-A · Fornitore autorizzato"]);
+    expect(senza.body.suggestions.map((s: { summary: { total_eur: unknown } }) => s.summary.total_eur)).toEqual([null, null]);
+    expect(senzaPunteggi(senza.body.suggestions)).not.toMatch(IMPORTI); expect(senzaPunteggi(coi.body.suggestions)).toMatch(IMPORTI);
+    expect(senza.body.best_reasoning).toBeNull();
+    const resto = ({ body }: typeof coi) => JSON.stringify(body, (chiave, valore) =>
+      ["label", "reasoning", "best_reasoning", "total_eur", "elapsed_ms"].includes(chiave) ? undefined : valore);
+    expect(resto(senza)).toBe(resto(coi)); expect(resto(senza)).toContain('"combined"');
+    // Il modello confronta i totali anche per chi non li vede: per questo i punteggi non cambiano.
+    expect(senza.modello).toEqual(coi.modello); expect(JSON.stringify(senza.modello)).toContain("2005.05");
+  });
+
+  it("le proposte salvate, che legge tutta l'azienda, sono senza importi chiunque importi il documento", async () => {
+    const coi = await importa({ data: true, error: null }), senza = await importa({ data: false, error: null });
+    expect(coi.salvate).toEqual(senza.salvate); expect(coi.salvate).toHaveLength(2);
+    for (const { candidate_label, candidate_summary, reasoning } of coi.salvate) {
+      expect(JSON.stringify([candidate_label, candidate_summary, reasoning])).not.toMatch(IMPORTI);
+      expect((candidate_summary as { total_eur: unknown }).total_eur).toBeNull();
+    }
+  });
+
+  it.each([{ data: null, error: { message: "offline" } }, { data: true, error: { message: "a metà" } }, { data: null, error: null }, { data: "true", error: null }])(
+    "se il permesso non si riesce a leggere (%j) gli importi non partono", async risposta => {
+      const avviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { body } = await importa(risposta); avviso.mockRestore();
+      expect(body.suggestions).toHaveLength(2); expect(senzaPunteggi(body.suggestions)).not.toMatch(IMPORTI); expect(body.best_reasoning).toBeNull();
+    });
+
+  it("il permesso si chiede col token di chi importa e per l'azienda del documento, non col ruolo di servizio", async () => {
+    await importa({ data: true, error: null });
+    expect(stato.authRpc).toHaveBeenCalledWith("vede_costi_acquisto", { p_company_id: azienda });
+    expect(stato.rpc.mock.calls.map(([nome]) => nome)).not.toContain("vede_costi_acquisto");
+    for (const [, chiave, opzioni] of stato.createUserClient.mock.calls) {
+      expect(chiave).toBe("public-anon-test"); expect(opzioni.global.headers.Authorization).toBe("Bearer user-test-token");
+    }
+  });
+});

@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { Badge } from "@/components/ui/badge";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/documenti/smartDocumentImport";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { etichettaOrdine } from "../../../shared/documenti/proposteOrdine";
 
 type DocumentAnalysisRow = Pick<
   Database["public"]["Tables"]["document_analysis_results"]["Row"],
@@ -99,6 +101,8 @@ const REVIEW_TONE_CLASS: Record<SmartDocumentReviewTone, string> = {
 type RelatedSuggestion = {
   label?: string;
   entity_table?: string;
+  entity_id?: string;
+  summary?: { oda_number?: string; supplier_name?: string };
   reasoning?: string;
   rank?: number;
   scores?: {
@@ -526,22 +530,7 @@ function SmartDocumentReviewPanel({
           )}
         </section>
 
-        {suggestions.length > 0 ? (
-          <section className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Collegamenti suggeriti")}</h4>
-            {suggestions.map((suggestion, index) => (
-              <div key={`${suggestion.label}-${index}`} className="rounded-md border p-3 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="line-clamp-1 font-medium">{suggestion.label ?? suggestion.entity_table ?? t("Entita suggerita")}</span>
-                  {typeof suggestion.scores?.combined === "number" ? (
-                    <Badge variant="outline">{Math.round(suggestion.scores.combined * 100)}%</Badge>
-                  ) : null}
-                </div>
-                {suggestion.reasoning ? <p className="mt-1 line-clamp-2 text-muted-foreground">{suggestion.reasoning}</p> : null}
-              </div>
-            ))}
-          </section>
-        ) : null}
+        {suggestions.length > 0 ? <CollegamentiSuggeriti suggestions={suggestions} /> : null}
 
         <Button type="button" className="w-full" onClick={() => onOpen(row)}>
           {action.kind === "computo_review" ? t("Apri revisione completa") : action.label}
@@ -549,6 +538,48 @@ function SmartDocumentReviewPanel({
         </Button>
       </aside>
     </ScrollArea>
+  );
+}
+
+/**
+ * Le proposte salvate non hanno importi, perché l'archivio lo legge tutto l'ufficio. Il totale di ogni ordine si
+ * rilegge qui: il database lo dà solo a chi vede i costi, agli altri l'etichetta resta senza.
+ */
+function CollegamentiSuggeriti({ suggestions }: { suggestions: RelatedSuggestion[] }) {
+  const t = useT();
+  const { canViewCosts } = usePermissions();
+  const ordini = suggestions.flatMap((s) => (s.entity_table === "purchase_orders" && s.entity_id ? [s.entity_id] : []));
+  const { data: totali } = useQuery({
+    queryKey: ["totali-ordini-proposti", ordini],
+    enabled: canViewCosts && ordini.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("purchase_orders").select("id,total").in("id", ordini);
+      if (error) throw error;
+      return Object.fromEntries(data.map((ordine) => [ordine.id, ordine.total]));
+    },
+  });
+  const etichetta = (s: RelatedSuggestion) => {
+    const totale = canViewCosts && s.entity_id ? totali?.[s.entity_id] : undefined;
+    return s.summary && totale !== undefined
+      ? etichettaOrdine(s.summary.oda_number, s.summary.supplier_name, totale)
+      : s.label ?? s.entity_table ?? t("Entita suggerita");
+  };
+
+  return (
+    <section className="space-y-2">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Collegamenti suggeriti")}</h4>
+      {suggestions.map((suggestion, index) => (
+        <div key={`${suggestion.label}-${index}`} className="rounded-md border p-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="line-clamp-1 font-medium">{etichetta(suggestion)}</span>
+            {typeof suggestion.scores?.combined === "number" ? (
+              <Badge variant="outline">{Math.round(suggestion.scores.combined * 100)}%</Badge>
+            ) : null}
+          </div>
+          {suggestion.reasoning ? <p className="mt-1 line-clamp-2 text-muted-foreground">{suggestion.reasoning}</p> : null}
+        </div>
+      ))}
+    </section>
   );
 }
 

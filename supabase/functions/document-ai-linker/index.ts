@@ -19,7 +19,7 @@
  *       {
  *         entity_table: "purchase_orders",
  *         entity_id: "uuid",
- *         label: "OdA #PO-2026-0042 — IV Group, €1.220",
+ *         label: "OdA PO-1 · Fornitore · €1.220",
  *         summary: { ... },
  *         scores: { layer1, layer2, layer3, combined },
  *         reasoning: "...",
@@ -31,7 +31,10 @@
  *     auto_executable: bool,    // true se top.combined >= threshold && !always_confirm
  *     ai_meta: { model_used, tokens, cost_eur, elapsed_ms }
  *   }
+ *
+ * Gli importi degli ordini (etichetta, `summary.total_eur`, spiegazioni del modello) arrivano solo a chi vede i costi.
  */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
 import { bloccoScritturaAnalisiDocumentale } from "../_shared/accessoAnalisiDocumentale.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
@@ -39,6 +42,7 @@ import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento, incorniciaTestoDocumento } from "../_shared/documentoNonFidato.ts";
 import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
+import { etichettaOrdine, propostaSenzaImporti } from "../../../shared/documenti/proposteOrdine.ts";
 
 interface DdtExtracted {
   intestazione?: { numero_ddt?: string; data_ddt?: string };
@@ -160,6 +164,25 @@ Restituisci il ranking JSON come specificato.`;
   };
 }
 
+/**
+ * Chi importa il documento vede i costi? Risponde il database, con la regola che protegge gli importi delle commesse.
+ * Si chiede col token di chi chiama: al servizio la risposta sarebbe sempre sì. Se non si riesce a saperlo, è no.
+ */
+async function chiamanteVedeCosti(req: Request, companyId: string): Promise<boolean> {
+  try {
+    const chiamante = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data, error } = await chiamante.rpc("vede_costi_acquisto", { p_company_id: companyId });
+    if (error) console.warn("[document-ai-linker] permesso sui costi non verificato:", error.message);
+    return !error && data === true;
+  } catch (e) {
+    console.warn("[document-ai-linker] permesso sui costi non verificato:", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   const cors = getCorsHeaders(req);
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -278,14 +301,11 @@ Deno.serve(async (req) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const odaList = (odaCandidates ?? []) as any[];
 
-      // Layer 3: AI ranking finale
-      const { rankings, best_reasoning, ai_meta } = await aiRankCandidates(
-        supabaseAdmin,
-        ddt,
-        odaList,
-        company_id,
-        userId,
-      );
+      // Layer 3: AI ranking finale. Il modello confronta i totali anche per chi non li vede: i punteggi sono gli stessi.
+      const [{ rankings, best_reasoning, ai_meta }, vedeCosti] = await Promise.all([
+        aiRankCandidates(supabaseAdmin, ddt, odaList, company_id, userId),
+        odaList.length > 0 ? chiamanteVedeCosti(req, company_id) : false,
+      ]);
 
       // Combine: per ogni OdA, prendi layer1+2 score + layer3 AI score
       const aiScoreMap = new Map<string, { ai_score: number; reasoning: string }>();
@@ -305,7 +325,7 @@ Deno.serve(async (req) => {
         return {
           entity_table: "purchase_orders",
           entity_id: oda.purchase_order_id,
-          label: `OdA ${oda.oda_number} · ${topSupplier.supplier_name} · €${(oda.total_eur ?? 0).toLocaleString("it-IT")}`,
+          label: etichettaOrdine(oda.oda_number, topSupplier.supplier_name, oda.total_eur ?? null),
           summary: {
             oda_number: oda.oda_number,
             supplier_name: topSupplier.supplier_name,
@@ -330,6 +350,7 @@ Deno.serve(async (req) => {
       // Sort by combined desc + assign rank
       suggestions.sort((a, b) => b.scores.combined - a.scores.combined);
       const ranked = suggestions.map((s, i) => ({ ...s, rank: i + 1 }));
+      const senzaImporti = ranked.map(propostaSenzaImporti);
 
       // Auto-executable?
       const top = ranked[0];
@@ -340,9 +361,10 @@ Deno.serve(async (req) => {
         top.scores.combined >= policy.auto_execute_threshold
       );
 
-      // Persist suggestions in document_link_suggestions (per audit + UI history)
+      // Persist suggestions in document_link_suggestions (per audit + UI history).
+      // La tabella la legge tutta l'azienda: le proposte ci vanno senza importi, chiunque importi il documento.
       if (file_info && ranked.length > 0) {
-        const rows = ranked.slice(0, 5).map((s) => ({
+        const rows = senzaImporti.slice(0, 5).map((s) => ({
           company_id,
           storage_bucket: file_info.storage_bucket,
           storage_path: file_info.storage_path,
@@ -371,8 +393,8 @@ Deno.serve(async (req) => {
           match_kind: topSupplier.match_kind,
           score: topSupplier.score,
         },
-        suggestions: ranked,
-        best_reasoning: best_reasoning ?? null,
+        suggestions: vedeCosti ? ranked : senzaImporti,
+        best_reasoning: vedeCosti ? best_reasoning ?? null : null,
         policy,
         auto_executable: autoExecutable,
         file_info: file_info ?? null,

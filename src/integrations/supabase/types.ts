@@ -177017,6 +177017,7 @@ export type Database = {
         }
         Returns: Json
       }
+      vede_costi_acquisto: { Args: { p_company_id: string }; Returns: boolean }
       vendite_appuntamenti: {
         Args: {
           p_a: string

@@ -70,6 +70,7 @@ import { PdfSeparatiDocumento } from "./PdfSeparatiDocumento";
 import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
 import { attendiAnalisiDocumento, ErroreAttesaAnalisi } from "@/lib/documenti/attendiAnalisiDocumento";
 import { leggiSegmentazioneDocumento, richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione";
+import { SPIEGAZIONE_SENZA_IMPORTI } from "../../../shared/documenti/proposteOrdine";
 
 // Sostituiamo i tip di AIProcessingStage iniettando un wrapper minimale.
 // (Per non duplicare tutto il file riusiamo lo stesso componente — i tip
@@ -673,7 +674,8 @@ function SmartDocumentImportSession({
           ai_suggested: aiSuggested,
           user_confirmed: !aiSuggested,
           link_confidence: suggestion.scores.combined,
-          link_reasoning: suggestion.reasoning,
+          // La nota dell'allegato la legge tutta l'azienda, operai compresi: la spiegazione dell'AI può citare gli importi.
+          link_reasoning: SPIEGAZIONE_SENZA_IMPORTI,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         } as any, {
           onConflict: "company_id,entity_table,entity_id,storage_path",
