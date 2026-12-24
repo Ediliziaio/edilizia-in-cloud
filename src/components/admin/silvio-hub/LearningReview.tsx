@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 
 interface Candidate {
   id: string;
@@ -56,20 +57,15 @@ export function LearningReview() {
     },
   });
 
-  return <Card>
-    <CardHeader className="pb-2">
-      <CardTitle className="text-sm">Verifica prima di insegnare a Silvio</CardTitle>
-      <p className="text-xs text-muted-foreground">
-        Un voto non certifica una risposta. Leggi l'esempio e scrivi solo una regola verificata,
-        senza dati riservati o istruzioni copiate dalla conversazione. Queste memorie restano nell'area amministrativa.
-      </p>
-    </CardHeader>
-    <CardContent className="space-y-3">
-      <div role="group" aria-label="Stato revisione" className="flex flex-wrap gap-2">
-        {(Object.keys(states) as ReviewState[]).map(value => <Button key={value} size="sm"
-          variant={state === value ? "default" : "outline"} aria-pressed={state === value}
-          onClick={() => { setState(value); setOffset(0); }}>{states[value]}</Button>)}
-      </div>
+  return (
+    <Riquadro
+      titolo="Verifica prima di insegnare a Silvio"
+      nota="Un voto non certifica una risposta. Leggi l'esempio e scrivi solo una regola verificata, senza dati riservati o istruzioni copiate dalla conversazione. Queste memorie restano nell'area amministrativa."
+      azioni={
+        <VisteElenco label="Stato revisione" valore={state} onCambia={(v) => { setState(v); setOffset(0); }}
+          viste={(Object.keys(states) as ReviewState[]).map((id) => ({ id, nome: states[id] }))} />
+      }
+    >
       {candidates.isPending ? <p role="status" className="text-sm">Caricamento esempi…</p>
         : candidates.isError ? <div role="alert" className="space-y-2 text-sm">
           <p>Revisione non disponibile. Verifica che il database sia aggiornato: gli esempi non vengono approvati automaticamente.</p>
@@ -79,14 +75,14 @@ export function LearningReview() {
           {candidates.data.map(candidate => <ReviewCard key={`${candidate.id}:${candidate.version}:${candidate.review_state}`}
             candidate={candidate} pending={review.isPending}
             onReview={(decision, content) => review.mutate({ candidate, decision, content })} />)}
-          <div className="flex items-center justify-between gap-2">
+          {(offset > 0 || candidates.data.length >= 20) && <div className="flex items-center justify-between gap-2">
             <Button size="sm" variant="outline" disabled={offset === 0 || review.isPending} onClick={() => setOffset(Math.max(0, offset - 20))}>Precedenti</Button>
             <span className="text-xs text-muted-foreground">Pagina {offset / 20 + 1}</span>
             <Button size="sm" variant="outline" disabled={candidates.data.length < 20 || review.isPending} onClick={() => setOffset(offset + 20)}>Successivi</Button>
-          </div>
+          </div>}
         </>}
-    </CardContent>
-  </Card>;
+    </Riquadro>
+  );
 }
 
 function ReviewCard({ candidate, pending, onReview }: {
@@ -107,7 +103,7 @@ function ReviewCard({ candidate, pending, onReview }: {
         onChange={event => setContent(event.target.value)} disabled={pending}
         placeholder="Scrivi cosa Silvio deve fare o evitare, dopo aver verificato l'esempio." />
       <p className="text-xs text-muted-foreground">{content.trim().length}/500 caratteri · minimo 20. Non viene salvata automaticamente la risposta originale.</p>
-      {!candidate.persona_keys?.length && <p className="text-xs text-amber-700">Assegna prima una persona al documento nel Cervello.</p>}
+      {!candidate.persona_keys?.length && <p className="text-xs text-orange-700">Assegna prima una persona al documento nel Cervello.</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" disabled={pending || !valid} onClick={() => onReview("approved", content)}>Approva regola</Button>
         <Button size="sm" variant="outline" disabled={pending || candidate.review_state === "rejected"}

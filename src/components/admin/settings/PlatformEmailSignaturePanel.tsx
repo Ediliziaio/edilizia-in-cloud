@@ -27,7 +27,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CheckCircle2, Code2, Eye, Info, Loader2, Mail, Save, WandSparkles } from "lucide-react";
+import { CheckCircle2, Code2, Eye, Loader2, Mail, Save, WandSparkles } from "lucide-react";
 import { formatError } from "@/lib/errors";
 import {
   usePlatformEmailSignature,
@@ -150,24 +150,19 @@ export function PlatformEmailSignaturePanel() {
   }
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          Fallback globale usato quando l'azienda non ha un proprio branding email.
-        </AlertDescription>
-      </Alert>
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">Fallback globale usato quando l'azienda non ha un proprio branding email.</p>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_420px]">
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <CardTitle className="text-base">Firma predefinita</CardTitle>
+                <CardTitle>Firma predefinita</CardTitle>
                 <CardDescription>Mittente, supporto, footer e chiusura email.</CardDescription>
               </div>
               <Button type="button" variant="outline" size="sm" onClick={handlePresetClick}>
-                <WandSparkles className="mr-2 h-4 w-4" />
+                <WandSparkles className="h-4 w-4" />
                 Usa preset
               </Button>
               <AlertDialog open={presetConfirmOpen} onOpenChange={setPresetConfirmOpen}>
@@ -188,8 +183,8 @@ export function PlatformEmailSignaturePanel() {
               </AlertDialog>
             </div>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-4 md:grid-cols-2">
+          <CardContent className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="from_name">Nome mittente *</Label>
                 <Input
@@ -281,9 +276,9 @@ export function PlatformEmailSignaturePanel() {
                 disabled={upsert.isPending || !dirty || !form.from_name.trim() || supportMailInvalid}
               >
                 {upsert.isPending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="h-4 w-4" />
                 )}
                 Salva firma
               </Button>
@@ -294,7 +289,7 @@ export function PlatformEmailSignaturePanel() {
                 </span>
               ) : (
                 <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
-                  <CheckCircle2 className="h-3 w-3 text-green-600" />
+                  <CheckCircle2 className="h-3 w-3" />
                   Salvato
                 </span>
               )}
@@ -303,8 +298,8 @@ export function PlatformEmailSignaturePanel() {
         </Card>
 
         <Card className="hidden h-fit lg:block">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
               <Eye className="h-4 w-4" />
               Anteprima
             </CardTitle>

@@ -2,17 +2,23 @@
  * Costo orario della manodopera edile, provincia per provincia (tabella condivisa
  * `manodopera_tariffa`): una riga per provincia con le quattro qualifiche. Solo costi ufficiali.
  */
-import { useRef, useState } from "react";
-import { AlertCircle, ChevronRight, Download, ExternalLink, FileSpreadsheet, HardHat, Loader2, MoreHorizontal, Percent, Plus, Search } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
+import { AlertCircle, Download, ExternalLink, FileSpreadsheet, HardHat, Loader2, Percent } from "lucide-react";
 import { toast } from "sonner";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { HeroAurora } from "@/components/admin/HeroAurora";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { AdeguaDialog } from "@/components/admin/manodopera/AdeguaDialog";
 import { SchedaManodopera } from "@/components/admin/manodopera/SchedaManodopera";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { formatCurrency } from "@/lib/formatters";
 import { useManodoperaTariffe, useSalvaManodopera } from "@/lib/prezzario/manodopera";
@@ -21,39 +27,17 @@ import {
 } from "@/lib/prezzario/manodoperaPerProvincia";
 
 const TABELLE_MINISTERO = "https://www.lavoro.gov.it/temi-e-priorita/rapporti-di-lavoro-e-relazioni-industriali/focus-on/Analisi-economiche-costo-lavoro/Pagine/Settore-delle-imprese-edili-e-affini";
-const COLONNE = "grid grid-cols-[minmax(0,1fr)_5rem_5rem_1rem] items-center gap-x-3 px-3 md:grid-cols-[minmax(0,1fr)_repeat(4,7.5rem)_1rem] md:px-4";
 type Filtro = "tutte" | "incomplete";
 type Ordine = "regione" | "costo";
 const incompleta = (r: RigaProvincia) => QUALIFICHE.some((q) => r.costi[q.id] == null);
 
-function Riga({ r, conRegione, onApri }: { r: RigaProvincia; conRegione: boolean; onApri: () => void }) {
-  const manca = r.tariffe.length === 0;
-  return (
-    <li>
-      <button type="button" onClick={onApri} className={`${COLONNE} w-full py-2 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none`}>
-        <span className="min-w-0 truncate">
-          <span className="font-medium">{r.nome}</span>
-          {r.sigla && r.sigla !== r.nome && <span className="ml-1.5 text-xs text-muted-foreground">{r.sigla}</span>}
-          {conRegione && <span className="ml-2 text-xs text-muted-foreground max-md:hidden">{r.regione}</span>}
-        </span>
-        {manca ? (
-          <span className="col-span-2 text-right md:col-span-4"><span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-950 dark:text-red-300">Manca</span></span>
-        ) : QUALIFICHE.map((q) => (
-          // Da telefono bastano i due estremi più usati; gli altri sono nel popup.
-          <span key={q.id} className={`text-right tabular-nums ${q.id === "qualificato" || q.id === "quarto_livello" ? "max-md:hidden" : ""}`}>
-            {r.costi[q.id] == null ? "—" : formatCurrency(r.costi[q.id]!)}
-          </span>
-        ))}
-        <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-      </button>
-    </li>
-  );
-}
+const Manca = () => <Stato tono="attenzione">Manca</Stato>;
 
 export default function ManodoperaTariffe() {
   const { permissions } = useSuperAdminPermissions();
   const { data: tariffe = [], isLoading, error } = useManodoperaTariffe();
   const salva = useSalvaManodopera();
+  const telefono = useIsMobile();
   const [annoScelto, setAnnoScelto] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("tutte");
   const [ordine, setOrdine] = useState<Ordine>("regione");
@@ -113,69 +97,54 @@ export default function ManodoperaTariffe() {
     URL.revokeObjectURL(url);
   }
 
-  const pillola = (attiva: boolean) =>
-    `h-8 whitespace-nowrap rounded-full border px-3 max-sm:px-2 text-sm transition-colors ${attiva ? "border-primary/40 bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted"}`;
+  const perCosto = ordine === "costo";
+  const apri = (r: RigaProvincia, contenuto: ReactNode) => (
+    <button type="button" onClick={() => setAperta(r.chiave)} className="flex w-full items-center gap-2 text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{contenuto}</button>
+  );
+  const costo = (r: RigaProvincia, id: (typeof QUALIFICHE)[number]["id"]) => (r.costi[id] == null ? "—" : formatCurrency(r.costi[id]!));
 
   return (
-    <div className="space-y-3">
-      <header className="relative overflow-hidden rounded-xl bg-eic-navy-deep text-white">
-        <HeroAurora />
-        <div className="relative z-10 flex flex-wrap items-center gap-x-7 gap-y-3 px-3 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-3 max-md:sr-only">
-            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber"><HardHat className="h-5 w-5" /></span>
-            <h1 className="text-lg font-semibold">Costo manodopera</h1>
-          </div>
-          <dl className="flex items-baseline gap-x-7 max-sm:w-full max-sm:justify-between max-sm:gap-x-2 md:border-l md:border-white/15 md:pl-7">
-            {[
-              { l: "Province coperte", v: `${coperte.length} su ${province.length}` },
-              { l: "Media comune", v: media("comune") },
-              { l: "Media specializzato", v: media("specializzato") },
-            ].map((k) => (
-              <div key={k.l}>
-                <dt className="whitespace-nowrap text-[11px] leading-tight text-blue-50/75 sm:text-xs">{k.l}</dt>
-                <dd className="mt-0.5 whitespace-nowrap text-base font-semibold leading-tight tabular-nums sm:text-lg">{pronto ? k.v : "—"}</dd>
-              </div>
-            ))}
-          </dl>
-          {/* Da telefono si consulta e si corregge una provincia: file e modifiche in blocco dal computer. */}
-          <div className="ml-auto flex gap-2 max-md:hidden">
-            <Button size="sm" disabled={!pronto} onClick={() => setAperta("")} className="gap-1.5"><Plus className="h-4 w-4" /> Aggiungi costi</Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="icon" variant="ghost" aria-label="Altre azioni" disabled={!pronto || salva.isPending} className="h-9 w-9 text-white hover:bg-white/10 hover:text-white">
-                  {salva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => file.current?.click()}><FileSpreadsheet className="mr-2 h-4 w-4" /> Importa da CSV</DropdownMenuItem>
-                <DropdownMenuItem disabled={conCosti.length === 0} onSelect={esporta}><Download className="mr-2 h-4 w-4" /> Esporta in CSV</DropdownMenuItem>
-                <DropdownMenuItem disabled={conCosti.length === 0} onSelect={() => setAdeguaAperto(true)}><Percent className="mr-2 h-4 w-4" /> Adegua in percentuale</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <input ref={file} type="file" accept=".csv,text/csv" aria-label="File CSV dei costi" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importa(f); }} />
-          </div>
-        </div>
-      </header>
+    <PaginaAzienda titolo="Costo manodopera" icona={HardHat}
+      azioni={salva.isPending && <span role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> Salvo i costi…</span>}
+      // Da telefono si consulta e si corregge una provincia: file e modifiche in blocco dal computer.
+      altre={telefono ? undefined : [
+        { etichetta: "Importa da CSV", icona: FileSpreadsheet, disabled: !pronto || salva.isPending, onSelect: () => file.current?.click() },
+        { etichetta: "Esporta in CSV", icona: Download, disabled: !pronto || conCosti.length === 0, onSelect: esporta },
+        { etichetta: "Adegua in percentuale", icona: Percent, disabled: !pronto || salva.isPending || conCosti.length === 0, onSelect: () => setAdeguaAperto(true) },
+      ]}
+      nuovo={telefono ? undefined : { etichetta: "Aggiungi costi", disabled: !pronto, onClick: () => setAperta("") }}>
+      <input ref={file} type="file" accept=".csv,text/csv" aria-label="File CSV dei costi" className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importa(f); }} />
+      <NumeriPagina numeri={[
+        { nome: "Province coperte", valore: pronto ? `${coperte.length} su ${province.length}` : "—" },
+        { nome: "Da completare", valore: pronto ? incomplete : "—", tono: pronto && incomplete > 0 ? "attenzione" : undefined, spiega: "Province a cui manca almeno un costo", attivo: filtro === "incomplete", onClick: () => setFiltro(filtro === "incomplete" ? "tutte" : "incomplete") },
+        { nome: "Media comune", valore: pronto ? media("comune") : "—" },
+        { nome: "Media specializzato", valore: pronto ? media("specializzato") : "—" },
+      ]} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <BarraElenco label="Cerca e filtra le province" classeFiltri={FILTRI_A_CAPO}>
+        <CampoRicerca rigaIntera etichetta="Cerca provincia o regione" placeholder="Cerca provincia o regione" valore={cerca} onCambia={setCerca} />
         {anni.length > 1 && (
-          <select aria-label="Anno" value={anno} onChange={(e) => setAnnoScelto(Number(e.target.value))} className="h-8 rounded-full border bg-background px-3 text-sm font-medium">
-            {anni.map((a) => <option key={a} value={a}>{a}</option>)}
-          </select>
+          <Select value={String(anno)} onValueChange={(v) => setAnnoScelto(Number(v))}>
+            <SelectTrigger aria-label="Anno" className="h-8 w-24 shrink-0 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>{anni.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}</SelectContent>
+          </Select>
         )}
-        <button type="button" aria-pressed={ordine === "regione"} onClick={() => setOrdine("regione")} className={pillola(ordine === "regione")}>Per regione</button>
-        <button type="button" aria-pressed={ordine === "costo"} onClick={() => setOrdine("costo")} className={pillola(ordine === "costo")}>Dal più caro</button>
-        {pronto && (incomplete > 0 || filtro === "incomplete") && (
-          <button type="button" aria-pressed={filtro === "incomplete"} onClick={() => setFiltro(filtro === "incomplete" ? "tutte" : "incomplete")} className={pillola(filtro === "incomplete")}>
-            Da completare <span className="tabular-nums opacity-70">{incomplete}</span>
-          </button>
-        )}
-        <div className="relative max-sm:w-full sm:ml-auto sm:w-60">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca provincia o regione" aria-label="Cerca provincia o regione" className="h-8 pl-8" />
-        </div>
-      </div>
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
+          <SelectTrigger aria-label="Stato dei costi" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">Tutte le province</SelectItem>
+            <SelectItem value="incomplete">Da completare{pronto ? ` (${incomplete})` : ""}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={ordine} onValueChange={(v) => setOrdine(v as Ordine)}>
+          <SelectTrigger aria-label="Ordine" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="regione">Per regione</SelectItem>
+            <SelectItem value="costo">Dal più caro</SelectItem>
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {avvisi.length > 0 && (
         <Alert>
@@ -197,24 +166,62 @@ export default function ManodoperaTariffe() {
           <AlertDescription>I costi non si sono caricati: {error.message}</AlertDescription>
         </Alert>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
-          <div aria-hidden className={`${COLONNE} border-b bg-muted py-2 text-xs font-medium text-muted-foreground`}>
-            <span><span className="max-md:hidden">Provincia · </span>€/ora {anno}</span>
-            {QUALIFICHE.map((q) => <span key={q.id} className={`text-right max-md:truncate ${q.id === "qualificato" || q.id === "quarto_livello" ? "max-md:hidden" : ""}`}>{q.breve}</span>)}
-          </div>
-          {visibili.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{filtro === "incomplete" && !testo ? "Non manca nessun costo." : "Nessuna provincia trovata."}</p>}
-          {gruppi.map(([regione, lista]) => (
-            <section key={regione || "tutte"} aria-label={regione || "Tutte le province"}>
-              {regione && <h2 className="border-b bg-muted/40 px-3 py-1.5 text-sm font-semibold md:px-4">{regione}</h2>}
-              <ul className="divide-y border-b last:border-b-0">
-                {lista.map((r) => <Riga key={r.chiave} r={r} conRegione={!regione} onApri={() => setAperta(r.chiave)} />)}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            {visibili.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">{filtro === "incomplete" && !testo ? "Non manca nessun costo." : "Nessuna provincia trovata."}</p>
+            ) : telefono ? (
+              <>
+                {/* Da telefono bastano i due estremi più usati; gli altri sono nel popup. */}
+                <p aria-hidden="true" className="flex items-center gap-3 border-b bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground"><span className="flex-1">€/ora {anno}</span><span>Comune</span><span>Specializzato</span></p>
+                {gruppi.map(([regione, lista]) => (
+                  <section key={regione || "tutte"} aria-label={regione || "Tutte le province"}>
+                    {regione && <h2 className="border-b bg-muted/40 px-3 py-1.5 text-xs font-semibold">{regione}</h2>}
+                    <ul className="divide-y border-b">
+                      {lista.map((r) => (
+                        <li key={r.chiave} className="px-3 py-2 text-sm">
+                          {apri(r, <>
+                            <span className="min-w-0 flex-1 truncate">{r.nome}{r.sigla && r.sigla !== r.nome && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{r.sigla}</span>}</span>
+                            {r.tariffe.length === 0 ? <Manca /> : <span className="flex gap-3 font-normal tabular-nums"><span>{costo(r, "comune")}</span><span className="w-20 text-right">{costo(r, "specializzato")}</span></span>}
+                          </>)}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Provincia</TableHead>
+                    <TableHead>Sigla</TableHead>
+                    {perCosto && <TableHead>Regione</TableHead>}
+                    <TableHead>Costi €/ora {anno}</TableHead>
+                    {QUALIFICHE.map((q) => <TableHead key={q.id} className="text-right">{q.breve}</TableHead>)}
+                  </TableRow>
+                </TableHeader>
+                {gruppi.map(([regione, lista]) => (
+                  <TableBody key={regione || "tutte"}>
+                    {regione && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={7} className="py-1.5 text-xs font-semibold">{regione}</TableCell></TableRow>}
+                    {lista.map((r) => (
+                      <TableRow key={r.chiave} className="cursor-pointer whitespace-nowrap" onClick={() => setAperta(r.chiave)}>
+                        <TableCell className="py-1.5" onClick={(e) => e.stopPropagation()}>{apri(r, r.nome)}</TableCell>
+                        <TableCell className="py-1.5 text-muted-foreground">{r.sigla ?? "—"}</TableCell>
+                        {perCosto && <TableCell className="py-1.5">{r.regione}</TableCell>}
+                        <TableCell className="py-1.5">{r.tariffe.length === 0 ? <Manca /> : incompleta(r) ? "Da completare" : "Completi"}</TableCell>
+                        {QUALIFICHE.map((q) => <TableCell key={q.id} className="py-1.5 text-right tabular-nums">{costo(r, q.id)}</TableCell>)}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                ))}
+              </Table>
+            )}
+          </CardContent>
+        </Card>
       )}
 
-      <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {pronto && fonti.length > 0 && <span>Fonte: {fonti.length === 1 ? fonti[0] : `${fonti.length} diverse, scritte in ogni provincia`}</span>}
         <a href={TABELLE_MINISTERO} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">Tabelle del Ministero <ExternalLink className="h-3 w-3" /></a>
       </p>
@@ -223,6 +230,6 @@ export default function ManodoperaTariffe() {
         <SchedaManodopera key={aperta} tariffe={tariffe} chiave={aperta} anno={anno} onChiudi={() => setAperta(null)} />
       )}
       {adeguaAperto && <AdeguaDialog righe={conCosti} anno={anno} onChiudi={() => setAdeguaAperto(false)} />}
-    </div>
+    </PaginaAzienda>
   );
 }

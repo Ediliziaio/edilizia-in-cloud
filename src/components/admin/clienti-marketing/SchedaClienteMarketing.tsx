@@ -10,14 +10,18 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import type { DateRange } from "react-day-picker";
 import {
-  AlertTriangle, ArrowLeft, BellPlus, CalendarCheck, CalendarRange, Coins, Download, Inbox, Loader2, LogIn, Pencil,
+  AlertTriangle, ArrowLeft, BellPlus, CalendarCheck, CalendarRange, Coins, Download, Inbox, Loader2, LogIn, MoreHorizontal, Pencil, Plus,
   Printer, Receipt, SlidersHorizontal, Trophy, Users, Wallet, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
@@ -75,23 +79,14 @@ interface Props {
   onReport: () => void;
 }
 
-function Kpi({ etichetta, valore, nota, delta, tono }: { etichetta: string; valore: string; nota?: string | null; delta?: number | null; tono?: "ok" | "attenzione" }) {
-  return (
-    <div className={cn("min-w-0 rounded-lg px-3 py-2.5", tono === "attenzione" ? "bg-rose-50 dark:bg-rose-950/40" : "bg-muted/40")}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">{etichetta}</div>
-      <div className="mt-0.5 text-lg font-bold leading-tight tabular-nums">{valore}</div>
-      {delta != null && (
-        <div className={cn("text-[11px] font-medium", delta === 0 ? "text-muted-foreground" : delta > 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400")}>
-          {delta > 0 ? "+" : ""}{numero(delta)}% sul periodo prima
-        </div>
-      )}
-      {nota && <div className="truncate text-[11px] text-muted-foreground" title={nota}>{nota}</div>}
-    </div>
-  );
-}
+/** La variazione sul periodo prima, per la fascia dei numeri. */
+const rispetto = (adesso = 0, prima = 0) => {
+  const v = variazione(adesso, prima);
+  return v == null ? undefined : { testo: `${v > 0 ? "+" : ""}${numero(v)}%`, su: v >= 0 };
+};
 
-const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap";
-const tdc = "px-2 py-1.5 tabular-nums whitespace-nowrap";
+const th = "px-3 py-2 text-left text-xs font-medium text-muted-foreground whitespace-nowrap";
+const tdc = "px-3 py-2 tabular-nums whitespace-nowrap";
 
 export function SchedaClienteMarketing({
   serviceClientId, cliente, metriche, allarmi, oggi, puoEntrare, entraInCorso,
@@ -115,6 +110,7 @@ export function SchedaClienteMarketing({
   );
   const { data, isLoading, isError, isFetching, refetch } = useSchedaCliente(serviceClientId, da, a);
   const canali = useCanaliCliente(serviceClientId, da, a);
+  const [vista, setVista] = useState<"giorni" | "canali" | "campagne" | "settimane" | "lead" | "vendite" | "imbuto">("giorni");
   const [livello, setLivello] = useState<"campagna" | "inserzione">("campagna");
   const campagne = useInserzioniCliente(serviceClientId, livello, da, a);
   const appuntamenti = useAppuntamentiCliente(serviceClientId, da, a);
@@ -179,22 +175,27 @@ export function SchedaClienteMarketing({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" className="gap-1.5" onClick={onChiudi}><ArrowLeft className="h-4 w-4" /> Tutti i clienti</Button>
-        <div className="inline-flex rounded-lg border p-0.5">
-          {PERIODI.map((p) => (
-            <button key={p.id} type="button" onClick={() => { setPeriodo(p.id); setRangePers(undefined); }}
-              className={cn("rounded-md px-2.5 py-1 text-xs transition-colors", !usaPers && periodo === p.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-              {p.label}
-            </button>
-          ))}
-        </div>
+      <BarraElenco label="Periodo e azioni" classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => onEntra()} disabled={!puoEntrare || entraInCorso}>
+            {entraInCorso ? <Loader2 className="animate-spin" /> : <LogIn />} Entra nell'azienda
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-8 w-8" aria-label="Azioni sul cliente"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {([["Costi", Receipt, onCosti], ["Incassi", Wallet, onIncassi], ["Soglie", SlidersHorizontal, onSoglie], ["Promemoria", BellPlus, onPromemoria], ["Contratto", Pencil, onContratto], ["Aggiungi servizio", Plus, onNuovoServizio], ["Report", Printer, onReport]] as const).map(([nomeVoce, Icona, apri]) => (
+                <DropdownMenuItem key={nomeVoce} className="gap-2" onSelect={apri}><Icona className="h-4 w-4" /> {nomeVoce}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>}>
+        <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={onChiudi}><ArrowLeft /> Tutti i clienti</Button>
+        <VisteElenco label="Periodo" valore={usaPers ? "date" : periodo} viste={PERIODI.map((p) => ({ id: p.id, nome: p.label }))}
+          onCambia={(id) => { if (id !== "date") setPeriodo(id); setRangePers(undefined); }} />
         <Popover open={calAperto} onOpenChange={setCalAperto}>
           <PopoverTrigger asChild>
-            <Button variant={usaPers ? "default" : "outline"} size="sm" className="h-8 gap-1.5">
-              <CalendarRange className="h-3.5 w-3.5" />
-              {usaPers ? etichettaRange(rangePers!, oggi) : "Scegli date"}
-              {usaPers && <X className="h-3 w-3 opacity-70" onClick={(e) => { e.stopPropagation(); setRangePers(undefined); }} />}
+            <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, usaPers && "border-orange-200 bg-orange-50 font-semibold")}>
+              <CalendarRange />{usaPers ? etichettaRange(rangePers!, oggi) : "Scegli date"}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
@@ -211,39 +212,29 @@ export function SchedaClienteMarketing({
             </p>
           </PopoverContent>
         </Popover>
+        {usaPers && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Togli le date scelte" onClick={() => setRangePers(undefined)}><X className="h-3.5 w-3.5" /></Button>}
         {isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-        <div className="ml-auto flex flex-wrap gap-1.5">
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => onEntra()} disabled={!puoEntrare || entraInCorso}>
-            {entraInCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />} Entra nell'azienda
-          </Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onCosti}><Receipt className="h-3.5 w-3.5" /> Costi</Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onIncassi}><Wallet className="h-3.5 w-3.5" /> Incassi</Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onSoglie}><SlidersHorizontal className="h-3.5 w-3.5" /> Soglie</Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onPromemoria}><BellPlus className="h-3.5 w-3.5" /> Promemoria</Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onContratto}><Pencil className="h-3.5 w-3.5" /> Contratto</Button>
-          <Button size="sm" variant="ghost" className="gap-1.5" onClick={onReport}><Printer className="h-3.5 w-3.5" /> Report</Button>
-        </div>
-      </div>
+      </BarraElenco>
 
       {isLoading ? (
         <div className="space-y-3"><Skeleton className="h-28 w-full rounded-xl" /><Skeleton className="h-64 w-full rounded-xl" /></div>
       ) : isError || !data?.cliente ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border py-14 text-center">
-          <AlertTriangle className="h-9 w-9 text-amber-500/60" />
+          <AlertTriangle className="h-9 w-9 text-orange-500/60" />
           <p className="text-sm text-muted-foreground">Non riesco a leggere la scheda di questo cliente.</p>
           <Button variant="outline" size="sm" onClick={() => void refetch()}>Riprova</Button>
         </div>
       ) : (
         <>
-          <section className="rounded-xl border bg-card p-4 shadow-sm">
+          <section className="rounded-xl border bg-card p-3">
             <div className="flex flex-wrap items-start gap-3">
-              <Avatar className="h-12 w-12 shrink-0 rounded-lg">
+              <Avatar className="h-9 w-9 shrink-0 rounded-lg">
                 {data.cliente.logo_url && <AvatarImage src={data.cliente.logo_url} alt="" className="object-contain" />}
-                <AvatarFallback className="rounded-lg bg-primary/10 text-sm font-semibold text-primary">{nome.charAt(0).toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="rounded-lg bg-muted text-sm font-semibold">{nome.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold leading-tight">{nome}</h2>
+                  <h2 className="text-sm font-semibold">{nome}</h2>
                   <Badge variant="secondary" className="border-0 text-[10px]">{data.cliente.stato}</Badge>
                   {data.cliente.mkt_settore && <Badge variant="outline" className="text-[10px]">{data.cliente.mkt_settore}</Badge>}
                   {data.cliente.mkt_classe && <Badge variant="outline" className="text-[10px]">classe {data.cliente.mkt_classe}</Badge>}
@@ -295,24 +286,19 @@ export function SchedaClienteMarketing({
             </div>
           </section>
 
-          <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-            <Kpi etichetta="Spesa" valore={eur(t?.spesa ?? 0)} delta={variazione(t?.spesa ?? 0, prec?.spesa ?? 0)} nota={`${data.periodo.giorni} giorni`} />
-            <Kpi etichetta="Richieste" valore={numero(t?.lead ?? 0)} delta={variazione(t?.lead ?? 0, prec?.lead ?? 0)}
-              nota={t?.cpl != null ? `${eur(t.cpl, 2)} l'una` : "senza spesa registrata"} />
-            <Kpi etichetta="Toccate" valore={t?.tasso_lavorati != null ? `${Math.round(t.tasso_lavorati * 100)}%` : "—"}
-              nota={`${numero(t?.lavorate ?? 0)} su ${numero(t?.opportunita ?? 0)}`} tono={(t?.tasso_lavorati ?? 1) < 0.6 ? "attenzione" : undefined} />
-            <Kpi etichetta="Richiamo" valore={t?.mediana_min != null ? ore(t.mediana_min / 60) : "—"} nota="mediana in orario"
-              tono={(t?.mediana_min ?? 0) > RICHIAMO_ORE * 60 ? "attenzione" : undefined} />
-            <Kpi etichetta="Sopralluoghi" valore={numero(t?.appuntamenti ?? 0)} delta={variazione(t?.appuntamenti ?? 0, prec?.appuntamenti ?? 0)}
-              nota={t?.costo_appuntamento != null ? `${eur(t.costo_appuntamento)} l'uno` : null} />
-            <Kpi etichetta="Contratti" valore={`${numero(t?.vendite ?? 0)}`} delta={variazione(t?.vendite ?? 0, prec?.vendite ?? 0)}
-              nota={`${eur(t?.valore ?? 0)}${t?.roas != null ? ` · ${t.roas.toLocaleString("it-IT")}× la spesa` : ""}`} />
-          </section>
+          <NumeriPagina titolo="Nel periodo" destra={<span className="text-xs text-muted-foreground">{data.periodo.giorni} giorni</span>} numeri={[
+            { nome: "Spesa", valore: eur(t?.spesa ?? 0), variazione: rispetto(t?.spesa, prec?.spesa) },
+            { nome: "Richieste", valore: numero(t?.lead ?? 0), variazione: rispetto(t?.lead, prec?.lead), spiega: t?.cpl != null ? `${eur(t.cpl, 2)} l'una` : "senza spesa registrata" },
+            { nome: "Toccate", valore: t?.tasso_lavorati != null ? `${Math.round(t.tasso_lavorati * 100)}%` : "—", spiega: `${numero(t?.lavorate ?? 0)} su ${numero(t?.opportunita ?? 0)}`, tono: (t?.tasso_lavorati ?? 1) < 0.6 ? "critico" : undefined },
+            { nome: "Richiamo", valore: t?.mediana_min != null ? ore(t.mediana_min / 60) : "—", spiega: "mediana in orario", tono: (t?.mediana_min ?? 0) > RICHIAMO_ORE * 60 ? "critico" : undefined },
+            { nome: "Sopralluoghi", valore: numero(t?.appuntamenti ?? 0), variazione: rispetto(t?.appuntamenti, prec?.appuntamenti), spiega: t?.costo_appuntamento != null ? `${eur(t.costo_appuntamento)} l'uno` : undefined },
+            { nome: "Contratti", valore: numero(t?.vendite ?? 0), variazione: rispetto(t?.vendite, prec?.vendite), spiega: `${eur(t?.valore ?? 0)}${t?.roas != null ? ` · ${t.roas.toLocaleString("it-IT")}× la spesa` : ""}` },
+          ]} />
 
-          <section className="grid gap-2 md:grid-cols-2">
+          <section className="grid gap-3 md:grid-cols-2">
             {[{ titolo: "Dipende da noi", voci: nostro }, { titolo: "Dipende dal cliente", voci: suo }].map((col) => (
-              <div key={col.titolo} className="rounded-xl border bg-card p-3 shadow-sm">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{col.titolo}</div>
+              <div key={col.titolo} className="rounded-xl border bg-card p-3">
+                <div className="mb-2 text-sm font-semibold">{col.titolo}</div>
                 <ul className="space-y-1 text-sm">
                   {col.voci.map((v) => (
                     <li key={v.k} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -330,9 +316,9 @@ export function SchedaClienteMarketing({
           </section>
 
           {allarmi.length > 0 && (
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-2 text-xs shadow-sm">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl border bg-card px-3 py-2 text-xs">
               {allarmi.map((al) => (
-                <li key={al.id} className={cn("inline-flex items-center gap-1.5", al.gravita === "giallo" ? "text-amber-700 dark:text-amber-400" : al.gravita === "nota" ? "text-muted-foreground" : "text-rose-700 dark:text-rose-400")}>
+                <li key={al.id} className={cn("inline-flex items-center gap-1.5", al.gravita === "giallo" ? "text-orange-700 dark:text-orange-300" : al.gravita === "nota" ? "text-muted-foreground" : "text-rose-700 dark:text-rose-400")}>
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {al.titolo}
                 </li>
               ))}
@@ -346,24 +332,21 @@ export function SchedaClienteMarketing({
             onSalva={(v) => salvaDiario.mutate(v)}
           />
 
-          <Tabs defaultValue="giorni" className="rounded-xl border bg-card shadow-sm">
+          <Tabs value={vista} onValueChange={(v) => setVista(v as typeof vista)} className="overflow-hidden rounded-xl border bg-card">
             <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-              <TabsList className="h-8">
-                <TabsTrigger value="giorni" className="text-xs">Giorno per giorno</TabsTrigger>
-                <TabsTrigger value="canali" className="text-xs">Canali{(canali.data?.length ?? 0) > 0 ? ` (${canali.data!.length})` : ""}</TabsTrigger>
-                <TabsTrigger value="campagne" className="text-xs">
-                  Campagne
-                  {(campagne.data ?? []).some((r) => r.verdetto === "da spegnere") && (
-                    <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-rose-500" title="ci sono campagne da spegnere" />
-                  )}
-                </TabsTrigger>
-                <TabsTrigger value="settimane" className="text-xs">Settimane</TabsTrigger>
-                <TabsTrigger value="lead" className="text-xs">Richieste ({data.lead.length})</TabsTrigger>
-                <TabsTrigger value="vendite" className="text-xs">Contratti ({data.vendite.length})</TabsTrigger>
-                <TabsTrigger value="imbuto" className="text-xs">Imbuto e persone</TabsTrigger>
-              </TabsList>
+              <div className="min-w-0 max-w-full overflow-x-auto">
+                <VisteElenco comeSchede label="Dettaglio" valore={vista} onCambia={setVista} className="max-w-none" viste={[
+                  { id: "giorni", nome: "Giorno per giorno" },
+                  { id: "canali", nome: `Canali${(canali.data?.length ?? 0) > 0 ? ` (${canali.data!.length})` : ""}` },
+                  { id: "campagne", nome: "Campagne", avviso: (campagne.data ?? []).some((r) => r.verdetto === "da spegnere") ? "Ci sono campagne da spegnere" : undefined },
+                  { id: "settimane", nome: "Settimane" },
+                  { id: "lead", nome: `Richieste (${data.lead.length})` },
+                  { id: "vendite", nome: `Contratti (${data.vendite.length})` },
+                  { id: "imbuto", nome: "Imbuto e persone" },
+                ]} />
+              </div>
               {serie.length > 2 && <span className="ml-1 hidden items-center gap-2 text-[11px] text-muted-foreground sm:inline-flex"><Sparkline valori={serie} titolo="Richieste al giorno" /> richieste al giorno</span>}
-              <Button size="sm" variant="ghost" className="ml-auto h-7 gap-1.5 text-xs" onClick={scarica}><Download className="h-3.5 w-3.5" /> Scarica in Excel</Button>
+              <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "ml-auto")} onClick={scarica}><Download /> Scarica in Excel</Button>
             </div>
 
             <TabsContent value="giorni" className="m-0 max-h-[32rem] overflow-auto">
@@ -454,12 +437,12 @@ export function SchedaClienteMarketing({
                   {data.lead.map((l) => (
                     <tr key={l.id} className={l.primo_contatto_min == null && l.status === "open" ? "bg-rose-50/60 dark:bg-rose-950/20" : ""}>
                       <td className={tdc}>{dataBreve(l.created_at, true, oggi)}</td>
-                      <td className="px-2 py-1.5"><span className="font-medium">{l.nome || l.company_name || "—"}</span>{l.phone ? <span className="ml-1 text-muted-foreground">{l.phone}</span> : null}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{[l.city, l.province].filter(Boolean).join(" ") || "—"}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{l.fonte || "—"}</td>
-                      <td className="px-2 py-1.5">{l.fase || "—"}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{l.assegnato_a || "nessuno"}</td>
-                      <td className={cn(tdc, "text-right", l.primo_contatto_min == null ? "font-medium text-rose-700 dark:text-rose-400" : l.primo_contatto_min > RICHIAMO_ORE * 60 ? "text-amber-700 dark:text-amber-400" : "")}>
+                      <td className="whitespace-nowrap px-3 py-2"><span className="font-medium">{l.nome || l.company_name || "—"}</span>{l.phone ? <span className="ml-1 text-muted-foreground">{l.phone}</span> : null}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{[l.city, l.province].filter(Boolean).join(" ") || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{l.fonte || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{l.fase || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{l.assegnato_a || "nessuno"}</td>
+                      <td className={cn(tdc, "text-right", l.primo_contatto_min == null ? "font-medium text-rose-700 dark:text-rose-400" : l.primo_contatto_min > RICHIAMO_ORE * 60 ? "text-orange-700 dark:text-orange-300" : "")}>
                         {l.primo_contatto_min == null ? (l.status === "open" ? "mai" : "—") : ore(l.primo_contatto_min / 60)}
                       </td>
                       <td className={cn(tdc, "text-right")}>{l.value ? eur(l.value) : "—"}</td>
@@ -480,12 +463,12 @@ export function SchedaClienteMarketing({
                   {data.vendite.map((v) => (
                     <tr key={v.id}>
                       <td className={tdc}>{dataBreve(v.vinto_il, false, oggi)}</td>
-                      <td className="px-2 py-1.5 font-medium">{v.cliente_finale || "—"}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{v.name || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">{v.cliente_finale || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{v.name || "—"}</td>
                       <td className={cn(tdc, "text-right font-medium")}>{eur(v.value)}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{v.source || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{v.source || "—"}</td>
                       <td className={cn(tdc, "text-right")}>{v.giorni_dal_lead != null ? numero(v.giorni_dal_lead) : "—"}</td>
-                      <td className="px-2 py-1.5 text-muted-foreground">{v.venditore || "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">{v.venditore || "—"}</td>
                     </tr>
                   ))}
                   {data.vendite.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">Nessun contratto registrato in questo periodo.</td></tr>}
@@ -499,7 +482,7 @@ export function SchedaClienteMarketing({
                 onSalva={(ids) => impostaPipeline.mutate({ serviceClientId, pipelineIds: ids })} />
               <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Inbox className="h-3 w-3" /> Dove sono ferme le richieste</div>
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><Inbox className="h-3 w-3" /> Dove sono ferme le richieste</div>
                 <ul className="space-y-1 text-xs">
                   {data.imbuto.map((f) => (
                     <li key={f.fase} className="flex items-baseline justify-between gap-2">
@@ -515,7 +498,7 @@ export function SchedaClienteMarketing({
                 </ul>
               </div>
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Users className="h-3 w-3" /> Chi le lavora</div>
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><Users className="h-3 w-3" /> Chi le lavora</div>
                 <ul className="space-y-1 text-xs">
                   {data.persone.map((p) => (
                     <li key={p.persona} className="flex items-baseline justify-between gap-2">
@@ -531,7 +514,7 @@ export function SchedaClienteMarketing({
                 </ul>
               </div>
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><Trophy className="h-3 w-3" /> Perché si perdono</div>
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><Trophy className="h-3 w-3" /> Perché si perdono</div>
                 <ul className="space-y-1 text-xs">
                   {data.perse.map((x) => (
                     <li key={x.motivo} className="flex items-baseline justify-between gap-2">
@@ -540,7 +523,7 @@ export function SchedaClienteMarketing({
                   ))}
                   {data.perse.length === 0 && <li className="text-muted-foreground">Nessuna persa registrata nel periodo.</li>}
                 </ul>
-                <div className="mt-3 mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><CalendarCheck className="h-3 w-3" /> Cosa si muove nel CRM</div>
+                <div className="mt-3 mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><CalendarCheck className="h-3 w-3" /> Cosa si muove nel CRM</div>
                 <ul className="space-y-1 text-xs">
                   {data.attivita.slice(0, 6).map((x) => (
                     <li key={x.tipo} className="flex items-baseline justify-between gap-2">

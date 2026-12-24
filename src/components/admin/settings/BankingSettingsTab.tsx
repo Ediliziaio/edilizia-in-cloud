@@ -1,5 +1,3 @@
-import { Landmark } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import CompanyTesoreriaCard from "./banking/CompanyTesoreriaCard";
 
 /**
@@ -10,15 +8,12 @@ import CompanyTesoreriaCard from "./banking/CompanyTesoreriaCard";
  */
 export default function BankingSettingsTab() {
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Landmark className="h-4 w-4" />
-        <AlertDescription>
-          I conti correnti si collegano con <strong>Salt Edge</strong> (Open Banking PSD2, beta). Le credenziali stanno nei
-          segreti del progetto, non da qui. Le aziende collegano i loro conti da <em>Impostazioni → Integrazioni</em>, se hanno
-          la Tesoreria accesa.
-        </AlertDescription>
-      </Alert>
+    <div className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        I conti correnti si collegano con <strong>Salt Edge</strong> (Open Banking PSD2, beta). Le credenziali stanno nei
+        segreti del progetto, non da qui. Le aziende collegano i loro conti da <em>Impostazioni → Integrazioni</em>, se hanno
+        la Tesoreria accesa.
+      </p>
 
       <CompanyTesoreriaCard />
     </div>

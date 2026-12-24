@@ -1,8 +1,14 @@
-import { useRef, useState, useMemo } from "react";
+import { Fragment, useRef, useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { Avviso, Dato, RigaScheda } from "@/components/admin/crm-dashboard/Riquadro";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,12 +18,12 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Loader2, Plus, Mail, ChevronRight, ChevronDown, AlertTriangle,
-  Sparkles, Eye, Copy, LayoutTemplate, Info, Network, Pencil, Check, X, Trash2, ListPlus, CheckCircle2, Search } from "lucide-react";
+  Sparkles, Eye, Copy, LayoutTemplate, Info, Network, Pencil, Check, X, Trash2, CheckCircle2 } from "lucide-react";
 import { isMissingTableError, MigrationGate } from "./_shared";
 import { OutreachEnrollDialog } from "./OutreachEnrollDialog";
 import { OutreachLaunchPreview } from "./OutreachLaunchPreview";
 import { OutreachSequenceFlowBuilder } from "./OutreachSequenceFlowBuilder";
-import { OutreachSequenceRiga, OutreachSequenceStats } from "./OutreachSequenceStats";
+import { OutreachSequenceStats } from "./OutreachSequenceStats";
 import { useCampagneRiepilogo, type CampagnaRiepilogo } from "./campagne/useCampagneOutreach";
 import { ordinaSequenze } from "./capacitaOutreach";
 import { attesaTra, avvisoRitardo, contaPerStato, copiaPassi, filtraSequenze, ritardoDopo, touchDelPasso, type FiltroStato, type PassoCompleto } from "./sequenzeLogica";
@@ -30,7 +36,7 @@ import { OutreachVarChips } from "./OutreachVarChips";
 import {
   SequenceStepCard, WaitConnector, TimelineStartCap, TimelineEndCap, TimelineAddRow,
 } from "./SequenceTimeline";
-import { CH_ICON, CH_ACCENT, delayLabel, type TimelineStep } from "./sequenceShared";
+import { CH_ICON, delayLabel, type TimelineStep } from "./sequenceShared";
 import { renderTemplate, contactToVars, hashSeed } from "../../../../supabase/functions/_shared/outreach-template";
 import { parseVariants } from "../../../../supabase/functions/_shared/outreach-abz";
 import { lintEmail } from "../../../../supabase/functions/_shared/outreach-linter";
@@ -48,15 +54,6 @@ const T_STEP = "outreach_sequence_steps";
 interface Seq { id: string; name: string; status: string; description: string | null; created_at: string; brand_id: string | null; track_opens?: boolean | null; plain_text_only?: boolean | null; }
 interface Step { id: string; sequence_id: string; step_order: number; channel: string; delay_days: number; delay_hours: number; subject: string | null; body: string; }
 
-// Pallino di stato sequenza (Instantly-style health dot): bozza grigio / attiva verde.
-const STATUS_DOT: Record<string, string> = {
-  active: "bg-emerald-500",
-  draft: "bg-muted-foreground/40",
-  paused: "bg-amber-500",
-  archived: "bg-muted-foreground/30",
-};
-/** Colonne della tabella: freccia · nome · brand · cinque numeri · stato · azioni. */
-const GRIGLIA = "grid-cols-[1.5rem_minmax(0,1fr)_8rem_4.25rem_5rem_4.5rem_3.25rem_4.5rem_6rem_10.75rem] items-center gap-x-2";
 const STATUS_LABEL: Record<string, string> = { draft: "Bozza", active: "Attiva", paused: "In pausa", archived: "Archiviata" };
 
 // Template cadenze pronte (cold B2B edilizia). delay_days = giorni dall'iscrizione.
@@ -302,7 +299,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
       "Stop automatico su risposta / opt-out / bounce.",
     ]} />;
   }
-  if (q.error) return <Card><CardContent className="flex items-center gap-2 p-4 text-sm text-red-600"><AlertTriangle className="h-4 w-4" /> Errore: {q.error instanceof Error ? q.error.message : "imprevisto"}</CardContent></Card>;
+  if (q.error) return <Avviso ruolo="alert">Errore: {q.error instanceof Error ? q.error.message : "imprevisto"}</Avviso>;
 
   const campagne = new Map((riepilogo.data ?? []).map((c) => [c.sequence_id, c]));
   const idRiprese = new Set(riprese.data ?? []);
@@ -346,19 +343,32 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">Il contatto entra e riceve ogni email al giorno previsto, finché non risponde.</p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { setAiOpen((v) => !v); setTemplateOpen(false); setCreating(false); }}><Sparkles className="h-3.5 w-3.5" /> Genera con AI</Button>
-          <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => { setTemplateOpen((v) => !v); setAiOpen(false); setCreating(false); }}><LayoutTemplate className="h-3.5 w-3.5" /> Da template</Button>
-          <Button size="sm" className="h-8 gap-1" onClick={() => { setCreating((v) => !v); setTemplateOpen(false); setAiOpen(false); }}><Plus className="h-3.5 w-3.5" /> Nuova sequenza</Button>
+      <BarraElenco label="Sequenze" classeFiltri={FILTRI_A_CAPO} destra={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => { setAiOpen((v) => !v); setTemplateOpen(false); setCreating(false); }}><Sparkles className="h-3.5 w-3.5" /> Genera con AI</Button>
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => { setTemplateOpen((v) => !v); setAiOpen(false); setCreating(false); }}><LayoutTemplate className="h-3.5 w-3.5" /> Da template</Button>
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => { setCreating((v) => !v); setTemplateOpen(false); setAiOpen(false); }}><Plus className="h-3.5 w-3.5" /> Nuova sequenza</Button>
         </div>
-      </div>
+      }>
+        {tutte.length > 0 && (
+          <>
+            <CampoRicerca etichetta="Cerca una sequenza" placeholder="Cerca una sequenza…" valore={cerca} onCambia={setCerca} rigaIntera />
+            <Select value={filtroStato} onValueChange={(v) => setFiltroStato(v as FiltroStato)}>
+              <SelectTrigger aria-label="Filtra per stato" className={cn(TENDINA_STATO_BARRA, "w-40")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(["tutte", "active", "paused", "draft", "archived"] as const).filter((k) => k === "tutte" || perStato[k] > 0).map((k) => (
+                  <SelectItem key={k} value={k}>{k === "tutte" ? "Tutte" : k === "active" ? "Attive" : k === "paused" ? "In pausa" : k === "draft" ? "Bozze" : "Archiviate"} ({perStato[k]})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      </BarraElenco>
       {aiOpen && (
-        <Card className="border-primary/25 bg-primary/[0.04]"><CardContent className="space-y-2 p-4">
+        <Card><CardContent className="space-y-2 p-3">
           <div className="flex items-end gap-2">
             <div className="flex-1 space-y-1">
-              <Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Angolo della cadenza</Label>
+              <Label className="text-[11px] text-muted-foreground">Angolo della cadenza</Label>
               <Input
                 value={aiAngle}
                 onChange={(e) => setAiAngle(e.target.value)}
@@ -378,17 +388,14 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
       )}
 
       {templateOpen && (
-        <div className="grid gap-2.5 sm:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2">
           {TEMPLATES.map((tpl) => (
-            <Card key={tpl.name} className="flex flex-col rounded-xl transition-shadow hover:shadow-md">
-              <CardContent className="flex flex-1 flex-col gap-2.5 p-5">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><LayoutTemplate className="h-4 w-4" /></div>
-                  <span className="text-base font-semibold">{tpl.name}</span>
-                </div>
-                <p className="text-sm text-muted-foreground">{tpl.desc}</p>
+            <Card key={tpl.name} className="flex flex-col">
+              <CardContent className="flex flex-1 flex-col gap-2 p-3">
+                <h3 className="text-sm font-semibold">{tpl.name}</h3>
+                <p className="text-[13px] text-muted-foreground">{tpl.desc}</p>
                 <CadenceStrip steps={tpl.steps} />
-                <Button size="sm" className="mt-auto h-9 w-full" disabled={createFromTemplate.isPending} onClick={() => createFromTemplate.mutate(tpl)}>
+                <Button size="sm" variant="outline" className="mt-auto self-start" disabled={createFromTemplate.isPending} onClick={() => createFromTemplate.mutate(tpl)}>
                   {createFromTemplate.isPending ? "…" : `Usa questo (${tpl.steps.length} step)`}
                 </Button>
               </CardContent>
@@ -398,57 +405,36 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
       )}
 
       {creating && (
-        <Card className="rounded-xl border-primary/30"><CardContent className="flex items-end gap-2 p-4">
-          <div className="flex-1 space-y-1"><Label className="text-[11px] uppercase tracking-wide text-muted-foreground">Nome sequenza</Label><Input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !createSeq.isPending) createSeq.mutate(); }} placeholder="es. Cold edili Lombardia" className="h-9" /></div>
+        <Card><CardContent className="flex items-end gap-2 p-3">
+          <div className="flex-1 space-y-1"><Label className="text-[11px] text-muted-foreground">Nome sequenza</Label><Input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !createSeq.isPending) createSeq.mutate(); }} placeholder="es. Cold edili Lombardia" className="h-9" /></div>
           <Button size="sm" className="h-9" disabled={createSeq.isPending} onClick={() => createSeq.mutate()}>{createSeq.isPending ? "…" : "Crea"}</Button>
         </CardContent></Card>
       )}
 
       {tutte.length === 0 && !creating && (
-        <Card className="rounded-xl border-dashed">
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <div className="rounded-2xl bg-primary/10 p-3.5 text-primary"><ListPlus className="h-6 w-6" /></div>
-            <div className="space-y-1">
-              <p className="text-base font-semibold">Nessuna sequenza</p>
-              <p className="mx-auto max-w-md text-sm text-muted-foreground">Crea la prima cadenza per lavorare a step invece che a blast: apertura, follow-up e chiusura, in automatico.</p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <Button size="sm" className="h-9 gap-1" onClick={() => { setCreating(true); setTemplateOpen(false); setAiOpen(false); }}><Plus className="h-3.5 w-3.5" /> Nuova sequenza</Button>
-              <Button size="sm" variant="outline" className="h-9 gap-1" onClick={() => { setTemplateOpen(true); setAiOpen(false); setCreating(false); }}><LayoutTemplate className="h-3.5 w-3.5" /> Parti da un template</Button>
-            </div>
-          </CardContent>
+        <Card className="px-3 py-6 text-center text-sm text-muted-foreground">
+          <strong className="block font-medium text-foreground">Nessuna sequenza</strong>
+          Crea la prima cadenza per lavorare a step invece che a blast: apertura, follow-up e chiusura, in automatico.
         </Card>
       )}
 
       {tutte.length > 0 && (
-        <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-            <div role="group" aria-label="Filtra per stato" className="-mx-1 flex min-w-0 gap-0.5 overflow-x-auto px-1">
-              {(["tutte", "active", "paused", "draft", "archived"] as const).filter((k) => k === "tutte" || perStato[k] > 0).map((k) => (
-                <button key={k} type="button" aria-pressed={filtroStato === k} onClick={() => setFiltroStato(k)}
-                  className={`shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors ${filtroStato === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
-                  {k === "tutte" ? "Tutte" : k === "active" ? "Attive" : k === "paused" ? "In pausa" : k === "draft" ? "Bozze" : "Archiviate"}
-                  <span className="ml-1 tabular-nums opacity-75">{perStato[k]}</span>
-                </button>
-              ))}
-            </div>
-            <div className="relative ml-auto w-full sm:w-56">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca una sequenza…" aria-label="Cerca una sequenza" className="h-8 pl-7 text-xs" />
-            </div>
-          </div>
-          <div className={`hidden ${GRIGLIA} border-b bg-muted/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground lg:grid`}>
-            <span /><span>Sequenza</span><span>Brand</span>
-            <span className="text-right">Iscritti</span><span className="text-right">Contattati</span><span className="text-right">Risposte</span>
-            <span className="text-right">Tasso</span><span className="text-right">In coda</span><span>Stato</span><span className="sr-only">Azioni</span>
-          </div>
-          {sequences.length === 0 && <p className="px-3 py-4 text-sm text-muted-foreground">Nessuna sequenza con questo filtro.</p>}
-          <div className="divide-y">
+        <Card className="overflow-hidden [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
+          {sequences.length === 0 ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nessuna sequenza con questo filtro.</p> : (
+          <Table className="text-[13px]">
+            <TableHeader className="max-md:sr-only">
+              <TableRow>
+                <TableHead>Sequenza</TableHead><TableHead>Passi</TableHead><TableHead>Brand</TableHead>
+                <TableHead className="text-right">Iscritti</TableHead><TableHead className="text-right">Contattati</TableHead><TableHead className="text-right">Risposte</TableHead>
+                <TableHead className="text-right" title="Risposte sui contattati">Tasso</TableHead><TableHead className="text-right">In coda</TableHead><TableHead>Stato</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
       {sequences.map((seq) => {
         const steps = stepsBySeq.get(seq.id) ?? [];
         const isOpen = expanded === seq.id;
         return (
-          <div key={seq.id} className={isOpen ? "bg-muted/20" : undefined}>
+          <Fragment key={seq.id}>
             <SequenceHeader
               seq={seq}
               steps={steps}
@@ -468,7 +454,7 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
               onEnrolled={invalidate}
             />
             {isOpen && (
-              <div className="space-y-3 border-t bg-muted/30 px-3 py-3 sm:px-4">
+              <TableRow className="bg-muted/30 hover:bg-muted/30"><TableCell colSpan={10} className="space-y-3 !py-3">
                 <div className="grid gap-2 md:grid-cols-2">
                   <TrackOpensToggle
                     checked={seq.track_opens === true}
@@ -484,12 +470,15 @@ export function OutreachSequences({ companyId }: { companyId: string }) {
                 <OutreachSequenceStats sequenceId={seq.id} campagna={campagne.get(seq.id)} />
                 <OutreachAbzPanel sequenceId={seq.id} steps={steps} onApplied={invalidate} />
                 <SequenceSteps companyId={companyId} sequenceId={seq.id} steps={steps} onChange={invalidate} db={db} campagna={campagne.get(seq.id)} />
-              </div>
+              </TableCell></TableRow>
             )}
-          </div>
+          </Fragment>
         );
       })}
-          </div>
+            </TableBody>
+          </Table>
+          )}
+          <p className="border-t px-3 py-2 text-xs text-muted-foreground">Il contatto entra e riceve ogni email al giorno previsto, finché non risponde.</p>
         </Card>
       )}
 
@@ -590,79 +579,78 @@ function SequenceHeader({
 
   const ordered = [...steps].sort((a, b) => a.step_order - b.step_order);
   const c = campagna;
-  const n = (v: number | undefined) => (v == null ? "—" : v.toLocaleString("it-IT"));
+  const n = (v: number | undefined) => (v == null ? "—" : v.toLocaleString("it-IT", { useGrouping: "always" }));
   const tasso = c && c.contattati > 0 ? `${((c.risposte / c.contattati) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : "—";
-  const numeri: [string, string, string][] = [
-    ["Iscritti", n(c?.iscritti), ""], ["Contattati", n(c?.contattati), ""],
-    ["Risposte", n(c?.risposte), c?.risposte ? "text-emerald-700 dark:text-emerald-400" : ""],
-    ["Tasso", tasso, ""], ["In coda", n(c?.messaggi_programmati), ""],
+  const numeri: [string, string][] = [
+    ["Iscritti", n(c?.iscritti)], ["Contattati", n(c?.contattati)], ["Risposte", n(c?.risposte)], ["Tasso", tasso], ["In coda", n(c?.messaggi_programmati)],
   ];
 
   return (
-    <div className={`px-3 py-2 lg:grid ${GRIGLIA} max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-2 max-lg:gap-y-1.5`}>
-      <button className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={onToggle} aria-expanded={isOpen} aria-label={isOpen ? `Chiudi ${seq.name}` : `Apri ${seq.name}`}>
-        {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-      </button>
-      <div className="min-w-0 max-lg:basis-[calc(100%-2.75rem)]">
+    <RigaScheda className={isOpen ? "bg-muted/20" : undefined}>
+      <TableCell className="max-md:col-span-2">
         {editing ? (
-          <div className="flex items-center gap-1">
+          <span className="flex items-center gap-1">
             <Input
               autoFocus value={name} onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") cancelEdit(); }}
               onBlur={commit} aria-label="Nome della sequenza"
-              className="h-7 max-w-[320px] text-sm font-semibold"
+              className="h-7 max-w-[320px] text-sm"
             />
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-emerald-600" onMouseDown={(e) => e.preventDefault()} onClick={commit} aria-label="Salva il nome"><Check className="h-3.5 w-3.5" /></Button>
-          </div>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onMouseDown={(e) => e.preventDefault()} onClick={commit} aria-label="Salva il nome"><Check className="h-3.5 w-3.5" /></Button>
+          </span>
         ) : (
-          <div className="group/nome flex min-w-0 items-center gap-2">
-            <button className="flex min-w-0 items-center gap-1.5 text-left" onClick={onToggle} onDoubleClick={openEdit} title={`${seq.name} · ${steps.length} ${steps.length === 1 ? "passo" : "passi"}`}>
-              <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[seq.status] ?? STATUS_DOT.draft}`} aria-hidden="true" />
-              <span className="truncate text-sm font-semibold">{seq.name}</span>
+          <span className="group/nome flex min-w-0 items-center gap-1">
+            <button className="-ml-1 flex min-w-0 items-center gap-1 text-left" onClick={onToggle} onDoubleClick={openEdit} aria-expanded={isOpen} aria-label={`${isOpen ? "Chiudi" : "Apri"} ${seq.name}`} title={seq.name}>
+              {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+              <span className="truncate font-medium md:max-w-60 2xl:max-w-sm">{seq.name}</span>
             </button>
-            <button type="button" onClick={openEdit} className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover/nome:opacity-100" aria-label={`Rinomina ${seq.name}`}>
+            {ripresa && <span className="shrink-0 text-xs text-muted-foreground" title={`Si riempie da sola con chi non ha risposto alla sequenza d'origine${c?.iscritti ? "" : ", un po' dopo la fine"}`}>· ripresa</span>}
+            <button type="button" onClick={openEdit} className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover/nome:opacity-100 max-md:opacity-100" aria-label={`Rinomina ${seq.name}`}>
               <Pencil className="h-3 w-3" />
             </button>
-            <span className="shrink-0 text-[11px] text-muted-foreground lg:max-2xl:hidden">{steps.length} {steps.length === 1 ? "passo" : "passi"}</span>
-            {ordered.length > 0 && <span className="hidden 2xl:contents"><ChannelMix steps={ordered} /></span>}
-            {ripresa && <span className="shrink-0 rounded bg-muted px-1.5 text-[10px] text-muted-foreground" title="Si riempie da sola con chi non ha risposto alla sequenza d'origine">ripresa</span>}
-          </div>
+          </span>
         )}
-        {!c?.iscritti && !ripresa && !editing && <OutreachSequenceRiga campagna={campagna} ripresa={ripresa} />}
-      </div>
-      <Select value={seq.brand_id || "none"} onValueChange={(v) => onSetBrand(v === "none" ? null : v)}>
-        <SelectTrigger className={`h-7 w-full px-2 text-[11px] max-lg:order-last max-lg:w-36 ${seq.brand_id ? "" : "border-amber-400 text-amber-700"}`} title="Brand: le caselle da cui spedisce questa sequenza" aria-label={`Brand di ${seq.name}`}><SelectValue placeholder="Brand" /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="none">— nessun brand —</SelectItem>
-          {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      {numeri.map(([etichetta, valore, colore]) => (
-        <span key={etichetta} className={`text-right text-xs tabular-nums max-lg:order-1 max-lg:basis-auto max-lg:text-left max-lg:text-[11px] max-lg:text-muted-foreground ${colore}`}>
-          <span className="lg:hidden">{etichetta} </span>{valore}
-        </span>
+      </TableCell>
+      <Dato nome="Passi"><span className="inline-flex items-center gap-1.5 tabular-nums">{steps.length}{ordered.length > 0 && <ChannelMix steps={ordered} />}</span></Dato>
+      <Dato nome="Brand" className="max-md:col-span-2">
+        <Select value={seq.brand_id || "none"} onValueChange={(v) => onSetBrand(v === "none" ? null : v)}>
+          <SelectTrigger className={cn("h-7 w-32 px-2 text-xs max-md:inline-flex", !seq.brand_id && "border-orange-300 text-orange-700 dark:text-orange-300")} title="Brand: le caselle da cui spedisce questa sequenza" aria-label={`Brand di ${seq.name}`}><SelectValue placeholder="Brand" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">— nessun brand —</SelectItem>
+            {brands.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </Dato>
+      {numeri.map(([etichetta, valore]) => (
+        <Dato key={etichetta} nome={etichetta} className="text-right tabular-nums" title={c?.iscritti === 0 && etichetta === "Iscritti" ? "Nessun contatto nel flusso: premi «Arruola» per partire." : undefined}>{valore}</Dato>
       ))}
-      <Select value={seq.status} onValueChange={onSetStatus}>
-        <SelectTrigger className="h-7 w-full text-xs max-lg:order-last max-lg:w-28" aria-label={`Stato di ${seq.name}`}><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="draft">Bozza</SelectItem><SelectItem value="active">{seq.status === "paused" ? "Riprendi" : "Attiva"}</SelectItem>
-          <SelectItem value="paused">In pausa</SelectItem><SelectItem value="archived">Archiviata</SelectItem>
-        </SelectContent>
-      </Select>
-      <div className="flex shrink-0 items-center justify-end gap-0.5 max-lg:order-last max-lg:ml-auto">
-        <OutreachEnrollDialog
-          companyId={companyId}
-          sequenceId={seq.id}
-          sequenceName={seq.name}
-          sequenceStatus={seq.status}
-          emailStepCount={steps.filter((s) => s.channel === "email").length}
-          onEnrolled={onEnrolled}
-        />
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Builder visuale (flussi a nodi)" aria-label={`Builder visuale di ${seq.name}`} onClick={onOpenFlow}><Network className="h-3.5 w-3.5" /></Button>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Duplica sequenza" disabled={dupPending} onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /></Button>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" title="Elimina sequenza" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
-      </div>
-    </div>
+      <Dato nome="Stato" className="max-md:col-span-2">
+        <Select value={seq.status} onValueChange={onSetStatus}>
+          <SelectTrigger className="h-7 w-28 px-2 text-xs max-md:inline-flex" aria-label={`Stato di ${seq.name}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="draft">Bozza</SelectItem><SelectItem value="active">{seq.status === "paused" ? "Riprendi" : "Attiva"}</SelectItem>
+            <SelectItem value="paused">In pausa</SelectItem><SelectItem value="archived">Archiviata</SelectItem>
+          </SelectContent>
+        </Select>
+      </Dato>
+      <TableCell className="text-right max-md:col-span-2">
+        <span className="inline-flex items-center gap-0.5">
+          <OutreachEnrollDialog
+            companyId={companyId}
+            sequenceId={seq.id}
+            sequenceName={seq.name}
+            sequenceStatus={seq.status}
+            emailStepCount={steps.filter((s) => s.channel === "email").length}
+            onEnrolled={onEnrolled}
+          />
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Builder visuale (flussi a nodi)" aria-label={`Builder visuale di ${seq.name}`} onClick={onOpenFlow}><Network className="h-3.5 w-3.5" /></Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Duplica sequenza" disabled={dupPending} onClick={onDuplicate}><Copy className="h-3.5 w-3.5" /></Button>
+          <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive" title="Elimina sequenza" onClick={onDelete}><Trash2 className="h-3.5 w-3.5" /></Button>
+        </span>
+      </TableCell>
+    </RigaScheda>
   );
 }
 
@@ -675,17 +663,14 @@ function ChannelMix({ steps }: { steps: { channel: string }[] }) {
   const shown = steps.slice(0, 6);
   const extra = steps.length - shown.length;
   return (
-    <span className="hidden items-center gap-1 sm:inline-flex" title="Canali della cadenza, in ordine">
+    <span className="inline-flex items-center gap-1" title="Canali della cadenza, in ordine">
       {shown.map((s, i) => {
         const Icon = CH_ICON[s.channel] ?? Mail;
-        const accent = CH_ACCENT[s.channel] ?? CH_ACCENT.email;
         return (
-          <span key={i} className={`flex h-5 w-5 items-center justify-center rounded-md ${accent.wrap} ${accent.text}`}>
-            <Icon className="h-3 w-3" />
-          </span>
+          <Icon key={i} className="h-3.5 w-3.5 text-muted-foreground" />
         );
       })}
-      {extra > 0 && <span className="text-[10px] font-medium text-muted-foreground">+{extra}</span>}
+      {extra > 0 && <span className="text-[11px] font-medium text-muted-foreground">+{extra}</span>}
     </span>
   );
 }
@@ -698,7 +683,7 @@ function ChannelMix({ steps }: { steps: { channel: string }[] }) {
 /** Toggle "solo testo": le caselle native (Gmail/Outlook/SMTP) spediscono SOLO text/plain, come una mail scritta a mano. */
 function PlainTextToggle({ checked, pending, onChange }: { checked: boolean; pending: boolean; onChange: (value: boolean) => void }) {
   return (
-    <div className={`flex items-start justify-between gap-3 rounded-xl border p-3 transition-colors ${checked ? "border-primary/30 bg-primary/[0.04]" : "bg-card"}`}>
+    <div className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3">
       <div className="min-w-0 space-y-0.5">
         <span className="text-xs font-medium">Solo testo (senza HTML)</span>
         <p className="text-[11px] text-muted-foreground">
@@ -716,7 +701,7 @@ function TrackOpensToggle({ checked, pending, onChange }: {
   onChange: (value: boolean) => void;
 }) {
   return (
-    <div className={`flex items-start justify-between gap-3 rounded-xl border p-3 transition-colors ${checked ? "border-primary/30 bg-primary/[0.04]" : "bg-card"}`}>
+    <div className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3">
       <div className="min-w-0 space-y-0.5">
         <div className="flex items-center gap-1.5">
           <Eye className={`h-3.5 w-3.5 ${checked ? "text-primary" : "text-muted-foreground"}`} />
@@ -760,15 +745,14 @@ function CadenceStrip({ steps }: { steps: { channel: string; delay_days: number;
     <div className="flex items-stretch gap-1 overflow-x-auto rounded-lg border bg-muted/30 p-2.5">
       {ordered.map((s, i) => {
         const Icon = CH_ICON[s.channel] ?? Mail;
-        const accent = CH_ACCENT[s.channel] ?? CH_ACCENT.email;
         return (
           <div key={i} className="flex items-center gap-1">
             {i > 0 && <div className="h-px w-5 shrink-0 bg-border" />}
             <div className="flex shrink-0 flex-col items-center gap-1">
-              <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${accent.wrap} ${accent.text}`}>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Icon className="h-4 w-4" />
               </div>
-              <span className="text-[10px] text-muted-foreground">{delayLabel(s.delay_days, s.delay_hours)}</span>
+              <span className="text-[11px] text-muted-foreground">{delayLabel(s.delay_days, s.delay_hours)}</span>
             </div>
           </div>
         );
@@ -912,23 +896,22 @@ function SequenceSteps({ sequenceId, steps, onChange, db, campagna }: {
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Step della cadenza</span>
-        {ordered.length > 0 && <span className="text-[10px] text-muted-foreground">{bloccoOrdine ? "Ordine bloccato: ci sono contatti a metà sequenza" : `${ordered.length} step · clicca una card per modificare`}</span>}
+        <span className="text-[11px] font-semibold text-muted-foreground">Step della cadenza</span>
+        {ordered.length > 0 && <span className="text-[11px] text-muted-foreground">{bloccoOrdine ? "Ordine bloccato: ci sono contatti a metà sequenza" : `${ordered.length} step · clicca una card per modificare`}</span>}
       </div>
 
       {ordered.length === 0 && !adding ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card p-8 text-center">
-          <div className="rounded-2xl bg-primary/10 p-3 text-primary"><Mail className="h-5 w-5" /></div>
+        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-3 py-6 text-center">
           <div className="space-y-0.5">
             <p className="text-sm font-medium">Ancora nessuno step</p>
             <p className="text-xs text-muted-foreground">Aggiungi il primo messaggio della cadenza per partire.</p>
           </div>
-          <Button size="sm" className="h-8 gap-1.5" onClick={() => { setEditingId(null); setAdding(true); }}>
+          <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => { setEditingId(null); setAdding(true); }}>
             <Plus className="h-4 w-4" /> Aggiungi primo step
           </Button>
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-4">
+        <div className="rounded-xl border bg-card p-3">
           {ordered.length > 0 && <TimelineStartCap label={delayLabel(ordered[0].delay_days, ordered[0].delay_hours)} />}
           {ordered.length > 0 && (
             <WaitConnector
@@ -1096,10 +1079,10 @@ function StepEditor({
   const ChIcon = CH_ICON[channel] ?? Mail;
 
   return (
-    <div className="space-y-2.5 rounded-lg border-2 border-primary/40 bg-card p-3 shadow-sm">
+    <div className="space-y-2.5 rounded-lg border border-primary/40 bg-card p-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ChIcon className={`h-4 w-4 ${(CH_ACCENT[channel] ?? CH_ACCENT.email).text}`} />
+          <ChIcon className="h-4 w-4 text-muted-foreground" />
           <span className="text-sm font-semibold">{title}</span>
         </div>
         <Button size="sm" variant="ghost" className="h-7 w-7 p-0" title="Chiudi senza salvare" onClick={onCancel}><X className="h-4 w-4" /></Button>
@@ -1126,7 +1109,7 @@ function StepEditor({
       </p>
       {(() => {
         const avviso = avvisoRitardo(precedente, { delay_days: Number(delayDays) || 0, delay_hours: Number(delayHours) || 0 });
-        return avviso ? <p role="alert" className="text-[11px] font-medium text-amber-700 dark:text-amber-400">{avviso}</p> : null;
+        return avviso ? <p role="alert" className="text-[11px] font-medium text-orange-700 dark:text-orange-400">{avviso}</p> : null;
       })()}
       {inCoda > 0 && (
         <p className="text-[11px] text-muted-foreground">
@@ -1181,7 +1164,7 @@ function StepEditor({
         <div className="space-y-1.5">
           {bodyVariants.map((v, i) => (
             <div key={i} className="rounded-lg border bg-muted/30 p-2.5 text-xs">
-              {bodyVariants.length > 1 && <div className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Variante {String.fromCharCode(65 + i)}</div>}
+              {bodyVariants.length > 1 && <div className="mb-1 text-[11px] font-semibold text-muted-foreground">Variante {String.fromCharCode(65 + i)}</div>}
               <div className="whitespace-pre-wrap">{renderTemplate(v, contactToVars(PREVIEW_SAMPLE), { seed: hashSeed(PREVIEW_SAMPLE.email) })}</div>
             </div>
           ))}
@@ -1225,14 +1208,14 @@ function QualityMeter({ subject, body, touch = 1 }: { subject: string; body: str
 
   if (rilievi.length === 0) {
     return (
-      <div className="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-        <span className="inline-flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-3.5 w-3.5" /> Pronta a partire: nessun rilievo del linter.</span>
+      <div className="mt-2 rounded-md border bg-card px-3 py-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-medium"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Pronta a partire: nessun rilievo del linter.</span>
       </div>
     );
   }
   return (
-    <div className={`mt-2 space-y-1.5 rounded-md border px-3 py-2 text-xs ${blocchi.length ? "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950" : "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950"}`}>
-      <p className={`inline-flex items-center gap-1.5 font-medium ${blocchi.length ? "text-rose-700 dark:text-rose-200" : "text-amber-700 dark:text-amber-200"}`}>
+    <div className={`mt-2 space-y-1.5 rounded-md border px-3 py-2 text-xs ${blocchi.length ? "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950" : "border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950"}`}>
+      <p className={`inline-flex items-center gap-1.5 font-medium ${blocchi.length ? "text-rose-700 dark:text-rose-200" : "text-orange-700 dark:text-orange-200"}`}>
         <AlertTriangle className="h-3.5 w-3.5" />
         {blocchi.length
           ? `${blocchi.length} ${blocchi.length === 1 ? "blocco" : "blocchi"}: così non parte`
@@ -1241,7 +1224,7 @@ function QualityMeter({ subject, body, touch = 1 }: { subject: string; body: str
       <ul className="space-y-1 text-foreground/80">
         {rilievi.map((r, n) => (
           <li key={n} className="flex gap-1.5">
-            <span className={`shrink-0 font-mono text-[10px] uppercase ${r.gravita === "blocco" ? "text-rose-600" : "text-amber-600"}`}>{r.regola}</span>
+            <span className={`shrink-0 font-mono text-[11px] ${r.gravita === "blocco" ? "text-rose-600" : "text-orange-600"}`}>{r.regola}</span>
             <span>{r.messaggio}{r.estratto ? <span className="text-muted-foreground"> — «{r.estratto}»</span> : null}</span>
           </li>
         ))}

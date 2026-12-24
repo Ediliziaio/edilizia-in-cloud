@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
 import type { CampagnaRiepilogo } from "./campagne/useCampagneOutreach";
 import { percentuale } from "./campagne/campagneFasi";
+import { Barrette } from "@/components/admin/crm-dashboard/Riquadro";
 
 /**
  * Stato live di una sequenza ("vedere il flusso"): quanti contatti sono iscritti,
@@ -10,33 +11,6 @@ import { percentuale } from "./campagne/campagneFasi";
  * per step degli attivi). Su outreach_enrollments. Mostrato quando la sequenza
  * è espansa. Errore tabella mancante → silenzioso (gate gestito dal genitore).
  */
-
-/**
- * Riga dei numeri a sequenza CHIUSA. Viene dallo stesso riepilogo di Pipeline e
- * Statistiche: il tasso di risposta è sui CONTATTATI, non sugli iscritti. Sugli
- * iscritti una lista da 31.000 con 900 email partite sembrava non rispondere mai.
- */
-export function OutreachSequenceRiga({ campagna, ripresa }: { campagna: CampagnaRiepilogo | undefined; ripresa: boolean }) {
-  if (!campagna) return null;
-  if (campagna.iscritti === 0) {
-    return (
-      <p className="mt-1 text-[11px] text-muted-foreground">
-        {ripresa
-          ? "Vuota: si riempie da sola con chi non risponde alla sequenza d'origine, un po' dopo la fine."
-          : <>Nessun contatto nel flusso: premi <strong>Arruola</strong> per partire.</>}
-      </p>
-    );
-  }
-  return (
-    <div className="mt-1 flex flex-wrap gap-1.5">
-      <StatChip label="iscritti" value={campagna.iscritti.toLocaleString("it-IT")} />
-      <StatChip label="contattati" value={campagna.contattati.toLocaleString("it-IT")} tone="active" />
-      <StatChip label={campagna.risposte === 1 ? "risposta" : "risposte"} value={campagna.risposte.toLocaleString("it-IT")} tone="good" />
-      {campagna.contattati > 0 && <StatChip label="dei contattati risponde" value={percentuale(campagna.risposte, campagna.contattati)} tone="good" />}
-      {campagna.messaggi_programmati > 0 && <StatChip label="email in coda" value={campagna.messaggi_programmati.toLocaleString("it-IT")} tone="muted" />}
-    </div>
-  );
-}
 
 export function OutreachSequenceStats({ sequenceId, campagna }: { sequenceId: string; campagna?: CampagnaRiepilogo }) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,47 +58,31 @@ export function OutreachSequenceStats({ sequenceId, campagna }: { sequenceId: st
   const d = q.data;
   if (!d || d.c.total === 0) {
     return (
-      <div className="rounded-lg border border-dashed bg-muted/20 p-2.5 text-xs text-muted-foreground">
+      <div className="rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground">
         Nessun contatto nel flusso. Premi <strong>Arruola</strong> per far entrare una lista e avviare la cadenza.
       </div>
     );
   }
+  // Il tasso di risposta è sui CONTATTATI, non sugli iscritti: sugli iscritti una
+  // lista da 31.000 con 900 email partite sembrava non rispondere mai.
+  const numeri: [string, string][] = [
+    ["Iscritti", it(d.c.total)], ["Attivi", it(d.c.active)], ["Completati", it(d.c.completed)], ["Risposte", it(d.c.replied)],
+    ...(d.c.stopped > 0 ? [["Fermati", it(d.c.stopped)] as [string, string]] : []),
+    ...(campagna && campagna.contattati > 0 ? [["Contattati che rispondono", percentuale(campagna.risposte, campagna.contattati)] as [string, string]] : []),
+  ];
   return (
-    <div className="space-y-2 rounded-lg border bg-card p-2.5">
-      <div className="flex flex-wrap gap-1.5">
-        <StatChip label="iscritti" value={d.c.total} />
-        <StatChip label="attivi" value={d.c.active} tone="active" />
-        <StatChip label="completati" value={d.c.completed} />
-        <StatChip label="risposte" value={d.c.replied} tone="good" />
-        {d.c.stopped > 0 && <StatChip label="fermati" value={d.c.stopped} tone="muted" />}
-        {campagna && campagna.contattati > 0 && <StatChip label="dei contattati risponde" value={percentuale(campagna.risposte, campagna.contattati)} tone="good" />}
-      </div>
+    <div className="space-y-3 rounded-lg border bg-card p-3">
+      <dl className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+        {numeri.map(([nome, valore]) => <div key={nome} className="flex gap-1.5"><dt className="text-muted-foreground">{nome}</dt><dd className="font-semibold tabular-nums">{valore}</dd></div>)}
+      </dl>
       {d.steps.length > 0 && (
-        <div className="space-y-1">
-          <p className="text-[10px] font-medium uppercase text-muted-foreground">Attivi per email</p>
-          {d.steps.map(([step, n]) => (
-            <div key={step} className="flex items-center gap-2">
-              <span className="w-14 shrink-0 text-[11px] text-muted-foreground">Email {step + 1}</span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-orange-500" style={{ width: `${Math.round((n / d.c.active) * 100)}%` }} />
-              </div>
-              <span className="w-8 shrink-0 text-right text-[11px] tabular-nums">{n}</span>
-            </div>
-          ))}
+        <div>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">Attivi per email</p>
+          <Barrette righe={d.steps.map(([step, n]) => ({ nome: `Email ${step + 1}`, valore: n }))} />
         </div>
       )}
     </div>
   );
 }
 
-function StatChip({ label, value, tone = "default" }: { label: string; value: number | string; tone?: "default" | "active" | "good" | "muted" }) {
-  const cls = tone === "good" ? "border-green-200 bg-green-50 text-green-700"
-    : tone === "active" ? "border-orange-200 bg-orange-50 text-orange-700"
-    : tone === "muted" ? "bg-muted text-muted-foreground"
-    : "bg-card";
-  return (
-    <span className={`rounded-md border px-2 py-1 text-[11px] ${cls}`}>
-      <span className="font-semibold">{value}</span> <span className="opacity-70">{label}</span>
-    </span>
-  );
-}
+const it = (n: number) => n.toLocaleString("it-IT", { useGrouping: "always" });

@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 export const TASK_TYPES = [
   { value: "manual",     label: "Generico",   icon: ListChecks,      tone: "text-slate-600 bg-slate-100 dark:bg-slate-800 dark:text-slate-300" },
   { value: "follow_up",  label: "Follow-up",  icon: PhoneCall,       tone: "text-blue-600 bg-blue-100 dark:bg-blue-950 dark:text-blue-300" },
-  { value: "support",    label: "Supporto",   icon: HelpCircle,      tone: "text-amber-600 bg-amber-100 dark:bg-amber-950 dark:text-amber-300" },
+  { value: "support",    label: "Supporto",   icon: HelpCircle,      tone: "text-orange-600 bg-orange-100 dark:bg-orange-950 dark:text-orange-300" },
   { value: "onboarding", label: "Onboarding", icon: Sparkles,        tone: "text-violet-600 bg-violet-100 dark:bg-violet-950 dark:text-violet-300" },
   { value: "sales",      label: "Vendita",    icon: DollarSign,      tone: "text-emerald-600 bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300" },
   { value: "retention",  label: "Retention",  icon: Heart,           tone: "text-rose-600 bg-rose-100 dark:bg-rose-950 dark:text-rose-300" },
@@ -413,7 +413,7 @@ function TaskForm({ open, onOpenChange, prefill, editTask, onCreated }: NewTaskD
           <div className="pt-2 border-t">
             <Label className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide flex items-center gap-1 mb-1.5">
               <Building2 className="h-3 w-3" /> Azienda collegata
-              <span className="text-muted-foreground/60 normal-case font-normal">(opzionale)</span>
+              <span className="text-muted-foreground normal-case font-normal">(opzionale)</span>
             </Label>
             <Select value={companyId || "_none"} onValueChange={(v) => setCompanyId(v === "_none" ? "" : v)}>
               <SelectTrigger className="h-9">

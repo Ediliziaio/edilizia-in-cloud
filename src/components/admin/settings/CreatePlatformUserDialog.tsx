@@ -119,7 +119,7 @@ function PermGroup({ label, icon: Icon, iconColor, sections, permissions, onTogg
               />
               <Label htmlFor={`plat-${section.viewKey}`} className="text-sm cursor-pointer">{section.label}</Label>
               {(bloccato(section.viewKey) || (section.editKey && bloccato(section.editKey))) && (
-                <span className="text-[11px] text-amber-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
+                <span className="text-[11px] text-orange-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
               )}
             </div>
             {section.editKey && permissions[section.viewKey] && (
@@ -463,7 +463,7 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs">
-                    Telefono <span className="text-muted-foreground/70 font-normal">(opzionale)</span>
+                    Telefono <span className="text-muted-foreground font-normal">(opzionale)</span>
                   </Label>
                   <Input
                     type="tel"
@@ -720,15 +720,15 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
             )}
 
             {/* ─── INFO + Riepilogo ─────────────────────────────────── */}
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-2">
+            <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 space-y-2">
               <div className="flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-                <span className="text-xs text-amber-700 dark:text-amber-400">
+                <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
+                <span className="text-xs text-orange-700 dark:text-orange-400">
                   Verrà generata una password temporanea. L'utente dovrà cambiarla al primo accesso.
                 </span>
               </div>
               {(selectedRole || firstName || lastName || selectedCompanies.length > 0) && (
-                <div className="flex flex-wrap items-center gap-1.5 pl-6 text-xs text-amber-700 dark:text-amber-400">
+                <div className="flex flex-wrap items-center gap-1.5 pl-6 text-xs text-orange-700 dark:text-orange-400">
                   <span>Riepilogo:</span>
                   <span className="font-medium">{firstName || "—"} {lastName || ""}</span>
                   {selectedRole && (

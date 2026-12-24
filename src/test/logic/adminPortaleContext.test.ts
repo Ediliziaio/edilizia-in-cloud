@@ -53,12 +53,12 @@ describe("AdminPortalePage / PortalePage admin context", () => {
   });
 
   describe("gestione solo nel Superadmin", () => {
-    it("la gestione tiene Corsi / Builder / Pagina utente, senza le schede dell'azienda", () => {
-      const tabsListBlock =
-        portalPageSource.match(/<TabsList[\s\S]+?<\/TabsList>/)?.[0] ?? "";
-      expect(tabsListBlock).toContain('value="corsi"');
-      expect(tabsListBlock).toContain('value="builder"');
-      expect(tabsListBlock).toContain('value="preview"');
+    it("la gestione tiene Corsi / Contenuti / Pagina utente, senza le schede dell'azienda", () => {
+      const viste = portalPageSource.match(/<VisteElenco\s+comeSchede[\s\S]+?\/>/)?.[0] ?? "";
+      for (const scheda of ["corsi", "builder", "preview"]) {
+        expect(viste).toContain(`id: "${scheda}"`);
+        expect(portalPageSource).toContain(`<TabsContent value="${scheda}"`);
+      }
       for (const scheda of ["procedure", "accessi", "persone", "riepilogo"]) {
         expect(portalPageSource).not.toContain(`value="${scheda}"`);
       }
@@ -91,14 +91,12 @@ describe("AdminPortalePage / PortalePage admin context", () => {
     });
   });
 
-  describe("subtitle non azienda-edile", () => {
-    it("AdminHeroHeader subtitle non menziona cantiere/serramenti", () => {
-      const heroBlock =
-        adminWrapperSource.match(/AdminHeroHeader[\s\S]+?\/>/)?.[0] ?? "";
-      expect(heroBlock.toLowerCase()).not.toContain("cantiere");
-      expect(heroBlock.toLowerCase()).not.toContain("dpi");
-      // OK menzionare "aziende clienti" come destinatari
-      expect(heroBlock).toContain("aziende clienti");
+  describe("testata non azienda-edile", () => {
+    it("usa la testata comune, senza parole di cantiere", () => {
+      const testata = adminWrapperSource.match(/<PaginaAzienda[^>]*>/)?.[0] ?? "";
+      expect(testata).toContain('titolo="Portale Formazione"');
+      expect(testata.toLowerCase()).not.toContain("cantiere");
+      expect(testata.toLowerCase()).not.toContain("dpi");
     });
   });
 });

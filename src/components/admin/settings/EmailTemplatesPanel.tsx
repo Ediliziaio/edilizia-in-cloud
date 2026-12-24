@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import { StatoTesto } from "@/components/admin/settings/StatoTesto";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Switch } from "@/components/ui/switch";
@@ -134,6 +134,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { formatError } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -841,25 +842,14 @@ function HistoryList({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="outline" className="text-xs">
-                  v{row.version}
-                </Badge>
-                <Badge
-                  variant={
-                    row.change_type === "restore"
-                      ? "default"
-                      : row.change_type === "delete"
-                        ? "destructive"
-                        : "secondary"
-                  }
-                  className="text-xs"
-                >
+                <span className="text-xs font-medium tabular-nums">v{row.version}</span>
+                <span className={cn("text-xs text-muted-foreground", row.change_type === "delete" && "text-destructive")}>
                   {row.change_type === "update"
                     ? "Modifica"
                     : row.change_type === "restore"
                       ? "Ripristino"
                       : "Rimosso"}
-                </Badge>
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {new Date(row.changed_at).toLocaleString("it-IT")}
                 </span>
@@ -1449,7 +1439,7 @@ export function EmailTemplatesPanel() {
   // ── Render ──
   if (templatesQuery.isLoading) {
     return (
-      <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Skeleton className="h-[500px]" />
         <Skeleton className="h-[500px]" />
       </div>
@@ -1475,20 +1465,16 @@ export function EmailTemplatesPanel() {
   }
 
   return (
-    <div ref={panelRootRef} className="space-y-4">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          Personalizza oggetto e corpo delle email transazionali. Le modifiche
-          sono salvate per variante di ruolo: se una variante specifica non
-          esiste, viene usato il <em>Default</em>. Il layout esterno (header,
-          logo, footer) è gestito automaticamente e identico per tutti.
-        </AlertDescription>
-      </Alert>
+    <div ref={panelRootRef} className="space-y-3">
+      <p className="text-xs text-muted-foreground">
+        Personalizza oggetto e corpo delle email transazionali. Le modifiche sono salvate per variante di ruolo: se una variante
+        specifica non esiste, viene usato il <em>Default</em>. Il layout esterno (header, logo, footer) è gestito automaticamente e
+        identico per tutti.
+      </p>
 
-      <div className="grid gap-4 md:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[280px_minmax(0,1fr)]">
         {/* ── Sidebar lista ── */}
-        <Card className="h-fit md:sticky md:top-4">
+        <Card className="h-fit lg:sticky lg:top-4">
           <CardHeader className="pb-2 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="text-sm flex items-center gap-2">
@@ -1504,12 +1490,11 @@ export function EmailTemplatesPanel() {
             </div>
             {/* Search bar */}
             <div className="relative">
-              <FileText className="absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/60 hidden" />
               <Input
                 value={sidebarSearch}
                 onChange={(e) => setSidebarSearch(e.target.value)}
                 placeholder="Cerca template…"
-                className="h-8 text-xs"
+                className="ricerca-piena h-8 text-xs"
                 aria-label="Cerca template per nome o categoria"
               />
               {sidebarSearch && (
@@ -1525,7 +1510,7 @@ export function EmailTemplatesPanel() {
             </div>
           </CardHeader>
           <CardContent className="p-2">
-            <div className="space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="space-y-3 max-h-[40vh] overflow-y-auto lg:max-h-[70vh]">
               {totalFiltered === 0 ? (
                 <p className="text-xs text-muted-foreground text-center py-4 px-2">
                   {sidebarSearch
@@ -1540,7 +1525,7 @@ export function EmailTemplatesPanel() {
                       <p className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground">
                         {group.label}
                       </p>
-                      <span className="text-[10px] text-muted-foreground/70">
+                      <span className="text-[10px] text-muted-foreground">
                         {group.items.length}
                       </span>
                     </div>
@@ -1574,19 +1559,9 @@ export function EmailTemplatesPanel() {
                               )}
                             </div>
                             <div className="flex flex-col items-end gap-1 shrink-0">
-                              {isDisabled ? (
-                                <Badge variant="secondary" className="text-[9px] h-4 px-1 gap-0.5">
-                                  off
-                                </Badge>
-                              ) : hasAnyOverride ? (
-                                <Badge variant="default" className="text-[9px] h-4 px-1 gap-0.5">
-                                  <Sparkles className="h-2.5 w-2.5" /> Custom
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="text-[9px] h-4 px-1 text-muted-foreground border-dashed">
-                                  Default
-                                </Badge>
-                              )}
+                              <span className={cn("text-[11px]", !isDisabled && hasAnyOverride ? "font-medium" : "text-muted-foreground")}>
+                                {isDisabled ? "Spento" : hasAnyOverride ? "Personalizzato" : "Predefinito"}
+                              </span>
                             </div>
                           </div>
                         </button>
@@ -1613,9 +1588,7 @@ export function EmailTemplatesPanel() {
               </div>
               <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 {selectedRow && (
-                  <Badge variant="outline" className="text-xs">
-                    v{selectedRow.version}
-                  </Badge>
+                  <span className="text-xs tabular-nums text-muted-foreground">v{selectedRow.version}</span>
                 )}
 
                 {/* Bottone cronologia */}
@@ -1687,8 +1660,8 @@ export function EmailTemplatesPanel() {
                 Variante ruolo:
               </Label>
               <Select value={selectedVariant} onValueChange={handleSelectVariant}>
-                <SelectTrigger className="w-[260px] h-8 text-xs">
-                  <SelectValue />
+                <SelectTrigger className="w-[260px] h-8 text-xs" aria-label="Variante ruolo">
+                  <SelectValue>{ROLE_VARIANTS.find((r) => r.value === selectedVariant)?.label}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {ROLE_VARIANTS.map((r) => {
@@ -1698,7 +1671,7 @@ export function EmailTemplatesPanel() {
                         <div className="flex items-center gap-2">
                           {hasRow && (
                             <span
-                              className="h-1.5 w-1.5 rounded-full bg-green-500 shrink-0"
+                              className="h-1.5 w-1.5 rounded-full bg-slate-400 shrink-0"
                               aria-label="Variante salvata"
                             />
                           )}
@@ -1770,7 +1743,7 @@ export function EmailTemplatesPanel() {
                 {sendingTest ? "Invio…" : "Invia prova"}
               </Button>
               {(dirty || saveStatus === "error") && (
-                <span className="text-[11px] text-amber-600">
+                <span className="text-xs text-orange-700 dark:text-orange-300">
                   Modifiche non salvate: salva prima di inviare la prova
                 </span>
               )}
@@ -1795,13 +1768,13 @@ export function EmailTemplatesPanel() {
               </TabsList>
 
               {unknownVars.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   <span className="font-medium">Variabili non riconosciute per questo template:</span>
                   {unknownVars.map((v) => (
-                    <code key={v} className="rounded bg-amber-100 px-1.5 py-0.5 font-mono">{`{{${v}}}`}</code>
+                    <code key={v} className="rounded bg-orange-100 px-1.5 py-0.5 font-mono">{`{{${v}}}`}</code>
                   ))}
-                  <span className="text-amber-700">— resteranno in chiaro nell'email. Controlla che il nome sia corretto.</span>
+                  <span className="text-orange-700">— resteranno in chiaro nell'email. Controlla che il nome sia corretto.</span>
                 </div>
               )}
 
@@ -1851,9 +1824,9 @@ export function EmailTemplatesPanel() {
                     salvataggio scrive design_json=null: il layout visuale
                     diventa un singolo blocco HTML. Avvisare PRIMA, non dopo. */}
                 {lastEditedMode === "html" && selectedRow?.design_json != null && dirty && (
-                  <Alert className="border-amber-300 bg-amber-50">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                    <AlertDescription className="text-xs text-amber-800">
+                  <Alert className="border-orange-200 bg-orange-50">
+                    <AlertTriangle className="h-4 w-4 text-orange-600" />
+                    <AlertDescription className="text-xs text-orange-800">
                       <span className="font-semibold">Attenzione:</span> questo template ha un layout a blocchi. Se salvi le modifiche fatte qui in HTML, la struttura visuale verrà persa (recuperabile solo dalla cronologia).{" "}
                       <button
                         type="button"
@@ -2688,7 +2661,7 @@ function LivePreview({
           {isLoading ? (
             <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
           ) : html ? (
-            <CheckCircle2 className="h-3 w-3 text-green-600" />
+            <CheckCircle2 className="h-3 w-3" />
           ) : null}
         </p>
         <p className="text-xs text-muted-foreground">
@@ -2825,25 +2798,20 @@ function SaveStatusIndicator({
 
   if (status === "error") {
     return (
-      <Badge variant="destructive" className="text-[10px] gap-1 h-5 px-2">
-        <Info className="h-2.5 w-2.5" /> Errore salvataggio
-      </Badge>
+      <StatoTesto icona={Info} tono="errore">Errore salvataggio</StatoTesto>
     );
   }
 
   if (status === "unsaved") {
     return (
-      <Badge variant="outline" className="text-[10px] gap-1 h-5 px-2 border-amber-300 text-amber-700 bg-amber-50 dark:bg-amber-950/30 dark:text-amber-400">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-        Modifiche non salvate
-      </Badge>
+      <StatoTesto tono="attenzione">Modifiche non salvate</StatoTesto>
     );
   }
 
   if (status === "saved") {
     return (
       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <CheckCircle2 className="h-3 w-3 text-green-600" />
+        <CheckCircle2 className="h-3 w-3" />
         {formattedTime ? `Salvato alle ${formattedTime}` : "Salvato"}
       </span>
     );
@@ -2851,8 +2819,6 @@ function SaveStatusIndicator({
 
   // idle (no dirty changes)
   return (
-    <Badge variant="outline" className="text-[10px] gap-1 h-5 px-2 text-muted-foreground border-dashed">
-      {hasSavedRow ? "✓ Sincronizzato" : "Default di sistema"}
-    </Badge>
+    <StatoTesto>{hasSavedRow ? "Sincronizzato" : "Default di sistema"}</StatoTesto>
   );
 }

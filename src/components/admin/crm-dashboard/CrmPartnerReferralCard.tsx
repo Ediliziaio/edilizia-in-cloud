@@ -13,9 +13,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
-import { ArrowRight, Network, Award, Loader2, Users } from "lucide-react";
+import { ArrowRight, Network, Award } from "lucide-react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro } from "./Riquadro";
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
 
@@ -111,146 +114,82 @@ export function CrmPartnerReferralCard() {
   const resellers = resQ.data ?? [];
 
   const vai = (to: string, testo: string) => (
-    <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={to}>{testo} <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden="true" /></Link></Button>
+    <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to={to}>{testo} <ArrowRight aria-hidden="true" /></Link></Button>
   );
   if (refQ.isError || resQ.isError) {
     return (
-      <Card><CardContent role="alert" className="p-6 text-center text-sm text-muted-foreground">
+      <Card><CardContent role="alert" className="p-5 text-center text-sm text-muted-foreground">
         Non riesco a leggere le reti di partner.
         <Button variant="outline" size="sm" className="ml-3" onClick={() => { void refQ.refetch(); void resQ.refetch(); }}>Riprova</Button>
       </CardContent></Card>
     );
   }
-  // Due riquadri vuoti uno sotto l'altro non dicevano cosa fare: una riga ciascuno, col posto dove si comincia.
-  if (refQ.isSuccess && resQ.isSuccess && referrals.length === 0 && resellers.length === 0) {
-    return (
-      <Card>
-        <CardContent className="divide-y p-0">
-          <div className="flex flex-wrap items-center gap-3 p-4">
-            <Award className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-[200px] flex-1"><p className="text-sm font-semibold">Nessun partner referral attivo</p><p className="text-sm text-muted-foreground">Chi porta clienti e riceve una commissione. Qui vedrai clienti, clic e commissioni.</p></div>
-            {vai("/admin/referral", "Vai ai referral")}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 p-4">
-            <Network className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-[200px] flex-1"><p className="text-sm font-semibold">Nessun produttore con rivenditori</p><p className="text-sm text-muted-foreground">Chi rivende il gestionale col proprio marchio. Qui vedrai i suoi rivenditori e lo sconto.</p></div>
-            {vai("/admin/produttori", "Vai ai produttori")}
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
     <>
-      {/* A) Partner referral */}
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Award className="h-4 w-4" aria-hidden="true" /> Partner referral · classifica
-            {referrals.length > 0 && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">top {referrals.length}</span>
-            )}
-          </div>
-          {refQ.isLoading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            </div>
-          ) : referrals.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Nessun partner referral con attività. La rete cresce con inviti e conversioni.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-[13px]">
-                <thead>
-                  <tr className="border-b text-left text-[11px] uppercase tracking-wider text-muted-foreground">
-                    <th className="pb-2 font-medium">Partner</th>
-                    <th className="pb-2 text-right font-medium">Clienti</th>
-                    <th className="pb-2 text-right font-medium">Comm. mese</th>
-                    <th className="hidden pb-2 text-right font-medium sm:table-cell">Click</th>
-                    <th className="hidden pb-2 text-right font-medium sm:table-cell">Conv.</th>
-                    <th className="pb-2 text-right font-medium">Guadagnato</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {referrals.map((r, i) => (
-                    <tr key={r.id} className="border-b last:border-0">
-                      <td className="py-2 pr-2">
-                        <div className="flex items-center gap-2">
-                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
-                            {i + 1}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="truncate font-medium">{r.name || "Partner"}</div>
-                            {r.tier_name && <div className="truncate text-[10px] text-muted-foreground">{r.tier_name}</div>}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-2 text-right tabular-nums">{r.active_companies ?? 0}</td>
-                      <td className="py-2 text-right font-semibold tabular-nums text-emerald-600">{eur(r.current_month_commission ?? 0)}</td>
-                      <td className="hidden py-2 text-right tabular-nums text-muted-foreground sm:table-cell">{r.total_clicks ?? 0}</td>
-                      <td className="hidden py-2 text-right tabular-nums text-muted-foreground sm:table-cell">{Math.round(r.conversion_rate ?? 0)}%</td>
-                      <td className="py-2 text-right tabular-nums">{eur(r.total_earned ?? 0)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Riquadro titolo="Partner referral · classifica" icona={Award} nota={referrals.length > 0 && `top ${referrals.length}`} tabella inAttesa={refQ.isLoading}
+        destra={vai("/admin/referral", "Vai ai referral")}
+        vuoto={referrals.length === 0 && "Nessun partner referral attivo. Chi porta clienti riceve una commissione: qui vedrai clienti, clic e commissioni."}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10 text-right">N.</TableHead>
+              <TableHead>Partner</TableHead>
+              <TableHead>Livello</TableHead>
+              <TableHead className="text-right">Clienti</TableHead>
+              <TableHead className="text-right">Commissione mese</TableHead>
+              <TableHead className="text-right">Clic</TableHead>
+              <TableHead className="text-right">Conversione</TableHead>
+              <TableHead className="text-right">Guadagnato</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {referrals.map((r, i) => (
+              <TableRow key={r.id}>
+                <TableCell className="text-right tabular-nums text-muted-foreground">{i + 1}</TableCell>
+                <TableCell className="max-w-72 truncate font-medium" title={r.name ?? undefined}>{r.name || "Partner"}</TableCell>
+                <TableCell>{r.tier_name || "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.active_companies ?? 0}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{eur(r.current_month_commission ?? 0)}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.total_clicks ?? 0}</TableCell>
+                <TableCell className="text-right tabular-nums">{Math.round(r.conversion_rate ?? 0)}%</TableCell>
+                <TableCell className="text-right tabular-nums">{eur(r.total_earned ?? 0)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Riquadro>
 
-      {/* B) Partner rivenditori white-label */}
-      <Card>
-        <CardContent className="p-4 sm:p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Network className="h-4 w-4" aria-hidden="true" /> Partner rivenditori · white-label
-            {resellers.length > 0 && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">{resellers.length} produttori</span>
-            )}
-          </div>
-          {resQ.isLoading ? (
-            <div className="flex items-center justify-center py-8 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-            </div>
-          ) : resellers.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Nessun partner rivenditore (produttore white-label) configurato.
-            </p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {resellers.map((r) => (
-                <div key={r.id} className="rounded-lg border p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold leading-tight">{r.name || "Produttore"}</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-                        <Users className="h-3 w-3" aria-hidden="true" /> {r.total} rivenditori
-                        {r.active > 0 && <span>· {r.active} attivi</span>}
-                      </div>
-                    </div>
-                    <span
-                      className={
-                        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium " +
-                        (r.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-muted text-muted-foreground")
-                      }
-                    >
-                      {r.status === "active" ? "Attivo" : r.status || "—"}
-                    </span>
-                  </div>
-                  <div className="mt-2 border-t pt-1.5 text-[11px] text-muted-foreground">
-                    {r.comped > 0 && <span>{r.comped} a carico fabbrica · </span>}
-                    sconto {r.wholesale_pct}%
-                    {r.reseller_limit > 0 && <span> · tetto {r.reseller_limit}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
+      <Riquadro titolo="Partner rivenditori · white-label" icona={Network} nota={resellers.length > 0 && `${resellers.length} produttori`} tabella inAttesa={resQ.isLoading}
+        destra={vai("/admin/produttori", "Vai ai produttori")}
+        vuoto={resellers.length === 0 && "Nessun produttore con rivenditori. Chi rivende il gestionale col proprio marchio: qui vedrai i suoi rivenditori e lo sconto."}>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Produttore</TableHead>
+              <TableHead>Stato</TableHead>
+              <TableHead className="text-right">Rivenditori</TableHead>
+              <TableHead className="text-right">Attivi</TableHead>
+              <TableHead className="text-right">A carico fabbrica</TableHead>
+              <TableHead className="text-right">Tetto</TableHead>
+              <TableHead className="text-right">Sconto</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {resellers.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell className="max-w-72 truncate font-medium" title={r.name ?? undefined}>{r.name || "Produttore"}</TableCell>
+                <TableCell>{r.status === "active" ? "Attivo" : r.status || "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.total}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.active}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.comped}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.reseller_limit > 0 ? r.reseller_limit : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.wholesale_pct}%</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Riquadro>
     </>
   );
 }

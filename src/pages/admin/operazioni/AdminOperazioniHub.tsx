@@ -8,16 +8,16 @@
  *    errori e allarmi di piattaforma stanno in /admin/salute.
  *  - «Audit Log»: leggeva solo company_flag_audit_log, doppione del Registro
  *    attività (/admin/impostazioni/audit), che li unisce tutti.
- * Al loro posto due collegamenti sotto le schede. I vecchi link
+ * Al loro posto due pulsanti in testata. I vecchi link
  * ?tab=alert / ?tab=audit aprono la prima scheda e mettono in evidenza il
- * collegamento giusto.
+ * pulsante giusto.
  *
  * Le schede cambiano solo il parametro ?tab= sul percorso corrente
  * (setSearchParams): la pagina funziona uguale sotto /admin/operazioni e
  * sotto /admin/impostazioni/operazioni.
  */
 import { lazy, Suspense } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   RefreshCw,
   FileUp,
@@ -25,13 +25,14 @@ import {
   ShieldCheck,
   HeartPulse,
   Wrench,
-  ArrowRight,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs, type AdminHubTab } from "@/components/admin/AdminHubTabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Button } from "@/components/ui/button";
+import { TabsContent } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const SyncLogs = lazy(() => import("@/pages/admin/SyncLogs"));
 const CsvImportPage = lazy(() => import("@/pages/admin/CsvImportPage"));
@@ -48,6 +49,7 @@ function isValidTab(value: string | null): value is OperazioniTab {
 export default function AdminOperazioniHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { permissions } = useSuperAdminPermissions();
+  const navigate = useNavigate();
 
   const tabParam = searchParams.get("tab");
   const requestedTab: OperazioniTab = isValidTab(tabParam) ? tabParam : "sync";
@@ -92,72 +94,36 @@ export default function AdminOperazioniHub() {
     );
   };
 
+  const altrePagine = [
+    { vecchiaScheda: "alert", etichetta: "Errori e allarmi", icona: HeartPulse, percorso: "/admin/salute", visibile: permissions.can_view_platform_stats },
+    { vecchiaScheda: "audit", etichetta: "Registro attività", icona: ShieldAlert, percorso: "/admin/impostazioni/audit", visibile: permissions.can_manage_companies },
+  ].filter((p) => p.visibile);
+  // Chi arriva da un vecchio link ?tab=alert o ?tab=audit trova in testata, in evidenza, la pagina che lo sostituisce.
+  const cercata = altrePagine.find((p) => p.vecchiaScheda === tabParam);
   return (
-    <div className="space-y-4 pb-20 sm:space-y-6 sm:pb-0">
-      {/* ─── Hero header in stile Commesse ──────────────────────────────── */}
-      <AdminHeroHeader
-        icon={Wrench}
-        title="Operazioni"
-        subtitle="Sincronizzazioni, import CSV e GDPR in un'unica vista."
-      />
-
-      {/* ─── Tab navigation ─────────────────────────────────────────────── */}
-      <AdminHubTabs<OperazioniTab>
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Sezioni operazioni"
-        tabs={tabs as AdminHubTab<OperazioniTab>[]}
-      />
-
-      {/* ─── Dove sono finiti allarmi e registro ─────────────────────────── */}
-      <div className="flex flex-wrap gap-2">
-        {permissions.can_view_platform_stats && (
-        <Link
-          to="/admin/salute"
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/60",
-            tabParam === "alert" && "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200",
-          )}
-        >
-          <HeartPulse className="h-3.5 w-3.5" />
-          Errori e allarmi: Salute piattaforma
-          <ArrowRight className="h-3 w-3" />
-        </Link>
-        )}
-        {permissions.can_manage_companies && (
-          <Link
-            to="/admin/impostazioni/audit"
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted/60",
-              tabParam === "audit" && "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200",
-            )}
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            Registro attività
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        )}
-      </div>
-
-      {/* ─── Tab content ────────────────────────────────────────────────── */}
-      <Suspense fallback={<HubTabSkeleton />}>
-        {activeTab === "sync" && <SyncLogs />}
-        {activeTab === "import" && <CsvImportPage />}
-        {activeTab === "gdpr" && <AdminGDPR />}
-      </Suspense>
-    </div>
+    <PaginaAzienda titolo="Operazioni" icona={Wrench}
+      azioni={cercata && (
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-200")} onClick={() => navigate(cercata.percorso)}>
+          <cercata.icona aria-hidden="true" />{cercata.etichetta}
+        </Button>
+      )}
+      altre={altrePagine.map(({ etichetta, icona, percorso }) => ({ etichetta, icona, onSelect: () => navigate(percorso) }))}
+      schede={{ label: "Sezioni operazioni", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as OperazioniTab) }}>
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
+        <Suspense fallback={<HubTabSkeleton />}>
+          {activeTab === "sync" && <SyncLogs />}
+          {activeTab === "import" && <CsvImportPage />}
+          {activeTab === "gdpr" && <AdminGDPR />}
+        </Suspense>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
 function HubTabSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <Skeleton className="h-[50px] w-full rounded-xl" />
       <Skeleton className="h-72 w-full" />
       <Skeleton className="h-48 w-full" />
     </div>

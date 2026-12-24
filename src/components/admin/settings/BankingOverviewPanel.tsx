@@ -1,177 +1,44 @@
 import { useMemo, useState } from "react";
-import {
-  Card, CardContent, CardHeader, CardTitle,
-} from "@/components/ui/card";
-import { escapeCsvCell } from "@/lib/csvExport";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Landmark, CheckCircle2, XCircle, Clock, AlertTriangle, RefreshCw,
-  WifiOff, Download, Search, Info,
-} from "lucide-react";
-import {
-  useBankingOverview, useBankingOverviewStats,
-  type BankingOverviewRow,
-} from "@/hooks/useBankingOverview";
+import { AlertTriangle, Download, Landmark } from "lucide-react";
 import { formatDistanceToNow, format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useBankingOverview, useBankingOverviewStats, type BankingOverviewRow } from "@/hooks/useBankingOverview";
+import { escapeCsvCell } from "@/lib/csvExport";
+import { colonnaTesto } from "./colonnaTesto";
+import { LetturaFallita } from "./LetturaFallita";
+import { StatoTesto } from "./StatoTesto";
 
-type StatusFilter = "all" | "connected" | "expired" | "error" | "not_connected";
+type StatusFilter = "all" | BankingOverviewRow["connection_status"];
 
-const STATUS_CONFIG: Record<
-  BankingOverviewRow["connection_status"],
-  {
-    label: string;
-    variant: "default" | "secondary" | "destructive" | "outline";
-    icon: React.ComponentType<{ className?: string }>;
-    className: string;
-  }
-> = {
-  connected: {
-    label: "Connessa",
-    variant: "default",
-    icon: CheckCircle2,
-    className: "text-green-600",
-  },
-  expired: {
-    label: "Scaduta",
-    variant: "destructive",
-    icon: XCircle,
-    className: "text-destructive",
-  },
-  error: {
-    label: "Errore",
-    variant: "destructive",
-    icon: AlertTriangle,
-    className: "text-destructive",
-  },
-  not_connected: {
-    label: "Non connessa",
-    variant: "outline",
-    icon: WifiOff,
-    className: "text-muted-foreground",
-  },
+const STATI: Record<BankingOverviewRow["connection_status"], string> = {
+  connected: "Connessa",
+  expired: "Scaduta",
+  error: "Errore",
+  not_connected: "Non connessa",
 };
 
-function KpiCard({
-  label, value, highlight,
-}: {
-  label: string;
-  value: number;
-  highlight?: "green" | "red" | "yellow";
-}) {
-  const colorClass =
-    highlight === "green"
-      ? "text-green-600"
-      : highlight === "red"
-      ? "text-destructive"
-      : highlight === "yellow"
-      ? "text-amber-600"
-      : "";
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className={`text-2xl font-bold mt-1 ${colorClass}`}>{value}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StatusBadge({
-  row,
-}: {
-  row: BankingOverviewRow;
-}) {
-  const cfg = STATUS_CONFIG[row.connection_status];
-
-  const isExpiringSoon =
-    row.connection_status === "connected" &&
-    row.expires_at &&
-    differenceInDays(new Date(row.expires_at), new Date()) < 7;
-
-  if (isExpiringSoon) {
-    return (
-      <Badge variant="outline" className="border-amber-500 text-amber-600 text-xs">
-        <Clock className="h-3 w-3 mr-1" />
-        In scadenza
-      </Badge>
-    );
+function StatoConnessione({ row }: { row: BankingOverviewRow }) {
+  if (row.connection_status === "connected" && row.expires_at && differenceInDays(new Date(row.expires_at), new Date()) < 7) {
+    return <StatoTesto tono="attenzione">In scadenza</StatoTesto>;
   }
-
-  // FIX: se stato è "error" e c'è un message, mostra tooltip per debug veloce
-  const badge = (
-    <Badge variant={cfg.variant} className="text-xs">
-      <cfg.icon className="h-3 w-3 mr-1" />
-      {cfg.label}
-    </Badge>
-  );
-
-  if (row.connection_status === "error" && row.error_message) {
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="cursor-help inline-flex items-center gap-1">
-              {badge}
-              <Info className="h-3 w-3 text-destructive" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">
-            <p className="text-xs font-mono break-all">{row.error_message}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
-  }
-
-  return badge;
+  const guasta = row.connection_status === "error" || row.connection_status === "expired";
+  return <StatoTesto tono={guasta ? "errore" : undefined}>{STATI[row.connection_status]}</StatoTesto>;
 }
 
-function BankingRow({ row }: { row: BankingOverviewRow }) {
-  const connectedAgo = row.connected_at
-    ? formatDistanceToNow(new Date(row.connected_at), { addSuffix: true, locale: it })
-    : "-";
-  const expiresFormatted = row.expires_at
-    ? format(new Date(row.expires_at), "dd/MM/yyyy", { locale: it })
-    : "-";
-  const lastSyncFormatted = row.last_sync
-    ? formatDistanceToNow(new Date(row.last_sync), { addSuffix: true, locale: it })
-    : "-";
-
-  return (
-    <div className="grid grid-cols-7 gap-2 items-center px-3 py-2.5 text-sm border-b last:border-0 hover:bg-accent/20 min-w-[720px]">
-      <span className="font-medium truncate col-span-1">{row.company_name}</span>
-      <span className="text-xs truncate text-muted-foreground">
-        {row.bank_name ?? "-"}
-      </span>
-      <span>
-        <StatusBadge row={row} />
-      </span>
-      <span className="text-xs text-muted-foreground">{connectedAgo}</span>
-      <span className="text-xs text-muted-foreground">{expiresFormatted}</span>
-      <span className="text-xs text-muted-foreground">{lastSyncFormatted}</span>
-      <span className="text-xs text-center">
-        {row.accounts_count > 0 ? (
-          <Badge variant="secondary" className="text-xs">
-            {row.accounts_count}
-          </Badge>
-        ) : (
-          <span className="text-muted-foreground">-</span>
-        )}
-      </span>
-    </div>
-  );
-}
+const daQuanto = (data: string | null) => data ? formatDistanceToNow(new Date(data), { addSuffix: true, locale: it }) : "—";
 
 /** Escapa un valore per un campo CSV (standard RFC 4180). */
 function csvEscape(v: string | number | null | undefined): string {
@@ -179,7 +46,7 @@ function csvEscape(v: string | number | null | undefined): string {
 }
 
 export function BankingOverviewPanel() {
-  const { data = [], isLoading, refetch, isRefetching } = useBankingOverview();
+  const { data = [], isLoading, isError, refetch, isRefetching } = useBankingOverview();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [bankFilter, setBankFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -243,7 +110,7 @@ export function BankingOverviewPanel() {
     const rows = sorted.map((r) => [
       csvEscape(r.company_name),
       csvEscape(r.bank_name ?? ""),
-      csvEscape(STATUS_CONFIG[r.connection_status].label),
+      csvEscape(STATI[r.connection_status]),
       csvEscape(
         r.connected_at ? format(new Date(r.connected_at), "yyyy-MM-dd HH:mm") : "",
       ),
@@ -262,12 +129,25 @@ export function BankingOverviewPanel() {
     URL.revokeObjectURL(url);
   };
 
+  const azzera = () => {
+    setSearch("");
+    setStatusFilter("all");
+    setBankFilter("all");
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <ComandiPagina azioni={<>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExport} disabled={sorted.length === 0} aria-label="Esporta CSV" title="Esporta CSV">
+          <Download aria-hidden="true" /><span className="max-sm:hidden">Esporta CSV</span>
+        </Button>
+        <BottoneAggiorna onClick={() => void refetch()} disabled={isLoading} inCorso={isRefetching} />
+      </>} />
+
       {expiredCount > 0 && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
           <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
+          <AlertDescription className="text-xs">
             <strong>{expiredCount} aziende</strong> hanno la connessione bancaria{" "}
             {stats.expired > 0 ? "scaduta" : ""}
             {stats.error > 0 && stats.expired > 0 ? " o" : ""}
@@ -276,147 +156,61 @@ export function BankingOverviewPanel() {
         </Alert>
       )}
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard label="Connesse" value={stats.connected} highlight="green" />
-        <KpiCard label="Non connesse" value={stats.not_connected} />
-        <KpiCard
-          label="Scadute"
-          value={stats.expired}
-          highlight={stats.expired > 0 ? "red" : undefined}
-        />
-        <KpiCard
-          label="Errore"
-          value={stats.error}
-          highlight={stats.error > 0 ? "red" : undefined}
-        />
-      </div>
+      {!isError && (
+        <NumeriPagina titolo="Connessioni bancarie" icona={Landmark} inAttesa={isLoading} numeri={[
+          { nome: "Connesse", valore: stats.connected },
+          { nome: "Non connesse", valore: stats.not_connected },
+          { nome: "Scadute", valore: stats.expired, tono: stats.expired > 0 ? "critico" : undefined },
+          { nome: "Errore", valore: stats.error, tono: stats.error > 0 ? "critico" : undefined },
+        ]} />
+      )}
 
-      {/* Filters */}
-      <div className="flex items-center gap-2 flex-wrap">
-        <div className="relative flex-1 min-w-[200px] max-w-[320px]">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="Cerca azienda o banca..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8 h-8 text-xs"
-          />
-        </div>
-
-        <Select
-          value={statusFilter}
-          onValueChange={(v) => setStatusFilter(v as StatusFilter)}
-        >
-          <SelectTrigger className="h-8 text-xs w-40">
-            <SelectValue />
-          </SelectTrigger>
+      <BarraElenco label="Cerca e filtra le aziende" classeFiltri={bankOptions.length > 1 ? FILTRI_A_CAPO : undefined}
+        destra={<span className="text-xs tabular-nums text-muted-foreground">{sorted.length} di {data.length} aziende</span>}>
+        <CampoRicerca etichetta="Cerca azienda o banca..." valore={search} onCambia={setSearch} rigaIntera={bankOptions.length > 1} />
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+          <SelectTrigger aria-label="Stato" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutti gli stati</SelectItem>
-            <SelectItem value="connected">Connesse</SelectItem>
-            <SelectItem value="expired">Scadute</SelectItem>
-            <SelectItem value="error">Errore</SelectItem>
-            <SelectItem value="not_connected">Non connesse</SelectItem>
+            <SelectItem value="all">Tutti gli stati ({data.length})</SelectItem>
+            <SelectItem value="connected">Connesse ({stats.connected})</SelectItem>
+            <SelectItem value="expired">Scadute ({stats.expired})</SelectItem>
+            <SelectItem value="error">Errore ({stats.error})</SelectItem>
+            <SelectItem value="not_connected">Non connesse ({stats.not_connected})</SelectItem>
           </SelectContent>
         </Select>
-
         {bankOptions.length > 1 && (
           <Select value={bankFilter} onValueChange={setBankFilter}>
-            <SelectTrigger className="h-8 text-xs w-44">
-              <SelectValue placeholder="Tutte le banche" />
-            </SelectTrigger>
+            <SelectTrigger aria-label="Banca" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Tutte le banche" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tutte le banche</SelectItem>
-              {bankOptions.map((b) => (
-                <SelectItem key={b} value={b}>
-                  {b}
-                </SelectItem>
-              ))}
+              {bankOptions.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
             </SelectContent>
           </Select>
         )}
+      </BarraElenco>
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 hidden sm:inline-flex"
-          onClick={handleExport}
-          disabled={sorted.length === 0}
-        >
-          <Download className="h-3.5 w-3.5 mr-1.5" />
-          Esporta CSV
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto h-8"
-          onClick={() => void refetch()}
-          disabled={isLoading || isRefetching}
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 mr-1.5 ${
-              isLoading || isRefetching ? "animate-spin" : ""
-            }`}
-          />
-          Aggiorna
-        </Button>
-      </div>
-
-      {/* Table */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <Landmark className="h-4 w-4" />
-            Stato Connessioni Bancarie
-            <Badge variant="secondary" className="text-xs ml-auto">
-              {sorted.length} di {data.length} aziende
-            </Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0 overflow-x-auto">
-          {/* Header — 7 colonne illeggibili su mobile, scroll orizzontale con min-width */}
-          <div className="grid grid-cols-7 gap-2 px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/40 border-b min-w-[720px]">
-            <span>Azienda</span>
-            <span>Banca</span>
-            <span>Stato</span>
-            <span>Connessa il</span>
-            <span>Scade il</span>
-            <span>Ultimo sync</span>
-            <span className="text-center">Conti</span>
-          </div>
-
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="p-4 space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <div className="space-y-2 p-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : isError ? (
+            <LetturaFallita testo="Non riesco a leggere le connessioni bancarie." onRiprova={() => void refetch()} />
           ) : sorted.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              <Landmark className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Nessun risultato</p>
-              {(search || statusFilter !== "all" || bankFilter !== "all") && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  onClick={() => {
-                    setSearch("");
-                    setStatusFilter("all");
-                    setBankFilter("all");
-                  }}
-                  className="text-xs mt-1"
-                >
-                  Reset filtri
-                </Button>
-              )}
-            </div>
+            <StatoVuoto icona={Landmark} titolo="Nessun risultato"
+              azione={(search || statusFilter !== "all" || bankFilter !== "all") && (
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={azzera}>Reset filtri</Button>
+              )} />
           ) : (
-            <div>
-              {sorted.map((row) => (
-                <BankingRow key={row.company_id} row={row} />
-              ))}
-            </div>
+            <ElencoTabella nome="Stato delle connessioni bancarie" righe={sorted} chiave={(r) => r.company_id} colonne={[
+              { titolo: "Azienda", cella: (r) => r.company_name, classe: "max-w-72 truncate", suggerimento: (r) => r.company_name },
+              { titolo: "Banca", cella: (r) => r.bank_name ?? "—", classe: "max-w-48 truncate text-muted-foreground", suggerimento: (r) => r.bank_name },
+              { titolo: "Stato", cella: (r) => <StatoConnessione row={r} />, telefono: "destra" },
+              sorted.some((r) => r.connection_status === "error" && r.error_message) && colonnaTesto("Errore", (r) => r.connection_status === "error" ? r.error_message : null),
+              { titolo: "Connessa il", cella: (r) => daQuanto(r.connected_at), classe: "text-muted-foreground" },
+              { titolo: "Scade il", cella: (r) => r.expires_at ? format(new Date(r.expires_at), "dd/MM/yyyy", { locale: it }) : "—", classe: "tabular-nums text-muted-foreground" },
+              { titolo: "Ultimo sync", cella: (r) => daQuanto(r.last_sync), classe: "text-muted-foreground" },
+              { titolo: "Conti", cella: (r) => r.accounts_count > 0 ? r.accounts_count : "—", numero: true },
+            ]} />
           )}
         </CardContent>
       </Card>

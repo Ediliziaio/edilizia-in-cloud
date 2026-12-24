@@ -4,70 +4,26 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import {
-  ShieldAlert,
-  Loader2,
-  Zap,
-  ShieldCheck,
-  Layers,
-  RotateCcw,
-  CalendarClock,
-  Search,
-  Filter,
-  AlertTriangle,
-  Trash2,
-} from "lucide-react";
+import { Loader2, SlidersHorizontal, Layers, RotateCcw, Search, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { cn } from "@/lib/utils";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 
 /**
  * Editor inline degli override per-azienda per-feature.
@@ -474,16 +430,17 @@ export function CompanyFeatureOverridesCard({
   const disabledCount = rows.filter((row) => row.available && !row.effectiveEnabled).length;
   const unavailableCount = rows.filter((row) => !row.available).length;
 
+  const [adesso] = useState(() => Date.now());
+
   // ── Filtering / search state ─────────────────────────────────────────
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [showOnlyOverridden, setShowOnlyOverridden] = useState(false);
-  const [showOnlyExpiring, setShowOnlyExpiring] = useState(false);
+  const [origine, setOrigine] = useState<"tutte" | "manuali" | "scadenza">("tutte");
   const [resetAllOpen, setResetAllOpen] = useState(false);
 
   // Counter override scaduti / in scadenza (≤7gg)
   const overrideStats = useMemo(() => {
-    const now = Date.now();
+    const now = adesso;
     const sevenDays = 7 * 24 * 60 * 60 * 1000;
     let expired = 0;
     let expiringSoon = 0;
@@ -494,7 +451,7 @@ export function CompanyFeatureOverridesCard({
       else if (ts - now < sevenDays) expiringSoon++;
     });
     return { expired, expiringSoon };
-  }, [overrides]);
+  }, [overrides, adesso]);
 
   // Categorie uniche dal catalogo (per il filtro)
   const categories = useMemo(() => {
@@ -508,10 +465,10 @@ export function CompanyFeatureOverridesCard({
   // Filtraggio combinato (search + categoria + only-overridden + only-expiring)
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const now = Date.now();
+    const now = adesso;
     const sevenDays = 7 * 24 * 60 * 60 * 1000;
     return rows.filter((r) => {
-      if (showOnlyOverridden && !r.override) return false;
+      if (origine === "manuali" && !r.override) return false;
       if (categoryFilter !== "all" && r.flag.category !== categoryFilter)
         return false;
       if (q) {
@@ -519,14 +476,14 @@ export function CompanyFeatureOverridesCard({
           `${r.flag.name} ${r.flag.key} ${r.flag.description ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      if (showOnlyExpiring) {
+      if (origine === "scadenza") {
         if (!r.override?.expires_at) return false;
         const ts = new Date(r.override.expires_at).getTime();
         if (ts >= now + sevenDays) return false;
       }
       return true;
     });
-  }, [rows, search, categoryFilter, showOnlyOverridden, showOnlyExpiring]);
+  }, [rows, search, categoryFilter, origine, adesso]);
 
   // Reset bulk: elimina TUTTI gli override per questa azienda + log audit aggregato
   const resetAllMutation = useMutation({
@@ -564,372 +521,132 @@ export function CompanyFeatureOverridesCard({
   const hasActiveFilters =
     !!search ||
     categoryFilter !== "all" ||
-    showOnlyOverridden ||
-    showOnlyExpiring;
+    origine !== "tutte";
 
   if (flagsError || overridesError || resolvedError)
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Funzionalità effettive</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p role="alert">
-            Impossibile verificare tutte le funzionalità. Gli interruttori
-            restano disabilitati finché i dati non sono disponibili.
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              void refetchFlags();
-              void refetchOverrides();
-              void refetchResolved();
-            }}
-          >
-            Riprova
-          </Button>
-        </CardContent>
-      </Card>
+      <AvvisoScheda tono="errore" azione={
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { void refetchFlags(); void refetchOverrides(); void refetchResolved(); }}>Riprova</Button>
+      }>
+        <strong>Funzionalità effettive.</strong> Impossibile verificare tutte le funzionalità. Gli interruttori restano disabilitati finché i dati non sono disponibili.
+      </AvvisoScheda>
     );
 
+  const scadenza = (r: MergedRow) => {
+    if (!r.override?.expires_at) return "—";
+    const quando = new Date(r.override.expires_at).getTime();
+    const testo = format(quando, "dd/MM/yyyy HH:mm", { locale: it });
+    if (quando < adesso) return <span className="font-medium text-destructive">Scaduta il {testo}</span>;
+    return <span className={cn(quando - adesso < 7 * 86_400_000 && "font-medium text-orange-700 dark:text-orange-300")}>{testo}</span>;
+  };
+  const limite = ({ effectiveLimit: n }: MergedRow) => (n == null ? "—" : n === 0 ? "Bloccato" : n === -1 ? "Illimitato" : n.toLocaleString("it-IT"));
+  const origineDi = ({ source }: MergedRow) =>
+    source === "override" ? <span className="font-medium text-orange-700 dark:text-orange-300">Manuale</span> : source === "default" ? "Impostazione generale" : "Piano";
+  const statoDi = (r: MergedRow) =>
+    !r.available ? (r.comingSoon ? "In arrivo" : "Non disponibile") : r.effectiveEnabled ? "Attiva" : "Disattiva";
+  const nomeDi = (r: MergedRow) => <>{r.flag.name}{r.flag.is_beta && <span className="font-normal text-muted-foreground"> · beta</span>}</>;
+  const azioni = (r: MergedRow) => (
+    <div className="flex items-center justify-end gap-1">
+      <Button variant="ghost" size="icon" className="h-7 w-7" title="Avanzate" aria-label="Avanzate" onClick={() => openEditor(r)} disabled={!r.available}><SlidersHorizontal className="h-3.5 w-3.5" /></Button>
+      {r.override && (
+        <Button variant="ghost" size="icon" className="h-7 w-7" title="Ripristina" aria-label="Ripristina" disabled={resetMutation.isPending} onClick={() => resetMutation.mutate(r)}><RotateCcw className="h-3.5 w-3.5" /></Button>
+      )}
+    </div>
+  );
+
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-amber-600" />
-              Funzionalità effettive
-            </CardTitle>
-            <CardDescription>
-              Stato effettivo delle funzionalità di {companyName}. Una modifica
-              manuale prevale sul piano; «Ripristina» torna alle impostazioni
-              del piano. Marchio e dominio si gestiscono nella sezione dedicata.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="gap-1">
-              <Layers className="h-3 w-3" />
-              {activeCount} personalizzazioni manuali
-            </Badge>
-            {overrideStats.expired > 0 && (
-              <Badge variant="destructive" className="gap-1 text-[10px]">
-                <AlertTriangle className="h-3 w-3" />
-                {overrideStats.expired} scaduti
-              </Badge>
-            )}
-            {overrideStats.expiringSoon > 0 && (
-              <Badge
-                variant="outline"
-                className="gap-1 text-[10px] bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 border-amber-300"
-              >
-                <CalendarClock className="h-3 w-3" />
-                {overrideStats.expiringSoon} in scadenza ≤7gg
-              </Badge>
-            )}
-          </div>
+    <>
+      <NumeriPagina titolo="Funzionalità" icona={Layers} inAttesa={isLoading} numeri={[
+        { nome: "Attive", valore: enabledCount },
+        { nome: "Disattive", valore: disabledCount },
+        { nome: "In arrivo / non disponibili", valore: unavailableCount },
+        { nome: "Nel catalogo", valore: totalCount, spiega: "Tutte le funzionalità del catalogo, tranne il white label che ha la sua sezione" },
+        ...(overrideStats.expired > 0 ? [{ nome: "Personalizzazioni scadute", valore: overrideStats.expired, tono: "critico" as const }] : []),
+        ...(overrideStats.expiringSoon > 0 ? [{ nome: "In scadenza ≤7gg", valore: overrideStats.expiringSoon, tono: "attenzione" as const }] : []),
+      ]} />
+
+      <BarraElenco label="Filtri funzionalità" destra={activeCount > 0 && (
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "text-destructive hover:text-destructive")} onClick={() => setResetAllOpen(true)} disabled={resetAllMutation.isPending}>
+          <Trash2 />Reset tutti ({activeCount})
+        </Button>
+      )}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca funzionalità" placeholder="Cerca una funzionalità..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Riepilogo funzionalità">
-          {[["Attive", enabledCount], ["Disattive", disabledCount], ["In arrivo / non disponibili", unavailableCount], ["Nel catalogo", totalCount]].map(([label, value]) => (
-            <div key={label} className="rounded-lg border bg-muted/30 p-3"><p className="text-lg font-semibold">{value}</p><p className="text-xs text-muted-foreground">{label}</p></div>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">Tutte le funzionalità del catalogo sono elencate qui. Il white label è gestito nella scheda dedicata. Ogni modifica apre un riepilogo prima del salvataggio.</p>
-        {/* Toolbar: search + filtri + bulk reset */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              aria-label="Cerca funzionalità"
-              placeholder="Cerca una funzionalità..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 h-8 text-xs"
-            />
-          </div>
-
-          {categories.length > 0 && (
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-36 h-8 text-xs">
-                <SelectValue placeholder="Categoria" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutte categorie</SelectItem>
-                {categories.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {categoryLabel(c)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-
-          <Button
-            variant={showOnlyOverridden ? "default" : "outline"}
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => setShowOnlyOverridden((v) => !v)}
-          >
-            <Filter className="h-3 w-3 mr-1" />
-            Solo override
-            {showOnlyOverridden && activeCount > 0 && (
-              <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[9px]">
-                {activeCount}
-              </Badge>
-            )}
-          </Button>
-
-          {(overrideStats.expiringSoon > 0 || overrideStats.expired > 0) && (
-            <Button
-              variant={showOnlyExpiring ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => setShowOnlyExpiring((v) => !v)}
-            >
-              <CalendarClock className="h-3 w-3 mr-1" />
-              In scadenza
-              {showOnlyExpiring && (
-                <Badge
-                  variant="secondary"
-                  className="ml-1.5 h-4 px-1 text-[9px]"
-                >
-                  {overrideStats.expired + overrideStats.expiringSoon}
-                </Badge>
-              )}
-            </Button>
-          )}
-
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                setSearch("");
-                setCategoryFilter("all");
-                setShowOnlyOverridden(false);
-                setShowOnlyExpiring(false);
-              }}
-            >
-              Reset filtri
-            </Button>
-          )}
-
-          {activeCount > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs ml-auto text-destructive hover:text-destructive"
-              onClick={() => setResetAllOpen(true)}
-              disabled={resetAllMutation.isPending}
-            >
-              <Trash2 className="h-3 w-3 mr-1" />
-              Reset tutti ({activeCount})
-            </Button>
-          )}
-        </div>
-
-        {isLoading ? (
-          <Skeleton className="h-[300px] w-full" />
-        ) : filteredRows.length === 0 ? (
-          <div className="rounded-md border p-8 text-center text-sm text-muted-foreground">
-            {hasActiveFilters
-              ? "Nessuna feature corrisponde ai filtri correnti"
-              : "Nessuna feature configurata"}
-          </div>
-        ) : (
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[220px]">Funzionalità</TableHead>
-                  <TableHead className="w-[110px]">Stato</TableHead>
-                  <TableHead className="w-[90px] text-right">Limite</TableHead>
-                  <TableHead className="w-[150px]">Scadenza</TableHead>
-                  <TableHead className="w-[120px]">Sorgente</TableHead>
-                  <TableHead className="w-[200px] text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRows.map((row) => {
-                  const {
-                    flag,
-                    override,
-                    effectiveEnabled,
-                    effectiveLimit,
-                    source,
-                    available,
-                    comingSoon,
-                  } = row;
-                  const limitLabel =
-                    effectiveLimit != null
-                      ? effectiveLimit === 0
-                        ? "bloccato"
-                        : effectiveLimit === -1
-                          ? "Illimitato"
-                          : effectiveLimit.toString()
-                      : "—";
-                  const expiresLabel = override?.expires_at
-                    ? format(
-                        new Date(override.expires_at),
-                        "dd/MM/yyyy HH:mm",
-                        { locale: it },
-                      )
-                    : "—";
-                  const isExpired =
-                    override?.expires_at &&
-                    new Date(override.expires_at) < new Date();
-
-                  // Highlight visivo: rosso per scaduti, ambra per in-scadenza
-                  const isExpiringSoon =
-                    override?.expires_at &&
-                    !isExpired &&
-                    new Date(override.expires_at).getTime() - Date.now() <
-                      7 * 24 * 60 * 60 * 1000;
-                  return (
-                    <TableRow
-                      key={flag.key}
-                      className={cn(
-                        isExpired && "bg-destructive/5",
-                        isExpiringSoon && "bg-amber-50/50 dark:bg-amber-950/20",
-                      )}
-                    >
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-medium">
-                              {flag.name}
-                            </span>
-                            {flag.is_beta && (
-                              <Badge
-                                variant="outline"
-                                className="text-[0.6rem] px-1 border-amber-300 text-amber-700"
-                              >
-                                BETA
-                              </Badge>
-                            )}
-                            {flag.category && (
-                              <Badge
-                                variant="outline"
-                                className="text-[0.6rem] px-1"
-                              >
-                                {categoryLabel(flag.category)}
-                              </Badge>
-                            )}
-                            {isExpired && (
-                              <Badge
-                                variant="destructive"
-                                className="text-[0.6rem] px-1"
-                              >
-                                SCADUTO
-                              </Badge>
-                            )}
-                          </div>
-                          <code className="text-[0.65rem] text-muted-foreground">
-                            {flag.key}
-                          </code>
-                          {!available && (
-                            <Badge variant="secondary">
-                              {comingSoon
-                                ? "In arrivo"
-                                : "Stato non disponibile"}
-                            </Badge>
-                          )}
-                          {flag.description && (
-                            <span className="text-[0.65rem] text-muted-foreground truncate max-w-[300px]">
-                              {flag.description}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Switch
-                          checked={effectiveEnabled}
-                          disabled={saveMutation.isPending || !available}
-                          aria-label={`Disponibilità ${flag.name}`}
-                          onCheckedChange={(checked) => {
-                            openEditor(row);
-                            setEditorForm((form) => ({
-                              ...form,
-                              is_enabled: checked,
-                            }));
-                          }}
-                        />
-                        <span className="block mt-1 text-xs text-muted-foreground">{!available ? "Non disponibile" : effectiveEnabled ? "Attiva" : "Disattiva"}</span>
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
-                        {limitLabel}
-                      </TableCell>
-                      <TableCell>
-                        {override?.expires_at ? (
-                          <div className="flex items-center gap-1 text-xs">
-                            <CalendarClock
-                              className={`h-3 w-3 ${
-                                isExpired
-                                  ? "text-red-500"
-                                  : "text-muted-foreground"
-                              }`}
-                            />
-                            <span className={isExpired ? "text-red-600" : ""}>
-                              {expiresLabel}
-                            </span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            {expiresLabel}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {source === "override" ? (
-                          <Badge
-                            variant="default"
-                            className="gap-1 bg-amber-600 hover:bg-amber-700"
-                          >
-                            <ShieldAlert className="h-3 w-3" /> Manuale
-                          </Badge>
-                        ) : source === "plan_default" ? (
-                          <Badge variant="secondary" className="gap-1">
-                            <ShieldCheck className="h-3 w-3" /> Piano
-                          </Badge>
-                        ) : source === "plan" ? (
-                          <Badge variant="outline">Piano</Badge>
-                        ) : (
-                          <Badge variant="outline">Impostazione generale</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditor(row)}
-                            disabled={!available}
-                          >
-                            <Zap className="h-3 w-3 mr-1" /> Avanzate
-                          </Button>
-                          {override && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={resetMutation.isPending}
-                              onClick={() => resetMutation.mutate(row)}
-                            >
-                              <RotateCcw className="h-3 w-3 mr-1" /> Reset
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+        {categories.length > 0 && (
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger aria-label="Categoria" className="h-8 w-40 shrink-0 text-xs max-sm:w-28"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tutte categorie</SelectItem>
+              {categories.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c)}</SelectItem>)}
+            </SelectContent>
+          </Select>
         )}
-      </CardContent>
+        <Select value={origine} onValueChange={(v) => setOrigine(v as typeof origine)}>
+          <SelectTrigger aria-label="Origine" className="h-8 w-40 shrink-0 text-xs max-sm:w-28"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">Tutte le origini</SelectItem>
+            <SelectItem value="manuali">Solo override · {activeCount}</SelectItem>
+            <SelectItem value="scadenza">In scadenza o scaduti · {overrideStats.expired + overrideStats.expiringSoon}</SelectItem>
+          </SelectContent>
+        </Select>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { setSearch(""); setCategoryFilter("all"); setOrigine("tutte"); }}>Reset filtri</Button>
+        )}
+      </BarraElenco>
+
+      <Riquadro titolo="Funzionalità effettive" nota={`${activeCount} personalizzazioni manuali`}>
+        <p className="border-b px-3 py-1.5 text-xs text-muted-foreground">
+          Una modifica manuale prevale sul piano; «Ripristina» torna alle impostazioni del piano. Ogni modifica apre un riepilogo prima del salvataggio.
+        </p>
+        {isLoading ? <SchedaInAttesa /> : filteredRows.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-muted-foreground">
+            {hasActiveFilters ? "Nessuna feature corrisponde ai filtri correnti" : "Nessuna feature configurata"}
+          </p>
+        ) : (
+          <TabellaScheda
+            righe={filteredRows}
+            chiave={(r) => r.flag.key}
+            colonne={[
+              { nome: "Funzionalità", cella: nomeDi, classe: "max-w-[13rem] truncate font-medium", title: (r) => [r.flag.name, r.flag.key, r.flag.description].filter(Boolean).join(" · ") },
+              { nome: "Descrizione", cella: (r) => r.flag.description || "—", classe: "max-w-[10rem] truncate text-muted-foreground 2xl:max-w-[18rem]", title: (r) => r.flag.description ?? undefined, soloComputer: true },
+              { nome: "Chiave", cella: (r) => r.flag.key, classe: "max-w-[9rem] truncate text-muted-foreground 2xl:max-w-[14rem]", title: (r) => r.flag.key, soloComputer: true },
+              { nome: "Categoria", cella: (r) => (r.flag.category ? categoryLabel(r.flag.category) : "—"), classe: "max-w-[8rem] truncate" },
+              { nome: "Stato", cella: (r) => (
+                <span className="flex items-center gap-2">
+                  <Switch
+                    checked={r.effectiveEnabled}
+                    disabled={saveMutation.isPending || !r.available}
+                    aria-label={`Disponibilità ${r.flag.name}`}
+                    onCheckedChange={(checked) => { openEditor(r); setEditorForm((form) => ({ ...form, is_enabled: checked })); }}
+                  />
+                  <span className="text-muted-foreground">{statoDi(r)}</span>
+                </span>
+              ) },
+              { nome: "Limite", cella: limite, destra: true },
+              { nome: "Scadenza", cella: scadenza, destra: true },
+              { nome: "Origine", cella: origineDi },
+              { nome: "Azioni", cella: azioni, destra: true, classe: "py-0.5" },
+            ]}
+            telefono={(r) => (
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{nomeDi(r)}</p>
+                  {r.flag.description && <p className="text-xs text-muted-foreground">{r.flag.description}</p>}
+                  <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                    <span className={cn(r.effectiveEnabled && "text-emerald-700 dark:text-emerald-400")}>{statoDi(r)}</span>
+                    <span>{origineDi(r)}</span>
+                    {r.effectiveLimit != null && <span>Limite {limite(r)}</span>}
+                    {r.override?.expires_at && scadenza(r)}
+                  </p>
+                </div>
+                {azioni(r)}
+              </div>
+            )}
+          />
+        )}
+      </Riquadro>
 
       {/* Editor avanzato */}
       <Dialog
@@ -961,13 +678,14 @@ export function CompanyFeatureOverridesCard({
             </p>
             <div className="flex items-center justify-between gap-4 rounded-md border p-3">
               <div>
-                <Label className="text-sm">Funzionalità abilitata</Label>
+                <Label htmlFor="feature-editor-abilitata" className="text-sm">Funzionalità abilitata</Label>
                 <p className="text-xs text-muted-foreground">
                   Se spento, la feature viene bloccata per questa azienda anche
                   se inclusa nel piano.
                 </p>
               </div>
               <Switch
+                id="feature-editor-abilitata"
                 checked={editorForm.is_enabled}
                 onCheckedChange={(v) =>
                   setEditorForm((f) => ({ ...f, is_enabled: v }))
@@ -993,7 +711,7 @@ export function CompanyFeatureOverridesCard({
                     }))
                   }
                 />
-                <p className="text-[0.65rem] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   -1 = illimitato, 0 = bloccato, vuoto = eredita dal piano
                 </p>
                 {/* Preset limiti tipici */}
@@ -1004,12 +722,12 @@ export function CompanyFeatureOverridesCard({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-5 text-[9px] px-1.5"
+                      className="h-7 px-2 text-xs"
                       onClick={() =>
                         setEditorForm((f) => ({ ...f, limit_value: preset }))
                       }
                     >
-                      {preset === "0" ? "🔒 0" : preset}
+                      {preset === "0" ? "0 (bloccato)" : preset}
                     </Button>
                   ))}
                   {editorForm.limit_value && (
@@ -1017,12 +735,12 @@ export function CompanyFeatureOverridesCard({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-5 text-[9px] px-1.5"
+                      className="h-7 px-2 text-xs"
                       onClick={() =>
                         setEditorForm((f) => ({ ...f, limit_value: "" }))
                       }
                     >
-                      ∞
+                      Togli
                     </Button>
                   )}
                 </div>
@@ -1045,7 +763,7 @@ export function CompanyFeatureOverridesCard({
                     }))
                   }
                 />
-                <p className="text-[0.65rem] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Registra il prezzo personale della funzionalità. Il
                   salvataggio non genera un addebito e non modifica
                   l’abbonamento Stripe.
@@ -1053,21 +771,23 @@ export function CompanyFeatureOverridesCard({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Scadenza override (opzionale)</Label>
+              <Label htmlFor="feature-editor-scadenza" className="text-xs">Scadenza override (opzionale)</Label>
               <Input
+                id="feature-editor-scadenza"
                 type="datetime-local"
                 value={editorForm.expires_at}
                 onChange={(e) =>
                   setEditorForm((f) => ({ ...f, expires_at: e.target.value }))
                 }
               />
-              <p className="text-[0.65rem] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Dopo questa data l&apos;override decade automaticamente
               </p>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Motivo / giustificativo</Label>
+              <Label htmlFor="feature-editor-motivo" className="text-xs">Motivo / giustificativo</Label>
               <Input
+                id="feature-editor-motivo"
                 value={editorForm.override_reason}
                 onChange={(e) =>
                   setEditorForm((f) => ({
@@ -1091,7 +811,7 @@ export function CompanyFeatureOverridesCard({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 text-[10px] px-2"
+                    className="h-7 px-2 text-xs"
                     onClick={() =>
                       setEditorForm((f) => ({ ...f, override_reason: preset }))
                     }
@@ -1102,7 +822,7 @@ export function CompanyFeatureOverridesCard({
               </div>
               {/* Preset scadenza rapida */}
               <div className="flex gap-1.5 flex-wrap mt-2">
-                <span className="text-[10px] text-muted-foreground self-center">
+                <span className="text-xs text-muted-foreground self-center">
                   Scadenza rapida:
                 </span>
                 {[
@@ -1116,7 +836,7 @@ export function CompanyFeatureOverridesCard({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 text-[10px] px-2"
+                    className="h-7 px-2 text-xs"
                     onClick={() => {
                       const target = preset.useEndOfYear
                         ? new Date(new Date().getFullYear(), 11, 31, 23, 59)
@@ -1139,7 +859,7 @@ export function CompanyFeatureOverridesCard({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-6 text-[10px] px-2"
+                    className="h-7 px-2 text-xs"
                     onClick={() =>
                       setEditorForm((f) => ({ ...f, expires_at: "" }))
                     }
@@ -1150,8 +870,9 @@ export function CompanyFeatureOverridesCard({
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Note (interne)</Label>
+              <Label htmlFor="feature-editor-note" className="text-xs">Note (interne)</Label>
               <Textarea
+                id="feature-editor-note"
                 value={editorForm.notes}
                 onChange={(e) =>
                   setEditorForm((f) => ({ ...f, notes: e.target.value }))
@@ -1218,6 +939,6 @@ export function CompanyFeatureOverridesCard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </>
   );
 }

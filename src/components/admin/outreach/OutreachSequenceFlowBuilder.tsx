@@ -52,7 +52,7 @@ const PALETTE: { kind: PaletteKind; label: string; icon: typeof Mail; color: str
   { kind: "sms", label: "SMS", icon: Smartphone, color: "text-sky-600", hover: "hover:bg-sky-50 dark:hover:bg-sky-950/40", group: "msg" },
   { kind: "call", label: "Chiamata", icon: Phone, color: "text-indigo-600", hover: "hover:bg-indigo-50 dark:hover:bg-indigo-950/40", group: "msg" },
   { kind: "wait", label: "Attesa", icon: Clock, color: "text-purple-600", hover: "hover:bg-purple-50 dark:hover:bg-purple-950/40", group: "logic" },
-  { kind: "condition", label: "Condizione", icon: GitBranch, color: "text-amber-600", hover: "hover:bg-amber-50 dark:hover:bg-amber-950/40", group: "logic" },
+  { kind: "condition", label: "Condizione", icon: GitBranch, color: "text-orange-600", hover: "hover:bg-orange-50 dark:hover:bg-orange-950/40", group: "logic" },
   { kind: "end", label: "Fine", icon: Flag, color: "text-muted-foreground", hover: "hover:bg-muted", group: "logic" },
 ];
 
@@ -426,14 +426,14 @@ function FlowCanvas({ sequenceId, sequenceName, trackOpens, onClose }: Omit<Prop
             <Network className="h-4 w-4" />
           </div>
           <span className="truncate text-sm font-semibold">{sequenceName}</span>
-          <Badge variant="outline" className="shrink-0 text-[10px]">Builder visuale</Badge>
+          <Badge variant="outline" className="shrink-0 text-[11px]">Builder visuale</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {issues.length > 0 && (
             <TooltipProvider delayDuration={150}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button type="button" className="flex items-center gap-1 rounded bg-amber-100 px-2 py-1 text-[11px] font-medium text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                  <button type="button" className="flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-[11px] font-medium text-orange-700 dark:bg-orange-950 dark:text-orange-300">
                     <AlertTriangle className="h-3.5 w-3.5" /> {issues.length}
                   </button>
                 </TooltipTrigger>
@@ -467,7 +467,7 @@ function FlowCanvas({ sequenceId, sequenceName, trackOpens, onClose }: Omit<Prop
       </div>
 
       {globalIssues.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-amber-50 px-3 py-1.5 text-[11px] text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+        <div className="flex flex-wrap items-center gap-2 border-b bg-orange-50 px-3 py-1.5 text-[11px] text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
           <AlertTriangle className="h-3.5 w-3.5" />
           {globalIssues.map((i, idx) => <span key={idx}>{i.message}</span>)}
         </div>
@@ -508,10 +508,10 @@ function FlowCanvas({ sequenceId, sequenceName, trackOpens, onClose }: Omit<Prop
               {/* Palette: gruppi Messaggi / Logica con accent per tipo */}
               <Panel position="top-left">
                 <div className="flex w-[156px] flex-col gap-0.5 rounded-xl border border-border bg-background/95 p-2.5 shadow-lg backdrop-blur">
-                  <span className="px-1 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Aggiungi nodo</span>
+                  <span className="px-1 pb-1 text-[11px] font-semibold text-muted-foreground">Aggiungi nodo</span>
                   {(["msg", "logic"] as const).map((group) => (
                     <div key={group} className="space-y-0.5">
-                      <span className="block px-1 pt-1.5 text-[9px] font-medium uppercase tracking-wide text-muted-foreground/60">
+                      <span className="block px-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
                         {group === "msg" ? "Messaggi" : "Logica"}
                       </span>
                       {PALETTE.filter((p) => p.group === group).map((p) => {
@@ -529,7 +529,7 @@ function FlowCanvas({ sequenceId, sequenceName, trackOpens, onClose }: Omit<Prop
                       })}
                     </div>
                   ))}
-                  <div className="mt-1.5 flex items-start gap-1 border-t pt-2 text-[9px] leading-tight text-muted-foreground/70">
+                  <div className="mt-1.5 flex items-start gap-1 border-t pt-2 text-[11px] leading-tight text-muted-foreground">
                     <Plus className="mt-px h-2.5 w-2.5 shrink-0" />
                     <span>Usa il + su un arco per inserire tra due nodi</span>
                   </div>

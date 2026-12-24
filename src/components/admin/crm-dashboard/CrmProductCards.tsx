@@ -10,8 +10,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Cloud, Megaphone, Trophy, BarChart3, Handshake, Package } from "lucide-react";
+import { Riquadro } from "./Riquadro";
 
 interface ProductLine {
   id?: string;
@@ -70,49 +71,39 @@ export function CrmProductCards({ companyId }: { companyId: string }) {
   const cella = (n: number) => (trattative.isSuccess ? n : "—");
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Package className="h-4 w-4" aria-hidden="true" /> Prodotti e obiettivi</div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
-                <th className="pb-2 font-medium">Prodotto</th>
-                <th className="pb-2 pl-3 text-right font-medium">Aperte</th>
-                <th className="pb-2 pl-3 text-right font-medium">Vinte nel mese</th>
-                <th className="pb-2 pl-3 text-right font-medium">Prezzo da</th>
-                <th className="pb-2 pl-3 text-right font-medium">Valore cliente atteso</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => {
-                const Icon = ICONS[p.icona ?? "Package"] ?? Package;
-                const sue = p.id ? righe.filter((o) => o.product_line_id === p.id) : [];
-                const vinte = sue.filter((o) => o.status === "won" && o.won_at && new Date(o.won_at).getTime() >= inizioMese).length;
-                return (
-                  <tr key={p.slug} className="border-b last:border-0">
-                    <td className="py-2 pr-3">
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" style={{ color: p.colore ?? undefined }} aria-hidden="true" />
-                        <span><span className="font-medium">{p.nome}</span> <span className="text-muted-foreground max-sm:hidden">{p.tipo}</span></span>
-                      </span>
-                    </td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{cella(sue.filter((o) => (o.status ?? "open") === "open").length)}</td>
-                    <td className="py-2 pl-3 text-right tabular-nums"><span className="font-medium">{cella(vinte)}</span> <span className="text-muted-foreground">su {p.quota_mensile}</span></td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{eur(p.prezzo_indicativo)}</td>
-                    <td className="py-2 pl-3 text-right tabular-nums">{eur(p.ltv_target)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {senza > 0 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {senza === aperte.length ? `Nessuna delle ${aperte.length} trattative aperte` : `${aperte.length - senza} trattative aperte su ${aperte.length}`} ha un prodotto indicato: le colonne «Aperte» e «Vinte» contano solo quelle.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Prodotti e obiettivi" icona={Package} tabella
+      piede={senza > 0 && <>{senza === aperte.length ? `Nessuna delle ${aperte.length} trattative aperte` : `${aperte.length - senza} trattative aperte su ${aperte.length}`} ha un prodotto indicato: le colonne «Aperte» e «Vinte» contano solo quelle.</>}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Prodotto</TableHead>
+            <TableHead>Tipo</TableHead>
+            <TableHead className="text-right">Aperte</TableHead>
+            <TableHead className="text-right">Vinte nel mese</TableHead>
+            <TableHead className="text-right">Obiettivo del mese</TableHead>
+            <TableHead className="text-right">Prezzo da</TableHead>
+            <TableHead className="text-right">Valore cliente atteso</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {products.map((p) => {
+            const Icon = ICONS[p.icona ?? "Package"] ?? Package;
+            const sue = p.id ? righe.filter((o) => o.product_line_id === p.id) : [];
+            const vinte = sue.filter((o) => o.status === "won" && o.won_at && new Date(o.won_at).getTime() >= inizioMese).length;
+            return (
+              <TableRow key={p.slug} className="whitespace-nowrap">
+                <TableCell><span className="flex items-center gap-2 font-medium"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{p.nome}</span></TableCell>
+                <TableCell className="text-muted-foreground">{p.tipo ?? "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{cella(sue.filter((o) => (o.status ?? "open") === "open").length)}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{cella(vinte)}</TableCell>
+                <TableCell className="text-right tabular-nums">{p.quota_mensile}</TableCell>
+                <TableCell className="text-right tabular-nums">{eur(p.prezzo_indicativo)}</TableCell>
+                <TableCell className="text-right tabular-nums">{eur(p.ltv_target)}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }

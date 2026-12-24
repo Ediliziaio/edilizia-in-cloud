@@ -2,23 +2,26 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, KeyRound, Loader2, Shield, Users, AlertCircle, RefreshCw, Search, X } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Plus, Trash2, KeyRound, Shield, Users, Search, X } from "lucide-react";
 import { toast } from "sonner";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { cn } from "@/lib/utils";
+import { SUPER_ADMIN_PERMISSION_LABELS } from "@/lib/adminConstants";
 import {
   PLATFORM_ROLE_LABELS,
-  PLATFORM_ROLE_COLORS,
+  PLATFORM_ROLE_DESCRIPTIONS,
   PLATFORM_ROLES,
   SUPER_ADMIN_LABEL,
-  SUPER_ADMIN_COLOR,
   type PlatformRole,
 } from "@/types/auth";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -26,6 +29,9 @@ import { invokeAdminFunction } from "@/lib/admin/invokeAdminFunction";
 import { logAdminAuditAction } from "@/lib/admin/auditLog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmWithPasswordDialog } from "@/components/admin/ConfirmWithPasswordDialog";
+import { LetturaFallita } from "./LetturaFallita";
+import { Iniziali, UltimoAccesso } from "./PezziTeam";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
 import ResetPasswordDialog from "./ResetPasswordDialog";
 import PlatformPermissionsDialog from "./PlatformPermissionsDialog";
 import CreatePlatformUserDialog from "./CreatePlatformUserDialog";
@@ -41,21 +47,16 @@ interface PlatformUser {
   permissions: Record<string, boolean>;
 }
 
-const ROLE_STAT_CARDS: { role: "super_admin" | PlatformRole; label: string; colorClass: string }[] = [
-  { role: "super_admin", label: SUPER_ADMIN_LABEL, colorClass: SUPER_ADMIN_COLOR },
-  { role: "platform_manager", label: PLATFORM_ROLE_LABELS.platform_manager, colorClass: PLATFORM_ROLE_COLORS.platform_manager },
-  { role: "platform_sales", label: PLATFORM_ROLE_LABELS.platform_sales, colorClass: PLATFORM_ROLE_COLORS.platform_sales },
-  { role: "platform_support", label: PLATFORM_ROLE_LABELS.platform_support, colorClass: PLATFORM_ROLE_COLORS.platform_support },
-  { role: "platform_marketing", label: PLATFORM_ROLE_LABELS.platform_marketing, colorClass: PLATFORM_ROLE_COLORS.platform_marketing },
-  { role: "platform_implementation", label: PLATFORM_ROLE_LABELS.platform_implementation, colorClass: PLATFORM_ROLE_COLORS.platform_implementation },
-  { role: "platform_callcenter", label: PLATFORM_ROLE_LABELS.platform_callcenter, colorClass: PLATFORM_ROLE_COLORS.platform_callcenter },
+const RUOLI: { role: "super_admin" | PlatformRole; label: string }[] = [
+  { role: "super_admin", label: SUPER_ADMIN_LABEL },
+  ...PLATFORM_ROLES.map((role) => ({ role, label: PLATFORM_ROLE_LABELS[role] })),
 ];
 
 /**
  * Ruolo primario di un utente — un solo "slot" per utente.
  * Precedenza: super_admin > primo platform_role nell'array roles.
  * Evita il bug per cui un utente con super_admin + platform_manager veniva
- * contato due volte nelle stat card.
+ * contato due volte nel riepilogo.
  */
 function getPrimaryRole(roles: string[]): "super_admin" | PlatformRole | null {
   if (roles.includes("super_admin")) return "super_admin";
@@ -63,20 +64,19 @@ function getPrimaryRole(roles: string[]): "super_admin" | PlatformRole | null {
   return (pr as PlatformRole) ?? null;
 }
 
-function getInitials(first: string, last: string) {
-  return `${first?.[0] || ""}${last?.[0] || ""}`.toUpperCase();
+const nomeDi = (u: PlatformUser) => `${u.first_name} ${u.last_name}`;
+
+function ruoloDi(u: PlatformUser) {
+  const role = getPrimaryRole(u.roles);
+  if (role === "super_admin") return SUPER_ADMIN_LABEL;
+  return (role && PLATFORM_ROLE_LABELS[role]) || "Custom";
 }
 
-// Avatar palette deterministica — utenti distinguibili a colpo d'occhio
-const AVATAR_COLORS = [
-  "bg-rose-500", "bg-blue-500", "bg-emerald-500", "bg-amber-500",
-  "bg-violet-500", "bg-cyan-500", "bg-pink-500", "bg-teal-500",
-  "bg-indigo-500", "bg-orange-500",
-];
-function avatarColor(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
+function permessiDi(u: PlatformUser) {
+  const attivi = Object.entries(u.permissions ?? {})
+    .filter(([k, v]) => v === true && k.startsWith("can_"))
+    .map(([k]) => SUPER_ADMIN_PERMISSION_LABELS[k] ?? k.replace("can_", "").replace(/_/g, " "));
+  return attivi.join(", ") || "Nessuno";
 }
 
 export default function PlatformTeamTab() {
@@ -106,7 +106,7 @@ export default function PlatformTeamTab() {
     if (!q) return users;
     return users.filter((u) => {
       const name = `${u.first_name} ${u.last_name}`.toLowerCase();
-      const roles = (u.roles ?? []).join(" ").toLowerCase();
+      const roles = `${(u.roles ?? []).join(" ")} ${ruoloDi(u)}`.toLowerCase();
       return name.includes(q) || u.email.toLowerCase().includes(q) || roles.includes(q);
     });
   }, [users, search]);
@@ -191,129 +191,61 @@ export default function PlatformTeamTab() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const getRoleBadge = (u: PlatformUser) => {
-    const role = getPrimaryRole(u.roles);
-    if (role === "super_admin") {
-      return <Badge className={SUPER_ADMIN_COLOR}>{SUPER_ADMIN_LABEL}</Badge>;
-    }
-    if (role && role in PLATFORM_ROLE_LABELS) {
-      return <Badge className={PLATFORM_ROLE_COLORS[role]}>{PLATFORM_ROLE_LABELS[role]}</Badge>;
-    }
-    return <Badge variant="secondary">Custom</Badge>;
-  };
-
-  const getPermissionBadges = (u: PlatformUser) => {
-    if (!u.permissions) return null;
-    const activePerms = Object.entries(u.permissions)
-      .filter(([k, v]) => v === true && k.startsWith("can_"))
-      .map(([k]) => k.replace("can_", "").replace(/_/g, " "));
-    if (activePerms.length === 0) return <span className="text-xs text-muted-foreground">Nessuno</span>;
-    return (
-      <div className="flex flex-wrap gap-1">
-        {activePerms.slice(0, 3).map((p) => (
-          <Badge key={p} variant="outline" className="text-xs px-1.5 py-0">{p}</Badge>
-        ))}
-        {activePerms.length > 3 && (
-          <Badge variant="secondary" className="text-xs px-1.5 py-0">+{activePerms.length - 3}</Badge>
-        )}
-      </div>
-    );
-  };
-
   // Counts per role — uso del ruolo PRIMARIO (precedenza super_admin > altri)
   // per evitare double-counting: un utente con super_admin + platform_manager
-  // viene contato SOLO in "Super Admin", non in entrambe le card.
+  // viene contato SOLO in "Super Admin", non in tutti e due.
   const roleCounts = useMemo(() => {
     const tally: Record<string, number> = {};
     users.forEach((u) => {
       const primary = getPrimaryRole(u.roles);
       if (primary) tally[primary] = (tally[primary] ?? 0) + 1;
     });
-    return ROLE_STAT_CARDS.map((rc) => ({ ...rc, count: tally[rc.role] ?? 0 }));
+    return RUOLI.map((rc) => ({ ...rc, count: tally[rc.role] ?? 0 }));
   }, [users]);
 
+  const comandi = (u: PlatformUser) => u.id !== user?.id && saPermissions.can_manage_admins && (
+    <>
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setPermsTarget(u)} title="Permessi" aria-label={`Permessi di ${nomeDi(u)}`}>
+        <Shield className="h-4 w-4" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setResetTarget(u)} title="Reset password" aria-label={`Reset password di ${nomeDi(u)}`}>
+        <KeyRound className="h-4 w-4" />
+      </Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(u)} title="Rimuovi dal team" aria-label={`Rimuovi ${nomeDi(u)} dal team`}>
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </>
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Role stat cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {roleCounts.map((rc) => (
-          <Card key={rc.role}>
-            <CardContent className="pt-4 pb-3 px-4">
-              <div className="text-2xl font-bold">{rc.count}</div>
-              <Badge className={`${rc.colorClass} text-xs mt-1`}>{rc.label}</Badge>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+    <div className="space-y-3">
+      <ComandiPagina
+        azioni={<BottoneAggiorna onClick={() => void refetch()} inCorso={isFetching} />}
+        nuovo={saPermissions.can_manage_admins ? { etichetta: "Nuovo Membro", breve: "Nuovo", onClick: () => setCreateOpen(true) } : undefined} />
 
-      {/* Table */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Team Piattaforma</CardTitle>
-            <CardDescription>Super Admin e staff interno della piattaforma</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => refetch()}
-              disabled={isFetching}
-              title="Ricarica lista"
-            >
-              <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
-            </Button>
-            {saPermissions.can_manage_admins && (
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Nuovo Membro
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Search bar */}
-          {!isLoading && !isError && users.length > 0 && (
-            <div className="relative max-w-sm">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cerca per nome, email o ruolo…"
-                className="pl-8 h-9 text-sm"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-muted"
-                  aria-label="Pulisci ricerca"
-                >
-                  <X className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-              )}
-            </div>
-          )}
+      {!isError && (
+        <NumeriPagina titolo="Team per ruolo" icona={Users} inAttesa={isLoading}
+          numeri={roleCounts.map(({ role, label, count }) => ({ nome: label, valore: count, spiega: role === "super_admin" ? undefined : PLATFORM_ROLE_DESCRIPTIONS[role] }))} />
+      )}
 
+      {!isLoading && !isError && users.length > 0 && (
+        <BarraElenco label="Cerca nel team"
+          destra={<span className="text-xs tabular-nums text-muted-foreground">{filteredUsers.length}{filteredUsers.length !== users.length && ` di ${users.length}`} {users.length === 1 ? "membro" : "membri"}</span>}>
+          <CampoRicerca etichetta="Cerca per nome, email o ruolo…" valore={search} onCambia={setSearch} />
+        </BarraElenco>
+      )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+            <div className="space-y-2 p-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
           ) : isError ? (
-            <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
-              <AlertCircle className="h-8 w-8 text-destructive" />
-              <p className="text-sm">Errore nel caricamento del team.</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-              </Button>
-            </div>
+            <LetturaFallita testo="Errore nel caricamento del team." onRiprova={() => void refetch()} />
           ) : users.length === 0 ? (
-            <div className="text-center py-8">
-              <Users className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground font-medium">Nessun membro del team</p>
-              {saPermissions.can_manage_admins && (
-                <Button className="mt-4" onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" /> Aggiungi il primo membro
-                </Button>
-              )}
-            </div>
+            <StatoVuoto icona={Users} titolo="Nessun membro del team"
+              azione={saPermissions.can_manage_admins && (
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Aggiungi il primo membro</Button>
+              )} />
           ) : filteredUsers.length === 0 ? (
             <EmptyState
               icon={Search}
@@ -322,72 +254,23 @@ export default function PlatformTeamTab() {
               action={{ label: "Pulisci ricerca", onClick: () => setSearch(""), icon: X, variant: "ghost" }}
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Ruolo</TableHead>
-                  <TableHead>Permessi</TableHead>
-                  <TableHead>Ultimo accesso</TableHead>
-                  <TableHead>Creato il</TableHead>
-                  <TableHead className="w-[150px]"></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredUsers.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className={cn("text-xs text-white", avatarColor(u.id))}>
-                            {getInitials(u.first_name, u.last_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <span className="font-medium">{u.first_name} {u.last_name}</span>
-                          {u.id === user?.id && <Badge variant="secondary" className="ml-2 text-xs">Tu</Badge>}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{u.email}</TableCell>
-                    <TableCell>{getRoleBadge(u)}</TableCell>
-                    <TableCell>{getPermissionBadges(u)}</TableCell>
-                    <TableCell className="text-sm">
-                      {u.last_login_at ? (() => {
-                        const days = (Date.now() - new Date(u.last_login_at).getTime()) / 86_400_000;
-                        const stale = days > 30;
-                        return (
-                          <span className={cn("text-xs", stale ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-                            {stale && "⚠️ "}{formatDistanceToNow(new Date(u.last_login_at), { addSuffix: true, locale: it })}
-                          </span>
-                        );
-                      })() : (
-                        <span className="text-xs text-muted-foreground italic">Mai</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{format(new Date(u.created_at), "dd MMM yyyy", { locale: it })}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        {u.id !== user?.id && saPermissions.can_manage_admins && (
-                          <>
-                            <Button variant="ghost" size="icon" onClick={() => setPermsTarget(u)} title="Permessi">
-                              <Shield className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => setResetTarget(u)} title="Reset password">
-                              <KeyRound className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(u)} className="text-destructive hover:text-destructive">
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <ElencoTabella nome="Team della piattaforma" righe={filteredUsers} chiave={(u) => u.id} comandi={comandi}
+              colonne={[
+                {
+                  titolo: "Nome",
+                  cella: (u) => (
+                    <span className="flex items-center gap-2">
+                      <Iniziali nome={u.first_name} cognome={u.last_name} />
+                      <span>{nomeDi(u)}{u.id === user?.id && <span className="ml-1 font-normal text-muted-foreground">(Tu)</span>}</span>
+                    </span>
+                  ),
+                },
+                { titolo: "Email", cella: (u) => u.email, classe: "max-w-60 truncate text-muted-foreground", suggerimento: (u) => u.email, telefono: "intera" },
+                { titolo: "Ruolo", cella: ruoloDi },
+                { titolo: "Ultimo accesso", cella: (u) => <UltimoAccesso quando={u.last_login_at} mai="Mai" /> },
+                { titolo: "Permessi", cella: permessiDi, classe: "max-w-72 truncate text-muted-foreground", suggerimento: permessiDi },
+                { titolo: "Creato il", cella: (u) => format(new Date(u.created_at), "dd MMM yyyy", { locale: it }), classe: "tabular-nums text-muted-foreground" },
+              ]} />
           )}
         </CardContent>
       </Card>

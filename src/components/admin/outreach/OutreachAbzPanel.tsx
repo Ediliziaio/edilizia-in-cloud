@@ -134,12 +134,12 @@ export function OutreachAbzPanel({
               <span className="w-16 shrink-0 font-semibold">Variante {LETTER(v.index)}</span>
               <span className="flex-1 text-muted-foreground">{v.sent} inviate · {v.replied} risposte</span>
               <span className="shrink-0 tabular-nums font-medium">{rate}%</span>
-              {isWinner && <Badge className="shrink-0 gap-1 bg-green-600 text-[10px]"><Trophy className="h-3 w-3" /> vince</Badge>}
+              {isWinner && <Badge className="shrink-0 gap-1 bg-green-600 text-[11px]"><Trophy className="h-3 w-3" /> vince</Badge>}
             </div>
           );
         })}
       </div>
-      <p className="text-[10px] text-muted-foreground">Vincente per tasso di risposta. Con pochi invii il dato è indicativo (serve volume per essere statisticamente solido).</p>
+      <p className="text-[11px] text-muted-foreground">Vincente per tasso di risposta. Con pochi invii il dato è indicativo (serve volume per essere statisticamente solido).</p>
     </div>
   );
 }

@@ -5,10 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -18,17 +16,23 @@ import { AccessDenied } from "@/components/admin/AccessDenied";
 import { CreateProduttoreDialog } from "@/components/admin/produttori/CreateProduttoreDialog";
 import { ProduttoriAnalytics } from "@/components/admin/produttori/ProduttoriAnalytics";
 import { AccessControlDialog } from "@/components/admin/AccessControlDialog";
+import { ElencoTabella, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { DettaglioRiga, SCHEDA_ELENCO } from "@/components/admin/DettaglioRiga";
 import { EditEntityDialog } from "@/components/admin/EditEntityDialog";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { LastAccessBadge } from "@/components/admin/LastAccessBadge";
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useAdminActivity, latestActivity } from "@/hooks/useAdminActivity";
-import { InfoStrip } from "@/components/admin/InfoStrip";
 import { companyStatusLabelIt } from "@/lib/companyStatusLabel";
-import { IntestazioneArea } from "@/components/admin/fatturato/AreaUI";
 import { formatEuro } from "@/lib/formatEuro";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  Factory, Building2, Plus, ChevronDown, ChevronRight, AlertCircle, RefreshCw,
-  BadgeEuro, Globe, ShieldCheck, CreditCard, Mail, Percent, Save, Loader2, Play, Ban, Link2, Copy, Package, KeyRound, Search, Pencil, X,
+  Factory, Building2, Plus, BadgeEuro, ShieldCheck, Percent, Save, Loader2, Play, Ban, Link2, Copy, Package, KeyRound, Pencil, Settings2,
 } from "lucide-react";
 
 interface Rivenditore {
@@ -155,17 +159,39 @@ async function fetchProduttori(): Promise<{ produttori: Produttore[]; totals: { 
   };
 }
 
+/** L'ordine degli stati nell'elenco: attivi, in prova, sospesi, poi gli altri. */
+const ORDINE_STATI = ["active", "trial", "suspended"];
+const posizioneStato = (stato: string | null) => (ORDINE_STATI.indexOf(stato ?? "") + 100) % 100;
+const TONO_STATO: Record<string, TonoNumero> = { active: "buono", trial: "attenzione", suspended: "critico" };
+const statoAzienda = (stato: string | null) => <Stato tono={TONO_STATO[stato ?? ""] ?? "neutro"}>{companyStatusLabelIt(stato)}</Stato>;
+
+const COLONNE_RIVENDITORI: ColonnaElenco<Rivenditore>[] = [
+  { titolo: "Rivenditore", cella: (r) => <Link to={`/admin/aziende/${r.id}`} title="Apri la scheda azienda" className="font-medium hover:underline">{r.name}</Link> },
+  { titolo: "Stato", telefono: "destra", cella: (r) => statoAzienda(r.status) },
+  { titolo: "Piano", cella: (r) => r.plan_name ?? "—" },
+  { titolo: "Prezzo", numero: true, cella: (r) => (r.plan_name && r.plan_price > 0 ? formatEuro(r.plan_price) : "—") },
+  { titolo: "Chi paga", cella: (r) => (r.billing_comped ? "Il produttore" : "Il rivenditore") },
+];
+
+/** Una tendina della barra. */
+function Filtro({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className={TENDINA_STATO_BARRA} aria-label={label}><SelectValue /></SelectTrigger>
+      <SelectContent>{options.map(([id, testo]) => <SelectItem key={id} value={id}>{testo}</SelectItem>)}</SelectContent>
+    </Select>
+  );
+}
+
 export default function ProduttoriDashboard() {
   const { permissions: saPermissions } = useSuperAdminPermissions();
   const qc = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [billingFilter, setBillingFilter] = useState("all");
   const [sortKey, setSortKey] = useState("recent");
   const [inactiveOnly, setInactiveOnly] = useState(false);
-  const navigate = useNavigate();
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-produttori"],
@@ -193,22 +219,16 @@ export default function ProduttoriDashboard() {
       }
       return true;
     });
-    return [...arr].sort((a, b) => {
+    return arr.sort((a, b) => {
+      const stato = posizioneStato(a.status) - posizioneStato(b.status);
+      if (stato) return stato;
       if (sortKey === "name") return a.name.localeCompare(b.name);
       if (sortKey === "rivenditori") return b.rivenditori_count - a.rivenditori_count;
       return (b.created_at ?? "").localeCompare(a.created_at ?? "");
     });
   }, [produttori, search, statusFilter, billingFilter, sortKey, inactiveOnly, activity, nowMs]);
 
-  const gruppiStato = useMemo(() => {
-    const ordine = ["active", "trial", "suspended"];
-    const pos = (x: string) => (ordine.indexOf(x) < 0 ? 99 : ordine.indexOf(x));
-    const m = new Map<string, typeof filtered>();
-    for (const p of filtered) m.set(p.status ?? "", [...(m.get(p.status ?? "") ?? []), p]);
-    return [...m.entries()]
-      .sort(([a], [b]) => pos(a) - pos(b))
-      .map(([stato, lista]) => ({ stato, etichetta: companyStatusLabelIt(stato), produttori: lista }));
-  }, [filtered]);
+  const conStato = (stato: string) => ` (${produttori.filter((p) => p.status === stato).length})`;
 
   const inactiveCount = useMemo(() => {
     if (activityLoading) return undefined;
@@ -221,218 +241,72 @@ export default function ProduttoriDashboard() {
 
   if (!saPermissions.can_manage_companies) return <AccessDenied />;
 
+  const colonne: ColonnaElenco<Produttore>[] = [
+    { titolo: "Produttore", classe: "max-w-64 truncate", suggerimento: (p) => p.name, cella: (p) => p.name },
+    { titolo: "Stato", telefono: "destra", cella: (p) => statoAzienda(p.status) },
+    { titolo: "Email", telefono: "intera", classe: "max-w-60 truncate text-muted-foreground", suggerimento: (p) => p.admin_email, cella: (p) => p.admin_email ?? "—" },
+    { titolo: "Dominio", cella: (p) => p.custom_domain ? <span className="inline-flex items-center gap-1">{p.custom_domain}{p.custom_domain_verified && <ShieldCheck role="img" aria-label="Dominio verificato" className="h-3.5 w-3.5 text-emerald-600" />}</span> : "—" },
+    { titolo: "Ultimo accesso", cella: (p) => <LastAccessBadge lastSeen={latestActivity(activity[p.admin_user_id ?? ""])} nowMs={nowMs} loading={activityLoading} /> },
+    { titolo: "Rivenditori", numero: true, cella: (p) => p.rivenditori_count },
+    { titolo: "Chi paga", cella: (p) => (p.reseller_billing_mode === "reseller_paga" ? "Il rivenditore" : "Il produttore") },
+  ];
+
   return (
-    <div className="space-y-4 md:space-y-6">
-      <IntestazioneArea
-        icona={Factory}
-        titolo="Produttori"
-        spiegazione="Fabbriche white-label che gestiscono i propri rivenditori, col proprio brand e dominio."
-        badge={!isLoading && produttori.length > 0 ? <Badge variant="outline">{produttori.length} produttori</Badge> : undefined}
-        azioni={
-          <Button onClick={() => setCreateOpen(true)} className="gap-1.5" aria-label="Crea produttore">
-            <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Crea produttore</span>
-          </Button>
-        }
-      />
+    <PaginaAzienda titolo="Produttori" icona={Factory} nuovo={{ etichetta: "Crea produttore", breve: "Produttore", onClick: () => setCreateOpen(true) }}>
+      {isError && <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => refetch()}>Riprova</Button>}>Errore nel caricamento dei produttori.</Avviso>}
 
-      {/* Analytics: KPI ricchi + grafici (stile mega dashboard) */}
-      {!isLoading && !isError && produttori.length > 0 && <ProduttoriAnalytics produttori={produttori} inactiveCount={inactiveCount} onInactiveClick={() => setInactiveOnly(true)} />}
+      {!isLoading && !isError && produttori.length > 0 && <>
+        <ProduttoriAnalytics produttori={produttori} inactiveCount={inactiveCount} soloInattivi={inactiveOnly} onInactiveClick={() => setInactiveOnly((v) => !v)} />
+        <BarraElenco label="Filtri dei produttori" classeFiltri={FILTRI_A_CAPO}
+          sotto={<p aria-live="polite" className="mt-2 text-xs text-muted-foreground">{filtered.length} di {produttori.length} produttori</p>}>
+          <CampoRicerca etichetta="Cerca produttori" placeholder="Cerca nome, email, dominio…" valore={search} onCambia={setSearch} rigaIntera />
+          <Filtro label="Stato" value={statusFilter} onChange={setStatusFilter} options={[["all", "Tutti gli stati"], ["active", `Attivi${conStato("active")}`], ["trial", `In prova${conStato("trial")}`], ["suspended", `Sospesi${conStato("suspended")}`]]} />
+          <Filtro label="Fatturazione" value={billingFilter} onChange={setBillingFilter} options={[["all", "Tutti i modelli"], ["fabbrica_paga", "Paga il produttore"], ["reseller_paga", "Paga il rivenditore"]]} />
+          <Filtro label="Accessi" value={inactiveOnly ? "inattivi" : "all"} onChange={(v) => setInactiveOnly(v === "inattivi")} options={[["all", "Tutti gli accessi"], ["inattivi", "Solo inattivi / mai entrati"]]} />
+          <Filtro label="Ordina" value={sortKey} onChange={setSortKey} options={[["recent", "Più recenti"], ["name", "Nome A-Z"], ["rivenditori", "Più rivenditori"]]} />
+        </BarraElenco>
+      </>}
 
-      {isError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            <span>Errore nel caricamento dei produttori.</span>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="mr-1 h-3 w-3" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {!isLoading && !isError && produttori.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca nome, email, dominio…" className="pl-8" />
-          </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Stato" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti gli stati</SelectItem>
-              <SelectItem value="active">Attivi</SelectItem>
-              <SelectItem value="trial">In prova</SelectItem>
-              <SelectItem value="suspended">Sospesi</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={billingFilter} onValueChange={setBillingFilter}>
-            <SelectTrigger className="w-full sm:w-[170px]"><SelectValue placeholder="Fatturazione" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti i modelli</SelectItem>
-              <SelectItem value="fabbrica_paga">Paga il produttore</SelectItem>
-              <SelectItem value="reseller_paga">Paga il rivenditore</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={sortKey} onValueChange={setSortKey}>
-            <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Ordina" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recent">Più recenti</SelectItem>
-              <SelectItem value="name">Nome A-Z</SelectItem>
-              <SelectItem value="rivenditori">Più rivenditori</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-
-      {inactiveOnly && !isLoading && !isError && (
-        <button type="button" onClick={() => setInactiveOnly(false)} title="Rimuovi filtro">
-          <Badge variant="outline" className="gap-1 border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100">
-            Solo inattivi / mai entrati <X className="h-3 w-3" />
-          </Badge>
-        </button>
-      )}
-
-      {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
-        </div>
-      ) : produttori.length === 0 && !isError ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-            <Factory className="h-10 w-10 text-muted-foreground opacity-40" />
-            <div>
-              <p className="font-medium">Nessun produttore ancora</p>
-              <p className="mt-1 text-sm text-muted-foreground">Crea il primo produttore white-label per iniziare.</p>
-            </div>
-            <Button onClick={() => setCreateOpen(true)} className="gap-1.5">
-              <Plus className="h-4 w-4" /> Crea produttore
-            </Button>
-          </CardContent>
-        </Card>
-      ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Nessun produttore corrisponde ai filtri.
-          </CardContent>
-        </Card>
-      ) : (
-        // Raggruppati per stato (attivi, in prova, sospesi); due colonne su xl.
-        <div className="space-y-4">
-        {gruppiStato.map((g) => (
-        <section key={g.stato} className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.etichetta} · {g.produttori.length}</h2>
-        <ul className="grid items-start gap-2 xl:grid-cols-2">
-          {g.produttori.map((p) => {
-            const isOpen = expanded === p.id;
-            const rivMrr = p.rivenditori.reduce((s, r) => s + (r.plan_price || 0), 0);
-            const rivAttivi = p.rivenditori.filter((r) => r.status === "active").length;
-            const rivSospesi = p.rivenditori.filter((r) => r.status === "suspended").length;
-            return (
-              <li key={p.id} className="overflow-hidden rounded-xl border bg-card">
-                <button
-                  type="button"
-                  onClick={() => setExpanded(isOpen ? null : p.id)}
-                  className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted/40"
-                >
-                  {isOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <Factory className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate font-semibold">{p.name}</span>
-                      <Badge variant={p.status === "active" ? "default" : "secondary"} className="shrink-0">{companyStatusLabelIt(p.status)}</Badge>
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                      {p.admin_email && <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3" /> {p.admin_email}</span>}
-                      {p.custom_domain && (
-                        <span className="inline-flex items-center gap-1">
-                          <Globe className="h-3 w-3" /> {p.custom_domain}
-                          {p.custom_domain_verified && <ShieldCheck className="h-3 w-3 text-emerald-600" />}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                    <LastAccessBadge lastSeen={latestActivity(activity[p.admin_user_id ?? ""])} nowMs={nowMs} loading={activityLoading} />
-                    <Badge variant="outline" className="gap-1">
-                      <Building2 className="h-3.5 w-3.5" /> {p.rivenditori_count} rivend.
-                    </Badge>
-                    <Badge variant="outline" className="hidden gap-1 sm:inline-flex">
-                      {p.reseller_billing_mode === "reseller_paga"
-                        ? <><CreditCard className="h-3.5 w-3.5" /> Paga il rivend.</>
-                        : <><Factory className="h-3.5 w-3.5" /> Paga il produttore</>}
-                    </Badge>
-                  </div>
-                </button>
-
-                {isOpen && (
-                  <div className="border-t bg-muted/20 px-4 py-3">
-                    <InfoStrip items={[
-                      { label: "Cliente da", value: p.created_at ? new Date(p.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—" },
-                      { label: "MRR rivenditori", value: `${formatEuro(rivMrr)}/mese` },
-                      { label: "Rivenditori attivi", value: rivAttivi },
-                      { label: "Rivenditori sospesi", value: rivSospesi },
-                      { label: "Sconto wholesale", value: `${p.wholesale_pct}%` },
-                      { label: "Tetto rivenditori", value: p.reseller_limit > 0 ? p.reseller_limit : "illimitato" },
-                    ]} />
-                    <ProduttoreActions p={p} onChanged={() => qc.invalidateQueries({ queryKey: ["admin-produttori"] })} />
-                    <WholesaleControl
-                      produttoreId={p.id}
-                      initialPct={p.wholesale_pct}
-                      onSaved={() => qc.invalidateQueries({ queryKey: ["admin-produttori"] })}
-                    />
-                    <div className="mb-3">
-                      <ChargeControl produttoreId={p.id} produttoreName={p.name} />
-                    </div>
-                    <ProduttorePiani produttoreId={p.id} />
-                    <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Rivenditori ({p.rivenditori_count})
-                      {p.rivenditori_count > 0 && <> · {p.comped_count} comped</>}
-                    </div>
-                    {p.rivenditori_count === 0 ? (
-                      <p className="text-sm text-muted-foreground">Nessun rivenditore creato da questo produttore.</p>
-                    ) : (
-                      <ul className="divide-y">
-                        {p.rivenditori.map((r) => (
-                          <li key={r.id}>
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/admin/aziende/${r.id}`)}
-                              title="Apri la scheda azienda"
-                              className="-mx-1 flex w-full items-center justify-between gap-2 rounded px-1 py-2 text-left transition-colors first:pt-0 last:pb-0 hover:bg-muted/50"
-                            >
-                              <span className="truncate text-sm font-medium">{r.name}</span>
-                              <div className="flex shrink-0 items-center gap-1.5">
-                                <Badge variant="secondary" className="text-[11px]">{companyStatusLabelIt(r.status)}</Badge>
-                                {r.plan_name && (
-                                  <Badge variant="outline" className="hidden gap-1 text-[11px] sm:inline-flex">
-                                    <Package className="h-3 w-3" /> {r.plan_name}{r.plan_price > 0 ? ` · ${formatEuro(r.plan_price)}` : ""}
-                                  </Badge>
-                                )}
-                                {r.billing_comped
-                                  ? <Badge variant="outline" className="gap-1 border-emerald-200 text-[11px] text-emerald-700"><Factory className="h-3 w-3" /> Comped</Badge>
-                                  : <Badge variant="outline" className="gap-1 border-blue-200 text-[11px] text-blue-700"><CreditCard className="h-3 w-3" /> Paga</Badge>}
-                                <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                              </div>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        </section>
-        ))}
-        </div>
-      )}
+      {isLoading ? <Skeleton className="h-40 w-full" />
+        : produttori.length === 0 ? !isError && <Card><StatoVuoto icona={Factory} titolo="Nessun produttore ancora"
+          testo="I produttori sono fabbriche white-label che gestiscono i propri rivenditori, col proprio brand e dominio. Crea il primo per iniziare." /></Card>
+        : filtered.length === 0 ? <Card><p className="p-6 text-center text-sm text-muted-foreground">Nessun produttore corrisponde ai filtri.</p></Card>
+        : (
+          <Card className={SCHEDA_ELENCO}>
+            <ElencoTabella nome="Elenco produttori" colonne={colonne} righe={filtered} chiave={(p) => p.id}
+              dettaglio={(p) => <DettaglioProduttore p={p} onChanged={() => qc.invalidateQueries({ queryKey: ["admin-produttori"] })} />} />
+          </Card>
+        )}
 
       <CreateProduttoreDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </div>
+    </PaginaAzienda>
+  );
+}
+
+function DettaglioProduttore({ p, onChanged }: { p: Produttore; onChanged: () => void }) {
+  return (
+    <DettaglioRiga>
+      <Valori voci={[
+        { nome: "Cliente da", valore: p.created_at ? new Date(p.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—" },
+        { nome: "MRR rivenditori", valore: `${formatEuro(p.rivenditori.reduce((s, r) => s + (r.plan_price || 0), 0))}/mese` },
+        { nome: "Rivenditori attivi", valore: p.rivenditori.filter((r) => r.status === "active").length },
+        { nome: "Rivenditori sospesi", valore: p.rivenditori.filter((r) => r.status === "suspended").length },
+        { nome: "Sconto wholesale", valore: `${p.wholesale_pct}%` },
+        { nome: "Tetto rivenditori", valore: p.reseller_limit > 0 ? p.reseller_limit : "illimitato" },
+      ]} />
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+        <Riquadro titolo="Gestione produttore" icona={Settings2}>
+          <ProduttoreActions p={p} onChanged={onChanged} />
+          <WholesaleControl produttoreId={p.id} initialPct={p.wholesale_pct} onSaved={onChanged} />
+          <ChargeControl produttoreId={p.id} produttoreName={p.name} />
+        </Riquadro>
+        <ProduttorePiani produttoreId={p.id} />
+      </div>
+      <Riquadro titolo={`Rivenditori (${p.rivenditori_count})`} icona={Building2} pieno
+        nota={p.rivenditori_count === 0 ? "Nessun rivenditore creato da questo produttore." : `${p.comped_count} gratuiti: li paga il produttore`}>
+        {p.rivenditori_count > 0 && <ElencoTabella nome={`Rivenditori di ${p.name}`} colonne={COLONNE_RIVENDITORI} righe={p.rivenditori} chiave={(r) => r.id} />}
+      </Riquadro>
+    </DettaglioRiga>
   );
 }
 
@@ -473,29 +347,26 @@ function ProduttoreActions({ p, onChanged }: { p: Produttore; onChanged: () => v
   const limitDirty = String(p.reseller_limit ?? 0) !== limit.trim();
 
   return (
-    <div className="mb-3 space-y-2 rounded-lg border bg-background p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">Gestione produttore</span>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {p.status === "suspended" ? (
-            <Button size="sm" variant="outline" className="gap-1.5" disabled={setConfig.isPending} onClick={() => setConfig.mutate({ status: "active" })}>
-              <Play className="h-3.5 w-3.5" /> Riattiva
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" className="gap-1.5 text-destructive" disabled={setConfig.isPending} onClick={() => setSuspendOpen(true)}>
-              <Ban className="h-3.5 w-3.5" /> Sospendi
-            </Button>
-          )}
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={reinvite.isPending} onClick={() => reinvite.mutate()}>
-            {reinvite.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Reinvito
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {p.status === "suspended" ? (
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={setConfig.isPending} onClick={() => setConfig.mutate({ status: "active" })}>
+            <Play className="h-3.5 w-3.5" /> Riattiva
           </Button>
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setAccessOpen(true)}>
-            <KeyRound className="h-3.5 w-3.5" /> Accesso
+        ) : (
+          <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} text-destructive`} disabled={setConfig.isPending} onClick={() => setSuspendOpen(true)}>
+            <Ban className="h-3.5 w-3.5" /> Sospendi
           </Button>
-          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-3.5 w-3.5" /> Modifica
-          </Button>
-        </div>
+        )}
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={reinvite.isPending} onClick={() => reinvite.mutate()}>
+          {reinvite.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Reinvito
+        </Button>
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setAccessOpen(true)}>
+          <KeyRound className="h-3.5 w-3.5" /> Accesso
+        </Button>
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setEditOpen(true)}>
+          <Pencil className="h-3.5 w-3.5" /> Modifica
+        </Button>
       </div>
 
       {accessLink && (
@@ -510,7 +381,7 @@ function ProduttoreActions({ p, onChanged }: { p: Produttore; onChanged: () => v
         <span className="text-xs text-muted-foreground">(0 = illimitato)</span>
         <div className="ml-auto flex items-center gap-1.5">
           <Input type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} className="h-8 w-20" aria-label="Tetto rivenditori" />
-          <Button size="sm" className="gap-1.5" disabled={!limitDirty || setConfig.isPending} onClick={() => {
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!limitDirty || setConfig.isPending} onClick={() => {
             const n = Number(limit);
             if (!Number.isInteger(n) || n < 0) { toast.error("Il tetto deve essere un intero ≥ 0"); return; }
             setConfig.mutate({ reseller_limit: n });
@@ -562,7 +433,7 @@ function ProduttoreActions({ p, onChanged }: { p: Produttore; onChanged: () => v
           onChanged();
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -584,7 +455,7 @@ function WholesaleControl({ produttoreId, initialPct, onSaved }: { produttoreId:
   });
   const dirty = String(initialPct ?? 0) !== pct.trim();
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-3">
+    <div className="flex flex-wrap items-center gap-2">
       <Percent className="h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0">
         <span className="text-sm font-medium">Sconto wholesale</span>
@@ -598,7 +469,7 @@ function WholesaleControl({ produttoreId, initialPct, onSaved }: { produttoreId:
           aria-label="Percentuale sconto wholesale"
         />
         <span className="text-sm text-muted-foreground">%</span>
-        <Button size="sm" className="gap-1.5" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
           Salva
         </Button>
@@ -655,13 +526,13 @@ function ChargeControl({ produttoreId, produttoreName }: { produttoreId: string;
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-3">
+      <div className="flex flex-wrap items-center gap-2">
         <BadgeEuro className="h-4 w-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0">
           <span className="text-sm font-medium">Conto wholesale</span>
           <span className="ml-1 text-xs text-muted-foreground">addebito sulla carta del produttore</span>
         </div>
-        <Button size="sm" variant="outline" className="ml-auto gap-1.5" disabled={preview.isPending || charge.isPending} onClick={() => preview.mutate()}>
+        <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} ml-auto`} disabled={preview.isPending || charge.isPending} onClick={() => preview.mutate()}>
           {preview.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeEuro className="h-3.5 w-3.5" />}
           Anteprima addebito
         </Button>
@@ -743,28 +614,23 @@ function ProduttorePiani({ produttoreId }: { produttoreId: string }) {
   });
 
   return (
-    <div className="mb-3 rounded-lg border bg-background p-3">
-      <div className="mb-2 flex items-center gap-2 text-sm font-medium"><Package className="h-4 w-4 text-muted-foreground" /> Piani personalizzati</div>
+    <Riquadro titolo="Piani personalizzati" icona={Package}>
       {plans.length > 0 ? (
-        <ul className="mb-2 divide-y">
-          {plans.map((pl) => (
-            <li key={pl.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-              <span className="truncate">{pl.name} <span className="text-muted-foreground">· {formatEuro(pl.price_monthly)}/mese</span></span>
-              <Button size="sm" variant="ghost" className="h-7 shrink-0 text-destructive" disabled={deactivate.isPending} onClick={() => deactivate.mutate(pl.id)}>Disattiva</Button>
-            </li>
-          ))}
-        </ul>
+        <div className="-mx-3 -mt-3 border-b sm:-mx-4">
+          <ElencoTabella nome="Piani personalizzati" righe={plans} chiave={(pl) => pl.id}
+            colonne={[{ titolo: "Piano", cella: (pl) => pl.name }, { titolo: "Prezzo al mese", numero: true, cella: (pl) => formatEuro(pl.price_monthly) }]}
+            comandi={(pl) => <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={deactivate.isPending} onClick={() => deactivate.mutate(pl.id)}>Disattiva</Button>} />
+        </div>
       ) : (
-        <p className="mb-2 text-xs text-muted-foreground">Nessun piano personalizzato. Creane uno per offrirlo ai rivenditori di questo produttore.</p>
+        <p className="text-xs text-muted-foreground">Nessun piano personalizzato. Creane uno per offrirlo ai rivenditori di questo produttore.</p>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome piano (es. Plus)" className="h-8 min-w-[140px] flex-1" maxLength={80} />
         <Input type="number" min={0} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="€/mese" className="h-8 w-24" />
-        <Button size="sm" className="gap-1.5" disabled={create.isPending || !name.trim()} onClick={() => create.mutate()}>
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={create.isPending || !name.trim()} onClick={() => create.mutate()}>
           {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Crea
         </Button>
       </div>
-    </div>
+    </Riquadro>
   );
 }
-

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Activity, HardDrive, RefreshCw } from "lucide-react";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { Activity, HardDrive } from "lucide-react";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { MonitorSpazio } from "@/components/admin/MonitorSpazio";
 import { Avvisi } from "@/components/admin/consumi/Avvisi";
 import { DettaglioAzienda } from "@/components/admin/consumi/DettaglioAzienda";
@@ -16,8 +16,9 @@ import { Cerca, ElencoSalute, Filtro, FineElenco, Vuoto } from "@/components/adm
 import { Tabella } from "@/components/admin/platform-health/Tabella";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
 
 const sezioni = [
   { id: "attivita", label: "Attività", icon: Activity },
@@ -62,24 +63,11 @@ export default function ConsumiAziendePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-3 p-3 pb-20 sm:p-5 md:pb-5">
-      <AdminHeroHeader
-        icon={Activity}
-        title="Consumi per azienda"
-        subtitle="Costi, credito e problemi."
-        compact
-        numeri={vista === "attivita" && query.data ? numeri(query.data) : []}
-        actions={
-          <Button type="button" variant="outline" size="sm" aria-label="Aggiorna" disabled={inLettura}
-            onClick={() => void (vista === "spazio" ? queryClient.refetchQueries({ queryKey: chiaveSpazio }) : aggiorna())}>
-            <RefreshCw aria-hidden="true" className={cn("h-4 w-4 sm:mr-1.5", inLettura && "animate-spin")} /><span className="max-sm:hidden">Aggiorna</span>
-          </Button>
-        }
-      />
-      <AdminHubTabs activeTab={vista} tabs={[...sezioni]} ariaLabel="Sezioni consumi"
-        onChange={(v) => scrivi({ vista: v === "spazio" ? v : "", cerca: "", modulo: "", mostra: "" })} />
-
-      <section role="tabpanel" id={"hub-panel-" + vista} aria-labelledby={"hub-tab-" + vista} className="space-y-3">
+    <PaginaAzienda titolo="Consumi per azienda" icona={Activity}
+      azioni={<BottoneAggiorna inCorso={inLettura} onClick={() => void (vista === "spazio" ? queryClient.refetchQueries({ queryKey: chiaveSpazio }) : aggiorna())} />}
+      schede={{ label: "Sezioni consumi", voci: sezioni, scelta: vista, onCambia: (v) => scrivi({ vista: v === "spazio" ? v : "", cerca: "", modulo: "", mostra: "" }) }}>
+      <TabsContent value={vista} className="mt-0 space-y-3">
+        {vista === "attivita" && <NumeriPagina titolo="Consumi" inAttesa={query.isPending} numeri={numeri(query.data)} />}
         {vista === "spazio" ? <MonitorSpazio cerca={cerca} modulo={params.get("modulo") ?? ""} quasiPiene={params.get("mostra") === "piene"} scrivi={scrivi} /> : <>
           {query.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
             <span>{query.data ? "Aggiornamento non riuscito. Sono visibili gli ultimi dati letti." : "Impossibile caricare i consumi."}</span>
@@ -88,14 +76,14 @@ export default function ConsumiAziendePage() {
           {query.data && <Avvisi avvisi={avvisi(query.data)} />}
           <Elenco dati={query.data} inAttesa={query.isPending} giorni={giorni} ordine={ordine} cerca={cerca} scrivi={scrivi} />
         </>}
-      </section>
-    </div>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
-function numeri(dati: Riepilogo) {
-  const interna = rigaInterna(dati);
-  const t = somme([...dati.righe.filter((r) => r.company_id), ...(interna ? [interna] : [])]);
+function numeri(dati?: Riepilogo) {
+  const interna = dati ? rigaInterna(dati) : null;
+  const t = somme([...(dati?.righe ?? []).filter((r) => r.company_id), ...(interna ? [interna] : [])]);
   const variazione = t.prima > 0 ? Math.round((t.costo - t.prima) / t.prima * 100) : null;
   return [
     {
@@ -177,10 +165,6 @@ function Elenco({ dati, inAttesa, giorni, ordine, cerca, scrivi }: {
           Nessuna azienda corrisponde alla ricerca.
           <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { scrivi({ cerca: "" }); tornaAllaRicerca(); }}>Azzera</Button>
         </Vuoto>}
-        {/* Da telefono e tablet la testata non mostra i numeri. */}
-        {(trovate.length > 0 || internaTrovata) && <p className="border-b px-4 py-2 text-xs text-muted-foreground sm:px-5 lg:hidden">
-          Costo <strong className="text-foreground">{euro(totale.costo)}</strong> · Portafoglio <strong className="text-foreground">{euro(totale.portafoglio)}</strong> · Omaggio <strong className="text-foreground">{euro(totale.omaggio)}</strong>
-        </p>}
         {(trovate.length > 0 || internaTrovata) && <GraficoAndamento righe={[...trovate, ...(internaTrovata ? [internaTrovata] : [])]} giorni={giorni} className="border-b px-4 py-3 sm:px-5" />}
         {(trovate.length > 0 || internaTrovata) && <Tabella
           titolo="Consumi per azienda"

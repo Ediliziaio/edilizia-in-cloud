@@ -1,37 +1,24 @@
 /**
- * AdminAITestLab — AI Test Lab dashboard per super_admin.
- *
- * Confronto costi/latency/quality dei modelli AI usati nelle 7 feature
- * (silvio_admin_chat, silvio_chat cliente, ai-quote-from-capture, ecc.)
- *
- * Legge da `ai_test_runs` aggregato. KPI per modello:
- *  - Costo medio per chiamata
- *  - Latency p50/p95
- *  - User rating medio (1-5 stelle)
- *  - Numero chiamate
- *  - Costo cumulativo periodo
- *
- * Gating: solo super_admin (route in adminRoutes.tsx con RequireSuperAdmin).
+ * Prove modelli: in cima il traffico vero del router (`ProveModelliRouter`), sotto, richiudibili, le chiamate di prova
+ * della Demo registrate in `ai_test_runs`. Le prove a pagamento e la base di conoscenza stanno in «Altre azioni».
  */
-
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { escapeCsvCell } from "@/lib/csvExport";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { ApriRiga, Avviso, Riquadro, Stato, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { Sparkline } from "@/components/admin/ai-shared/Sparkline";
 import { ProveModelliRouter } from "@/components/admin/ai-monitor/ProveModelliRouter";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
-import {
-  Coins, Zap, Star, FlaskConical, TrendingUp, RefreshCw, Brain, Database,
-  ChevronDown, ChevronRight, Download, CheckCircle2, XCircle, Beaker,
-} from "lucide-react";
-import { Sparkline } from "@/components/admin/ai-shared/Sparkline";
+import { Beaker, Database, Download } from "lucide-react";
 
 type Period = "24h" | "7d" | "30d" | "90d";
 
@@ -69,7 +56,6 @@ interface ModelStat {
   avg_input_tokens: number;
   avg_output_tokens: number;
   last_call_at: string;
-  // 🆕 trend giornaliero per sparkline + drill-down ultime chiamate
   daily_trend: DailyTrendPoint[];
   recent_calls: RecentCall[];
 }
@@ -78,33 +64,25 @@ const FEATURE_LABELS: Record<string, string> = {
   silvio_admin_chat: "Silvio Superadmin",
   silvio_chat: "Silvio Cliente",
   ai_quote_from_capture: "Preventivo da foto",
-  ai_orchestrator: "Council orchestrator",
-  doc_router: "Document router",
+  ai_orchestrator: "Consiglio di agenti",
+  doc_router: "Smistamento documenti",
   computo_ai_extract: "Estrazione computo",
 };
 
-const PROVIDER_COLORS: Record<string, string> = {
-  anthropic: "bg-orange-100 text-orange-700 border-orange-300",
-  openai: "bg-emerald-100 text-emerald-700 border-emerald-300",
-  google: "bg-blue-100 text-blue-700 border-blue-300",
-  moonshotai: "bg-violet-100 text-violet-700 border-violet-300",
-  deepseek: "bg-cyan-100 text-cyan-700 border-cyan-300",
-  "x-ai": "bg-slate-100 text-slate-700 border-slate-300",
-  "meta-llama": "bg-indigo-100 text-indigo-700 border-indigo-300",
-  mistralai: "bg-rose-100 text-rose-700 border-rose-300",
-};
+const PERIODI: Record<Period, string> = { "24h": "Ultime 24 ore", "7d": "7 giorni", "30d": "30 giorni", "90d": "90 giorni" };
 
 const fmtUSD = (v: number, decimals = 4) =>
-  `$${Number(v).toFixed(decimals)}`;
+  `${Number(v).toFixed(decimals).replace(".", ",")} $`;
 
 const fmtMs = (v: number) =>
-  v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`;
+  v >= 1000 ? `${(v / 1000).toFixed(1).replace(".", ",")} s` : `${Math.round(v)} ms`;
 
 export default function AdminAITestLab() {
   const [period, setPeriod] = useState<Period>("7d");
   const [feature, setFeature] = useState<string>("all");
+  const [aperta, setAperta] = useState(false);
 
-  const { data: stats, isLoading, refetch, isFetching } = useQuery({
+  const { data: stats, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-ai-test-lab-stats", period, feature],
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -126,7 +104,7 @@ export default function AdminAITestLab() {
 
       // Group by (model_id, feature)
       const groups = new Map<string, ModelStat>();
-      // 🆕 Buffer per drill-down: ultime calls + daily trend per ogni gruppo
+      // Buffer per drill-down: ultime calls + daily trend per ogni gruppo
       const dailyByKey = new Map<string, Map<string, { cost: number; calls: number; latency_sum: number }>>();
       const recentByKey = new Map<string, RecentCall[]>();
 
@@ -146,7 +124,7 @@ export default function AdminAITestLab() {
         const rating = r.user_rating != null ? Number(r.user_rating) : null;
         const createdAt = String(r.created_at);
 
-        // 🆕 daily trend
+        // daily trend
         const dailyMap = dailyByKey.get(key) ?? new Map();
         const dk = dayKey(new Date(createdAt));
         const dEntry = dailyMap.get(dk) ?? { cost: 0, calls: 0, latency_sum: 0 };
@@ -156,7 +134,7 @@ export default function AdminAITestLab() {
         dailyMap.set(dk, dEntry);
         dailyByKey.set(key, dailyMap);
 
-        // 🆕 recent calls (max 10 per gruppo, già ordinato desc dalla query)
+        // recent calls (max 10 per gruppo, già ordinato desc dalla query)
         const recents = recentByKey.get(key) ?? [];
         if (recents.length < 10) {
           recents.push({
@@ -225,7 +203,7 @@ export default function AdminAITestLab() {
         }
       }
 
-      // 🆕 Riempie daily_trend (incluso giorni a 0 nel range richiesto) e recent_calls
+      // Riempie daily_trend (incluso giorni a 0 nel range richiesto) e recent_calls
       const periodStart = new Date(Date.now() - parsePeriodMs(period));
       periodStart.setHours(0, 0, 0, 0);
       const today = new Date();
@@ -264,7 +242,7 @@ export default function AdminAITestLab() {
     { n_calls: 0, total_cost: 0, models: new Set<string>() }
   );
 
-  // 🆕 Export CSV: 1 riga per (modello × feature)
+  // Export CSV: 1 riga per (modello × feature)
   const handleExportCSV = () => {
     if (!stats || stats.length === 0) return;
     const header = [
@@ -310,326 +288,115 @@ export default function AdminAITestLab() {
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="space-y-6 p-4 md:p-6">
-      {/* 15/11/2026: in cima il traffico vero del router; sotto, richiudibili, le prove della demo. */}
-      <ProveModelliRouter />
-
-      <details className="group rounded-xl border bg-card">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
-          <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
-          Prove della demo e strumenti
-          <span className="font-normal text-muted-foreground">— chiamate registrate in ai_test_runs, smoke test, base di conoscenza</span>
-        </summary>
-      <div className="space-y-4 border-t p-4">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-center gap-3">
-          <FlaskConical className="h-8 w-8 text-violet-600" />
-          <div>
-            <h1 className="text-lg font-semibold">Prove della demo</h1>
-            <p className="text-sm text-muted-foreground">
-              Le chiamate registrate per Demo Azienda con il modello scelto a mano
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <SmokeTestButton onComplete={() => refetch()} />
-          <KbIngestButton />
-          {stats && stats.length > 0 && (
-            <Button variant="outline" size="sm" onClick={handleExportCSV} title="Esporta confronto modelli in CSV" className="hidden sm:inline-flex">
-              <Download className="h-4 w-4 mr-2" />
-              CSV
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? "animate-spin" : ""}`} />
-            Aggiorna
-          </Button>
-        </div>
-      </div>
-
-      {/* Filtro periodo */}
-      <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
-        <TabsList>
-          <TabsTrigger value="24h">Ultime 24h</TabsTrigger>
-          <TabsTrigger value="7d">7 giorni</TabsTrigger>
-          <TabsTrigger value="30d">30 giorni</TabsTrigger>
-          <TabsTrigger value="90d">90 giorni</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* Filtro feature — scroll-x mobile, wrap su sm+ */}
-      <Tabs value={feature} onValueChange={setFeature}>
-        <TabsList className="h-auto overflow-x-auto sm:flex-wrap whitespace-nowrap [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1">
-          <TabsTrigger value="all">Tutte le feature</TabsTrigger>
-          {Object.entries(FEATURE_LABELS).map(([k, v]) => (
-            <TabsTrigger key={k} value={k}>{v}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {/* KPI top-line */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Chiamate totali</p>
-                <p className="text-2xl font-bold mt-1">{totals.n_calls.toLocaleString("it-IT")}</p>
-              </div>
-              <Zap className="h-5 w-5 text-muted-foreground" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Costo totale</p>
-                <p className="text-2xl font-bold mt-1 text-emerald-600">{fmtUSD(totals.total_cost, 4)}</p>
-              </div>
-              <Coins className="h-5 w-5 text-emerald-600" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Modelli usati</p>
-                <p className="text-2xl font-bold mt-1">{totals.models.size}</p>
-              </div>
-              <FlaskConical className="h-5 w-5 text-muted-foreground" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Costo medio/call</p>
-                <p className="text-2xl font-bold mt-1">
-                  {totals.n_calls > 0 ? fmtUSD(totals.total_cost / totals.n_calls, 4) : "—"}
-                </p>
-              </div>
-              <TrendingUp className="h-5 w-5 text-muted-foreground" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tabella modelli */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base">Confronto modelli</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-6 space-y-2">
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
-            </div>
-          ) : !stats || stats.length === 0 ? (
-            <div className="p-12 text-center text-sm text-muted-foreground">
-              Nessuna chiamata AI nel periodo selezionato.
-              <br />
-              <span className="text-xs">I dati arrivano automaticamente da silvio-admin-chat e altre edge function tracciate.</span>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 w-6"></th>
-                    <th className="px-3 py-2 text-left">Modello</th>
-                    <th className="px-3 py-2 text-left">Feature</th>
-                    <th className="px-3 py-2 text-right">N° calls</th>
-                    <th className="px-3 py-2 text-right">Costo medio</th>
-                    <th className="px-3 py-2 text-right">Costo totale</th>
-                    <th className="px-3 py-2 text-right">P50</th>
-                    <th className="px-3 py-2 text-right">P95</th>
-                    <th className="px-3 py-2 text-right">Rating</th>
-                    <th className="px-3 py-2 text-left">Trend costo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {stats.map((s) => (
-                    <ModelStatRow key={`${s.model_id}__${s.feature}`} stat={s} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      </div>
-      </details>
-    </div>
-  );
-}
-
-/**
- * ModelStatRow — riga espandibile per la tabella confronto modelli.
- * Click → drill-down con sparkline + ultime 10 chiamate.
- */
-function ModelStatRow({ stat }: { stat: ModelStat }) {
-  const [expanded, setExpanded] = useState(false);
-  const providerColor = PROVIDER_COLORS[stat.provider] ?? "bg-muted text-muted-foreground";
-  const hasData = stat.daily_trend.length >= 2 || stat.recent_calls.length > 0;
+  const prova = useProvaVeloce(() => void refetch());
+  const conoscenza = useRicaricaConoscenza();
 
   return (
     <>
-      <tr
-        className={`border-t hover:bg-muted/30 ${hasData ? "cursor-pointer" : ""}`}
-        onClick={() => hasData && setExpanded((e) => !e)}
-      >
-        <td className="px-2 py-2 text-muted-foreground">
-          {hasData ? (
-            expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />
-          ) : null}
-        </td>
-        <td className="px-3 py-2">
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className={`text-[10px] ${providerColor}`}>
-              {stat.provider}
-            </Badge>
-            <span className="font-mono text-xs">{stat.model_id.split("/").slice(1).join("/")}</span>
+      <ProveModelliRouter />
+      <ComandiPagina altre={[
+        { etichetta: prova.inCorso === "recommended" ? "Prova in corso…" : "Prova un modello per fornitore (20)", icona: Beaker, gruppo: "Prove a pagamento", disabled: !!prova.inCorso, onSelect: () => prova.avvia("recommended") },
+        { etichetta: prova.inCorso === "all" ? "Prova in corso…" : "Prova tutti (5 minuti, circa 0,20 $)", icona: Beaker, gruppo: "Prove a pagamento", disabled: !!prova.inCorso, onSelect: () => prova.avvia("all") },
+        { etichetta: conoscenza.inCorso ? "Importazione in corso…" : "Importa MEGA_CERVELLO", icona: Database, gruppo: "Base di conoscenza", disabled: conoscenza.inCorso, onSelect: () => void conoscenza.avvia() },
+        ...(stats?.length ? [{ etichetta: "Esporta il confronto in CSV", icona: Download, gruppo: "Esporta", onSelect: handleExportCSV }] : []),
+      ]} />
+      {prova.inCorso && <Avviso>Prova dei modelli in corso: può durare qualche minuto.</Avviso>}
+      {conoscenza.inCorso && <Avviso>Importazione della base di conoscenza in corso: può durare diversi minuti.</Avviso>}
+      {conoscenza.esito && <p className="px-1 text-xs text-muted-foreground">Base di conoscenza: {conoscenza.esito.inserted} parti su {conoscenza.esito.total_chunks}, {conoscenza.esito.sections_covered?.length ?? 0} sezioni.</p>}
+
+      <Riquadro titolo="Prove della demo" nota="Le chiamate registrate per Demo Azienda con il modello scelto a mano." pieno
+        azioni={<ApriRiga aperta={aperta} nome="prove della demo" onClick={() => setAperta(!aperta)} />}>
+        {aperta && <>
+          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 sm:px-4">
+            <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+              <SelectTrigger aria-label="Periodo" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(PERIODI).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select value={feature} onValueChange={setFeature}>
+              <SelectTrigger aria-label="Funzione" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tutte le funzioni</SelectItem>
+                {Object.entries(FEATURE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />
+            <Valori className="sm:ml-auto" voci={[
+              { nome: "Chiamate", valore: totals.n_calls.toLocaleString("it-IT") },
+              { nome: "Costo", valore: fmtUSD(totals.total_cost, 4) },
+              { nome: "Per chiamata", valore: totals.n_calls > 0 ? fmtUSD(totals.total_cost / totals.n_calls, 4) : "—" },
+              { nome: "Modelli", valore: totals.models.size },
+            ]} />
           </div>
-        </td>
-        <td className="px-3 py-2 text-xs text-muted-foreground">
-          {FEATURE_LABELS[stat.feature] ?? stat.feature}
-        </td>
-        <td className="px-3 py-2 text-right font-mono text-xs">{stat.n_calls}</td>
-        <td className="px-3 py-2 text-right font-mono text-xs">{fmtUSD(stat.avg_cost_usd, 6)}</td>
-        <td className="px-3 py-2 text-right font-mono text-xs font-semibold">{fmtUSD(stat.total_cost_usd, 4)}</td>
-        <td className="px-3 py-2 text-right font-mono text-xs">{fmtMs(stat.p50_latency_ms)}</td>
-        <td className="px-3 py-2 text-right font-mono text-xs text-amber-600">{fmtMs(stat.p95_latency_ms)}</td>
-        <td className="px-3 py-2 text-right">
-          {stat.avg_rating != null ? (
-            <span className="inline-flex items-center gap-1 text-xs">
-              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-              {stat.avg_rating.toFixed(1)}
-              <span className="text-muted-foreground">({stat.rated_count})</span>
-            </span>
+          {isLoading ? (
+            <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+          ) : error ? (
+            <Avviso critico className="m-3">Non riesco a leggere le prove della demo: {(error as Error).message}</Avviso>
+          ) : !stats?.length ? (
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nessuna chiamata AI nel periodo selezionato.</p>
           ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          )}
-        </td>
-        <td className="px-3 py-2">
-          {stat.daily_trend.length >= 2 ? (
-            <Sparkline
-              data={stat.daily_trend.map((d) => ({ date: d.date, value: d.cost_usd }))}
-              tooltipPrefix="Costo del giorno"
-              formatValue={(v) => fmtUSD(v, 4)}
-              trendDirection="lower-is-better"
-              width={80}
-              height={20}
+            <ElencoTabella
+              nome="Confronto modelli"
+              righe={stats}
+              chiave={(s) => `${s.model_id}__${s.feature}`}
+              colonne={[
+                { titolo: "Modello", cella: (s) => <span title={s.model_id}>{s.model_id.split("/").slice(1).join("/") || s.model_id}</span> },
+                { titolo: "Fornitore", cella: (s) => s.provider },
+                { titolo: "Funzione", cella: (s) => FEATURE_LABELS[s.feature] ?? s.feature },
+                { titolo: "Chiamate", numero: true, cella: (s) => s.n_calls },
+                { titolo: "Costo medio", numero: true, cella: (s) => fmtUSD(s.avg_cost_usd, 6) },
+                { titolo: "Costo totale", numero: true, cella: (s) => fmtUSD(s.total_cost_usd, 4) },
+                { titolo: "Tempo tipico", numero: true, cella: (s) => fmtMs(s.p50_latency_ms) },
+                { titolo: "Tempo lento", numero: true, cella: (s) => fmtMs(s.p95_latency_ms) },
+                { titolo: "Voto", numero: true, cella: (s) => s.avg_rating != null ? `${s.avg_rating.toFixed(1).replace(".", ",")} (${s.rated_count})` : "—" },
+                { titolo: "Andamento", telefono: "destra", cella: (s) => s.daily_trend.length >= 2 ? (
+                  <Sparkline data={s.daily_trend.map((d) => ({ date: d.date, value: d.cost_usd }))} tooltipPrefix="Costo giornaliero" formatValue={(v) => fmtUSD(v, 4)} trendDirection="lower-is-better" width={70} height={20} />
+                ) : "—" },
+              ]}
+              dettaglio={(s) => (s.daily_trend.length >= 2 || s.recent_calls.length > 0) && <DettaglioModello stat={s} />}
             />
-          ) : (
-            <span className="text-[10px] text-muted-foreground">—</span>
           )}
-        </td>
-      </tr>
-
-      {expanded && hasData && (
-        <tr className="bg-muted/20">
-          <td colSpan={10} className="px-6 py-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Trend giornaliero esteso (sparkline grande) */}
-              <div className="rounded-md border bg-background p-3">
-                <p className="text-xs font-medium text-muted-foreground mb-2">
-                  Costo giornaliero · ultimi {stat.daily_trend.length} giorni
-                </p>
-                <div className="flex items-center justify-between gap-3">
-                  <Sparkline
-                    data={stat.daily_trend.map((d) => ({ date: d.date, value: d.cost_usd }))}
-                    width={240}
-                    height={40}
-                    trendDirection="lower-is-better"
-                    showLastValue
-                    formatValue={(v) => fmtUSD(v, 4)}
-                  />
-                  <div className="text-right text-[10px] space-y-0.5">
-                    <p className="text-muted-foreground">
-                      Avg: <span className="font-mono">{fmtUSD(stat.daily_trend.reduce((s, d) => s + d.cost_usd, 0) / Math.max(stat.daily_trend.length, 1), 4)}</span>
-                    </p>
-                    <p className="text-muted-foreground">
-                      Picco: <span className="font-mono">{fmtUSD(Math.max(...stat.daily_trend.map((d) => d.cost_usd), 0), 4)}</span>
-                    </p>
-                  </div>
-                </div>
-                <p className="text-xs font-medium text-muted-foreground mt-3 mb-1">
-                  Latenza media giornaliera
-                </p>
-                <Sparkline
-                  data={stat.daily_trend.map((d) => ({ date: d.date, value: d.avg_latency_ms }))}
-                  width={240}
-                  height={32}
-                  trendDirection="lower-is-better"
-                  showLastValue
-                  formatValue={(v) => fmtMs(v)}
-                />
-              </div>
-
-              {/* Ultime 10 chiamate */}
-              <div className="rounded-md border bg-background overflow-hidden">
-                <p className="text-xs font-medium text-muted-foreground px-3 py-2 border-b bg-muted/30">
-                  Ultime {stat.recent_calls.length} chiamate
-                </p>
-                <div className="max-h-60 overflow-y-auto">
-                  <table className="w-full text-[11px]">
-                    <thead className="text-[10px] text-muted-foreground bg-muted/20">
-                      <tr>
-                        <th className="px-2 py-1 text-left">Data</th>
-                        <th className="px-2 py-1 text-right">Costo</th>
-                        <th className="px-2 py-1 text-right">Latency</th>
-                        <th className="px-2 py-1 text-right">Tokens (in/out)</th>
-                        <th className="px-2 py-1 text-right">Rating</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {stat.recent_calls.map((c) => (
-                        <tr key={c.id} className="border-t">
-                          <td className="px-2 py-1 text-muted-foreground tabular-nums">
-                            {new Date(c.created_at).toLocaleString("it-IT", {
-                              day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-                            })}
-                          </td>
-                          <td className="px-2 py-1 text-right font-mono">{fmtUSD(c.cost_usd, 6)}</td>
-                          <td className="px-2 py-1 text-right font-mono text-amber-600">{fmtMs(c.latency_ms)}</td>
-                          <td className="px-2 py-1 text-right font-mono text-muted-foreground tabular-nums">
-                            {c.input_tokens.toLocaleString("it-IT")}/{c.output_tokens.toLocaleString("it-IT")}
-                          </td>
-                          <td className="px-2 py-1 text-right">
-                            {c.user_rating != null ? (
-                              <span className="inline-flex items-center gap-0.5">
-                                <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-                                {c.user_rating}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </td>
-        </tr>
-      )}
+        </>}
+      </Riquadro>
+      {prova.finestra}
     </>
   );
 }
 
-/**
- * SmokeTestButton — invoca test-ai-models-suite per verificare che ogni
- * modello OpenRouter allowed risponda correttamente. Output salvato anche in
- * `ai_test_runs` con feature='smoke_test_models' (visibile nella tabella).
- */
+/** Costo e velocità giorno per giorno, e le ultime 10 chiamate. */
+function DettaglioModello({ stat }: { stat: ModelStat }) {
+  const costi = stat.daily_trend.map((d) => d.cost_usd);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+        <span className="flex items-center gap-2">Costo giornaliero
+          <Sparkline data={stat.daily_trend.map((d) => ({ date: d.date, value: d.cost_usd }))} width={180} height={32} trendDirection="lower-is-better" showLastValue formatValue={(v) => fmtUSD(v, 4)} />
+        </span>
+        <span>Media <span className="tabular-nums text-foreground">{fmtUSD(costi.reduce((s, c) => s + c, 0) / Math.max(costi.length, 1), 4)}</span></span>
+        <span>Picco <span className="tabular-nums text-foreground">{fmtUSD(Math.max(...costi, 0), 4)}</span></span>
+        <span className="flex items-center gap-2">Tempo medio
+          <Sparkline data={stat.daily_trend.map((d) => ({ date: d.date, value: d.avg_latency_ms }))} width={180} height={32} trendDirection="lower-is-better" showLastValue formatValue={fmtMs} />
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-lg border bg-background">
+        <ElencoTabella
+          nome={`Ultime chiamate a ${stat.model_id}`}
+          righe={stat.recent_calls}
+          chiave={(c) => c.id}
+          colonne={[
+            { titolo: `Ultime ${stat.recent_calls.length} chiamate`, cella: (c) => new Date(c.created_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) },
+            { titolo: "Costo", numero: true, cella: (c) => fmtUSD(c.cost_usd, 6) },
+            { titolo: "Tempo", numero: true, cella: (c) => fmtMs(c.latency_ms) },
+            { titolo: "Token in", numero: true, cella: (c) => c.input_tokens.toLocaleString("it-IT") },
+            { titolo: "Token out", numero: true, cella: (c) => c.output_tokens.toLocaleString("it-IT") },
+            { titolo: "Voto", numero: true, cella: (c) => c.user_rating ?? "—" },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Una domanda a ogni modello ammesso (`test-ai-models-suite`): il risultato resta anche in `ai_test_runs`. */
 interface SmokeTestResult {
   model_id: string;
   provider: string;
@@ -651,10 +418,10 @@ interface SmokeTestResponse {
   summary_by_provider: Record<string, { ok: number; failed: number }>;
 }
 
-function SmokeTestButton({ onComplete }: { onComplete?: () => void }) {
+function useProvaVeloce(onComplete: () => void) {
   const [open, setOpen] = useState(false);
   const [response, setResponse] = useState<SmokeTestResponse | null>(null);
-  const [mode, setMode] = useState<"recommended" | "top10" | "all">("recommended");
+  const [mode, setMode] = useState<"recommended" | "all">("recommended");
 
   const mutation = useMutation({
     mutationFn: async (m: typeof mode) => {
@@ -672,12 +439,12 @@ function SmokeTestButton({ onComplete }: { onComplete?: () => void }) {
       setResponse(data);
       setOpen(true);
       toast.success(
-        `Smoke test completato: ${data.success}/${data.tested} modelli OK`,
-        { description: `Durata ${(data.duration_ms / 1000).toFixed(1)}s · costo totale ~$${data.results.reduce((s, r) => s + (r.cost_usd ?? 0), 0).toFixed(4)}` },
+        `Prova finita: ${data.success} modelli su ${data.tested} rispondono`,
+        { description: `Durata ${fmtMs(data.duration_ms)}, costo circa ${fmtUSD(costoProva(data))}` },
       );
-      onComplete?.();
+      onComplete();
     },
-    onError: (e) => toast.error("Smoke test fallito", { description: String(e) }),
+    onError: (e) => toast.error("Prova dei modelli fallita", { description: String(e) }),
   });
 
   const start = (m: typeof mode) => {
@@ -686,124 +453,46 @@ function SmokeTestButton({ onComplete }: { onComplete?: () => void }) {
     mutation.mutate(m);
   };
 
-  return (
-    <>
-      <div className="flex gap-1">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => start("recommended")}
-          disabled={mutation.isPending}
-          title="Smoke test su 1 modello per provider (max 20)"
-        >
-          {mutation.isPending && mode === "recommended" ? (
-            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Beaker className="h-4 w-4 mr-2" />
-          )}
-          {mutation.isPending && mode === "recommended" ? "Testing..." : "Test 20"}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => start("all")}
-          disabled={mutation.isPending}
-          title="Smoke test su TUTTI i modelli allowed (~50-100, ~5 min, ~$0.20)"
-          className="text-xs"
-        >
-          {mutation.isPending && mode === "all" ? "Testing all..." : "all"}
-        </Button>
-      </div>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Beaker className="h-5 w-5 text-violet-600" />
-              Risultati Smoke Test ({response?.mode})
-            </DialogTitle>
-            <DialogDescription>
-              {response ? (
-                <>
-                  {response.success}/{response.tested} OK ·{" "}
-                  durata {(response.duration_ms / 1000).toFixed(1)}s ·{" "}
-                  {response.total_allowed_models} modelli allowed totali ·{" "}
-                  costo ~${response.results.reduce((s, r) => s + (r.cost_usd ?? 0), 0).toFixed(4)}
-                </>
-              ) : null}
-            </DialogDescription>
-          </DialogHeader>
-
-          {response && (
-            <div className="space-y-3">
-              {/* Summary per provider */}
-              <div className="rounded-md border p-3 bg-muted/20">
-                <p className="text-xs font-medium mb-2">Per provider:</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {Object.entries(response.summary_by_provider)
-                    .sort(([, a], [, b]) => b.ok + b.failed - (a.ok + a.failed))
-                    .map(([p, s]) => (
-                      <Badge
-                        key={p}
-                        variant={s.failed === 0 ? "default" : "destructive"}
-                        className="text-[10px]"
-                      >
-                        {p}: {s.ok}/{s.ok + s.failed}
-                      </Badge>
-                    ))}
-                </div>
-              </div>
-
-              {/* Tabella risultati */}
-              <div className="rounded-md border overflow-hidden">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/30 text-[10px] uppercase">
-                    <tr>
-                      <th className="px-2 py-1.5 text-left">Modello</th>
-                      <th className="px-2 py-1.5 text-center w-8">OK</th>
-                      <th className="px-2 py-1.5 text-right">Latenza</th>
-                      <th className="px-2 py-1.5 text-right">Costo</th>
-                      <th className="px-2 py-1.5 text-left">Risposta / Errore</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {response.results.map((r) => (
-                      <tr key={r.model_id} className={`border-t ${r.ok ? "" : "bg-rose-50 dark:bg-rose-950/20"}`}>
-                        <td className="px-2 py-1 font-mono">{r.model_id}</td>
-                        <td className="px-2 py-1 text-center">
-                          {r.ok ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 mx-auto" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 text-rose-600 mx-auto" />
-                          )}
-                        </td>
-                        <td className="px-2 py-1 text-right tabular-nums">
-                          {r.latency_ms ? `${r.latency_ms}ms` : "—"}
-                        </td>
-                        <td className="px-2 py-1 text-right tabular-nums font-mono">
-                          {r.cost_usd ? `$${r.cost_usd.toFixed(6)}` : "—"}
-                        </td>
-                        <td className="px-2 py-1 text-muted-foreground truncate max-w-xs">
-                          {r.ok ? r.answer_preview : <span className="text-rose-700 dark:text-rose-400">{r.error}</span>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+  const finestra = (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="max-h-[80vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Prova dei modelli{response?.mode === "all" ? ": tutti" : ""}</DialogTitle>
+          <DialogDescription>
+            {response && `Rispondono ${response.success} su ${response.tested}, in ${fmtMs(response.duration_ms)}, per circa ${fmtUSD(costoProva(response))}. Modelli ammessi in tutto: ${response.total_allowed_models}.`}
+          </DialogDescription>
+        </DialogHeader>
+        {response && (
+          <div className="space-y-3">
+            <Valori voci={Object.entries(response.summary_by_provider)
+              .sort(([, a], [, b]) => b.ok + b.failed - (a.ok + a.failed))
+              .map(([p, s]) => ({ nome: p, valore: `${s.ok}/${s.ok + s.failed}`, tono: s.failed === 0 ? "neutro" as const : "critico" as const }))} />
+            <div className="overflow-hidden rounded-lg border">
+              <ElencoTabella
+                nome="Risultati della prova"
+                righe={response.results}
+                chiave={(r) => r.model_id}
+                colonne={[
+                  { titolo: "Modello", cella: (r) => r.model_id },
+                  { titolo: "Esito", cella: (r) => <Stato tono={r.ok ? "buono" : "critico"}>{r.ok ? "Risponde" : "Errore"}</Stato>, telefono: "destra" },
+                  { titolo: "Tempo", numero: true, cella: (r) => r.latency_ms ? fmtMs(r.latency_ms) : "—" },
+                  { titolo: "Costo", numero: true, cella: (r) => r.cost_usd ? fmtUSD(r.cost_usd, 6) : "—" },
+                  { titolo: "Risposta o errore", telefono: "intera", cella: (r) => <span className={r.ok ? undefined : "text-red-700"}><TestoLungo testo={r.ok ? r.answer_preview : r.error} className="md:max-w-56 xl:max-w-64" /></span> },
+                ]}
+              />
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
+  return { avvia: start, inCorso: mutation.isPending ? mode : null, finestra };
 }
 
-/**
- * KB Ingest button — invoca silvio-kb-ingest-mega leggendo il file dal bucket.
- * Operazione una-tantum / re-ingest dopo update del file MEGA_CERVELLO.
- */
-function KbIngestButton() {
+const costoProva = (r: SmokeTestResponse) => r.results.reduce((s, x) => s + (x.cost_usd ?? 0), 0);
+
+/** Rilegge `admin/mega-cervello.md` dal bucket e sostituisce la base di conoscenza di Silvio (`silvio-kb-ingest-mega`). */
+function useRicaricaConoscenza() {
   const confirm = useConfirm();
   const [stats, setStats] = useState<{
     total_chunks?: number;
@@ -825,12 +514,12 @@ function KbIngestButton() {
     onSuccess: (data) => {
       setStats(data?.summary ?? null);
       toast.success(
-        `KB ingerita: ${data?.summary?.inserted ?? 0} chunks aggiunti`,
-        { description: `Sezioni coperte: ${(data?.summary?.sections_covered ?? []).length}` }
+        `Base di conoscenza aggiornata: ${data?.summary?.inserted ?? 0} parti aggiunte`,
+        { description: `Sezioni: ${(data?.summary?.sections_covered ?? []).length}` },
       );
     },
     onError: (e) => {
-      toast.error("Errore ingestion", { description: String(e) });
+      toast.error("Importazione non riuscita", { description: String(e) });
     },
   });
 
@@ -844,30 +533,7 @@ function KbIngestButton() {
     ingestMutation.mutate();
   };
 
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <Button
-        variant="default"
-        size="sm"
-        onClick={handleIngest}
-        disabled={ingestMutation.isPending}
-        className="bg-violet-600 hover:bg-violet-700"
-        title="Reimporta la knowledge base operativa di Silvio"
-      >
-        {ingestMutation.isPending ? (
-          <Brain className="h-4 w-4 mr-2 animate-pulse" />
-        ) : (
-          <Database className="h-4 w-4 mr-2" />
-        )}
-        {ingestMutation.isPending ? "Ingesting..." : "Importa MEGA_CERVELLO"}
-      </Button>
-      {stats && (
-        <span className="text-[10px] text-muted-foreground">
-          {stats.inserted}/{stats.total_chunks} chunks · {stats.sections_covered?.length ?? 0} sez.
-        </span>
-      )}
-    </div>
-  );
+  return { avvia: handleIngest, inCorso: ingestMutation.isPending, esito: stats };
 }
 
 function parsePeriodMs(p: Period): number {

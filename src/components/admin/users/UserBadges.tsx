@@ -7,7 +7,7 @@ import type { AdminUserRow } from "@/hooks/superadmin/useAdminUsers";
 const STATI: Record<StatoUtente, { stile: string; icona: LucideIcon }> = {
   bloccato: { stile: "border-transparent bg-red-700 text-white", icona: Ban },
   temporaneo: { stile: "border-transparent bg-orange-700 text-white", icona: Clock },
-  tentativi: { stile: "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200", icona: ShieldAlert },
+  tentativi: { stile: "border-orange-300 bg-orange-100 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200", icona: ShieldAlert },
   mai: { stile: "border-slate-300 bg-slate-200 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200", icona: CircleDashed },
   attivo: { stile: "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200", icona: CheckCircle2 },
 };
@@ -42,7 +42,7 @@ const TINTE = {
   verde: "border-teal-200 bg-teal-100 text-teal-900 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200",
   rosa: "border-pink-200 bg-pink-100 text-pink-900 dark:border-pink-800 dark:bg-pink-950 dark:text-pink-200",
   cielo: "border-sky-200 bg-sky-100 text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200",
-  ambra: "border-amber-200 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200",
+  ambra: "border-orange-200 bg-orange-100 text-orange-900 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200",
   grigio: "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
 };
 const TINTA_RUOLO: Record<string, keyof typeof TINTE> = {
@@ -90,7 +90,7 @@ export function UltimoAccesso({ utente }: { utente: AdminUserRow }) {
   if (!iso) {
     const attesa = giorniDiAttesa(utente);
     if (attesa === null) return <span className="text-xs text-muted-foreground" title="Non è mai entrato">Mai</span>;
-    const colore = attesa <= 7 ? "text-muted-foreground" : attesa <= 30 ? "text-amber-800 dark:text-amber-300" : "text-red-700 dark:text-red-400";
+    const colore = attesa <= 7 ? "text-muted-foreground" : attesa <= 30 ? "text-orange-800 dark:text-orange-300" : "text-red-700 dark:text-red-400";
     return (
       <span className={cn("whitespace-nowrap text-xs font-medium", colore)} title={`Non è mai entrato: ${testoAttesa(attesa)}. Account creato il ${dataCompleta(utente.creato_il)}`}>
         {attesa === 0 ? "Mai, da oggi" : `Mai, da ${attesa}gg`}
@@ -99,8 +99,8 @@ export function UltimoAccesso({ utente }: { utente: AdminUserRow }) {
   }
   const giorni = giorniDa(iso);
   if (giorni === null) return <span className="text-xs text-muted-foreground">Data non disponibile</span>;
-  const testo = giorni <= 7 ? "text-green-700 dark:text-green-400" : giorni <= 30 ? "text-yellow-700 dark:text-yellow-400" : "text-red-700 dark:text-red-400";
-  const punto = giorni <= 7 ? "bg-green-500" : giorni <= 30 ? "bg-yellow-500" : "bg-red-500";
+  const testo = giorni <= 7 ? "text-green-700 dark:text-green-400" : giorni <= 30 ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-400";
+  const punto = giorni <= 7 ? "bg-green-500" : giorni <= 30 ? "bg-orange-500" : "bg-red-500";
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap" title={dataCompleta(iso)}>
       <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", punto)} />

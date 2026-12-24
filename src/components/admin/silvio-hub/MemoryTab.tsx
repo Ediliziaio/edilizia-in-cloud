@@ -1,26 +1,28 @@
-/**
- * MemoryTab — silvio_persona_memory CRUD per le 21 personas C-suite
- * Include sub-component MemoryCard.
- * Estratto da SilvioAdminHub.tsx (refactor monolite → sub-component).
- */
+/** Memoria degli assistenti del team: fatti, preferenze, decisioni ed errori da evitare, uno per riga. */
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Brain, Pencil, Plus, Save, Trash2, XCircle } from "lucide-react";
+import { Brain, Pencil, Save, Trash2 } from "lucide-react";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 
 interface PersonaOption {
   persona_key: string;
   display_name: string;
-  emoji: string;
 }
 
 interface PersonaMemory {
@@ -39,19 +41,12 @@ interface PersonaMemory {
   learning_review_id?: string | null;
 }
 
-const MEMORY_TYPE_BADGE: Record<PersonaMemory["memory_type"], string> = {
-  fact: "bg-sky-100 text-sky-700",
-  preference: "bg-violet-100 text-violet-700",
-  decision: "bg-amber-100 text-amber-700",
-  pattern: "bg-emerald-100 text-emerald-700",
-  avoid: "bg-rose-100 text-rose-700",
-};
-const MEMORY_TYPE_LABEL: Record<PersonaMemory["memory_type"], string> = {
-  fact: "📌 Fatto",
-  preference: "💭 Preferenza",
-  decision: "🎯 Decisione",
-  pattern: "✅ Pattern",
-  avoid: "❌ Evita",
+const TIPI: Record<PersonaMemory["memory_type"], string> = {
+  fact: "Fatto",
+  preference: "Preferenza",
+  decision: "Decisione",
+  pattern: "Pratica vincente",
+  avoid: "Da evitare",
 };
 
 export function MemoryTab() {
@@ -61,13 +56,15 @@ export function MemoryTab() {
   const [newType, setNewType] = useState<PersonaMemory["memory_type"]>("fact");
   const [newContent, setNewContent] = useState("");
   const [newPersonaKey, setNewPersonaKey] = useState<string>("");
+  const [modifica, setModifica] = useState<{ id: string; testo: string } | null>(null);
+  const confirm = useConfirm();
 
   const personasQuery = useQuery({
     queryKey: ["silvio-personas-list"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("silvio_admin_personas")
-        .select("persona_key, display_name, emoji")
+        .select("persona_key, display_name")
         .order("sort_order", { ascending: true });
       if (error) throw error;
       return (data ?? []) as PersonaOption[];
@@ -172,282 +169,123 @@ export function MemoryTab() {
   const personas = personasQuery.data ?? [];
   const memories = memoryQuery.data ?? [];
 
+  const totale = totalQuery.data ?? memories.length;
+  // Le memorie nate dai voti si correggono in Apprendimento; quelle mai verificate non si usano nelle risposte.
+  const daApprendimento = (m: PersonaMemory) => m.source === "feedback_loop" || !!m.learning_document_id;
+  const daVerificare = (m: PersonaMemory) => daApprendimento(m) && (!m.learning_document_id || !m.learning_review_id);
+
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Select value={selectedPersona} onValueChange={setSelectedPersona}>
-            <SelectTrigger className="w-64">
-              <SelectValue placeholder="Filtra persona" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutte le personas</SelectItem>
-              {personas.map((p) => (
-                <SelectItem key={p.persona_key} value={p.persona_key}>
-                  {p.emoji} {p.display_name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground">
-            {totalQuery.data ?? memories.length} memorie{(totalQuery.data ?? 0) > 200 ? " (prime 200 mostrate)" : ""}
-          </span>
-        </div>
-        <Button
-          size="sm"
-          onClick={() => setShowAddForm((v) => !v)}
-          className="bg-orange-600 hover:bg-orange-700"
-        >
-          <Plus className="h-4 w-4 mr-1" />
-          Nuova memoria
-        </Button>
-      </div>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuova memoria", breve: "Nuova", onClick: () => setShowAddForm((v) => !v) }} />
+      <BarraElenco label="Filtra le memorie" destra={
+        <p className="flex h-8 items-center text-xs text-muted-foreground">{totale} memorie{totale > 200 ? " (prime 200 mostrate)" : ""}</p>
+      }>
+        <Select value={selectedPersona} onValueChange={setSelectedPersona}>
+          <SelectTrigger aria-label="Assistente" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti gli assistenti</SelectItem>
+            {personas.map((p) => <SelectItem key={p.persona_key} value={p.persona_key}>{p.display_name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {showAddForm && (
-        <Card className="border-orange-200">
-          <CardContent className="p-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">
-                  Persona
-                </label>
-                <Select value={newPersonaKey} onValueChange={setNewPersonaKey}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleziona persona…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {personas.map((p) => (
-                      <SelectItem key={p.persona_key} value={p.persona_key}>
-                        {p.emoji} {p.display_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">
-                  Tipo
-                </label>
-                <Select
-                  value={newType}
-                  onValueChange={(v) =>
-                    setNewType(v as PersonaMemory["memory_type"])
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="fact">📌 Fatto</SelectItem>
-                    <SelectItem value="preference">💭 Preferenza</SelectItem>
-                    <SelectItem value="decision">🎯 Decisione</SelectItem>
-                    <SelectItem value="pattern">✅ Pattern vincente</SelectItem>
-                    <SelectItem value="avoid">❌ Da evitare</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+        <Riquadro titolo="Nuova memoria">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs">Assistente</Label>
+              <Select value={newPersonaKey} onValueChange={setNewPersonaKey}>
+                <SelectTrigger aria-label="Assistente della memoria"><SelectValue placeholder="Scegli…" /></SelectTrigger>
+                <SelectContent>
+                  {personas.map((p) => <SelectItem key={p.persona_key} value={p.persona_key}>{p.display_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">
-                Contenuto
-              </label>
-              <Textarea
-                placeholder="Es: ARPU Pro = €127/mese. Lead industriali rispondono meglio a linguaggio tecnico."
-                value={newContent}
-                onChange={(e) => setNewContent(e.target.value)}
-                rows={3}
-              />
+            <div className="space-y-1">
+              <Label className="text-xs">Tipo</Label>
+              <Select value={newType} onValueChange={(v) => setNewType(v as PersonaMemory["memory_type"])}>
+                <SelectTrigger aria-label="Tipo di memoria"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(TIPI).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="flex gap-2 justify-end">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setShowAddForm(false);
-                  setNewContent("");
-                }}
-              >
-                Annulla
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => addMutation.mutate()}
-                disabled={
-                  addMutation.isPending || !newPersonaKey || !newContent.trim()
-                }
-                className="bg-orange-600 hover:bg-orange-700"
-              >
-                <Save className="h-4 w-4 mr-1" />
-                Salva
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {memoryQuery.isLoading ? (
-        <Skeleton className="h-40" />
-      ) : memories.length === 0 ? (
-        <Card>
-          <CardContent className="p-12 text-center text-sm text-muted-foreground">
-            <Brain className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-            Nessuna memoria. Aggiungi la prima per arricchire le risposte di
-            Silvio.
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-2">
-          {memories.map((m) => (
-            <MemoryCard
-              key={m.id}
-              memory={m}
-              personas={personas}
-              onToggle={(enabled) =>
-                toggleMutation.mutate({ id: m.id, enabled })
-              }
-              onUpdate={(content) =>
-                updateMutation.mutate({ id: m.id, content })
-              }
-              onDelete={() => deleteMutation.mutate(m.id)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MemoryCard({
-  memory,
-  personas,
-  onToggle,
-  onUpdate,
-  onDelete,
-}: {
-  memory: PersonaMemory;
-  personas: PersonaOption[];
-  onToggle: (enabled: boolean) => void;
-  onUpdate: (content: string) => void;
-  onDelete: () => void;
-}) {
-  const confirm = useConfirm();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(memory.content);
-  const persona = personas.find((p) => p.persona_key === memory.persona_key);
-  const fromLearning = memory.source === "feedback_loop" || !!memory.learning_document_id;
-  const unreviewed = fromLearning && (!memory.learning_document_id || !memory.learning_review_id);
-
-  return (
-    <Card className={memory.enabled ? "" : "opacity-60"}>
-      <CardContent className="p-3">
-        <div className="flex items-start gap-3">
-          <div className="flex-1 min-w-0 space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant="outline" className="text-[10px]">
-                {persona
-                  ? `${persona.emoji} ${persona.display_name}`
-                  : memory.persona_key}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={`text-[10px] ${MEMORY_TYPE_BADGE[memory.memory_type]}`}
-              >
-                {MEMORY_TYPE_LABEL[memory.memory_type]}
-              </Badge>
-              {memory.source && (
-                <span className="text-[10px] text-muted-foreground font-mono">
-                  src: {memory.source}
-                </span>
-              )}
-              {memory.hits_count > 0 && (
-                <span className="text-[10px] text-muted-foreground">
-                  · {memory.hits_count} usi
-                </span>
-              )}
-            </div>
-            {editing ? (
-              <Textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                rows={3}
-                className="text-sm"
-              />
-            ) : (
-              <p className="text-sm whitespace-pre-wrap break-words">
-                {memory.content}
-              </p>
-            )}
-            {fromLearning && <p className="text-xs text-muted-foreground">
-              {unreviewed
-                ? "Memoria automatica storica non verificata: conservata, ma non usata nelle risposte. Verifica l'esempio nella scheda di apprendimento."
-                : "Usata solo se la fonte e l'approvazione restano valide. Modifica o revoca la regola nella scheda di apprendimento."}
-            </p>}
           </div>
-          <div className="flex flex-col gap-1 shrink-0">
-            <div className="flex items-center gap-1">
-              <Switch
-                checked={!unreviewed && memory.enabled}
-                disabled={unreviewed}
-                onCheckedChange={onToggle}
-                aria-label="Attiva memoria"
-              />
-              {editing ? (
+          <div className="space-y-1">
+            <Label htmlFor="nuova-memoria" className="text-xs">Contenuto</Label>
+            <Textarea
+              id="nuova-memoria"
+              placeholder="Es: ARPU Pro = €127/mese. Lead industriali rispondono meglio a linguaggio tecnico."
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              rows={3}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => { setShowAddForm(false); setNewContent(""); }}>Annulla</Button>
+            <Button size="sm" variant="outline" onClick={() => addMutation.mutate()} disabled={addMutation.isPending || !newPersonaKey || !newContent.trim()}>
+              <Save className="mr-1 h-4 w-4" />Salva
+            </Button>
+          </div>
+        </Riquadro>
+      )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {memoryQuery.isLoading ? (
+            <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+          ) : memories.length === 0 ? (
+            <StatoVuoto icona={Brain} titolo="Nessuna memoria" testo="Aggiungi la prima per arricchire le risposte di Silvio." />
+          ) : (
+            <ElencoTabella
+              nome="Memorie degli assistenti"
+              righe={memories}
+              chiave={(m) => m.id}
+              classeRiga={(m) => !m.enabled && "text-muted-foreground"}
+              colonne={[
+                { titolo: "Assistente", cella: (m) => personas.find((p) => p.persona_key === m.persona_key)?.display_name ?? m.persona_key },
+                { titolo: "Tipo", cella: (m) => <Stato tono={m.memory_type === "avoid" ? "attenzione" : "neutro"}>{TIPI[m.memory_type]}</Stato>, telefono: "destra" },
+                {
+                  titolo: "Contenuto", telefono: "intera",
+                  cella: (m) => modifica?.id === m.id ? (
+                    <div className="space-y-1.5 whitespace-normal md:min-w-96">
+                      <Textarea aria-label="Testo della memoria" value={modifica.testo} onChange={(e) => setModifica({ id: m.id, testo: e.target.value })} rows={3} className="text-sm" />
+                      <div className="flex justify-end gap-1.5">
+                        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setModifica(null)}>Annulla</Button>
+                        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { updateMutation.mutate({ id: m.id, content: modifica.testo }); setModifica(null); }}>Salva</Button>
+                      </div>
+                    </div>
+                  ) : <TestoLungo testo={m.content} className="max-md:whitespace-normal md:max-w-72 xl:max-w-lg" />,
+                },
+                { titolo: "Origine", cella: (m) => m.source ?? "—" },
+                { titolo: "Usi", numero: true, cella: (m) => m.hits_count },
+                {
+                  titolo: "Verifica",
+                  cella: (m) => daApprendimento(m) ? (
+                    <AvvisoInRiga testo={daVerificare(m) ? "Da verificare" : "Da Apprendimento"}>
+                      {daVerificare(m)
+                        ? "Memoria automatica storica non verificata: conservata, ma non usata nelle risposte. Verifica l'esempio nella scheda di apprendimento."
+                        : "Usata solo se la fonte e l'approvazione restano valide. Modifica o revoca la regola nella scheda di apprendimento."}
+                    </AvvisoInRiga>
+                  ) : "—",
+                },
+              ]}
+              comandi={(m) => (
                 <>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    onClick={() => {
-                      onUpdate(draft);
-                      setEditing(false);
-                    }}
-                    title="Salva"
-                  >
-                    <Save className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    onClick={() => {
-                      setDraft(memory.content);
-                      setEditing(false);
-                    }}
-                    title="Annulla"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    onClick={() => setEditing(true)}
-                    disabled={fromLearning}
-                    title="Modifica"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700"
-                    disabled={fromLearning}
+                  <Switch checked={!daVerificare(m) && m.enabled} disabled={daVerificare(m)} onCheckedChange={(enabled) => toggleMutation.mutate({ id: m.id, enabled })} aria-label="Attiva memoria" />
+                  <Button size="icon" variant="ghost" className="h-7 w-7" disabled={daApprendimento(m)} title="Modifica" aria-label="Modifica" onClick={() => setModifica({ id: m.id, testo: m.content })}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button size="icon" variant="ghost" className="h-7 w-7 text-red-700" disabled={daApprendimento(m)} title="Elimina" aria-label="Elimina"
                     onClick={async () => {
-                      if (await confirm({ title: "Eliminare questa memoria?", confirmLabel: "Elimina", variant: "destructive" })) onDelete();
-                    }}
-                    title="Elimina"
-                  >
+                      if (await confirm({ title: "Eliminare questa memoria?", confirmLabel: "Elimina", variant: "destructive" })) deleteMutation.mutate(m.id);
+                    }}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </>
               )}
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+            />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }

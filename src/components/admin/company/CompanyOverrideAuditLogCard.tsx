@@ -1,16 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { History, ShieldAlert, ShieldCheck, Trash2, ArrowRight } from "lucide-react";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -60,128 +51,50 @@ export function CompanyOverrideAuditLogCard({ companyId, limit = 15 }: Props) {
     staleTime: 30 * 1000,
   });
 
-  const renderValueSummary = (value: Record<string, unknown> | null) => {
-    if (!value) return <span className="text-muted-foreground italic">—</span>;
-    const featureKey = typeof value.feature_key === "string" ? value.feature_key : null;
-    const isEnabled =
-      typeof value.is_enabled === "boolean" ? (value.is_enabled as boolean) : null;
-    const limitValue =
-      typeof value.limit_value === "number" ? (value.limit_value as number) : null;
-    const expiresAt =
-      typeof value.expires_at === "string" ? (value.expires_at as string) : null;
-
-    return (
-      <div className="flex flex-wrap items-center gap-1 text-[0.7rem]">
-        {featureKey && (
-          <code className="text-[0.65rem] bg-muted px-1 rounded">{featureKey}</code>
-        )}
-        {isEnabled !== null && (
-          <Badge
-            variant={isEnabled ? "default" : "outline"}
-            className={`text-[0.6rem] px-1 ${
-              isEnabled ? "bg-emerald-600 hover:bg-emerald-700" : "text-rose-700 border-rose-300"
-            }`}
-          >
-            {isEnabled ? "ON" : "OFF"}
-          </Badge>
-        )}
-        {limitValue !== null && (
-          <span className="text-muted-foreground">
-            lim:<span className="font-mono ml-0.5">{limitValue}</span>
-          </span>
-        )}
-        {expiresAt && (
-          <span className="text-muted-foreground">
-            exp:
-            <span className="font-mono ml-0.5">
-              {format(new Date(expiresAt), "dd/MM/yy", { locale: it })}
-            </span>
-          </span>
-        )}
-      </div>
-    );
+  const azione = (r: AuditLogRow) => (r.new_value === null && r.old_value !== null ? "Ripristinata" : r.old_value === null ? "Creata" : "Aggiornata");
+  const quando = (r: AuditLogRow) => (r.created_at ? format(new Date(r.created_at), "dd/MM/yy HH:mm", { locale: it }) : "—");
+  const quale = (r: AuditLogRow) => {
+    const v = r.new_value ?? r.old_value;
+    return typeof v?.feature_key === "string" ? v.feature_key : v?.bulk ? `${String(v.count ?? "")} personalizzazioni` : "—";
   };
+  const chiavi = (r: AuditLogRow) => { const k = r.old_value?.keys; return Array.isArray(k) ? k.join(", ") : quale(r); };
 
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <History className="h-4 w-4 text-primary" />
-              Modifiche alle funzionalità
-            </CardTitle>
-            <CardDescription>
-              Ultime {limit} modifiche manuali alle funzionalità. Include sblocchi,
-              blocchi, modifiche di limite, scadenza, prezzo custom.
-            </CardDescription>
-          </div>
-          <Badge variant="outline" className="gap-1">
-            <History className="h-3 w-3" />
-            {rows.length} eventi
-          </Badge>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {isLoading ? (
-          <Skeleton className="h-[200px] w-full" />
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-6">
-            Nessun override registrato per questa azienda.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {rows.map((row) => {
-              const isCreation = row.old_value === null && row.new_value !== null;
-              const isDeletion = row.old_value !== null && row.new_value === null;
-              const Icon = isDeletion ? Trash2 : isCreation ? ShieldCheck : ShieldAlert;
-              const iconColor = isDeletion
-                ? "text-rose-600"
-                : isCreation
-                ? "text-emerald-600"
-                : "text-amber-600";
-              const actionLabel = isDeletion
-                ? "Reset"
-                : isCreation
-                ? "Creato"
-                : "Aggiornato";
-
-              return (
-                <div
-                  key={row.id}
-                  className="flex items-start gap-3 rounded-md border p-3 text-sm"
-                >
-                  <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0 mt-0.5">
-                    <Icon className={`h-4 w-4 ${iconColor}`} />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[0.65rem] px-1">
-                        {actionLabel}
-                      </Badge>
-                      {row.reason && (
-                        <span className="text-xs text-muted-foreground truncate">
-                          {row.reason}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {renderValueSummary(row.old_value)}
-                      <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
-                      {renderValueSummary(row.new_value)}
-                    </div>
-                  </div>
-                  <span className="text-[0.65rem] text-muted-foreground shrink-0 whitespace-nowrap">
-                    {row.created_at
-                      ? format(new Date(row.created_at), "dd/MM/yy HH:mm", { locale: it })
-                      : "—"}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Modifiche alle funzionalità" nota={`Ultime ${limit} modifiche manuali: sblocchi, blocchi, limiti, scadenze, prezzi · ${rows.length} eventi`}>
+      {isLoading ? <SchedaInAttesa /> : rows.length === 0 ? (
+        <p className="px-3 py-3 text-sm text-muted-foreground">Nessun override registrato per questa azienda.</p>
+      ) : (
+        <TabellaScheda
+          righe={rows}
+          chiave={(r) => r.id}
+          colonne={[
+            { nome: "Funzionalità", cella: quale, classe: "max-w-[12rem] truncate font-medium xl:max-w-[18rem]", title: chiavi },
+            { nome: "Azione", cella: azione },
+            { nome: "Prima", cella: (r) => riassunto(r.old_value), classe: "max-w-[14rem] truncate text-muted-foreground", title: (r) => riassunto(r.old_value) },
+            { nome: "Dopo", cella: (r) => riassunto(r.new_value), classe: "max-w-[14rem] truncate", title: (r) => riassunto(r.new_value) },
+            { nome: "Motivo", cella: (r) => r.reason || "—", classe: "max-w-[10rem] truncate text-muted-foreground xl:max-w-[24rem]", title: (r) => r.reason ?? undefined },
+            { nome: "Quando", cella: quando, destra: true },
+          ]}
+          telefono={(r) => (
+            <>
+              <div className="flex justify-between gap-2"><span className="min-w-0 truncate font-medium">{quale(r)}</span><span className="shrink-0 text-xs text-muted-foreground">{quando(r)}</span></div>
+              <p className="text-xs">{azione(r)}: {riassunto(r.old_value)} → {riassunto(r.new_value)}</p>
+              {r.reason && <p className="text-xs text-muted-foreground">{r.reason}</p>}
+            </>
+          )}
+        />
+      )}
+    </Riquadro>
   );
+}
+
+/** «Attiva · limite 5 · scade il 31/12/26»: cosa diceva la personalizzazione. */
+function riassunto(v: Record<string, unknown> | null): string {
+  if (!v) return "Come da piano";
+  return [
+    typeof v.is_enabled === "boolean" && (v.is_enabled ? "Attiva" : "Disattiva"),
+    typeof v.limit_value === "number" && `limite ${v.limit_value}`,
+    typeof v.expires_at === "string" && `scade il ${format(new Date(v.expires_at), "dd/MM/yy", { locale: it })}`,
+    typeof v.price_override === "number" && `prezzo ${v.price_override.toLocaleString("it-IT")} €`,
+  ].filter(Boolean).join(" · ") || "—";
 }

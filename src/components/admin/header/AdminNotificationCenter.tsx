@@ -28,12 +28,12 @@ function getNotificationMeta(n: AdminNotification) {
       return { icon: Building, color: "text-blue-600 bg-blue-500/10", label: "Nuova azienda", desc: nomeAzienda || "Registrata", link: d.company_id ? `/admin/aziende/${d.company_id}` : undefined };
     case "new_ticket":
     case "ticket_created":
-      return { icon: MessageSquare, color: "text-yellow-600 bg-yellow-500/10", label: "Nuovo ticket", desc: soggetto || "Supporto", link: "/admin/cs?tab=assistenza" };
+      return { icon: MessageSquare, color: "text-orange-600 bg-orange-500/10", label: "Nuovo ticket", desc: soggetto || "Supporto", link: "/admin/cs?tab=assistenza" };
     case "payment_failed":
     case "invoice.payment_failed":
       return { icon: CreditCard, color: "text-red-600 bg-red-500/10", label: "Pagamento fallito", desc: nomeAzienda, link: d.company_id ? `/admin/aziende/${d.company_id}` : undefined };
     case "trial_expiring":
-      return { icon: Clock, color: "text-amber-600 bg-amber-500/10", label: "Trial in scadenza", desc: nomeAzienda, link: d.company_id ? `/admin/aziende/${d.company_id}` : undefined };
+      return { icon: Clock, color: "text-orange-600 bg-orange-500/10", label: "Trial in scadenza", desc: nomeAzienda, link: d.company_id ? `/admin/aziende/${d.company_id}` : undefined };
     case "suspend_company":
       return { icon: AlertTriangle, color: "text-red-600 bg-red-500/10", label: "Azienda sospesa", desc: nomeAzienda, link: d.company_id ? `/admin/aziende/${d.company_id}` : undefined };
     default:
@@ -152,7 +152,7 @@ function NotificheAdmin({ userId }: { userId: string }) {
                         {!isRead && <div className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />}
                       </div>
                       {meta.desc && <p className="text-xs text-muted-foreground truncate">{meta.desc}</p>}
-                      <p className="text-xs text-muted-foreground/70 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {formatDistanceToNow(new Date(n.created_at), { addSuffix: true, locale: it })}
                       </p>
                     </div>

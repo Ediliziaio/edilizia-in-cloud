@@ -1,13 +1,14 @@
 /**
- * AgentsMissionTab — registry 8 agenti + multi-agent mission CRUD + blackboard
- * Estratto da SilvioAdminHub.tsx (refactor monolite → sub-component).
+ * Missioni degli agenti: numeri della settimana, elenco delle missioni con la sintesi di quella scelta, poi agenti,
+ * strumenti e memorie. «Nuova missione» apre la finestra per scriverla; «Usa come base» la riapre già compilata.
  */
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -15,13 +16,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+import { PlayCircle, Target } from "lucide-react";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import {
-  Activity, AlertTriangle, Brain, CheckCircle2, FileText, Network,
-  Pencil, PlayCircle, RefreshCw, Save, Target, XCircle,
-} from "lucide-react";
-import {
-  AGENT_RISK_COLORS, AGENT_STATUS_COLORS, AGENT_STATUS_LABELS,
-  AGENT_EXPERTISE, MAX_AGENTI_PER_MISSIONE, MISSION_TEMPLATES, TASK_STATUS_LABELS,
+  AGENT_EXPERTISE, MAX_AGENTI_PER_MISSIONE, MISSION_TEMPLATES, RISCHI, STATI_MISSIONE, TASK_STATUS_LABELS,
   inferAgentKeysForObjective, getMissionPhase, buildMissionReadiness,
   getMissionEvidenceGate, getMissionActionGate, blackboardEntryToMemoryType,
 } from "./shared";
@@ -32,6 +36,23 @@ import type {
 } from "./shared";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
+const MODI: Record<AgentMissionSummary["mode"], string> = {
+  solo: "Un agente", panel: "Insieme", debate: "A confronto", chain: "In catena", supervised_execution: "Con supervisione",
+};
+const COMPITI: Record<AgentRegistry["operating_mode"], string> = {
+  coordination: "Coordinamento", planning: "Pianificazione", analysis: "Analisi", execution: "Esecuzione", verification: "Verifica",
+};
+const TIPI_MEMORIA: Record<AgentMemoryItem["memory_type"], string> = {
+  fact: "Fatto", preference: "Preferenza", decision: "Decisione", pattern: "Pratica vincente", avoid: "Da evitare", playbook: "Procedura",
+};
+const STATI_MEMORIA = {
+  suggested: { nome: "Da approvare", tono: "attenzione" }, active: { nome: "Attiva", tono: "buono" },
+  rejected: { nome: "Rifiutata", tono: "critico" }, archived: { nome: "Archiviata", tono: "spento" },
+} as const;
+const TIPI_APPUNTO: Record<string, string> = {
+  fact: "Fatto", insight: "Osservazione", risk: "Rischio", opportunity: "Opportunità", recommendation: "Azione", decision: "Decisione", question: "Domanda", source: "Fonte",
+};
+
 export function AgentsMissionTab() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
@@ -39,6 +60,7 @@ export function AgentsMissionTab() {
   const [mode, setMode] = useState<AgentMissionSummary["mode"]>("panel");
   const [selectedAgents, setSelectedAgents] = useState<string[]>([]);
   const [activeMissionId, setActiveMissionId] = useState<string | null>(null);
+  const [scrivi, setScrivi] = useState(false);
 
   type LaunchMissionInput = {
     title?: string;
@@ -236,6 +258,7 @@ export function AgentsMissionTab() {
         },
       );
       if (data?.mission_id) setActiveMissionId(data.mission_id);
+      setScrivi(false);
       setObjective("");
       setTitle("");
       setSelectedAgents([]);
@@ -358,15 +381,6 @@ export function AgentsMissionTab() {
   const missionHealth = missionHealthQuery.data;
   const performanceRows = performanceQuery.data ?? [];
   const toolHealthRows = toolHealthQuery.data ?? [];
-  const fragileAgents = performanceRows
-    .filter((agent) => agent.tasks_total > 0)
-    .sort(
-      (a, b) =>
-        b.tasks_failed +
-        b.approval_required_count -
-        (a.tasks_failed + a.approval_required_count),
-    )
-    .slice(0, 4);
   const toolsByAgent = (toolPermissionsQuery.data ?? []).reduce<
     Record<string, AgentToolPermission[]>
   >((acc, permission) => {
@@ -386,7 +400,7 @@ export function AgentsMissionTab() {
     )
     .filter((agent): agent is AgentRegistry => Boolean(agent));
   const routingModeLabel =
-    selectedAgents.length > 0 ? "Selezione manuale" : "Routing automatico";
+    selectedAgents.length > 0 ? "scelti da te" : "scelti da Silvio";
   const missionReadiness = useMemo(
     () => buildMissionReadiness(objective, routingAgents.length),
     [objective, routingAgents.length],
@@ -400,6 +414,7 @@ export function AgentsMissionTab() {
             100,
         )
       : 0;
+  const nomeAgente = (chiave: string | null) => (chiave ? agents.find((a) => a.agent_key === chiave)?.display_name ?? chiave : "—");
   const missionPhase =
     activeMission !== null ? getMissionPhase(activeMission, tasks) : null;
   const evidenceStats = {
@@ -430,7 +445,7 @@ export function AgentsMissionTab() {
         .filter((agentKey) => agentKey !== "silvio_coordinator")
         .slice(0, MAX_AGENTI_PER_MISSIONE),
     );
-    toast.success("Missione caricata nel composer");
+    setScrivi(true);
   };
 
   const rerunMissionWithMoreEvidence = (mission: AgentMissionSummary) => {
@@ -464,964 +479,289 @@ export function AgentsMissionTab() {
     });
   };
 
+  const perAgente = (chiave: string) => performanceRows.find((r) => r.agent_key === chiave);
+  const quando = (data: string) => format(new Date(data), "dd MMM HH:mm", { locale: it });
+  const pct = (n: number | null) => (n === null ? "—" : `${(n * 100).toFixed(0)}%`);
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] gap-4">
-      <div className="space-y-4 min-w-0">
-        <Card className="border-orange-200">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Network className="h-4 w-4 text-orange-500" />
-              Nuova missione multi-agente
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Template rapidi
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Selezionano gia agenti e obiettivo
-                </span>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuova missione", breve: "Nuova", onClick: () => setScrivi(true) }} />
+      <NumeriPagina titolo="Ultimi 7 giorni" inAttesa={missionHealthQuery.isLoading} errore={missionHealthQuery.isError} numeri={[
+        { nome: "Attive ora", valore: missionHealth?.active_missions ?? 0 },
+        { nome: "Da rivedere", valore: missionHealth?.waiting_approval_missions ?? 0, tono: missionHealth?.waiting_approval_missions ? "attenzione" : "neutro" },
+        { nome: "Fallite", valore: missionHealth?.failed_missions_7d ?? 0, tono: missionHealth?.failed_missions_7d ? "critico" : "neutro" },
+        { nome: "Costo", valore: `$${Number(missionHealth?.total_cost_usd_7d ?? 0).toFixed(3)}` },
+      ]} />
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {missionsQuery.isLoading ? (
+            <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+          ) : missions.length === 0 ? (
+            <StatoVuoto icona={Target} titolo="Nessuna missione ancora avviata" testo="Con «Nuova missione» scegli gli agenti e l'obiettivo: la sintesi compare qui." />
+          ) : (
+            <ElencoTabella
+              nome="Missioni recenti"
+              righe={missions}
+              chiave={(m) => m.id}
+              scelta={activeMission?.id}
+              onRiga={(m) => setActiveMissionId(m.id)}
+              colonne={[
+                { titolo: "Missione", cella: (m) => <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setActiveMissionId(m.id)}>{m.title}</button> },
+                { titolo: "Stato", cella: (m) => <Stato tono={STATI_MISSIONE[m.status]?.tono}>{STATI_MISSIONE[m.status]?.nome ?? m.status}</Stato>, telefono: "destra" },
+                { titolo: "Obiettivo", cella: (m) => m.objective, classe: "max-w-md truncate", suggerimento: (m) => m.objective, telefono: "no" },
+                { titolo: "Lavoro", cella: (m) => MODI[m.mode] ?? m.mode },
+                { titolo: "Contributi", numero: true, cella: (m) => `${m.completed_tasks_count}/${m.tasks_count}` },
+                { titolo: "Rischi", numero: true, cella: (m) => m.risks_count > 0 ? <span className="text-orange-700">{m.risks_count}</span> : "0" },
+                { titolo: "Avviata", cella: (m) => quando(m.created_at) },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {activeMission && missionPhase && (
+        <Riquadro
+          titolo={activeMission.title}
+          nota={activeMission.objective}
+          azioni={
+            <>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} title="Riapre la finestra con titolo, obiettivo e agenti di questa missione" onClick={() => handleMissionAsBase(activeMission)}>Usa come base</Button>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} title="Chiede più prove agli stessi agenti"
+                disabled={launchMutation.isPending || !["completed", "waiting_approval", "failed"].includes(activeMission.status)}
+                onClick={() => rerunMissionWithMoreEvidence(activeMission)}>
+                {launchMutation.isPending ? "Avvio…" : "Rilancia prove"}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-xs"><Stato tono={missionPhase.tono} className="whitespace-normal">{missionPhase.label}</Stato> <span className="text-muted-foreground">{missionPhase.description}</span></p>
+          <Valori voci={[
+            { nome: "Avanzamento", valore: `${missionProgress}%` },
+            { nome: "Lavoro", valore: MODI[activeMission.mode] ?? activeMission.mode },
+            { nome: "Fiducia", valore: pct(activeMission.confidence) },
+            { nome: "Fatti", valore: evidenceStats.facts },
+            { nome: "Osservazioni", valore: evidenceStats.insights },
+            { nome: "Rischi", valore: evidenceStats.risks, tono: evidenceStats.risks ? "attenzione" : "neutro" },
+            { nome: "Azioni", valore: evidenceStats.actions },
+          ]} />
+          {activeMission.status === "waiting_approval" && (
+            <Avviso azioni={
+              <div className="flex gap-1.5">
+                <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={resolveMissionMutation.isPending} onClick={() => resolveMissionMutation.mutate({ missionId: activeMission.id, resolution: "rejected" })}>Archivia</Button>
+                <Button size="sm" variant="outline" className="h-7 text-xs" disabled={resolveMissionMutation.isPending} onClick={() => resolveMissionMutation.mutate({ missionId: activeMission.id, resolution: "approved" })}>Approva sintesi</Button>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
-                {MISSION_TEMPLATES.map((template) => (
-                  <button
-                    key={template.id}
-                    type="button"
-                    onClick={() => applyTemplate(template)}
-                    className="min-h-11 rounded-md border bg-background px-3 py-2 text-left text-xs font-medium transition hover:border-orange-300 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-                  >
-                    {template.label}
-                  </button>
-                ))}
+            }>
+              Non è un errore: Silvio ha completato l'analisi, ma ha rilevato rischi, assunzioni o prove insufficienti. Puoi approvarla come decisione valida oppure archiviarla.
+            </Avviso>
+          )}
+          {latestEvaluation && (
+            <p className="text-xs">
+              <Stato tono={latestEvaluation.verdict === "pass" ? "buono" : "attenzione"}>
+                Controllo qualità: {latestEvaluation.verdict === "pass" ? "superato" : latestEvaluation.verdict === "blocked" ? "bloccato" : "da correggere"}
+              </Stato>
+              <span className="text-muted-foreground">
+                {" "}· rischio di informazioni inventate: {RISCHI[latestEvaluation.hallucination_risk].nome.toLowerCase()}
+                {latestEvaluation.needs_human_approval && " · serve la tua revisione"}
+                {latestEvaluation.notes && <span className="block whitespace-pre-wrap break-words">{latestEvaluation.notes}</span>}
+              </span>
+            </p>
+          )}
+          {(missionEvidenceGate || missionActionGate) && (
+            <div className="space-y-1 text-xs text-muted-foreground">
+              <p>
+                {missionEvidenceGate && <Stato tono={missionEvidenceGate.hasCredibleEvidence ? "buono" : "attenzione"}>{missionEvidenceGate.hasCredibleEvidence ? "Prove sufficienti" : "Prove deboli"}</Stato>}
+                {missionActionGate?.rewritten && " · prossima azione riscritta in modo concreto"}
+              </p>
+              {missionEvidenceGate && missionEvidenceGate.unsupportedClaims.length > 0 && <p>Numeri senza una fonte verificata: <strong className="text-orange-700">{missionEvidenceGate.unsupportedClaims.slice(0, 6).join(" · ")}</strong></p>}
+              {missionActionGate?.originalNextAction && <p>Azione originale troppo generica: {missionActionGate.originalNextAction}</p>}
+            </div>
+          )}
+          {activeMission.summary_md ? (
+            <div className="whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 text-sm">{activeMission.summary_md}</div>
+          ) : activeMission.last_error ? (
+            <Avviso critico>{activeMission.last_error}</Avviso>
+          ) : (
+            <Skeleton className="h-20" />
+          )}
+          {activeMission.next_action && <p className="text-sm"><strong>Prossimo passo:</strong> {activeMission.next_action}</p>}
+
+          <div className="-mx-3 border-t sm:-mx-4">
+            <h4 className="px-3 pt-3 text-xs font-semibold sm:px-4">Contributi degli agenti</h4>
+            {tasksQuery.isLoading ? <Skeleton className="m-4 h-16" /> : tasks.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground sm:px-4">Nessun contributo ancora.</p> : (
+              <ElencoTabella
+                nome="Contributi degli agenti"
+                righe={tasks}
+                chiave={(t) => t.id}
+                colonne={[
+                  { titolo: "Agente", cella: (t) => nomeAgente(t.agent_key) },
+                  { titolo: "Stato", cella: (t) => <Stato tono={STATI_MISSIONE[t.status]?.tono}>{TASK_STATUS_LABELS[t.status] ?? t.status}</Stato>, telefono: "destra" },
+                  { titolo: "Contributo", cella: (t) => t.error_message ? <span className="text-red-700"><TestoLungo testo={t.error_message} className="md:max-w-72 xl:max-w-2xl" /></span> : <TestoLungo testo={t.output_md} className="md:max-w-72 xl:max-w-2xl" />, telefono: "intera" },
+                ]}
+              />
+            )}
+          </div>
+          <div className="-mx-3 border-t sm:-mx-4">
+            <h4 className="px-3 pt-3 text-xs font-semibold sm:px-4">Appunti condivisi</h4>
+            {blackboardQuery.isLoading ? <Skeleton className="m-4 h-16" /> : blackboard.length === 0 ? <p className="px-3 py-3 text-xs text-muted-foreground sm:px-4">Nessun appunto in questa missione.</p> : (
+              <ElencoTabella
+                nome="Appunti condivisi"
+                righe={blackboard}
+                chiave={(e) => e.id}
+                colonne={[
+                  { titolo: "Titolo", cella: (e) => e.title },
+                  { titolo: "Tipo", cella: (e) => <Stato tono={e.entry_type === "risk" ? "attenzione" : "neutro"}>{TIPI_APPUNTO[e.entry_type] ?? e.entry_type}</Stato>, telefono: "destra" },
+                  { titolo: "Contenuto", cella: (e) => <TestoLungo testo={e.content} className="md:max-w-72 xl:max-w-xl" />, telefono: "intera" },
+                  { titolo: "Agente", cella: (e) => nomeAgente(e.agent_key) },
+                  { titolo: "Fiducia", numero: true, cella: (e) => pct(e.confidence) },
+                ]}
+                comandi={(e) => ["fact", "insight", "risk", "recommendation", "decision"].includes(e.entry_type) && (
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={saveBlackboardMemoryMutation.isPending} onClick={() => saveBlackboardMemoryMutation.mutate(e)}>Salva in memoria</Button>
+                )}
+              />
+            )}
+          </div>
+        </Riquadro>
+      )}
+
+      <Riquadro titolo="Agenti" nota="Quanto lavorano e dove inciampano." pieno>
+        {agentsQuery.isLoading || performanceQuery.isLoading ? <Skeleton className="m-4 h-24" /> : (
+          <ElencoTabella
+            nome="Agenti"
+            righe={enabledAgents}
+            chiave={(a) => a.agent_key}
+            colonne={[
+              { titolo: "Agente", cella: (a) => a.display_name },
+              { titolo: "Rischio", cella: (a) => <Stato tono={RISCHI[a.risk_level].tono}>{RISCHI[a.risk_level].nome}</Stato>, telefono: "destra" },
+              { titolo: "Compito", cella: (a) => COMPITI[a.operating_mode] ?? a.operating_mode },
+              { titolo: "Cosa fa", cella: (a) => <TestoLungo testo={a.mission} />, telefono: "intera" },
+              { titolo: "Falliti", numero: true, cella: (a) => { const n = perAgente(a.agent_key)?.tasks_failed ?? 0; return n ? <span className="text-red-700">{n}</span> : 0; } },
+              { titolo: "Da rivedere", numero: true, cella: (a) => perAgente(a.agent_key)?.approval_required_count ?? 0 },
+              { titolo: "Strumenti", cella: (a) => <TestoLungo testo={(toolsByAgent[a.agent_key] ?? []).map((t) => t.tool_key).join(", ") || "Nessuno attivo"} className="md:max-w-72" />, telefono: "no" },
+              { titolo: "Assistenti", cella: (a) => <TestoLungo testo={a.persona_keys.join(", ")} className="md:max-w-56" />, telefono: "no" },
+              { titolo: "Codice", cella: (a) => a.agent_key, telefono: "no" },
+            ]}
+          />
+        )}
+      </Riquadro>
+
+      <Riquadro titolo="Strumenti usati negli ultimi 7 giorni" pieno>
+        {toolHealthQuery.isLoading ? <Skeleton className="m-4 h-16" /> : toolHealthRows.length === 0 ? <p className="px-4 py-4 text-xs text-muted-foreground">Nessuna chiamata recente.</p> : (
+          <ElencoTabella
+            nome="Strumenti degli agenti"
+            righe={toolHealthRows}
+            chiave={(t) => t.tool_name}
+            colonne={[
+              { titolo: "Strumento", cella: (t) => t.tool_name },
+              { titolo: "Chiamate", numero: true, cella: (t) => t.total_calls_7d },
+              { titolo: "Fallite", numero: true, cella: (t) => t.failed_calls_7d > 0 ? <span className="text-red-700">{t.failed_calls_7d}</span> : 0 },
+              { titolo: "Le più lente (ms)", numero: true, cella: (t) => Number(t.p95_duration_ms ?? 0).toFixed(0) },
+            ]}
+          />
+        )}
+      </Riquadro>
+
+      <Riquadro titolo="Memoria degli agenti" nota="Le missioni propongono cosa ricordare: attiva solo ciò che è vero." pieno>
+        {memoryQuery.isLoading ? <Skeleton className="m-4 h-16" /> : memoryItems.length === 0 ? (
+          <p className="px-4 py-4 text-xs text-muted-foreground">Nessuna memoria ancora. Le missioni generano suggerimenti da approvare.</p>
+        ) : (
+          <ElencoTabella
+            nome="Memoria degli agenti"
+            righe={memoryItems}
+            chiave={(m) => m.id}
+            colonne={[
+              { titolo: "Contenuto", cella: (m) => <TestoLungo testo={m.content} className="max-md:whitespace-normal md:max-w-72 xl:max-w-xl" /> },
+              { titolo: "Agente", cella: (m) => nomeAgente(m.agent_key) },
+              { titolo: "Tipo", cella: (m) => TIPI_MEMORIA[m.memory_type] ?? m.memory_type },
+              { titolo: "Stato", cella: (m) => <Stato tono={STATI_MEMORIA[m.memory_status]?.tono}>{STATI_MEMORIA[m.memory_status]?.nome ?? m.memory_status}</Stato>, telefono: "destra" },
+            ]}
+            comandi={(m) => m.memory_status === "suggested" && (
+              <>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-700" disabled={updateMemoryMutation.isPending} onClick={() => updateMemoryMutation.mutate({ id: m.id, status: "rejected" })}>Rifiuta</Button>
+                <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={updateMemoryMutation.isPending} onClick={() => updateMemoryMutation.mutate({ id: m.id, status: "active" })}>Attiva</Button>
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
+
+      <Dialog open={scrivi} onOpenChange={setScrivi}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Nuova missione</DialogTitle>
+            <DialogDescription>Silvio sceglie gli agenti, raccoglie i contributi e produce una sintesi unica con prove, rischi e una sola prossima azione. Se le prove sono deboli, la sintesi aspetta la tua revisione.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs font-medium">Parti da un modello <span className="font-normal text-muted-foreground">(sceglie già obiettivo e agenti)</span></p>
+              <div className="flex flex-wrap gap-1.5">
+                {MISSION_TEMPLATES.map((template) => <Button key={template.id} type="button" size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => applyTemplate(template)}>{template.label}</Button>)}
               </div>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_180px] gap-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_180px]">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Titolo</label>
-                <Input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Es. Piano crescita Q2"
-                  className="min-h-11"
-                />
+                <Label htmlFor="missione-titolo" className="text-xs">Titolo</Label>
+                <Input id="missione-titolo" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Es. Piano crescita Q2" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">
-                  Modalita
-                </label>
-                <Select
-                  value={mode}
-                  onValueChange={(value) =>
-                    setMode(value as AgentMissionSummary["mode"])
-                  }
-                >
-                  <SelectTrigger className="min-h-11">
-                    <SelectValue />
-                  </SelectTrigger>
+                <Label className="text-xs">Come lavorano</Label>
+                <Select value={mode} onValueChange={(value) => setMode(value as AgentMissionSummary["mode"])}>
+                  <SelectTrigger aria-label="Come lavorano gli agenti"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="panel">Panel</SelectItem>
-                    <SelectItem value="debate">Debate</SelectItem>
-                    <SelectItem value="chain">Chain</SelectItem>
-                    <SelectItem value="supervised_execution">
-                      Supervised
-                    </SelectItem>
+                    {(["panel", "debate", "chain", "supervised_execution"] as const).map((m) => <SelectItem key={m} value={m}>{MODI[m]}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
             </div>
-
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground">
-                Obiettivo operativo
-              </label>
-              <Textarea
-                value={objective}
-                onChange={(event) => setObjective(event.target.value)}
-                placeholder="Scrivi il problema o l'obiettivo. Silvio seleziona gli agenti, raccoglie i contributi e produce una sintesi unica."
-                rows={5}
-                className="min-h-[132px] text-base md:text-sm"
-              />
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span
-                  className={
-                    objective.trim().length < 10
-                      ? "text-amber-700"
-                      : "text-muted-foreground"
-                  }
-                >
-                  {objective.trim().length < 10
-                    ? "Scrivi almeno 10 caratteri per avviare."
-                    : "Obiettivo valido: gli agenti avranno un contesto operativo."}
-                </span>
-                <span className="text-muted-foreground">
-                  {objective.trim().length} caratteri
-                </span>
-              </div>
-              <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">Qualita prompt</span>
-                  <Badge
-                    variant="outline"
-                    className={`text-[10px] ${
-                      missionReadiness.score >= 80
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : missionReadiness.score >= 60
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-rose-50 text-rose-700 border-rose-200"
-                    }`}
-                  >
-                    {missionReadiness.label} · {missionReadiness.score}%
-                  </Badge>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  {missionReadiness.strengths.slice(0, 2).map((item) => (
-                    <div key={item} className="flex items-start gap-1.5 text-emerald-700">
-                      <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                  {missionReadiness.blockers.map((item) => (
-                    <div key={item} className="flex items-start gap-1.5 text-rose-700">
-                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                  {missionReadiness.warnings.slice(0, 3).map((item) => (
-                    <div key={item} className="flex items-start gap-1.5 text-amber-700">
-                      <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
-                {missionReadiness.metricSignals.length > 0 && (
-                  <div className="flex flex-wrap gap-1 pt-1">
-                    {missionReadiness.metricSignals.map((signal) => (
-                      <Badge key={signal} variant="secondary" className="text-[10px]">
-                        numero da verificare: {signal}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
+              <Label htmlFor="missione-obiettivo" className="text-xs">Obiettivo</Label>
+              <Textarea id="missione-obiettivo" value={objective} onChange={(event) => setObjective(event.target.value)} placeholder="Scrivi il problema o l'obiettivo." rows={5} className="text-base md:text-sm" />
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className={objective.trim().length < 10 ? "text-orange-700" : ""}>{objective.trim().length < 10 ? "Scrivi almeno 10 caratteri per avviare." : "Obiettivo valido."}</span>
+                <span>{objective.trim().length} caratteri</span>
               </div>
             </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  Agenti ({routingAgents.length}/{MAX_AGENTI_PER_MISSIONE})
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setSelectedAgents([])}
-                >
-                  Routing automatico
-                </Button>
+            <div className="space-y-1 rounded-lg border p-3 text-xs">
+              <p className="font-medium">Qualità della richiesta: <Stato tono={missionReadiness.score >= 80 ? "buono" : missionReadiness.score >= 60 ? "neutro" : "attenzione"}>{missionReadiness.label} · {missionReadiness.score}%</Stato></p>
+              <ul className="space-y-0.5 text-muted-foreground">
+                {missionReadiness.strengths.slice(0, 2).map((item) => <li key={item}>{item}</li>)}
+                {missionReadiness.blockers.map((item) => <li key={item} className="text-red-700">{item}</li>)}
+                {missionReadiness.warnings.slice(0, 3).map((item) => <li key={item} className="text-orange-700">{item}</li>)}
+                {missionReadiness.metricSignals.length > 0 && <li>Numeri da verificare: {missionReadiness.metricSignals.join(" · ")}</li>}
+              </ul>
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium">Agenti ({routingAgents.length}/{MAX_AGENTI_PER_MISSIONE}) <span className="font-normal text-muted-foreground">· {routingModeLabel}, il controllo qualità c'è sempre</span></span>
+                {selectedAgents.length > 0 && <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSelectedAgents([])}>Scegli tu, Silvio</Button>}
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5">
                 {enabledAgents.map((agent) => {
-                  const selected = selectedAgents.includes(agent.agent_key);
+                  const scelto = selectedAgents.includes(agent.agent_key);
+                  const previsto = routingAgentKeys.includes(agent.agent_key);
                   return (
-                    <button
-                      key={agent.agent_key}
-                      type="button"
-                      onClick={() => toggleAgent(agent.agent_key)}
-                      className={`min-h-11 rounded-md border px-3 py-2 text-left text-xs transition ${
-                        selected
-                          ? "border-orange-400 bg-orange-50 text-orange-800 shadow-sm"
-                          : "border-border bg-background hover:bg-muted/50"
-                      }`}
-                    >
-                      <span className="font-medium block">
-                        {agent.display_name}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground">
-                        {agent.operating_mode}
-                      </span>
-                    </button>
+                    <Button key={agent.agent_key} type="button" size="sm" variant="outline" aria-pressed={scelto} title={AGENT_EXPERTISE[agent.agent_key] ?? COMPITI[agent.operating_mode]} onClick={() => toggleAgent(agent.agent_key)}
+                      className={cn(BOTTONE_SECONDARIO, previsto && "border-orange-300 bg-orange-50 text-orange-800")}>
+                      {agent.display_name}
+                    </Button>
                   );
                 })}
               </div>
-              <div className="rounded-md border bg-muted/30 p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium">
-                    Preview routing: {routingModeLabel}
-                  </span>
-                  <Badge variant="outline" className="text-[10px]">
-                    QA sempre incluso
-                  </Badge>
-                </div>
-                {routingAgents.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    Scrivi un obiettivo o scegli un template per vedere gli
-                    agenti coinvolti.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {routingAgents.map((agent) => (
-                      <Badge
-                        key={agent.agent_key}
-                        variant="outline"
-                        className="bg-white text-[10px]"
-                      >
-                        {agent.display_name}:{" "}
-                        {AGENT_EXPERTISE[agent.agent_key] ?? agent.operating_mode}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-                {enabledAgents.length > MAX_AGENTI_PER_MISSIONE && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Limite sicurezza: massimo {MAX_AGENTI_PER_MISSIONE} agenti
-                    paralleli. Per audit completi crea due missioni coordinate.
-                  </p>
-                )}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[10px] text-muted-foreground">
-                  <span className="rounded border bg-white px-2 py-1">
-                    Evidenze prima
-                  </span>
-                  <span className="rounded border bg-white px-2 py-1">
-                    Ipotesi marcate
-                  </span>
-                  <span className="rounded border bg-white px-2 py-1">
-                    P0/P1/P2
-                  </span>
-                  <span className="rounded border bg-white px-2 py-1">
-                    Una next action
-                  </span>
-                </div>
-              </div>
+              {routingAgents.length === 0
+                ? <p className="text-xs text-muted-foreground">Scrivi un obiettivo o scegli un modello per vedere gli agenti coinvolti.</p>
+                : <p className="text-xs text-muted-foreground">{routingAgents.map((a) => `${a.display_name}: ${AGENT_EXPERTISE[a.agent_key] ?? COMPITI[a.operating_mode]}`).join(" · ")}</p>}
+              {enabledAgents.length > MAX_AGENTI_PER_MISSIONE && <p className="text-xs text-muted-foreground">Al massimo {MAX_AGENTI_PER_MISSIONE} agenti insieme: per un'analisi completa crea due missioni.</p>}
             </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <p className="text-[11px] text-muted-foreground">
-                La sintesi finale mostrera evidenze, rischi e una sola prossima
-                azione. Se le prove sono deboli andra in review.
-              </p>
-              <Button
-                onClick={() => launchMutation.mutate(undefined)}
-                disabled={!canLaunchMission}
-                className="min-h-11 bg-orange-600 hover:bg-orange-700 sm:min-w-[180px]"
-              >
-                <PlayCircle
-                  className={`h-4 w-4 mr-2 ${launchMutation.isPending ? "animate-pulse" : ""}`}
-                />
-                {launchMutation.isPending
-                  ? "Avvio missione..."
-                  : missionReadiness.blockers.length > 0
-                    ? "Completa il prompt"
-                    : `Avvia con ${routingAgents.length || 0} agenti`}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Activity className="h-4 w-4 text-violet-500" />
-              Osservabilità agenti
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {missionHealthQuery.isLoading ||
-            performanceQuery.isLoading ||
-            toolHealthQuery.isLoading ? (
-              <Skeleton className="h-32" />
-            ) : (
-              <>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  <div className="rounded-md border bg-muted/30 p-2">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Attive
-                    </div>
-                    <div className="text-sm font-semibold">
-                      {missionHealth?.active_missions ?? 0}
-                    </div>
-                  </div>
-                  <div className="rounded-md border bg-muted/30 p-2">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Review
-                    </div>
-                    <div className="text-sm font-semibold">
-                      {missionHealth?.waiting_approval_missions ?? 0}
-                    </div>
-                  </div>
-                  <div className="rounded-md border bg-muted/30 p-2">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Fail 7g
-                    </div>
-                    <div className="text-sm font-semibold">
-                      {missionHealth?.failed_missions_7d ?? 0}
-                    </div>
-                  </div>
-                  <div className="rounded-md border bg-muted/30 p-2">
-                    <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Costo 7g
-                    </div>
-                    <div className="text-sm font-semibold">
-                      $
-                      {Number(missionHealth?.total_cost_usd_7d ?? 0).toFixed(3)}
-                    </div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-md border p-3 space-y-2">
-                    <p className="text-xs font-medium">
-                      Agenti da tenere d'occhio
-                    </p>
-                    {fragileAgents.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Nessun segnale critico negli agenti.
-                      </p>
-                    ) : (
-                      fragileAgents.map((agent) => (
-                        <div
-                          key={agent.agent_key}
-                          className="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span className="truncate">{agent.display_name}</span>
-                          <span className="text-muted-foreground shrink-0">
-                            fail {agent.tasks_failed} · review{" "}
-                            {agent.approval_required_count}
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                  <div className="rounded-md border p-3 space-y-2">
-                    <p className="text-xs font-medium">Tool health 7g</p>
-                    {toolHealthRows.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">
-                        Nessuna chiamata tool recente.
-                      </p>
-                    ) : (
-                      toolHealthRows.slice(0, 4).map((tool) => (
-                        <div
-                          key={tool.tool_name}
-                          className="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span className="truncate font-mono">
-                            {tool.tool_name}
-                          </span>
-                          <span
-                            className={
-                              tool.failed_calls_7d > 0
-                                ? "text-rose-600 shrink-0"
-                                : "text-muted-foreground shrink-0"
-                            }
-                          >
-                            fail {tool.failed_calls_7d} · p95{" "}
-                            {Number(tool.p95_duration_ms ?? 0).toFixed(0)}ms
-                          </span>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {agentsQuery.isLoading ? (
-            <>
-              <Skeleton className="h-28" />
-              <Skeleton className="h-28" />
-            </>
-          ) : (
-            enabledAgents.map((agent) => (
-              <Card key={agent.agent_key} className="overflow-hidden">
-                <CardContent className="p-3 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-medium text-sm truncate">
-                        {agent.display_name}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground font-mono">
-                        {agent.agent_key}
-                      </p>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] ${AGENT_RISK_COLORS[agent.risk_level]}`}
-                    >
-                      {agent.risk_level}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground line-clamp-3">
-                    {agent.mission}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {(toolsByAgent[agent.agent_key] ?? [])
-                      .slice(0, 4)
-                      .map((permission) => (
-                        <Badge
-                          key={permission.tool_key}
-                          variant="outline"
-                          className="text-[10px] bg-blue-50 text-blue-700 border-blue-200"
-                        >
-                          {permission.tool_key}
-                        </Badge>
-                      ))}
-                    {(toolsByAgent[agent.agent_key] ?? []).length === 0 && (
-                      <span className="text-[10px] text-muted-foreground">
-                        Nessun tool attivo
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {agent.persona_keys.slice(0, 4).map((persona) => (
-                      <Badge
-                        key={persona}
-                        variant="secondary"
-                        className="text-[10px]"
-                      >
-                        {persona}
-                      </Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Brain className="h-4 w-4 text-violet-500" />
-              Memoria agenti
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {memoryQuery.isLoading ? (
-              <Skeleton className="h-24" />
-            ) : memoryItems.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nessuna memoria agente ancora. Le missioni generano suggerimenti
-                da approvare.
-              </p>
-            ) : (
-              memoryItems.map((memory) => (
-                <div
-                  key={memory.id}
-                  className="rounded-md border p-2 space-y-2"
-                >
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant="outline" className="text-[10px] font-mono">
-                      {memory.agent_key}
-                    </Badge>
-                    <Badge variant="secondary" className="text-[10px]">
-                      {memory.memory_type}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] ${
-                        memory.memory_status === "active"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          : memory.memory_status === "rejected"
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                      }`}
-                    >
-                      {memory.memory_status}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                    {memory.content}
-                  </p>
-                  {memory.memory_status === "suggested" && (
-                    <div className="flex gap-2 justify-end">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-8 text-xs text-rose-600"
-                        disabled={updateMemoryMutation.isPending}
-                        onClick={() =>
-                          updateMemoryMutation.mutate({
-                            id: memory.id,
-                            status: "rejected",
-                          })
-                        }
-                      >
-                        Rifiuta
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700"
-                        disabled={updateMemoryMutation.isPending}
-                        onClick={() =>
-                          updateMemoryMutation.mutate({
-                            id: memory.id,
-                            status: "active",
-                          })
-                        }
-                      >
-                        Attiva
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="space-y-4 min-w-0">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Target className="h-4 w-4 text-violet-500" />
-              Missioni recenti
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {missionsQuery.isLoading ? (
-              <div className="p-3">
-                <Skeleton className="h-32" />
-              </div>
-            ) : missions.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                Nessuna missione ancora avviata.
-              </div>
-            ) : (
-              <div className="max-h-[360px] overflow-y-auto divide-y">
-                {missions.map((mission) => (
-                  <button
-                    key={mission.id}
-                    type="button"
-                    onClick={() => setActiveMissionId(mission.id)}
-                    className={`w-full text-left p-3 hover:bg-muted/40 transition ${
-                      activeMission?.id === mission.id ? "bg-orange-50/70" : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium truncate">
-                        {mission.title}
-                      </p>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] shrink-0 ${AGENT_STATUS_COLORS[mission.status] ?? ""}`}
-                      >
-                        {AGENT_STATUS_LABELS[mission.status] ?? mission.status}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1">
-                      {mission.objective}
-                    </p>
-                    <div className="flex items-center gap-2 mt-2 text-[10px] text-muted-foreground">
-                      <span>
-                        {format(new Date(mission.created_at), "dd MMM HH:mm", {
-                          locale: it,
-                        })}
-                      </span>
-                      <span>
-                        {mission.completed_tasks_count}/{mission.tasks_count}{" "}
-                        task
-                      </span>
-                      {mission.risks_count > 0 && (
-                        <span className="text-rose-600">
-                          {mission.risks_count} rischi
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <FileText className="h-4 w-4 text-emerald-500" />
-              Sintesi missione
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {!activeMission ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">
-                Seleziona una missione per vedere sintesi, task e blackboard.
-              </div>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] ${AGENT_STATUS_COLORS[activeMission.status] ?? ""}`}
-                    >
-                      {AGENT_STATUS_LABELS[activeMission.status] ??
-                        activeMission.status}
-                    </Badge>
-                    <Badge variant="secondary" className="text-[10px]">
-                      {activeMission.mode}
-                    </Badge>
-                    {activeMission.confidence !== null && (
-                      <Badge variant="outline" className="text-[10px]">
-                        conf {(activeMission.confidence * 100).toFixed(0)}%
-                      </Badge>
-                    )}
-                  </div>
-                  {missionPhase && (
-                    <div
-                      className={`rounded-md border p-3 text-sm ${missionPhase.tone}`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-medium">{missionPhase.label}</p>
-                          <p className="text-xs opacity-90">
-                            {missionPhase.description}
-                          </p>
-                        </div>
-                        {activeMission.tasks_count > 0 && (
-                          <span className="text-xs font-semibold shrink-0">
-                            {missionProgress}%
-                          </span>
-                        )}
-                      </div>
-                      {activeMission.tasks_count > 0 && (
-                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/70">
-                          <div
-                            className="h-full rounded-full bg-current transition-all"
-                            style={{ width: `${missionProgress}%` }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {latestEvaluation && (
-                    <div className="rounded-md border bg-muted/30 p-2 text-xs space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] ${latestEvaluation.verdict === "pass" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}
-                        >
-                          QA {latestEvaluation.verdict}
-                        </Badge>
-                        <span className="text-muted-foreground">
-                          rischio hallucination:{" "}
-                          {latestEvaluation.hallucination_risk}
-                        </span>
-                        {latestEvaluation.needs_human_approval && (
-                          <span className="text-amber-700 font-medium">
-                            review umana richiesta
-                          </span>
-                        )}
-                      </div>
-                      {latestEvaluation.notes && (
-                        <p className="text-muted-foreground whitespace-pre-wrap break-words">
-                          {latestEvaluation.notes}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {(missionEvidenceGate || missionActionGate) && (
-                    <div className="rounded-md border bg-muted/20 p-3 text-xs space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {missionEvidenceGate && (
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] ${
-                              missionEvidenceGate.hasCredibleEvidence
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                            }`}
-                          >
-                            Evidence gate{" "}
-                            {missionEvidenceGate.hasCredibleEvidence
-                              ? "ok"
-                              : "prove deboli"}
-                          </Badge>
-                        )}
-                        {missionActionGate?.rewritten && (
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] bg-violet-50 text-violet-700 border-violet-200"
-                          >
-                            Next action resa operativa
-                          </Badge>
-                        )}
-                      </div>
-                      {missionEvidenceGate &&
-                        missionEvidenceGate.unsupportedClaims.length > 0 && (
-                          <div className="space-y-1">
-                            <p className="font-medium text-amber-800">
-                              Numeri non verificati marcati dalla QA:
-                            </p>
-                            <div className="flex flex-wrap gap-1">
-                              {missionEvidenceGate.unsupportedClaims
-                                .slice(0, 6)
-                                .map((claim) => (
-                                  <Badge
-                                    key={claim}
-                                    variant="secondary"
-                                    className="text-[10px]"
-                                  >
-                                    {claim}
-                                  </Badge>
-                                ))}
-                            </div>
-                          </div>
-                        )}
-                      {missionActionGate?.originalNextAction && (
-                        <p className="text-muted-foreground">
-                          Azione originale troppo generica:{" "}
-                          {missionActionGate.originalNextAction}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {activeMission.status === "waiting_approval" && (
-                    <div className="rounded-md border border-amber-200 bg-amber-50 p-3 space-y-2">
-                      <p className="text-sm text-amber-800">
-                        Non e un errore: Silvio ha completato l'analisi, ma ha
-                        rilevato rischi, assunzioni o prove insufficienti. Puoi
-                        approvarla come decisione valida oppure archiviarla.
-                      </p>
-                      <div className="flex gap-2 justify-end">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={resolveMissionMutation.isPending}
-                          onClick={() =>
-                            resolveMissionMutation.mutate({
-                              missionId: activeMission.id,
-                              resolution: "rejected",
-                            })
-                          }
-                        >
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Archivia
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="bg-emerald-600 hover:bg-emerald-700"
-                          disabled={resolveMissionMutation.isPending}
-                          onClick={() =>
-                            resolveMissionMutation.mutate({
-                              missionId: activeMission.id,
-                              resolution: "approved",
-                            })
-                          }
-                        >
-                          <CheckCircle2 className="h-4 w-4 mr-1" />
-                          Approva sintesi
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                  <h3 className="font-semibold text-sm">
-                    {activeMission.title}
-                  </h3>
-                  <div className="flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between rounded-md border bg-muted/20 p-2">
-                    <p className="text-xs text-muted-foreground">
-                      Puoi riusare questa missione come prompt base o rilanciarla
-                      per chiedere piu prove agli stessi agenti.
-                    </p>
-                    <div className="flex gap-2 justify-end">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 text-xs"
-                        onClick={() => handleMissionAsBase(activeMission)}
-                      >
-                        <Pencil className="h-3.5 w-3.5 mr-1" />
-                        Usa come base
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="h-8 text-xs bg-violet-600 hover:bg-violet-700"
-                        disabled={
-                          launchMutation.isPending ||
-                          !["completed", "waiting_approval", "failed"].includes(
-                            activeMission.status,
-                          )
-                        }
-                        onClick={() => rerunMissionWithMoreEvidence(activeMission)}
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 mr-1 ${
-                            launchMutation.isPending ? "animate-spin" : ""
-                          }`}
-                        />
-                        Rilancia prove
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div className="rounded-md border bg-muted/30 p-2">
-                      <p className="text-[10px] uppercase text-muted-foreground">
-                        Fatti
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {evidenceStats.facts}
-                      </p>
-                    </div>
-                    <div className="rounded-md border bg-muted/30 p-2">
-                      <p className="text-[10px] uppercase text-muted-foreground">
-                        Insight
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {evidenceStats.insights}
-                      </p>
-                    </div>
-                    <div className="rounded-md border bg-muted/30 p-2">
-                      <p className="text-[10px] uppercase text-muted-foreground">
-                        Rischi
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {evidenceStats.risks}
-                      </p>
-                    </div>
-                    <div className="rounded-md border bg-muted/30 p-2">
-                      <p className="text-[10px] uppercase text-muted-foreground">
-                        Azioni
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {evidenceStats.actions}
-                      </p>
-                    </div>
-                  </div>
-                  {activeMission.summary_md ? (
-                    <div className="rounded-md bg-muted/40 p-3 text-sm whitespace-pre-wrap break-words">
-                      {activeMission.summary_md}
-                    </div>
-                  ) : activeMission.last_error ? (
-                    <div className="rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-                      {activeMission.last_error}
-                    </div>
-                  ) : (
-                    <Skeleton className="h-28" />
-                  )}
-                  {activeMission.next_action && (
-                    <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                      <strong>Prossimo passo:</strong>{" "}
-                      {activeMission.next_action}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Task agenti
-                  </p>
-                  {tasksQuery.isLoading ? (
-                    <Skeleton className="h-24" />
-                  ) : tasks.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      Nessun task generato.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {tasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="rounded-md border p-2 space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-mono">
-                              {task.agent_key}
-                            </span>
-                            <Badge
-                              variant="outline"
-                              className={`text-[10px] ${AGENT_STATUS_COLORS[task.status] ?? ""}`}
-                            >
-                              {TASK_STATUS_LABELS[task.status] ?? task.status}
-                            </Badge>
-                          </div>
-                          {task.output_md && (
-                            <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-5">
-                              {task.output_md}
-                            </p>
-                          )}
-                          {task.error_message && (
-                            <p className="text-xs text-rose-600 break-words">
-                              {task.error_message}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    Blackboard
-                  </p>
-                  {blackboardQuery.isLoading ? (
-                    <Skeleton className="h-24" />
-                  ) : blackboard.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      Nessun elemento nel blackboard.
-                    </p>
-                  ) : (
-                    <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                      {blackboard.map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="rounded-md bg-muted/30 p-2"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-center gap-2 flex-wrap min-w-0">
-                              <Badge variant="outline" className="text-[10px]">
-                                {entry.entry_type}
-                              </Badge>
-                              {entry.agent_key && (
-                                <span className="text-[10px] text-muted-foreground font-mono">
-                                  {entry.agent_key}
-                                </span>
-                              )}
-                              {entry.confidence !== null && (
-                                <span className="text-[10px] text-muted-foreground">
-                                  {(entry.confidence * 100).toFixed(0)}%
-                                </span>
-                              )}
-                            </div>
-                            {["fact", "insight", "risk", "recommendation", "decision"].includes(
-                              entry.entry_type,
-                            ) && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 shrink-0 px-2 text-[10px]"
-                                disabled={saveBlackboardMemoryMutation.isPending}
-                                onClick={() =>
-                                  saveBlackboardMemoryMutation.mutate(entry)
-                                }
-                              >
-                                <Save className="h-3 w-3 mr-1" />
-                                Memoria
-                              </Button>
-                            )}
-                          </div>
-                          <p className="text-xs font-medium mt-1">
-                            {entry.title}
-                          </p>
-                          <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                            {entry.content}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setScrivi(false)}>Annulla</Button>
+            <Button size="sm" onClick={() => launchMutation.mutate(undefined)} disabled={!canLaunchMission}>
+              <PlayCircle className={cn("mr-1.5 h-4 w-4", launchMutation.isPending && "animate-pulse")} />
+              {launchMutation.isPending ? "Avvio missione..." : missionReadiness.blockers.length > 0 ? "Completa la richiesta" : `Avvia con ${routingAgents.length || 0} agenti`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
-

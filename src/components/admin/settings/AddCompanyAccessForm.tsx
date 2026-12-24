@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, X, Search } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -88,34 +89,28 @@ export default function AddCompanyAccessForm({ userId, existingCompanyIds }: Add
 
   if (!open) {
     return (
-      <Button variant="outline" size="sm" className="w-full mt-2" onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5 mr-1.5" /> Aggiungi Azienda
+      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" />Aggiungi Azienda
       </Button>
     );
   }
 
   return (
-    <div className="border rounded-lg p-3 mt-2 space-y-3 bg-muted/30">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium">Aggiungi accesso</p>
-        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCancel}>
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-
-      {/* Server-side search per scaling oltre 50 aziende */}
-      <div className="relative">
-        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+    <div role="group" aria-label="Aggiungi accesso" className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+      {/* La ricerca la fa il server: le aziende sono più delle 50 che si caricano. */}
+      <div className="relative min-w-40 flex-1 max-sm:basis-full">
+        <Search aria-hidden="true" className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={companySearch}
           onChange={(e) => setCompanySearch(e.target.value)}
           placeholder="Cerca azienda…"
-          className="pl-8 h-9 text-sm"
+          aria-label="Cerca azienda"
+          className="h-8 pl-8 text-xs"
         />
       </div>
 
       <Select value={selectedCompany} onValueChange={setSelectedCompany}>
-        <SelectTrigger className="h-9 text-sm">
+        <SelectTrigger aria-label="Azienda" className="h-8 min-w-40 flex-1 text-xs max-sm:basis-full">
           <SelectValue placeholder={loadingCompanies ? "Caricamento…" : "Seleziona azienda"} />
         </SelectTrigger>
         <SelectContent>
@@ -136,7 +131,7 @@ export default function AddCompanyAccessForm({ userId, existingCompanyIds }: Add
       </Select>
 
       <Select value={selectedRole} onValueChange={setSelectedRole}>
-        <SelectTrigger className="h-9 text-sm">
+        <SelectTrigger aria-label="Ruolo" className="h-8 w-36 text-xs max-sm:flex-1">
           <SelectValue placeholder="Seleziona ruolo" />
         </SelectTrigger>
         <SelectContent>
@@ -146,15 +141,11 @@ export default function AddCompanyAccessForm({ userId, existingCompanyIds }: Add
         </SelectContent>
       </Select>
 
-      <Button
-        size="sm"
-        className="w-full"
-        disabled={!selectedCompany || !selectedRole || addMutation.isPending}
-        onClick={() => addMutation.mutate()}
-      >
+      <Button size="sm" className="h-8 text-xs" disabled={!selectedCompany || !selectedRole || addMutation.isPending} onClick={() => addMutation.mutate()}>
         {addMutation.isPending && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
         Aggiungi accesso
       </Button>
+      <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={handleCancel}>Annulla</Button>
     </div>
   );
 }

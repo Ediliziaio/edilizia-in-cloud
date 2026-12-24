@@ -1,4 +1,7 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, type ReactNode } from "react";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,8 +11,8 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Upload, CheckCircle2, Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Loader2, Upload } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   parseCsv,
   validatePIVA,
@@ -39,44 +42,29 @@ const CAMPI_TARGET: Array<{ campo: CampoTarget; label: string }> = [
 
 // ─── Progress step wizard ─────────────────────────────────
 
-interface ProgressStepProps {
-  stepCorrente: number;
-  totaleStep: number;
-}
+const PASSI = ["File", "Colonne", "Anteprima", "Risultato"];
 
-function ProgressStep({ stepCorrente, totaleStep }: ProgressStepProps) {
+function ProgressStep({ stepCorrente }: { stepCorrente: number }) {
   return (
-    <div className="flex items-center gap-2 mb-6">
-      {Array.from({ length: totaleStep }, (_, i) => i + 1).map((step) => (
-        <div key={step} className="flex items-center gap-2">
-          <div
-            className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium border-2 transition-colors ${
-              step < stepCorrente
-                ? "bg-primary border-primary text-primary-foreground"
-                : step === stepCorrente
-                ? "border-primary text-primary"
-                : "border-gray-300 text-gray-400"
-            }`}
-          >
-            {step < stepCorrente ? (
-              <CheckCircle2 className="h-4 w-4" />
-            ) : (
-              step
-            )}
-          </div>
-          {step < totaleStep && (
-            <div
-              className={`h-0.5 w-8 ${step < stepCorrente ? "bg-primary" : "bg-gray-200"}`}
-            />
-          )}
-        </div>
-      ))}
-      <span className="ml-2 text-sm text-muted-foreground">
-        Step {stepCorrente} di {totaleStep}
-      </span>
-    </div>
+    <ol aria-label={`Step ${stepCorrente} di ${PASSI.length}`} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+      {PASSI.map((nome, i) => {
+        const step = i + 1;
+        return (
+          <li key={nome} aria-current={step === stepCorrente ? "step" : undefined}
+            className={cn("flex items-center gap-1.5", step === stepCorrente ? "font-semibold" : "text-muted-foreground")}>
+            <span className={cn("flex h-5 w-5 items-center justify-center rounded-full border text-[11px] tabular-nums", step === stepCorrente && "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-200")}>
+              {step < stepCorrente ? <Check aria-hidden="true" className="h-3 w-3" /> : step}
+            </span>
+            {nome}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
+
+/** I pulsanti in fondo a ogni passo. */
+const Piede = ({ children }: { children: ReactNode }) => <div className="flex justify-end gap-2 max-sm:[&>*]:flex-1">{children}</div>;
 
 // ─── Step 1: Upload ───────────────────────────────────────
 
@@ -127,15 +115,12 @@ function Step1Upload({ onAvanti }: Step1Props) {
     }
   }
 
-  const handleDrop = useCallback(
-    (e: React.DragEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      setIsDragOver(false);
-      const f = e.dataTransfer.files[0];
-      if (f) void elaboraFile(f);
-    },
-    []
-  );
+  function handleDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setIsDragOver(false);
+    const f = e.dataTransfer.files[0];
+    if (f) void elaboraFile(f);
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
@@ -149,14 +134,12 @@ function Step1Upload({ onAvanti }: Step1Props) {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Drag & drop */}
-      <div
-        className={`border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-colors ${
-          isDragOver
-            ? "border-primary bg-primary/5"
-            : "border-gray-300 hover:border-primary/50"
-        }`}
+    <div className="space-y-3">
+      {/* Anche trascinando il file, non solo col clic */}
+      <button
+        type="button"
+        className={cn("flex w-full flex-col items-center gap-1 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors",
+          isDragOver ? "border-primary bg-primary/5" : "hover:border-primary/50")}
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragOver(true);
@@ -165,75 +148,70 @@ function Step1Upload({ onAvanti }: Step1Props) {
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
       >
-        <Upload className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-        <p className="text-sm font-medium">
-          Trascina qui il tuo CSV o clicca per selezionare
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">
-          Solo file .csv, max 10 MB
-        </p>
-      </div>
+        <Upload aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
+        <span className="text-sm font-medium">Trascina qui il tuo CSV o clicca per selezionare</span>
+        <span className="text-xs text-muted-foreground">Solo file .csv, max 10 MB</span>
+      </button>
 
       <input
         ref={inputRef}
         type="file"
         accept=".csv"
+        aria-label="File CSV"
         className="hidden"
         onChange={handleFileChange}
       />
 
-      {/* File selezionato */}
       {file && dati && (
-        <div className="flex items-center gap-3 p-3 rounded-lg bg-green-50 border border-green-200">
-          <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-green-800">{file.name}</p>
-            <p className="text-xs text-green-600">
-              {formatBytes(file.size)} · {dati.totalRows} righe · {dati.headers.length} colonne
-            </p>
-          </div>
-        </div>
+        <p className="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="truncate font-medium" title={file.name}>{file.name}</span>
+          <span className="shrink-0 tabular-nums text-muted-foreground">{formatBytes(file.size)} · {dati.totalRows} righe · {dati.headers.length} colonne</span>
+        </p>
       )}
 
-      {/* Errore */}
       {errore && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {errore}
-        </div>
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">{errore}</AlertDescription>
+        </Alert>
       )}
 
-      {/* Fonte e note */}
-      <div>
-        <Label>Fonte *</Label>
-        <Input
-          className="mt-1"
-          placeholder="es. Fiera Milano 2026"
-          value={fonte}
-          onChange={(e) => setFonte(e.target.value)}
-        />
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-1">
+          <Label htmlFor="csv-fonte" className="text-xs">Fonte *</Label>
+          <Input
+            id="csv-fonte"
+            className="h-9"
+            placeholder="es. Fiera Milano 2026"
+            value={fonte}
+            onChange={(e) => setFonte(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="csv-note" className="text-xs">Note (opzionale)</Label>
+          <Textarea
+            id="csv-note"
+            className="min-h-9 resize-none"
+            rows={2}
+            placeholder="Informazioni aggiuntive sull'import..."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
       </div>
 
-      <div>
-        <Label>Note (opzionale)</Label>
-        <Textarea
-          className="mt-1 resize-none"
-          rows={3}
-          placeholder="Informazioni aggiuntive sull'import..."
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </div>
-
-      <Button
-        className="w-full"
-        disabled={!file || !dati || !fonte.trim()}
-        onClick={() => {
-          if (file && dati) onAvanti(file, dati, fonte, note);
-        }}
-      >
-        Avanti →
-      </Button>
+      <Piede>
+        <Button
+          size="sm"
+          disabled={!file || !dati || !fonte.trim()}
+          onClick={() => {
+            if (file && dati) onAvanti(file, dati, fonte, note);
+          }}
+        >
+          Avanti <ArrowRight aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" />
+        </Button>
+      </Piede>
     </div>
   );
 }
@@ -259,23 +237,18 @@ function Step2Mapping({ headers, mapping, onChange, onIndietro, onAvanti }: Step
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h3 className="font-semibold mb-1">Mappatura colonne CSV</h3>
-        <p className="text-sm text-muted-foreground">
-          Associa le colonne del tuo file ai campi di destinazione
-        </p>
-      </div>
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold">Mappatura colonne CSV <span className="font-normal text-muted-foreground">— associa le colonne del tuo file ai campi di destinazione</span></h3>
 
-      <div className="space-y-3">
+      <div className="grid gap-x-6 gap-y-2 lg:grid-cols-2">
         {CAMPI_TARGET.map(({ campo, label }) => (
-          <div key={campo} className="grid grid-cols-2 gap-4 items-center">
-            <Label className="text-sm">{label}</Label>
+          <div key={campo} className="grid grid-cols-2 items-center gap-3">
+            <Label htmlFor={`csv-${campo}`} className="text-xs">{label}</Label>
             <Select
               value={mapping[campo] ?? NESSUNA_SELEZIONE}
               onValueChange={(v) => aggiornaMapping(campo, v)}
             >
-              <SelectTrigger className="h-8 text-sm">
+              <SelectTrigger id={`csv-${campo}`} className="h-8 text-xs">
                 <SelectValue placeholder="— Non mappare —" />
               </SelectTrigger>
               <SelectContent>
@@ -291,14 +264,10 @@ function Step2Mapping({ headers, mapping, onChange, onIndietro, onAvanti }: Step
         ))}
       </div>
 
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={onIndietro} className="flex-1">
-          ← Indietro
-        </Button>
-        <Button onClick={onAvanti} className="flex-1">
-          Avanti →
-        </Button>
-      </div>
+      <Piede>
+        <Button variant="outline" size="sm" onClick={onIndietro}><ArrowLeft aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> Indietro</Button>
+        <Button size="sm" onClick={onAvanti}>Avanti <ArrowRight aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></Button>
+      </Piede>
     </div>
   );
 }
@@ -346,98 +315,60 @@ function Step3Preview({ dati, mapping, onIndietro, onImporta }: Step3Props) {
     if (validaRiga(riga, mapping).size > 0) righeConErrori++;
   }
 
+  const colonne = CAMPI_TARGET.filter(({ campo }) => mapping[campo]);
+
   return (
-    <TooltipProvider>
-      <div className="space-y-4">
-        <div>
-          <h3 className="font-semibold mb-1">Anteprima dati</h3>
-          <p className="text-sm text-muted-foreground">
-            Prime 10 righe del file con le colonne mappate
-          </p>
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold">Anteprima dati <span className="font-normal text-muted-foreground">— prime 10 righe del file con le colonne mappate</span></h3>
+
+      {righeConErrori > 0 && (
+        <AvvisoArancio>
+          {righeConErrori} {righeConErrori === 1 ? "riga" : "righe"} con errori di validazione (saranno saltate)
+        </AvvisoArancio>
+      )}
+
+      {colonneVisibili.length === 0 ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">
+          Nessuna colonna mappata. Torna indietro per configurare il mapping.
+        </p>
+      ) : (
+        <div className="overflow-hidden rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead className="w-10">#</TableHead>
+                {colonne.map(({ campo, label }) => <TableHead key={campo}>{label}</TableHead>)}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {anteprima.map((riga, idx) => {
+                const errori = validaRiga(riga, mapping);
+                return (
+                  <TableRow key={idx} className="whitespace-nowrap">
+                    <TableCell className="tabular-nums text-muted-foreground">{idx + 2}</TableCell>
+                    {colonne.map(({ campo }) => {
+                      const colonnaCSV = mapping[campo] as string;
+                      const valore = riga[colonnaCSV] ?? "";
+                      const msgErrore = errori.get(colonnaCSV);
+                      return (
+                        <TableCell key={campo} title={msgErrore ?? valore} className={cn("max-w-56 truncate", msgErrore && "font-medium text-destructive")}>
+                          {valore || "—"}{msgErrore && <span className="font-normal"> ({msgErrore})</span>}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
+      )}
 
-        {righeConErrori > 0 && (
-          <div className="flex items-center gap-2 p-3 rounded-lg bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {righeConErrori} {righeConErrori === 1 ? "riga" : "righe"} con errori di
-            validazione (saranno saltate)
-          </div>
-        )}
-
-        {colonneVisibili.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            Nessuna colonna mappata. Torna indietro per configurare il mapping.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10">#</TableHead>
-                  {CAMPI_TARGET.filter(({ campo }) => mapping[campo]).map(
-                    ({ campo, label }) => (
-                      <TableHead key={campo}>{label}</TableHead>
-                    )
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {anteprima.map((riga, idx) => {
-                  const errori = validaRiga(riga, mapping);
-
-                  return (
-                    <TableRow key={idx}>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {idx + 2}
-                      </TableCell>
-                      {CAMPI_TARGET.filter(({ campo }) => mapping[campo]).map(
-                        ({ campo }) => {
-                          const colonnaCSV = mapping[campo] as string;
-                          const valore = riga[colonnaCSV] ?? "";
-                          const msgErrore = errori.get(colonnaCSV);
-
-                          if (msgErrore) {
-                            return (
-                              <Tooltip key={campo}>
-                                <TooltipTrigger asChild>
-                                  <TableCell className="border border-red-300 bg-red-50 text-red-700 text-sm cursor-help">
-                                    {valore || "—"}
-                                  </TableCell>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p>{msgErrore}</p>
-                                </TooltipContent>
-                              </Tooltip>
-                            );
-                          }
-
-                          return (
-                            <TableCell key={campo} className="text-sm">
-                              {valore || (
-                                <span className="text-muted-foreground">—</span>
-                              )}
-                            </TableCell>
-                          );
-                        }
-                      )}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={onIndietro} className="flex-1">
-            ← Indietro
-          </Button>
-          <Button onClick={onImporta} className="flex-1">
-            Importa →
-          </Button>
-        </div>
-      </div>
-    </TooltipProvider>
+      <Piede>
+        <Button variant="outline" size="sm" onClick={onIndietro}><ArrowLeft aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> Indietro</Button>
+        <Button size="sm" onClick={onImporta}>Importa <ArrowRight aria-hidden="true" className="ml-1.5 h-3.5 w-3.5" /></Button>
+      </Piede>
+    </div>
   );
 }
 
@@ -483,48 +414,40 @@ function Step4Risultato({
 
   if (inProgress) {
     return (
-      <div className="space-y-4 py-8 text-center">
-        <Loader2 className="h-10 w-10 animate-spin mx-auto text-primary" />
-        <p className="font-medium">Import in corso...</p>
-        <p className="text-sm text-muted-foreground">
-          Stiamo importando i tuoi dati, attendi qualche secondo
-        </p>
-        <Progress value={percentuale} className="max-w-xs mx-auto" />
+      <div className="space-y-2 py-6 text-center">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+        <p className="text-sm font-medium">Import in corso...</p>
+        <p className="text-xs text-muted-foreground">Stiamo importando i tuoi dati, attendi qualche secondo</p>
+        <Progress value={percentuale} className="mx-auto max-w-xs" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Riepilogo */}
-      <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-200">
-        <CheckCircle2 className="h-8 w-8 text-green-600 shrink-0" />
-        <div>
-          <p className="font-semibold text-green-800">Import completato</p>
-          <p className="text-sm text-green-700 mt-0.5">
-            {importedRows} {importedRows === 1 ? "riga importata" : "righe importate"},
-            {" "}{failedRows} {failedRows === 1 ? "saltata" : "saltate"}
-          </p>
-        </div>
-      </div>
+    <div className="space-y-3">
+      <p className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+        <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span>
+          <strong className="font-semibold">Import completato</strong>{" "}
+          <span className="tabular-nums text-muted-foreground">
+            {importedRows} {importedRows === 1 ? "riga importata" : "righe importate"}, {failedRows} {failedRows === 1 ? "saltata" : "saltate"}
+          </span>
+        </span>
+      </p>
 
-      {/* Tabella errori */}
       {errori.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <h4 className="font-medium text-sm">
-              Dettaglio errori ({errori.length})
-            </h4>
-            <Button variant="outline" size="sm" onClick={esportaErroriCsv} className="hidden sm:inline-flex">
-              Esporta errori CSV
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Dettaglio errori ({errori.length})</h3>
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={esportaErroriCsv}>
+              <Download aria-hidden="true" />Esporta errori CSV
             </Button>
           </div>
-
-          <div className="max-h-64 overflow-y-auto rounded-md border">
-            <Table>
+          <div className="overflow-hidden rounded-lg border">
+            <Table wrapperClassName="max-h-64">
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-16">Riga</TableHead>
+                  <TableHead className="w-16 text-right">Riga</TableHead>
                   <TableHead>Campo</TableHead>
                   <TableHead>Valore</TableHead>
                   <TableHead>Motivo</TableHead>
@@ -533,21 +456,19 @@ function Step4Risultato({
               <TableBody>
                 {errori.map((e, idx) => (
                   <TableRow key={idx}>
-                    <TableCell className="text-sm">{e.row}</TableCell>
-                    <TableCell className="text-sm font-mono">{e.field}</TableCell>
-                    <TableCell className="text-sm max-w-[120px] truncate">{e.value || "—"}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{e.message}</TableCell>
+                    <TableCell className="text-right tabular-nums">{e.row}</TableCell>
+                    <TableCell className="font-mono text-xs">{e.field}</TableCell>
+                    <TableCell className="max-w-40 truncate" title={e.value}>{e.value || "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{e.message}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-        </div>
+        </>
       )}
 
-      <Button className="w-full" onClick={onNuovoImport}>
-        Nuovo import
-      </Button>
+      <Piede><Button size="sm" onClick={onNuovoImport}>Nuovo import</Button></Piede>
     </div>
   );
 }
@@ -623,53 +544,43 @@ export default function CsvImportPage() {
   }
 
   return (
-    <div className="space-y-6 max-w-[1600px]">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">Import CSV Lead</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Importa contatti e lead da file CSV in pochi passi
-        </p>
-      </div>
+    <Card>
+      <CardContent className="space-y-3 p-3 sm:p-4">
+        <p className="text-xs text-muted-foreground">Importa contatti e lead da file CSV in pochi passi</p>
+        <ProgressStep stepCorrente={step} />
 
-      {/* Wizard */}
-      <Card>
-        <CardContent className="pt-6 pb-6">
-          <ProgressStep stepCorrente={step} totaleStep={4} />
+        {step === 1 && <Step1Upload onAvanti={handleStep1Avanti} />}
 
-          {step === 1 && <Step1Upload onAvanti={handleStep1Avanti} />}
+        {step === 2 && datiCsv && (
+          <Step2Mapping
+            headers={datiCsv.headers}
+            mapping={mapping}
+            onChange={setMapping}
+            onIndietro={() => setStep(1)}
+            onAvanti={() => setStep(3)}
+          />
+        )}
 
-          {step === 2 && datiCsv && (
-            <Step2Mapping
-              headers={datiCsv.headers}
-              mapping={mapping}
-              onChange={setMapping}
-              onIndietro={() => setStep(1)}
-              onAvanti={() => setStep(3)}
-            />
-          )}
+        {step === 3 && datiCsv && (
+          <Step3Preview
+            dati={datiCsv}
+            mapping={mapping}
+            onIndietro={() => setStep(2)}
+            onImporta={handleImporta}
+          />
+        )}
 
-          {step === 3 && datiCsv && (
-            <Step3Preview
-              dati={datiCsv}
-              mapping={mapping}
-              onIndietro={() => setStep(2)}
-              onImporta={handleImporta}
-            />
-          )}
-
-          {step === 4 && (
-            <Step4Risultato
-              totalRows={datiCsv?.totalRows ?? 0}
-              importedRows={risultato?.importedRows ?? 0}
-              failedRows={risultato?.failedRows ?? 0}
-              errori={risultato?.errors ?? []}
-              inProgress={inProgress}
-              onNuovoImport={resetWizard}
-            />
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        {step === 4 && (
+          <Step4Risultato
+            totalRows={datiCsv?.totalRows ?? 0}
+            importedRows={risultato?.importedRows ?? 0}
+            failedRows={risultato?.failedRows ?? 0}
+            errori={risultato?.errors ?? []}
+            inProgress={inProgress}
+            onNuovoImport={resetWizard}
+          />
+        )}
+      </CardContent>
+    </Card>
   );
 }

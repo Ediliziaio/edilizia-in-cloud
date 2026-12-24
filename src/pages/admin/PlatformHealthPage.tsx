@@ -1,9 +1,8 @@
 import { useEffect } from "react";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Activity, AlertTriangle, Bot, Clock, Gauge, Mail, RefreshCw, Timer } from "lucide-react";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { Activity, AlertTriangle, Bot, Clock, Gauge, Mail, Timer } from "lucide-react";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { RenderAiChiavi } from "@/components/admin/RenderAiChiavi";
 import { ErroriRecenti, FunzioniMisurate, InviiEmail, JobPianificati } from "@/components/admin/platform-health/HealthLists";
 import { Panoramica } from "@/components/admin/platform-health/Panoramica";
@@ -15,6 +14,8 @@ import { trovaProblemi, type Destinazione } from "@/components/admin/platform-he
 import { useAllarmiAi, useInviiEmail, useSchermateInErrore, useSegnalazioni } from "@/components/admin/platform-health/queries";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -85,27 +86,18 @@ export default function PlatformHealthPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1500px] space-y-3 p-3 pb-20 sm:p-5 md:pb-5">
-      <AdminHeroHeader
-        icon={Activity}
-        title="Salute piattaforma"
-        compact
-        actions={<>
-          {data?.calcolato_il && (
-            <span className="text-xs text-blue-50/85 max-sm:sr-only">Dati del {dataSalute(data.calcolato_il, "d MMM · HH:mm")}</span>
-          )}
-          <Button type="button" variant="outline" size="sm" aria-label="Aggiorna" disabled={isUpdating} onClick={aggiorna}>
-            <RefreshCw aria-hidden="true" className={cn("h-4 w-4 sm:mr-1.5", isUpdating && "animate-spin")} /><span className="max-sm:hidden">Aggiorna</span>
-          </Button>
-        </>}
-      />
-      <AdminHubTabs activeTab={tab} onChange={(sezione) => vai({ tab: sezione })}
-        tabs={sezioni.map((sezione) => {
+    <PaginaAzienda titolo="Salute piattaforma" icona={Activity}
+      azioni={<>
+        {data?.calcolato_il && <span className="text-xs text-muted-foreground max-sm:sr-only">Dati del {dataSalute(data.calcolato_il, "d MMM · HH:mm")}</span>}
+        <BottoneAggiorna inCorso={isUpdating} onClick={aggiorna} />
+      </>}
+      schede={{
+        label: "Sezioni salute piattaforma", scelta: tab, onCambia: (sezione) => vai({ tab: sezione as Sezione }), fitta: true,
+        voci: sezioni.map((sezione) => {
           const aperti = sezione.id === "panoramica" ? problemi.filter((p) => p.gravita !== "da-osservare") : [];
-          return { ...sezione, badge: aperti.length, badgeTone: aperti.some((p) => p.gravita === "urgente") ? "danger" as const : "warning" as const };
-        })}
-         ariaLabel="Sezioni salute piattaforma"  />
-
+          return { ...sezione, badge: aperti.length > 0 && <span className={cn("inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none text-white", aperti.some((p) => p.gravita === "urgente") ? "bg-destructive" : "bg-orange-500")}>{aperti.length}</span> };
+        }),
+      }}>
       {isError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
           <span>{data ? "Aggiornamento non riuscito. Sono visibili i dati dell’ultimo controllo disponibile." : "Impossibile caricare la panoramica della piattaforma."}</span>
@@ -113,7 +105,7 @@ export default function PlatformHealthPage() {
         </div>
       )}
 
-      <section role="tabpanel" id={"hub-panel-" + tab} aria-labelledby={"hub-tab-" + tab}>
+      <TabsContent value={tab} className="mt-0 space-y-3">
         {tab !== "segnalazioni" && tab !== "email" && tab !== "diagnostica" && tab !== "prestazioni" && isLoading && (
           <div role="status" aria-label="Caricamento della salute della piattaforma" className="space-y-3"><Skeleton className="h-36 w-full" /><Skeleton className="h-24 w-full" /></div>
         )}
@@ -128,7 +120,7 @@ export default function PlatformHealthPage() {
           riferimento={data.calcolato_il} filtroIniziale={filtro in statiJob ? filtro : "tutti"} />}
         {tab === "funzioni" && data && <FunzioniMisurate funzioni={soloFunzioni(data.funzioni)} riferimento={data.calcolato_il} />}
         <div hidden={tab !== "diagnostica"}><RenderAiChiavi /></div>
-      </section>
-    </div>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }

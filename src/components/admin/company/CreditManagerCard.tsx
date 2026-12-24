@@ -2,41 +2,18 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import {
-  CreditCard,
-  Plus,
-  Minus,
-  Loader2,
-  Mail,
-  Bot,
-  MessageSquare,
-  Palette,
-  AlertTriangle,
-  History,
-} from "lucide-react";
+import { Plus, Minus, Loader2, Mail, Bot, MessageSquare, Palette, History } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, SchedaInAttesa } from "./Riquadro";
 
 /**
  * CreditManagerCard — gestione crediti per singola azienda nel tab Abbonamento
@@ -252,32 +229,15 @@ export function CreditManagerCard({ companyId }: Props) {
     [email.data, ai.data, wa.data, render.data, sms.data],
   );
 
-  // Scroll alla tabella storico (presente nello stesso tab Abbonamento, sotto)
-  const scrollToHistory = (walletKey?: WalletKey) => {
-    // Selettore: il Card "Storico Transazioni Crediti" ha un titolo univoco
-    const cards = document.querySelectorAll('[class*="lg:col-span-2"]');
-    let target: Element | null = null;
-    cards.forEach((c) => {
-      if (c.textContent?.includes("Storico Transazioni Crediti")) target = c;
-    });
-    if (target) {
-      (target as HTMLElement).scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-      // Suggerimento: l'utente può poi filtrare per tipo wallet manualmente.
-      // (Una integrazione più stretta richiederebbe di passare un filtro
-      // tramite props/context, per ora teniamo semplice.)
-      if (walletKey) {
-        // Mostra un hint tooltip — non integrazione ma feedback chiaro.
-        toast.info(
-          walletKey === "ai_agents"
-            ? "Filtra per AI Agents nello storico qui sotto"
-            : `Filtra per ${walletKey} nello storico qui sotto`,
-          { duration: 2500 },
-        );
-      }
-    }
+  // Porta allo storico qui sotto e dice con quale filtro guardarlo.
+  const scrollToHistory = (walletKey: WalletKey) => {
+    const target = document.getElementById("storico-crediti");
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    toast.info(
+      walletKey === "ai_agents" ? "Filtra per AI Agents nello storico qui sotto" : `Filtra per ${walletKey} nello storico qui sotto`,
+      { duration: 2500 },
+    );
   };
 
   // Mutazione adjust: usa admin-adjust-credits per TUTTI i wallet.
@@ -399,168 +359,55 @@ export function CreditManagerCard({ companyId }: Props) {
   const currentWallet = wallets.find((w) => w.key === adjustDialog.wallet);
 
   const walletQueries = [email, ai, wa, render, sms];
-  if (walletQueries.some((query) => query.isLoading))
-    return (
-      <Card>
-        <CardContent className="pt-6" role="status">
-          Caricamento saldi…
-        </CardContent>
-      </Card>
-    );
+  if (walletQueries.some((query) => query.isLoading)) return <SchedaInAttesa />;
   if (walletQueries.some((query) => query.isError))
     return (
-      <Card>
-        <CardContent className="pt-6">
-          <p role="alert">
-            Impossibile caricare tutti i saldi. Le rettifiche sono
-            temporaneamente disabilitate.
-          </p>
-          <Button
-            variant="outline"
-            onClick={() =>
-              walletQueries.forEach((query) => void query.refetch())
-            }
-          >
-            Riprova
-          </Button>
-        </CardContent>
-      </Card>
+      <AvvisoScheda tono="errore" azione={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => walletQueries.forEach((query) => void query.refetch())}>Riprova</Button>}>
+        Impossibile caricare tutti i saldi. Le rettifiche sono temporaneamente disabilitate.
+      </AvvisoScheda>
     );
+
+  const apri = (wallet: WalletKey, direction: "add" | "deduct") => {
+    setAdjustDialog({ open: true, wallet, direction });
+    setAdjustAmount("");
+    setAdjustReason("");
+  };
+  const nomi = (elenco: [WalletKey, number][]) => elenco.map(([k]) => wallets.find((w) => w.key === k)?.label ?? k).join(", ");
+
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CreditCard className="h-5 w-5" /> Gestione Crediti
-        </CardTitle>
-        <CardDescription>
-          Saldi Email, AI, WhatsApp e SMS in euro; Render in crediti. Ogni
-          rettifica richiede un motivo ed è registrata nello storico.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Warning aggregato saldi negativi: bug-prone, l'azienda non può usare il servizio */}
-        {negativeWallets.length > 0 && (
-          <Alert variant="destructive">
-            <AlertTriangle className="h-4 w-4" />
-            <AlertDescription>
-              <strong>Saldo negativo</strong> su:{" "}
-              {negativeWallets
-                .map(([k]) => wallets.find((w) => w.key === k)?.label ?? k)
-                .join(", ")}
-              . L'azienda non può usare questi servizi finché non si aggiusta il
-              saldo. Probabile bug di doppio addebito da indagare.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* Info "wallet bassi" — non bloccante, solo nudge per ricarica preventiva */}
-        {negativeWallets.length === 0 && lowWallets.length > 0 && (
-          <Alert>
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-            <AlertDescription className="text-xs">
-              Saldo basso su:{" "}
-              <strong>
-                {lowWallets
-                  .map(([k]) => wallets.find((w) => w.key === k)?.label ?? k)
-                  .join(", ")}
-              </strong>
-              . Considera una ricarica preventiva.
-            </AlertDescription>
-          </Alert>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <>
+      {/* Con il saldo sotto zero l'azienda non può usare il servizio. */}
+      {negativeWallets.length > 0 && (
+        <AvvisoScheda tono="errore">
+          <strong>Saldo negativo</strong> su: {nomi(negativeWallets)}. L'azienda non può usare questi servizi finché non si aggiusta il saldo.
+          Probabile bug di doppio addebito da indagare.
+        </AvvisoScheda>
+      )}
+      {negativeWallets.length === 0 && lowWallets.length > 0 && (
+        <AvvisoScheda tono="attenzione">Saldo basso su: <strong>{nomi(lowWallets)}</strong>. Considera una ricarica preventiva.</AvvisoScheda>
+      )}
+      <Riquadro titolo="Gestione Crediti" nota="Render in crediti, gli altri in euro. Ogni rettifica richiede un motivo ed è registrata nello storico.">
+        <div className="grid sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           {wallets.map(({ key, label, icon: Icon, kind }) => {
             const balance = balanceByKey[key];
-            const balanceLabel =
-              kind === "integer"
-                ? `${balance} crediti`
-                : formatCurrency(balance);
-            const isNegative = balance < 0;
-            const isLow =
-              !isNegative &&
-              (kind === "integer" ? balance < 10 : balance < 5) &&
-              balance > 0;
-            const isZero = balance === 0;
-
+            const basso = balance > 0 && balance < (kind === "integer" ? 10 : 5);
             return (
-              <div
-                key={key}
-                className={cn(
-                  "border rounded-lg p-4 space-y-3",
-                  isNegative && "border-destructive bg-destructive/5",
-                  isLow &&
-                    "border-amber-300 bg-amber-50/30 dark:bg-amber-950/20",
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">{label}</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    title={`Vedi storico ${label}`}
-                    onClick={() => scrollToHistory(key)}
-                  >
-                    <History className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-                <p
-                  className={cn(
-                    "text-2xl font-bold",
-                    isNegative && "text-destructive",
-                    isLow && "text-amber-700 dark:text-amber-400",
-                    isZero && "text-muted-foreground",
-                  )}
-                >
-                  {balanceLabel}
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      setAdjustDialog({
-                        open: true,
-                        wallet: key,
-                        direction: "add",
-                      });
-                      setAdjustAmount("");
-                      setAdjustReason("");
-                    }}
-                  >
-                    <Plus className="h-3 w-3 mr-1" /> Aggiungi
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1"
-                    disabled={balance <= 0}
-                    title={
-                      balance <= 0 ? "Saldo già a zero" : "Stuorno crediti"
-                    }
-                    onClick={() => {
-                      setAdjustDialog({
-                        open: true,
-                        wallet: key,
-                        direction: "deduct",
-                      });
-                      setAdjustAmount("");
-                      setAdjustReason("");
-                    }}
-                  >
-                    <Minus className="h-3 w-3 mr-1" /> Deduci
-                  </Button>
+              <div key={key} className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-r px-3 py-2">
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">{label}</span>
+                <span className={cn("ml-auto font-semibold tabular-nums text-[color:var(--blu)] dark:text-white", balance < 0 && "text-destructive dark:text-destructive", basso && "text-orange-700 dark:text-orange-300", balance === 0 && "text-muted-foreground dark:text-muted-foreground")}>
+                  {kind === "integer" ? `${balance} crediti` : formatCurrency(balance)}
+                </span>
+                <div className="flex w-full items-center gap-1">
+                  <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "flex-1")} onClick={() => apri(key, "add")}><Plus />Aggiungi</Button>
+                  <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "flex-1")} disabled={balance <= 0} title={balance <= 0 ? "Saldo già a zero" : "Storna crediti"} onClick={() => apri(key, "deduct")}><Minus />Deduci</Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" title={`Vedi storico ${label}`} aria-label={`Vedi storico ${label}`} onClick={() => scrollToHistory(key)}><History className="h-3.5 w-3.5" /></Button>
                 </div>
               </div>
             );
           })}
         </div>
-      </CardContent>
+      </Riquadro>
 
       {/* Dialog Adjust — FIX P2.4: blocca chiusura durante mutazione in corso */}
       <Dialog
@@ -679,6 +526,6 @@ export function CreditManagerCard({ companyId }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   );
 }

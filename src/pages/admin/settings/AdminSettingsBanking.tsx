@@ -8,7 +8,8 @@ import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Activity, Landmark } from "lucide-react";
 import BankingSettingsTab from "@/components/admin/settings/BankingSettingsTab";
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
@@ -44,23 +45,19 @@ export default function AdminSettingsBanking() {
     );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">Banking</h1>
-        <p className="text-muted-foreground max-sm:hidden">
-          Collegamento dei conti correnti (Salt Edge), Tesoreria per azienda e stato delle connessioni bancarie
-        </p>
-      </div>
-      <AdminHubTabs<SchedaBanking>
-        activeTab={scheda}
-        onChange={cambiaScheda}
-        ariaLabel="Sezioni banking"
-        tabs={[
+    <PaginaAzienda titolo="Banking" icona={Landmark}
+      schede={{
+        label: "Sezioni banking",
+        voci: [
           { id: "collegamento", label: "Collegamento", icon: Landmark },
           { id: "situazione", label: "Situazione per azienda", icon: Activity },
-        ]}
-      />
-      {scheda === "collegamento" ? <BankingSettingsTab /> : <SituazionePerAzienda />}
-    </div>
+        ],
+        scelta: scheda,
+        onCambia: (id) => cambiaScheda(id as SchedaBanking),
+      }}>
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+        {scheda === "collegamento" ? <BankingSettingsTab /> : <SituazionePerAzienda />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }

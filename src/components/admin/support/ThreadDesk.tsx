@@ -14,6 +14,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { SupportMessageBody } from "@/components/SupportMeeting";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { cn } from "@/lib/utils";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { SupportDraft } from "./SupportDraft";
 import { ThreadFile, ThreadUpload } from "./ThreadUpload";
 import { acceptFile, bucket } from "./threadFiles";
@@ -23,6 +28,7 @@ import styles from "./SupportDesk.module.css";
 type Company = { id: string; name: string };
 type Props = { initialId?: string; companyId?: string; companies?: Company[]; onRequested?: () => void };
 const status = { open: "Da rispondere", pending: "Attesa cliente", resolved: "Risolto" };
+const minuti = (somma: number, quanti: number) => (quanti ? Math.round(somma / quanti / 60000) + " min" : "—");
 const when = (date: string) =>
   new Date(date).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -64,6 +70,18 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
       [r.subject, r.id, names.get(r.company_id)].join(" ").toLowerCase().includes(search.trim().toLowerCase()),
   );
   const opened = selected === "new" || !!ticket;
+  const filtri = (
+    <>
+      <option value="all">Tutte ({rows.length})</option>
+      {admin && <option value="overdue">Oltre 4 ore ({waiting.size})</option>}
+      {admin && <option value="mine">In carico a me</option>}
+      {Object.entries(status).map(([k, v]) => (
+        <option key={k} value={k}>
+          {!admin && k === "open" ? "Aperte" : v} ({rows.filter((t) => t.status === k).length})
+        </option>
+      ))}
+    </>
+  );
 
   async function create() {
     if (!target || !subject.trim() || !initial.trim() || creating) return;
@@ -91,32 +109,47 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
   }
 
   return (
-    <div className={cn(styles.desk, admin ? "rounded-xl border bg-card" : "min-h-0 flex-1")}>
-      <div data-open={opened} className={cn(styles.workspace, !admin && styles.customer)}>
+    <div className={cn(styles.desk, admin ? "space-y-3" : "min-h-0 flex-1")}>
+      {admin && (
+        <>
+          <ComandiPagina nuovo={{ etichetta: "Nuova richiesta", breve: "Nuova", onClick: () => setSelected("new"), disabled: creating || query.isError }} />
+          <div className="max-md:hidden"><NumeriPagina inAttesa={query.isLoading} numeri={[
+            { nome: "Da rispondere", valore: rows.filter((r) => r.status === "open").length },
+            { nome: "Oltre 4 ore", valore: waiting.size, tono: waiting.size > 0 ? "attenzione" : "neutro", onClick: () => setFilter("overdue"), attivo: filter === "overdue" },
+            { nome: "Risolte", valore: rows.filter((r) => r.status === "resolved").length },
+            { nome: "Prima risposta", valore: minuti(answered.reduce((sum, r) => sum + Date.parse(r.first_response_at!) - Date.parse(r.created_at), 0), answered.length), spiega: "In media" },
+            { nome: "Risoluzione", valore: minuti(resolved.reduce((sum, r) => sum + Date.parse(r.resolved_at!) - Date.parse(r.created_at), 0), resolved.length), spiega: "In media" },
+            { nome: "Voto medio", valore: ratings.length ? (ratings.reduce((sum, n) => sum + n, 0) / ratings.length).toFixed(1).replace(".", ",") + " su 5" : "—", spiega: `${ratings.length} voti` },
+          ]} /></div>
+          <div className={styles.barra} data-open={opened}>
+            <BarraElenco label="Filtra le richieste" destra={<>
+              <VisteElenco<string> label="Densità elenco" valore={compact ? "1" : "2"} onCambia={(id) => setCompact(id === "1")} viste={[{ id: "1", nome: "1 riga" }, { id: "2", nome: "2 righe" }]} />
+              <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" aria-pressed={demo} disabled={creating}
+                onClick={() => {
+                  setSelected("");
+                  setDemo(!demo);
+                  setTarget("");
+                  setInitial("");
+                  setSubject("");
+                  setSearch("");
+                }}>
+                {demo ? "Torna ai clienti" : "Demo"}
+              </Button>
+            </>}>
+              <CampoRicerca etichetta="Cerca richiesta" placeholder="Azienda, oggetto o codice" valore={search} onCambia={setSearch} />
+              <TendinaBarra etichetta="Filtra richieste" valore={filter} onCambia={setFilter}>{filtri}</TendinaBarra>
+            </BarraElenco>
+          </div>
+        </>
+      )}
+      <div data-open={opened} className={cn(styles.workspace, admin ? "overflow-hidden rounded-xl border bg-card" : styles.customer)}>
         <aside className={styles.queue} aria-label="Richieste per argomento">
-          <div className="space-y-2 border-b p-3">
+          {!admin && <div className="space-y-2 border-b p-3">
             <div className="flex items-center justify-between gap-1">
               <Button size="sm" disabled={creating || query.isError} onClick={() => setSelected("new")}>
                 <Plus />
                 Nuova richiesta
               </Button>
-              {admin && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={creating}
-                  onClick={() => {
-                    setSelected("");
-                    setDemo(!demo);
-                    setTarget("");
-                    setInitial("");
-                    setSubject("");
-                    setSearch("");
-                  }}
-                >
-                  {demo ? "Clienti" : "Demo"}
-                </Button>
-              )}
               <button type="button" className="text-xs font-medium" onClick={() => setCompact(!compact)}>
                 {compact ? "2 righe" : "1 riga"}
               </button>
@@ -135,17 +168,10 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
               >
-                <option value="all">Tutte ({rows.length})</option>
-                {admin && <option value="overdue">Oltre 4 ore ({waiting.size})</option>}
-                {admin && <option value="mine">In carico a me</option>}
-                {Object.entries(status).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {!admin && k === "open" ? "Aperte" : v} ({rows.filter((t) => t.status === k).length})
-                  </option>
-                ))}
+                {filtri}
               </select>
             </div>
-          </div>
+          </div>}
           <div className="min-h-0 flex-1 divide-y overflow-auto">
             {query.isError ? (
               <Button variant="ghost" onClick={() => void query.refetch()}>
@@ -197,7 +223,8 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
                 {compact && admin && <span className="min-w-0 flex-1 truncate text-xs">{r.subject}</span>}
                 <span
                   className={cn(
-                    "rounded-md bg-muted px-1.5 py-1 text-[11px] font-medium",
+                    "text-[11px] font-medium",
+                    !admin && "rounded-md bg-muted px-1.5 py-1",
                     r.status === "resolved"
                       ? "text-emerald-700"
                       : r.status === "open"
@@ -313,52 +340,12 @@ export function ThreadDesk({ initialId, companyId, companies, onRequested }: Pro
           </div>
         ) : (
           <div className={cn(styles.empty, "flex-col items-center justify-center gap-3 bg-muted/20 p-5 text-sm")}>
-            <h3 className="text-lg font-semibold">Richieste per argomento</h3>
+            <h3 className={admin ? "font-semibold" : "text-lg font-semibold"}>Richieste per argomento</h3>
             <p>Seleziona una richiesta o aprine una nuova.</p>
-            {admin && (
-              <div className="rounded-xl border bg-card p-4 text-left leading-7">
-                <button type="button" className="text-primary underline" onClick={() => setFilter("overdue")}>
-                  In attesa da 4 ore · {waiting.size}
-                </button>
-                <p>
-                  Valutazione media ·{" "}
-                  {ratings.length
-                    ? (ratings.reduce((sum, n) => sum + n, 0) / ratings.length).toFixed(1) + " / 5"
-                    : "—"}{" "}
-                  ({ratings.length} voti)
-                </p>
-                <p>
-                  Prima risposta media ·{" "}
-                  {answered.length
-                    ? Math.round(
-                        answered.reduce(
-                          (sum, r) => sum + Date.parse(r.first_response_at!) - Date.parse(r.created_at),
-                          0,
-                        ) /
-                          answered.length /
-                          60000,
-                      ) + " min"
-                    : "—"}
-                </p>
-                <p>
-                  Tempo medio di risoluzione ·{" "}
-                  {resolved.length
-                    ? Math.round(
-                        resolved.reduce(
-                          (sum, r) => sum + Date.parse(r.resolved_at!) - Date.parse(r.created_at),
-                          0,
-                        ) /
-                          resolved.length /
-                          60000,
-                      ) + " min"
-                    : "—"}
-                </p>
-              </div>
-            )}
-            <span>
+            {!admin && <span>
               {rows.filter((r) => r.status === "open").length} da rispondere ·{" "}
               {rows.filter((r) => r.status === "resolved").length} risolte
-            </span>
+            </span>}
           </div>
         )}
       </div>
@@ -546,7 +533,7 @@ function ThreadChat({
             ))}
           </select>
           {ticket.status !== "resolved" && (
-            <Button disabled={busy || blocked} size="sm" onClick={() => void change("resolve")}>
+            <Button disabled={busy || blocked} size="sm" variant="outline" onClick={() => void change("resolve")}>
               Risolvi
             </Button>
           )}

@@ -208,7 +208,7 @@ export function ChiusuraMeseDialog({ open, onOpenChange, nomiServizi }: Props) {
 
         {!mese ? <p className="py-8 text-center text-sm text-muted-foreground">Scegli il mese da chiudere.</p> : isError ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <AlertTriangle className="h-8 w-8 text-amber-500/60" />
+            <AlertTriangle className="h-8 w-8 text-orange-500/60" />
             <p className="text-sm text-muted-foreground">Non riesco a leggere i dati del mese: {messaggioErrore(error)}</p>
             <Button variant="outline" size="sm" onClick={() => void refetch()}>Riprova</Button>
           </div>
@@ -312,7 +312,7 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
       </div>
 
       {data.senzaSuggerimenti && (
-        <p className="text-[11px] text-amber-700 dark:text-amber-400">Il venduto dal gestionale non è disponibile adesso: scrivi le basi a mano o riapri più tardi.</p>
+        <p className="text-[11px] text-orange-700 dark:text-orange-400">Il venduto dal gestionale non è disponibile adesso: scrivi le basi a mano o riapri più tardi.</p>
       )}
       {righe.length === 0 ? (
         <div className="py-10 text-center text-sm text-muted-foreground">
@@ -339,7 +339,7 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
                 {isProv ? (
                   <div className="w-full space-y-1 sm:pl-3">
                     {r.righe.length === 0 ? (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                      <p className="text-[11px] text-orange-700 dark:text-orange-400">
                         Cliente a provvigione senza righe configurate: apri la scheda del cliente e aggiungile.
                       </p>
                     ) : r.righe.map((rg, j) => (

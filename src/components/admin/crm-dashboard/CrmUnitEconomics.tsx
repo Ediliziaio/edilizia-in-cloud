@@ -11,8 +11,9 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SENZA_LISTE_IMPORTATE } from "@/lib/admin/dashboardCrm";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Coins, Loader2, TrendingUp, AlertTriangle } from "lucide-react";
+import { Coins } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Riquadro } from "./Riquadro";
 
 const eur0 = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n || 0));
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,8 +55,7 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
   const roas = d && d.spesa > 0 ? d.valoreVinto / d.spesa : null;
   const noCosts = d != null && d.spesa <= 0;
 
-  const health = ltvCac == null ? "muted" : ltvCac >= 3 ? "ok" : ltvCac >= 1 ? "warn" : "bad";
-  const healthColor = health === "ok" ? "hsl(160 84% 39%)" : health === "warn" ? "hsl(43 96% 56%)" : health === "bad" ? "hsl(0 84% 60%)" : "hsl(var(--muted-foreground))";
+  const coloreSalute = ltvCac == null ? "" : ltvCac >= 3 ? "text-emerald-700 dark:text-emerald-400" : ltvCac >= 1 ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-400";
 
   const tiles = [
     { label: "Spesa marketing", value: d ? eur0(d.spesa) : "—" },
@@ -67,73 +67,41 @@ export function CrmUnitEconomics({ companyId, days }: { companyId: string; days:
   ];
 
   return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          Economia operativa · il modello soldi
-          <span className="ml-auto text-xs font-normal text-muted-foreground">ultimi {days} giorni</span>
-        </div>
-
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-10 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+    <Riquadro titolo="Economia operativa · il modello soldi" icona={Coins} nota={`ultimi ${days} giorni`} inAttesa={q.isLoading}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <div key={t.label} className="min-w-0">
+            <dt className="truncate text-xs text-muted-foreground">{t.label}</dt>
+            <dd className="text-base font-semibold leading-tight tabular-nums">{t.value}</dd>
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {tiles.map((t) => (
-                <div key={t.label} className="rounded-lg border p-2.5">
-                  <div className="truncate text-[11px] text-muted-foreground">{t.label}</div>
-                  <div className="text-base font-bold leading-tight">{t.value}</div>
-                </div>
-              ))}
-            </div>
-
-            {noCosts ? (
-              <div className="mt-3 flex items-start gap-2 rounded-lg border border-dashed p-3 text-[13px] text-muted-foreground">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
-                Nessuna spesa marketing tracciata nel periodo. Registra le spese per canale qui accanto per vedere quanto costa un lead e quanto un cliente.
-              </div>
-            ) : (
-              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                <div className="flex items-center gap-3 rounded-lg border p-3" style={{ borderColor: `${healthColor}55` }}>
-                  <div className="text-2xl font-bold tabular-nums" style={{ color: healthColor }}>
-                    {ltvCac != null ? `${ltvCac.toFixed(1)}:1` : "—"}
-                  </div>
-                  <div className="min-w-0 text-[12px] leading-snug">
-                    <div className="font-semibold">Rapporto LTV : CAC</div>
-                    <div className="text-muted-foreground">
-                      {ltvCac == null
-                        ? "Servono clienti vinti nel periodo."
-                        : ltvCac >= 3
-                          ? "Sano: stai costruendo una macchina profittevole."
-                          : ltvCac >= 1
-                            ? "Fragile: recuperi la spesa ma poco margine."
-                            : "In perdita: ogni cliente costa più di quanto rende."}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-lg border p-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <TrendingUp className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 text-[12px] leading-snug">
-                    <div className="font-semibold">
-                      ROAS {roas != null ? `${roas.toFixed(1)}×` : "—"}
-                    </div>
-                    <div className="text-muted-foreground">
-                      {roas == null ? "—" : `Ogni €1 in marketing genera ${eur0(roas)} di valore vinto.`}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+        ))}
+      </dl>
+      {noCosts ? (
+        <p className="mt-3 border-t pt-2.5 text-xs text-muted-foreground">
+          Nessuna spesa marketing tracciata nel periodo. Registrale in «Spese per canale» per vedere quanto costa un lead e quanto un cliente.
+        </p>
+      ) : (
+        <dl className="mt-3 grid gap-x-4 gap-y-2.5 border-t pt-2.5 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs text-muted-foreground">Rapporto LTV : CAC</dt>
+            <dd className={cn("text-base font-semibold leading-tight tabular-nums", coloreSalute)}>{ltvCac != null ? `${ltvCac.toFixed(1)}:1` : "—"}</dd>
+            <dd className="text-xs text-muted-foreground">
+              {ltvCac == null
+                ? "Servono clienti vinti nel periodo."
+                : ltvCac >= 3
+                  ? "Sano: stai costruendo una macchina profittevole."
+                  : ltvCac >= 1
+                    ? "Fragile: recuperi la spesa ma poco margine."
+                    : "In perdita: ogni cliente costa più di quanto rende."}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">ROAS</dt>
+            <dd className="text-base font-semibold leading-tight tabular-nums">{roas != null ? `${roas.toFixed(1)}×` : "—"}</dd>
+            <dd className="text-xs text-muted-foreground">{roas == null ? "—" : `Ogni €1 in marketing genera ${eur0(roas)} di valore vinto.`}</dd>
+          </div>
+        </dl>
+      )}
+    </Riquadro>
   );
 }

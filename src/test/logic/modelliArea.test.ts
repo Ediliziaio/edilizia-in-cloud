@@ -205,9 +205,9 @@ describe("migrazione: chi può fare cosa", () => {
 describe("le pagine", () => {
   it("Libreria listino: tre schede, i modelli di area per primi", () => {
     const pagina = leggi("src/pages/admin/AdminArticleTemplates.tsx");
-    expect(pagina).toContain('<TabsTrigger value="aree"');
-    expect(pagina).toContain('<TabsTrigger value="prodotti"');
-    expect(pagina).toContain('<TabsTrigger value="marche"');
+    expect(pagina).toContain('{ id: "aree", label: "Modelli di area"');
+    expect(pagina).toContain('{ id: "prodotti", label: "Prodotti singoli"');
+    expect(pagina).toContain('{ id: "marche", label: "Marche e serie"');
     expect(pagina).toContain("<ModelliAreaTab />");
     expect(leggi("src/components/layouts/AdminLayout.tsx")).toContain('title: "Libreria listino"');
   });

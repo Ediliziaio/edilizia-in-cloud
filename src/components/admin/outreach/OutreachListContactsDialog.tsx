@@ -145,7 +145,7 @@ export function OutreachListContactsDialog({
                           <MailX className="h-3 w-3" /> senza email
                         </Badge>
                       ) : optedOut ? (
-                        <Badge variant="outline" className="shrink-0 gap-1 text-amber-600">
+                        <Badge variant="outline" className="shrink-0 gap-1 text-orange-600">
                           <MailX className="h-3 w-3" /> disiscritto
                         </Badge>
                       ) : (

@@ -14,7 +14,7 @@ import { statoServizio, useControlliServizi } from "./useServiziPiattaforma";
 
 const ESITI: Record<string, { testo: string; colore: string }> = {
   healthy: { testo: "Funziona", colore: "bg-emerald-500" },
-  degraded: { testo: "Chiave rifiutata", colore: "bg-amber-500" },
+  degraded: { testo: "Chiave rifiutata", colore: "bg-orange-500" },
 };
 const NON_RIUSCITO = { testo: "Controllo non riuscito", colore: "bg-rose-500" };
 

@@ -52,7 +52,7 @@ export function OutreachVarChips({
             key={c}
             type="button"
             onClick={() => onInsert(c)}
-            className="rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/40"
+            className="rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/40"
           >
             {c}
           </button>
@@ -61,7 +61,7 @@ export function OutreachVarChips({
           type="button"
           onClick={() => onInsert(OUTREACH_SPINTAX_CHIP)}
           title="Spintax: varia il testo tra destinatari (meno spam)"
-          className="rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/40"
+          className="rounded-md border bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-orange-300 hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-950/40"
         >
           {"{a|b}"}
         </button>
@@ -79,7 +79,7 @@ export function OutreachVarChips({
               <Split className="h-3 w-3" /> Variante A/Z
             </Button>
             {variantCount != null && variantCount > 1 && (
-              <Badge variant="secondary" className="text-[10px]">A/Z ×{variantCount}</Badge>
+              <Badge variant="secondary" className="text-[11px]">A/Z ×{variantCount}</Badge>
             )}
           </>
         )}

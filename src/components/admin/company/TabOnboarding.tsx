@@ -1,161 +1,28 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  CheckCircle2,
-  Circle,
-  Clock,
-  Play,
-  SkipForward,
-  Plus,
-  AlertCircle,
-} from "lucide-react";
+import { CheckCircle2, Circle, ListChecks, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Progress } from "@/components/ui/progress";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  useOnboardingTask,
-  type OnboardingTask,
-} from "@/hooks/useOnboardingTask";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useOnboardingTask, type OnboardingTask } from "@/hooks/useOnboardingTask";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 import { CopiaModuloCantiere } from "@/components/admin/company/CopiaModuloCantiere";
 
 interface TabOnboardingProps {
   companyId: string;
 }
 
-const statoConfig: Record<
-  OnboardingTask["stato"],
-  { label: string; icon: React.ElementType; className: string }
-> = {
-  da_fare: {
-    label: "Da fare",
-    icon: Circle,
-    className: "text-muted-foreground",
-  },
-  in_corso: { label: "In corso", icon: Play, className: "text-blue-600" },
-  completato: {
-    label: "Completato",
-    icon: CheckCircle2,
-    className: "text-green-600",
-  },
-  saltato: {
-    label: "Saltato",
-    icon: SkipForward,
-    className: "text-orange-500",
-  },
-};
-
-function TaskItem({
-  task,
-  onChangeStato,
-  isLoading,
-}: {
-  task: OnboardingTask;
-  onChangeStato: (stato: OnboardingTask["stato"]) => void;
-  isLoading: boolean;
-}) {
-  const cfg = statoConfig[task.stato];
-  const Icon = cfg.icon;
-  const isCompleted = task.stato === "completato";
-
-  return (
-    <div
-      className={`flex items-start gap-3 py-3 border-b last:border-b-0 ${isCompleted ? "opacity-60" : ""}`}
-    >
-      <button
-        className={`mt-0.5 flex-shrink-0 ${cfg.className} hover:scale-110 transition-transform`}
-        onClick={() => onChangeStato(isCompleted ? "da_fare" : "completato")}
-        disabled={isLoading}
-        title={isCompleted ? "Riapri attività" : "Segna come completato"}
-        aria-label={`${isCompleted ? "Riapri" : "Completa"}: ${task.titolo}`}
-      >
-        <Icon className="h-5 w-5" />
-      </button>
-
-      <div className="flex-1 min-w-0">
-        <p
-          className={`text-sm font-medium ${isCompleted ? "line-through" : ""}`}
-        >
-          {task.titolo}
-        </p>
-        {task.descrizione && (
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {task.descrizione}
-          </p>
-        )}
-        <div className="flex items-center gap-2 flex-wrap mt-1">
-          {task.scadenza && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Clock className="h-3 w-3" />
-              <span>
-                Scadenza:{" "}
-                {format(new Date(task.scadenza), "dd/MM/yyyy", { locale: it })}
-              </span>
-            </div>
-          )}
-          {task.assegnato_a_nome && (
-            <span className="text-xs text-muted-foreground">
-              · {task.assegnato_a_nome}
-            </span>
-          )}
-          {task.completato_at && (
-            <span className="text-xs text-green-600">
-              Completato il{" "}
-              {format(new Date(task.completato_at), "dd/MM/yyyy", {
-                locale: it,
-              })}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {!isCompleted && (
-        <Select
-          value={task.stato}
-          onValueChange={(v) => onChangeStato(v as OnboardingTask["stato"])}
-          disabled={isLoading}
-        >
-          <SelectTrigger className="h-7 w-32 text-xs flex-shrink-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="da_fare" className="text-xs">
-              Da fare
-            </SelectItem>
-            <SelectItem value="in_corso" className="text-xs">
-              In corso
-            </SelectItem>
-            <SelectItem value="completato" className="text-xs">
-              Completato
-            </SelectItem>
-            <SelectItem value="saltato" className="text-xs">
-              Saltato
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      )}
-    </div>
-  );
-}
+const STATI: Record<OnboardingTask["stato"], string> = { da_fare: "Da fare", in_corso: "In corso", completato: "Completato", saltato: "Saltato" };
+const giorno = (d: string | null | undefined) => (d ? format(new Date(d), "dd/MM/yyyy", { locale: it }) : "—");
 
 export function TabOnboarding({ companyId }: TabOnboardingProps) {
   const {
@@ -198,123 +65,64 @@ export function TabOnboarding({ companyId }: TabOnboardingProps) {
     (t) => t.stato === "completato" || t.stato === "saltato",
   );
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-medium">Onboarding Playbook</h3>
-          <p className="text-xs text-muted-foreground">
-            Task CS per questa azienda
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setNuovoOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Aggiungi Task
-        </Button>
-      </div>
+  const aggiungi = (nome: string) => <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setNuovoOpen(true)}><Plus />{nome}</Button>;
+  const segna = (t: OnboardingTask, stato: OnboardingTask["stato"]) => aggiornaStato.mutate({ taskId: t.id, stato });
+  const fatto = (t: OnboardingTask) => t.stato === "completato";
+  const spunta = (t: OnboardingTask) => (
+    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={aggiornaStato.isPending} onClick={() => segna(t, fatto(t) ? "da_fare" : "completato")}
+      title={fatto(t) ? "Riapri attività" : "Segna come completato"} aria-label={`${fatto(t) ? "Riapri" : "Completa"}: ${t.titolo}`}>
+      {fatto(t) ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Circle className="h-4 w-4 text-muted-foreground" />}
+    </Button>
+  );
+  const stato = (t: OnboardingTask) => fatto(t) ? <span className="text-emerald-700 dark:text-emerald-400">Completato{t.completato_at && ` il ${giorno(t.completato_at)}`}</span> : (
+    <Select value={t.stato} onValueChange={(v) => segna(t, v as OnboardingTask["stato"])} disabled={aggiornaStato.isPending}>
+      <SelectTrigger aria-label={`Stato di ${t.titolo}`} className="h-7 w-32 text-xs"><SelectValue /></SelectTrigger>
+      <SelectContent>{Object.entries(STATI).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}</SelectContent>
+    </Select>
+  );
 
-      {/* Progress bar */}
+  return (
+    <div className="space-y-3">
       {tasks.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">
-              Completamento onboarding
-            </span>
-            <span className="font-medium">{completionePct}%</span>
-          </div>
-          <Progress value={completionePct} className="h-2" />
-          <p className="text-xs text-muted-foreground">
-            {tasks.filter((t) => t.stato === "completato").length} di{" "}
-            {tasks.length} task completati
-          </p>
-        </div>
+        <NumeriPagina titolo="Percorso" icona={ListChecks} numeri={[
+          { nome: "Completamento onboarding", valore: `${completionePct}%` },
+          { nome: "Completati", valore: `${tasks.filter(fatto).length} di ${tasks.length}` },
+          { nome: "Da fare", valore: pending.length },
+        ]} />
       )}
 
-      <Card>
-        <CardContent className="p-4">
-          {isLoading ? (
-            <div className="space-y-3">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <Skeleton className="h-5 w-5 rounded-full flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 space-y-1">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="h-3 w-32" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : isError ? (
-            // Errore ≠ lista vuota: prima un fetch fallito (es. tabella non
-            // ancora migrata in prod) veniva mostrato come "nessun task".
-            <div className="py-8 text-center">
-              <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-3" />
-              <p className="text-sm font-medium">
-                Impossibile caricare i task onboarding
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {error instanceof Error ? error.message : "Errore sconosciuto"}
-              </p>
-            </div>
-          ) : tasks.length === 0 ? (
-            <div className="py-8 text-center">
-              <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">
-                Nessun task onboarding per questa azienda
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                I task si aggiungono a mano: nessuno viene creato in automatico
-                alla registrazione
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                onClick={() => setNuovoOpen(true)}
-              >
-                <Plus className="h-4 w-4 mr-1" /> Aggiungi il primo task
-              </Button>
-            </div>
+      {isError ? (
+        // Errore ≠ lista vuota: un caricamento fallito non si racconta come «nessun task».
+        <AvvisoScheda tono="errore">Impossibile caricare i task onboarding. {error instanceof Error ? error.message : "Errore sconosciuto"}</AvvisoScheda>
+      ) : (
+        <Riquadro titolo="Onboarding Playbook" nota="Task CS per questa azienda" destra={aggiungi("Aggiungi Task")}>
+          {isLoading ? <SchedaInAttesa /> : tasks.length === 0 ? (
+            <StatoVuoto icona={ListChecks} titolo="Nessun task onboarding per questa azienda"
+              testo="I task si aggiungono a mano: nessuno viene creato in automatico alla registrazione" azione={aggiungi("Aggiungi il primo task")} />
           ) : (
-            <div>
-              {/* Task attivi */}
-              {pending.length > 0 && (
-                <div>
-                  {pending.map((t) => (
-                    <TaskItem
-                      key={t.id}
-                      task={t}
-                      onChangeStato={(stato) =>
-                        aggiornaStato.mutate({ taskId: t.id, stato })
-                      }
-                      isLoading={aggiornaStato.isPending}
-                    />
-                  ))}
+            <TabellaScheda righe={[...pending, ...completed]} chiave={(t) => t.id} spenta={fatto}
+              colonne={[
+                { nome: "", cella: spunta, classe: "w-10 py-1" },
+                { nome: "Attività", cella: (t) => t.titolo, classe: "max-w-72 truncate font-medium max-lg:max-w-40", title: (t) => t.titolo },
+                { nome: "Descrizione", cella: (t) => t.descrizione || "—", classe: "max-w-md truncate text-muted-foreground max-lg:max-w-32", title: (t) => t.descrizione ?? undefined },
+                { nome: "Assegnata a", cella: (t) => t.assegnato_a_nome || "—" },
+                { nome: "Scadenza", cella: (t) => giorno(t.scadenza) },
+                { nome: "Stato", cella: stato, classe: "py-1" },
+              ]}
+              telefono={(t) => (
+                <div className="flex items-start gap-1">
+                  {spunta(t)}
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("font-medium", fatto(t) && "line-through")}>{t.titolo}</p>
+                    {t.descrizione && <p className="text-xs text-muted-foreground">{t.descrizione}</p>}
+                    <p className="text-xs text-muted-foreground">{[t.scadenza && `Scadenza: ${giorno(t.scadenza)}`, t.assegnato_a_nome, t.completato_at && `Completato il ${giorno(t.completato_at)}`].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  {!fatto(t) && stato(t)}
                 </div>
-              )}
-
-              {/* Task completati */}
-              {completed.length > 0 && (
-                <div className="mt-2">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                    Completati
-                  </p>
-                  {completed.map((t) => (
-                    <TaskItem
-                      key={t.id}
-                      task={t}
-                      onChangeStato={(stato) =>
-                        aggiornaStato.mutate({ taskId: t.id, stato })
-                      }
-                      isLoading={aggiornaStato.isPending}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+              )} />
           )}
-        </CardContent>
-      </Card>
+        </Riquadro>
+      )}
 
       {/* Affiancamento: il modulo di cantiere di un'altra impresa, copiato qui (lotto 7). */}
       <CopiaModuloCantiere companyId={companyId} />

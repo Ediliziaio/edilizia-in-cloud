@@ -1,4 +1,3 @@
-import { CompanyWhatsappLocaleMonitor } from "@/components/whatsapp-locale/CompanyWhatsappLocaleAdmin";
 /**
  * WhatsApp Locale — pannello superadmin.
  *
@@ -14,21 +13,28 @@ import { CompanyWhatsappLocaleMonitor } from "@/components/whatsapp-locale/Compa
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
  } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import {
-  Smartphone, Plus, Trash2, Link2, ShieldCheck, RefreshCw, Server, CheckCircle2, XCircle, AlertTriangle, Activity,
-  BookOpen, ExternalLink, Send, Settings2, Pencil, QrCode, KeyRound, Check, X } from "lucide-react";
+  Activity, BookOpen, Check, ExternalLink, KeyRound, Link2, MoreHorizontal, Pencil, QrCode, RefreshCw, Send, Server, Settings2, ShieldCheck, Smartphone, Trash2, X,
+} from "lucide-react";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Avviso, Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { CompanyWhatsappLocaleMonitor } from "@/components/admin/whatsapp-locale/MonitorAziende";
 import RulesManager from "./RulesManager";
 
 const MAX_NUMBERS = 10;
@@ -90,12 +96,12 @@ async function invokeGateway(action: string, payload: Record<string, unknown> = 
   return data as Record<string, unknown>;
 }
 
-function statoBadge(stato: string) {
-  if (stato === "connected") return <Badge className="bg-emerald-600 hover:bg-emerald-600">Connesso</Badge>;
-  if (stato === "connecting") return <Badge variant="secondary">In attesa QR</Badge>;
-  if (stato === "banned") return <Badge variant="destructive">Bloccato</Badge>;
-  return <Badge variant="outline">Disconnesso</Badge>;
-}
+const STATO: Record<string, { nome: string; classe?: string }> = {
+  connected: { nome: "Connesso" },
+  connecting: { nome: "In attesa QR", classe: "text-orange-700 dark:text-orange-400" },
+  banned: { nome: "Bloccato", classe: "font-medium text-destructive" },
+};
+const SCOLLEGATO = { nome: "Disconnesso", classe: "text-orange-700 dark:text-orange-400" };
 
 /** "3 min fa", "ieri", … — quanto è vecchio l'ultimo segno di vita del numero. */
 function tempoFa(iso: string | null | undefined): string | null {
@@ -415,199 +421,150 @@ export default function WhatsappLocalePanel() {
   });
 
   return (
-    <div className="space-y-6">
-      <CompanyWhatsappLocaleMonitor />
-      <SetupGuide configured={gatewayConfigured} />
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Collega numero", breve: "Collega", onClick: openConnectDialog, disabled: !gatewayConfigured || numbers.length >= MAX_NUMBERS }} />
       <OpenWaDashboard numbers={numbers} />
-      {!settingsQuery.isLoading && !webhookMasked && (
-        <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            Configura il <strong>Webhook secret</strong>: senza, i messaggi in arrivo vengono rifiutati
-            per sicurezza (nessuna firma da verificare).
-          </span>
-        </div>
+      {settingsQuery.isSuccess && !webhookMasked && (
+        <Avviso>
+          Configura il <strong>Webhook secret</strong>: senza, i messaggi in arrivo vengono rifiutati
+          per sicurezza (nessuna firma da verificare).
+        </Avviso>
       )}
-      {/* Config gateway */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Server className="h-5 w-5" /> Gateway OpenWA
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+
+      <Riquadro
+        titolo="Numeri collegati"
+        icona={Smartphone}
+        nota={`${numbers.length} su ${MAX_NUMBERS}`}
+        tabella
+        inAttesa={numbersQuery.isLoading}
+        errore={numbersQuery.isError && "I numeri non sono stati letti. Ricarica la pagina."}
+        piede={numbers.some((n) => effectiveCapToday(n) < n.daily_cap) && "Un numero nuovo parte con pochi messaggi: il tetto cresce da solo ogni giorno, è così che si evita il blocco."}
+      >
+        {/* "Non configurato" e "non sono riuscito a leggere la configurazione"
+            sono due cose diverse: la prima chiede di compilare i campi, la
+            seconda no — la config c'è, è la lettura che è fallita. Dirlo
+            male manda a riscrivere una API key che era già a posto. */}
+        {settingsQuery.isError ? (
+          <p className="px-3 py-2 text-sm text-destructive">
+            Non riesco a leggere la configurazione del gateway
+            {settingsQuery.error instanceof Error ? `: ${settingsQuery.error.message}` : ""}. Ricarica la pagina.
+          </p>
+        ) : !gatewayConfigured && !settingsQuery.isLoading ? (
+          <p className="px-3 py-2 text-sm text-orange-700 dark:text-orange-400">Configura e salva il gateway, qui sotto, prima di collegare i numeri.</p>
+        ) : null}
+        {numbers.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-muted-foreground">Nessun numero collegato. Configura il gateway, poi premi «Collega numero» e inquadra il QR con il telefono di quel numero.</p>
+        ) : (
+          <Table className="md:max-lg:[&_td]:!px-2 md:max-lg:[&_th]:!px-2">
+            <TableHeader className="max-md:sr-only">
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Telefono</TableHead>
+                <TableHead>Stato</TableHead>
+                <TableHead className="text-right">Inviati oggi</TableHead>
+                <TableHead className="text-right">Tetto a regime</TableHead>
+                <TableHead>Ultimo segno di vita</TableHead>
+                <TableHead className="md:max-xl:hidden">Collegato dal</TableHead>
+                <TableHead>Invii falliti</TableHead>
+                <TableHead><span className="sr-only">Azioni</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {numbers.map((n) => (
+                <NumberRow
+                  key={n.id}
+                  number={n}
+                  onSaved={() => queryClient.invalidateQueries({ queryKey: ["openwa", "numbers"] })}
+                  onRelink={() => { void openRelinkDialog(n); }}
+                  onDisconnect={async () => {
+                    const ok = await confirm({
+                      title: `Scollegare ${n.display_name || n.numero || n.session_id}?`,
+                      description: "La sessione WhatsApp viene chiusa e il numero sparisce dalla lista con i suoi tag, limiti e riscaldamento. Se il telefono ha solo perso il collegamento, usa \"Ricollega\" invece.",
+                      confirmLabel: "Scollega",
+                    });
+                    if (ok) disconnectNumber.mutate(n.session_id);
+                  }}
+                  disconnecting={disconnectNumber.isPending}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Riquadro>
+
+      <RulesManager numbers={numbers} />
+
+      <Riquadro
+        titolo="Gateway OpenWA"
+        icona={Server}
+        nota={settingsQuery.isError ? "configurazione non letta" : !gatewayConfigured ? "da configurare"
+          : statoGateway.isLoading ? "controllo…"
+          : statoGateway.isError ? <span className="font-medium text-destructive">non raggiungibile</span>
+          : <>connesso · {statoGateway.data?.sessioni ?? 0} session{(statoGateway.data?.sessioni ?? 0) === 1 ? "e" : "i"} sul server{statoGateway.data?.ms != null ? ` · risposta in ${statoGateway.data.ms} ms` : ""}</>}
+        destra={
+          <Button
+            variant="outline" size="sm" className={BOTTONE_SECONDARIO}
+            onClick={() => { testPing.mutate(); void statoGateway.refetch(); }}
+            disabled={testPing.isPending || !gatewayConfigured}
+          >
+            <RefreshCw aria-hidden="true" /> {testPing.isPending ? "Controllo…" : "Ricontrolla"}
+          </Button>
+        }
+        inAttesa={settingsQuery.isLoading}
+      >
+        <div className="space-y-3">
+          {gatewayConfigured && statoGateway.isError && (
+            <p role="alert" className="text-xs text-destructive">
+              {(statoGateway.error as Error)?.message?.slice(0, 120) ||
+                "Controlla che il server sia acceso e che URL e API key siano quelli giusti."}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
             Server self-hosted (VPS) che gestisce le sessioni WhatsApp. Inserisci l'URL pubblico e la
             API key del gateway. Il webhook secret firma i messaggi in arrivo.
           </p>
-          {settingsQuery.isLoading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="owa-base">URL gateway</Label>
-                <Input
-                  id="owa-base"
-                  placeholder="https://openwa.miodominio.com"
-                  value={baseUrl}
-                  onChange={(e) => setBaseUrl(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="owa-key">API key</Label>
-                <Input
-                  id="owa-key"
-                  type="password"
-                  placeholder={apiKeyMasked || "Inserisci la API key"}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                />
-                {apiKeyMasked && !apiKey && (
-                  <p className="text-xs text-muted-foreground">Salvata: {apiKeyMasked}</p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="owa-secret">Webhook secret</Label>
-                <Input
-                  id="owa-secret"
-                  type="password"
-                  placeholder={webhookMasked || "Segreto per firmare i webhook"}
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                />
-                {webhookMasked && !webhookSecret && (
-                  <p className="text-xs text-muted-foreground">Salvato: {webhookMasked}</p>
-                )}
-              </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 [&_input]:h-8 [&_input]:text-[13px] [&_label]:text-xs">
+            <div className="space-y-1">
+              <Label htmlFor="owa-base">URL gateway</Label>
+              <Input id="owa-base" placeholder="https://openwa.miodominio.com" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
             </div>
-          )}
-          <div className="grid max-w-md gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="owa-quiet-start">Invii automatici · dalle ore</Label>
-              <Input id="owa-quiet-start" type="number" min={0} max={23} value={quietStart} onChange={(e) => setQuietStart(e.target.value)} />
+            <div className="space-y-1">
+              <Label htmlFor="owa-key">API key</Label>
+              <Input id="owa-key" type="password" placeholder={apiKeyMasked || "Inserisci la API key"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+              {apiKeyMasked && !apiKey && <p className="break-all text-xs text-muted-foreground">Salvata: {apiKeyMasked}</p>}
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="owa-quiet-end">…alle ore</Label>
-              <Input id="owa-quiet-end" type="number" min={1} max={24} value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} />
+            <div className="space-y-1">
+              <Label htmlFor="owa-secret">Webhook secret</Label>
+              <Input id="owa-secret" type="password" placeholder={webhookMasked || "Segreto per firmare i webhook"} value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} />
+              {webhookMasked && !webhookSecret && <p className="break-all text-xs text-muted-foreground">Salvato: {webhookMasked}</p>}
             </div>
-            <p className="sm:col-span-2 text-xs text-muted-foreground">
-              Anti-ban: fuori da questa fascia oraria gli invii automatici (automazioni) vengono rifiutati. Gli invii manuali non sono bloccati.
+            <div className="space-y-1" title="Anti-ban: fuori da questa fascia oraria gli invii automatici (automazioni) vengono rifiutati. Gli invii manuali non sono bloccati.">
+              <Label htmlFor="owa-quiet-start">Invii automatici dalle ore … alle ore</Label>
+              <div className="flex items-center gap-2">
+                <Input id="owa-quiet-start" type="number" min={0} max={23} className="w-20" value={quietStart} onChange={(e) => setQuietStart(e.target.value)} />
+                <span className="text-xs text-muted-foreground">–</span>
+                <Input id="owa-quiet-end" aria-label="Invii automatici fino alle ore" type="number" min={1} max={24} className="w-20" value={quietEnd} onChange={(e) => setQuietEnd(e.target.value)} />
+              </div>
+              <p className="text-xs text-muted-foreground">Fuori da questa fascia gli invii automatici vengono rifiutati, contro il blocco. Quelli manuali no.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => saveConfig.mutate()} disabled={saveConfig.isPending}>
+              <ShieldCheck aria-hidden="true" /> {saveConfig.isPending ? "Salvataggio…" : "Salva configurazione"}
+            </Button>
+            {/* Il webhook lo registra EiC da sola quando colleghi un numero: qui
+                l'indirizzo serve solo se lo devi configurare a mano sul gateway. */}
+            <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">
+              Il webhook viene registrato in automatico su ogni numero che colleghi.
+              Se ti serve impostarlo a mano sul gateway, l'indirizzo è <code className="break-all">{WEBHOOK_URL}</code>
             </p>
           </div>
-          {/* Stato in chiaro, senza dover premere niente */}
-          {gatewayConfigured && (
-            <div className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-              statoGateway.isLoading ? "border-border bg-muted/40 text-muted-foreground"
-                : statoGateway.isError ? "border-red-200 bg-red-50 text-red-800"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-            }`}>
-              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                statoGateway.isLoading ? "animate-pulse bg-muted-foreground"
-                  : statoGateway.isError ? "bg-red-500" : "bg-emerald-500"
-              }`} />
-              {statoGateway.isLoading ? (
-                <span>Controllo il gateway…</span>
-              ) : statoGateway.isError ? (
-                <>
-                  <span className="font-semibold">Gateway non raggiungibile.</span>
-                  <span className="text-xs">
-                    {(statoGateway.error as Error)?.message?.slice(0, 120) ||
-                      "Controlla che il server sia acceso e che URL e API key siano quelli giusti."}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="font-semibold">Gateway connesso</span>
-                  <span className="text-xs">
-                    {statoGateway.data?.sessioni ?? 0} session{(statoGateway.data?.sessioni ?? 0) === 1 ? "e" : "i"} sul server
-                    {statoGateway.data?.ms != null ? ` · risposta in ${statoGateway.data.ms} ms` : ""}
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+        </div>
+      </Riquadro>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={() => saveConfig.mutate()} disabled={saveConfig.isPending}>
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              {saveConfig.isPending ? "Salvataggio…" : "Salva configurazione"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => { testPing.mutate(); void statoGateway.refetch(); }}
-              disabled={testPing.isPending || !gatewayConfigured}
-            >
-              {testPing.isPending ? "Controllo…" : "Ricontrolla"}
-            </Button>
-          </div>
-          {/* Il webhook lo registra EiC da sola quando colleghi un numero: qui
-              l'indirizzo serve solo se lo devi configurare a mano sul gateway. */}
-          <p className="text-xs text-muted-foreground">
-            Il webhook viene registrato in automatico su ogni numero che colleghi.
-            Se ti serve impostarlo a mano sul gateway, l'indirizzo è <code>{WEBHOOK_URL}</code>
-          </p>
-        </CardContent>
-      </Card>
+      <SetupGuide configured={gatewayConfigured} />
 
-      {/* Numeri collegati */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Smartphone className="h-5 w-5" /> Numeri collegati
-            <span className="text-sm font-normal text-muted-foreground">
-              {numbers.length}/{MAX_NUMBERS}
-            </span>
-          </CardTitle>
-          <Button
-            onClick={openConnectDialog}
-            disabled={!gatewayConfigured || numbers.length >= MAX_NUMBERS}
-          >
-            <Plus className="mr-2 h-4 w-4" /> Collega numero
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {/* "Non configurato" e "non sono riuscito a leggere la configurazione"
-              sono due cose diverse: la prima chiede di compilare i campi, la
-              seconda no — la config c'è, è la lettura che è fallita. Dirlo
-              male manda a riscrivere una API key che era già a posto. */}
-          {settingsQuery.isError ? (
-            <p className="text-sm text-destructive">
-              Non riesco a leggere la configurazione del gateway
-              {settingsQuery.error instanceof Error ? `: ${settingsQuery.error.message}` : ""}. Ricarica la pagina.
-            </p>
-          ) : !gatewayConfigured && !settingsQuery.isLoading ? (
-            <p className="text-sm text-amber-600">
-              Configura e salva il gateway prima di collegare i numeri.
-            </p>
-          ) : null}
-          {numbersQuery.isLoading ? (
-            <Skeleton className="h-24 w-full" />
-          ) : numbers.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nessun numero collegato.</p>
-          ) : (
-            numbers.map((n) => (
-              <NumberRow
-                key={n.id}
-                number={n}
-                onSaved={() => queryClient.invalidateQueries({ queryKey: ["openwa", "numbers"] })}
-                onRelink={() => { void openRelinkDialog(n); }}
-                onDisconnect={async () => {
-                  const ok = await confirm({
-                    title: `Scollegare ${n.display_name || n.numero || n.session_id}?`,
-                    description: "La sessione WhatsApp viene chiusa e il numero sparisce dalla lista con i suoi tag, limiti e riscaldamento. Se il telefono ha solo perso il collegamento, usa \"Ricollega\" invece.",
-                    confirmLabel: "Scollega",
-                  });
-                  if (ok) disconnectNumber.mutate(n.session_id);
-                }}
-                disconnecting={disconnectNumber.isPending}
-              />
-            ))
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Regole automatiche */}
-      <RulesManager numbers={numbers} />
+      <CompanyWhatsappLocaleMonitor />
 
       {/* Dialog QR */}
       <Dialog open={connectOpen} onOpenChange={(o) => { if (!o) { setPolling(false); } setConnectOpen(o); }}>
@@ -704,7 +661,7 @@ export default function WhatsappLocalePanel() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
@@ -807,14 +764,15 @@ function NumberRow({
   const sentToday = number.daily_sent_date === oggiRoma ? (number.daily_sent ?? 0) : 0;
   const effCap = effectiveCapToday(number);
   const warming = effCap < number.daily_cap;
+  const nome = number.display_name || number.numero || number.session_id;
+  const stato = STATO[number.stato] ?? SCOLLEGATO;
+  const falliti = number.errori_consecutivi ?? 0;
+  const dal = number.connected_since && new Date(`${number.connected_since}T00:00:00`).toLocaleDateString("it-IT");
 
   return (
-    <div className="rounded-lg border p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {number.stato === "connected"
-            ? <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            : <XCircle className="h-4 w-4 text-muted-foreground" />}
+    <>
+      <RigaScheda>
+        <TableCell className="max-w-72 font-medium max-md:col-span-2">
           {rinomina ? (
             <span className="flex items-center gap-1">
               <Input
@@ -822,117 +780,86 @@ function NumberRow({
                 value={nuovoNome}
                 onChange={(e) => setNuovoNome(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") void salvaNome(); if (e.key === "Escape") setRinomina(false); }}
-                className="h-8 w-52 text-sm"
+                className="h-8 w-48 text-[13px]"
+                aria-label="Nome del numero"
                 maxLength={60}
               />
-              <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => { void salvaNome(); }} disabled={salvandoNome} title="Salva nome">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { void salvaNome(); }} disabled={salvandoNome} title="Salva nome" aria-label="Salva nome">
                 <Check className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => { setRinomina(false); setNuovoNome(number.display_name ?? ""); }} title="Annulla">
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setRinomina(false); setNuovoNome(number.display_name ?? ""); }} title="Annulla" aria-label="Annulla">
                 <X className="h-4 w-4" />
               </Button>
             </span>
-          ) : (
-            <span className="flex items-center gap-1">
-              <span className="font-medium">{number.display_name || number.numero || number.session_id}</span>
-              <Button variant="ghost" size="sm" className="h-7 px-1.5 text-muted-foreground" onClick={() => { setNuovoNome(number.display_name ?? ""); setRinomina(true); }} title="Rinomina">
-                <Pencil className="h-3.5 w-3.5" />
+          ) : <span className="block truncate" title={nome}>{nome}</span>}
+        </TableCell>
+        <Dato nome="Telefono" className="tabular-nums">{number.numero || "—"}</Dato>
+        <Dato nome="Stato" className={stato.classe} title={number.stato === "banned" ? "WhatsApp ha bloccato questo numero: non usarlo per le campagne." : undefined}>{stato.nome}</Dato>
+        <Dato nome="Inviati oggi" className="text-right tabular-nums">{sentToday} su {effCap}</Dato>
+        <Dato nome="Tetto a regime" className={cn("text-right tabular-nums", warming && "max-md:col-span-2")} title={warming ? `Numero nuovo: oggi può mandarne ${effCap}. Il limite sale da solo ogni giorno fino a ${number.daily_cap}, così WhatsApp non lo blocca.` : undefined}>
+          {number.daily_cap}{warming && <span className="text-xs text-muted-foreground md:max-xl:hidden"> in riscaldamento</span>}
+        </Dato>
+        <Dato nome="Ultimo segno di vita" className={cn("max-md:col-span-2", !tempoFa(number.last_seen_at) && "max-md:hidden")} title={dal ? `Collegato dal ${dal}` : undefined}>{tempoFa(number.last_seen_at) ?? "—"}</Dato>
+        <Dato nome="Collegato dal" className={cn("tabular-nums max-md:col-span-2 md:max-xl:hidden", !dal && "max-md:hidden")}>{dal ?? "—"}</Dato>
+        <Dato nome="Invii falliti" className={cn("max-w-56 truncate max-md:col-span-2", falliti > 0 ? "text-orange-700 dark:text-orange-400" : "max-md:hidden")} title={number.ultimo_errore ?? undefined}>
+          {falliti > 0 ? `${falliti} di fila${number.ultimo_errore ? ` — ${number.ultimo_errore}` : ""}` : "—"}
+        </Dato>
+        <TableCell className="md:w-px max-md:col-span-2">
+          <div className="flex items-center justify-end gap-1.5 max-md:justify-start">
+            {number.stato === "connected" ? (
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setProvaAperta(true)} title="Invia un messaggio di prova da questo numero">
+                <Send aria-hidden="true" /> <span className="md:max-xl:sr-only">Prova</span>
               </Button>
-            </span>
-          )}
-          {number.numero && <span className="text-sm text-muted-foreground">{number.numero}</span>}
-          {statoBadge(number.stato)}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">
-            Oggi {sentToday} messagg{sentToday === 1 ? "io" : "i"} su {effCap}
-          </span>
-          {warming && (
-            <Badge
-              variant="outline"
-              className="text-[10px]"
-              title={`Numero nuovo: oggi può mandarne ${effCap}. Il limite sale da solo ogni giorno fino a ${number.daily_cap}, così WhatsApp non lo blocca.`}
-            >
-              in riscaldamento · si arriva a {number.daily_cap}
-            </Badge>
-          )}
-          {number.stato === "connected" ? (
-            <Button variant="outline" size="sm" onClick={() => setProvaAperta(true)}>
-              <Send className="mr-1 h-3.5 w-3.5" /> Prova
-            </Button>
-          ) : (
-            // Non connesso: il QR è l'unica cosa che serve, quindi sta in vista.
-            <Button variant="default" size="sm" onClick={onRelink} title="Mostra un nuovo QR e ricollega il telefono">
-              <QrCode className="mr-1 h-3.5 w-3.5" /> {number.stato === "connecting" ? "Mostra QR" : "Ricollega"}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setImpostazioniAperte((v) => !v)}
-            title="Tag, limiti, pausa e ricollegamento"
-          >
-            <Settings2 className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={onDisconnect} disabled={disconnecting} title="Scollega numero">
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      </div>
-      {warming && (
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Numero nuovo: oggi può mandarne {effCap}. Il tetto cresce da solo ogni giorno
-          fino a {number.daily_cap} — è così che si evita il blocco.
-        </p>
-      )}
-      <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
-        {tempoFa(number.last_seen_at) && <span>Ultimo segno di vita: {tempoFa(number.last_seen_at)}</span>}
-        {number.connected_since && <span>Collegato dal {new Date(`${number.connected_since}T00:00:00`).toLocaleDateString("it-IT")}</span>}
-        {(number.errori_consecutivi ?? 0) > 0 && (
-          <span className="text-amber-700">
-            {number.errori_consecutivi} invii falliti di fila{number.ultimo_errore ? ` — ${number.ultimo_errore.slice(0, 80)}` : ""}
-          </span>
-        )}
-        {number.stato === "banned" && <span className="text-destructive">WhatsApp ha bloccato questo numero: non usarlo per le campagne.</span>}
-      </p>
+            ) : (
+              // Non connesso: il QR è l'unica cosa che serve, quindi sta in vista.
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onRelink} title="Mostra un nuovo QR e ricollega il telefono">
+                <QrCode aria-hidden="true" /> <span className="md:max-xl:sr-only">{number.stato === "connecting" ? "Mostra QR" : "Ricollega"}</span>
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Azioni su ${nome}`}><MoreHorizontal className="h-4 w-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setImpostazioniAperte((v) => !v)}><Settings2 className="mr-2 h-4 w-4" /> Tag, limiti e pausa</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => { setNuovoNome(number.display_name ?? ""); setRinomina(true); }}><Pencil className="mr-2 h-4 w-4" /> Rinomina</DropdownMenuItem>
+                {number.stato === "connected" && <DropdownMenuItem onSelect={onRelink}><QrCode className="mr-2 h-4 w-4" /> Ricollega con nuovo QR</DropdownMenuItem>}
+                <DropdownMenuItem onSelect={onDisconnect} disabled={disconnecting} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Scollega numero</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </TableCell>
+      </RigaScheda>
       {impostazioniAperte && (
-      <div className="mt-3 space-y-2">
-        <div className="space-y-1">
-          <Label className="text-xs">Tag (separati da virgola)</Label>
-          <Input
-            placeholder="es. lombardia, lead-freddi"
-            value={tagsText}
-            onChange={(e) => setTagsText(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <Label className="text-xs">Cap/giorno</Label>
-            <Input type="number" min={0} className="w-20" value={cap} onChange={(e) => setCap(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Cap/sett.</Label>
-            <Input type="number" min={0} className="w-20" value={weeklyCap} onChange={(e) => setWeeklyCap(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">Pausa (s)</Label>
-            <Input type="number" min={0} className="w-20" value={minGap} onChange={(e) => setMinGap(e.target.value)} />
-          </div>
-          <Button size="sm" onClick={save} disabled={!dirty || saving}>
-            {saving ? "…" : "Salva"}
-          </Button>
-        </div>
-        {number.stato === "connected" && (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-dashed p-2">
-            <p className="text-[11px] text-muted-foreground">
-              Il telefono non riceve più? Un QR nuovo ricollega questo stesso numero senza perdere tag, limiti e riscaldamento.
-            </p>
-            <Button variant="outline" size="sm" className="shrink-0" onClick={onRelink}>
-              <QrCode className="mr-1 h-3.5 w-3.5" /> Ricollega con nuovo QR
-            </Button>
-          </div>
-        )}
-      </div>
+        <TableRow className="hover:bg-transparent max-md:block">
+          <TableCell colSpan={9} className="whitespace-normal bg-muted/20 max-md:block">
+            <div className="flex flex-wrap items-end gap-3 py-1 [&_input]:h-8 [&_input]:bg-background [&_input]:text-[13px] [&_label]:text-xs">
+              <div className="min-w-0 flex-1 basis-60 space-y-1">
+                <Label>Tag (separati da virgola)</Label>
+                <Input placeholder="es. lombardia, lead-freddi" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Massimo al giorno</Label>
+                <Input type="number" min={0} className="w-24" value={cap} onChange={(e) => setCap(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>A settimana</Label>
+                <Input type="number" min={0} className="w-24" value={weeklyCap} onChange={(e) => setWeeklyCap(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Pausa (secondi)</Label>
+                <Input type="number" min={0} className="w-24" value={minGap} onChange={(e) => setMinGap(e.target.value)} />
+              </div>
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={save} disabled={!dirty || saving}>{saving ? "Salvo…" : "Salva"}</Button>
+              <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setImpostazioniAperte(false)}>Chiudi</Button>
+            </div>
+            {number.stato === "connected" && (
+              <p className="pt-1 text-xs text-muted-foreground">
+                Il telefono non riceve più? «Ricollega con nuovo QR», nel menu della riga, ricollega questo stesso numero senza perdere tag, limiti e riscaldamento.
+              </p>
+            )}
+          </TableCell>
+        </TableRow>
       )}
 
       <Dialog open={provaAperta} onOpenChange={setProvaAperta}>
@@ -969,21 +896,11 @@ function NumberRow({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
 // ── Dashboard: stato pool + statistiche messaggi ─────────────────────────────
-function StatTile({ label, value, sub, tone }: { label: string; value: string | number; sub?: string; tone?: string }) {
-  return (
-    <div className="rounded-lg border p-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`text-2xl font-bold ${tone ?? ""}`}>{value}</p>
-      {sub && <p className="text-[11px] text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
 function OpenWaDashboard({ numbers }: { numbers: OpenWaNumberRow[] }) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
   const connessi = numbers.filter((n) => n.stato === "connected").length;
@@ -1024,32 +941,19 @@ function OpenWaDashboard({ numbers }: { numbers: OpenWaNumberRow[] }) {
   const replyRate = s && s.sent7 > 0 ? Math.round((s.recv7 / s.sent7) * 100) : 0;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Activity className="h-5 w-5" /> Panoramica
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {/* Con zero numeri collegati i sei contatori a zero non dicono niente:
-            meglio dire qual è il prossimo passo. */}
-        {numbers.length === 0 && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Nessun numero collegato: i contatori restano a zero finché non ne abbini uno.
-            Configura il gateway qui sotto, poi premi <strong>Collega numero</strong> e inquadra il QR
-            con il telefono di quel numero.
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <StatTile label="Numeri connessi" value={`${connessi}/${numbers.length}`} tone={connessi === 0 ? "text-amber-600" : "text-emerald-600"} />
-          <StatTile label="Capacità oggi" value={capResidua} sub="messaggi residui" />
-          <StatTile label="Inviati oggi" value={s ? s.sentToday : "—"} />
-          <StatTile label="Risposte oggi" value={s ? s.recvToday : "—"} />
-          <StatTile label="Tasso risposta 7gg" value={`${replyRate}%`} sub={s ? `${s.recv7} su ${s.sent7}` : ""} />
-          <StatTile label="Falliti 7gg" value={s ? s.failed7 : "—"} tone={s && s.failed7 > 0 ? "text-destructive" : ""} />
-        </div>
-      </CardContent>
-    </Card>
+    <NumeriPagina
+      titolo="Panoramica"
+      icona={Activity}
+      errore={statsQuery.isError}
+      numeri={[
+        { nome: "Numeri connessi", valore: `${connessi} su ${numbers.length}`, tono: connessi === 0 ? "attenzione" : undefined, spiega: numbers.length === 0 ? "I contatori restano a zero finché non colleghi un numero" : undefined },
+        { nome: "Invii rimasti oggi", valore: capResidua },
+        { nome: "Inviati oggi", valore: s ? s.sentToday : "—" },
+        { nome: "Risposte oggi", valore: s ? s.recvToday : "—" },
+        { nome: "Risposte in 7 giorni", valore: `${replyRate}%`, spiega: s ? `${s.recv7} su ${s.sent7}` : undefined },
+        { nome: "Falliti in 7 giorni", valore: s ? s.failed7 : "—", tono: s && s.failed7 > 0 ? "critico" : undefined },
+      ]}
+    />
   );
 }
 
@@ -1057,12 +961,11 @@ function OpenWaDashboard({ numbers }: { numbers: OpenWaNumberRow[] }) {
 function SetupGuide({ configured }: { configured: boolean }) {
   return (
     <Card>
-      <CardContent className="pt-6">
-        <details open={!configured}>
-          <summary className="flex cursor-pointer select-none items-center gap-2 text-base font-semibold">
-            <BookOpen className="h-5 w-5" /> Come funziona · guida al collegamento
+        <details open={!configured} className="px-3 py-2.5">
+          <summary className="flex cursor-pointer select-none items-center gap-1.5 text-sm font-semibold">
+            <BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden="true" /> Come funziona · guida al collegamento
           </summary>
-          <div className="mt-4 space-y-3 text-sm text-muted-foreground">
+          <div className="mt-3 space-y-2 text-[13px] text-muted-foreground">
             <p>
               WhatsApp Locale <strong>non</strong> usa le API ufficiali di Meta. Un piccolo programma (il
               “gateway” OpenWA) gira su un tuo server e si collega a WhatsApp come quando usi WhatsApp Web sul computer.
@@ -1091,8 +994,8 @@ function SetupGuide({ configured }: { configured: boolean }) {
                 tu, va passata nella variabile <strong>API_MASTER_KEY</strong> (con altri nomi
                 viene ignorata e ogni chiamata risponde 401).
               </li>
-              <li>Torna qui, incolla <strong>URL gateway</strong> e <strong>API key</strong>, poi <strong>Salva configurazione</strong>.</li>
-              <li>Controlla che la riga di stato qui sopra sia <strong>verde</strong>.</li>
+              <li>Torna qui, in «Gateway OpenWA» incolla <strong>URL gateway</strong> e <strong>API key</strong>, poi <strong>Salva configurazione</strong>.</li>
+              <li>Controlla che accanto a «Gateway OpenWA» ci sia scritto <strong>connesso</strong>.</li>
               <li>Premi <strong>Collega numero</strong>, apri WhatsApp sul telefono → Impostazioni → Dispositivi collegati → Collega un dispositivo, e inquadra il <strong>QR</strong>.</li>
               <li>Ripeti per gli altri numeri. Ognuno ha i suoi tag, tetti e orari.</li>
             </ol>
@@ -1107,7 +1010,6 @@ function SetupGuide({ configured }: { configured: boolean }) {
             </p>
           </div>
         </details>
-      </CardContent>
     </Card>
   );
 }
