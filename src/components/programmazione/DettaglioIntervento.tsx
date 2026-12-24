@@ -20,8 +20,10 @@ import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
 import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import type { FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
+import { oggiRoma } from "@/hooks/useOperai";
+import { etichettaAnche } from "@/lib/programmazione/copie";
 import {
-  ABILITAZIONI, cantiereInCorso, capoMancante, esitoSera, giornoDellaCommessa, testoGiornoCantiere,
+  ABILITAZIONI, cantiereInCorso, capoMancante, esitoSera, giornoDellaCommessa, orarioSbagliato, testoGiornoCantiere,
   type Avviso, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno,
   type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -37,7 +39,7 @@ function Sezione({ titolo, children }: { titolo: string; children: React.ReactNo
 
 export function DettaglioIntervento({
   aperto, onChiudi, i, giorno, commessa, fasi, meteo, personaDi, mezzoDi, esternoDi, squadraDellaPersona,
-  squadre, assenti, senzaDocumenti, visti, merce, avvisi, capoCommessa, fineLavori,
+  squadre, assenti, senzaDocumenti, visti, merce, avvisi, capoCommessa, fineLavori, prossimo,
   onCambia, onTogliRisorsa, onTogli, onDuplica, onFisso, onSalvaSquadra,
 }: {
   aperto: boolean;
@@ -59,6 +61,8 @@ export function DettaglioIntervento({
   avvisi: Avviso[];
   capoCommessa: string | null;
   fineLavori: string | null;
+  /** Il prossimo giorno di lavoro, dove porta «Anche domani». */
+  prossimo?: string;
   onCambia: (patch: Partial<Intervento>) => void;
   onTogliRisorsa: (r: { tipo: "persona" | "mezzo"; id: string }) => void;
   onTogli: () => void;
@@ -73,8 +77,9 @@ export function DettaglioIntervento({
   const mancaAbilitazione = miei.filter((a) => a.tipo === "abilitazione").map((a) => (a as { manca: string }).manca);
   const nome = (id: string) => { const p = personaDi.get(id); return p ? `${p.nome} ${p.cognome}`.trim() : "?"; };
 
+  const orario = orarioSbagliato(i);
   const ore = (() => {
-    if (!i.inizio || !i.fine || i.persone.length === 0) return null;
+    if (orario || !i.inizio || !i.fine || i.persone.length === 0) return null;
     const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
     return ((m(i.fine) - m(i.inizio)) / 60) * i.persone.length;
   })();
@@ -85,7 +90,8 @@ export function DettaglioIntervento({
   if (i.servono && i.persone.length < i.servono) manca.push(`Mancano ${i.servono - i.persone.length} persone su ${i.servono}`);
   if (!i.capoId && i.persone.length > 1) manca.push("Nessun capocantiere");
   if (!i.indirizzo && !commessa?.indirizzo) manca.push("Manca l'indirizzo: chi esce non sa dove andare");
-  if (!i.inizio && !i.momento) manca.push("Nessun orario: vale per tutta la giornata");
+  if (orario) manca.push("Orario da correggere");
+  else if (!i.inizio && !i.momento) manca.push("Nessun orario: vale per tutta la giornata");
   if (i.tipo === "commessa" && aperte.length > 0 && !i.faseId) manca.push("Nessuna lavorazione scelta");
   if (i.mezzi.length === 0) manca.push("Nessun mezzo assegnato");
   for (const k of mancaAbilitazione) manca.push(`Nessuno ha l'abilitazione «${ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k}»`);
@@ -195,6 +201,11 @@ export function DettaglioIntervento({
               {i.fine==="24:00"&&<span className="text-xs">+1 giorno</span>}
               {ore != null && <span className="shrink-0 text-[10px] tabular-nums text-slate-400">{Math.round(ore * 10) / 10} h</span>}
             </div>
+            {orario && (
+              <p role="alert" className="text-[11px] text-rose-700">
+                {orario === "fine_prima" ? "La fine viene prima dell'inizio. Se il turno passa la mezzanotte, qui metti 00:00 e il resto nel giorno dopo." : "Manca l'ora di inizio."}
+              </p>
+            )}
             {meteo && (
               <p className="flex items-center gap-1 text-xs text-slate-600">
                 <IconaMeteo codice={meteo.code} /> {weatherCodeToLabel(meteo.code)} · {Math.round(meteo.minTemp)}–{Math.round(meteo.maxTemp)}°C
@@ -352,7 +363,7 @@ export function DettaglioIntervento({
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onDuplica}><Copy className="h-3.5 w-3.5" /> Un altro qui</Button>
-          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso(1)}><CalendarRange className="h-3.5 w-3.5" /> Anche domani</Button>
+          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso(1)}><CalendarRange className="h-3.5 w-3.5" /> {etichettaAnche(prossimo, oggiRoma())}</Button>
           {fineLavori && fineLavori > giorno && (
             <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso("fine")}>
               <CalendarRange className="h-3.5 w-3.5" /> Fino al {fineLavori.slice(8, 10)}/{fineLavori.slice(5, 7)}

@@ -9,17 +9,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, MoreHorizontal, Package, Plus, ShoppingCart, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
 import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
 import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { Avatar, Trascinabile, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
-import { cantiereInCorso, esitoSera, giornoDellaCommessa, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+import { etichettaAnche } from "@/lib/programmazione/copie";
+import { cantiereInCorso, esitoSera, giornoBreve, giornoDellaCommessa, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
 
@@ -145,6 +147,8 @@ export interface InfoCarta {
   allegati: Intervento[];
   /** Capo da proporre quando manca (squadra o capocantiere). */
   capoProposto: string | null;
+  /** I prossimi 40 giorni di lavoro (senza feste né chiusure): quelli su cui si ripete la scheda. */
+  prossimi?: readonly string[];
 }
 
 export interface AzioniCarta {
@@ -193,8 +197,9 @@ function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
     case "mancano": return `Mancano ${a.mancano} ${a.mancano === 1 ? "persona" : "persone"}`;
     case "abilitazione": return `Serve un'abilitazione: ${a.manca}`;
     case "senza_capo": return "Manca chi comanda la squadra";
-    case "doppio_persona": return `${nome(a.personaId)} è in due posti`;
-    case "doppio_mezzo": return "Un mezzo è in due posti";
+    case "doppio_persona": return a.presunto ? `${nome(a.personaId)} forse è in due posti: manca un'ora di fine` : `${nome(a.personaId)} è in due posti`;
+    case "doppio_mezzo": return a.presunto ? "Un mezzo forse è in due posti: manca un'ora di fine" : "Un mezzo è in due posti";
+    case "orario": return a.errore === "fine_prima" ? "La fine viene prima dell'inizio" : "Manca l'ora di inizio";
     case "vuoto": return "Nessuno assegnato";
   }
 }
@@ -236,7 +241,7 @@ function Chip({ children, onTogli, modificabile, titolo, fuori }: { children: Re
 }
 
 function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
-  const problema = avvisi.some(a=>a.tipo==="assente"||a.tipo==="doppio_mezzo"||a.tipo==="doppio_persona") ||
+  const problema = avvisi.some(a=>a.tipo==="assente"||a.tipo==="orario"||((a.tipo==="doppio_mezzo"||a.tipo==="doppio_persona")&&!a.presunto)) ||
     i.persone.some(id=>!!personaDi.get(id)?.fuoriElenco) ||
     i.mezzi.some(id=>!mezzoDi.has(id)||!!mezzoDi.get(id)?.fuoriElenco||!!mezzoDi.get(id)?.stato&&mezzoDi.get(id)?.stato!=="in_servizio");
   const stato = problema ? ["Problema","bg-red-50 text-red-800"] :
@@ -266,12 +271,24 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
   const vuota = i.persone.length === 0 && mezzi.length === 0 && esterni.length === 0;
   const seri = avvisi.filter((a) => a.tipo !== "vuoto");
+  const prossimi = info.prossimi ?? giorniLavorativiDopo(giorno, 40);
   const tipo = i.tipo === "sopralluogo" ? "Sopralluogo" : i.tipo === "manutenzione" ? "Assistenza" : i.tipo === "commissione" ? "Commissione" : i.tipo === "altro" ? "Lavoro" : null;
   const salvaNota = () => {
     const pulita = nota.trim();
     if (pulita !== (i.note ?? "").trim()) onCambia({ note: pulita || null });
     if (!pulita) setScriviNota(false);
   };
+  // Sul telefono un sottomenu a fianco esce dallo schermo: le stesse voci stanno nel menu.
+  const telefono = useIsMobile();
+  const vociRipeti = <>
+    <DropdownMenuItem onSelect={() => extra.onFisso(1)}>{etichettaAnche(prossimi[0], oggiRoma())}</DropdownMenuItem>
+    {[5, 10].map((n) => prossimi[n - 1] && <DropdownMenuItem key={n} onSelect={() => extra.onFisso(n)}>Per {n} giorni, fino a {giornoBreve(prossimi[n - 1])}</DropdownMenuItem>)}
+    {info.fineLavori && info.fineLavori > giorno && (
+      <DropdownMenuItem onSelect={() => extra.onFisso("fine")}>
+        Fino a fine lavori ({info.fineLavori.slice(8, 10)}/{info.fineLavori.slice(5, 7)}{prossimi.length >= 40 && prossimi[39] <= info.fineLavori ? ", max 40 giorni" : ""})
+      </DropdownMenuItem>
+    )}
+  </>;
 
   return (
     <article ref={setNodeRef} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", isOver && "ring-2 ring-orange-400", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
@@ -306,19 +323,17 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={onDuplica}><Plus className="mr-2 h-4 w-4" /> Un altro lavoro qui</DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  <DropdownMenuItem onSelect={() => extra.onFisso(1)}>Anche domani</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => extra.onFisso(5)}>Per una settimana (5 giorni)</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => extra.onFisso(10)}>Per due settimane</DropdownMenuItem>
-                  {info.fineLavori && info.fineLavori > giorno && (
-                    <DropdownMenuItem onSelect={() => extra.onFisso("fine")}>
-                      Fino a fine lavori ({info.fineLavori.slice(8, 10)}/{info.fineLavori.slice(5, 7)}{giorniLavorativiDopo(giorno, 40).filter((d) => d <= info.fineLavori!).length >= 40 ? ", max 40 giorni" : ""})
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              {telefono ? <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="flex items-center font-medium text-slate-500"><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuLabel>
+                {vociRipeti}
+                <DropdownMenuSeparator />
+              </> : (
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>{vociRipeti}</DropdownMenuSubContent>
+                </DropdownMenuSub>
+              )}
               {i.orderId && <DropdownMenuItem asChild><a href={`/azienda/ordini/${i.orderId}`} target="_blank" rel="noreferrer"><HardHat className="mr-2 h-4 w-4" /> Apri la commessa</a></DropdownMenuItem>}
               {capoDiverso && extra.onRendiCapo && (
                 <DropdownMenuItem disabled={!extra.puoRendereCapo} onSelect={() => extra.onRendiCapo!(i.capoId!)}>

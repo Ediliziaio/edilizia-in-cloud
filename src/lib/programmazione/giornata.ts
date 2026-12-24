@@ -423,11 +423,15 @@ export function togliIntervento(g: Giornata, id: string): Giornata {
   return { ...g, interventi: g.interventi.filter((i) => i.id !== id) };
 }
 
-/** Copia gli interventi di un altro giorno (persone, mezzi, orari) su questo. */
+/**
+ * Copia gli interventi di un altro giorno (persone, mezzi, orari) su questo. Un'assistenza o un sopralluogo in agenda
+ * sta in un giorno solo e non si copia: con la stessa assistenza in due giornate, pubblicarle ne cambiava la data
+ * avanti e indietro. Quanti restano fuori lo dice `usciteCollegate`.
+ */
 export function copiaGiornata(da: Giornata, giorno: string, assenti: Set<string>): Giornata {
   return {
     giorno,
-    interventi: da.interventi.map((i) => ({
+    interventi: da.interventi.filter((i) => !i.fonteId).map((i) => ({
       ...i,
       id: nuovoId(),
       persone: i.persone.filter((p) => !assenti.has(p)),
@@ -436,9 +440,48 @@ export function copiaGiornata(da: Giornata, giorno: string, assenti: Set<string>
   };
 }
 
+/** Le uscite in agenda (assistenze, sopralluoghi) di una giornata: copiandola restano dove sono. */
+export const usciteCollegate = (g: Giornata): Intervento[] => g.interventi.filter((i) => !!i.fonteId);
+
+/** La stessa scheda ripetuta in altri giorni: è un lavoro nuovo, slegato dall'uscita (e dalle sue lavorazioni). */
+export function senzaCollegamento(i: Intervento): Intervento {
+  if (!i.fonteId) return i;
+  return { ...i, fonteId: null, faseId: i.tipo === "manutenzione" ? null : i.faseId };
+}
+
 function minuti(h: string): number {
   const [a, b] = h.split(":").map(Number);
   return a * 60 + b;
+}
+
+/** L'orario non torna, con la stessa regola del server: la fine prima dell'inizio, o una fine senza inizio. */
+export function orarioSbagliato(i: Pick<Intervento, "inizio" | "fine">): "fine_prima" | "senza_inizio" | null {
+  if (!i.fine) return null;
+  if (!i.inizio) return "senza_inizio";
+  return minuti(i.fine) <= minuti(i.inizio) ? "fine_prima" : null;
+}
+
+/** La fine indicata, in minuti; null se manca o non torna (una fine prima dell'inizio non dice quando si finisce). */
+const fineIndicata = (i: Pick<Intervento, "inizio" | "fine">): number | null => i.fine && !orarioSbagliato(i) ? minuti(i.fine) : null;
+
+/**
+ * Quando finisce un intervento con orario, in minuti dalla mezzanotte: è la fine che si disegna ed è la stessa che
+ * decide gli avvisi di sovrapposizione. Se non è indicata si presume: un cantiere cominciato la mattina va avanti fino
+ * a fine giornata (17:00), dopo le 13 un paio d'ore; un sopralluogo, un'assistenza o una commissione durano un'ora.
+ */
+export function finePrevista(i: Pick<Intervento, "tipo" | "inizio" | "fine">): number {
+  const indicata = fineIndicata(i);
+  if (indicata !== null) return indicata;
+  const da = minuti(i.inizio ?? "00:00");
+  if (i.tipo !== "commessa" && i.tipo !== "altro") return da + 60;
+  return Math.max(da + 60, da < 13 * 60 ? 17 * 60 : Math.min(da + 120, 21 * 60));
+}
+
+function accavallati(a: Intervento, b: Intervento, fine: (i: Intervento) => number): boolean {
+  if (!a.inizio && !b.inizio && a.momento && b.momento) return a.momento === b.momento;
+  if ((!a.inizio && a.momento) || (!b.inizio && b.momento)) return false;
+  if (!a.inizio || !b.inizio) return true;
+  return minuti(a.inizio) < fine(b) && minuti(b.inizio) < fine(a);
 }
 
 /**
@@ -447,12 +490,15 @@ function minuti(h: string): number {
  * (né con un orario), salvo due cose nello stesso momento.
  */
 export function siSovrappongono(a: Intervento, b: Intervento): boolean {
-  if (!a.inizio && !b.inizio && a.momento && b.momento) return a.momento === b.momento;
-  if ((!a.inizio && a.momento) || (!b.inizio && b.momento)) return false;
-  if (!a.inizio || !b.inizio) return true;
-  const fa = a.fine ? minuti(a.fine) : minuti(a.inizio) + 60;
-  const fb = b.fine ? minuti(b.fine) : minuti(b.inizio) + 60;
-  return minuti(a.inizio) < fb && minuti(b.inizio) < fa;
+  return accavallati(a, b, finePrevista);
+}
+
+/**
+ * Come `siSovrappongono`, ma dove manca la fine conta un'ora sola, come il server. È la regola per ciò che si vieta o
+ * si unisce: una durata presunta fa solo un avviso.
+ */
+export function siSovrappongonoDiSicuro(a: Intervento, b: Intervento): boolean {
+  return accavallati(a, b, (i) => fineIndicata(i) ?? minuti(i.inizio!) + 60);
 }
 
 export type Avviso =
@@ -462,8 +508,10 @@ export type Avviso =
   | { tipo: "mancano"; interventoId: string; mancano: number }
   | { tipo: "abilitazione"; interventoId: string; manca: string }
   | { tipo: "senza_capo"; interventoId: string; proposto: string | null }
-  | { tipo: "doppio_persona"; personaId: string; interventi: [string, string] }
-  | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string] }
+  /** `presunto`: si accavallano solo per la durata presunta, perché di uno manca l'ora di fine. Avvisa, non blocca. */
+  | { tipo: "doppio_persona"; personaId: string; interventi: [string, string]; presunto?: true }
+  | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string]; presunto?: true }
+  | { tipo: "orario"; interventoId: string; errore: "fine_prima" | "senza_inizio" }
   | { tipo: "vuoto"; interventoId: string };
 
 export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>, daCompletare: Set<string> = new Set()): Avviso[] {
@@ -483,12 +531,15 @@ export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<st
         for (let y = x + 1; y < lista.length; y++) {
           if (!siSovrappongono(lista[x], lista[y])) continue;
           const coppia: [string, string] = [lista[x].id, lista[y].id];
-          out.push(k === "persone" ? { tipo: "doppio_persona", personaId: id, interventi: coppia } : { tipo: "doppio_mezzo", mezzoId: id, interventi: coppia });
+          const presunto = siSovrappongonoDiSicuro(lista[x], lista[y]) ? {} : { presunto: true as const };
+          out.push(k === "persone" ? { tipo: "doppio_persona", personaId: id, interventi: coppia, ...presunto } : { tipo: "doppio_mezzo", mezzoId: id, interventi: coppia, ...presunto });
         }
       }
     }
   };
   for (const i of g.interventi) {
+    const errore = orarioSbagliato(i);
+    if (errore) out.push({ tipo: "orario", interventoId: i.id, errore });
     if (i.persone.length === 0 && !(i.esterni?.length)) out.push({ tipo: "vuoto", interventoId: i.id });
     for (const p of i.persone) if (assenti.has(p)) out.push({ tipo: "assente", personaId: p, interventoId: i.id });
     for (const p of i.persone) if (senzaDocumenti.has(p)) out.push({ tipo: "documenti", personaId: p, interventoId: i.id });
@@ -591,16 +642,23 @@ export function documentiScaduti(p: PersonaGiorno, giorno: string): boolean {
   return d.scaduti > 0 || (!!d.prossima && d.prossima.slice(0, 10) <= giorno);
 }
 
-/** I prossimi n giorni lavorativi (lunedì–venerdì) dopo il giorno dato. */
-export function giorniLavorativiDopo(giorno: string, n: number): string[] {
+const dalLunediAlVenerdi = (giorno: string) => ![0, 6].includes(new Date(`${giorno}T12:00:00Z`).getUTCDay());
+
+/** I prossimi n giorni di lavoro dopo il giorno dato: dal lunedì al venerdì, o secondo il calendario del cantiere (feste, chiusure, sabato). */
+export function giorniLavorativiDopo(giorno: string, n: number, lavorativo: (giorno: string) => boolean = dalLunediAlVenerdi): string[] {
   const out: string[] = [];
   let g = giorno;
-  while (out.length < n) {
+  // Un anno basta sempre: oltre, è un calendario tutto chiuso e si restituisce quello che c'è.
+  for (let k = 0; k < 366 && out.length < n; k++) {
     g = spostaGiorno(g, 1);
-    const dow = new Date(`${g}T12:00:00Z`).getUTCDay();
-    if (dow !== 0 && dow !== 6) out.push(g);
+    if (lavorativo(g)) out.push(g);
   }
   return out;
+}
+
+/** «lun 28 dic»: per dire un giorno in poco spazio. */
+export function giornoBreve(giorno: string): string {
+  return new Date(`${giorno}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 /** La stessa giornata copiata su altri giorni (chi è assente quel giorno resta a casa). */
@@ -716,7 +774,7 @@ function stessoLavoro(a: Intervento, b: Intervento): boolean {
   const uguale = a.orderId || b.orderId
     ? a.orderId === b.orderId && (a.faseId ?? null) === (b.faseId ?? null)
     : a.titolo.trim().toLowerCase() === b.titolo.trim().toLowerCase();
-  return uguale && siSovrappongono(a, b);
+  return uguale && siSovrappongonoDiSicuro(a, b);
 }
 
 /** Più lavori portati insieme su un altro giorno: arrivano tutti, e sostituiscono solo quelli uguali che lì c'erano già. */
@@ -754,23 +812,11 @@ export function spostaOrario(i: Intervento, delta: number, inizioSenzaOra = "08:
   return { inizio: fmt(nuovo), fine: durata > 0 ? fmt(Math.min(nuovo + durata, 23 * 60 + 45)) : null };
 }
 
-/** Allunga o accorcia la fine (passo di 15, almeno 15 minuti). */
-/**
- * Dove disegnare la fine di un intervento che non la indica (solo per disegnarlo e per
- * allungarlo, non per gli avvisi di sovrapposizione): chi comincia la mattina lavora fino a
- * fine giornata (17:00), chi comincia dopo le 13 per un paio d'ore. Minuti dalla mezzanotte.
- */
-export function finePresunta(inizio: string): number {
-  const m = Number(inizio.slice(0, 2)) * 60 + Number(inizio.slice(3, 5));
-  return m < 13 * 60 ? Math.max(m + 60, 17 * 60) : Math.min(m + 120, 21 * 60);
-}
-
+/** Allunga o accorcia la fine (passo di 15, almeno 15 minuti) partendo da dove è disegnata. */
 export function cambiaDurata(i: Intervento, delta: number): Pick<Intervento, "fine"> {
   if (!i.inizio) return { fine: i.fine };
-  const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const fmt = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-  const fine = i.fine ? m(i.fine) : finePresunta(i.inizio);
-  return { fine: fmt(Math.min(Math.max(fine + Math.round(delta / 15) * 15, m(i.inizio) + 15), 23 * 60 + 45)) };
+  return { fine: fmt(Math.min(Math.max(finePrevista(i) + Math.round(delta / 15) * 15, minuti(i.inizio) + 15), 23 * 60 + 45)) };
 }
 
 export interface Suggerimento {

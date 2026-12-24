@@ -10,6 +10,7 @@ import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { giorniLavorativiDopo, type Giornata, type Intervento } from "@/lib/programmazione/giornata";
+import type { EsitoCopia } from "@/components/programmazione/ChiRestaFuori";
 
 type Letto = { giornata: Giornata | null; caricamento: boolean; errore: Error | null; versione: number };
 const s = vi.hoisted(() => ({ dati: {} as Record<string, unknown>, giorni: {} as Record<string, unknown> }));
@@ -233,10 +234,10 @@ describe("ripeti nei prossimi giorni", () => {
   const pronta = (giorno: string, versione: number): Letto => ({ giornata: { giorno, interventi: [MATTINA] }, caricamento: false, errore: null, versione });
   const ferma: Letto = { giornata: null, caricamento: false, errore: new Error("Failed to fetch"), versione: 0 };
   const inLettura: Letto = { giornata: null, caricamento: true, errore: null, versione: 0 };
-  const salva = vi.fn(async (_g: Giornata[], _v: Record<string, number>) => undefined);
+  const salva = vi.fn(async (giornate: Giornata[], _v: Record<string, number>): Promise<EsitoCopia | null> => ({ giornate, fuori: [], restano: [] }));
   const albero = () => (
     <QueryClientProvider client={client}>
-      <RipetiGiorni aperto onChiudi={vi.fn()} giornata={{ giorno: G, interventi: [MATTINA] }} companyId="azienda" nelDatabase salva={salva} assentiOggi={new Set()} onFatto={vi.fn()} />
+      <RipetiGiorni aperto onChiudi={vi.fn()} giornata={{ giorno: G, interventi: [MATTINA] }} companyId="azienda" nelDatabase salva={salva} onFatto={vi.fn()} />
     </QueryClientProvider>
   );
   const spunte = () => screen.getAllByRole("checkbox").map((x) => (x as HTMLInputElement).checked);
