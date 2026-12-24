@@ -1,4 +1,5 @@
 import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
+import { SenzaMenuPiatto } from "@/components/ui/menu-piatto";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
@@ -15,7 +16,7 @@ const SheetTrigger = SheetPrimitive.Trigger;
 
 const SheetClose = SheetPrimitive.Close;
 
-const SheetPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof SheetPrimitive.Portal>) => <SheetPrimitive.Portal {...props}><CommercialPortalConcealment>{children}</CommercialPortalConcealment></SheetPrimitive.Portal>;
+const SheetPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof SheetPrimitive.Portal>) => <SheetPrimitive.Portal {...props}><CommercialPortalConcealment><SenzaMenuPiatto>{children}</SenzaMenuPiatto></CommercialPortalConcealment></SheetPrimitive.Portal>;
 
 const SheetOverlay = React.forwardRef<
   React.ElementRef<typeof SheetPrimitive.Overlay>,

@@ -16,52 +16,24 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
  *   - Table `email_delivery_log`                 → recent per-recipient log
  *   - Table `company_billing_overrides`          → override write target (service='email')
  */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { ElencoDati, Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
+import { STATI_EMAIL, emailNonArrivata } from "./etichette";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Mail,
-  Package,
-  TrendingUp,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Loader2,
-  Wallet,
-  Shield,
-  Save,
-  Info,
-  AtSign,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Mail, CheckCircle2, XCircle, Loader2, Save, RefreshCw, Trash2 } from "lucide-react";
 
 type EmailQuota = {
   company_id: string;
@@ -120,35 +92,6 @@ const fmtInt = (n: number | null | undefined) =>
 
 const fmtLimit = (n: number | null | undefined) =>
   n === -1 ? "Illimitato" : n == null ? "—" : fmtInt(n);
-
-const statusBadge = (s: string) => {
-  const map: Record<
-    string,
-    {
-      variant: "default" | "secondary" | "destructive" | "outline";
-      icon: React.ReactNode;
-    }
-  > = {
-    sent: { variant: "default", icon: <CheckCircle2 className="h-3 w-3" /> },
-    delivered: {
-      variant: "default",
-      icon: <CheckCircle2 className="h-3 w-3" />,
-    },
-    queued: { variant: "secondary", icon: <Clock className="h-3 w-3" /> },
-    failed: { variant: "destructive", icon: <XCircle className="h-3 w-3" /> },
-    bounced: {
-      variant: "destructive",
-      icon: <AlertTriangle className="h-3 w-3" />,
-    },
-  };
-  const cfg = map[s] ?? { variant: "outline" as const, icon: null };
-  return (
-    <Badge variant={cfg.variant} className="gap-1 capitalize text-xs">
-      {cfg.icon}
-      {s}
-    </Badge>
-  );
-};
 
 export function CompanyEmailTab({ companyId, companyName }: Props) {
   const { user } = useAuth();
@@ -321,17 +264,13 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
           : String(baseline.override_price_eur)));
   useSettingsDraftGuard(dirty || saving);
 
-  useEffect(() => {
-    if (!quota || baseline?.company_id === companyId) return;
+  // Il modulo si riempie una volta per azienda (e di nuovo dopo un salvataggio): un refetch non tocca la bozza.
+  if (quota && baseline?.company_id !== companyId) {
     setBaseline({ ...quota, company_id: companyId });
     setIsFree(quota.is_free);
-    setCustomLimit(
-      quota.override_limit == null ? "" : String(quota.override_limit),
-    );
-    setCustomPrice(
-      quota.override_price_eur == null ? "" : String(quota.override_price_eur),
-    );
-  }, [quota, baseline?.company_id, companyId]);
+    setCustomLimit(quota.override_limit == null ? "" : String(quota.override_limit));
+    setCustomPrice(quota.override_price_eur == null ? "" : String(quota.override_price_eur));
+  }
 
   // ── Mutation: upsert override into company_billing_overrides ─────────────
   const saveMutation = useMutation({
@@ -431,24 +370,8 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
     },
   });
 
-  if (quotaLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (!quota) {
-    return (
-      <Alert variant="destructive">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription>
-          Impossibile caricare la quota email per questa azienda.
-        </AlertDescription>
-      </Alert>
-    );
-  }
+  if (quotaLoading) return <SchedaInAttesa />;
+  if (!quota) return <AvvisoScheda tono="errore">Impossibile caricare la quota email per questa azienda.</AvvisoScheda>;
 
   const hasActiveOverride =
     quota.override_limit != null ||
@@ -462,589 +385,205 @@ export function CompanyEmailTab({ companyId, companyName }: Props) {
         ? Math.min(100, (quota.sent_this_month / quota.effective_limit) * 100)
         : 0;
 
+  const dominio = domainData?.domain;
+  type Consegna = (typeof recentLog)[number];
+  const quando = (r: Consegna) => new Date(r.sent_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const stato = (r: Consegna) => (
+    <span className={emailNonArrivata(r.status) ? "font-medium text-destructive" : undefined} title={r.error_message ?? undefined}>{STATI_EMAIL[r.status] ?? r.status}</span>
+  );
+  type Mese = NonNullable<UsageBreakdown["per_month"]>[number];
+  const mese = (m: Mese) => new Date(m.month).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+
   return (
-    <div className="space-y-6">
-      {/* ── Header card: plan + wallet ───────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                <Mail className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <CardTitle className="text-lg">
-                  Sistema Email — {companyName}
-                </CardTitle>
-                <CardDescription className="text-sm">
-                  Gestione limiti mensili, prezzo overage e log di consegna.
-                </CardDescription>
-              </div>
-            </div>
-            {hasActiveOverride && (
-              <Badge
-                variant="outline"
-                className="border-amber-400 text-amber-700"
-              >
-                <Shield className="h-3 w-3 mr-1" />
-                Override attivi
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                <Package className="h-3.5 w-3.5" /> Piano attuale
-              </div>
-              <div className="text-base font-semibold">
-                {quota.plan_name ?? "Nessuno"}
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                <TrendingUp className="h-3.5 w-3.5" /> Limite effettivo
-              </div>
-              <div className="text-base font-semibold">
-                {fmtLimit(quota.effective_limit)}
-                <span className="text-xs text-muted-foreground font-normal ml-1">
-                  /mese
-                </span>
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                <Mail className="h-3.5 w-3.5" /> Prezzo overage
-              </div>
-              <div className="text-base font-semibold">
-                {quota.is_free ? (
-                  <span className="text-emerald-700">Gratis</span>
-                ) : (
-                  fmtEur(quota.effective_price_eur)
-                )}
-                {!quota.is_free && (
-                  <span className="text-xs text-muted-foreground font-normal ml-1">
-                    /email
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-                <Wallet className="h-3.5 w-3.5" /> Saldo wallet
-              </div>
-              <div className="text-base font-semibold">
-                {fmtEurShort(quota.wallet_balance_eur)}
-                {quota.wallet_sends_blocked && (
-                  <Badge variant="destructive" className="ml-2 text-xs">
-                    Bloccato
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+    <div className="space-y-3">
+      <NumeriPagina titolo="Email" icona={Mail} numeri={[
+        { nome: "Piano attuale", valore: quota.plan_name ?? "Nessuno" },
+        { nome: "Limite al mese", valore: fmtLimit(quota.effective_limit) },
+        { nome: "Prezzo oltre quota", valore: quota.is_free ? "Gratis" : `${fmtEur(quota.effective_price_eur)}/email` },
+        { nome: "Inviate questo mese", valore: fmtInt(quota.sent_this_month), tono: usagePct >= 90 ? "critico" : usagePct >= 70 ? "attenzione" : "neutro" },
+        { nome: "Saldo wallet", valore: `${fmtEurShort(quota.wallet_balance_eur)}${quota.wallet_sends_blocked ? " · bloccato" : ""}`, tono: quota.wallet_sends_blocked ? "critico" : "neutro" },
+      ]} />
 
-      {/* ── Usage this month ─────────────────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <TrendingUp className="h-4 w-4" />
-            Utilizzo mese corrente
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <div>
-              <span className="text-2xl font-bold">
-                {fmtInt(quota.sent_this_month)}
-              </span>
-              <span className="text-sm text-muted-foreground ml-2">
-                {quota.effective_limit === 0 ? "" : "/ "}
-                {quota.effective_limit === 0
-                  ? ""
-                  : quota.effective_limit === -1
-                    ? "∞"
-                    : fmtInt(quota.effective_limit)}{" "}
-                email inviate
-              </span>
-            </div>
-            {quota.over_quota &&
-              quota.effective_limit > 0 &&
-              !quota.is_free && (
-                <Badge variant="destructive" className="gap-1">
-                  <AlertTriangle className="h-3 w-3" />
-                  Oltre quota — addebito attivo
-                </Badge>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Riquadro titolo="Utilizzo mese corrente" destra={quota.over_quota && quota.effective_limit > 0 && !quota.is_free && (
+          <span className="text-xs font-medium text-destructive">Oltre quota — addebito attivo</span>
+        )}>
+          <div className="space-y-2 p-3">
+            <p className="text-sm">
+              <strong className="tabular-nums">{fmtInt(quota.sent_this_month)}</strong>
+              {quota.effective_limit !== 0 && ` / ${quota.effective_limit === -1 ? "∞" : fmtInt(quota.effective_limit)}`} email inviate
+            </p>
+            {quota.effective_limit > 0 && (
+              <Progress value={usagePct} className="h-2" indicatorClassName={usagePct >= 90 ? "bg-destructive" : usagePct >= 70 ? "bg-orange-500" : undefined} />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {quota.is_free ? (
+                "Invii gratuiti per concessione aziendale: nessun addebito sul wallet."
+              ) : quota.effective_limit === -1 ? (
+                "Piano con email transazionali illimitate."
+              ) : quota.effective_limit === 0 ? (
+                <>Nessuna email inclusa nella quota mensile. Gli invii sono a consumo: <strong>{fmtEur(quota.effective_price_eur)}</strong> per email. Il piano gratuito o regalato non rende automaticamente gratuiti i consumi.</>
+              ) : quota.over_quota ? (
+                <>Quota esaurita. Ogni ulteriore email costa <strong>{fmtEur(quota.effective_price_eur)}</strong> e viene addebitata sul wallet.</>
+              ) : (
+                <>Restano <strong>{fmtInt(quota.remaining)}</strong> email gratuite questo mese.</>
               )}
+            </p>
           </div>
-          {quota.effective_limit > 0 && (
-            <Progress
-              value={usagePct}
-              className={
-                usagePct >= 90
-                  ? "bg-red-100"
-                  : usagePct >= 70
-                    ? "bg-amber-100"
-                    : ""
+          {!!breakdown?.per_stream_current_month?.length && (
+            <ElencoDati className="border-t px-3 py-1" dati={breakdown.per_stream_current_month.map((s) => [
+              s.stream === "transactional" ? "Transazionali" : s.stream === "marketing" ? "Marketing" : s.stream,
+              <span key="v" className="tabular-nums">{fmtInt(s.total)} <span className="text-xs font-normal text-muted-foreground">{fmtEurShort(s.charged_eur)} addebitati</span></span>,
+            ] as const)} />
+          )}
+        </Riquadro>
+
+        <Riquadro titolo="Override SuperAdmin" nota={hasActiveOverride && <span className="text-orange-700 dark:text-orange-300">Attivi per {companyName}</span>}>
+          <div className="space-y-3 p-3">
+            <label className="flex items-center justify-between gap-3 text-sm">
+              <span>
+                <span className="font-medium">Email gratuite</span>
+                <span className="block text-xs text-muted-foreground">Nessun addebito anche al superamento della quota (utile per demo / trial).</span>
+              </span>
+              <Switch checked={isFree} onCheckedChange={setIsFree} aria-label="Email gratuite" />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="email-limite" className="text-xs">Limite mensile custom <span className="font-normal text-muted-foreground">(default: {fmtLimit(quota.plan_limit)})</span></Label>
+                <Input id="email-limite" type="number" placeholder={quota.plan_limit != null ? String(quota.plan_limit) : "500"} value={customLimit} onChange={(e) => setCustomLimit(e.target.value)} className="h-8 text-xs" />
+                <p className="text-xs text-muted-foreground">-1 = illimitato. Vuoto = usa piano.</p>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="email-prezzo" className="text-xs">Prezzo per email oltre quota <span className="font-normal text-muted-foreground">(default: {fmtEur(quota.plan_price_eur)})</span></Label>
+                <Input id="email-prezzo" type="number" step="0.0001" placeholder={quota.plan_price_eur != null ? String(quota.plan_price_eur) : "0.0015"} value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} className="h-8 text-xs" />
+                <p className="text-xs text-muted-foreground">EUR per email addebitata dopo la quota. Vuoto = usa piano.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">Le modifiche si applicano dopo «Salva override» e vengono registrate nello storico.</p>
+              <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "text-destructive hover:text-destructive")} onClick={() => resetMutation.mutate()} disabled={!hasActiveOverride || resetMutation.isPending || saving}>
+                {resetMutation.isPending && <Loader2 className="animate-spin" />}Rimuovi override
+              </Button>
+              <Button size="sm" className={BOTTONE_NUOVO} onClick={() => saveMutation.mutate()} disabled={saving}>
+                {saving ? <Loader2 className="animate-spin" /> : <Save />}{saving ? "Salvataggio…" : "Salva override"}
+              </Button>
+            </div>
+          </div>
+        </Riquadro>
+      </div>
+
+      <Riquadro
+        titolo="Dominio email custom"
+        nota={dominio && (dominio.is_verified && dominio.is_active
+          ? <span className="text-emerald-700 dark:text-emerald-400">Attivo</span>
+          : dominio.is_verified ? "Verificato, disattivato" : <span className="text-orange-700 dark:text-orange-300">Verifica DNS pendente</span>)}
+        destra={dominio && <>
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => reverifyDomainMutation.mutate()} disabled={reverifyDomainMutation.isPending}>
+            <RefreshCw className={cn(reverifyDomainMutation.isPending && "animate-spin")} />Verifica DNS di nuovo
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className={cn(BOTTONE_SECONDARIO, "text-destructive hover:text-destructive")}
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Rimuovere il dominio email?",
+                  description:
+                    "Il dominio verrà scollegato e l'azienda non potrà più inviare email da questo dominio finché non lo riconfigura e verifica i DNS.",
+                  confirmLabel: "Rimuovi",
+                  variant: "destructive",
+                })
+              ) {
+                removeDomainMutation.mutate();
               }
-            />
-          )}
-          <div className="text-xs text-muted-foreground">
-            {quota.is_free ? (
-              <>
-                Invii gratuiti per concessione aziendale: nessun addebito sul
-                wallet.
-              </>
-            ) : quota.effective_limit === -1 ? (
-              <>Piano con email transazionali illimitate.</>
-            ) : quota.effective_limit === 0 ? (
-              <>
-                Nessuna email inclusa nella quota mensile. Gli invii sono a
-                consumo: <strong>{fmtEur(quota.effective_price_eur)}</strong>{" "}
-                per email. Il piano gratuito o regalato non rende
-                automaticamente gratuiti i consumi.
-              </>
-            ) : quota.over_quota ? (
-              <>
-                Quota esaurita. Ogni ulteriore email costa{" "}
-                <strong>{fmtEur(quota.effective_price_eur)}</strong> e viene
-                addebitata sul wallet.
-              </>
-            ) : (
-              <>
-                Restano <strong>{fmtInt(quota.remaining)}</strong> email
-                gratuite questo mese.
-              </>
-            )}
-          </div>
-
-          {/* Per-stream breakdown */}
-          {breakdown?.per_stream_current_month &&
-            breakdown.per_stream_current_month.length > 0 && (
-              <div className="pt-2">
-                <Separator className="mb-3" />
-                <div className="text-xs font-medium mb-2">
-                  Per tipologia (mese corrente)
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                  {breakdown.per_stream_current_month.map((s) => (
-                    <div
-                      key={s.stream}
-                      className="rounded border p-2 bg-background"
-                    >
-                      <div className="text-xs text-muted-foreground capitalize">
-                        {s.stream === "transactional"
-                          ? "Transazionali"
-                          : s.stream === "marketing"
-                            ? "Marketing"
-                            : s.stream}
-                      </div>
-                      <div className="text-sm font-semibold">
-                        {fmtInt(s.total)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {fmtEurShort(s.charged_eur)} addebitati
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-        </CardContent>
-      </Card>
-
-      {/* ── Override form ────────────────────────────────────────────────── */}
-      <Card className="border-amber-200/60">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Shield className="h-4 w-4 text-amber-600" />
-            Override SuperAdmin
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Sovrascrivi il limite mensile e il prezzo per email di questa
-            azienda. Lascia vuoto un campo per ripristinare il default del
-            piano.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-start justify-between gap-4 rounded-lg border p-3 bg-background">
-            <div>
-              <div className="text-sm font-medium flex items-center gap-2">
-                Email gratuite
-                {isFree && (
-                  <Badge className="bg-emerald-100 text-emerald-800">
-                    Attivo
-                  </Badge>
-                )}
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                Nessun addebito anche al superamento della quota (utile per demo
-                / trial).
-              </div>
-            </div>
-            <Switch checked={isFree} onCheckedChange={setIsFree} />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs">
-                Limite mensile custom
-                <span className="text-muted-foreground font-normal ml-1">
-                  (default: {fmtLimit(quota.plan_limit)})
-                </span>
-              </Label>
-              <Input
-                type="number"
-                placeholder={
-                  quota.plan_limit != null ? String(quota.plan_limit) : "500"
-                }
-                value={customLimit}
-                onChange={(e) => setCustomLimit(e.target.value)}
-                className="h-9"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                -1 = illimitato. Vuoto = usa piano.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">
-                Prezzo per email (overage)
-                <span className="text-muted-foreground font-normal ml-1">
-                  (default: {fmtEur(quota.plan_price_eur)})
-                </span>
-              </Label>
-              <Input
-                type="number"
-                step="0.0001"
-                placeholder={
-                  quota.plan_price_eur != null
-                    ? String(quota.plan_price_eur)
-                    : "0.0015"
-                }
-                value={customPrice}
-                onChange={(e) => setCustomPrice(e.target.value)}
-                className="h-9"
-              />
-              <p className="text-[11px] text-muted-foreground">
-                EUR per email addebitata dopo la quota. Vuoto = usa piano.
-              </p>
-            </div>
-          </div>
-
-          <Alert className="border-blue-200 bg-blue-50 dark:bg-blue-950/20">
-            <Info className="h-4 w-4 text-blue-700" />
-            <AlertDescription className="text-xs text-blue-900 dark:text-blue-200">
-              Le modifiche si applicano dopo «Salva override» e vengono
-              registrate nello storico.
-            </AlertDescription>
-          </Alert>
-
-          <div className="flex items-center justify-between pt-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => resetMutation.mutate()}
-              disabled={!hasActiveOverride || resetMutation.isPending || saving}
-              className="text-muted-foreground hover:text-destructive"
-            >
-              {resetMutation.isPending && (
-                <Loader2 className="h-3 w-3 mr-2 animate-spin" />
-              )}
-              Rimuovi override
-            </Button>
-            <Button onClick={() => saveMutation.mutate()} disabled={saving}>
-              {saving ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Salvataggio…
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4 mr-2" />
-                  Salva override
-                </>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ── Custom sender domain (Sprint 7) ──────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-2 flex-wrap">
-            <div>
-              <CardTitle className="text-sm flex items-center gap-2">
-                <AtSign className="h-4 w-4" />
-                Dominio email custom
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Il cliente invia email dal proprio dominio (es.{" "}
-                <code className="text-[11px]">noreply@tuaazienda.it</code>) una
-                volta verificati i record DNS su Elastic Email + SendGrid.
-              </CardDescription>
-            </div>
-            {domainData?.domain &&
-              (domainData.domain.is_verified && domainData.domain.is_active ? (
-                <Badge className="bg-green-600 hover:bg-green-700 gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Attivo
-                </Badge>
-              ) : domainData.domain.is_verified ? (
-                <Badge variant="outline">Verificato, disattivato</Badge>
-              ) : (
-                <Badge
-                  variant="outline"
-                  className="text-amber-700 border-amber-400"
-                >
-                  <Clock className="h-3 w-3 mr-1" /> Verifica DNS pendente
-                </Badge>
+            }}
+            disabled={removeDomainMutation.isPending}
+          >
+            <Trash2 />Rimuovi
+          </Button>
+        </>}
+      >
+        {!dominio ? (
+          <p className="p-3 text-sm text-muted-foreground">
+            Nessun dominio custom configurato. L'azienda può registrarne uno dalla sezione <em>Impostazioni → Dominio Email</em> del proprio portale:
+            dopo la verifica dei record DNS su Elastic Email + SendGrid invierà dal proprio dominio (es. noreply@tuaazienda.it).
+          </p>
+        ) : (
+          <div className="grid gap-x-6 px-3 py-1 lg:grid-cols-2">
+            <ElencoDati className="min-w-0" dati={[
+              ["Dominio", dominio.domain],
+              ["Mittente", dominio.from_name ? `${dominio.from_name} <${dominio.from_email}@${dominio.domain}>` : `${dominio.from_email}@${dominio.domain}`],
+              [
+                <label key="n" htmlFor="dominio-attivo">Dominio attivo{!dominio.is_verified && <span className="text-xs"> (attivabile solo dopo la verifica DNS completa)</span>}</label>,
+                <Switch key="v" id="dominio-attivo" checked={dominio.is_active} onCheckedChange={(v) => toggleDomainActiveMutation.mutate(v)} disabled={!dominio.is_verified || toggleDomainActiveMutation.isPending} />,
+              ],
+            ]} />
+            <ul className="grid grid-cols-2 content-start gap-x-4 gap-y-1.5 py-2 text-sm sm:grid-cols-3 max-lg:border-t">
+              {([
+                ["EE SPF", dominio.ee_spf_verified],
+                ["EE DKIM", dominio.ee_dkim_verified],
+                ["EE Track", dominio.ee_tracking_verified],
+                ["SG CNAME 1", dominio.sg_cname_1_valid],
+                ["SG CNAME 2", dominio.sg_cname_2_valid],
+                ["SG CNAME 3", dominio.sg_cname_3_valid],
+              ] as [string, boolean][]).map(([nome, ok]) => (
+                <li key={nome} className="flex items-center gap-1.5">
+                  {ok ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-label="Verificato" /> : <XCircle className="h-3.5 w-3.5 text-orange-600" aria-label="Da verificare" />}{nome}
+                </li>
               ))}
+            </ul>
           </div>
-        </CardHeader>
-        <CardContent>
-          {!domainData?.domain ? (
-            <div className="text-xs text-muted-foreground">
-              Nessun dominio custom configurato. L'azienda può registrarne uno
-              dalla sezione <em>Impostazioni → Dominio Email</em> del proprio
-              portale.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="rounded-lg border p-3 bg-muted/20 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <div className="text-muted-foreground mb-0.5">Dominio</div>
-                  <div className="font-mono font-semibold">
-                    {domainData.domain.domain}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-muted-foreground mb-0.5">Mittente</div>
-                  <div className="font-mono">
-                    {domainData.domain.from_name
-                      ? `${domainData.domain.from_name} <${domainData.domain.from_email}@${domainData.domain.domain}>`
-                      : `${domainData.domain.from_email}@${domainData.domain.domain}`}
-                  </div>
-                </div>
-              </div>
+        )}
+      </Riquadro>
 
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-                {(
-                  [
-                    ["EE SPF", domainData.domain.ee_spf_verified],
-                    ["EE DKIM", domainData.domain.ee_dkim_verified],
-                    ["EE Track", domainData.domain.ee_tracking_verified],
-                    ["SG CNAME 1", domainData.domain.sg_cname_1_valid],
-                    ["SG CNAME 2", domainData.domain.sg_cname_2_valid],
-                    ["SG CNAME 3", domainData.domain.sg_cname_3_valid],
-                  ] as Array<[string, boolean]>
-                ).map(([label, ok]) => (
-                  <div
-                    key={label}
-                    className={`rounded border px-2 py-1.5 flex items-center gap-1.5 ${
-                      ok
-                        ? "bg-green-50 border-green-200 text-green-900"
-                        : "bg-amber-50 border-amber-200 text-amber-900"
-                    }`}
-                  >
-                    {ok ? (
-                      <CheckCircle2 className="h-3 w-3" />
-                    ) : (
-                      <XCircle className="h-3 w-3" />
-                    )}
-                    <span className="text-[11px]">{label}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between gap-2 flex-wrap pt-2">
-                <div className="flex items-center gap-3">
-                  <Label className="text-xs flex items-center gap-2">
-                    <Switch
-                      checked={domainData.domain.is_active}
-                      onCheckedChange={(v) =>
-                        toggleDomainActiveMutation.mutate(v)
-                      }
-                      disabled={
-                        !domainData.domain.is_verified ||
-                        toggleDomainActiveMutation.isPending
-                      }
-                    />
-                    Dominio attivo
-                  </Label>
-                  {!domainData.domain.is_verified && (
-                    <span className="text-[11px] text-muted-foreground">
-                      (attivabile solo dopo la verifica DNS completa)
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => reverifyDomainMutation.mutate()}
-                    disabled={reverifyDomainMutation.isPending}
-                  >
-                    {reverifyDomainMutation.isPending ? (
-                      <Loader2 className="h-3 w-3 mr-2 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-3 w-3 mr-2" />
-                    )}
-                    Re-verifica DNS
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={async () => {
-                      if (
-                        await confirm({
-                          title: "Rimuovere il dominio email?",
-                          description:
-                            "Il dominio verrà scollegato e l'azienda non potrà più inviare email da questo dominio finché non lo riconfigura e verifica i DNS.",
-                          confirmLabel: "Rimuovi",
-                          variant: "destructive",
-                        })
-                      ) {
-                        removeDomainMutation.mutate();
-                      }
-                    }}
-                    disabled={removeDomainMutation.isPending}
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="h-3 w-3 mr-2" />
-                    Rimuovi
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* ── Monthly trend table ──────────────────────────────────────────── */}
-      {breakdown?.per_month && breakdown.per_month.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Storico ultimi 3 mesi</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mese</TableHead>
-                  <TableHead className="text-right">Inviate</TableHead>
-                  <TableHead className="text-right">Consegnate</TableHead>
-                  <TableHead className="text-right">Fallite</TableHead>
-                  <TableHead className="text-right">Addebitato</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {breakdown.per_month.map((row) => (
-                  <TableRow key={row.month}>
-                    <TableCell className="font-medium">
-                      {new Date(row.month).toLocaleDateString("it-IT", {
-                        month: "long",
-                        year: "numeric",
-                      })}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {fmtInt(row.total)}
-                    </TableCell>
-                    <TableCell className="text-right text-emerald-700">
-                      {fmtInt(row.delivered)}
-                    </TableCell>
-                    <TableCell className="text-right text-red-700">
-                      {fmtInt(row.failed)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      {fmtEurShort(row.charged_eur)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+      {!!breakdown?.per_month?.length && (
+        <Riquadro titolo="Storico ultimi 3 mesi">
+          <TabellaScheda
+            nome="Email per mese"
+            righe={breakdown.per_month}
+            chiave={(m) => m.month}
+            colonne={[
+              { nome: "Mese", cella: mese, classe: "font-medium" },
+              { nome: "Inviate", cella: (m) => fmtInt(m.total), destra: true },
+              { nome: "Consegnate", cella: (m) => fmtInt(m.delivered), destra: true },
+              { nome: "Fallite", cella: (m) => <span className={cn(m.failed > 0 && "text-destructive")}>{fmtInt(m.failed)}</span>, destra: true },
+              { nome: "Addebitato", cella: (m) => fmtEurShort(m.charged_eur), destra: true, classe: "font-medium" },
+            ]}
+            telefono={(m) => (
+              <>
+                <p className="flex justify-between gap-2 font-medium"><span>{mese(m)}</span><span className="tabular-nums">{fmtEurShort(m.charged_eur)}</span></p>
+                <p className="text-xs text-muted-foreground">{fmtInt(m.total)} inviate · {fmtInt(m.delivered)} consegnate · {fmtInt(m.failed)} fallite</p>
+              </>
+            )}
+          />
+        </Riquadro>
       )}
 
-      {/* ── Recent delivery log ──────────────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Clock className="h-4 w-4" />
-            Ultime consegne
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Ultimi 20 invii email per questa azienda (qualsiasi stream).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
-          {logLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-            </div>
-          ) : recentLog.length === 0 ? (
-            <div className="text-sm text-muted-foreground text-center py-8">
-              Nessuna email registrata per questa azienda.
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[150px]">Quando</TableHead>
-                  <TableHead>Destinatario</TableHead>
-                  <TableHead>Oggetto</TableHead>
-                  <TableHead>Template</TableHead>
-                  <TableHead className="w-[110px]">Stato</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentLog.map(
-                  (row: {
-                    id: string;
-                    recipient: string;
-                    subject: string | null;
-                    status: string;
-                    provider: string | null;
-                    template_type: string | null;
-                    sent_at: string;
-                    error_message: string | null;
-                  }) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(row.sent_at).toLocaleString("it-IT", {
-                          day: "2-digit",
-                          month: "2-digit",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </TableCell>
-                      <TableCell
-                        className="text-xs max-w-[200px] truncate"
-                        title={row.recipient}
-                      >
-                        {row.recipient}
-                      </TableCell>
-                      <TableCell
-                        className="text-xs max-w-[260px] truncate"
-                        title={row.subject ?? ""}
-                      >
-                        {row.subject ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {row.template_type ?? "—"}
-                      </TableCell>
-                      <TableCell>{statusBadge(row.status)}</TableCell>
-                    </TableRow>
-                  ),
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <Riquadro titolo="Ultime consegne" nota="Ultimi 20 invii email per questa azienda, di qualsiasi tipo">
+        {logLoading ? <SchedaInAttesa /> : recentLog.length === 0 ? (
+          <p className="p-3 text-sm text-muted-foreground">Nessuna email registrata per questa azienda.</p>
+        ) : (
+          <TabellaScheda
+            nome="Ultime consegne email"
+            righe={recentLog}
+            chiave={(r) => r.id}
+            colonne={[
+              { nome: "Quando", cella: quando, classe: "text-muted-foreground tabular-nums" },
+              { nome: "Destinatario", cella: (r) => r.recipient, title: (r) => r.recipient, classe: "max-w-[14rem] truncate" },
+              { nome: "Oggetto", cella: (r) => r.subject ?? "—", title: (r) => r.subject ?? undefined, classe: "max-w-[14rem] truncate font-medium xl:max-w-[30rem]" },
+              { nome: "Template", cella: (r) => r.template_type ?? "—", title: (r) => r.template_type ?? undefined, classe: "max-w-[10rem] truncate text-muted-foreground" },
+              { nome: "Stato", cella: stato },
+            ]}
+            telefono={(r) => (
+              <>
+                <p className="flex justify-between gap-2"><span className="min-w-0 truncate font-medium">{r.subject ?? "—"}</span><span className="shrink-0 text-xs">{stato(r)}</span></p>
+                <p className="truncate text-xs text-muted-foreground">{r.recipient} · {quando(r)}{r.template_type && ` · ${r.template_type}`}</p>
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
     </div>
   );
 }

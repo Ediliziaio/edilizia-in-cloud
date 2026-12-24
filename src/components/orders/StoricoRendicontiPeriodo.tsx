@@ -7,7 +7,8 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, FileSpreadsheet, Search, X } from "lucide-react";
+import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,11 +192,11 @@ export default function StoricoRendicontiPeriodo({ viste }: { viste?: ReactNode 
       </div>}>
 
       {visibili.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <DocumentiVuoti icona={FileSpreadsheet}>
           {tutte.length === 0
             ? tr("Nessun rendiconto mensile ancora composto. Si compone da «Da fatturare».")
             : tr("Nessun rendiconto con questi filtri.")}
-        </p>
+        </DocumentiVuoti>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-xs">

@@ -109,6 +109,7 @@ export default function MezziList() {
   const vista: MezzoClasse = searchParams.get("vista") === "attrezzature" ? "attrezzatura" : "mezzo";
   const isMobile = useIsMobile();
   const telefono = useIsMobile(640);
+  const stretto = useIsMobile(1024);
   const visteRaggruppa: Raggruppa[] = ["elenco", "tipo", "dove"];
   const perRichiesto = searchParams.get("per") as Raggruppa | null;
   const per: Raggruppa = perRichiesto && visteRaggruppa.includes(perRichiesto) ? perRichiesto : "elenco";
@@ -307,25 +308,26 @@ export default function MezziList() {
   const avvisoPedaggi = mancaPedaggi ? tr("Manca il file di {mese}", { mese: new Date(`${mancaPedaggi}-15T12:00:00Z`).toLocaleDateString(intlCampo(), { month: "long" }) }) : undefined;
 
   const apriPedaggi = () => navigate(`/azienda/mezzi/pedaggi${mancaPedaggi ? `?mese=${mancaPedaggi}` : ""}`);
-  // Da telefono in testata restano la scansione e «Nuovo»; inventario e pedaggi stanno nel menu.
-  const altre: VoceAltre[] = !telefono ? [] : [
+  // Da telefono e tablet in testata restano la scansione e «Nuovo»; inventario, pedaggi ed etichette stanno nel menu.
+  const altre: VoceAltre[] = !stretto ? [] : [
     ...(vista === "attrezzatura" ? [{ etichetta: tr("Inventario"), icona: ClipboardCheck, onSelect: () => navigate("/azienda/mezzi/inventario") }] : []),
     ...(vedePedaggi ? [{ etichetta: tr("Pedaggi Telepass"), icona: Receipt, onSelect: apriPedaggi }] : []),
+    ...(!telefono && puoModificare && diQuesti.length > 0 ? [{ etichetta: tr("Etichette QR"), icona: QrCode, onSelect: () => setEtichette(true) }] : []),
   ];
   const azioni = <>
     <ScansionaMezzoButton onLibero={(codice) => setNuovo({ codice })} className={cn(BOTTONE_SECONDARIO, "max-sm:h-8 max-sm:w-8 max-sm:rounded-md")} />
-    {!telefono && vista === "attrezzatura" && (
+    {!stretto && vista === "attrezzatura" && (
       <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => navigate("/azienda/mezzi/inventario")} title={tr("Inventario con lo scanner")}>
         <ClipboardCheck aria-hidden="true" />{tr("Inventario")}
       </Button>
     )}
-    {!telefono && vedePedaggi && (
+    {!stretto && vedePedaggi && (
       <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={apriPedaggi} title={avvisoPedaggi}>
         <Receipt aria-hidden="true" />{tr("Pedaggi Telepass")}
         {mancaPedaggi && <span className="size-2 rounded-full bg-amber-500" role="img" aria-label={avvisoPedaggi} />}
       </Button>
     )}
-    {!telefono && puoModificare && diQuesti.length > 0 && (
+    {!stretto && puoModificare && diQuesti.length > 0 && (
       <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setEtichette(true)}>
         <QrCode aria-hidden="true" />{tr("Etichette QR")}
       </Button>
@@ -580,6 +582,24 @@ export default function MezziList() {
             </button>
           )}
         </p>
+      ) : per === "elenco" && isMobile ? (
+        // Da telefono le stesse righe degli altri raggruppamenti, una sotto l'altra: il posto e il tipo insieme.
+        <ul className="elenco-telefono" aria-label={tr("Elenco")}>
+          {filtrati.map((m) => (
+            <RigaMezzo
+              key={m.id}
+              mezzo={m}
+              copertina={m.foto_path ? copertine?.get(m.foto_path) : undefined}
+              scadenze={perMezzo.get(m.id) ?? []}
+              nGuasti={guastiPerMezzo.get(m.id) ?? 0}
+              disponibilita={disponibilita?.get(m.id)}
+              ultimaVista={ultimeViste?.get(m.id)}
+              mancanze={mancanzePer.get(m.id)}
+              mostra="posto"
+              libero={libero}
+            />
+          ))}
+        </ul>
       ) : per === "elenco" ? (
         <ElencoMezzi
           righe={filtrati}

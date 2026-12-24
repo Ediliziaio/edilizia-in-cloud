@@ -165,7 +165,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
               <TableHead>{tr("Persona")}</TableHead>
               <TableHead>{tr("Tipo")}</TableHead>
               <TableHead>{tr("Quando")}</TableHead>
-              <TableHead className="hidden md:table-cell">{tr("Cantiere")}</TableHead>
+              <TableHead>{tr("Cantiere")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -185,7 +185,7 @@ export function TabTimbrature({ giornoIniziale, profiloIniziale, usciteAperte }:
                     hour: "2-digit", minute: "2-digit",
                   })}
                 </TableCell>
-                <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                <TableCell className="text-sm text-muted-foreground">
                   {t.order?.order_code ?? "—"}
                 </TableCell>
               </TableRow>

@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
@@ -247,6 +249,8 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   disputed: "Contestazioni",
 };
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_COMPENSO: Record<VariableCompensationStatus, TonoStato> = { estimated: "grigio", matured: "arancio", held: "arancio", approval: "blu", payable: "verde", paid: "grigio", disputed: "rosso" };
 const STATUS_BADGE_CLASS: Record<VariableCompensationStatus, string> = {
   estimated: "border-slate-200 bg-slate-50 text-slate-700",
   matured: "border-amber-200 bg-amber-50 text-amber-800",
@@ -489,6 +493,7 @@ function deriveDraftStatus(args: {
 
 export function OrderCommissionsOverview() {
   const t = useT();
+  const telefono = useIsMobile();
   const queryClient = useQueryClient();
   const { effectiveCompany } = useAuth();
   const [searchParams] = useSearchParams();
@@ -906,6 +911,43 @@ export function OrderCommissionsOverview() {
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / 25));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = compensiOrdinati.slice((currentPage - 1) * 25, currentPage * 25);
+  const menuCompenso = (row: (typeof visibleRows)[number]) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Azioni compenso")}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={() => setSelectedRowId(row.id)}>
+          <FileText className="h-4 w-4 mr-2" />
+          {t("Dettaglio")}
+        </DropdownMenuItem>
+        {!readOnly && (
+          <>
+            <DropdownMenuSeparator />
+            {row.statusInfo.status === "paid" ? (
+              <DropdownMenuItem
+                onClick={() => setPaidMutation.mutate({ rows: [row], paid: false })}
+                disabled={setPaidMutation.isPending}
+              >
+                <Undo2 className="h-4 w-4 mr-2" />
+                {t("Annulla pagamento")}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.net }); }}
+                disabled={setPaidMutation.isPending || row.statusInfo.status !== "payable"}
+              >
+                <BadgeCheck className="h-4 w-4 mr-2 text-emerald-600" />
+                {t("Segna come pagato")}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   const totals = useMemo(() => {
     return filteredRows.reduce(
@@ -1323,7 +1365,7 @@ export function OrderCommissionsOverview() {
 
       <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
         destra={<>
-          {view === "rows" && <SceltaColonne colonne={compensi.scelta} compatto />}
+          {view === "rows" && !telefono && <SceltaColonne colonne={compensi.scelta} compatto />}
           <VisteElenco valore={view} onCambia={setView} label={t("Vista provvigioni")} viste={[{ id: "rows", nome: t("Elenco compensi") }, { id: "beneficiaries", nome: t("Per venditore / beneficiario") }]} />
         </>}>
           <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
@@ -1392,7 +1434,20 @@ export function OrderCommissionsOverview() {
             </CardTitle>
             <CardDescription className="text-xs" title={t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}>{noteImporti}</CardDescription>
           </CardHeader>
-          <CardContent className="px-3 pb-3">
+          <CardContent className="px-3 pb-3 max-md:p-0">
+            {telefono ? (
+              visibleRows.length === 0 ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{isLoading ? t("Caricamento…") : t("Nessun compenso nel periodo selezionato.")}</p> : (
+              <ElencoTelefono etichetta={t("Elenco compensi")}>
+                {visibleRows.map((row) => (
+                  <RigaElenco key={row.id} onApri={() => setSelectedRowId(row.id)} azioni={menuCompenso(row)}
+                    titolo={row.beneficiaryName}
+                    nota={note(t(row.role), row.order && orderName(row.order), row.order && row.customerName)}
+                    altraNota={note(formatRule(row.ruleType, row.ruleValue, t), row.paidDate ? `${t("Pagato il")} ${formatDate(row.paidDate)}` : `${t("Previsto")} ${formatDate(row.expectedDate) || t("Da definire")}`, row.deductions > 0 && `${t("Decurtazioni")} ${formatCurrency(row.deductions)}`)}
+                    valore={formatCurrency(row.net)}
+                    stato={<StatoRiga tono={TONO_COMPENSO[row.statusInfo.status]}>{t(row.statusInfo.label)}</StatoRiga>} />
+                ))}
+              </ElencoTelefono>)
+            ) : (
             <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0">
               <Table className="min-w-[1100px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_td]:py-2.5">
                 <TableHeader>
@@ -1482,41 +1537,7 @@ export function OrderCommissionsOverview() {
                         <TableCell>
                           <div className="flex items-center gap-1">
                           <Button variant="outline" size="sm" className="h-8" onClick={() => setSelectedRowId(row.id)}>{t("Apri dettaglio")}</Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Azioni compenso")}>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52">
-                              <DropdownMenuItem onClick={() => setSelectedRowId(row.id)}>
-                                <FileText className="h-4 w-4 mr-2" />
-                                {t("Dettaglio")}
-                              </DropdownMenuItem>
-                              {!readOnly && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {row.statusInfo.status === "paid" ? (
-                                    <DropdownMenuItem
-                                      onClick={() => setPaidMutation.mutate({ rows: [row], paid: false })}
-                                      disabled={setPaidMutation.isPending}
-                                    >
-                                      <Undo2 className="h-4 w-4 mr-2" />
-                                      {t("Annulla pagamento")}
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem
-                                      onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.net }); }}
-                                      disabled={setPaidMutation.isPending || row.statusInfo.status !== "payable"}
-                                    >
-                                      <BadgeCheck className="h-4 w-4 mr-2 text-emerald-600" />
-                                      {t("Segna come pagato")}
-                                    </DropdownMenuItem>
-                                  )}
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          {menuCompenso(row)}
                           </div>
                         </TableCell>
                         ),
@@ -1527,6 +1548,7 @@ export function OrderCommissionsOverview() {
                 </TableBody>
               </Table>
             </div>
+            )}
             {pageCount > 1 && <div className="mt-4 flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">{t("Pagina {pagina} di {pagine} · {n} compensi", { pagina: currentPage, pagine: pageCount, n: filteredRows.length })}</span>
               <div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t("Precedente")}</Button><Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>{t("Successiva")}</Button></div>

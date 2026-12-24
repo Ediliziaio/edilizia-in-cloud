@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type {orderEconomics, OrderScopeGroup} from "@/lib/orders/annualScope";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 type Economics = ReturnType<typeof orderEconomics>;
@@ -20,11 +21,12 @@ export function OrdersAnnualScope({year,annualCount,previousCount,selected,onCha
 const money = (amount: number) => amount.toLocaleString(intlCampo(), {style:"currency",currency:"EUR",maximumFractionDigits:0});
 export function OrdersCarryoverSummary({previous,reasons,showAmounts}: {previous:Economics;reasons:{work:number;support:number;payment:number};showAmounts:boolean}) {
   const t = useT();
-  return <div className="riquadro-riepilogo mt-2 text-muted-foreground">
+  return <div className="riquadro-riepilogo pregresso-riepilogo mt-2 text-muted-foreground">
     <details className="min-w-0 flex-1">
-    <summary className="grid cursor-pointer grid-cols-[1fr_auto] items-start gap-x-3 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
-      <span><span className="font-semibold">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span><span className="ml-2 text-[11px] text-muted-foreground underline underline-offset-2">{t("Dettagli")}</span></span>
-      {showAmounts && <span className="text-right text-[11px] text-muted-foreground">{t("Da incassare")} <strong className="text-foreground">{money(previous.pending)}</strong> · {t("IVA inclusa")}</span>}
+    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2.5 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300 [&::-webkit-details-marker]:hidden">
+      <span className="font-semibold text-foreground">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span>
+      {showAmounts && <span title={t("IVA inclusa")}>{t("Da incassare")} <strong className="tabular-nums text-foreground">{money(previous.pending)}</strong></span>}
+      <span className="ml-auto inline-flex items-center gap-1 font-semibold text-[color:var(--blu)]">{t("Dettagli")}<ChevronDown aria-hidden="true" className="size-3.5" /></span>
     </summary>
     <div className="mt-2 space-y-2 text-xs text-muted-foreground">
       <p>{t("{lavori} lavori aperti · {assistenze} assistenze · {saldi} con saldo", { lavori: reasons.work, assistenze: reasons.support, saldi: reasons.payment })}</p>

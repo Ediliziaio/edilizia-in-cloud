@@ -95,7 +95,8 @@ describe("Utenti: azioni su più persone", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(barra().getByRole("button", { name: "Copia email" }));
     expect(qa.copia).toHaveBeenCalledWith("a@example.test", expect.anything());
-    fireEvent.click(screen.getByRole("button", { name: /^Attivi/ }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Vista utenti/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^Attivi/ }));
     await screen.findByRole("button", { name: /^Apri scheda di Anna/ });
     expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
   });

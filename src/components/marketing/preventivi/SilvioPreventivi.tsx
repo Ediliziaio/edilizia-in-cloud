@@ -50,7 +50,7 @@ export function SilvioPreventivi({
           className={BOTTONE_SECONDARIO}
         >
           <Sparkles size={15} />
-          {t("Chiedi a Silvio")}
+          <span className="md:max-lg:sr-only">{t("Chiedi a Silvio")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="p-5 sm:max-w-lg">

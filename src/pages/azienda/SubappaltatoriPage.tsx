@@ -555,7 +555,7 @@ export default function SubappaltatoriPage() {
     { chiave: "cf", titolo: tr("Codice fiscale"), valore: (s) => s.codice_fiscale || null, classe: TESTA },
     { chiave: "sede", titolo: tr("Sede"), valore: (s) => s.indirizzo || null, classe: TESTA },
     { chiave: "durc", titolo: "DURC", valore: (s) => s.durc_scadenza || null, classe: TESTA },
-    { chiave: "documenti", titolo: tr("Documenti"), valore: (s) => docCountFor(s), classe: `${TESTA} hidden lg:table-cell` },
+    { chiave: "documenti", titolo: tr("Documenti"), valore: (s) => docCountFor(s), classe: `${TESTA} md:max-lg:hidden` },
     { chiave: "app", titolo: tr("App cantiere"), aiuto: tr("Accesso della ditta all'app di cantiere"), valore: (s) => (s.campo_is_active ? 1 : 0), classe: TESTA },
     { chiave: "azioni", titolo: tr("Azioni"), ultima: true, destra: true, classe: TESTA },
   ]);
@@ -757,7 +757,7 @@ export default function SubappaltatoriPage() {
                         sede: <TableCell>{sub.indirizzo || "—"}</TableCell>,
                         durc: <TableCell><DurcPastiglia scadenza={sub.durc_scadenza} oggi={oggi} /></TableCell>,
                         documenti: (
-                      <TableCell className="hidden lg:table-cell">
+                      <TableCell className="md:max-lg:hidden">
                         {docCountFor(sub) > 0 ? (
                           <Badge className="text-xs bg-green-600 text-white">
                             <FileText className="h-3 w-3 mr-1" />{docCountFor(sub)}

@@ -1,5 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -15,6 +17,10 @@ export function TestataPlanimetrie({ indietro, titolo, sottotitolo, azioni, comp
   titoloSoloComputer?: boolean;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
+  const naviga = useNavigate();
+  if (telefono) return <TestataScheda titolo={titolo} azioni={azioni} sotto={!compatta && sottotitolo ? <span>{sottotitolo}</span> : undefined}
+    indietro={indietro ? { etichetta: t("Indietro"), onClick: () => naviga(indietro) } : undefined} />;
   return (
     <div className={`flex flex-wrap items-start gap-3${compatta ? " max-md:flex-nowrap max-md:items-center max-md:gap-1.5" : ""}`}>
       {indietro && <Button asChild variant="ghost" size="icon" className={`shrink-0${frecciaSoloComputer ? " max-md:hidden" : ""}`} aria-label={t("Indietro")}>

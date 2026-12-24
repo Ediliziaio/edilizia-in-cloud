@@ -8,9 +8,8 @@ import { economiaPianiMezzi, statoCostoMezzo } from "@/lib/mezzi/economiaPiani";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Plus, Truck, Wrench, Pencil, Loader2, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, History, Search, Route, ArrowUpRight, ChevronDown } from "lucide-react";
+import { CalendarPlus, Plus, Truck, Wrench, Pencil, Loader2, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, History, Route, ArrowUpRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -54,6 +53,9 @@ import { formatCurrency } from "@/lib/formatters";
 import { orderDetailLocation, resolveOrderDetailDestination } from "@/lib/orders/detailNavigation";
 import { oggiIso, formatData, giornoItaliano, POSSESSI, TIPI_MEZZO, UNITA_QUANTITA, unitaBreve, formatQuantita, type MezzoTipo, type UnitaQuantita } from "@/types/mezzi";
 import { cn } from "@/lib/utils";
+import { CercaSezione, FiltriSezione } from "@/components/orders/SezioneCommessa";
+import { StatoPill } from "@/components/orders/TabellaCommessa";
+import { EmptyRow } from "@/components/orders/EmptyRow";
 import { MezzoFormDialog } from "./MezzoFormDialog";
 import { MezziCommessaCard } from "./MezziCommessaCard";
 import { ViaggiCommessa } from "./ViaggiMezzoWorkspace";
@@ -78,10 +80,10 @@ function SchedeLogistica({ mezzi, viaggi }: { mezzi: ReactNode; viaggi: ReactNod
           section: value === "viaggi" ? "section-viaggi" : "section-mezzi",
         }),
       }, { preventScrollReset: true })}>
-      <div className="rounded-t-2xl border-b bg-muted/35 px-2.5 py-2 sm:px-3">
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-lg bg-muted/85 sm:inline-grid sm:w-auto" aria-label={t("Logistica di cantiere")}>
-          <TabsTrigger className="min-w-0 gap-1.5 rounded-md px-2 max-sm:text-xs" value="mezzi"><Truck className="size-4 shrink-0" aria-hidden="true" />{t("Mezzi e attrezzature")}</TabsTrigger>
-          <TabsTrigger className="min-w-0 gap-1.5 rounded-md px-2 max-sm:text-xs" value="viaggi"><Route className="size-4 shrink-0" aria-hidden="true" />{t("Registro viaggi")}</TabsTrigger>
+      <div className="px-3 pt-3 sm:px-4">
+        <TabsList className="scelta-modi grid h-auto w-full grid-cols-2 gap-0.5 rounded-lg border bg-transparent p-0.5 sm:inline-grid sm:w-auto" aria-label={t("Logistica di cantiere")}>
+          <TabsTrigger className="h-8 min-w-0 gap-1.5 rounded-md px-2.5 text-xs" value="mezzi"><Truck className="size-4 shrink-0" aria-hidden="true" />{t("Mezzi e attrezzature")}</TabsTrigger>
+          <TabsTrigger className="h-8 min-w-0 gap-1.5 rounded-md px-2.5 text-xs" value="viaggi"><Route className="size-4 shrink-0" aria-hidden="true" />{t("Registro viaggi")}</TabsTrigger>
         </TabsList>
       </div>
       <TabsContent className="mt-0" value="mezzi">{mezzi}</TabsContent>
@@ -405,28 +407,21 @@ export function PianoMezziCantiere({
   const erroreCaricamento = piani.isError || erroreMezzi || fasi.isError || presenti.isError || montati.isError;
   const bloccaRientro = !modifica || occupato || caricamento || erroreCaricamento || cambiata || !rientroValido;
   const statoRiga = (r: RigaMezzoCantiere) => {
-    const avviso = "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-200";
-    if (rientroInRitardo(r, oggi)) return { testo: "Rientro in ritardo", classe: avviso };
-    if (r.stato === "sul_cantiere") {
-      return r.piano?.al === oggi
-        ? { testo: "Rientro oggi", classe: avviso }
-        : { testo: "In cantiere", classe: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-200" };
-    }
-    if (r.stato === "atteso") return { testo: r.piano!.dal < oggi ? tr("Arrivo in ritardo") : tr("Atteso oggi"), classe: avviso };
-    return { testo: "Prenotato", classe: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950/45 dark:text-blue-200" };
+    if (rientroInRitardo(r, oggi)) return { testo: "Rientro in ritardo", tono: "ambra" as const };
+    if (r.stato === "sul_cantiere") return r.piano?.al === oggi ? { testo: "Rientro oggi", tono: "ambra" as const } : { testo: "In cantiere", tono: "verde" as const };
+    if (r.stato === "atteso") return { testo: r.piano!.dal < oggi ? tr("Arrivo in ritardo") : tr("Atteso oggi"), tono: "ambra" as const };
+    return { testo: "Prenotato", tono: "blu" as const };
   };
   const elencoMezzi = (
       <section
-        className={cn("space-y-3 p-3 sm:p-4", !conViaggi && "rounded-xl border bg-background")}
+        className={cn("space-y-3 p-3 sm:p-4", !conViaggi && "!p-0")}
         aria-label={tr("Mezzi e attrezzature del cantiere")}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
-            <h3 className={cn("flex items-center gap-2 font-semibold", conViaggi && "sr-only")}>
-              <Truck className="size-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h3 className={cn("text-sm font-semibold", conViaggi && "sr-only")}>
               {tr("Mezzi e attrezzature")}
             </h3>
-            {faseId && <p className="mt-1 text-xs text-muted-foreground">{tr("Fase")} · {nomeFase(faseId)}</p>}
             <Link to="/azienda/manodopera?tab=mezzi" className="inline-flex items-center gap-1 rounded text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {tr("Parco mezzi e noleggi")}<ArrowUpRight className="size-3" aria-hidden="true" />
             </Link>
@@ -442,43 +437,29 @@ export function PianoMezziCantiere({
               <Button size="sm" variant="outline" onClick={() => apri()} disabled={loadingMezzi || erroreMezzi || fasi.isError || fasi.isLoading}>
                 <Plus className="size-4" aria-hidden="true" />{tr("Aggiungi mezzo")}
               </Button>
-              <Button size="sm" onClick={() => apri(undefined, "noleggio")} disabled={erroreMezzi || fasi.isError || fasi.isLoading}>
+              <Button size="sm" variant="outline" onClick={() => apri(undefined, "noleggio")} disabled={erroreMezzi || fasi.isError || fasi.isLoading}>
                 <CalendarPlus className="size-4" aria-hidden="true" />{tr("Aggiungi noleggio")}
               </Button>
             </>}
           </div>
         </div>
         {!caricamento && !erroreCaricamento && (pertinenti.length>0 || vista!=="tutti") &&
-          <div role="group" aria-label={tr("Ambito dei mezzi")} className="flex flex-wrap gap-1">
-            {([["tutti",tr("Tutti i mezzi"),pertinenti.length],["fase",faseId?tr("Assegnati alla fase"):tr("Assegnati alle fasi"),specifici.length],["comuni",tr("Comuni al cantiere"),comuni.length]] as const).map(([id,label,n])=>
-              <button key={id} type="button" aria-pressed={vista===id} onClick={()=>{azzeraFiltri();cambiaVista(id)}}
-                className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary">
-                {label} · {n}
-              </button>)}
-          </div>}
+          <FiltriSezione modi etichetta={tr("Ambito dei mezzi")} scelto={vista} onScegli={(id) => { azzeraFiltri(); cambiaVista(id); }}
+            voci={[{ valore: "tutti", nome: tr("Tutti i mezzi"), n: pertinenti.length }, { valore: "fase", nome: faseId ? tr("Assegnati alla fase") : tr("Assegnati alle fasi"), n: specifici.length },
+              { valore: "comuni", nome: tr("Comuni al cantiere"), n: comuni.length }]} />}
         {!caricamento && !erroreCaricamento && (tutte.length > 0 || filtriAttivi) && (
-          <div className="space-y-2.5">
-            <div role="group" aria-label={tr("Stato delle risorse")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {stati.map(stato => <button key={stato.id} type="button" aria-label={`${stato.label} ${stato.totale}`} aria-pressed={statoFiltro === stato.id}
-                className={cn("flex min-h-11 min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3",
-                  statoFiltro === stato.id ? "border-primary/30 bg-primary/10 text-primary" : "bg-background hover:bg-muted/60",
-                  stato.id === "rientri" && stato.totale > 0 && statoFiltro !== stato.id && "border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/35 dark:text-amber-200 dark:hover:bg-amber-950/60")}
-                onClick={() => setStatoFiltro(stato.id)}>
-                <span>{stato.label}</span><span className="shrink-0 text-base font-semibold tabular-nums">{stato.totale}</span>
-              </button>)}
-            </div>
-            {(tutte.length > 1 || termine || tipoFiltro || possessoFiltro) && <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              <div className="relative col-span-2 min-w-0 flex-1 sm:min-w-48">
-                <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-                <Input value={ricerca} onChange={e => setRicerca(e.target.value)} aria-label={tr("Cerca mezzi e attrezzature")} placeholder={tr("Cerca mezzo, targa o fornitore…")} className="h-9 bg-background pl-9" />
-              </div>
-              <select aria-label={tr("Tipo di risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value)}>
+          <div className="flex flex-wrap items-center gap-2">
+            {(tutte.length > 1 || termine || tipoFiltro || possessoFiltro) && <>
+              <CercaSezione valore={ricerca} onCambia={setRicerca} etichetta={tr("Cerca mezzi e attrezzature")} suggerimento={tr("Cerca mezzo, targa o fornitore…")} />
+              <select aria-label={tr("Tipo di risorsa")} className="h-8 min-w-0 rounded-md border bg-background px-2 text-xs max-sm:flex-1" value={tipoFiltro} onChange={e => setTipoFiltro(e.target.value)}>
                 <option value="">{tr("Tutti i tipi")}</option><option value="mezzo">{tr("Mezzi")}</option><option value="attrezzatura">{tr("Attrezzature")}</option>
               </select>
-              <select aria-label={tr("Possesso della risorsa")} className="h-9 min-w-0 rounded-md border bg-background px-2 text-xs" value={possessoFiltro} onChange={e => setPossessoFiltro(e.target.value)}>
+              <select aria-label={tr("Possesso della risorsa")} className="h-8 min-w-0 rounded-md border bg-background px-2 text-xs max-sm:flex-1" value={possessoFiltro} onChange={e => setPossessoFiltro(e.target.value)}>
                 <option value="">{tr("Tutti i possessi")}</option><option value="proprieta">{tr("Di proprietà")}</option><option value="noleggio">{tr("A noleggio")}</option><option value="leasing">{tr("In leasing")}</option>
               </select>
-            </div>}
+            </>}
+            <FiltriSezione etichetta={tr("Stato delle risorse")} scelto={statoFiltro} onScegli={setStatoFiltro}
+              voci={stati.map((stato) => ({ valore: stato.id, nome: stato.label, n: stato.totale, voce: `${stato.label} ${stato.totale}`, daFare: stato.id === "rientri" && stato.totale > 0 }))} />
           </div>
         )}
         {caricamento ? (
@@ -500,13 +481,9 @@ export function PianoMezziCantiere({
             </button>
           </p>
         ) : rows.length === 0 ? (
-          <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-muted/20 p-6 text-center">
-            <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground"><Truck className="size-4" aria-hidden="true" /></span>
-            <p role="status" className="text-sm font-medium">
-              {filtriAttivi ? tr("Nessuna risorsa corrisponde ai filtri.") : faseId ? tr("Nessun mezzo per questa fase.") : tr("Nessun mezzo su questo cantiere.")}
-            </p>
-            {filtriAttivi && <Button type="button" variant="outline" size="sm" onClick={azzeraFiltri}>{tr("Azzera filtri")}</Button>}
-          </div>
+          <EmptyRow icon={Truck} action={filtriAttivi && <Button type="button" variant="outline" size="sm" className="h-8" onClick={azzeraFiltri}>{tr("Azzera filtri")}</Button>}>
+            <span role="status">{filtriAttivi ? tr("Nessuna risorsa corrisponde ai filtri.") : faseId ? tr("Nessun mezzo per questa fase.") : tr("Nessun mezzo su questo cantiere.")}</span>
+          </EmptyRow>
         ) : (
           <div className="overflow-hidden rounded-xl border bg-background">
           <div className={cn("hidden gap-3 border-b bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground lg:grid", COLONNE_RISORSE)} aria-hidden="true">
@@ -527,9 +504,9 @@ export function PianoMezziCantiere({
               const riga = p ? economiaCosti?.righe.find((x) => x.piano.id === p.id) : undefined;
               const statoCosto = riga ? statoCostoMezzo(riga, oggi) : null;
               return (
-                <li key={r.chiave} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 p-3 lg:gap-3", COLONNE_RISORSE, rientroInRitardo(r, oggi) && "bg-amber-50/30 dark:bg-amber-950/15")}>
+                <li key={r.chiave} className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-3 lg:items-center lg:gap-3", COLONNE_RISORSE, "py-2")}>
                   <div className="flex min-w-0 items-start gap-2.5">
-                    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground", m?.tipo === "attrezzatura" ? "bg-muted" : "bg-primary/10 text-primary")}>
+                    <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground")}>
                       {m?.tipo === "attrezzatura" ? <Wrench className="size-4" aria-hidden="true" /> : <Truck className="size-4" aria-hidden="true" />}
                     </span>
                     <div className="min-w-0">
@@ -555,7 +532,7 @@ export function PianoMezziCantiere({
                     </div>
                   </div>
                   <div className="min-w-0 justify-self-end lg:justify-self-start">
-                    <Badge variant="outline" className={cn("max-w-[8.5rem] rounded-md px-2 py-0.5 text-right text-[11px] leading-snug lg:max-w-full lg:text-left", st.classe)}>{st.testo}</Badge>
+                    <StatoPill tono={st.tono}>{st.testo}</StatoPill>
                     {r.presenza && <p className="mt-0.5 text-right text-xs tabular-nums text-muted-foreground lg:text-left">{tr("Dal {dal}", { dal: formatData(r.presenza.dal) })}</p>}
                   </div>
                   <div className="col-span-2 min-w-0 pl-[2.875rem] text-xs lg:col-span-1 lg:pl-0">
@@ -569,12 +546,12 @@ export function PianoMezziCantiere({
                   </div>
                   {modifica && (
                     <div className="col-span-2 flex justify-end lg:col-span-1">
-                      {r.presenzaAmbigua ? <span className="text-sm text-amber-800 dark:text-amber-200">
+                      {r.presenzaAmbigua ? <span className="text-sm font-medium text-orange-800 dark:text-orange-300">
                         {tr("Presenza da verificare. Controlla le prenotazioni sovrapposte nella commessa.")}
                       </span> : <Button
                         size="sm"
                         variant="outline"
-                        className="min-h-9"
+                        className="h-8"
                         disabled={occupato || loadingMezzi}
                         onClick={() => {
                           if (p && r.stato !== "sul_cantiere") azione(() => arriva(p));
@@ -594,7 +571,7 @@ export function PianoMezziCantiere({
                   )}
                   {(fuori || (costi && p)) && <div className="col-span-full space-y-1 pl-[2.875rem]">
                     {fuori && (
-                      <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-900 dark:text-amber-200">
+                      <p className="flex flex-wrap items-center gap-x-2 text-xs font-medium text-orange-800 dark:text-orange-300">
                         <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                         {tr("Le fasi ora vanno dal {dal} al {al}.", { dal: formatData(fuori.dal), al: formatData(fuori.al) })}
                         {modifica && !r.presenza && (
@@ -705,7 +682,7 @@ export function PianoMezziCantiere({
                 <p className="font-semibold">{tr("Voce del computo ·")} {fonte.fonti.map(f => f.numero ?? tr("senza numero")).join(", ")}</p>
                 <p>{fonte.descrizione}</p>
                 {(fonte.scelta.periodi ?? fonte.periodi).map((p, i) => <p key={i}>{tr("{quantita} {unita} × {mesi} mesi", { quantita: p.quantita.toLocaleString(intlCampo()), unita: String(p.unita ?? ""), mesi: p.mesi.toLocaleString(intlCampo()) })}</p>)}
-                {(fonte.scelta.periodi ?? fonte.periodi).length > 1 && <p className="text-amber-900 dark:text-amber-200">{tr("Il computo indica più periodi. Conferma la quantità e le date da prenotare.")}</p>}
+                {(fonte.scelta.periodi ?? fonte.periodi).length > 1 && <p className="font-medium text-orange-800 dark:text-orange-300">{tr("Il computo indica più periodi. Conferma la quantità e le date da prenotare.")}</p>}
               </div>}
               <Label htmlFor="piano-risorsa">{noleggio && !draft.id ? tr("Risorsa da noleggiare") : tr("Mezzo o attrezzatura")}</Label>
               <ViaggioSelect
@@ -944,7 +921,7 @@ export function PianoMezziCantiere({
                   {tr("Massimo già prenotato nel periodo visibile · {q} su {totale} {unita}", {
                     q: picco.quantita.toLocaleString(intlCampo()), totale: Number(asset?.quantita_totale).toLocaleString(intlCampo()), unita: unitaBreve(unita),
                   })}
-                  {eccedenza > 0 && <p className="font-medium text-amber-800 dark:text-amber-200">
+                  {eccedenza > 0 && <p className="font-medium font-medium text-orange-800 dark:text-orange-300">
                     {tr("Il {data} mancano {q} {unita}. Rivedi le date o la quantità.", {
                       data: formatData(picco.giorno), q: eccedenza.toLocaleString(intlCampo()), unita: unitaBreve(unita),
                     })}

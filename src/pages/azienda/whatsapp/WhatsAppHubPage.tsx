@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 // MP04 + MP-FINAL — Hub WhatsApp con sub-tabs (Numeri/Template/Broadcast/Notifiche).
 //
@@ -49,10 +50,11 @@ export default function WhatsAppHubPage() {
   // modelli Meta, invii di massa, notifiche) e si fa da computer o tablet.
   // Le conversazioni si leggono e si rispondono dal CRM, dove stanno.
   const isMobile = useIsMobile();
-  const testata = (
+  const titolo = isAdminContext ? t("WhatsApp Marketing") : "WhatsApp";
+  const testata = isMobile ? <TestataScheda titolo={titolo} icona={WhatsAppSegno} classeIcona="eic-icona-whatsapp" /> : (
     <header className="flex min-w-0 items-center gap-2.5">
       <span className="eic-workspace-icon eic-icona-pagina eic-icona-whatsapp"><WhatsAppSegno /></span>
-      <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{isAdminContext ? t("WhatsApp Marketing") : "WhatsApp"}</h1>
+      <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{titolo}</h1>
     </header>
   );
   if (isMobile) {
@@ -83,7 +85,7 @@ export default function WhatsAppHubPage() {
       {testata}
       <Tabs value={tab} onValueChange={onChangeTab} className="w-full">
         <div className="eic-barra-fissa eic-barra-fitta mb-3">
-          <WorkspaceTabs label="WhatsApp" selected={tab} items={voci} />
+          <WorkspaceTabs label="WhatsApp" selected={tab} items={voci} onCambia={onChangeTab} />
         </div>
 
         {!isAdminContext && <TabsContent value="assistenza" className="mt-0"><CareInbox /></TabsContent>}

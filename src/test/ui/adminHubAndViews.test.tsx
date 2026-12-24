@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
-import { CompanyActiveFilters } from "@/components/admin/company/CompanyActiveFilters";
+import { FiltriAttivi } from "@/components/admin/FiltriAttivi";
 import { readSavedCompanyViews } from "@/lib/admin/savedCompanyViews";
 import { EMPTY_FILTERS } from "@/hooks/superadmin/useCompanyFilters";
 afterEach(cleanup);
@@ -22,7 +22,7 @@ describe("Hub e filtri aziende", () => {
     fireEvent.click(screen.getByRole("tab")); expect(change).not.toHaveBeenCalled();
   });
   it("rimozione filtro ha nome accessibile e agisce solo sul filtro scelto", () => {
-    const clear = vi.fn(), all = vi.fn(); render(<CompanyActiveFilters filters={[{ key: "x", label: "Stato", value: "Attivo", onClear: clear }]} totalCount={2} filteredCount={1} onClearAll={all} />);
+    const clear = vi.fn(), all = vi.fn(); render(<FiltriAttivi conteggio="1 di 2 aziende" filtri={[{ chiave: "x", testo: "Stato: Attivo", togli: clear }]} onAzzera={all} />);
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi filtro Stato: Attivo" })); expect(clear).toHaveBeenCalledOnce(); expect(all).not.toHaveBeenCalled();
   });
   it.each([null, 'null', '{}', 'true', 'broken'])('preferenze corrotte non bloccano la pagina: %s', stored => { expect(readSavedCompanyViews(stored)).toEqual([]); });

@@ -10,12 +10,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Goal, Loader2 } from "lucide-react";
+import { Goal } from "lucide-react";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { parseItalianNumber } from "@/lib/tariffe/prezziarioImport";
+import { Riquadro } from "./Riquadro";
 
 const eur = (n: number) => {
   return `${Math.round(n || 0).toLocaleString("it-IT", { useGrouping: "always" })} €`;
@@ -112,36 +113,19 @@ export function CrmAgentTargetsCard({ companyId }: { companyId: string }) {
   }, [q.data, staff.data]);
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Goal className="h-4 w-4" aria-hidden="true" /> Obiettivi del mese
-          <span className="ml-auto text-xs font-normal text-muted-foreground">{monthStart.toLocaleDateString("it-IT", { month: "long", year: "numeric" })}</span>
-        </div>
-        {q.isLoading ? (
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : q.isError ? (
-          <div role="alert" className="py-6 text-center text-sm text-muted-foreground">
-            Non riesco a leggere gli obiettivi. <Button variant="outline" size="sm" className="ml-2" onClick={() => q.refetch()}>Riprova</Button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3.5">
-            {rows.map((r) => (
-              <AgentTargetRow
-                key={r.id}
-                name={r.name}
-                won={r.won}
-                target={r.target}
-                saving={save.isPending}
-                onSave={(target) => save.mutate({ agentId: r.id, target })}
-              />
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Obiettivi del mese" icona={Goal} nota={monthStart.toLocaleDateString("it-IT", { month: "long", year: "numeric" })} tabella inAttesa={q.isLoading}
+      errore={q.isError && <>Non riesco a leggere gli obiettivi. <Button variant="outline" size="sm" className="ml-2" onClick={() => q.refetch()}>Riprova</Button></>}>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Persona</TableHead><TableHead className="text-right">Vinto</TableHead><TableHead className="text-right">Raggiunto</TableHead><TableHead className="text-right">Obiettivo</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <AgentTargetRow key={r.id} name={r.name} won={r.won} target={r.target} saving={save.isPending} onSave={(target) => save.mutate({ agentId: r.id, target })} />
+          ))}
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }
 
@@ -167,21 +151,11 @@ function AgentTargetRow({
     if (n !== target) onSave(n);
   };
   return (
-    <div>
-      <div className="mb-1 flex items-baseline justify-between text-[13px]">
-        <span className="font-medium">{name}</span>
-        <span className="text-muted-foreground">
-          {eur(won)}
-          {target > 0 ? ` / ${eur(target)} · ${pct}%` : ""}
-        </span>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="h-2 flex-1 rounded bg-muted">
-          <div
-            className={"h-2 rounded " + (pct >= 100 ? "bg-emerald-500" : "bg-primary")}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
+    <TableRow>
+      <TableCell className="font-medium">{name}</TableCell>
+      <TableCell className="text-right tabular-nums">{eur(won)}</TableCell>
+      <TableCell className={"text-right tabular-nums" + (pct >= 100 ? " font-medium text-emerald-700 dark:text-emerald-400" : "")} title={target > 0 ? `${eur(won)} su ${eur(target)}` : undefined}>{target > 0 ? `${pct}%` : "—"}</TableCell>
+      <TableCell className="text-right">
         <Input
           inputMode="decimal"
           aria-label={`Obiettivo di ${name} in euro`}
@@ -193,9 +167,9 @@ function AgentTargetRow({
           }}
           disabled={saving}
           placeholder="Obiettivo €"
-          className="h-8 w-28 text-right text-[13px]"
+          className="ml-auto h-8 w-28 text-right text-xs"
         />
-      </div>
-    </div>
+      </TableCell>
+    </TableRow>
   );
 }

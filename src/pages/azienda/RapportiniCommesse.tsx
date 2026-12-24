@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
@@ -19,7 +20,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, ClipboardList, Download, FileDown, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
+import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, Download, FileDown, FileText, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
 import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiPeriodoDialog";
 import { TestataConSezioni, TestataScheda } from "@/components/orders/TestataScheda";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
@@ -37,6 +38,7 @@ import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AttesaDocumenti, DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { ApprovaRapportinoPopup, useDecisioneRapportino } from "@/components/orders/DecisioneRapportino";
 import { PulsantePdfRapportino } from "@/components/orders/PulsantePdfRapportino";
@@ -176,7 +178,7 @@ export default function RapportiniCommesse() {
       <TestataConSezioni titolo={t("Rapportini")} icona={NotebookPen} sezioni={<>
         {selettore}
         {puoAssistenze && (
-          <OfficeSelect label={t("Origine dei documenti")} value={origine} className="h-8 w-32 text-xs max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+          <OfficeSelect label={t("Origine dei documenti")} value={origine} className="h-8 w-32 text-xs sm:max-[819px]:w-[7.5rem] max-sm:w-auto max-sm:min-w-[7rem] max-sm:flex-1"
             options={[{ value: "commesse", label: t("Commesse") }, { value: "assistenze", label: t("Assistenze") }, ...(canViewManutenzione ? [{ value: "manutenzioni", label: t("Manutenzioni") }] : [])]}
             onValueChange={(v) => setParams((prev) => {
               const next = new URLSearchParams(prev);
@@ -187,11 +189,11 @@ export default function RapportiniCommesse() {
             }, { replace: true })} />
         )}
       </>}>
-      {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
+      {origine !== "commesse" ? <Suspense fallback={<AttesaDocumenti />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
       : sezione === "rendiconti" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
       ) : (
         <Pagina key={chiave} companyId={effectiveCompany?.id} />
       )}
@@ -205,6 +207,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
+  const [pdfAperto, setPdfAperto] = useState(false);
   const [postoColonne, setPostoColonne] = useState<HTMLElement | null>(null);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
@@ -341,6 +344,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   };
 
   const conNumeri = !!intervallo && !isError && !isLoading;
+  const perPdf = filtrate.filter((r) => ["inviato", "approvato"].includes(statoDi(r)));
 
   return (
     <div className="space-y-3">
@@ -349,12 +353,16 @@ function Pagina({ companyId }: { companyId?: string }) {
       <TestataScheda
         titolo={t("Rapportini")}
         nuovo={canEditOrders ? <ScriviRapportiniScegliCommessa /> : undefined}
-        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
+        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [
+          ...(perPdf.length ? [{ gruppo: t("Esporta"), etichetta: `${t("Rapportini")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
+          { gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
+        ] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
-          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
-          {/* Da telefono un comando solo per i PDF, quello del periodo. */}
-          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" righe={filtrate.filter(r => ["inviato", "approvato"].includes(statoDi(r))).map(r => ({
+          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" breve className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
+          {/* Da telefono un comando solo per i PDF, quello del periodo. Da computer i PDF scelti stanno nel menu «⋯»: in
+              fila mandavano a capo la testata e tutta la scheda partiva 42px più in basso delle altre (24/12/2026). */}
+          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" aperto={pdfAperto} onAperto={setPdfAperto} righe={perPdf.map(r => ({
             id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
             pdf_url: (r as RapportinoCompleto).pdf_url,
           }))} />}
@@ -488,15 +496,14 @@ function Pagina({ companyId }: { companyId?: string }) {
       ) : isLoading ? (
         <div aria-label={t("Caricamento rapportini")}><Skeleton className="h-64 w-full rounded-xl" /></div>
       ) : righe.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <ClipboardList className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-          <p className="mt-2 text-sm font-medium text-slate-700">{periodo === "mese"
+        <DocumentiVuoti icona={NotebookPen} tuttiIPeriodi={periodo === "tutti" ? null : () => imposta({ rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null, rap_giorno: null })}
+          mesePrima={periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null}>
+          {periodo === "mese"
             ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
             : periodo === "tutti"
               ? t("Nessun rapportino registrato")
-              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}</p>
-          {periodo === "mese" && <Button variant="outline" size="sm" className="mt-3" onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>{t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() })}</Button>}
-        </div>
+              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}
+        </DocumentiVuoti>
       ) : (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
@@ -512,10 +519,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   } : undefined}
                   azioniRiga={canApprove ? (r) => <AzioniRapportino compatto report={r} orderId={r.order_id} /> : undefined} />
             ) : vista === "giorni" ? (
-              <div>
-                <div aria-hidden="true" className="hidden border-b border-slate-200 bg-slate-50 py-2 pl-3 pr-[3.25rem] text-xs font-semibold text-slate-500 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:gap-x-3">
-                  <span>{t("Cantiere")}</span><span>{t("Lavori eseguiti")}</span><span>{t("Persone")}</span><span className="text-right">{t("Ore")}</span><span className="text-right">{t("Foto")}</span><span className="text-right">{t("Stato")}</span>
-                </div>
+              isMobile ? <div>
                 {giorni.map((g) => (
                   <div key={g.data}>
                     <div className="sticky top-0 z-[1] flex flex-wrap items-baseline justify-between gap-x-3 border-b border-slate-100 bg-slate-50 px-3 py-1.5">
@@ -536,7 +540,9 @@ function Pagina({ companyId }: { companyId?: string }) {
                     </ul>
                   </div>
                 ))}
-              </div>
+              </div> : (
+                <TabellaGiorni giorni={giorni} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} />
+              )
             ) : vista === "cantieri" ? (
               <TabellaCantieri postoColonne={postoColonne} righe={cantieri} conCosti={canViewCosts} onScegli={(id) => vaiA({ rap_cantiere: id })} />
             ) : vista === "persone" ? (
@@ -593,20 +599,80 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   const cantiere = cantiereSuDueRighe(r.order);
   return (
     <button type="button" onClick={onApri}
-      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50 lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:items-center",
+      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50",
         stato === "rifiutato" && "opacity-70")}>
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold text-slate-900">{cantiere.titolo}</span>
         {cantiere.dettaglio && <span className="block truncate text-xs text-slate-400">{cantiere.dettaglio}</span>}
       </span>
-      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700 lg:col-start-auto lg:row-start-auto">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
-      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500 lg:col-start-auto lg:row-start-auto">{nomiBrevi(r)}</span>
-      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900 lg:col-start-auto lg:row-start-auto">{ore(oreDi(r))}</span>
-      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400 lg:col-start-auto lg:row-start-auto" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
+      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
+      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500">{nomiBrevi(r)}</span>
+      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900">{ore(oreDi(r))}</span>
+      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
         {foto > 0 && <><ImageIcon className="h-3 w-3" aria-label={t("Foto")} />{foto}</>}
       </span>
-      <span className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto"><StatoBadge stato={stato} /></span>
+      <span className="col-start-2 row-start-1 text-right"><StatoBadge stato={stato} /></span>
     </button>
+  );
+}
+
+type GruppoGiorno = { data: string; righe: RapportinoRiga[]; contati: number; ore: number; cantieri: number };
+
+/** Per giorno, da schermo largo: una colonna per dato e ogni rapportino su una riga sola (24/12/2026). */
+function TabellaGiorni({ giorni, onApri, onPdf, pdfInCorso }: { giorni: GruppoGiorno[]; onApri: (id: string) => void; onPdf: (r: RapportinoRiga) => void; pdfInCorso: string | null }) {
+  const t = useT();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead className="border-b border-slate-100 bg-slate-50/70">
+          <tr>
+            {[t("Cantiere"), t("Commessa"), t("Lavori eseguiti"), t("Persone")].map((nome) => <th key={nome} scope="col" className={cn(TESTA, "text-left")}>{nome}</th>)}
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Ore")}</th>
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Foto")}</th>
+            <th scope="col" className={cn(TESTA, "text-left")}>{t("Stato")}</th>
+            <th scope="col" className="w-10"><span className="sr-only">PDF</span></th>
+          </tr>
+        </thead>
+        {giorni.map((g) => (
+          <tbody key={g.data} className="divide-y divide-slate-100 border-b border-slate-100">
+            <tr className="bg-slate-50/70">
+              <th scope="rowgroup" colSpan={8} className="px-3 py-1.5 text-left">
+                <span className="flex items-baseline gap-x-3">
+                  <h3 className="text-sm font-semibold text-slate-900">{giornoLungo(g.data)}</h3>
+                  <span className="text-xs font-normal tabular-nums text-slate-500">{t(g.contati === 1 ? "{n} rapportino" : "{n} rapportini", { n: g.contati.toLocaleString(intlCampo()) })} · {ore(g.ore)} · {t(g.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: g.cantieri.toLocaleString(intlCampo()) })}</span>
+                </span>
+              </th>
+            </tr>
+            {g.righe.map((r) => {
+              const cantiere = cantiereSuDueRighe(r.order);
+              const foto = r.foto_urls?.length ?? 0;
+              const lavori = r.descrizione_lavori?.trim();
+              return (
+                <tr key={r.id} className={cn("cursor-pointer transition-colors hover:bg-slate-50", statoDi(r) === "rifiutato" && "opacity-70")} onClick={() => onApri(r.id)}>
+                  <td className="max-w-[16rem] px-3 py-2">
+                    <button type="button" className="block max-w-full truncate text-left text-sm font-semibold text-slate-900 hover:underline" title={cantiere.titolo}
+                      onClick={(e) => { e.stopPropagation(); onApri(r.id); }}>{cantiere.titolo}</button>
+                  </td>
+                  <td className={cn(TD, "max-w-[18rem] truncate text-slate-500")} title={cantiere.dettaglio || undefined}>{cantiere.dettaglio || "—"}</td>
+                  <td className={cn(TD, "max-w-[24rem] truncate")} title={lavori || undefined}>{lavori || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</td>
+                  <td className={cn(TD, "max-w-[14rem] truncate")} title={personeDi(r).map((p) => p.nome).join(", ") || undefined}>{nomiBrevi(r) || "—"}</td>
+                  <td className={cn(TD, "text-right font-semibold text-slate-900")}>{ore(oreDi(r))}</td>
+                  <td className={cn(TD, "text-right")}>{foto || "—"}</td>
+                  <td className={TD}><StatoBadge stato={statoDi(r)} /></td>
+                  <td className="px-1">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onPdf(r); }} disabled={pdfInCorso === r.id}
+                      aria-label={t("Scarica il PDF: {cantiere}, {giorno}", { cantiere: String(nomeCantiere(r) ?? ""), giorno: giornoLungo(r.data_lavoro) })} title={t("Scarica PDF")}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60">
+                      {pdfInCorso === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
   );
 }
 
@@ -615,11 +681,13 @@ const TD = "px-3 py-2 tabular-nums text-sm text-slate-700";
 
 function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, c) => Math.max(m, c.ore), 0);
   type Riga = ReturnType<typeof perCantiere>[number];
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
   const tab = useTabellaAScelta<Riga>("rapportini_per_cantiere", [
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (c) => c.nome, prima: true },
+    { chiave: "codice", titolo: t("Codice"), valore: (c) => c.codice },
     { chiave: "ore", titolo: t("Ore"), valore: (c) => c.ore, classe: "w-56" },
     { chiave: "rapportini", titolo: t("Rapportini"), valore: (c) => c.rapportini, destra: true },
     { chiave: "giorni", titolo: t("Giorni"), valore: (c) => c.giorni, destra: true },
@@ -629,6 +697,17 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (c) => c.ultimo, destra: true },
     { chiave: "apri", titolo: t("Apri commessa"), ultima: true, nascosta: true, classe: "w-9" },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Cantieri")}>
+      {righe.map((c) => (
+        <RigaElenco key={c.orderId} titolo={c.nome} onApri={() => onScegli(c.orderId)}
+          nota={note(c.codice, t(c.rapportini === 1 ? "{n} rapportino" : "{n} rapportini", { n: c.rapportini }), t(c.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: c.giorni }), t(c.persone === 1 ? "{n} persona" : "{n} persone", { n: c.persone }))}
+          valore={ore(c.ore)}
+          stato={c.daApprovare > 0 ? <StatoRiga tono="arancio">{t("{n} da approvare", { n: c.daApprovare })}</StatoRiga> : conCosti && c.costo ? formatCurrency(c.costo) : c.ultimo ? giornoBreve(c.ultimo) : null}
+          azioni={<Link to={`/azienda/ordini/${c.orderId}`} aria-label={t("Apri la commessa {nome}", { nome: String(c.nome ?? "") })} className="flex size-10 items-center justify-center text-muted-foreground"><ArrowUpRight className="h-4 w-4" /></Link>} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
@@ -645,10 +724,12 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
                 cantiere: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="block w-full text-left" onClick={() => onScegli(c.orderId)}>
-                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline">{c.nome}</span>
-                  {c.codice && <span className="block truncate text-xs text-slate-400">{c.codice}</span>}
+                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline" title={c.nome}>{c.nome}</span>
                 </button>
               </td>
+                ),
+                codice: (
+              <td className={cn(TD, "text-slate-500")}>{c.codice || "—"}</td>
                 ),
                 ore: (
               <td className={TD}>
@@ -696,6 +777,7 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
 
 function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, p) => Math.max(m, p.ore), 0);
   type Riga = ReturnType<typeof perPersona>[number];
   const mediaDi = (p: Riga) => (!p.giorni || p.ore === 0 ? 0 : p.ore / p.giorni);
@@ -707,6 +789,16 @@ function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLE
     { chiave: "media", titolo: t("Ore per giorno"), valore: mediaDi, destra: true },
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (p) => p.ultimo, destra: true },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Persone")}>
+      {righe.map((p) => (
+        <RigaElenco key={p.chiave} titolo={p.nome} onApri={() => onScegli(p.chiave)}
+          nota={note(p.ditta && t("Ditta"), t(p.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: p.giorni }), t(p.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: p.cantieri }), p.giorni && p.ore > 0 && `${t("Ore per giorno")} ${numeroOre(mediaDi(p))}`)}
+          valore={p.ore === 0 && p.ditta ? t("Solo presenza") : ore(p.ore)}
+          stato={p.ultimo ? giornoBreve(p.ultimo) : null} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />

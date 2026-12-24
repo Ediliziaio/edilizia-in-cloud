@@ -15,8 +15,8 @@ import { cn } from "@/lib/utils";
 import { dataBreve, eur, numero } from "./formato";
 import type { Origini } from "./useSchedaCliente";
 
-const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap";
-const tdc = "px-2 py-1.5 tabular-nums whitespace-nowrap";
+const th = "whitespace-nowrap px-3 py-2 text-left text-xs font-medium text-muted-foreground";
+const tdc = "px-3 py-2 tabular-nums whitespace-nowrap";
 
 /** Meta dice «connected» quando il token è vivo: tutto il resto è da sistemare. */
 const viva = (stato: string) => stato === "connected";
@@ -32,7 +32,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
     <div className="border-t">
       <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
         <PlugZap className="h-3.5 w-3.5 text-muted-foreground" />
-        <h4 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Da dove arriva</h4>
+        <h4 className="text-xs font-semibold">Da dove arriva</h4>
         {connessioni.length > 1 && (
           <span className="text-[11px] text-muted-foreground">{numero(connessioni.length)} Business Manager collegati</span>
         )}
@@ -44,7 +44,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
         </p>
       )}
       {nonScelti > 0 && (
-        <p className="mx-3 mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+        <p className="mx-3 mt-2 rounded-md bg-orange-50 px-2 py-1.5 text-[11px] text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
           {numero(nonScelti)} account pubblicitari visti dal Business Manager ma non scelti: la loro spesa non entra in
           nessun numero. Se uno di quelli è del cliente, va selezionato.
         </p>
@@ -52,7 +52,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
 
       <div className="grid gap-3 p-3 md:grid-cols-2">
         <div>
-          <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 text-xs font-semibold">
             Account pubblicitari
           </div>
           {account.length === 0 ? (
@@ -73,7 +73,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
                     <tr key={a.id} className="border-t">
                       <td className="max-w-[14rem] truncate px-2 py-1.5" title={`${a.nome} · ${a.id}`}>
                         {a.nome}
-                        {!a.scelto && <span className="ml-1 text-[10px] text-amber-700 dark:text-amber-400">non scelto</span>}
+                        {!a.scelto && <span className="ml-1 text-[10px] text-orange-700 dark:text-orange-300">non scelto</span>}
                       </td>
                       <td className={cn(tdc, "text-right font-medium")}>{a.spesa > 0 ? eur(a.spesa) : "—"}</td>
                       <td className={cn(tdc, "text-right")}>{a.lead > 0 ? numero(a.lead) : "—"}</td>
@@ -87,7 +87,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
         </div>
 
         <div>
-          <div className="mb-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mb-1 text-xs font-semibold">
             Pagine Facebook e Instagram
           </div>
           {pagine.length === 0 ? (
@@ -116,7 +116,7 @@ export function OriginiCliente({ origini, oggi }: { origini: Origini | null; ogg
                       <td className={cn(tdc, "text-right")}>
                         {pg.vendite > 0 ? `${numero(pg.vendite)} · ${eur(pg.valore)}` : "—"}
                       </td>
-                      <td className="px-2 py-1.5 text-muted-foreground">
+                      <td className="px-3 py-2 text-muted-foreground">
                         {pg.ultimo ? dataBreve(pg.ultimo, false, oggi) : "—"}
                       </td>
                     </tr>

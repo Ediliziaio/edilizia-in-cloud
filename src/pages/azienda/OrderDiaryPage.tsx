@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -24,6 +26,7 @@ export default function OrderDiaryPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const t = useT();
+  const telefono = useIsMobile();
   const { user, effectiveCompany } = useAuth();
 
   const { data: order, isLoading } = useQuery({
@@ -92,8 +95,8 @@ export default function OrderDiaryPage() {
   const caricamento = isLoading || diaryLoading || azioniLoading;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="sticky top-0 z-10 border-b border-gray-100 bg-white">
+    <div className="md:min-h-screen md:bg-gray-50">
+      {telefono ? <TestataScheda titolo={t("Registro attività")} icona={History} sotto={order && <span dir="auto">{order.order_code} · {order.description}</span>} /> : <div className="sticky top-0 z-10 border-b border-gray-100 bg-white">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
           <button
             onClick={() => navigate(`/azienda/ordini/${id}`)}
@@ -109,9 +112,9 @@ export default function OrderDiaryPage() {
             {order && <p className="truncate text-xs text-gray-400" dir="auto">{order.order_code} · {order.description}</p>}
           </div>
         </div>
-      </div>
+      </div>}
 
-      <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 py-4 max-md:px-0 max-md:py-3 sm:px-6">
         {caricamento ? (
           <div className="space-y-3">
             <Skeleton className="h-8 w-full" />

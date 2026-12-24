@@ -10,7 +10,7 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
+import { ArrowUpRight, FileSpreadsheet, FileText, Loader2, RefreshCcw, Search, Wand2, X } from "lucide-react";
 import { SpostaRendiconto } from "./SpostaRendiconto";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,19 +22,17 @@ import { RiepilogoCommittentiRendiconti, type FiltroCommittente } from "@/compon
 import { RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
-import { PeriodoDocumenti } from "@/components/orders/PeriodoDocumenti";
+import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { ScriviRendicontoScegliCommessa } from "@/components/orders/ScriviRendicontoScegliCommessa";
 import { fmtSafeDate } from "@/components/orders/TesseraGiorno";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePeriodoDocumenti } from "@/hooks/usePeriodoDocumenti";
 import { usePermissions } from "@/hooks/usePermissions";
-import { campoWorkDay } from "@/lib/campo/workDay";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { cn } from "@/lib/utils";
-import { meseValido, spostaMese } from "@/lib/orders/rapportiniMese";
-import { intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
 import { riassuntoTestata, type StatoRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 import {
   chiaveCommittente, elencoRendicontiAzienda, righeSciolteAzienda, filtraRendicontiAzienda, FILTRI_AZIENDA_VUOTI,
@@ -63,25 +61,15 @@ export default function RendicontiAzienda() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const { canViewOrderAmounts, canEditOrders } = usePermissions();
-  const [params, setParams] = useSearchParams();
-  const oggi = campoWorkDay();
-  const meseCorrente = oggi.slice(0, 7);
-  const richiesto = params.get("rap_mese");
-  const mese = meseValido(richiesto) && richiesto <= meseCorrente ? richiesto : meseCorrente;
-  const pr = params.get("rap_periodo");
-  const periodo: PeriodoRapportini = ["tutti", "mese", "ultimi30", "anno", "personalizzato"].includes(pr ?? "") ? pr as PeriodoRapportini : "mese";
-  const intervalloScelto = intervalloRapportini(periodo, oggi, mese, params.get("rap_da") ?? "", params.get("rap_a") ?? "");
-  const imposta = (patch: Record<string, string | null>) => setParams((prev) => {
-    const next = new URLSearchParams(prev);
-    for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
-    return next;
-  }, { replace: true });
+  const [params] = useSearchParams();
+  const { intervallo: intervalloScelto, imposta, comando: comandoPeriodo, mesePrima, tuttiIPeriodi } = usePeriodoDocumenti();
 
   const [filtri, setFiltri] = useState<FiltriRendicontiAzienda>(FILTRI_AZIENDA_VUOTI);
   const [cercaCommittente, setCercaCommittente] = useState("");
   const rv = params.get("rap_rvista");
   const vista: VistaRendiconti = rv === "committenti" || rv === "dafatturare" || rv === "storico" ? rv : "elenco";
   const [daRapportini, setDaRapportini] = useState(false);
+  const [pdfAperto, setPdfAperto] = useState(false);
   // «Cosa è fatturato e cosa no» ha senso su tutto: alla prima apertura il riepilogo parte da «Tutti i periodi».
   const setVista = (v: VistaRendiconti) => imposta({ rap_rvista: v === "elenco" ? null : v });
   /** «Cosa è fatturato e cosa no» si guarda su tutto: il periodo filtra solo l'Elenco, e non si tocca
@@ -206,6 +194,7 @@ export default function RendicontiAzienda() {
   const apri = (r: RendicontoAzienda) => setAperto({ id: r.id, orderId: r.order_id });
 
   const caricato = !!intervallo && !lettura.isLoading && !lettura.isError;
+  const perPdf = caricato && vista === "elenco" ? tab.ordina(filtrati).filter((r) => r.stato !== "annullato" && r.righe > 0) : [];
 
   const viste = <VisteElenco valore={vista} onCambia={setVista} label={tr("Dividi i rendiconti")}
     viste={[{ id: "elenco", nome: tr("Elenco") }, { id: "committenti", nome: tr("Per committente") }, { id: "dafatturare", nome: tr("Da fatturare") }, { id: "storico", nome: tr("Storico mensili") }]} />;
@@ -217,10 +206,10 @@ export default function RendicontiAzienda() {
                     <Button variant="outline" size="sm" onClick={() => void lettura.refetch()}><RefreshCcw className="mr-1.5 h-3.5 w-3.5" />{tr("Riprova")}</Button>
                   </div>
                 )
-              : righe.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto in questo periodo.")}</p>
-              : vista === "committenti" ? perCommittente.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
+              : righe.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet} mesePrima={vista === "elenco" ? mesePrima : null} tuttiIPeriodi={vista === "elenco" ? tuttiIPeriodi : null}>{tr("Nessun rendiconto in questo periodo.")}</DocumentiVuoti>
+              : vista === "committenti" ? perCommittente.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun committente o commessa con questo nome.")}</DocumentiVuoti>
               : <RiepilogoCommittentiRendiconti righe={perCommittente} mostraImporti={canViewOrderAmounts} onFiltra={dalRiepilogo} />
-              : filtrati.length === 0 ? <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun rendiconto con questi filtri.")}</p>
+              : filtrati.length === 0 ? <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun rendiconto con questi filtri.")}</DocumentiVuoti>
               : (
                 <div className="overflow-x-auto rounded-xl border border-slate-200">
                   <table className="w-full table-fixed border-collapse text-xs">
@@ -293,10 +282,13 @@ export default function RendicontiAzienda() {
       <TestataScheda
         titolo={tr("Rendiconti")}
         nuovo={canEditOrders ? <ScriviRendicontoScegliCommessa daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} /> : undefined}
-        altre={canEditOrders ? [{ etichetta: tr("Crea dai rapportini"), icona: Wand2, onSelect: () => setDaRapportini(true) }] : undefined}
+        altre={[
+          ...(canEditOrders ? [{ etichetta: tr("Crea dai rapportini"), icona: Wand2, onSelect: () => setDaRapportini(true) }] : []),
+          ...(perPdf.length ? [{ gruppo: tr("Esporta"), etichetta: `${tr("Rendiconti")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
+        ]}
         azioni={<>
           {lettura.isFetching && !lettura.isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={tr("Aggiornamento")} />}
-          {caricato && vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" righe={tab.ordina(filtrati).filter(r => r.stato !== "annullato" && r.righe > 0).map(r => ({
+          {caricato && vista === "elenco" && <PdfMultiplo key={companyId + JSON.stringify([filtri, intervallo])} tipo="rendiconti" aperto={pdfAperto} onAperto={setPdfAperto} righe={perPdf.map(r => ({
                   id: r.id, rendiconto: r, label: [fmtSafeDate(r.data, "dd/MM/yyyy"), "N. " + r.numero, r.commessa_nome, r.committente_nome, r.stato].join(" · "),
                 }))} />}
         </>}
@@ -334,8 +326,7 @@ export default function RendicontiAzienda() {
         ) : (
           <CorniceRendiconti
             viste={<><SceltaColonne colonne={tab.scelta} compatto />{viste}</>}
-            periodo={<PeriodoDocumenti periodo={periodo} mese={mese} nomeMese={fmtSafeDate(`${mese}-01`, "LLLL yyyy")} meseCorrente={meseCorrente} spostaMese={spostaMese}
-              da={params.get("rap_da") ?? ""} a={params.get("rap_a") ?? ""} imposta={imposta} />}
+            periodo={comandoPeriodo}
             numeri={caricato ? [
               { etichetta: tr("Rendiconti"), valore: tot.vivi },
               { etichetta: tr("Totale"), valore: formatCurrency(tot.euro) },

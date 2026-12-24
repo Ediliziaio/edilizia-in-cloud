@@ -4,27 +4,17 @@
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2, RefreshCcw, Lock } from "lucide-react";
 import { toast } from "sonner";
-import {
-  useAiModelCatalog,
-  useSyncOpenRouterCatalog,
-  TASK_META,
-  type TaskKind,
-} from "@/hooks/ai-provider";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { useAiModelCatalog, useSyncOpenRouterCatalog, TASK_META, type TaskKind } from "@/hooks/ai-provider";
 
 const TASKS: TaskKind[] = [
   "bot_operativo_titolare",
@@ -117,115 +107,95 @@ export function AdminModelConfigTab() {
   }
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Lock className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          🔒 <strong>Configurazione piattaforma</strong> — visibile e modificabile solo da SuperAdmin AEDIX. Le aziende clienti non vedono né selezionano il modello. Questa scelta impatta qualità e costo reale di ogni task.
-        </AlertDescription>
-      </Alert>
-
-      <div className="flex items-center justify-end">
-        <Button
-          variant="outline"
-          onClick={() => sync.mutate()}
-          disabled={sync.isPending}
-        >
-          {sync.isPending ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCcw className="mr-2 h-4 w-4" />
-          )}
-          Sync catalogo
+    <>
+      <BarraElenco label="Modelli per compito" destra={
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => sync.mutate()} disabled={sync.isPending}>
+          {sync.isPending ? <Loader2 className="animate-spin" /> : <RefreshCcw />}Sync catalogo
         </Button>
-      </div>
+      }>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Lock className="h-3.5 w-3.5 shrink-0" />Solo SuperAdmin AEDIX: le aziende non vedono né scelgono il modello. La scelta cambia qualità e costo reale di ogni compito.</p>
+      </BarraElenco>
 
       {whitelisted.length === 0 && (
-        <Alert variant="destructive">
-          <AlertDescription>
-            Nessun modello whitelisted nel catalogo. Esegui "Sync catalogo"
-            (richiede OPENROUTER_API_KEY settato).
-          </AlertDescription>
-        </Alert>
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          Nessun modello whitelisted nel catalogo. Esegui "Sync catalogo" (richiede OPENROUTER_API_KEY settato).
+        </p>
       )}
 
-      {TASKS.map((task) => {
-        const config = configByTask.get(task);
-        const meta = TASK_META[task];
-        return (
-          <Card key={task}>
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1">
-                  <CardTitle className="text-base">{meta.label}</CardTitle>
-                  <p className="text-xs text-muted-foreground mt-1">{meta.desc}</p>
-                  <code className="text-xs text-muted-foreground">{task}</code>
-                </div>
-                <Switch
-                  checked={config?.enabled ?? true}
-                  onCheckedChange={(enabled) =>
-                    updateMut.mutate({
-                      task_kind: task,
-                      primary_model: config?.primary_model,
-                      enabled,
-                    })
-                  }
-                  aria-label={`Abilita ${meta.label}`}
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="pt-0 space-y-3">
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1">
-                  <Label>Modello primario</Label>
-                  <Select
-                    value={config?.primary_model ?? ""}
-                    onValueChange={(v) =>
-                      updateMut.mutate({ task_kind: task, primary_model: v })
-                    }
-                    disabled={whitelisted.length === 0}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Scegli modello..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {whitelisted.map((m) => (
-                        <SelectItem key={m.model_id} value={m.model_id}>
-                          <div className="flex items-center justify-between gap-3 w-full">
-                            <span>{m.display_name ?? m.model_id}</span>
-                            <span className="text-xs text-muted-foreground ml-2">
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="whitespace-nowrap">
+              <TableHead>Compito</TableHead>
+              <TableHead>Codice</TableHead>
+              <TableHead>Modello primario</TableHead>
+              <TableHead className="text-right">Costo max per chiamata ($)</TableHead>
+              <TableHead>Attivo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {TASKS.map((task) => {
+              const config = configByTask.get(task);
+              const meta = TASK_META[task];
+              return (
+                <TableRow key={task} className="whitespace-nowrap">
+                  <TableCell>
+                    <div className="font-medium">{meta.label}</div>
+                    <div className="max-w-80 truncate text-xs text-muted-foreground" title={meta.desc}>{meta.desc}</div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{task}</TableCell>
+                  <TableCell>
+                    <Select
+                      value={config?.primary_model ?? ""}
+                      onValueChange={(v) => updateMut.mutate({ task_kind: task, primary_model: v })}
+                      disabled={whitelisted.length === 0}
+                    >
+                      <SelectTrigger className="h-8 w-80 max-w-full text-xs" aria-label={`Modello per ${meta.label}`}><SelectValue placeholder="Scegli modello..." /></SelectTrigger>
+                      <SelectContent>
+                        {whitelisted.map((m) => (
+                          <SelectItem key={m.model_id} value={m.model_id}>
+                            {m.display_name ?? m.model_id}
+                            <span className="ml-2 text-xs text-muted-foreground">
                               ${Number(m.pricing_input_usd_1m ?? 0).toFixed(2)}/1M in · ${Number(m.pricing_output_usd_1m ?? 0).toFixed(2)}/1M out
                             </span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label>Costo max per chiamata ($)</Label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    defaultValue={Number(config?.max_cost_usd_per_call ?? 0.2)}
-                    onBlur={(e) => {
-                      const v = Number(e.target.value);
-                      if (v !== Number(config?.max_cost_usd_per_call ?? 0.2)) {
-                        updateMut.mutate({
-                          task_kind: task,
-                          primary_model: config?.primary_model,
-                          max_cost_usd_per_call: v,
-                        });
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      aria-label={`Costo massimo per chiamata, ${meta.label}`}
+                      className="ml-auto h-8 w-24 text-right tabular-nums"
+                      defaultValue={Number(config?.max_cost_usd_per_call ?? 0.2)}
+                      onBlur={(e) => {
+                        const v = Number(e.target.value);
+                        if (v !== Number(config?.max_cost_usd_per_call ?? 0.2)) {
+                          updateMut.mutate({
+                            task_kind: task,
+                            primary_model: config?.primary_model,
+                            max_cost_usd_per_call: v,
+                          });
+                        }
+                      }}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Switch
+                      checked={config?.enabled ?? true}
+                      onCheckedChange={(enabled) => updateMut.mutate({ task_kind: task, primary_model: config?.primary_model, enabled })}
+                      aria-label={`Abilita ${meta.label}`}
+                    />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent></Card>
+    </>
   );
 }

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -29,6 +29,15 @@ export function MonthlyTimeline({ months, selectedMonth, onSelectMonth, year, on
 
   const currentYear = new Date().getFullYear();
 
+  // Dove i mesi non ci stanno tutti scorrono: quello scelto (o quello di oggi) si porta in vista, senza muovere la pagina.
+  const scorre = useRef<HTMLDivElement>(null);
+  const inVista = selectedMonth ?? currentMonthKey;
+  useEffect(() => {
+    const riga = scorre.current;
+    const cella = riga?.querySelector<HTMLElement>(`[data-mese="${inVista}"]`);
+    if (riga && cella) riga.scrollLeft = cella.offsetLeft - (riga.clientWidth - cella.clientWidth) / 2;
+  }, [inVista, year, months.length]);
+
   // Totali dell'anno: in fondo alla riga, col dettaglio nel tooltip.
   const yearTotals = useMemo(() => {
     let docs = 0, amount = 0, imponibile = 0, iva = 0;
@@ -45,7 +54,7 @@ export function MonthlyTimeline({ months, selectedMonth, onSelectMonth, year, on
     /* 26/11/2026: una riga sola, sempre in vista. Prima erano 126px (tre righe per mese) e
        stava dietro il bottone «Mesi»: la somma del mese non si vedeva più. Qui ogni mese è
        sigla + totale; documenti, imponibile e IVA restano nel tooltip. */
-    <div className="flex items-stretch overflow-x-auto rounded-lg border bg-card text-xs scrollbar-none">
+    <div className="flex items-stretch overflow-hidden rounded-lg border bg-card text-xs">
       <div className="flex shrink-0 items-center gap-0.5 border-r bg-muted/40 px-1">
         <Button variant="ghost" size="sm" className="h-6 w-5 p-0" aria-label={t("Anno precedente")} onClick={() => onYearChange(year - 1)}>
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -56,13 +65,14 @@ export function MonthlyTimeline({ months, selectedMonth, onSelectMonth, year, on
         </Button>
       </div>
 
-      <div role="group" aria-label={t("Filtra documenti per mese")} className="flex flex-1">
+      <div ref={scorre} role="group" aria-label={t("Filtra documenti per mese")} className="relative flex min-w-0 flex-1 overflow-x-auto scrollbar-none">
         {months.map((month) => {
           const isSelected = selectedMonth === month.key;
           const isCurrent = month.key === currentMonthKey;
           return (
             <button
               key={month.key}
+              data-mese={month.key}
               aria-pressed={isSelected}
               title={month.docCount > 0
                 ? t("{label} {year}: {docCount} doc · totale {totalAmount} · imponibile {imponibile} · IVA {iva}", { label: nomeMese(month), year: String(month.year ?? ""), docCount: String(month.docCount ?? ""), totalAmount: formatCurrency(month.totalAmount), imponibile: formatCurrency(month.imponibile), iva: formatCurrency(month.iva) })
@@ -86,7 +96,7 @@ export function MonthlyTimeline({ months, selectedMonth, onSelectMonth, year, on
       </div>
 
       <div
-        className="flex shrink-0 items-center gap-1.5 bg-muted/40 px-2"
+        className="flex shrink-0 items-center gap-1.5 border-l bg-muted/40 px-2"
         aria-label={t("Totale {year}", { year: String(year ?? "") })}
         title={t("{docs} doc · {amount}", { docs: String(yearTotals.docs ?? ""), amount: formatCurrency(yearTotals.amount) }) + ` · ${t("Imp. {imponibile}", { imponibile: formatCurrency(yearTotals.imponibile) })} · IVA ${formatCurrency(yearTotals.iva)}`}
       >

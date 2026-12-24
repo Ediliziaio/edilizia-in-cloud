@@ -2,8 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Timer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { outreachRpc } from "@/components/admin/outreach/outreachRpc";
+import { Riquadro } from "./Riquadro";
 
 interface Gruppo {
   sorgente: string; campagna: string | null; sequenza: string | null;
@@ -43,7 +45,7 @@ export function CrmSpeedToLead({ companyId, days: richiesti }: { companyId: stri
   const buckets = m ? [
     { label: "0–5 min", n: m.entro_5, color: "bg-emerald-600" },
     { label: "5–60 min", n: m.entro_ora, color: "bg-emerald-400" },
-    { label: "1–24 h", n: m.entro_giorno, color: "bg-amber-500" },
+    { label: "1–24 h", n: m.entro_giorno, color: "bg-orange-300" },
     { label: "Oltre 24 h", n: m.oltre, color: "bg-orange-500" },
     { label: "Da contattare", n: m.totale - m.contattati, color: "bg-muted-foreground/50" },
   ] : [];
@@ -51,84 +53,71 @@ export function CrmSpeedToLead({ companyId, days: richiesti }: { companyId: stri
   const paginaVisibile = Math.min(pagina, Math.max(0, Math.ceil((m?.gruppi.length ?? 0) / RIGHE) - 1));
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-          <Timer className="h-4 w-4" aria-hidden="true" /> Tempo al primo contatto riuscito
-          <span className="ml-auto text-xs font-normal text-muted-foreground">Lead degli ultimi {days} giorni{richiesti > days && " (il massimo)"}</span>
-        </div>
-        {q.isPending ? <p role="status" className="text-sm text-muted-foreground">Caricamento dei risultati…</p>
-          : q.isError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-              Risultati momentaneamente indisponibili.
-              <Button variant="outline" size="sm" onClick={() => void q.refetch()}>Riprova</Button>
+    <Riquadro titolo="Tempo al primo contatto riuscito" icona={Timer} nota={`Lead degli ultimi ${days} giorni${richiesti > days ? " (il massimo)" : ""}`}
+      inAttesa={q.isPending} vuoto={m && !m.totale && "Nessun nuovo lead nel periodo."}
+      errore={q.isError && <>Risultati momentaneamente indisponibili. <Button variant="outline" size="sm" className="ml-2" onClick={() => void q.refetch()}>Riprova</Button></>}>
+      {m && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-2">
+              <dl className="flex flex-wrap gap-x-6 gap-y-2">
+                <div><dt className="text-xs text-muted-foreground">Tempo mediano</dt>
+                  <dd className="text-lg font-semibold leading-tight tabular-nums">{m.mediana_secondi == null ? "—" : durata(m.mediana_secondi)}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Contattati entro 24 h</dt>
+                  <dd className="text-lg font-semibold leading-tight tabular-nums">{entro24}%</dd></div>
+              </dl>
+              <p className="text-xs text-muted-foreground">
+                {numero(m.manuali)} manuali · {numero(m.automatici)} automatici
+                {m.non_tracciati > 0 && ` · ${numero(m.non_tracciati)} di origine operativa non registrata`}
+              </p>
             </div>
-          ) : !m?.totale ? <p className="text-sm text-muted-foreground">Nessun nuovo lead nel periodo.</p>
-            : (
-              <>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap gap-5">
-                      <div><p className="text-xs text-muted-foreground">Tempo mediano</p>
-                        <p className="text-2xl font-bold">{m.mediana_secondi == null ? "—" : durata(m.mediana_secondi)}</p></div>
-                      <div><p className="text-xs text-muted-foreground">Contattati entro 24 h</p>
-                        <p className="text-2xl font-bold">{entro24}%</p></div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {numero(m.manuali)} manuali · {numero(m.automatici)} automatici
-                      {m.non_tracciati > 0 && ` · ${numero(m.non_tracciati)} di origine operativa non registrata`}
-                    </p>
+            <div className="space-y-1.5">
+              {buckets.map((b) => (
+                <div key={b.label} className="flex items-center gap-2 text-xs">
+                  <span className="w-24 shrink-0 text-muted-foreground">{b.label}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded bg-muted" aria-hidden="true">
+                    <div className={`h-full rounded ${b.color}`} style={{ width: `${100 * b.n / m.totale}%` }} />
                   </div>
-                  <div className="space-y-1.5">
-                    {buckets.map((b) => (
-                      <div key={b.label} className="flex items-center gap-2 text-xs">
-                        <span className="w-24 shrink-0 text-muted-foreground">{b.label}</span>
-                        <div className="h-2 flex-1 overflow-hidden rounded bg-muted" aria-hidden="true">
-                          <div className={`h-full rounded ${b.color}`} style={{ width: `${100 * b.n / m.totale}%` }} />
-                        </div>
-                        <span className="w-9 text-right tabular-nums">{numero(b.n)}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <span className="w-9 text-right tabular-nums">{numero(b.n)}</span>
                 </div>
-                <details className="rounded-md border px-3 py-2">
-                  <summary className="cursor-pointer text-sm font-medium">
-                    Per sorgente e campagna · {numero(m.risposte)} risposte · {numero(m.demo)} demo · {numero(m.vinti)} vinti
-                  </summary>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Lead distinti, con risposte email, demo e vittorie registrate dopo il primo contatto riuscito.
-                    La sequenza indica il primo invio tracciato.
-                  </p>
-                  <div className="overflow-x-auto">
-                    <table className="mt-2 w-full text-sm">
-                      <thead className="text-left text-xs text-muted-foreground">
-                        <tr>{["Sorgente / campagna", "Sequenza", "Lead", "Contattati", "Risposte", "Demo", "Vinti"].map((nome) => (
-                          <th key={nome} scope="col" className="px-2 py-1.5 font-medium">{nome}</th>
-                        ))}</tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {m.gruppi.slice(paginaVisibile * RIGHE, (paginaVisibile + 1) * RIGHE).map((g) => (
-                          <tr key={JSON.stringify([g.sorgente, g.campagna, g.sequenza])}>
-                            <th scope="row" className="min-w-32 px-2 py-1.5 text-left font-medium">{g.sorgente}
-                              {g.campagna && <span className="block text-xs font-normal text-muted-foreground">{g.campagna}</span>}
-                            </th>
-                            <td className="px-2 py-1.5">{g.sequenza ?? "—"}</td>
-                            {[g.lead, g.contattati, g.risposte, g.demo, g.vinti].map((n, i) => (
-                              <td key={i} className="px-2 py-1.5 tabular-nums">{numero(n)}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {m.gruppi.length > RIGHE && <div className="flex justify-end gap-2 pt-2">
-                    <Button size="sm" variant="outline" disabled={!paginaVisibile} onClick={() => setPagina(paginaVisibile - 1)}>Indietro</Button>
-                    <Button size="sm" variant="outline" disabled={(paginaVisibile + 1) * RIGHE >= m.gruppi.length} onClick={() => setPagina(paginaVisibile + 1)}>Avanti</Button>
-                  </div>}
-                </details>
-              </>
-            )}
-      </CardContent>
-    </Card>
+              ))}
+            </div>
+          </div>
+          <details className="mt-3 rounded-md border">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">
+              Per sorgente e campagna · {numero(m.risposte)} risposte · {numero(m.demo)} demo · {numero(m.vinti)} vinti
+            </summary>
+            <p className="px-3 pb-2 text-xs text-muted-foreground">
+              Lead distinti, con risposte email, demo e vittorie registrate dopo il primo contatto riuscito.
+              La sequenza indica il primo invio tracciato.
+            </p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sorgente</TableHead><TableHead>Campagna</TableHead><TableHead>Sequenza</TableHead>
+                  {["Lead", "Contattati", "Risposte", "Demo", "Vinti"].map((nome) => <TableHead key={nome} className="text-right">{nome}</TableHead>)}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {m.gruppi.slice(paginaVisibile * RIGHE, (paginaVisibile + 1) * RIGHE).map((g) => (
+                  <TableRow key={JSON.stringify([g.sorgente, g.campagna, g.sequenza])}>
+                    <TableCell className="font-medium">{g.sorgente}</TableCell>
+                    <TableCell className="max-w-64 truncate" title={g.campagna ?? undefined}>{g.campagna || "—"}</TableCell>
+                    <TableCell className="max-w-64 truncate" title={g.sequenza ?? undefined}>{g.sequenza ?? "—"}</TableCell>
+                    {[g.lead, g.contattati, g.risposte, g.demo, g.vinti].map((n, i) => (
+                      <TableCell key={i} className="text-right tabular-nums">{numero(n)}</TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {m.gruppi.length > RIGHE && <div className="flex justify-end gap-2 border-t p-2">
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={!paginaVisibile} onClick={() => setPagina(paginaVisibile - 1)}>Indietro</Button>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={(paginaVisibile + 1) * RIGHE >= m.gruppi.length} onClick={() => setPagina(paginaVisibile + 1)}>Avanti</Button>
+            </div>}
+          </details>
+        </>
+      )}
+    </Riquadro>
   );
 }

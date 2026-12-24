@@ -65,8 +65,8 @@ export function LetturaAppunti({esito, inAttesa, seleziona, aggiorna}:Props) {
               className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 font-medium text-blue-800 hover:bg-blue-50"
               onClick={()=>cambia(modifica===r?null:r)}><Pencil size={12}/>Orario</button>}
           </div>
-          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-2 py-2 text-amber-950">
-            <AlertTriangle size={15} className="shrink-0 text-amber-700"/>
+          {problemi.map((c,i)=><div key={i} role="status" className="flex items-start gap-2 rounded-lg bg-orange-50 px-2 py-2 text-orange-950">
+            <AlertTriangle size={15} className="shrink-0 text-orange-700"/>
             <span><strong>{c.risorse}</strong> · Sovrapposizione con {c.altro} dalle <strong>{c.da}</strong> alle <strong>{c.a}</strong></span>
           </div>)}
           {fascia && aggiorna && modifica===r && !inAttesa && <Orario fascia={fascia} chiudi={()=>cambia(null)}
@@ -74,7 +74,7 @@ export function LetturaAppunti({esito, inAttesa, seleziona, aggiorna}:Props) {
         </div>;
       })}
       {(tutte || righe.length<esito.righe.length) && <button type="button" className="p-2 font-medium underline" onClick={()=>mostra(!tutte)}>{tutte?"Mostra meno":"Mostra tutte le righe"}</button>}
-      {altre.length>0 && <ul aria-live="polite" className="space-y-1 bg-amber-50 p-2 text-amber-950">
+      {altre.length>0 && <ul aria-live="polite" className="space-y-1 bg-orange-50 p-2 text-orange-950">
         {altre.map(a=><li key={a}>{a}</li>)}
       </ul>}
     </fieldset>}

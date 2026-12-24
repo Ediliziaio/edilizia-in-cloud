@@ -207,7 +207,7 @@ describe("Lavorazioni e squadra", () => {
 
     fireEvent.click(dialog.getByRole("button", { name: /^Riepilogo$/ }));
     expect(dialog.getByRole("button", { name: "Completa le date: Opere murarie" })).toBeVisible();
-    fireEvent.click(dialog.getByRole("button", { name: /^Chi lavora$/ }));
+    fireEvent.click(dialog.getByRole("button", { name: /^Chi lavora/ }));
     fireEvent.click(dialog.getByRole("button", { name: "Dettagli avanzati di assegnazione" }));
     expect(dialog.getAllByLabelText("Assegnazioni di Opere murarie")).toHaveLength(1);
     expect(dialog.getByRole("button", { name: /^Ditta$/ })).toBeVisible();
@@ -343,7 +343,7 @@ describe("Lavorazioni e squadra", () => {
     apri();
     fireEvent.click(screen.getByRole("button", { name: "Scheda di Opere murarie" }));
     const dialogo = screen.getByRole("dialog", { name: "Organizza il lavoro" });
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Previsionale" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /^Previsionale/ }));
     expect(within(dialogo).getByLabelText("Totale manodopera pianificata della fase")).toHaveTextContent(/16 h · 416,00/);
     expect(within(dialogo).getByText("Posa demo · Squadra demo")).toBeInTheDocument();
     expect(within(dialogo).getByText(/23\/11\/2026 – 24\/11\/2026 · 2 gg · 4 h/)).toBeInTheDocument();

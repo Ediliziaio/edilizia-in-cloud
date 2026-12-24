@@ -46,12 +46,6 @@ describe("Admin Portale — UI polish round 3", () => {
         /\{!hideAudienceUi && \(\s*<InfoTile label=(?:"Accesso"|\{(?:t|tr|tTesto)\("Accesso"\)\})/,
       );
     });
-
-    it("grid cols ridotto a grid-cols-3 quando InfoTile Accesso nascosto", () => {
-      expect(portalPageSource).toContain(
-        'cn("mt-5 grid gap-3", hideAudienceUi ? "grid-cols-3" : "grid-cols-2")',
-      );
-    });
   });
 
   describe("Dialog 'Crea corso': Audience select nascosta in admin", () => {

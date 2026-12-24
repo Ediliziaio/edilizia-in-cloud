@@ -14,8 +14,8 @@ import { useSearchParams } from "react-router-dom";
 import { Users, Building, Shield } from "lucide-react";
 import PlatformTeamTab from "@/components/admin/settings/PlatformTeamTab";
 import MultiCompanyUsersTab from "@/components/admin/settings/MultiCompanyUsersTab";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs, type AdminHubTab } from "@/components/admin/AdminHubTabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 
 type TeamTab = "team" | "multi-company";
 const VALID_TABS: readonly TeamTab[] = ["team", "multi-company"];
@@ -57,23 +57,11 @@ export default function AdminSettingsSuperAdmins() {
   ];
 
   return (
-    <div className="space-y-4 pb-20 sm:space-y-6 sm:pb-0">
-      <AdminHeroHeader
-        icon={Shield}
-        title="Gestione Team"
-        subtitle="Team interno e utenti multi-azienda in un'unica vista."
-      />
-
-      {/* Tab navigation in alto — stesso pattern degli hub admin */}
-      <AdminHubTabs<TeamTab>
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Sezioni gestione team"
-        tabs={tabs as AdminHubTab<TeamTab>[]}
-      />
-
-      {activeTab === "team" && <PlatformTeamTab />}
-      {activeTab === "multi-company" && <MultiCompanyUsersTab />}
-    </div>
+    <PaginaAzienda titolo="Gestione Team" icona={Shield}
+      schede={{ label: "Sezioni gestione team", voci: tabs.map(({ description, ...voce }) => ({ ...voce, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as TeamTab) }}>
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
+        {activeTab === "team" ? <PlatformTeamTab /> : <MultiCompanyUsersTab />}
+      </TabsContent>
+    </PaginaAzienda>
   );
 }

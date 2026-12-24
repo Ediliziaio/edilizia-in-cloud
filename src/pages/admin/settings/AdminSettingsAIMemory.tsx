@@ -1,33 +1,28 @@
-import { jsonPayload } from "@/lib/jsonPayload";
-/**
- * AdminSettingsAIMemory — Gestione Memoria Silvio per tutte le aziende.
- * SOLO SuperAdmin. Selettore azienda + visualizzazione fatti + sintesi.
- */
-
+/** Quello che Silvio ricorda di ogni azienda: fatti singoli e sintesi delle conversazioni. Solo super admin. */
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import {
-  Brain, RefreshCw, Pencil, Trash2, Sparkles, Calendar, Tag, Bot, MessageSquare,
-  Building2,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { jsonPayload } from "@/lib/jsonPayload";
+import { Pencil, RefreshCw, Trash2 } from "lucide-react";
 
 interface BrainFact {
   id: string;
@@ -54,12 +49,15 @@ interface ChatSummary {
 
 interface CompanyMini { id: string; name: string }
 
-const SOURCE_LABELS: Record<string, { label: string; color: string }> = {
-  manual: { label: "Manuale", color: "bg-blue-100 text-blue-700" },
-  auto_chat: { label: "Auto da chat", color: "bg-violet-100 text-violet-700" },
-  auto: { label: "Automatico", color: "bg-emerald-100 text-emerald-700" },
-  chat: { label: "Da conversazione", color: "bg-violet-100 text-violet-700" },
+const ORIGINI: Record<string, string> = {
+  manual: "Scritto a mano",
+  auto_chat: "Dalle chat",
+  auto: "Automatico",
+  chat: "Da una conversazione",
 };
+
+const giorno = (d: string) => new Date(d).toLocaleDateString("it-IT");
+const valoreLeggibile = (v: unknown) => typeof v === "string" ? v : JSON.stringify(v, null, 2);
 
 export default function AdminSettingsAIMemory() {
   const qc = useQueryClient();
@@ -67,8 +65,8 @@ export default function AdminSettingsAIMemory() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>("");
   const [editingFact, setEditingFact] = useState<BrainFact | null>(null);
   const [factSearch, setFactSearch] = useState("");
+  const [vista, setVista] = useState<"facts" | "summaries">("facts");
 
-  // Lista aziende con almeno un fatto / summary
   const { data: companies } = useQuery({
     queryKey: ["admin_silvio_memory_companies"],
     queryFn: async () => {
@@ -81,7 +79,7 @@ export default function AdminSettingsAIMemory() {
     },
   });
 
-  const { data: facts, isLoading: factsLoading } = useQuery({
+  const { data: facts, isLoading: factsLoading, error: factsError } = useQuery({
     queryKey: ["admin_silvio_brain_facts", selectedCompanyId],
     queryFn: async () => {
       if (!selectedCompanyId) return [];
@@ -96,7 +94,7 @@ export default function AdminSettingsAIMemory() {
     enabled: !!selectedCompanyId,
   });
 
-  const { data: summaries } = useQuery({
+  const { data: summaries, isLoading: summariesLoading, error: summariesError } = useQuery({
     queryKey: ["admin_silvio_chat_summaries", selectedCompanyId],
     queryFn: async () => {
       if (!selectedCompanyId) return [];
@@ -131,7 +129,7 @@ export default function AdminSettingsAIMemory() {
     onSuccess: (result) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const r = result as any;
-      toast.success(`Estrazione globale: ${r.processed}/${r.total_targets} processati, +${r.facts_added_total} fatti`);
+      toast.success(`Memoria aggiornata: ${r.processed} su ${r.total_targets}, ${r.facts_added_total} fatti nuovi`);
       qc.invalidateQueries({ queryKey: ["admin_silvio_brain_facts"] });
       qc.invalidateQueries({ queryKey: ["admin_silvio_chat_summaries"] });
     },
@@ -160,183 +158,96 @@ export default function AdminSettingsAIMemory() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const errore = factsError ?? summariesError;
+  const mostraFatti = vista === "facts";
+
   return (
-    <div className="space-y-5">
-      <Alert>
-        <Brain className="h-4 w-4" />
-        <AlertDescription>
-          <strong>Memoria Silvio (SuperAdmin)</strong> — Visualizza e gestisci la memoria long-term
-          di Silvio per ogni azienda. I fatti sono iniettati nel system prompt al volo per
-          rispondere con contesto. Solo SuperAdmin ha accesso (le aziende non vedono questi dati).
-        </AlertDescription>
-      </Alert>
-
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2 flex-1 max-w-md">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
+    <>
+      <ComandiPagina altre={[{ etichetta: extractMut.isPending ? "Aggiorno la memoria…" : "Aggiorna la memoria di tutte le aziende", icona: RefreshCw, onSelect: () => void handleGlobalExtraction(), disabled: extractMut.isPending }]} />
+      <Riquadro
+        titolo="Memoria di Silvio"
+        nota="La usa per rispondere sapendo con chi parla. Le aziende non la vedono."
+        pieno
+        azioni={
           <Select value={selectedCompanyId} onValueChange={setSelectedCompanyId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Seleziona azienda…" />
-            </SelectTrigger>
-            <SelectContent>
-              {(companies ?? []).map(c => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
+            <SelectTrigger aria-label="Azienda della memoria" className={`${TENDINA_STATO_BARRA} sm:w-56`}><SelectValue placeholder="Scegli l'azienda" /></SelectTrigger>
+            <SelectContent>{(companies ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
           </Select>
-        </div>
-          <Button
-            variant="outline"
-            onClick={handleGlobalExtraction}
-            disabled={extractMut.isPending}
-            className="gap-2"
-            title="Esegue l'estrazione memoria su tutte le aziende"
-          >
-          <RefreshCw className={cn("h-4 w-4", extractMut.isPending && "animate-spin")} />
-          {extractMut.isPending ? "Estraggo…" : "Trigger extraction globale"}
-        </Button>
-      </div>
-
-      {!selectedCompanyId ? (
-        <Alert>
-          <Sparkles className="h-4 w-4" />
-          <AlertDescription>Seleziona un'azienda per vedere la sua memoria Silvio.</AlertDescription>
-        </Alert>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Card>
-              <CardHeader className="pb-2"><CardDescription>Fatti totali</CardDescription></CardHeader>
-              <CardContent><div className="text-2xl font-bold">{facts?.length ?? "—"}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2"><CardDescription>Confidence alta</CardDescription></CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{(facts ?? []).filter(f => f.confidence >= 0.9).length}</div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2"><CardDescription>Sintesi chat</CardDescription></CardHeader>
-              <CardContent><div className="text-2xl font-bold">{summaries?.length ?? "—"}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2"><CardDescription>Auto-estratti</CardDescription></CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">
-                  {(facts ?? []).filter(f => f.source.startsWith("auto")).length}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Tabs defaultValue="facts" className="space-y-4">
-            <TabsList>
-              <TabsTrigger value="facts" className="gap-1.5">
-                <Sparkles className="h-4 w-4" /> Fatti ({facts?.length ?? 0})
-              </TabsTrigger>
-              <TabsTrigger value="summaries" className="gap-1.5">
-                <MessageSquare className="h-4 w-4" /> Sintesi ({summaries?.length ?? 0})
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="facts" className="space-y-3">
-              <Input
-                placeholder="Cerca chiave o valore…"
-                value={factSearch}
-                onChange={(e) => setFactSearch(e.target.value)}
-                className="max-w-md"
-              />
-              {factsLoading ? (
-                <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div>
-              ) : !filteredFacts.length ? (
-                <Alert>
-                  <Bot className="h-4 w-4" />
-                  <AlertDescription>Nessun fatto trovato per questa azienda.</AlertDescription>
-                </Alert>
-              ) : (
-                <div className="space-y-2">
-                  {filteredFacts.map(f => (
-                    <Card key={f.id}>
-                      <CardContent className="p-3 flex items-start gap-3">
-                        <div className="rounded-md ring-1 ring-violet-200 bg-violet-50 p-2 shrink-0">
-                          <Sparkles className="h-4 w-4 text-violet-700" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-mono font-semibold">{f.fact_key}</span>
-                            <Badge className={cn("text-[10px]", SOURCE_LABELS[f.source]?.color ?? "bg-slate-100")}>
-                              {SOURCE_LABELS[f.source]?.label ?? f.source}
-                            </Badge>
-                            <Badge variant="outline" className="text-[10px]">conf. {f.confidence.toFixed(2)}</Badge>
-                          </div>
-                          <pre className="text-xs text-muted-foreground mt-1 whitespace-pre-wrap break-words font-mono">
-                            {JSON.stringify(f.fact_value, null, 2)}
-                          </pre>
-                          {f.notes && (
-                            <p className="text-[10px] text-muted-foreground mt-1 italic">📝 {f.notes}</p>
-                          )}
-                        </div>
-                        <div className="flex gap-1 shrink-0">
-                          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditingFact(f)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon" variant="ghost" className="h-7 w-7"
-                            onClick={async () => { if (await confirm({ title: `Eliminare "${f.fact_key}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteFactMut.mutate(f.id); }}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
+        }
+      >
+        {!selectedCompanyId ? (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">Scegli un'azienda per vedere che cosa ricorda Silvio.</p>
+        ) : (
+          <>
+            {errore && <Avviso critico className="m-3">Non riesco a leggere la memoria: {(errore as Error).message}</Avviso>}
+            <div className="space-y-2.5 px-3 py-2.5 sm:px-4">
+              <Valori voci={[
+                { nome: "Fatti", valore: facts?.length ?? "—" },
+                { nome: "Molto sicuri", valore: (facts ?? []).filter((f) => f.confidence >= 0.9).length, spiega: "Sicurezza dal 90% in su" },
+                { nome: "Trovati da sola", valore: (facts ?? []).filter((f) => f.source.startsWith("auto")).length },
+                { nome: "Sintesi", valore: summaries?.length ?? "—", spiega: "Le ultime 30" },
+              ]} />
+              <BarraElenco label="Filtra la memoria" destra={
+                <VisteElenco<string> label="Memoria" valore={vista} onCambia={(id) => setVista(id as typeof vista)}
+                  viste={[{ id: "facts", nome: "Fatti" }, { id: "summaries", nome: "Sintesi" }]} />
+              }>
+                {mostraFatti && <CampoRicerca etichetta="Cerca nei fatti" placeholder="Nome o valore…" valore={factSearch} onCambia={setFactSearch} />}
+              </BarraElenco>
+            </div>
+            <div className="border-t">
+              {(mostraFatti ? factsLoading : summariesLoading) ? (
+                <div className="space-y-2 p-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+              ) : mostraFatti ? (
+                !filteredFacts.length ? <p className="p-6 text-center text-sm text-muted-foreground">{factsError ? "Elenco non disponibile." : factSearch ? "Nessun fatto con questa ricerca." : "Nessun fatto per questa azienda."}</p> : (
+                  <ElencoTabella
+                    nome="Fatti ricordati"
+                    righe={filteredFacts}
+                    chiave={(f) => f.id}
+                    colonne={[
+                      { titolo: "Fatto", cella: (f) => f.fact_key, classe: "max-w-64 truncate", suggerimento: (f) => f.fact_key },
+                      { titolo: "Valore", cella: (f) => <TestoLungo testo={valoreLeggibile(f.fact_value)} />, telefono: "intera" },
+                      { titolo: "Origine", cella: (f) => ORIGINI[f.source] ?? f.source },
+                      { titolo: "Sicurezza", numero: true, cella: (f) => `${Math.round(f.confidence * 100)}%` },
+                      { titolo: "Note", cella: (f) => f.notes || "—", classe: "max-w-56 truncate", suggerimento: (f) => f.notes },
+                      { titolo: "Aggiornato", cella: (f) => giorno(f.updated_at) },
+                    ]}
+                    comandi={(f) => (
+                      <>
+                        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Modifica ${f.fact_key}`} onClick={() => setEditingFact(f)}><Pencil className="h-3.5 w-3.5" /></Button>
+                        <Button
+                          size="icon" variant="ghost" className="h-7 w-7 text-destructive" aria-label={`Elimina ${f.fact_key}`}
+                          onClick={async () => { if (await confirm({ title: `Eliminare "${f.fact_key}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteFactMut.mutate(f.id); }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  />
+                )
+              ) : !summaries?.length ? <p className="p-6 text-center text-sm text-muted-foreground">{summariesError ? "Elenco non disponibile." : "Nessuna sintesi per questa azienda."}</p> : (
+                <ElencoTabella
+                  nome="Sintesi delle conversazioni"
+                  righe={summaries}
+                  chiave={(s) => s.id}
+                  colonne={[
+                    { titolo: "Periodo", cella: (s) => `${giorno(s.period_start)} - ${giorno(s.period_end)}` },
+                    { titolo: "Sintesi", cella: (s) => <TestoLungo testo={s.summary} className="xl:max-w-2xl" />, telefono: "intera" },
+                    { titolo: "Messaggi", numero: true, cella: (s) => s.messages_count },
+                    { titolo: "Argomenti", cella: (s) => s.topics?.join(", ") || "—", classe: "max-w-72 truncate", suggerimento: (s) => s.topics?.join(", ") },
+                  ]}
+                />
               )}
-            </TabsContent>
-
-            <TabsContent value="summaries">
-              {!summaries?.length ? (
-                <Alert><MessageSquare className="h-4 w-4" /><AlertDescription>Nessuna sintesi.</AlertDescription></Alert>
-              ) : (
-                <div className="space-y-2">
-                  {summaries.map(s => (
-                    <Card key={s.id}>
-                      <CardContent className="p-3">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(s.period_start).toLocaleDateString("it-IT")} → {new Date(s.period_end).toLocaleDateString("it-IT")}
-                          </span>
-                          <Badge variant="outline" className="text-[10px]">{s.messages_count} msg</Badge>
-                        </div>
-                        <p className="text-sm">{s.summary}</p>
-                        {s.topics && s.topics.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-2">
-                            {s.topics.map((t, i) => (
-                              <Badge key={i} variant="secondary" className="text-[10px]">
-                                <Tag className="h-2.5 w-2.5 mr-1" />{t}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-          </Tabs>
-        </>
-      )}
+            </div>
+          </>
+        )}
+      </Riquadro>
 
       {editingFact && (
         <EditFactDialog fact={editingFact} onClose={() => setEditingFact(null)} />
       )}
-    </div>
+    </>
   );
 }
-
-// ════════════════════════════════════════════════════════════════════════════
 
 function EditFactDialog({ fact, onClose }: { fact: BrainFact; onClose: () => void }) {
   const qc = useQueryClient();
@@ -366,17 +277,17 @@ function EditFactDialog({ fact, onClose }: { fact: BrainFact; onClose: () => voi
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Modifica fatto: {fact.fact_key}</DialogTitle>
-          <DialogDescription>Salvato come "manuale" (confidence 1.0).</DialogDescription>
+          <DialogTitle>{fact.fact_key}</DialogTitle>
+          <DialogDescription>Quello che scrivi qui vale come sicuro al 100% e risulta scritto a mano.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
-            <label className="text-sm font-medium">Valore (JSON)</label>
-            <Textarea rows={6} value={valueText} onChange={(e) => setValueText(e.target.value)} className="font-mono text-xs" />
+            <Label htmlFor="fatto-valore">Valore</Label>
+            <Textarea id="fatto-valore" rows={6} value={valueText} onChange={(e) => setValueText(e.target.value)} className="font-mono text-xs" />
           </div>
           <div>
-            <label className="text-sm font-medium">Note</label>
-            <Input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Note opzionali" />
+            <Label htmlFor="fatto-note">Note</Label>
+            <Input id="fatto-note" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Facoltative" />
           </div>
         </div>
         <DialogFooter>

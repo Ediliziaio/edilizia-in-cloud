@@ -1,39 +1,18 @@
 /**
- * AdminSettingsEmail — shell di configurazione email piattaforma.
- *
- * Layout moderno sidebar + main area, allineato a pattern UX di /azienda/email.
- * Mantiene gli 8 tab esistenti e i loro sub-component (NON modificati).
- *
- * Desktop (≥md):
- *   ┌─────────────┬───────────────────────────────┐
- *   │ SIDEBAR     │ MAIN (Card)                   │
- *   │ icone+label │ contenuto sub-component       │
- *   │ active hl   │ lazy-mounted on first visit   │
- *   └─────────────┴───────────────────────────────┘
- *
- * Mobile (<md):
- *   - Sidebar collassata in <Select> compatto in alto.
- *   - Main area sotto, full-width.
- *
- * URL state: ?tab=<id> via useSearchParams (replace mode, niente history pollution).
- * Lazy-mount: pattern visitedTabs preservato, ogni tab montato solo dopo prima visita.
- */
-/**
  * AdminSettingsEmail — la pagina Email della piattaforma, con UN solo livello di schede.
  *
  * Prima c'erano schede dentro schede (la «Configurazione» ne aveva altre sei, con nomi
  * inglesi: Delivery Log, Outbox, Rate Limits…) e «Mittente e aspetto» e «Dominio» stavano
  * in due pagine a parte. Ora è tutto qui, una scheda per argomento (30/10/2026).
  *
- * Desktop (≥md): elenco delle schede a sinistra, contenuto a destra.
- * Telefono (<md): una tendina in alto al posto dell'elenco.
+ * Le schede più usate stanno sulla barra, le altre dietro «Altro» (dal 24/12/2026, come nell'area azienda).
  *
  * La scheda sta nell'URL: ?scheda=<id> (replace, niente cronologia sporca). I vecchi
  * ?tab= (settings, templates, …) vengono tradotti nella scheda nuova.
  * Ogni scheda si monta alla prima visita e poi resta montata ma nascosta: cambiare
  * scheda non perde filtri o modifiche non salvate.
  */
-import { lazy, Suspense, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ComponentType, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,17 +35,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { AspettoImpostazioni } from "@/components/admin/settings/AspettoImpostazioni";
+import { SchedaAperta } from "@/components/admin/settings/SchedaAperta";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 
 import { EmailTestPanel } from "@/components/admin/settings/EmailTestPanel";
 
@@ -135,6 +107,18 @@ const SCHEDE_EMAIL: readonly SchedaDef[] = [
   { id: "prova", label: "Invio di prova", description: "Manda un'email di prova al volo", icon: Send, skeletonHeight: "h-[300px]" },
 ] as const;
 
+/** Sulla barra; le altre stanno nel menu «Altro», a gruppi. */
+const SULLA_BARRA: readonly SchedaEmail[] = ["provider", "mittente", "dominio", "modelli", "andamento", "invii", "coda", "consegna"];
+const NEL_MENU: readonly { titolo: string; voci: readonly SchedaEmail[] }[] = [
+  { titolo: "Contenuti", voci: ["campi", "firma"] },
+  { titolo: "Regole", voci: ["bloccati", "limiti", "prezzi"] },
+  { titolo: "Verifica", voci: ["prova"] },
+];
+const scheda = (id: SchedaEmail) => SCHEDE_EMAIL.find((t) => t.id === id)!;
+
+/** Le schede fatte di campi da compilare: prendono le misure delle impostazioni dell'area azienda. */
+const MODULI = new Set<SchedaEmail>(["provider", "mittente", "dominio", "modelli", "firma", "prova"]);
+
 const SCHEDE_VALIDE = new Set<SchedaEmail>(SCHEDE_EMAIL.map((t) => t.id));
 const SCHEDA_PREDEFINITA: SchedaEmail = "provider";
 
@@ -188,30 +172,20 @@ function useEmailSystemHealth() {
   });
 }
 
-function SystemHealthBadge() {
+function StatoSistema() {
   const health = useEmailSystemHealth();
 
-  // Dato non disponibile (loading/RLS/errore): meglio nessun badge che uno finto.
+  // Dato non disponibile (loading/RLS/errore): meglio niente che uno stato finto.
   if (!health.data) return null;
 
   const { total, failed } = health.data;
   const failRate = total > 0 ? failed / total : 0;
   const degraded = failed > 0 && (failRate >= 0.05 || failed >= 10);
+  const titolo = `${total.toLocaleString("it-IT")} email nelle ultime 24 ore, ${failed} fallite`;
 
-  if (degraded) {
-    return (
-      <Badge variant="secondary" className="gap-1.5" title={`${failed} email fallite su ${total} nelle ultime 24 ore`}>
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-        {failed.toLocaleString("it-IT")} errori 24h
-      </Badge>
-    );
-  }
-  return (
-    <Badge variant="secondary" className="gap-1.5" title={`${total.toLocaleString("it-IT")} email nelle ultime 24 ore, ${failed} fallite`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-      Sistema operativo
-    </Badge>
-  );
+  return degraded
+    ? <span className="text-xs font-medium text-orange-700 dark:text-orange-300" title={titolo}>{failed.toLocaleString("it-IT")} errori 24h</span>
+    : <span className="text-xs text-muted-foreground" title={titolo}>Sistema operativo</span>;
 }
 
 export default function AdminSettingsEmail() {
@@ -241,143 +215,62 @@ export default function AdminSettingsEmail() {
     );
   };
 
-  const activeDef = useMemo(
-    () => SCHEDE_EMAIL.find((t) => t.id === activeTab) ?? SCHEDE_EMAIL[0],
-    [activeTab],
-  );
-
   const pannello = (id: SchedaEmail, contenuto: ReactNode) => {
     if (!visitedTabs.has(id)) return null;
-    const def = SCHEDE_EMAIL.find((t) => t.id === id)!;
     return (
-      <div key={id} hidden={activeTab !== id} className="space-y-6">
-        <Suspense fallback={<Skeleton className={def.skeletonHeight} />}>{contenuto}</Suspense>
+      <div key={id} hidden={activeTab !== id} className="space-y-3">
+        <SchedaAperta aperta={activeTab === id}>
+          <Suspense fallback={<Skeleton className={scheda(id).skeletonHeight} />}>
+            {MODULI.has(id) ? <AspettoImpostazioni>{contenuto}</AspettoImpostazioni> : contenuto}
+          </Suspense>
+        </SchedaAperta>
       </div>
     );
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-start gap-3">
-          <span
-            className="hidden sm:flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shrink-0"
-            aria-hidden="true"
-          >
-            <Mail className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold leading-tight">Email</h1>
-            <p className="text-sm text-muted-foreground mt-1 max-sm:hidden">
-              Servizi di invio, mittente, dominio, modelli e andamento delle email della piattaforma.
-            </p>
+    <PaginaAzienda titolo="Email" icona={Mail} azioni={<StatoSistema />}
+      schede={{
+        label: "Sezioni email",
+        voci: SULLA_BARRA.map((id) => ({ ...scheda(id), title: scheda(id).description })),
+        scelta: activeTab,
+        onCambia: (id) => handleTabChange(id as SchedaEmail),
+        fitta: true,
+        menu: {
+          etichetta: "Altro",
+          gruppi: NEL_MENU.map(({ titolo, voci }) => ({ titolo, voci: voci.map((id) => ({ id, label: scheda(id).label })) })),
+          onCambia: (id) => handleTabChange(id as SchedaEmail),
+        },
+      }}>
+      {pannello(
+        "provider",
+        <>
+          <EmailWebhookConfig />
+          <div className="grid grid-cols-1 items-start gap-3 2xl:grid-cols-2">
+            <EmailProviderConfig stream="marketing" />
+            <EmailProviderConfig stream="transactional" />
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0 max-sm:hidden">
-          <SystemHealthBadge />
-        </div>
-      </div>
-
-      {/* Telefono: tendina al posto dell'elenco. */}
-      <div className="md:hidden">
-        <Select value={activeTab} onValueChange={(v) => handleTabChange(v as SchedaEmail)}>
-          <SelectTrigger aria-label="Scegli la sezione" className="w-full">
-            <SelectValue placeholder="Scegli la sezione" />
-          </SelectTrigger>
-          <SelectContent>
-            {SCHEDE_EMAIL.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <SelectItem key={tab.id} value={tab.id}>
-                  <span className="flex items-center gap-2">
-                    <Icon className="h-4 w-4 text-muted-foreground" />
-                    {tab.label}
-                  </span>
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="flex flex-col gap-4 md:flex-row md:items-start">
-        <nav aria-label="Sezioni email" className="hidden md:block md:w-56 lg:w-60 shrink-0 md:sticky md:top-4">
-          <Card className="overflow-hidden">
-            <CardContent className="p-1.5">
-              <ul className="flex flex-col gap-0.5">
-                {SCHEDE_EMAIL.map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = tab.id === activeTab;
-                  return (
-                    <li key={tab.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleTabChange(tab.id)}
-                        aria-current={isActive ? "page" : undefined}
-                        title={tab.description}
-                        className={cn(
-                          "group w-full flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm transition-colors border-l-2",
-                          isActive
-                            ? "border-l-primary bg-primary/10 text-foreground font-semibold"
-                            : "border-l-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                        )}
-                      >
-                        <Icon
-                          className={cn("h-4 w-4 shrink-0", isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground")}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </CardContent>
-          </Card>
-        </nav>
-
-        <section className="flex-1 min-w-0" aria-label={activeDef.label}>
-          {/* «Mittente e aspetto» ha già il suo titolo dentro: niente doppione. */}
-          <div className={cn("mb-3 max-sm:hidden", activeTab === "mittente" && "hidden")}>
-            <h2 className="text-base font-semibold leading-tight">{activeDef.label}</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">{activeDef.description}</p>
-          </div>
-          {pannello(
-            "provider",
-            <>
-              <EmailWebhookConfig />
-              <div className="grid grid-cols-1 items-start gap-6 2xl:grid-cols-2">
-                <EmailProviderConfig stream="marketing" />
-                <EmailProviderConfig stream="transactional" />
-              </div>
-            </>,
-          )}
-          {pannello("mittente", <AdminSettingsEmailPreferences linkDominio={`${BASE}?scheda=dominio`} />)}
-          {pannello("dominio", <AdminSettingsEmailDomain linkPreferenze={`${BASE}?scheda=mittente`} />)}
-          {pannello("modelli", <EmailTemplatesPanel />)}
-          {pannello("campi", <PlatformCustomFieldsPanel />)}
-          {pannello("firma", <PlatformEmailSignaturePanel />)}
-          {pannello("andamento", <EmailDashboard />)}
-          {pannello("invii", <EmailDeliveryLog />)}
-          {pannello("coda", <EmailOutboxPanel />)}
-          {pannello("consegna", <EmailDeliverabilityDashboard />)}
-          {pannello("bloccati", <EmailSuppressionsTable />)}
-          {pannello("limiti", <EmailRateLimitsPanel />)}
-          {pannello(
-            "prezzi",
-            <>
-              <EmailPricingConfig />
-              {/* I prezzi WhatsApp stavano in una sotto-scheda «Prezzi WhatsApp» dentro Email: ora sono qui sotto,
-                  con un titolo che dice chiaro che non sono email. */}
-              <div className="space-y-2 border-t pt-6">
-                <h3 className="text-base font-semibold">Messaggi WhatsApp</h3>
-                <WhatsAppPricingConfig />
-              </div>
-            </>,
-          )}
-          {pannello("prova", <EmailTestPanel />)}
-        </section>
-      </div>
-    </div>
+        </>,
+      )}
+      {pannello("mittente", <AdminSettingsEmailPreferences linkDominio={`${BASE}?scheda=dominio`} />)}
+      {pannello("dominio", <AdminSettingsEmailDomain linkPreferenze={`${BASE}?scheda=mittente`} />)}
+      {pannello("modelli", <EmailTemplatesPanel />)}
+      {pannello("campi", <PlatformCustomFieldsPanel />)}
+      {pannello("firma", <PlatformEmailSignaturePanel />)}
+      {pannello("andamento", <EmailDashboard />)}
+      {pannello("invii", <EmailDeliveryLog />)}
+      {pannello("coda", <EmailOutboxPanel />)}
+      {pannello("consegna", <EmailDeliverabilityDashboard />)}
+      {pannello("bloccati", <EmailSuppressionsTable />)}
+      {pannello("limiti", <EmailRateLimitsPanel />)}
+      {pannello(
+        "prezzi",
+        <>
+          <EmailPricingConfig />
+          <WhatsAppPricingConfig />
+        </>,
+      )}
+      {pannello("prova", <EmailTestPanel />)}
+    </PaginaAzienda>
   );
 }

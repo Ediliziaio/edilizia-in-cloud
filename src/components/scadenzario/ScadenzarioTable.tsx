@@ -119,16 +119,16 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     return (
       // Mobile: una riga di testo, senza icona, spiegazione e bottone (c'è «Nuova» in testata).
       <div className="flex flex-col items-center justify-center py-16 gap-3 text-center border rounded-xl bg-card max-sm:py-4">
-        <CalendarClock className="h-12 w-12 text-muted-foreground/40 max-lg:hidden" aria-hidden="true" />
+        <CalendarClock className="h-12 w-12 text-muted-foreground/40 max-md:hidden" aria-hidden="true" />
         <div>
           <p className="text-sm font-medium text-foreground max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tTesto("Nessuna scadenza trovata")}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 max-lg:hidden">
+          <p className="text-xs text-muted-foreground mt-0.5 max-md:hidden">
             {tTesto("Non ci sono scadenze per i filtri selezionati.")}
           </p>
         </div>
         {rimandoVuoto && <Button size="sm" variant="link" onClick={rimandoVuoto.onClick} className="h-auto p-0 text-xs">{rimandoVuoto.testo}</Button>}
         {onAdd && (
-          <Button size="sm" variant="outline" onClick={onAdd} className="gap-1.5 max-lg:hidden">
+          <Button size="sm" variant="outline" onClick={onAdd} className="gap-1.5 max-md:hidden">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {tTesto("Nuova scadenza")}
           </Button>
@@ -141,14 +141,14 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     <>
     {/* Sul telefono niente selezione multipla (le distinte si fanno da computer o tablet): una
         casella per riga e «Seleziona pagina» occupavano una colonna e una riga in più. */}
-    {onSelezionaPagina && <label className="flex min-h-11 items-center gap-2 px-2 text-sm lg:hidden max-sm:hidden">
+    {onSelezionaPagina && <label className="flex min-h-11 items-center gap-2 px-2 text-sm md:hidden max-sm:hidden">
       <Checkbox aria-label={tTesto("Seleziona le scadenze di questa pagina")} checked={tutteSelezionate ? true : selezioneParziale ? "indeterminate" : false} disabled={inCorso} onCheckedChange={v => onSelezionaPagina(v === true)} />
       {tTesto("Seleziona pagina")}
     </label>}
     {/* Mobile: una riga da ~52px per scadenza (descrizione; data, riferimento e
         giorni; importo e «Paga»), col mese come riga sottile. Prima: tre righe
         di testo, badge del tipo e bottone per ogni scadenza. */}
-    <div className="lg:hidden overflow-hidden rounded-lg border bg-card">
+    <div className="md:hidden overflow-hidden rounded-lg border bg-card">
       {scadenze.map((s, idx) => {
         const dueDate = s.due_date ? new Date(s.due_date) : null;
         const showMonthHeader = idx === 0 || monthLabel(dueDate) !== monthLabel(scadenze[idx - 1].due_date ? new Date(scadenze[idx - 1].due_date!) : null);
@@ -233,11 +233,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     </div>
     {/* Desktop: una scadenza per riga, niente a capo. Controparte, documento,
         commessa e metodo hanno le loro colonne; il clic apre il dettaglio con
-        pagamenti e bonifico abbinato. Le colonne meno importanti spariscono
-        sotto 1280/1800 invece di andare a capo. La descrizione prende lo spazio che resta
-        (25/11/2026): a 1600 con la barra laterale la tabella era larga il 124% del riquadro. */}
-    <div className="relative hidden lg:block rounded-lg border overflow-x-auto">
-      <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:px-2 [&_th]:px-2 [&_td]:py-1.5">
+        pagamenti e bonifico abbinato. Fondo bianco e righe come nei Rapportini (24/12/2026):
+        il ritardo lo dicono data e residuo in rosso, non il colore di tutta la riga. Se non
+        ci sta, la tabella scorre di lato e la barra la mette `BarreTabelle`. */}
+    <div className="relative hidden overflow-x-auto rounded-xl border bg-card md:block">
+      <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:px-3 [&_th]:px-3 [&_td]:py-1.5">
         <thead>
           <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
             {onSeleziona && <th className="w-10">{onSelezionaPagina ? <Checkbox aria-label={tTesto("Seleziona le scadenze di questa pagina")} checked={tutteSelezionate ? true : selezioneParziale ? "indeterminate" : false} disabled={inCorso} onCheckedChange={v => onSelezionaPagina(v === true)} /> : <span className="sr-only">{tTesto("Selezione")}</span>}</th>}
@@ -266,9 +266,8 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
             const isCancelled = s.status === "annullata";
             const isOverdue = stato.tono === "scaduta";
             const isDueToday = !isPaid && !isCancelled && daysLeft === 0;
-            const isDueSoon = !isPaid && !isCancelled && daysLeft > 0 && daysLeft <= 7;
             const tipoInfo = TIPO_LABELS[s.tipo] || { label: s.tipo, color: "bg-muted text-muted-foreground" };
-            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-allerta-50/50 dark:bg-allerta-950/10" : "";
+            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : "";
             const controparte = controparteScadenza(s);
             const documento = s.invoices?.invoice_number ? `Fatt. ${s.invoices.invoice_number}` : s.company_costs?.name ? "Costo" : null;
             const commesse = commesseScadenza(s);
@@ -317,11 +316,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {tTesto(tipoInfo.label)}
                   </Badge>
                 </td>,
-                    controparte: <td key="controparte"><span className="block max-w-[130px] truncate xl:max-w-[160px] min-[1800px]:max-w-[220px]" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
-                    descrizione: <td key="descrizione" className="w-full min-w-[186px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
+                    controparte: <td key="controparte"><span className="block max-w-[220px] truncate" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
+                    descrizione: <td key="descrizione" className="w-full min-w-[360px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
                     conto: <td key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id))} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></td>,
                     documento: <td key="documento">
-                  <span className="block max-w-[150px] truncate font-mono text-xs min-[1800px]:max-w-[260px]" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
+                  <span className="block max-w-[300px] truncate text-xs" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
                     {[commesse, documento].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}
                     {/* Se la fattura è stata mandata per email: busta aperta quando il
                         cliente l'ha letta. Serve a distinguere «non paga» da «non l'ha

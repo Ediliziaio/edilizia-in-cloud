@@ -208,7 +208,7 @@ function Blocco({ i, personaDi, attiva, onTocca, onApri, compatto, accavallato, 
     >
       {!compatto && (
         <p className="flex items-center gap-1 text-[10px] font-semibold tabular-nums text-slate-500">
-          <Clock className="h-2.5 w-2.5" aria-hidden="true" />{i.inizio}{i.fine ? `–${i.fine}` : <span className="font-normal text-amber-700"> · fine da indicare</span>}{sbagliato && <span className="font-normal text-rose-700"> · orario da correggere</span>}
+          <Clock className="h-2.5 w-2.5" aria-hidden="true" />{i.inizio}{i.fine ? `–${i.fine}` : <span className="font-normal text-orange-700"> · fine da indicare</span>}{sbagliato && <span className="font-normal text-rose-700"> · orario da correggere</span>}
         </p>
       )}
       <p className="truncate font-semibold text-slate-800">{i.titolo}</p>
@@ -219,7 +219,7 @@ function Blocco({ i, personaDi, attiva, onTocca, onApri, compatto, accavallato, 
             {`${p.nome?.[0] ?? ""}${p.cognome?.[0] ?? ""}`.toUpperCase()}
           </span>
         ))}
-        {persone.length === 0 && <span className="text-[9px] text-amber-600">nessuno</span>}
+        {persone.length === 0 && <span className="text-[9px] text-orange-600">nessuno</span>}
       </span>
       {onDurata && (
         <span

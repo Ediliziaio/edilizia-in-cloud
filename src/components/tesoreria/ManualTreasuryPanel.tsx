@@ -81,7 +81,7 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
       ) : (
         <>
         {/* Mobile: un conto per riga, si tocca per i movimenti (via matita e bottone). */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {accounts.map((a) => (
             <button
               key={a.id}

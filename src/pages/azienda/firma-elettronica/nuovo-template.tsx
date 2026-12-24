@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -19,6 +21,7 @@ const STEPS = [
 
 export default function NuovoTemplate() {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { effectiveCompany } = useAuth();
@@ -62,9 +65,9 @@ export default function NuovoTemplate() {
   return (
     // Da tablet in su il margine lo dà già il layout, e il modulo parte da
     // sinistra come il titolo delle altre pagine invece di restare al centro.
-    <div className="p-6 max-w-5xl space-y-6 sm:p-0">
+    <div className="max-w-5xl space-y-6 max-md:space-y-3">
       {/* Header */}
-      <div className="flex items-center gap-3">
+      {telefono ? <TestataScheda titolo={templateDaUrl ? tr("Campi del template") : tr("Nuovo Template")} icona={FileText} /> : <div className="flex items-center gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -77,7 +80,7 @@ export default function NuovoTemplate() {
         <h1 className="text-xl font-bold text-slate-800">
           {templateDaUrl ? tr("Campi del template") : tr("Nuovo Template")}
         </h1>
-      </div>
+      </div>}
 
       {/* Progress steps */}
       <div className="flex items-center gap-0">

@@ -27,7 +27,7 @@ export function RimandaAccesso({ utente, azioni, ripiego, soloIcona = false, cla
   return (
     <span title={perche ?? "Manda credenziali nuove via email"} className="mr-1 inline-flex max-md:mr-0">
       <Button type="button" variant="outline" size="sm" disabled={azioni.occupato || !!perche} aria-label={`Rimanda accesso a ${nomePersona(utente)}`}
-        className={cn("h-7 gap-1.5 border-blue-200 bg-blue-50 px-2 text-xs text-blue-800 hover:bg-blue-100 hover:text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200", className)}
+        className={cn("h-7 gap-1.5 px-2 text-xs", className)}
         onClick={(e) => { e.stopPropagation(); azioni.chiedi({ tipo: "rimanda" }, utente, e.currentTarget, ripiego); }}>
         <Send aria-hidden="true" className="h-3.5 w-3.5" />{!soloIcona && <span className="hidden xl:inline">Rimanda</span>}
       </Button>

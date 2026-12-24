@@ -1,37 +1,18 @@
-/**
- * KbPlaygroundTab — Playground per testare la KB con embedding reale.
- *
- * Flusso:
- *   1. Utente scrive una query
- *   2. Frontend invoca edge function kb-qa-test-runner con qa_pair_id=null
- *      passando la query come question temporanea... NO, meglio:
- *      Crea un endpoint dedicato OR usa kb_test_query con embedding già fatto.
- *
- * In questa versione: usiamo la stessa edge function kb-qa-test-runner
- * ma con un Q&A pair temporaneo "ad-hoc" salvato → eseguito → eliminato.
- *
- * Alternativa più pulita: edge function dedicata `kb-playground-query`.
- * Ne creo una piccola inline qui usando supabase.functions.invoke con
- * un edge function specifico — per ora uso kb-qa-test-runner riutilizzando
- * l'inserimento temporaneo.
- *
- * Per semplicità: usiamo il RPC kb_test_query passando il testo (senza
- * embedding il RPC fa fallback fulltext); per vector reale serve edge fn.
- * Vado con la versione "best" via edge function dedicata.
- */
-
+/** Prova di ricerca: scrivi una domanda e vedi quali brani troverebbe l'AI (`kb-playground-query`). */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Search, Sparkles, AlertTriangle, CheckCircle2, Languages } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 
 interface SearchResult {
   chunk_id: string;
@@ -60,14 +41,14 @@ interface SearchMeta {
 }
 
 const LANGUAGE_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: "auto", label: "Auto (no filtro lingua)" },
-  { value: "it", label: "Italiano (it)" },
-  { value: "en", label: "English (en)" },
-  { value: "es", label: "Español (es)" },
-  { value: "fr", label: "Français (fr)" },
-  { value: "de", label: "Deutsch (de)" },
-  { value: "pt", label: "Português (pt)" },
-  { value: "ro", label: "Română (ro)" },
+  { value: "auto", label: "Tutte le lingue" },
+  { value: "it", label: "Italiano" },
+  { value: "en", label: "Inglese" },
+  { value: "es", label: "Spagnolo" },
+  { value: "fr", label: "Francese" },
+  { value: "de", label: "Tedesco" },
+  { value: "pt", label: "Portoghese" },
+  { value: "ro", label: "Rumeno" },
 ];
 
 export function KbPlaygroundTab() {
@@ -98,10 +79,10 @@ export function KbPlaygroundTab() {
       setResults(data.results ?? []);
       setMeta(data.meta ?? null);
       if ((data.results ?? []).length === 0) {
-        toast.info("Nessun risultato trovato — prova a riformulare o ridurre min_similarity");
+        toast.info("Nessun brano trovato: prova a riscrivere la domanda");
       } else if ((data.results ?? []).some(r => r.matched_via_fallback)) {
-        toast.info("Risultati cross-lingua via fallback", {
-          description: "Nessun match nella lingua scelta, mostrati i match più simili indipendentemente dalla lingua.",
+        toast.info("Trovati in un'altra lingua", {
+          description: "Nella lingua scelta non c'era niente: ecco i brani più simili in qualunque lingua.",
         });
       }
     },
@@ -113,217 +94,60 @@ export function KbPlaygroundTab() {
   });
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-lg font-semibold">Playground KB</h3>
-        <p className="text-xs text-muted-foreground">
-          Testa cosa l'AI recupera dalla Knowledge Base con una query reale.
-          Embedding via OpenAI <code>text-embedding-3-small</code>, vector search su pgvector.
-        </p>
-      </div>
-
-      {/* Query input */}
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <div>
-            <Label className="text-xs">Query di test</Label>
-            <div className="flex gap-2 mt-1">
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && query.trim().length >= 3) {
-                    searchMutation.mutate();
-                  }
-                }}
-                placeholder="Es: come gestire un cliente moroso edilizio?"
-                className="flex-1"
-              />
-              <div className="flex items-center gap-1.5">
-                <Label className="text-[10px] text-muted-foreground whitespace-nowrap">Top-K</Label>
-                <Input
-                  type="number"
-                  min="1"
-                  max="20"
-                  value={topK}
-                  onChange={(e) => setTopK(Number(e.target.value) || 5)}
-                  className="w-16"
-                />
-              </div>
-              <Button
-                onClick={() => searchMutation.mutate()}
-                disabled={query.trim().length < 3 || searchMutation.isPending}
-              >
-                {searchMutation.isPending ? (
-                  <Sparkles className="h-4 w-4 animate-pulse mr-1.5" />
-                ) : (
-                  <Search className="h-4 w-4 mr-1.5" />
-                )}
-                Cerca
-              </Button>
-            </div>
-            <p className="text-[10px] text-muted-foreground mt-1.5">
-              Premi <kbd className="px-1 py-0.5 rounded bg-muted text-[9px]">Enter</kbd> per cercare. Min query length: 3 caratteri.
-            </p>
+    <>
+      <Card className="space-y-2.5 p-3">
+        <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (query.trim().length >= 3) searchMutation.mutate(); }}>
+          <Input aria-label="Domanda di prova" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Es: come gestire un cliente moroso?" className="h-9 min-w-0 flex-[1_1_16rem]" />
+          <Label htmlFor="kb-quanti" className="text-xs font-normal text-muted-foreground">Quanti brani</Label>
+          <Input id="kb-quanti" type="number" min="1" max="20" value={topK} onChange={(e) => setTopK(Number(e.target.value) || 5)} className="h-9 w-16" />
+          <Button type="submit" variant="outline" className="h-9" disabled={query.trim().length < 3 || searchMutation.isPending}>
+            {searchMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Search className="mr-1.5 h-4 w-4" />}Cerca
+          </Button>
+        </form>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Select value={language} onValueChange={setLanguage}>
+            <SelectTrigger aria-label="Lingua" title="Oltre all'italiano e all'inglese si usa un modello più preciso e più caro (text-embedding-3-large)" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+            <SelectContent>{LANGUAGE_OPTIONS.map((l) => <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>)}</SelectContent>
+          </Select>
+          <div className="flex items-center gap-2">
+            <Switch id="cross-lang" checked={crossLangFallback} onCheckedChange={setCrossLangFallback} disabled={language === "auto"} />
+            <Label htmlFor="cross-lang" className="text-xs font-normal">Se non trova niente, cerca anche nelle altre lingue</Label>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t">
-            <div>
-              <Label className="text-xs flex items-center gap-1.5">
-                <Languages className="h-3 w-3" /> Lingua query
-              </Label>
-              <Select value={language} onValueChange={setLanguage}>
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGUAGE_OPTIONS.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-[10px] text-muted-foreground mt-1">
-                Lingue diverse da it/en usano <code>text-embedding-3-large</code> (multilingue).
-              </p>
-            </div>
-            <div className="sm:col-span-2 flex items-end">
-              <div className="flex items-center gap-2 pb-2">
-                <Switch
-                  id="cross-lang"
-                  checked={crossLangFallback}
-                  onCheckedChange={setCrossLangFallback}
-                  disabled={language === "auto"}
-                />
-                <Label htmlFor="cross-lang" className="text-xs cursor-pointer">
-                  Fallback cross-lingua
-                </Label>
-                <span className="text-[10px] text-muted-foreground">
-                  (se nessun match nella lingua scelta, prova senza filtro)
-                </span>
-              </div>
-            </div>
-          </div>
-        </CardContent>
+        </div>
       </Card>
 
-      {/* Results */}
-      {results && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-2">
-            <span>
-              <strong>{results.length}</strong> risultati
-              {duration !== null && ` · ${duration}ms`}
-              {meta?.embed_model && (
-                <> · embed: <code className="text-[10px]">{meta.embed_model}</code></>
-              )}
-              {meta?.language && (
-                <> · lang: <code className="text-[10px]">{meta.language}</code></>
-              )}
-            </span>
-            {results.length > 0 && (
-              <span>
-                Top similarity: <strong>{(results[0].similarity * 100).toFixed(1)}%</strong>
-              </span>
-            )}
-          </div>
-
+      {results ? (
+        <Riquadro titolo={<>Brani trovati <span className="font-normal text-muted-foreground">({results.length})</span></>} pieno
+          nota={[
+            results.length > 0 && `Il più simile al ${(results[0].similarity * 100).toFixed(1).replace(".", ",")}%`,
+            duration !== null && `in ${duration} ms`,
+            meta?.embed_model && `modello ${meta.embed_model}`,
+            meta?.language && `lingua ${meta.language}`,
+          ].filter(Boolean).join(", ")}>
           {results.length === 0 ? (
-            <Card>
-              <CardContent className="p-6 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Nessun chunk recuperato. La query non ha match nella KB.
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Suggerimenti: riformula la query, abbassa <code>min_similarity</code>, o aggiungi un doc rilevante.
-                </p>
-              </CardContent>
-            </Card>
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">La base di conoscenza non ha niente su questa domanda: riscrivila, oppure aggiungi un documento.</p>
           ) : (
-            results.map((r, i) => (
-              <Card key={r.chunk_id} className={r.is_expired ? "border-rose-300" : ""}>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 min-w-0">
-                      <Badge variant="outline" className="font-mono text-[10px] shrink-0">
-                        #{i + 1}
-                      </Badge>
-                      <span className="truncate">{r.title}</span>
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className={`shrink-0 ${
-                        r.similarity >= 0.7
-                          ? "border-emerald-300 text-emerald-700 bg-emerald-50"
-                          : r.similarity >= 0.4
-                          ? "border-blue-300 text-blue-700 bg-blue-50"
-                          : "border-amber-300 text-amber-700 bg-amber-50"
-                      }`}
-                    >
-                      {(r.similarity * 100).toFixed(1)}%
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0 space-y-2">
-                  <p className="text-xs text-muted-foreground line-clamp-3 font-mono">
-                    {r.content_preview}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5 text-[10px]">
-                    <Badge variant="secondary" className="font-mono">
-                      chunk:{r.chunk_id}
-                    </Badge>
-                    {r.category_path && (
-                      <Badge variant="outline">📂 {r.category_path}</Badge>
-                    )}
-                    <Badge variant="outline">{r.embedding_model}</Badge>
-                    {r.language && <Badge variant="outline">🌐 {r.language}</Badge>}
-                    {r.matched_via_fallback && (
-                      <Badge variant="outline" className="border-amber-300 text-amber-700">
-                        cross-lang fallback
-                      </Badge>
-                    )}
-                    <Badge variant="outline">{r.hits_count} hits</Badge>
-                    {r.is_expired && (
-                      <Badge variant="outline" className="border-rose-300 text-rose-700 bg-rose-50">
-                        <AlertTriangle className="h-2.5 w-2.5 mr-1" />
-                        Scaduto
-                      </Badge>
-                    )}
-                    {r.last_verified_at ? (
-                      <Badge variant="outline" className="text-emerald-700">
-                        <CheckCircle2 className="h-2.5 w-2.5 mr-1" />
-                        Verificato {new Date(r.last_verified_at).toLocaleDateString("it-IT")}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-amber-700">
-                        Mai verificato
-                      </Badge>
-                    )}
-                    {(r.anti_patterns_count ?? 0) > 0 && (
-                      <Badge variant="outline" className="border-amber-300 text-amber-700">
-                        ⚠ {r.anti_patterns_count} anti-pattern
-                      </Badge>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))
+            <ElencoTabella
+              nome="Brani trovati"
+              righe={results}
+              chiave={(r) => r.chunk_id}
+              colonne={[
+                { titolo: "Documento", cella: (r) => r.title, classe: "max-w-72 truncate", suggerimento: (r) => `${r.title} (${r.chunk_id})` },
+                { titolo: "Somiglianza", numero: true, telefono: "destra", cella: (r) => <Stato tono={r.similarity >= 0.7 ? "buono" : r.similarity >= 0.4 ? "neutro" : "attenzione"}>{(r.similarity * 100).toFixed(1).replace(".", ",")}%</Stato> },
+                { titolo: "Brano", cella: (r) => <TestoLungo testo={r.content_preview} />, telefono: "intera" },
+                { titolo: "Stato", cella: (r) => r.is_expired ? <Stato tono="critico">Scaduto</Stato> : r.last_verified_at ? `Verificato il ${new Date(r.last_verified_at).toLocaleDateString("it-IT")}` : <Stato tono="attenzione">Mai verificato</Stato> },
+                { titolo: "Categoria", cella: (r) => r.category_path ?? "—" },
+                { titolo: "Lingua", cella: (r) => r.language ? `${r.language}${r.matched_via_fallback ? " (non quella chiesta)" : ""}` : "—" },
+                { titolo: "Usi", numero: true, cella: (r) => r.hits_count },
+                { titolo: "Risposte da evitare", numero: true, cella: (r) => (r.anti_patterns_count ?? 0) > 0 ? <span className="text-orange-700">{r.anti_patterns_count}</span> : "—" },
+                { titolo: "Modello", cella: (r) => r.embedding_model, telefono: "no" },
+              ]}
+            />
           )}
-        </div>
+        </Riquadro>
+      ) : !searchMutation.isPending && (
+        <p className="px-1 py-6 text-center text-sm text-muted-foreground">Scrivi una domanda, per esempio «fatturazione elettronica» o «infortuni in cantiere»: qui vedi cosa troverebbe l'AI.</p>
       )}
-
-      {!results && !searchMutation.isPending && (
-        <Card>
-          <CardContent className="p-6 text-center">
-            <Sparkles className="h-6 w-6 text-muted-foreground mx-auto mb-2" />
-            <p className="text-sm text-muted-foreground">
-              Inserisci una query per vedere cosa l'AI recupera dalla KB.
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Prova: "fatturazione elettronica", "infortuni cantiere", "preventivi serramenti"
-            </p>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+    </>
   );
 }

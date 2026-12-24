@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { ShieldCheck, CheckCircle2, AlertTriangle, Loader2, ChevronRight } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Avviso } from "@/components/admin/crm-dashboard/Riquadro";
 import { useCampagneFerme } from "./campagne/useCampagneOutreach";
 import { casellaInServizio, punteggioDns, tettoOggi } from "./capacitaOutreach";
 import { dnsDaRiverificare, GIORNI_VERIFICA_DNS, letturaFerma, saluteCasella } from "./casellePool";
@@ -31,7 +33,7 @@ interface Dominio {
 }
 const elenco = (xs: string[], totale: number, cosa: string) => (xs.length <= 2 ? xs.join(", ") : `${xs.length} ${cosa} su ${totale}`);
 
-export function OutreachDeliverabilityScore({ companyId, onGoto }: { companyId: string; onGoto?: () => void }) {
+export function OutreachDeliverabilityScore({ companyId }: { companyId: string }) {
   // I domini da cui partono davvero le email a freddo. Prima si verificava un solo
   // dominio, quello della posta dell'azienda: 10 punti su 45 con i DNS a posto.
   const domini = useQuery({
@@ -130,93 +132,32 @@ export function OutreachDeliverabilityScore({ companyId, onGoto }: { companyId: 
 
   const loading = domini.isPending || sendersQ.isPending || riepilogo.isPending || freni.isLoading || inviateQ.isPending;
   const score = model.total;
-  const theme = score >= 75
-    ? { ring: "text-emerald-500", bg: "from-emerald-500/10", text: "text-emerald-700", label: "Recapito ottimo" }
+  const giudizio = score >= 75
+    ? { classe: "text-emerald-700 dark:text-emerald-400", label: "Recapito ottimo" }
     : score >= 45
-      ? { ring: "text-amber-500", bg: "from-amber-500/10", text: "text-amber-700", label: "Recapito da migliorare" }
-      : { ring: "text-rose-500", bg: "from-rose-500/10", text: "text-rose-700", label: "Recapito a rischio" };
+      ? { classe: "text-orange-700 dark:text-orange-300", label: "Recapito da migliorare" }
+      : { classe: "text-destructive", label: "Recapito a rischio" };
 
   if (domini.isError || sendersQ.isError || riepilogo.isError || freni.isError) {
-    return <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Punteggio di recapito momentaneamente indisponibile.</p>;
+    return <Avviso ruolo="alert">Punteggio di recapito momentaneamente indisponibile.</Avviso>;
   }
 
-  const R = 26, C = 2 * Math.PI * R;
-
   return (
-    <section className={`rounded-xl border border-border bg-gradient-to-br ${theme.bg} to-transparent shadow-sm`}>
-      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-        {/* Gauge */}
-        <div className="flex items-center gap-3 sm:w-64 sm:shrink-0">
-          <div className="relative h-16 w-16 shrink-0">
-            <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
-              <circle cx="32" cy="32" r={R} fill="none" strokeWidth="6" className="stroke-muted" />
-              {!loading && (
-                <circle cx="32" cy="32" r={R} fill="none" strokeWidth="6" strokeLinecap="round"
-                  className={`${theme.ring} transition-all`} strokeDasharray={C}
-                  strokeDashoffset={C - (C * score) / 100} />
-              )}
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              {loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                : <span className="text-lg font-bold tabular-nums">{score}</span>}
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <ShieldCheck className={`h-4 w-4 shrink-0 ${theme.text}`} />
-              <span className={`text-sm font-semibold leading-tight ${theme.text}`}>{theme.label}</span>
-            </div>
-            <p className="mt-0.5 text-[11px] text-muted-foreground"
-              title={model.sulTasso ? "Salute delle caselle in servizio sul tasso di rimbalzi e rifiuti, sulle email spedite da ciascuna." : "Salute sul numero di rimbalzi e rifiuti, che non scende mai: per il tasso serve la funzione outreach_inviate_per_casella."}>
-              Configurazione e salute delle caselle, su 100{model.sulTasso ? "" : " · salute sul numero, non sul tasso"}.
-            </p>
-          </div>
-        </div>
-
-        {/* Breakdown + azioni */}
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { k: "Autenticazione", v: model.dnsScore, max: 45 },
-              { k: "Mittenti sani", v: model.senderScore, max: 35 },
-              { k: "Riscaldamento", v: model.warmScore, max: 20 },
-            ].map((c) => (
-              <div key={c.k} className="rounded-lg border border-border bg-card/60 px-2.5 py-1.5">
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{c.k}</div>
-                <div className="mt-0.5 flex items-baseline gap-1">
-                  <span className="text-sm font-semibold tabular-nums">{loading ? "—" : c.v}</span>
-                  <span className="text-[10px] text-muted-foreground">/ {c.max}</span>
-                </div>
-                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary/50" style={{ width: loading ? "0%" : `${(c.v / c.max) * 100}%` }} />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {!loading && (
-            model.actions.length > 0 ? (
-              <ul className="space-y-1">
-                {model.actions.map((a, i) => (
-                  <li key={i} className="flex items-start gap-2 text-[11px]">
-                    <AlertTriangle className={`mt-0.5 h-3 w-3 shrink-0 ${a.sev === "high" ? "text-rose-500" : "text-amber-500"}`} />
-                    <span><b className="text-foreground">{a.label}</b> <span className="text-muted-foreground">— {a.hint}</span></span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="flex items-center gap-1.5 text-[11px] text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Tutto a posto: dominio autenticato, mittenti sani e pronti.
-              </p>
-            )
-          )}
-          {onGoto && (
-            <button onClick={onGoto} className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
-              Vai alle impostazioni d'invio <ChevronRight className="h-3 w-3" />
-            </button>
-          )}
-        </div>
-      </div>
-    </section>
+    <div className="space-y-2">
+      <NumeriPagina titolo="Recapito" icona={ShieldCheck} inAttesa={loading} numeri={[
+        { nome: "Punteggio", valore: `${score}/100`, tono: score >= 75 ? "buono" : score >= 45 ? "attenzione" : "critico",
+          spiega: `Configurazione e salute delle caselle, su 100. ${model.sulTasso ? "Salute delle caselle in servizio sul tasso di rimbalzi e rifiuti, sulle email spedite da ciascuna." : "Salute sul numero di rimbalzi e rifiuti, che non scende mai: per il tasso serve la funzione outreach_inviate_per_casella."}` },
+        { nome: "Autenticazione", valore: `${model.dnsScore}/45` },
+        { nome: "Mittenti sani", valore: `${model.senderScore}/35` },
+        { nome: "Riscaldamento", valore: `${model.warmScore}/20` },
+      ]} destra={!loading && <span className={`text-[13px] font-medium ${giudizio.classe}`}>{giudizio.label}</span>} />
+      {!loading && model.actions.length > 0 && (
+        <Avviso>
+          <ul className="space-y-0.5">
+            {model.actions.map((a, i) => <li key={i}><strong className={a.sev === "high" ? "text-destructive" : ""}>{a.label}</strong> — {a.hint}</li>)}
+          </ul>
+        </Avviso>
+      )}
+    </div>
   );
 }

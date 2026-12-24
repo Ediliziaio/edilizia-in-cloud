@@ -16,7 +16,7 @@
 .sal-cerca > input { width: 290px; padding-right: 26px; }
 .sal-cerca > button { position: absolute; top: 4px; right: 4px; padding: 3px; border-radius: 4px; color: hsl(var(--muted-foreground)); }
 .sal-cerca > button:hover { background: hsl(var(--muted)); }
-.commessa-sal .sal-stato-filtro { width: 190px; height: 28px; min-height: 28px; border-radius: 7px; box-shadow: none; font-size: 13px; }
+.commessa-sal .sal-stato-filtro { width: 190px; height: 32px; min-height: 32px; border-radius: 6px; box-shadow: none; font-size: 12px; }
 .sal-conteggio { margin-left: auto; color: hsl(var(--muted-foreground)); font-size: 12px; }
 
 .sal-lista { display: grid; gap: 10px; }
@@ -45,12 +45,12 @@
 .sal-scheda-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 34px; padding: 5px 12px; border-top: 1px solid hsl(var(--border)); font-size: 12.5px; line-height: 1.45; }
 .sal-scheda-riga > span:first-child { min-width: 0; }
 .sal-scheda-riga-azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; }
-.sal-scheda-avviso { color: hsl(32 90% 30%); }
-.dark .sal-scheda-avviso { color: hsl(38 92% 62%); }
+.sal-scheda-avviso { color: hsl(15 79% 34%); }
+.dark .sal-scheda-avviso { color: hsl(31 97% 72%); }
 .sal-scheda-avviso > span:first-child { flex: 1 1 320px; }
 .sal-scheda-perche { color: hsl(var(--muted-foreground)); font-size: 12px; }
-.sal-oltre { display: block; margin-top: 2px; color: hsl(32 90% 30%); font-size: 11px; font-weight: 400; line-height: 1.4; white-space: normal; }
-.dark .sal-oltre { color: hsl(38 92% 62%); }
+.sal-oltre { display: block; margin-top: 2px; color: hsl(15 79% 34%); font-size: 11px; font-weight: 400; line-height: 1.4; white-space: normal; }
+.dark .sal-oltre { color: hsl(31 97% 72%); }
 
 /* Il conto del certificato: dai lavori del periodo al netto, una riga che va a capo da sé. */
 .sal-conto { display: flex; flex-wrap: wrap; gap: 2px 16px; }

@@ -9,13 +9,6 @@ import { Mail, MessageSquare, Phone } from "lucide-react";
 export const CH_ICON: Record<string, typeof Mail> = { email: Mail, whatsapp: MessageSquare, sms: Phone };
 export const CH_LABEL: Record<string, string> = { email: "Email", whatsapp: "WhatsApp", sms: "SMS" };
 
-// Stile accent per canale (coerente con i nodi del builder visuale).
-export const CH_ACCENT: Record<string, { wrap: string; text: string; ring: string }> = {
-  email: { wrap: "bg-orange-100 dark:bg-orange-900/50", text: "text-orange-600 dark:text-orange-400", ring: "group-hover:ring-orange-200 dark:group-hover:ring-orange-800/60" },
-  whatsapp: { wrap: "bg-emerald-100 dark:bg-emerald-900/50", text: "text-emerald-600 dark:text-emerald-400", ring: "group-hover:ring-emerald-200 dark:group-hover:ring-emerald-800/60" },
-  sms: { wrap: "bg-sky-100 dark:bg-sky-900/50", text: "text-sky-600 dark:text-sky-400", ring: "group-hover:ring-sky-200 dark:group-hover:ring-sky-800/60" },
-};
-
 export interface TimelineStep {
   id?: string;
   channel: string;

@@ -458,7 +458,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         </h2>
         <span className="flex items-center gap-2">
           {stato === "Salvata" && <Check size={15} className="text-emerald-600" aria-hidden="true" />}
-          <span className={stato === "Salvata" || stato === "Modifiche da salvare" ? "text-xs text-slate-500" : "text-xs text-amber-800"} role="status">{stato}</span>
+          <span className={stato === "Salvata" || stato === "Modifiche da salvare" ? "text-xs text-slate-500" : "text-xs text-orange-800"} role="status">{stato}</span>
           <ChevronDown size={16} aria-hidden="true" className="text-slate-500 group-open/appunti:rotate-180" />
         </span>
       </summary>
@@ -566,7 +566,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           <span className="inline-flex items-center gap-1.5"><LockKeyhole className="shrink-0" size={13} aria-hidden="true" />
             {isOver ? "Rilascia per inserire il nome" : "Digita @ per inserire un nome senza assegnare il lavoro"}
           </span>
-          <span className={testo.length >= 15000 ? "whitespace-nowrap text-amber-700" : "whitespace-nowrap tabular-nums"}>{testo.length.toLocaleString("it-IT")} / 16.000</span>
+          <span className={testo.length >= 15000 ? "whitespace-nowrap text-orange-700" : "whitespace-nowrap tabular-nums"}>{testo.length.toLocaleString("it-IT")} / 16.000</span>
         </div>
         )}
         </div>

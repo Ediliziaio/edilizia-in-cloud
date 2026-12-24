@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { areaOperativa, listaAreeOperative } from "@/components/shared/stileSchedaOperativa";
 import { leggiPagine } from "@/lib/manutenzione/storico";
 import { lazy, Suspense, useState } from "react";
@@ -91,6 +93,7 @@ export default function TicketDetail() {
 
 export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?: () => void }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const tornaAllaLista = () => onTorna ? onTorna() : navigate("/azienda/assistenza");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -524,25 +527,15 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     ? dataPrevista.toLocaleString(intlCampo(), {timeZone:"Europe/Rome", dateStyle:"medium",timeStyle:"short"})
     : isClosed || ticket.status==="annullato" ? tr("Nessuna data prevista") : tr("Da programmare");
 
-  return (
-    <div className="space-y-4 pb-6 max-sm:space-y-3">
-      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
-        <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
-          <Button aria-label={tr("Torna alle assistenze")} variant="ghost" size="sm" onClick={tornaAllaLista} className="-ml-2 max-sm:hidden">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="min-w-0 flex-1 basis-72">
-            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+  const tipoTicket = (
               <Badge variant="outline" className={isEmergenza ? "gap-1 border-red-200 bg-red-50 text-red-800" : "gap-1 rounded-md border-slate-100 bg-slate-100 text-slate-700"}>
                 <TipoIcon className="size-3" />{tr(tipoLabel)}
               </Badge>
-              <h1 className="min-w-0 break-words text-xl font-bold max-sm:text-base max-sm:leading-tight">{ticket.subject}</h1>
-            </div>
-            <p className="mt-0.5 break-words text-sm text-gray-500 max-sm:text-xs">
+  );
+  const chiAperto = <>
               {clienteNome || tr("Nessun cliente collegato")} · {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
+  </>;
+  const azioniTicket = <>
           {/* Azioni rapide come nelle commesse: scrivi al cliente senza uscire. */}
           {ticket.customer?.phone && (
             <Button
@@ -598,7 +591,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             <Button
               variant="outline"
               aria-label={tr("Chiudi")}
-              className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50"
+              className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50 max-md:hidden"
               onClick={() => setConfermaChiusura(true)}
               disabled={!puoModificare || chiudiMutation.isPending}
             >
@@ -606,9 +599,33 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
             </Button>
           )}
+  </>;
+  return (
+    <div className="space-y-4 pb-6 max-sm:space-y-3">
+      {telefono && <TestataScheda titolo={ticket.subject} indietro={{ etichetta: tr("Torna alle assistenze"), onClick: tornaAllaLista }} azioni={azioniTicket}
+        sotto={<>{tipoTicket}<span className="min-w-0 break-words">{chiAperto}</span></>}
+        nuovo={isClosed ? undefined : { etichetta: tr("Chiudi"), icona: CheckCircle2, disabled: !puoModificare || chiudiMutation.isPending, onClick: () => setConfermaChiusura(true) }} />}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
+        {!telefono && (
+        <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
+          <Button aria-label={tr("Torna alle assistenze")} variant="ghost" size="sm" onClick={tornaAllaLista} className="-ml-2 max-sm:hidden">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0 flex-1 basis-72">
+            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+              {tipoTicket}
+              <h1 className="min-w-0 break-words text-xl font-bold max-sm:text-base max-sm:leading-tight">{ticket.subject}</h1>
+            </div>
+            <p className="mt-0.5 break-words text-sm text-gray-500 max-sm:text-xs">
+              {chiAperto}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
+            {azioniTicket}
           </div>
         </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5 text-sm max-sm:mt-2 max-sm:gap-x-3 max-sm:pt-2 max-sm:text-xs">
+        )}
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5 text-sm max-md:mt-0 max-md:border-t-0 max-md:pt-0 max-sm:gap-x-3 max-sm:text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <span aria-hidden="true" className="size-2 rounded-full" style={{backgroundColor:statusColor.text}}/>
             {tr(getTicketStatusLabel(ticket.status))}

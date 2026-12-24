@@ -1,13 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Lightbulb,
-  AlertTriangle,
-  Clock,
-  CreditCard,
-  ListChecks,
-  UserX,
-} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Lightbulb, AlertTriangle, Clock, CreditCard, ListChecks, UserX } from "lucide-react";
 import { differenceInDays } from "date-fns";
 
 interface CompanyNextActionsProps {
@@ -101,10 +94,10 @@ export function getNextActions({
   });
 }
 
-const priorityColors: Record<string, string> = {
-  high: "text-red-600 bg-red-500/10",
-  medium: "text-amber-600 bg-amber-500/10",
-  low: "text-blue-600 bg-blue-500/10",
+const COLORE: Record<Action["priority"], string> = {
+  high: "text-destructive",
+  medium: "text-orange-600 dark:text-orange-400",
+  low: "text-muted-foreground",
 };
 
 export function CompanyNextActions(props: CompanyNextActionsProps) {
@@ -112,41 +105,19 @@ export function CompanyNextActions(props: CompanyNextActionsProps) {
   if (actions.length === 0) return null;
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
-      <CardContent className="py-3 px-4">
-        <div className="flex items-center gap-2 mb-2">
-          <Lightbulb className="h-4 w-4 text-amber-600" />
-          <span className="text-sm font-semibold">Azioni suggerite</span>
-          <Badge variant="secondary" className="text-xs">
-            {actions.length}
-          </Badge>
-        </div>
-        <div className="space-y-1.5">
-          {actions.map((action, i) => {
-            const Icon = action.icon;
-            const colors = priorityColors[action.priority];
-            return (
-              <div key={i} className="flex items-center gap-2.5 text-sm">
-                <div className={`p-1 rounded ${colors}`}>
-                  <Icon className="h-3.5 w-3.5" />
-                </div>
-                {props.onNavigateToTab ? (
-                  <button
-                    type="button"
-                    className="text-left underline-offset-4 hover:underline"
-                    onClick={() =>
-                      props.onNavigateToTab?.(action.tab)
-                    }
-                  >
-                    {action.message}
-                  </button>
-                ) : (
-                  <span>{action.message}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2 text-sm">
+        <h2 className="flex items-center gap-1.5 font-semibold">
+          <Lightbulb className="h-4 w-4 text-orange-600" />Azioni suggerite <span className="font-normal text-muted-foreground">({actions.length})</span>
+        </h2>
+        {actions.map(({ icon: Icon, message, priority, tab }) => (
+          <span key={message} className="flex items-center gap-1.5">
+            <Icon className={cn("h-4 w-4 shrink-0", COLORE[priority])} />
+            {props.onNavigateToTab ? (
+              <button type="button" className="text-left underline-offset-4 hover:underline" onClick={() => props.onNavigateToTab?.(tab)}>{message}</button>
+            ) : message}
+          </span>
+        ))}
       </CardContent>
     </Card>
   );

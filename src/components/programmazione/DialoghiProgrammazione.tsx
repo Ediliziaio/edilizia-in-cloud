@@ -96,7 +96,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
             <div key={k} className="flex items-baseline gap-1.5 rounded-full bg-white px-3 py-1 ring-1 ring-slate-200"><dt className="sr-only">{k}</dt><dd className="font-semibold tabular-nums text-slate-900">{v}</dd><span className="text-slate-500">{k}</span></div>
           ))}
         </dl>
-        {dati.avvisoFonti && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{dati.avvisoFonti}</p>}
+        {dati.avvisoFonti && <p role="status" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 ring-1 ring-orange-200">{dati.avvisoFonti}</p>}
       </DialogHeader>
       <Tabs defaultValue={schedaIniziale} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 sm:mx-6 sm:mt-4">
@@ -125,14 +125,14 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
                         <span className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-semibold tabular-nums text-white">{r.orario}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {capo && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200"><Crown className="h-3.5 w-3.5" aria-hidden="true" />{capo}</span>}
+                        {capo && <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-sm font-medium text-orange-900 ring-1 ring-orange-200"><Crown className="h-3.5 w-3.5" aria-hidden="true" />{capo}</span>}
                         {altri.map((p) => <span key={p} className="rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700">{p}</span>)}
                         {r.esterni.map((e) => <span key={e} className="rounded-full bg-violet-50 px-2.5 py-1 text-sm text-violet-800">{e}</span>)}
-                        {!r.persone.length && !r.esterni.length && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-sm text-amber-800">Da assegnare</span>}
+                        {!r.persone.length && !r.esterni.length && <span className="rounded-full bg-orange-50 px-2.5 py-1 text-sm text-orange-800">Da assegnare</span>}
                       </div>
                       {r.mezzi.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{r.mezzi.join(", ")}</p>}
                       {r.coseDaFare.length > 0 && <p className="mt-2 text-sm text-slate-700"><span className="font-medium">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
-                      {r.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-amber-50/80 px-3 py-2 text-sm text-slate-800">{r.note}</p>}
+                      {r.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-orange-50/80 px-3 py-2 text-sm text-slate-800">{r.note}</p>}
                       {r.daVerificare.length > 0 && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-100">Sicurezza: {r.daVerificare.join(", ")} con scheda da completare (contratto, documenti, idoneità, formazione).</p>}
                     </div>
                   </div>
@@ -157,7 +157,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         </TabsContent>
         <TabsContent value="capi" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-sm text-slate-600">Un messaggio per ogni caposquadra, con i suoi cantieri, chi ha con sé, mezzi e cose da fare.</p>
-          {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
+          {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 ring-1 ring-orange-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
           {capi.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessun caposquadra nella giornata.</p>
             : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}
                 destinatari={capi.map((c) => ({ personaId: `capo:${c.personaId}`, nome: `${c.nome} · ${c.cantieri} ${c.cantieri === 1 ? "cantiere" : "cantieri"}`, telefono: c.telefono, testo: c.testo }))} />}
@@ -297,7 +297,7 @@ export function MessaggiSenzaApp({ aperto, onChiudi, giornata, personaDi, mezzoD
             return (
               <div key={p.id} className="rounded-lg border border-slate-200 p-2">
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-800">{p.nome} {p.cognome}{!p.haApp && <span className="ml-1.5 text-[10px] font-normal text-amber-700">senza app</span>}</span>
+                  <span className="text-xs font-semibold text-slate-800">{p.nome} {p.cognome}{!p.haApp && <span className="ml-1.5 text-[10px] font-normal text-orange-700">senza app</span>}</span>
                   <span className="flex gap-1">
                     <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => void copiaTesto(testo)}>
                       <Copy className="h-3 w-3" /> Copia
@@ -414,7 +414,7 @@ export function FoglioStampa({ giornata, titolo, personaDi, mezzoDi, coseDaFare,
             <p>Preparato il {adesso}</p>
           </div>
         </header>
-        {avvisoFonti && <p className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-[9pt]">{avvisoFonti}</p>}
+        {avvisoFonti && <p className="mb-3 rounded border border-orange-300 bg-orange-50 p-2 text-[9pt]">{avvisoFonti}</p>}
         <div className="space-y-3">
           {righe.map((r, n) => {
             const i = ordinati[n];
@@ -434,7 +434,7 @@ export function FoglioStampa({ giornata, titolo, personaDi, mezzoDi, coseDaFare,
                       {r.esterni.length > 0 && <p><span className="font-semibold">Subappalto: </span>{r.esterni.join(", ")}</p>}
                       {r.coseDaFare.length > 0 && <p className="col-span-2"><span className="font-semibold">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
                     </div>
-                    {r.note && <p className="mt-2 rounded bg-amber-50 p-2 text-[9.5pt]"><span className="font-semibold">Note: </span>{r.note}</p>}
+                    {r.note && <p className="mt-2 rounded bg-orange-50 p-2 text-[9.5pt]"><span className="font-semibold">Note: </span>{r.note}</p>}
                     {r.daVerificare.length > 0 && <p className="mt-2 rounded border border-rose-300 p-2 text-[9.5pt]"><span className="font-semibold">Sicurezza da verificare: </span>{r.daVerificare.join(", ")} (scheda incompleta)</p>}
                   </div>
                 </div>

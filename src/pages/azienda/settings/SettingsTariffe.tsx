@@ -2704,7 +2704,7 @@ export default function SettingsTariffe() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr("Cerca per nome, tipo, unità o area…")}
               aria-label={tr("Cerca tra le voci")}
-              className="h-9 pl-9 max-md:h-11"
+              className="h-9 pl-9 max-md:h-11 md:h-8 md:text-xs"
             />
           </div>
           <FiltriRipiegabili
@@ -2712,7 +2712,7 @@ export default function SettingsTariffe() {
             attivi={[statoFilter !== "attive", verticalFilter !== "all", lavorazioneFilter !== "all", categoriaRegionaleFilter !== "all", squadraFilter !== "tutte", margineFilter !== "all"].filter(Boolean).length}
           >
           <Select value={statoFilter} onValueChange={(v) => setStatoFilter(v as StatoFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2723,7 +2723,7 @@ export default function SettingsTariffe() {
             </SelectContent>
           </Select>
           <Select value={verticalFilter} onValueChange={(v) => setVerticalFilter(v as VerticalFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
               <SelectValue placeholder={tr("Filtra per area")} />
             </SelectTrigger>
             <SelectContent>
@@ -2734,18 +2734,18 @@ export default function SettingsTariffe() {
               ))}
             </SelectContent>
           </Select>
-          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[162px] max-md:h-11">
+          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:h-8 md:w-[136px] md:px-2 md:text-xs xl:w-[162px] max-md:h-11">
             <option value="all">{tr("Tutte le lavorazioni")}</option>
             {/* Solo i gruppi che l'azienda usa: a un serramentista non servono le strutture. */}
             {GRUPPI_LAVORAZIONE.filter(g => g.id === lavorazioneFilter || tariffe.some(t => gruppoLavorazione(t) === g.id)).map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
           </UniformSelect>
-          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[140px] max-md:h-11">
+          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:h-8 md:w-[124px] md:px-2 md:text-xs xl:w-[140px] max-md:h-11">
             <option value="all">{tr("Tutti i capitoli")}</option>
             {[...new Set(tariffe.flatMap(t => capitoloDellaTariffa(t) ? [capitoloDellaTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
           </UniformSelect>}
           {squadre.length > 0 && (
             <Select value={squadraFilter} onValueChange={setSquadraFilter}>
-              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Listino")} />
               </SelectTrigger>
               <SelectContent>
@@ -2759,7 +2759,7 @@ export default function SettingsTariffe() {
           )}
           {isAdmin && (
             <Select value={margineFilter} onValueChange={(v) => setMargineFilter(v as MargineFilter)}>
-              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Redditività")} />
               </SelectTrigger>
               <SelectContent>

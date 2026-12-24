@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useRef, useState } from "react";
 /**
  * Pagina «Crea Ticket» — raggiunta dai link profondi (?order=, ?tipo=,
@@ -13,6 +15,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function CreateCompanyTicket() {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const pendingRef = useRef(false);
   const [pending, setPending] = useState(false);
@@ -29,13 +32,18 @@ export default function CreateCompanyTicket() {
     impiantoId: searchParams.get("impiantoId") ?? undefined,
   };
 
+  const torna = () => {
+    if (pendingRef.current) return;
+    navigate(isIntervento ? "/azienda/assistenza?tipo=intervento" : "/azienda/assistenza");
+  };
+
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-md:space-y-3 max-w-2xl">
+      {telefono ? (
+        <TestataScheda titolo={isIntervento ? t("Crea Intervento") : t("Crea Ticket")} indietro={{ etichetta: isIntervento ? t("Torna agli interventi") : t("Torna all’assistenza"), disabled: pending, onClick: torna }} />
+      ) : (
       <div className="flex items-center gap-4">
-        <Button aria-label={isIntervento ? t("Torna agli interventi") : t("Torna all’assistenza")} variant="ghost" size="icon" disabled={pending} className="hidden md:inline-flex" onClick={() => {
-          if (pendingRef.current) return;
-          navigate(isIntervento ? "/azienda/assistenza?tipo=intervento" : "/azienda/assistenza");
-        }}>
+        <Button aria-label={isIntervento ? t("Torna agli interventi") : t("Torna all’assistenza")} variant="ghost" size="icon" disabled={pending} className="hidden md:inline-flex" onClick={torna}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div className="flex items-center gap-2">
@@ -46,6 +54,7 @@ export default function CreateCompanyTicket() {
           </div>
         </div>
       </div>
+      )}
 
       <Card>
         <CardHeader>

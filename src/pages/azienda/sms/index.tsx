@@ -8,6 +8,7 @@
  * @date 2026-05-25
  */
 
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -103,6 +104,9 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
   return (
     <div className="eic-workspace space-y-3">
       {/* Testata: icona, titolo e credito. */}
+      {isMobile ? (
+        <TestataScheda titolo="SMS" icona={MessageSquare} />
+      ) : (
       <header className="flex flex-wrap items-center justify-between gap-3 max-md:gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><MessageSquare aria-hidden="true" className="size-5" /></span>
@@ -110,6 +114,7 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
         </div>
         {onboardingOk && <SmsWalletBadge onRicarica={() => setRicaricaOpen(true)} />}
       </header>
+      )}
 
       {esitoRicarica === "annullata" && (
         <div role="status" className="rounded-xl border bg-card p-3 text-sm">{t("Pagamento annullato. Puoi avviare un’altra ricarica.")}</div>
@@ -154,8 +159,9 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
               { id: "contatti", label: t("Contatti"), icon: Users },
               { id: "template", label: t("Template"), icon: FileText },
               { id: "storico", label: t("Storico"), icon: History },
-            ].filter((voce) => !isMobile || SCHEDE_TELEFONO.includes(voce.id))} />
+            ].filter((voce) => !isMobile || SCHEDE_TELEFONO.includes(voce.id))} onCambia={setActiveTab} />
           </div>
+          {isMobile && <div className="mb-3"><SmsWalletBadge onRicarica={() => setRicaricaOpen(true)} /></div>}
 
           <TabsContent value="panoramica" className="mt-0">
             <SmsMarketingDashboard onRicarica={() => setRicaricaOpen(true)} />

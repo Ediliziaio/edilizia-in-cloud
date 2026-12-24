@@ -283,7 +283,6 @@ export const ContactsTable = memo(function ContactsTable({
   const visibleCols = allCols.filter((c) => isVisible(c.key)).sort((a, b) =>
     (indiceColonne.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (indiceColonne.get(b.key) ?? Number.MAX_SAFE_INTEGER));
   const [scorrimento, setScorrimento] = useState<HTMLDivElement | null>(null);
-  const borderClass = "border-r border-border/30";
   // La tabella si vede da 1024: con le colonne di serie era larga 1032px e a
   // 1024 scorreva di lato per 300px. Azienda da 1280, Creato da 1536 (se
   // scelte nel menu Colonne); sotto, celle più strette e email tagliata.
@@ -327,22 +326,21 @@ export const ContactsTable = memo(function ContactsTable({
         </div>
       )}
 
-      <div className="rounded-md border">
+      <div className="overflow-hidden rounded-xl border bg-card">
         {/* 26/11/2026: ogni contatto su una riga (nomi, aziende e titoli andavano a capo). */}
         <BarraScorrimentoOrizzontale contenitore={scorrimento} className="mx-3 my-2" mostraSempre />
         <Table wrapperRef={setScorrimento} className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:px-2 [&_th]:px-2 2xl:[&_td]:px-4 2xl:[&_th]:px-4">
           <TableHeader>
             <TableRow>
-              <TableHead className={`w-[40px] ${borderClass}`}>
+              <TableHead className="w-[40px]">
                 <Checkbox aria-label={t("Seleziona i contatti di questa pagina")} checked={allSelected} onCheckedChange={onToggleAll} />
               </TableHead>
-              {visibleCols.map((col, i) => {
-                const isLast = i === visibleCols.length - 1;
+              {visibleCols.map((col) => {
                 const sortable = !!col.sortField;
                 return (
                   <TableHead
                     key={col.key}
-                    className={`py-2 ${!isLast ? borderClass : ""} ${sortable ? "cursor-pointer select-none hover:bg-muted/50" : ""} ${perLarghezza[col.key] ?? ""}`}
+                    className={`py-2 ${sortable ? "cursor-pointer select-none hover:bg-muted/50" : ""} ${perLarghezza[col.key] ?? ""}`}
                     aria-sort={col.sortField === sortField ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}
                   >
                     {sortable ? <button type="button" onClick={() => handleSort(col)} className="flex w-full items-center text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -374,7 +372,7 @@ export const ContactsTable = memo(function ContactsTable({
                     else navigate(`${routePrefix}/contatti/${c.id}`);
                   }}
                 >
-                  <TableCell className={`py-1.5 ${borderClass}`}>
+                  <TableCell className="py-1.5">
                     <Checkbox
                       aria-label={t("Seleziona {valore}", { valore: `${c.first_name} ${c.last_name || ""}`.trim() })}
                       checked={selectedIds.has(c.id)}
@@ -382,9 +380,8 @@ export const ContactsTable = memo(function ContactsTable({
                       onCheckedChange={() => onToggleSelect(c.id)}
                     />
                   </TableCell>
-                  {visibleCols.map((col, i) => {
-                    const isLast = i === visibleCols.length - 1;
-                    const cls = `py-1.5 ${!isLast ? borderClass : ""} ${perLarghezza[col.key] ?? ""}`;
+                  {visibleCols.map((col) => {
+                    const cls = `py-1.5 ${perLarghezza[col.key] ?? ""}`;
 
                     // Custom field
                     if (col.key.startsWith("cf_")) {

@@ -22,6 +22,7 @@
  * l'editor interno (con key) si inizializza dai props. Niente setState
  * negli effect.
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -660,7 +661,7 @@ function ListinoEditor({
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full text-sm max-sm:block">
+          <TabellaASchede className="w-full text-sm max-sm:block">
             <thead className="max-sm:hidden">
               <tr className="border-b text-xs text-muted-foreground">
                 <th className="text-left p-2 font-medium w-28">{t("Codice")}</th>
@@ -743,7 +744,7 @@ function ListinoEditor({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </TabellaASchede>
         </div>
       )}
 

@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { DollarSign } from "lucide-react";
+import { Mail } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -199,12 +199,9 @@ export function EmailPricingConfig() {
     },
   });
 
-  const [signupBonus, setSignupBonus] = useState("1.00");
 
-  useEffect(() => {
-    const val = bonusSettings?.find((s) => s.key === "email_signup_bonus_eur")?.value;
-    if (val) setSignupBonus(val);
-  }, [bonusSettings]);
+  const [bozzaBonus, setBozzaBonus] = useState<string | null>(null);
+  const signupBonus = bozzaBonus ?? (bonusSettings?.find((s) => s.key === "email_signup_bonus_eur")?.value || "1.00");
 
   const saveSignupBonus = async () => {
     const { error } = await supabase
@@ -226,128 +223,91 @@ export function EmailPricingConfig() {
   const previewMarginPct = calculateMarginPercent(previewBilled, previewReal);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <DollarSign className="h-4 w-4" /> Prezzi Email & Markup
-        </CardTitle>
-        <CardDescription>Costo reale per email e prezzo addebitato alle aziende.</CardDescription>
+    <Card className="overflow-hidden">
+      <CardHeader className="space-y-0.5 p-3">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4" /> Prezzi Email & Markup</CardTitle>
+        <p className="text-xs text-muted-foreground">Costo reale per email e prezzo addebitato alle aziende.</p>
       </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Global Markup */}
-        <div className="bg-primary/5 border border-primary/20 rounded-lg p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-semibold">Moltiplicatore Markup Globale</p>
-              <p className="text-xs text-muted-foreground">Applica a tutte le tariffe email</p>
-            </div>
-            <Input
-              type="number" step={0.5} min={1}
-              value={globalMarkup}
-              onChange={(e) => setGlobalMarkup(e.target.value)}
-              className="w-24 text-center text-lg font-mono"
-            />
-          </div>
-          <div className="bg-background border rounded-lg px-3 sm:px-5 py-3 mt-4 grid grid-cols-3 gap-2 sm:gap-4 text-center">
-            <div>
-              <p className="text-xs text-muted-foreground">Costo reale</p>
-              <p className="text-sm font-mono">{formatEur(previewReal, 4)}/email</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Moltiplicatore</p>
-              <p className="text-lg font-bold text-primary">× {previewMarkup}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Pagato dall'azienda</p>
-              <p className="text-xl font-extrabold">{formatEur(previewBilled, 4)}/email</p>
-            </div>
-          </div>
-          <p className="text-xs text-primary font-mono mt-2">
-            Margine: {previewMarginPct}% · {formatEur(previewBilled - previewReal, 4)} per email
-          </p>
-          <Button size="sm" className="mt-3" onClick={applyGlobalMarkup} disabled={isApplying}>
-            {isApplying ? "Applicazione in corso..." : "Applica Markup a Tutte le Tariffe"}
+      <CardContent className="p-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t px-3 py-2 text-xs">
+          <Label htmlFor="markup-email" className="text-xs" title="Applica a tutte le tariffe email">Moltiplicatore markup globale</Label>
+          <Input
+            id="markup-email" type="number" step={0.5} min={1}
+            value={globalMarkup}
+            onChange={(e) => setGlobalMarkup(e.target.value)}
+            className="h-8 w-20 text-right text-xs tabular-nums"
+          />
+          <span className="tabular-nums text-muted-foreground">
+            Costo reale {formatEur(previewReal, 4)}/email × {previewMarkup} = <strong className="text-foreground">{formatEur(previewBilled, 4)}/email</strong> pagato dall'azienda
+            {" · "}margine {previewMarginPct}%, {formatEur(previewBilled - previewReal, 4)} per email
+          </span>
+          <Button size="sm" variant="outline" className="ml-auto h-8 text-xs" onClick={applyGlobalMarkup} disabled={isApplying}>
+            {isApplying ? "Applicazione in corso..." : "Applica markup a tutte le tariffe"}
           </Button>
         </div>
-
-        {/* Signup Bonus */}
-        <div className="bg-accent/30 border border-accent/50 rounded-lg p-4 flex items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold">Bonus Crediti Email al Signup</p>
-            <p className="text-xs text-muted-foreground">Crediti gratuiti assegnati a ogni nuova azienda</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Input
-              type="number" step={0.5} min={0}
-              value={signupBonus}
-              onChange={(e) => setSignupBonus(e.target.value)}
-              className="w-24 font-mono text-center"
-            />
-            <span className="text-sm text-muted-foreground">€</span>
-            <Button size="sm" variant="outline" onClick={saveSignupBonus}>Salva</Button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+          <Label htmlFor="bonus-crediti-email" className="mr-auto text-xs">Bonus crediti email al signup <span className="font-normal text-muted-foreground">— crediti gratuiti assegnati a ogni nuova azienda</span></Label>
+          <Input
+            id="bonus-crediti-email" type="number" step={0.5} min={0}
+            value={signupBonus}
+            onChange={(e) => setBozzaBonus(e.target.value)}
+            className="h-8 w-24 text-right text-xs tabular-nums"
+          />
+          <span className="text-xs text-muted-foreground">€</span>
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={saveSignupBonus}>Salva</Button>
         </div>
 
-        {/* Pricing Table */}
         {isLoading ? (
-          <Skeleton className="h-[200px]" />
+          <Skeleton className="m-3 h-[200px]" />
         ) : (
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Provider / Label</TableHead>
-                  <TableHead>Costo Reale (€/email)</TableHead>
-                  <TableHead>Markup</TableHead>
-                  <TableHead>Costo Azienda (€/email)</TableHead>
-                  <TableHead>Margine</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead></TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {editedPricing.map((row) => {
-                  const marginPct = calculateMarginPercent(row.cost_billed_per_email, row.cost_real_per_email);
-                  return (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <p className="font-medium text-sm">{row.label || row.provider}</p>
-                        <p className="text-xs font-mono text-muted-foreground">{row.provider}</p>
-                      </TableCell>
-                      <TableCell>
-                        <Input type="number" step={0.00001} min={0}
-                          value={drafts[draftKey(row.id, "cost_real_per_email")] ?? row.cost_real_per_email}
-                          onChange={(e) => handleNumericChange(row.id, "cost_real_per_email", e.target.value)}
-                          className="w-28 font-mono text-sm" />
-                      </TableCell>
-                      <TableCell>
-                        <Input type="number" step={0.5} min={1}
-                          value={drafts[draftKey(row.id, "markup_multiplier")] ?? row.markup_multiplier}
-                          onChange={(e) => handleNumericChange(row.id, "markup_multiplier", e.target.value)}
-                          className="w-16 font-mono text-sm" />
-                      </TableCell>
-                      <TableCell>
-                        <span className="font-mono text-sm font-semibold text-primary">
-                          {formatEur(row.cost_billed_per_email, 6)}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="text-xs">{marginPct}%</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Switch checked={row.is_active} onCheckedChange={(v) => toggleActive(row, v)} />
-                      </TableCell>
-                      <TableCell>
-                        {dirtyRows.has(row.id) && (
-                          <Button size="sm" variant="ghost" onClick={() => savePricingRow(row)}>Salva</Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead>Tariffa</TableHead>
+                <TableHead>Provider</TableHead>
+                <TableHead className="text-right">Costo reale (€/email)</TableHead>
+                <TableHead className="text-right">Markup</TableHead>
+                <TableHead className="text-right">Costo azienda (€/email)</TableHead>
+                <TableHead className="text-right">Margine</TableHead>
+                <TableHead>Attiva</TableHead>
+                <TableHead><span className="sr-only">Salva</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {editedPricing.map((row) => {
+                const marginPct = calculateMarginPercent(row.cost_billed_per_email, row.cost_real_per_email);
+                const nome = row.label || row.provider;
+                return (
+                  <TableRow key={row.id} className="whitespace-nowrap">
+                    <TableCell className="max-w-64 truncate font-medium" title={nome}>{nome}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.provider}</TableCell>
+                    <TableCell className="py-1 text-right">
+                      <Input type="number" step={0.00001} min={0} aria-label={`Costo reale di ${nome}`}
+                        value={drafts[draftKey(row.id, "cost_real_per_email")] ?? row.cost_real_per_email}
+                        onChange={(e) => handleNumericChange(row.id, "cost_real_per_email", e.target.value)}
+                        className="ml-auto h-8 w-28 text-right text-xs tabular-nums" />
+                    </TableCell>
+                    <TableCell className="py-1 text-right">
+                      <Input type="number" step={0.5} min={1} aria-label={`Markup di ${nome}`}
+                        value={drafts[draftKey(row.id, "markup_multiplier")] ?? row.markup_multiplier}
+                        onChange={(e) => handleNumericChange(row.id, "markup_multiplier", e.target.value)}
+                        className="ml-auto h-8 w-16 text-right text-xs tabular-nums" />
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{formatEur(row.cost_billed_per_email, 6)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{marginPct}%</TableCell>
+                    <TableCell>
+                      <Switch checked={row.is_active} onCheckedChange={(v) => toggleActive(row, v)} aria-label={row.is_active ? `Disattiva ${nome}` : `Attiva ${nome}`} />
+                    </TableCell>
+                    <TableCell className="py-1 text-right">
+                      {dirtyRows.has(row.id) && (
+                        <Button size="sm" variant="ghost" className="h-8" onClick={() => savePricingRow(row)}>Salva</Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>

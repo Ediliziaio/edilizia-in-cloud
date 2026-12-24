@@ -15,13 +15,12 @@
 /** Stato di una campagna (outreach_sequences.status) come lo legge chi la guarda. */
 export const STATO_CAMPAGNA: Record<string, { etichetta: string; punto: string }> = {
   active: { etichetta: "Attiva", punto: "bg-emerald-500" },
-  paused: { etichetta: "In pausa", punto: "bg-amber-500" },
+  paused: { etichetta: "In pausa", punto: "bg-orange-500" },
   draft: { etichetta: "Bozza", punto: "bg-muted-foreground/40" },
   archived: { etichetta: "Archiviata", punto: "bg-muted-foreground/25" },
 };
 
 export type GruppoFase = "flusso" | "risposta" | "uscita";
-export type TonoFase = "neutro" | "attivo" | "buono" | "info" | "spento" | "allerta";
 
 export interface FaseRiga {
   fase: string;
@@ -49,7 +48,6 @@ export interface FaseVista {
   inPausa: number;
   prossimoInvio: string | null;
   ultimoProgrammato: string | null;
-  tono: TonoFase;
 }
 
 const CANALE: Record<string, string> = { email: "Email", whatsapp: "WhatsApp", sms: "SMS", call: "Chiamata" };
@@ -58,21 +56,21 @@ export function etichettaCanale(canale: string | null | undefined): string {
   return CANALE[canale ?? "email"] ?? "Messaggio";
 }
 
-const RISPOSTE: Array<{ chiave: string; titolo: string; sottotitolo: string; tono: TonoFase }> = [
-  { chiave: "risposta_interessato", titolo: "Interessati", sottotitolo: "vogliono saperne di più", tono: "buono" },
-  { chiave: "risposta_domanda", titolo: "Domande", sottotitolo: "chiedono prezzi o dettagli", tono: "info" },
-  { chiave: "risposta_altro", titolo: "Altre risposte", sottotitolo: "da leggere e classificare", tono: "neutro" },
-  { chiave: "risposta_non_interessato", titolo: "Non interessati", sottotitolo: "hanno detto di no", tono: "spento" },
+const RISPOSTE: Array<{ chiave: string; titolo: string; sottotitolo: string }> = [
+  { chiave: "risposta_interessato", titolo: "Interessati", sottotitolo: "vogliono saperne di più" },
+  { chiave: "risposta_domanda", titolo: "Domande", sottotitolo: "chiedono prezzi o dettagli" },
+  { chiave: "risposta_altro", titolo: "Altre risposte", sottotitolo: "da leggere e classificare" },
+  { chiave: "risposta_non_interessato", titolo: "Non interessati", sottotitolo: "hanno detto di no" },
 ];
 
-const USCITE: Array<{ chiave: string; titolo: string; sottotitolo: string; tono: TonoFase }> = [
-  { chiave: "rimbalzato", titolo: "Rimbalzate", sottotitolo: "indirizzo inesistente o rifiutato", tono: "allerta" },
+const USCITE: Array<{ chiave: string; titolo: string; sottotitolo: string }> = [
+  { chiave: "rimbalzato", titolo: "Rimbalzate", sottotitolo: "indirizzo inesistente o rifiutato" },
   // Chiusi per un rimbalzo senza che da questo flusso sia partita un'email:
   // l'indirizzo era già rimbalzato con un altro flusso, o il dominio non riceve
   // posta. Non sono rimbalzi del flusso (24/09/2026: erano la metà dei 243).
-  { chiave: "escluso", titolo: "Esclusi prima dell'invio", sottotitolo: "già rimbalzati con un altro flusso o dominio senza posta: nessuna email partita", tono: "spento" },
-  { chiave: "disiscritto", titolo: "Disiscritti", sottotitolo: "hanno chiesto di non ricevere più", tono: "spento" },
-  { chiave: "fermato", titolo: "Fermati", sottotitolo: "a mano o per un errore d'invio", tono: "spento" },
+  { chiave: "escluso", titolo: "Esclusi prima dell'invio", sottotitolo: "già rimbalzati con un altro flusso o dominio senza posta: nessuna email partita" },
+  { chiave: "disiscritto", titolo: "Disiscritti", sottotitolo: "hanno chiesto di non ricevere più" },
+  { chiave: "fermato", titolo: "Fermati", sottotitolo: "a mano o per un errore d'invio" },
 ];
 
 /** Numero del passo da una chiave "passo_3" → 3; altrimenti null. */
@@ -90,10 +88,10 @@ export function numeroPasso(chiave: string): number | null {
  */
 export function costruisciFasi(righe: FaseRiga[], passi: PassoDef[]): FaseVista[] {
   const perChiave = new Map(righe.map((r) => [r.fase, r]));
-  const vista = (chiave: string, gruppo: GruppoFase, titolo: string, sottotitolo: string, tono: TonoFase): FaseVista => {
+  const vista = (chiave: string, gruppo: GruppoFase, titolo: string, sottotitolo: string): FaseVista => {
     const r = perChiave.get(chiave);
     return {
-      chiave, gruppo, titolo, sottotitolo, tono,
+      chiave, gruppo, titolo, sottotitolo,
       contatti: Number(r?.contatti ?? 0),
       inPausa: Number(r?.in_pausa ?? 0),
       prossimoInvio: r?.prossimo_invio ?? null,
@@ -109,7 +107,7 @@ export function costruisciFasi(righe: FaseRiga[], passi: PassoDef[]): FaseVista[
 
   const out: FaseVista[] = [
     vista("da_contattare", "flusso", "Da contattare",
-      defDi(1) ? `aspettano ${etichettaCanale(defDi(1)?.canale).toLowerCase()} 1` : "nessun messaggio ancora partito", "attivo"),
+      defDi(1) ? `aspettano ${etichettaCanale(defDi(1)?.canale).toLowerCase()} 1` : "nessun messaggio ancora partito"),
   ];
   for (let k = 1; k <= nPassi; k++) {
     const qui = defDi(k);
@@ -118,11 +116,11 @@ export function costruisciFasi(righe: FaseRiga[], passi: PassoDef[]): FaseVista[
     const sottotitolo = k < nPassi
       ? (dopo?.giorno != null ? `ricevuta · la ${k + 1}ª parte al giorno ${dopo.giorno}` : `ricevuta · in attesa della ${k + 1}ª`)
       : "ultima del flusso · si aspetta una risposta";
-    out.push(vista(`passo_${k}`, "flusso", titolo, sottotitolo, "attivo"));
+    out.push(vista(`passo_${k}`, "flusso", titolo, sottotitolo));
   }
-  out.push(vista("completato", "flusso", "Flusso finito", "ricevute tutte, nessuna risposta", "neutro"));
-  for (const r of RISPOSTE) out.push(vista(r.chiave, "risposta", r.titolo, r.sottotitolo, r.tono));
-  for (const u of USCITE) out.push(vista(u.chiave, "uscita", u.titolo, u.sottotitolo, u.tono));
+  out.push(vista("completato", "flusso", "Flusso finito", "ricevute tutte, nessuna risposta"));
+  for (const r of RISPOSTE) out.push(vista(r.chiave, "risposta", r.titolo, r.sottotitolo));
+  for (const u of USCITE) out.push(vista(u.chiave, "uscita", u.titolo, u.sottotitolo));
   return out;
 }
 

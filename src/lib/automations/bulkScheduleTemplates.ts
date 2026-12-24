@@ -185,13 +185,10 @@ export function bulkTemplateToFlowPayload(
   created_by: string;
   bulk_trigger_config: BulkScheduleTemplate["config"] & {
     type: "bulk_scheduler";
-    next_run_at: string;
+    next_run_at: null;
     last_run_at: null;
   };
 } {
-  // next_run_at: pillo 5 min nel futuro così il runner cron lo prende presto
-  // e ricalcola il vero next con cron-parser.
-  const nextRunAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
   return {
     company_id: opts.company_id,
     name: template.name,
@@ -201,7 +198,7 @@ export function bulkTemplateToFlowPayload(
     bulk_trigger_config: {
       type: "bulk_scheduler",
       ...template.config,
-      next_run_at: nextRunAt,
+      next_run_at: null, // la scrive il database quando il flusso si accende
       last_run_at: null,
     },
   };

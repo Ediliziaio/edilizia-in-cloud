@@ -168,6 +168,23 @@ describe("Commesse → Rapportini", () => {
     expect(screen.getByText("Rifiutato")).toBeInTheDocument();
   });
 
+  it("per giorno, da schermo largo, è una tabella: una colonna per dato e una riga per rapportino", () => {
+    apri();
+    const tabella = screen.getByRole("table");
+    expect(within(tabella).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Cantiere", "Commessa", "Lavori eseguiti", "Persone", "Ore", "Foto", "Stato", "PDF"]);
+    const riga = within(tabella).getByText("Posa guaina").closest("tr")!;
+    expect(within(riga).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Rossi", "ORD-1", "Posa guaina", "Anna Blu", "8 h", "—", "Approvato", ""]);
+    fireEvent.click(within(riga).getByRole("button", { name: "Rossi" }));
+    expect(indirizzo()).toContain("rap_id=r1");
+  });
+
+  it("per giorno, sul telefono, resta l'elenco a righe", () => {
+    stato.isMobile = true;
+    apri();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("Posa guaina")).toBeInTheDocument();
+  });
+
   it("cambia mese, e il giorno scelto non resta appeso", () => {
     apri("?tab=rapportini&rap_mese=2026-08&rap_giorno=2026-08-05");
     fireEvent.click(screen.getByRole("button", { name: "Mese precedente" }));
@@ -226,7 +243,7 @@ describe("Commesse → Rapportini", () => {
 
   it("senza il permesso di approvare il popup mostra il lavoro e porta alla commessa", () => {
     apri();
-    fireEvent.click(screen.getByText("Getto soletta").closest("button")!);
+    fireEvent.click(screen.getByText("Getto soletta"));
     const scheda = screen.getByRole("dialog");
     expect(within(scheda).getByText("Bruno Neri")).toBeInTheDocument();
     expect(within(scheda).getByText("Blocchi del rapportino")).toBeInTheDocument();
@@ -237,7 +254,7 @@ describe("Commesse → Rapportini", () => {
   it("chi approva apre un popup solo, con il controllo e il rifiuto", () => {
     stato.ruolo = "company_admin";
     apri();
-    fireEvent.click(screen.getByText("Getto soletta").closest("button")!);
+    fireEvent.click(screen.getByText("Getto soletta"));
     expect(screen.getByRole("dialog")).toHaveTextContent("Controllo di");
     expect(screen.queryByRole("link", { name: /Apri la commessa/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Rifiuta" }));
@@ -267,6 +284,15 @@ describe("Commesse → Rapportini", () => {
     apri("?tab=rapportini");
     fireEvent.click(screen.getAllByRole("button", { name: /Scarica il PDF: Verdi/ })[0]);
     await waitFor(() => expect(stato.toastErrore).toHaveBeenCalledWith("PDF non generato"));
+  });
+
+  // I due pulsanti PDF in fila mandavano a capo la testata: l'elenco partiva 42px più in basso delle altre schede (24/12/2026).
+  it("il PDF di più rapportini sta nel menu «⋯», non in fila nella testata", async () => {
+    apri("?tab=rapportini");
+    expect(screen.queryByRole("button", { name: /Rapportini · PDF/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Rapportini · PDF \(\d+\)$/ }));
+    expect(await screen.findByRole("dialog", { name: "Rapportini · PDF" })).toBeInTheDocument();
   });
 
   it("esporta quello che vedi, e il costo solo a chi può vederlo", async () => {

@@ -85,7 +85,7 @@ export function CollegaFatturaRicevutaDialog({ open, onOpenChange, orderId, comp
           </div>
           <div className="mt-0.5 flex flex-wrap gap-1">
             {(f.motivi ?? []).map((m) => (
-              <span key={m} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{m}</span>
+              <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{m}</span>
             ))}
             {(f.riferimenti ?? []).map((r) => (
               <span key={r} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground" title={r.includes("→") ? "Bolla collegata e commessa della bolla" : undefined}>
@@ -93,7 +93,7 @@ export function CollegaFatturaRicevutaDialog({ open, onOpenChange, orderId, comp
               </span>
             ))}
             {pct > 0 && (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">
+              <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
                 {pct >= 99.5 ? "Già tutta assegnata" : `Assegnata al ${Math.round(pct)}%`}
                 {f.commesse_collegate?.length ? ` · ${f.commesse_collegate.join(", ")}` : ""}
               </span>
@@ -212,24 +212,24 @@ export function FattureProbabiliCommessa({ orderId, companyId, giaMostrate, most
   if (probabili.length === 0) return null;
   const prime = probabili.slice(0, 3);
   return (
-    <div className="rounded-md border border-primary/30 bg-primary/5 p-2.5" role="region" aria-label="Fatture ricevute che sembrano di questa commessa">
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <p className="text-[13px] font-medium">
+    <div className="rounded-xl border px-3 py-2" role="region" aria-label="Fatture ricevute che sembrano di questa commessa">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-orange-800 dark:text-orange-300">
           {probabili.length === 1 ? "1 fattura ricevuta sembra di questa commessa" : `${probabili.length} fatture ricevute sembrano di questa commessa`}
         </p>
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onVediTutte}>Vedi tutte</Button>
       </div>
-      <ul className="space-y-1">
+      <ul className="divide-y">
         {prime.map((f) => {
           const pct = Number(f.assegnata_pct ?? 0);
           return (
-            <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded bg-background px-2 py-1.5 text-[13px]">
+            <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[13px]">
               <span className="font-medium">{f.fornitore ?? "Fornitore sconosciuto"}</span>
               <span className="text-muted-foreground">n. {f.numero_fattura ?? "—"}</span>
               {(f.motivi ?? []).filter((m) => !m.startsWith("Suggerita")).map((m) => (
-                <span key={m} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary">{m}</span>
+                <span key={m} className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{m}</span>
               ))}
-              {pct > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">già al {Math.round(pct)}% su altre</span>}
+              {pct > 0 && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[11px] text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">già al {Math.round(pct)}% su altre</span>}
               <span className="ml-auto flex items-center gap-2">
                 {mostraImporti && f.totale != null && <span className="tabular-nums">{formatCurrency(Math.abs(Number(f.totale)))}</span>}
                 <Button size="sm" variant="outline" className="h-7 px-2 text-xs"

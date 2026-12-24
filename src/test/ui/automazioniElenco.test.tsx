@@ -167,9 +167,10 @@ async function monta(client = nuovoClient(), ripristino = false) {
 const riga = (nome: string) =>
   Array.from(contenitore.querySelectorAll("tbody tr")).find((tr) => tr.textContent?.includes(nome)) as HTMLTableRowElement | undefined;
 
-// La cella della colonna «Ultima esecuzione» (quinta: selezione, nome, stato, iscritti).
-const esecuzione = (nome: string) => riga(nome)?.querySelectorAll("td")[4] as HTMLTableCellElement | undefined;
-const modificata = (nome: string) => riga(nome)?.querySelectorAll("td")[5] as HTMLTableCellElement | undefined;
+// Selezione, nome, cosa fa, stato, iscritti, «Ultima esecuzione», «Errori», «Modificata».
+const esecuzione = (nome: string) => riga(nome)?.querySelectorAll("td")[5] as HTMLTableCellElement | undefined;
+const cellaErrori = (nome: string) => riga(nome)?.querySelectorAll("td")[6] as HTMLTableCellElement | undefined;
+const modificata = (nome: string) => riga(nome)?.querySelectorAll("td")[7] as HTMLTableCellElement | undefined;
 
 async function apriCartella() {
   const cartella = riga("Download Risorse");
@@ -177,17 +178,17 @@ async function apriCartella() {
 }
 
 describe("elenco delle automazioni", () => {
-  it("ha 7 colonne: via Controlli, Struttura, Cartella, Categoria e Attivi", async () => {
+  it("ha 9 colonne, una per dato: via Controlli, Struttura, Cartella, Categoria e Attivi", async () => {
     await monta();
     const intestazioni = Array.from(contenitore.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
-    expect(intestazioni).toEqual(["", "Nome", "Stato", "Iscritti", "Ultima esecuzione", "Modificata", ""]);
+    expect(intestazioni).toEqual(["", "Nome", "Cosa fa", "Stato", "Iscritti", "Ultima esecuzione", "Errori", "Modificata", ""]);
     for (const via of ["Controlli", "Struttura", "Cartella", "Categoria", "Attivi", "Aggiornato"]) {
       expect(intestazioni).not.toContain(via);
     }
     expect(contenitore.textContent).not.toContain("Pronta");
   });
 
-  it("sotto il nome dice da dove parte e cosa fa", async () => {
+  it("accanto al nome dice da dove parte e cosa fa", async () => {
     await monta();
     await apriCartella();
     expect(riga("Download Risorse — PDF Vendita")?.textContent).toContain("Lead da campagna Facebook → 2 email · opportunità · tag");
@@ -225,7 +226,7 @@ describe("elenco delle automazioni", () => {
     await apriCartella();
     const vendita = esecuzione("Download Risorse — PDF Vendita");
     expect(vendita?.textContent).toContain("oggi, 10:30");
-    const errore = vendita?.querySelector("p");
+    const errore = cellaErrori("Download Risorse — PDF Vendita")?.querySelector("span");
     expect(errore?.textContent).toBe("2 errori in 7 giorni");
     expect(errore?.className).toContain("text-destructive");
     expect(errore?.getAttribute("title")).toBe("Token Facebook scaduto");

@@ -14,14 +14,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Loader2, Search, Eye, Bot, MessageCircle, BarChart3, MessageSquare,
-  Cpu, Mail, Zap, Percent, Plus, Pencil, Trash2, Flag, Users2, Sparkles,
+  Cpu, Mail, Zap, Percent, Plus, Pencil, Trash2, Flag, Users2, Building2, FlaskConical,
   AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCallback, useEffect, useState, useMemo } from "react";
-import { cn } from "@/lib/utils";
 import {
   accessoEffettivo, CATEGORIE_FUNZIONALITA, eccezioneScaduta as isOverrideExpired, livelloDi, nomeCategoria,
   type AccessoEffettivo, type LivelloAccesso,
@@ -147,6 +154,7 @@ const EMPTY_FLAG_FORM: FlagForm = {
 
 export default function FeatureFlags() {
   const queryClient = useQueryClient();
+  const telefono = useIsMobile();
   const [catalogTime, setCatalogTime] = useState(() => Date.now());
   useEffect(() => {
     const interval = window.setInterval(() => setCatalogTime(Date.now()), 60_000);
@@ -606,50 +614,49 @@ export default function FeatureFlags() {
     return companies.filter((c) => c.name.toLowerCase().includes(q));
   }, [companies, searchTerm]);
 
-  return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Funzionalità azienda</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Organizza il catalogo, le funzioni incluse nei piani e le eccezioni per azienda.</p>
-        </div>
-        <Button onClick={openCreateFlag} className="self-start sm:self-auto" disabled={flagsLoading || flagsError}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nuova funzionalità
-        </Button>
-      </div>
+  const azzeraFiltri = () => { setFlagsSearch(""); setCategoryFilter("all"); setStatusFilter("all"); };
+  const filtraStato = (stato: string) => () => setStatusFilter((s) => (s === stato ? "all" : stato));
+  const azioniDi = (flag: FlagRow) => ({
+    nomePiano,
+    totalCompanies: companies.length,
+    copertura: catalogError ? null : coperturaPerFlag.get(flag.key) ?? null,
+    companyActionsDisabled: catalogError,
+    toggleDefaultPending: toggleDefaultMutation.isPending,
+    onToggleDefault: (value: boolean) => setDefaultConfirm({ flag, value }),
+    onEdit: () => openEditFlag(flag),
+    onDelete: () => setDeleteConfirmFlag({ id: flag.id, key: flag.key, name: flag.name, overridesCount: overrideCounts.get(flag.key) ?? 0 }),
+    onManageCompanies: () => {
+      const cur = coperturaPerFlag.get(flag.key)?.daEccezione ?? 0;
+      setRolloutPct(companies.length > 0 ? Math.round((cur / companies.length) * 100) : 0);
+      setDialogFlagKey(flag.key);
+    },
+  });
 
-      {/* Global stats KPI */}
-      {catalogError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-card p-4">
+  return (
+    <PaginaAzienda titolo="Funzionalità azienda" icona={Flag}
+      nuovo={{ etichetta: "Nuova funzionalità", breve: "Nuova", onClick: openCreateFlag, disabled: flagsLoading || flagsError }}>
+      {catalogError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-card p-3">
         <p className="text-sm">Alcuni dati del catalogo non sono disponibili. Le operazioni sulle aziende sono sospese.</p>
         <Button size="sm" variant="outline" onClick={() => { void reloadFlags(); void reloadCompanies(); void reloadOverrides(); void reloadPlans(); void reloadPlanRules(); }}>Riprova</Button>
       </div>}
 
-      {!catalogError && <StatsRow
-        loading={isInitialLoading}
-        totalFlags={globalStats.totalFlags}
-        flagsWithOverrides={globalStats.flagsWithOverrides}
-        defaultOnCount={globalStats.defaultOnCount}
-        betaFlagsCount={globalStats.betaFlagsCount}
-        overridesCount={allOverrides.length}
-        totalCompanies={companies.length}
-      />}
+      {!catalogError && <NumeriPagina titolo="Catalogo" inAttesa={isInitialLoading} numeri={[
+        { nome: "Funzionalità", icona: Flag, valore: globalStats.totalFlags },
+        {
+          nome: "Attive di base", icona: Eye, valore: globalStats.defaultOnCount, onClick: filtraStato("default"), attivo: statusFilter === "default",
+          dettaglio: globalStats.totalFlags > 0 ? `${Math.round((globalStats.defaultOnCount / globalStats.totalFlags) * 100)}% del catalogo` : "—",
+        },
+        { nome: "Con eccezioni", icona: Users2, valore: globalStats.flagsWithOverrides, dettaglio: `${allOverrides.length} regole salvate`, onClick: filtraStato("overrides"), attivo: statusFilter === "overrides" },
+        { nome: "Aziende", icona: Building2, valore: companies.length },
+        { nome: "In sperimentazione", icona: FlaskConical, valore: globalStats.betaFlagsCount, onClick: filtraStato("beta"), attivo: statusFilter === "beta" },
+      ]} />}
 
-      {/* Search + Tabs */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            aria-label="Cerca funzionalità"
-            placeholder="Cerca per nome, chiave o descrizione…"
-            value={flagsSearch}
-            onChange={(e) => setFlagsSearch(e.target.value)}
-            className="pl-9 h-9"
-          />
-        </div>
+      <BarraElenco label="Cerca e filtra le funzionalità" classeFiltri={FILTRI_A_CAPO} destra={!isInitialLoading && !flagsError && flags.length > 0 && (
+        <p className="py-2 text-xs text-muted-foreground" aria-live="polite">{filteredFlags.length} di {flags.length} funzionalità</p>
+      )}>
+        <CampoRicerca rigaIntera etichetta="Cerca funzionalità" placeholder="Cerca per nome, chiave o descrizione…" valore={flagsSearch} onCambia={setFlagsSearch} />
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-9 sm:w-48" aria-label="Filtra per configurazione"><SelectValue /></SelectTrigger>
+          <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Filtra per configurazione"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutte le configurazioni</SelectItem>
             <SelectItem value="default">Attive di base</SelectItem>
@@ -658,7 +665,7 @@ export default function FeatureFlags() {
           </SelectContent>
         </Select>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="h-9 sm:w-60" aria-label="Filtra per categoria"><SelectValue /></SelectTrigger>
+          <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Filtra per categoria"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutte le categorie ({globalStats.totalFlags})</SelectItem>
             {[...new Set([...NOMI_CATEGORIE, ...Object.keys(globalStats.byCategory)])]
@@ -666,80 +673,55 @@ export default function FeatureFlags() {
               .map((nome) => <SelectItem key={nome} value={nome}>{nome} ({globalStats.byCategory[nome]})</SelectItem>)}
           </SelectContent>
         </Select>
-      </div>
+      </BarraElenco>
 
-      {!isInitialLoading && !flagsError && flags.length > 0 && (
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {filteredFlags.length} di {flags.length} funzionalità
-        </p>
-      )}
-
-      {/* Loading skeleton */}
-      {isInitialLoading && (
-        <div className="space-y-2">
-          {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-14 rounded-lg" />)}
-        </div>
-      )}
-
-      {/* Empty state */}
-      {!isInitialLoading && !flagsError && flags.length === 0 && (
-        <EmptyState onCreate={openCreateFlag} />
-      )}
-
-      {/* No results with active filter */}
-      {!isInitialLoading && !flagsError && flags.length > 0 && filteredFlags.length === 0 && (
-        <Card>
-          <CardContent className="py-12 flex flex-col items-center gap-2 text-center">
-            <AlertCircle className="h-8 w-8 text-muted-foreground/40" />
-            <p className="text-sm font-medium">Nessuna funzionalità corrisponde ai filtri</p>
-            <p className="text-xs text-muted-foreground">
-              {flagsSearch && `"${flagsSearch}" in ${categoryFilter === "all" ? "tutte le categorie" : `«${categoryFilter}»`}`}
-            </p>
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => { setFlagsSearch(""); setCategoryFilter("all"); setStatusFilter("all"); }}>
-              Azzera filtri
-            </Button>
+      {isInitialLoading ? (
+        <div className="space-y-2">{[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
+      ) : !flagsError && (
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            {flags.length === 0 ? (
+              <StatoVuoto icona={Flag} titolo="Nessuna funzionalità nel catalogo"
+                testo="Da qui accendi e spegni i moduli per piano, per singola azienda o un po' alla volta."
+                azione={<Button variant="outline" size="sm" onClick={openCreateFlag}><Plus className="mr-1.5 h-3.5 w-3.5" />Crea la prima funzionalità</Button>} />
+            ) : filteredFlags.length === 0 ? (
+              <StatoVuoto icona={AlertCircle} titolo="Nessuna funzionalità corrisponde ai filtri"
+                testo={flagsSearch ? `"${flagsSearch}" in ${categoryFilter === "all" ? "tutte le categorie" : `«${categoryFilter}»`}` : undefined}
+                azione={<Button variant="outline" size="sm" onClick={azzeraFiltri}>Azzera filtri</Button>} />
+            ) : telefono ? gruppiFlag.map((g) => (
+              <section key={g.nome}>
+                <h2 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold">{g.nome} · {g.flags.length}</h2>
+                <ul className="divide-y">{g.flags.map((flag) => <FlagScheda key={flag.id} flag={flag} {...azioniDi(flag)} />)}</ul>
+              </section>
+            )) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Funzionalità</TableHead>
+                    <TableHead className="text-right">Aziende</TableHead>
+                    <TableHead><span className="sr-only">Gestisci aziende</span></TableHead>
+                    <TableHead>Di base</TableHead>
+                    <TableHead>Da dove arriva</TableHead>
+                    <TableHead>Piani inclusi</TableHead>
+                    <TableHead className="text-right">Prezzo/mese</TableHead>
+                    <TableHead>Chiave</TableHead>
+                    <TableHead>Descrizione</TableHead>
+                    <TableHead className="sticky right-0 bg-slate-50 dark:bg-card"><span className="sr-only">Azioni</span></TableHead>
+                  </TableRow>
+                </TableHeader>
+                {gruppiFlag.map((g) => (
+                  <TableBody key={g.nome}>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableCell colSpan={10} className="py-1.5 text-xs font-semibold">{g.nome} · {g.flags.length}</TableCell>
+                    </TableRow>
+                    {g.flags.map((flag) => <FlagRiga key={flag.id} flag={flag} {...azioniDi(flag)} />)}
+                  </TableBody>
+                ))}
+              </Table>
+            )}
           </CardContent>
         </Card>
       )}
-
-      {/* Righe compatte raggruppate per categoria: 64 voci si leggono scorrendo poco. */}
-      <div className="space-y-5">
-        {!isInitialLoading && gruppiFlag.map((g) => (
-          <section key={g.nome} className="space-y-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">
-              {g.nome} <span className="font-normal">· {g.flags.length}</span>
-            </h2>
-            <ul className="divide-y rounded-lg border bg-card">
-              {g.flags.map((flag) => (
-                <FlagRiga
-                  key={flag.id}
-                  flag={flag}
-                  nomePiano={nomePiano}
-                  totalCompanies={companies.length}
-                  copertura={catalogError ? null : coperturaPerFlag.get(flag.key) ?? null}
-                  companyActionsDisabled={catalogError}
-                  onToggleDefault={(value) => setDefaultConfirm({ flag, value })}
-                  toggleDefaultPending={toggleDefaultMutation.isPending}
-                  onEdit={() => openEditFlag(flag)}
-                  onDelete={() =>
-                    setDeleteConfirmFlag({
-                      id: flag.id,
-                      key: flag.key,
-                      name: flag.name,
-                      overridesCount: overrideCounts.get(flag.key) ?? 0,
-                    })
-                  }
-                  onManageCompanies={() => {
-                    const cur = coperturaPerFlag.get(flag.key)?.daEccezione ?? 0;
-                    setRolloutPct(companies.length > 0 ? Math.round((cur / companies.length) * 100) : 0);
-                    setDialogFlagKey(flag.key);
-                  }}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
 
       {/* «Attiva di base» vale subito per le aziende in produzione: si conferma sapendo quante tocca. */}
       <AlertDialog open={!!defaultConfirm} onOpenChange={(open) => { if (!open) setDefaultConfirm(null); }}>
@@ -1259,120 +1241,11 @@ export default function FeatureFlags() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PaginaAzienda>
   );
 }
 
-// =============================================================================
-// COMPONENTI ATOMICI
-// =============================================================================
-
-function StatsRow({
-  loading, totalFlags, flagsWithOverrides, defaultOnCount, betaFlagsCount,
-  overridesCount, totalCompanies,
-}: {
-  loading: boolean;
-  totalFlags: number;
-  flagsWithOverrides: number;
-  defaultOnCount: number;
-  betaFlagsCount: number;
-  overridesCount: number;
-  totalCompanies: number;
-}) {
-  if (loading) {
-    return (
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
-      </div>
-    );
-  }
-  return (
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-      <StatPill
-        icon={<Flag className="h-4 w-4" />}
-        label="Funzionalità"
-        value={totalFlags}
-        accent="bg-primary/10 text-primary"
-      />
-      <StatPill
-        icon={<Eye className="h-4 w-4" />}
-        label="Attive di base"
-        value={defaultOnCount}
-        subtitle={totalFlags > 0 ? `${Math.round((defaultOnCount / totalFlags) * 100)}% del catalogo` : "—"}
-        accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-      />
-      <StatPill
-        icon={<Users2 className="h-4 w-4" />}
-        label="Con eccezioni"
-        value={flagsWithOverrides}
-        subtitle={`${overridesCount} regole salvate`}
-        accent="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-      />
-      <StatPill
-        icon={<Users2 className="h-4 w-4" />}
-        label="Aziende"
-        value={totalCompanies}
-        accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-      />
-      <StatPill
-        icon={<Sparkles className="h-4 w-4" />}
-        label="In sperimentazione"
-        value={betaFlagsCount}
-        accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-      />
-    </div>
-  );
-}
-
-function StatPill({
-  icon, label, value, subtitle, accent,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string | number;
-  subtitle?: string;
-  accent: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="p-3 flex items-start gap-2.5">
-        <div className={cn("p-1.5 rounded-lg shrink-0", accent)}>{icon}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[10px] text-muted-foreground uppercase tracking-wide truncate">{label}</p>
-          <p className="text-xl font-bold leading-tight mt-0.5">{value}</p>
-          {subtitle && <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{subtitle}</p>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return (
-    <Card>
-      <CardContent className="py-16 flex flex-col items-center justify-center text-center gap-4">
-        <div className="h-16 w-16 rounded-2xl bg-primary/10 flex items-center justify-center">
-          <Flag className="h-8 w-8 text-primary" />
-        </div>
-        <div className="max-w-sm">
-          <h3 className="text-lg font-semibold">Nessuna funzionalità nel catalogo</h3>
-          <p className="text-sm text-muted-foreground mt-1">
-            Da qui accendi e spegni i moduli per piano, per singola azienda o un po' alla volta.
-          </p>
-        </div>
-        <Button onClick={onCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          Crea la prima funzionalità
-        </Button>
-      </CardContent>
-    </Card>
-  );
-}
-
-function FlagRiga({
-  flag, nomePiano, totalCompanies, copertura, companyActionsDisabled,
-  onToggleDefault, toggleDefaultPending, onEdit, onDelete, onManageCompanies,
-}: {
+interface FlagProps {
   flag: FlagRow;
   nomePiano: Map<string, string>;
   totalCompanies: number;
@@ -1384,77 +1257,85 @@ function FlagRiga({
   onDelete: () => void;
   onManageCompanies: () => void;
   companyActionsDisabled: boolean;
-}) {
-  const IconComp = (flag.icon && ICON_MAP[flag.icon]) || Zap;
-  const pct = copertura && totalCompanies > 0 ? Math.round((copertura.attive / totalCompanies) * 100) : 0;
-  const origine = copertura
-    ? [
-      copertura.daPiano > 0 && `${copertura.daPiano} dal piano`,
-      copertura.daBase > 0 && `${copertura.daBase} di base`,
-      copertura.daEccezione > 0 && `${copertura.daEccezione} con eccezione`,
-      copertura.anteprima > 0 && `${copertura.anteprima} in anteprima`,
-    ].filter(Boolean).join(" · ")
-    : "";
+}
 
+/** Quante aziende la ricevono dal piano, di base, con un'eccezione, in anteprima. */
+function origineDi(copertura: Copertura): string {
+  return [
+    copertura.daPiano > 0 && `${copertura.daPiano} dal piano`,
+    copertura.daBase > 0 && `${copertura.daBase} di base`,
+    copertura.daEccezione > 0 && `${copertura.daEccezione} con eccezione`,
+    copertura.anteprima > 0 && `${copertura.anteprima} in anteprima`,
+  ].filter(Boolean).join(" · ") || "Nessuna azienda la usa";
+}
+
+const pianiDi = ({ flag, nomePiano }: FlagProps) =>
+  (flag.plans_included ?? []).map((p) => nomePiano.get(p) ?? `${p} (non esiste più)`).join(", ");
+
+const prezzoDi = (flag: FlagRow) =>
+  Number(flag.price_per_month) > 0 ? Number(flag.price_per_month).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : null;
+
+function NomeFlag({ flag }: { flag: FlagRow }) {
+  const Icona = (flag.icon && ICON_MAP[flag.icon]) || Zap;
   return (
-    <li className="grid gap-x-5 gap-y-2 px-4 py-2.5 lg:grid-cols-[minmax(0,1fr)_15rem_auto] lg:items-center">
-      <div className="flex min-w-0 items-start gap-2.5">
-        <IconComp className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="text-sm font-medium">{flag.name}</span>
-            <code className="font-mono text-[11px] text-muted-foreground">{flag.key}</code>
-            {flag.is_beta && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Beta</Badge>}
-            {flag.price_per_month != null && Number(flag.price_per_month) > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {Number(flag.price_per_month).toLocaleString("it-IT", { style: "currency", currency: "EUR" })}/mese
-              </span>
-            )}
-          </div>
-          {flag.description && <p className="line-clamp-1 text-xs text-muted-foreground" title={flag.description}>{flag.description}</p>}
-          {(flag.plans_included?.length ?? 0) > 0 && (
-            <p className="text-xs text-muted-foreground">
-              Piani inclusi: {flag.plans_included!.map((p) => nomePiano.get(p) ?? `${p} (non esiste più)`).join(", ")}
-            </p>
-          )}
-        </div>
-      </div>
+    <span className="flex items-center gap-2">
+      <Icona aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <span className="text-sm font-medium">{flag.name}</span>
+      {flag.is_beta && <Badge variant="outline" className="px-1.5 py-0 text-[10px]">Beta</Badge>}
+    </span>
+  );
+}
 
-      <div className="min-w-0">
-        {copertura ? (
-          <>
-            <p className="text-xs"><span className="font-medium tabular-nums">{copertura.attive} di {totalCompanies}</span> aziende</p>
-            <div className="my-1 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-              <div className="h-full bg-primary" style={{ width: `${pct}%` }} />
-            </div>
-            <p className="truncate text-[11px] text-muted-foreground" title={origine}>{origine || "Nessuna azienda la usa"}</p>
-          </>
-        ) : <p className="text-xs text-muted-foreground">Dati non disponibili</p>}
-      </div>
+function BaseFlag({ flag, onToggleDefault, toggleDefaultPending, companyActionsDisabled }: FlagProps) {
+  return <Switch checked={!!flag.default_value} aria-label={`Attiva di base ${flag.name}`} onCheckedChange={onToggleDefault} disabled={toggleDefaultPending || companyActionsDisabled} />;
+}
 
-      <div className="flex items-center gap-1">
-        <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">
-          Di base
-          <Switch
-            checked={!!flag.default_value}
-            aria-label={`Attiva di base ${flag.name}`}
-            onCheckedChange={onToggleDefault}
-            disabled={toggleDefaultPending || companyActionsDisabled}
-          />
-        </label>
-        <Button variant="outline" size="sm" className="h-8" onClick={onManageCompanies} disabled={companyActionsDisabled}>
-          Gestisci aziende
-        </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label={`Modifica ${flag.name}`} title="Modifica funzionalità">
-          <Pencil className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive"
-          onClick={onDelete} aria-label={`Elimina ${flag.name}`} title="Elimina funzionalità" disabled={companyActionsDisabled}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+function GestisciFlag({ onManageCompanies, companyActionsDisabled }: FlagProps) {
+  return <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onManageCompanies} disabled={companyActionsDisabled}>Gestisci aziende</Button>;
+}
+
+function AzioniFlag({ flag, onEdit, onDelete, companyActionsDisabled }: FlagProps) {
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit} aria-label={`Modifica ${flag.name}`} title="Modifica funzionalità"><Pencil className="h-3.5 w-3.5" /></Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={onDelete} aria-label={`Elimina ${flag.name}`} title="Elimina funzionalità" disabled={companyActionsDisabled}><Trash2 className="h-3.5 w-3.5" /></Button>
+    </div>
+  );
+}
+
+function FlagRiga(props: FlagProps) {
+  const { flag, copertura, totalCompanies } = props;
+  const piani = pianiDi(props);
+  return (
+    <TableRow className="whitespace-nowrap">
+      <TableCell><NomeFlag flag={flag} /></TableCell>
+      <TableCell className="text-right font-medium tabular-nums">{copertura ? `${copertura.attive} di ${totalCompanies}` : "—"}</TableCell>
+      <TableCell><GestisciFlag {...props} /></TableCell>
+      <TableCell><BaseFlag {...props} /></TableCell>
+      <TableCell className="text-muted-foreground">{copertura ? origineDi(copertura) : "Dati non disponibili"}</TableCell>
+      <TableCell className="max-w-64 truncate" title={piani || undefined}>{piani || "—"}</TableCell>
+      <TableCell className="text-right tabular-nums">{prezzoDi(flag) ?? "—"}</TableCell>
+      <TableCell className="font-mono text-xs text-muted-foreground">{flag.key}</TableCell>
+      <TableCell className="max-w-80 truncate text-muted-foreground" title={flag.description ?? undefined}>{flag.description || "—"}</TableCell>
+      <TableCell className="sticky right-0 bg-card"><AzioniFlag {...props} /></TableCell>
+    </TableRow>
+  );
+}
+
+function FlagScheda(props: FlagProps) {
+  const { flag, copertura, totalCompanies } = props;
+  const piani = pianiDi(props);
+  const prezzo = prezzoDi(flag);
+  return (
+    <li className="space-y-1 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <NomeFlag flag={flag} />
+        <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">Di base<BaseFlag {...props} /></label>
       </div>
+      <p className="break-words text-xs text-muted-foreground"><code className="font-mono text-[11px]">{flag.key}</code>{prezzo && ` · ${prezzo}/mese`}{flag.description && ` · ${flag.description}`}</p>
+      {piani && <p className="text-xs text-muted-foreground">Piani inclusi: {piani}</p>}
+      <p className="text-xs">{copertura ? <><span className="font-medium tabular-nums">{copertura.attive} di {totalCompanies}</span> aziende · <span className="text-muted-foreground">{origineDi(copertura)}</span></> : "Dati non disponibili"}</p>
+      <div className="flex items-center justify-between gap-2"><GestisciFlag {...props} /><AzioniFlag {...props} /></div>
     </li>
   );
 }

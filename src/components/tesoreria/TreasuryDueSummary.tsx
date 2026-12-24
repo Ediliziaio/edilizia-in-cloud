@@ -9,21 +9,27 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
-import type { ScadenzarioSummary } from "@/hooks/useScadenzario";
+import type { MeseScadenze, ScadenzarioSummary } from "@/hooks/useScadenzario";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function TreasuryDueSummary({ company }: { company: string }) {
   const t = useT();
+  // La stessa lettura dello Scadenzario: la vecchia get_scadenzario_summary non divide gli scaduti
+  // fra incassi e pagamenti, e qui i due riquadri dicevano sempre «Non disponibile» (24/12/2026).
   const q = useQuery({
-    queryKey: [...queryKeys.scadenzario.summary(company), null, null],
+    queryKey: [...queryKeys.scadenzario.summary(company), null],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_scadenzario_summary", {
+      const { data, error } = await supabase.rpc("scadenzario_totali" as never, {
         p_company_id: company,
         p_date_from: null,
         p_date_to: null,
-      });
+        p_includi_senza_data: true,
+        p_solo_senza_data: false,
+        p_anno: null,
+      } as never);
       if (error) throw error;
-      return data as unknown as ScadenzarioSummary;
+      return data as unknown as { riepilogo: ScadenzarioSummary; mesi: MeseScadenze[] | null };
     },
+    select: (d) => d.riepilogo,
     enabled: !!company,
     staleTime: 60_000,
   });

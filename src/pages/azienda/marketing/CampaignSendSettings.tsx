@@ -479,7 +479,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
       {/* Content */}
       <div className="flex-1 overflow-auto">
-        <div className="max-w-7xl mx-auto p-6 flex flex-col lg:flex-row gap-6">
+        <div className="max-w-7xl mx-auto p-6 max-md:p-3 flex flex-col lg:flex-row gap-6">
           {/* Main column */}
           <div className="flex-1 space-y-6">
             {/* Saldo crediti: bloccato (rosso) o in esaurimento (giallo) PRIMA

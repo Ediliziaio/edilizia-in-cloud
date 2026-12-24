@@ -160,7 +160,7 @@ export default function FiscalWorkspace({
       <p className="sr-only">
         {t("Documenti, prospetti e verifiche della tua azienda. Nessun versamento automatico.")}
       </p>
-      <ComandiPagina azioni={<>
+      <ComandiPagina filtri={
         <FiscalPeriodFilters
           anno={anno}
           mese={mese}
@@ -169,6 +169,7 @@ export default function FiscalWorkspace({
           showPeriod={conPeriodo}
           onChange={set}
         />
+      } azioni={<>
         {generaleAttiva && (
           <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
             <Link to="/azienda/contabilita-generale?vista=iva"><Calculator />{t("IVA, liquidazioni e F24 → Contabilità generale")}</Link>

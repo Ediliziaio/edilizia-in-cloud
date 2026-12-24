@@ -183,11 +183,11 @@ export function RapportiPeriodoDialog({
               {busy ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               ) : (
-                <FileText className={cn("mr-1.5 h-4 w-4", compatto && "lg:max-[1439px]:mr-0")} />
+                <FileText className={cn("mr-1.5 h-4 w-4", compatto && "comando-icona lg:max-[1439px]:mr-0")} />
               )}
               {/* Nella testata, sugli schermi medi, resta l'icona: così i comandi stanno su una riga. */}
-              <span className={compatto ? "lg:max-[1439px]:sr-only" : undefined}>{t("Crea documento PDF")}</span>
-              <ChevronDown className={cn("ml-2 h-4 w-4", compatto && "lg:max-[1439px]:ml-1")} />
+              <span className={compatto ? "testo-documento lg:max-[1439px]:sr-only" : undefined}>{t("Crea documento PDF")}</span>
+              <ChevronDown className={cn("ml-2 h-4 w-4", compatto && "comando-freccia lg:max-[1439px]:ml-1")} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent

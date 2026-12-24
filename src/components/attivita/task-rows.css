@@ -1,20 +1,33 @@
-/* Le colonne si tolgono in base allo spazio dell'elenco, non dello schermo: accanto c'è l'agenda.
-   Quello che perde la colonna passa sotto il titolo. */
-.task-rows { container-type: inline-size; }
+/* Nella pagina, da tablet in su, ogni attività sta su una riga sola con tutte le sue colonne: se non ci stanno
+   l'elenco scorre di lato, con la barra sopra come le tabelle (24/12/2026, vedi BarreTabelle).
+   Sul telefono e nelle finestre le colonne si tolgono in base allo spazio dell'elenco: quello che perde la
+   colonna passa accanto (telefono: sotto) al titolo. */
+.task-rows { container: righe-attivita / inline-size; }
+@media (min-width: 640px) {
+  #main-content .task-rows:has(.riga-attivita) { container-type: normal; overflow-x: auto; }
+  #main-content .riga-attivita { min-width: max-content; }
+}
+/* Sul tablet le colonne si stringono quanto basta perché la riga intera, menu compreso, ci stia. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #main-content .riga-attivita { gap: 0.5rem; }
+  #main-content .riga-attivita .riga-attivita-titolo { width: 14rem; }
+  #main-content .riga-attivita .task-col-priority { width: 4rem; }
+}
+.riga-attivita-titolo { width: 15rem; flex: 1 1 auto; }
 .task-rows :is(.task-under-order, .task-under-person, .task-under-status) { display: none; }
-@container (max-width: 859px) {
+@container righe-attivita (max-width: 859px) {
   .task-rows .task-col-order { display: none; }
   .task-rows .task-under-order { display: inline; }
 }
-@container (max-width: 699px) {
+@container righe-attivita (max-width: 699px) {
   .task-rows .task-col-person { display: none; }
   .task-rows .task-under-person { display: inline; }
 }
-@container (max-width: 599px) {
+@container righe-attivita (max-width: 599px) {
   .task-rows .task-col-priority { width: 0.5rem; }
   .task-rows .task-col-priority > span:last-child:not([aria-hidden]), .task-rows .task-col-priority > * > span:last-child:not([aria-hidden]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@container (max-width: 479px) {
+@container righe-attivita (max-width: 479px) {
   .task-rows .task-col-status { display: none; }
   .task-rows .task-under-status { display: inline; }
 }

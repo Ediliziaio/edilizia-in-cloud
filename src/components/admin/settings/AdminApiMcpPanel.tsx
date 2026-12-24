@@ -10,9 +10,10 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,6 +24,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -35,9 +37,10 @@ import {
   claudeCodeCommand, claudeDesktopConfig, curlExample,
 } from "@/lib/platformApi";
 import {
-  Bot, Copy, KeyRound, Plus, ShieldCheck, Trash2, Ban, RotateCcw, Terminal, Activity,
+  Bot, Copy, ShieldCheck, Trash2, Ban, RotateCcw, Terminal, Activity,
 } from "lucide-react";
 import { formatDate } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 
 interface ApiKeyRow {
   id: string;
@@ -218,101 +221,56 @@ export default function AdminApiMcpPanel() {
   const activeCount = (keysQ.data ?? []).filter((k) => k.is_active).length;
 
   return (
-    <div className="space-y-6">
-      {/* ── Intro / endpoint ─────────────────────────────────────────────── */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="rounded-2xl lg:col-span-2">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bot className="h-4 w-4 text-primary" /> Server MCP della piattaforma
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <p className="text-muted-foreground">
-              Collega Claude (o qualsiasi client MCP) direttamente a Edilizia in Cloud: crea contatti,
-              opportunità, attività, invia email e leggi commesse e statistiche — con chiavi emesse e
-              revocate da qui, senza token esterni.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded-md border bg-muted/40 px-2 py-1 text-xs">{MCP_ENDPOINT}</code>
-              <CopyButton text={MCP_ENDPOINT} label="Copia endpoint" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="rounded-2xl">
-          <CardContent className="flex h-full flex-col justify-center gap-1 p-4">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Chiavi attive</p>
-            <p className="text-3xl font-bold tabular-nums">{keysQ.isLoading ? "…" : activeCount}</p>
-            <p className="text-[11px] text-muted-foreground">
-              La chiave in chiaro non è mai salvata: solo hash SHA-256.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="space-y-3">
+      <ComandiPagina nuovo={{ etichetta: "Nuova chiave", onClick: () => setCreateOpen(true) }} />
+      <NumeriPagina titolo="Server MCP della piattaforma" icona={Bot} inAttesa={keysQ.isLoading}
+        numeri={[{ nome: "Chiavi attive", valore: activeCount, spiega: "La chiave in chiaro non è mai salvata: solo hash SHA-256." }]}
+        destra={<div className="flex min-w-0 flex-wrap items-center gap-2">
+          <code className="min-w-0 break-all rounded-md border bg-muted/40 px-2 py-1 text-xs">{MCP_ENDPOINT}</code>
+          <CopyButton text={MCP_ENDPOINT} label="Copia endpoint" />
+        </div>} />
+      <p className="text-xs text-muted-foreground">
+        Collega Claude (o qualsiasi client MCP) direttamente a Edilizia in Cloud: crea contatti, opportunità, attività, invia
+        email e leggi commesse e statistiche, con chiavi emesse e revocate da qui, senza token esterni. Le chiavi «Piattaforma»
+        valgono per tutte le aziende, le altre solo per la loro.
+      </p>
 
       {/* ── Chiavi ───────────────────────────────────────────────────────── */}
-      <Card className="rounded-2xl">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="h-4 w-4" /> Chiavi API
-            </CardTitle>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Piattaforma = tutte le aziende (da super admin). Azienda = limitata a quella sola.
-            </p>
-          </div>
-          <Button size="sm" className="gap-1.5" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Nuova chiave
-          </Button>
-        </CardHeader>
-        <CardContent>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {keysQ.isLoading ? (
-            <Skeleton className="h-32 w-full rounded-xl" />
+            <div className="p-3"><Skeleton className="h-32 w-full rounded-xl" /></div>
           ) : (keysQ.data ?? []).length === 0 ? (
-            <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            <p className="p-6 text-center text-sm text-muted-foreground">
               Nessuna chiave ancora. Creane una per collegare Claude alla piattaforma.
-            </div>
+            </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Nome</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Prefisso</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Ambito</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Permessi</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Ultimo uso</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Stato</th>
-                    <th className="px-3 py-2 text-right text-xs font-medium text-muted-foreground">Azioni</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(keysQ.data ?? []).map((k) => (
-                    <tr key={k.id} className="border-t">
-                      <td className="px-3 py-2 font-medium">{k.name}</td>
-                      <td className="px-3 py-2"><code className="text-xs">{k.key_prefix}…</code></td>
-                      <td className="px-3 py-2">
-                        {k.company_id
-                          ? <Badge variant="outline">{companyName.get(k.company_id) ?? "Azienda"}</Badge>
-                          : <Badge className="bg-primary/10 text-primary hover:bg-primary/10">Piattaforma</Badge>}
-                      </td>
-                      <td className="max-w-[220px] px-3 py-2">
-                        {(k.scopes ?? []).includes(ALL_SCOPES_VALUE)
-                          ? <Badge variant="secondary">Tutti</Badge>
-                          : <span className="text-xs text-muted-foreground">{(k.scopes ?? []).join(", ") || "—"}</span>}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {k.last_used_at ? formatDate(k.last_used_at) : "mai"}
-                      </td>
-                      <td className="px-3 py-2">
-                        {k.is_active
-                          ? <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">Attiva</Badge>
-                          : <Badge variant="outline" className="text-muted-foreground">Revocata</Badge>}
-                        {k.expires_at && (
-                          <span className="ml-1 text-[10px] text-muted-foreground">scade {formatDate(k.expires_at)}</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-right">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Stato</TableHead>
+                  <TableHead>Prefisso</TableHead>
+                  <TableHead>Ambito</TableHead>
+                  <TableHead>Permessi</TableHead>
+                  <TableHead>Ultimo uso</TableHead>
+                  <TableHead>Scade</TableHead>
+                  <TableHead className="text-right">Azioni</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(keysQ.data ?? []).map((k) => {
+                  const permessi = (k.scopes ?? []).includes(ALL_SCOPES_VALUE) ? "Tutti" : (k.scopes ?? []).join(", ") || "—";
+                  return (
+                    <TableRow key={k.id} className="whitespace-nowrap">
+                      <TableCell className="font-medium">{k.name}</TableCell>
+                      <TableCell className={k.is_active ? undefined : "text-muted-foreground"}>{k.is_active ? "Attiva" : "Revocata"}</TableCell>
+                      <TableCell><code className="text-xs">{k.key_prefix}…</code></TableCell>
+                      <TableCell>{k.company_id ? companyName.get(k.company_id) ?? "Azienda" : "Piattaforma"}</TableCell>
+                      <TableCell className="max-w-60 truncate" title={permessi}>{permessi}</TableCell>
+                      <TableCell>{k.last_used_at ? formatDate(k.last_used_at) : "mai"}</TableCell>
+                      <TableCell>{k.expires_at ? formatDate(k.expires_at) : "—"}</TableCell>
+                      <TableCell className="py-1 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <Button
                             variant="ghost" size="sm" className="h-7 gap-1 text-xs"
@@ -324,8 +282,7 @@ export default function AdminApiMcpPanel() {
                               : <><RotateCcw className="h-3.5 w-3.5" /> Riattiva</>}
                           </Button>
                           <Button
-                            variant="ghost" size="sm"
-                            className="h-7 gap-1 text-xs text-rose-600 hover:text-rose-700"
+                            variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive"
                             disabled={deleteMutation.isPending}
                             aria-label={`Elimina la chiave ${k.name}`}
                             onClick={() => setDaEliminare(k)}
@@ -333,27 +290,27 @@ export default function AdminApiMcpPanel() {
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
 
       {/* ── Guida collegamento ───────────────────────────────────────────── */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card>
+        <CardHeader className="space-y-1 p-3 pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Terminal className="h-4 w-4" /> Come collegare Claude
           </CardTitle>
           <p className="text-xs text-muted-foreground">
             Crea una chiave qui sopra, poi usa uno di questi metodi sostituendo <code>eic_live_…</code> con la tua chiave.
           </p>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-3 pt-0">
           <Tabs defaultValue="code">
             <TabsList>
               <TabsTrigger value="code">Claude Code</TabsTrigger>
@@ -385,59 +342,42 @@ export default function AdminApiMcpPanel() {
       </Card>
 
       {/* ── Log utilizzo ─────────────────────────────────────────────────── */}
-      <Card className="rounded-2xl">
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card className="overflow-hidden">
+        <CardHeader className="p-3 pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Activity className="h-4 w-4" /> Ultime chiamate
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           {usageQ.isLoading ? (
-            <Skeleton className="h-20 w-full rounded-xl" />
+            <div className="p-3 pt-0"><Skeleton className="h-20 w-full rounded-xl" /></div>
           ) : (usageQ.data ?? []).length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ancora nessuna chiamata registrata.</p>
+            <p className="px-3 pb-3 text-sm text-muted-foreground">Ancora nessuna chiamata registrata.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40">
-                  <tr>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Quando</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Chiave</th>
-                    <th className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">Azione</th>
-                    <th className="px-3 py-2 text-right text-xs font-medium text-muted-foreground">Esito</th>
-                    <th className="px-3 py-2 text-right text-xs font-medium text-muted-foreground">ms</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(usageQ.data ?? []).map((u) => (
-                    <tr key={u.id} className="border-t">
-                      <td className="px-3 py-1.5 text-xs text-muted-foreground">
-                        {new Date(u.created_at).toLocaleString("it-IT")}
-                      </td>
-                      <td className="px-3 py-1.5 text-xs">{u.api_key_id ? keyNameById.get(u.api_key_id) ?? "—" : "—"}</td>
-                      <td className="px-3 py-1.5"><code className="text-xs">{u.endpoint}</code></td>
-                      <td className="px-3 py-1.5 text-right">
-                        <Badge
-                          variant="outline"
-                          className={
-                            (u.status_code ?? 0) < 300
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : (u.status_code ?? 0) === 429
-                                ? "border-amber-200 bg-amber-50 text-amber-700"
-                                : "border-rose-200 bg-rose-50 text-rose-700"
-                          }
-                        >
-                          {u.status_code ?? "—"}
-                        </Badge>
-                      </td>
-                      <td className="px-3 py-1.5 text-right text-xs tabular-nums text-muted-foreground">
-                        {u.response_time_ms ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quando</TableHead>
+                  <TableHead>Chiave</TableHead>
+                  <TableHead>Azione</TableHead>
+                  <TableHead className="text-right">Esito</TableHead>
+                  <TableHead className="text-right">ms</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {(usageQ.data ?? []).map((u) => (
+                  <TableRow key={u.id} className="whitespace-nowrap">
+                    <TableCell className="text-muted-foreground">{new Date(u.created_at).toLocaleString("it-IT")}</TableCell>
+                    <TableCell>{u.api_key_id ? keyNameById.get(u.api_key_id) ?? "—" : "—"}</TableCell>
+                    <TableCell><code className="text-xs">{u.endpoint}</code></TableCell>
+                    <TableCell className={cn("text-right tabular-nums", (u.status_code ?? 0) >= 300 && ((u.status_code ?? 0) === 429 ? "font-medium text-orange-700" : "font-medium text-destructive"))}>
+                      {u.status_code ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{u.response_time_ms ?? "—"}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
@@ -465,7 +405,7 @@ export default function AdminApiMcpPanel() {
               <Select value={ambito} onValueChange={setAmbito}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="platform">🌐 Piattaforma — tutte le aziende</SelectItem>
+                  <SelectItem value="platform">Piattaforma — tutte le aziende</SelectItem>
                   {(companiesQ.data ?? []).map((c) => (
                     <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                   ))}

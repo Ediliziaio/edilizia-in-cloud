@@ -2,27 +2,19 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { Settings2, Loader2, Zap, Layers, ShieldCheck } from "lucide-react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Loader2 } from "lucide-react";
 
 /**
  * Editor dei default per-piano per-feature.
@@ -243,118 +235,52 @@ export function PlanFeatureDefaultsCard({ planId, planSlug, planName }: Props) {
   const explicitCount = defaults.length;
   const totalCount = flags.length;
 
+  const ORIGINE = { plan_default: "Scelta per il piano", plan: "Vecchio elenco", default: "Predefinita" } as const;
+
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-primary" />
-              Default per-piano (plan_feature_defaults)
-            </CardTitle>
-            <CardDescription>
-              Toggle sblocco/blocco per ogni feature, limiti numerici e crediti inclusi per <code>{planSlug}</code>.
-              Le righe esplicite (<Badge variant="secondary" className="text-[0.65rem] px-1">plan_default</Badge>)
-              hanno priorità su <code>plans_included[]</code> legacy.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="gap-1">
-              <Layers className="h-3 w-3" />
-              {explicitCount}/{totalCount} esplicite
-            </Badge>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        <h2 className="border-b px-3 py-2 text-sm font-semibold" title={`Sblocco, limite e crediti inclusi di ogni funzione per ${planSlug}. Le scelte fatte per il piano (plan_default) vincono sul vecchio elenco (plans_included).`}>
+          Funzioni del piano <span className="font-normal text-muted-foreground">· {explicitCount} su {totalCount} scelte per il piano, le altre seguono il vecchio elenco</span>
+        </h2>
         {isLoading ? (
-          <Skeleton className="h-[300px] w-full" />
+          <div className="p-3"><Skeleton className="h-[300px] w-full" /></div>
         ) : (
-          <div className="rounded-md border overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[200px]">Feature</TableHead>
-                  <TableHead className="w-[100px]">Stato</TableHead>
-                  <TableHead className="w-[90px] text-right">Limite</TableHead>
-                  <TableHead className="w-[130px] text-right">Crediti inclusi</TableHead>
-                  <TableHead className="w-[110px]">Sorgente</TableHead>
-                  <TableHead className="w-[200px] text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => {
-                  const { flag, defaultRow, effectiveEnabled, source } = row;
-                  const creditsLabel = defaultRow?.credits_included != null
-                    ? `${defaultRow.credits_included} ${defaultRow.credit_type ?? ""}`
-                    : "—";
-                  const limitLabel = defaultRow?.limit_value != null
-                    ? (defaultRow.limit_value === 0 ? "bloccato" : defaultRow.limit_value.toString())
-                    : "—";
-                  return (
-                    <TableRow key={flag.key}>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-medium">{flag.name}</span>
-                            {flag.is_beta && (
-                              <Badge variant="outline" className="text-[0.6rem] px-1 border-amber-300 text-amber-700">
-                                BETA
-                              </Badge>
-                            )}
-                          </div>
-                          <code className="text-[0.65rem] text-muted-foreground">{flag.key}</code>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Switch
-                          checked={effectiveEnabled}
-                          disabled={toggleMutation.isPending}
-                          onCheckedChange={(checked) =>
-                            toggleMutation.mutate({ row, newEnabled: checked })
-                          }
-                        />
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
-                        {limitLabel}
-                      </TableCell>
-                      <TableCell className="text-right font-mono text-xs">
-                        {creditsLabel}
-                      </TableCell>
-                      <TableCell>
-                        {source === "plan_default" ? (
-                          <Badge variant="default" className="gap-1">
-                            <ShieldCheck className="h-3 w-3" /> plan_default
-                          </Badge>
-                        ) : source === "plan" ? (
-                          <Badge variant="secondary">plans_included</Badge>
-                        ) : (
-                          <Badge variant="outline">default</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => openEditor(row)}>
-                            <Zap className="h-3 w-3 mr-1" /> Avanzate
-                          </Button>
-                          {defaultRow && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={resetMutation.isPending}
-                              onClick={() => resetMutation.mutate(row)}
-                            >
-                              Reset
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead>Funzione</TableHead>
+                <TableHead>Chiave</TableHead>
+                <TableHead>Attiva</TableHead>
+                <TableHead className="text-right">Limite</TableHead>
+                <TableHead className="text-right">Crediti inclusi</TableHead>
+                <TableHead>Origine</TableHead>
+                <TableHead><span className="sr-only">Azioni</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => {
+                const { flag, defaultRow, effectiveEnabled, source } = row;
+                return (
+                  <TableRow key={flag.key} className="whitespace-nowrap">
+                    <TableCell className="max-w-72 truncate font-medium" title={flag.description ?? flag.name}>{flag.name}{flag.is_beta && <span className="font-normal text-orange-700 dark:text-orange-300"> · beta</span>}</TableCell>
+                    <TableCell className="max-w-56 truncate text-muted-foreground" title={flag.key}>{flag.key}</TableCell>
+                    <TableCell>
+                      <Switch aria-label={`${flag.name}: ${effectiveEnabled ? "attiva" : "spenta"}`} checked={effectiveEnabled} disabled={toggleMutation.isPending}
+                        onCheckedChange={(checked) => toggleMutation.mutate({ row, newEnabled: checked })} />
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{defaultRow?.limit_value != null ? (defaultRow.limit_value === 0 ? "bloccato" : defaultRow.limit_value) : "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{defaultRow?.credits_included != null ? `${defaultRow.credits_included} ${defaultRow.credit_type ?? ""}` : "—"}</TableCell>
+                    <TableCell className={source === "plan_default" ? undefined : "text-muted-foreground"} title={source === "plan" ? "plans_included" : source}>{ORIGINE[source]}</TableCell>
+                    <TableCell className="py-1 text-right">
+                      <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => openEditor(row)}>Avanzate</Button>
+                      {defaultRow && <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} disabled={resetMutation.isPending} onClick={() => resetMutation.mutate(row)}>Reset</Button>}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
 
@@ -400,7 +326,7 @@ export function PlanFeatureDefaultsCard({ planId, planSlug, planName }: Props) {
                   value={editorForm.limit_value}
                   onChange={(e) => setEditorForm(f => ({ ...f, limit_value: e.target.value }))}
                 />
-                <p className="text-[0.65rem] text-muted-foreground">0 = bloccato, vuoto = illimitato</p>
+                <p className="text-xs text-muted-foreground">0 = bloccato, vuoto = illimitato</p>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Credits included</Label>
@@ -411,7 +337,7 @@ export function PlanFeatureDefaultsCard({ planId, planSlug, planName }: Props) {
                   value={editorForm.credits_included}
                   onChange={(e) => setEditorForm(f => ({ ...f, credits_included: e.target.value }))}
                 />
-                <p className="text-[0.65rem] text-muted-foreground">EUR per ai/email/wa, intero per render</p>
+                <p className="text-xs text-muted-foreground">EUR per ai/email/wa, intero per render</p>
               </div>
             </div>
             <div className="space-y-1.5">

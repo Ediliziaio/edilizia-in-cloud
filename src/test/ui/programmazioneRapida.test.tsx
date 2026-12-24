@@ -104,8 +104,7 @@ it("separa le eccezioni dalla commessa, domani è relativo alla data odierna", (
 it("conta una sola volta le persone e mantiene separate copia, voce e pubblicazione", () => {
   const apri = vi.fn(),
     importa = vi.fn(),
-    pubblica = vi.fn(),
-    cambiaData = vi.fn();
+    pubblica = vi.fn();
   const props = {
     g,
     persone,
@@ -113,9 +112,7 @@ it("conta una sola volta le persone e mantiene separate copia, voce e pubblicazi
     problemi: 1,
     modifica: true,
     pronta: true,
-    selezione: false,
-    vista: "lavagna",
-    cambiaData,
+    conNote: false,
     apri,
     importa,
     settimana: vi.fn(),
@@ -126,8 +123,8 @@ it("conta una sola volta le persone e mantiene separate copia, voce e pubblicazi
   expect(screen.getByText("2 su 5")).toBeTruthy();
   fireEvent.click(screen.getByText("Copia oggi su domani"));
   fireEvent.click(screen.getByText("Scrivi"));
-  fireEvent.click(screen.getByLabelText("Data successiva"));
-  expect(cambiaData).toHaveBeenCalledWith("2026-12-15");
+  // Data e «Pubblica» stanno nella barra e nella testata: qui non si ripetono.
+  expect(screen.queryByLabelText("Data successiva")).toBeNull();
   expect(apri).toHaveBeenCalledWith("scrivi");
   expect(importa).toHaveBeenCalledOnce();
   expect(pubblica).not.toHaveBeenCalled();

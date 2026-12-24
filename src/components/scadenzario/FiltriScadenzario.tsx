@@ -71,9 +71,9 @@ export function CampiAltriFiltriScadenzario({ valore: v, cambia, compatto }: Pic
 export function DateDelPeriodo({ dal, al, cambia, className }: { dal: string; al: string; cambia: (dal: string, al: string) => void; className?: string }) {
   const t = useT();
   return <span className={cn("flex items-center gap-1", className)}>
-    <Input aria-label={t("Da")} type="date" value={dal} max={al || undefined} onChange={e => cambia(e.target.value, al)} className="h-9 min-w-0 flex-1 px-2 text-xs max-lg:h-10" />
+    <Input aria-label={t("Da")} type="date" value={dal} max={al || undefined} onChange={e => cambia(e.target.value, al)} className="h-9 min-w-0 flex-1 px-2 text-xs max-md:h-10" />
     <span className="text-xs text-muted-foreground">–</span>
-    <Input aria-label={t("A")} type="date" value={al} min={dal || undefined} onChange={e => cambia(dal, e.target.value)} className="h-9 min-w-0 flex-1 px-2 text-xs max-lg:h-10" />
+    <Input aria-label={t("A")} type="date" value={al} min={dal || undefined} onChange={e => cambia(dal, e.target.value)} className="h-9 min-w-0 flex-1 px-2 text-xs max-md:h-10" />
   </span>;
 }
 

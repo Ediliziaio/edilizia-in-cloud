@@ -140,7 +140,7 @@ it("prove e abbonamenti: gli importi solo a chi può vederli", async () => {
 it("cambiando sezione restano periodo e percorso, riparte «dividi per»", async () => {
   apri("?sezione=videochiamate&periodo=30&per=ora&percorso=tutti");
   await screen.findByText("Nessuna videochiamata in questo periodo.");
-  fireEvent.click(screen.getByRole("tab", { name: "Trattative" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Trattative" }), { button: 0 });
   expect(screen.getByTestId("url")).toHaveTextContent("?sezione=trattative&periodo=30&percorso=tutti");
 });
 

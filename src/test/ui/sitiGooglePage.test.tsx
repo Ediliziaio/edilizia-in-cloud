@@ -261,10 +261,12 @@ describe("SitiGooglePage", () => {
     await aspetta(() => !!contenitore.textContent?.includes("2 giorni confrontabili"), "il confronto organico");
     expect(rpc).toHaveBeenCalledWith("admin_siti_confronto_google", { p_giorni: 7 });
     const [dati, attesa] = [...contenitore.querySelectorAll<HTMLTableRowElement>("tbody tr")];
-    expect(dati?.cells[1]?.textContent).toContain("25");
-    expect(dati?.cells[2]?.textContent).toContain("0sessioni");
+    const colonne = [...contenitore.querySelectorAll("thead th")].map((th) => th.textContent);
+    const cella = (riga: HTMLTableRowElement | undefined, titolo: string) => riga?.cells[colonne.indexOf(titolo)]?.textContent;
+    expect(cella(dati, "Clic")).toBe("25");
+    expect(cella(dati, "Sessioni organiche")).toBe("0");
     expect(dati?.textContent).not.toContain("900");
-    expect(attesa?.cells[2]?.textContent).toBe("—");
+    expect(cella(attesa, "Sessioni organiche")).toBe("—");
     await act(async () => bottone("Tutti i canali").click());
     expect(contenitore.querySelector("tbody tr")?.textContent).toContain("900");
   });

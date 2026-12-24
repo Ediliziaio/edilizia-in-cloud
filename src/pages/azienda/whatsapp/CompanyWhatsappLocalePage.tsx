@@ -1,6 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 import { Link, useSearchParams } from "react-router-dom";
-import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
+import { Activity, Bot, CalendarClock, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
@@ -13,7 +14,7 @@ import AttivitaAiWhatsApp from "@/components/whatsapp/AttivitaAiWhatsApp";
 import { Tabs } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { WhatsAppSegno } from "@/components/integrations/brand-logos";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -36,6 +37,7 @@ function CompanyWhatsappLocaleWorkspace(
   { companyId, companyName }: { companyId: string; companyName?: string },
 ) {
   const p = usePermissions();
+  const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
   const restricted = state.data?.record_only === true;
@@ -92,6 +94,10 @@ function CompanyWhatsappLocaleWorkspace(
     : "Non abilitato";
   return (
     <div className="eic-workspace min-w-0 space-y-3">
+      {isMobile ? (
+        <TestataScheda titolo="WhatsApp QR Code" icona={WhatsAppSegno} classeIcona="eic-icona-whatsapp"
+          altre={[{ etichetta: "WhatsApp Business API", icona: ExternalLink, href: "/azienda/whatsapp" }]} />
+      ) : (
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina eic-icona-whatsapp"><WhatsAppSegno /></span>
@@ -112,6 +118,7 @@ function CompanyWhatsappLocaleWorkspace(
           <Link to="/azienda/whatsapp">WhatsApp Business API</Link>
         </Button>
       </header>
+      )}
       {tabs.length > 0 && (
         <Tabs
           className="eic-barra-fissa eic-barra-fitta"
@@ -119,8 +126,12 @@ function CompanyWhatsappLocaleWorkspace(
           onValueChange={(value) =>
             setParams({ tab: value }, { replace: true })}
         >
-          <WorkspaceTabs label="WhatsApp QR Code" selected={tab ?? "numeri"} items={tabs} />
+          <WorkspaceTabs label="WhatsApp QR Code" selected={tab ?? "numeri"} items={tabs}
+            onCambia={(value) => setParams({ tab: value }, { replace: true })} />
         </Tabs>
+      )}
+      {isMobile && !p.isLoading && !state.isLoading && (state.data || state.isError) && (
+        <Badge variant="outline" className={label === "Connesso" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : ""}>{label}</Badge>
       )}
       {p.isLoading || state.isLoading
         ? (

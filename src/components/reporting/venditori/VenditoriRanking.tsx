@@ -140,7 +140,7 @@ export function VenditoriRanking({
   return (
     <Card className="max-sm:overflow-hidden">
       <CardContent className="p-0">
-        <div className="divide-y sm:hidden">
+        <div className="elenco-telefono divide-y sm:hidden">
           {sortedItems.map((k, idx) => (
             <RigaMobile
               key={k.agent_id}

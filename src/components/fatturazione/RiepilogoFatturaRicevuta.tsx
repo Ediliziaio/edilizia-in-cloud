@@ -939,7 +939,7 @@ function ContenutoRiepilogo({
                 <>
                 {contiPerRiga ? <ProposteContiRighe conti={contiRighe} /> : null}
                 {/* Sul telefono un elenco: in tabella la descrizione finiva su una colonna di tre parole. */}
-                <ul className="divide-y rounded-lg border sm:hidden">
+                <ul className="elenco-telefono divide-y rounded-lg border sm:hidden">
                   {righe.map((r, i) => (
                     <li key={i} className="px-3 py-2 text-sm">
                       <p className="whitespace-pre-line">{righeXmlPerChiave.get(r.chiave)?.descrizione || r.descrizione || "—"}</p>

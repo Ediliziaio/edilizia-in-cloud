@@ -57,7 +57,7 @@ import { OpportunityStatsStrip, type FiltroStrip } from "@/components/opportunit
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { formatCount } from "@/lib/formatters";
 import { CercaConFiltri, GruppoFiltri, PannelloFiltri, PilloleFiltro, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { CreateListDialog } from "@/components/marketing/CreateListDialog";
@@ -842,7 +842,16 @@ function MarketingOpportunitiesContent() {
       <div className="shrink-0 empty:hidden">
         <ImportazioniProgrammate companyId={companyId} oggetto="opportunita" onAnnullata={() => queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all })} />
       </div>
-      <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
+      {isMobile && (
+        <TestataScheda titolo={t("Opportunità")} icona={Target}
+          azioni={<>
+            {canEditOpportunities && <Button variant="outline" onClick={() => setCestinoOpen(true)}><Trash2 />{t("Cestino")}</Button>}
+            {canViewPipelineSettings && <Button variant="outline" onClick={() => navigate(pipelineSettingsPath)}><Settings2 />{t("Impostazioni pipeline")}</Button>}
+          </>}
+          nuovo={{ etichetta: t("Aggiungi opportunità"), disabled: stages.length === 0 || !canCreateOpportunities, onClick: () => setDialogOpen(true) }} />
+      )}
+      {isMobile && <PipelineSelector pipelines={pipelines} value={selectedPipelineId} onChange={setSelectedPipelineId} />}
+      {!isMobile && <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
         <div className="flex min-w-0 items-center gap-2 max-md:flex-1">
           {/* Titolo da computer come nelle altre schede (20px); sotto i 1024px lo dicono le pillole. */}
           <h1 className="min-w-0 shrink-0 text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{t("Opportunità")}</h1>
@@ -936,7 +945,7 @@ function MarketingOpportunitiesContent() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </div>}
       <div className="shrink-0 space-y-1">
         <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
           stati={filters.statuses} onStato={cambiaStati} />

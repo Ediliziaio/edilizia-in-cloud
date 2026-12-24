@@ -392,7 +392,7 @@ export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters
         <>
         {/* Mobile: una riga per lista (nome e contatti o filtri); il tocco fa
             come la scheda del computer. Descrizione, regola e data restano lì. */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {lists.map((list) => (
             <RigaMobile
               key={list.id}

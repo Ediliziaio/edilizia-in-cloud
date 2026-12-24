@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -40,15 +40,25 @@ import {
   Library,
   HardHat,
   Percent,
+  ChevronDown,
+  PanelLeftClose,
+  type LucideIcon,
 } from "lucide-react";
-import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
+// L'aspetto comune con l'area azienda: colori, schede, tabelle, menu, versione scura.
+import "@/styles/area-azienda.css";
+import "@/styles/cornice-azienda.css";
+import "@/styles/area-azienda-scuro.css";
+import { LARGHEZZA_MENU, VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA, VOCE_MENU_CONTEGGIO } from "@/components/layouts/stileMenu";
+import { BarreTabelle } from "@/components/common/BarreTabelle";
+import { nomeRuolo } from "@/lib/admin/userDirectory";
+import { cn } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useSidebarSections } from "@/hooks/useSidebarSections";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import { ADMIN_SETTINGS_NAV } from "@/config/adminSettingsNav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
   SidebarContent,
@@ -60,9 +70,9 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { NavLink } from "@/components/NavLink";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { QuickLoginPopover } from "@/components/admin/QuickLoginPopover";
 import { CompanyQuickEnterPopover } from "@/components/admin/CompanyQuickEnterPopover";
 import { AdminBreadcrumb } from "@/components/admin/header/AdminBreadcrumb";
@@ -83,7 +93,7 @@ import { matchesAdminSearch } from "@/lib/admin/navigationSearch";
 interface AdminNavItem {
   title: string;
   url: string;
-  icon: import("lucide-react").LucideIcon;
+  icon: LucideIcon;
   permission: keyof ReturnType<typeof useSuperAdminPermissions>["permissions"];
   subcategory?: string;
 }
@@ -92,7 +102,7 @@ interface AdminNavItem {
 // che hanno multiple voci (rendono accordion), poi quelle con un solo item
 // (rendono flat). Visivamente raggruppa i gruppi navigabili in alto e le
 // shortcut in fondo, riducendo il "mix accordion/flat" che confonde.
-const adminSubcategories: Array<{ id: string; label: string; icon: import("lucide-react").LucideIcon }> = [
+const adminSubcategories: Array<{ id: string; label: string; icon: LucideIcon }> = [
   // ── 1. Accordion (≥2 voci) ───────────────────────────────────────────
   { id: "sa_clienti", label: "Clienti", icon: Building },
   { id: "sa_customer_success", label: "Assistenza", icon: HeartHandshake },
@@ -107,7 +117,7 @@ const adminSubcategories: Array<{ id: string; label: string; icon: import("lucid
   { id: "sa_growth", label: "Growth", icon: Gift },
 ];
 
-const adminMarketingSubcategories: Array<{ id: string; label: string; icon: import("lucide-react").LucideIcon }> = [
+const adminMarketingSubcategories: Array<{ id: string; label: string; icon: LucideIcon }> = [
   { id: "sa_mkt_crm", label: "CRM", icon: Users },
   { id: "sa_mkt_comunicazione", label: "Comunicazione", icon: Mail },
   { id: "sa_mkt_automation", label: "Automazione & AI", icon: Zap },
@@ -229,16 +239,142 @@ const adminMarketingNavItems: AdminNavItem[] = [
 const TUTTE_LE_VOCI_NAV: string[] = [...allNavItems, ...adminMarketingNavItems].map((i) => i.url);
 
 
-const accountItems = [
-  { title: "Impostazioni", url: "/admin/impostazioni", icon: Settings },
-];
+/** Numero accanto a una voce: rosso se c'è un'urgenza, arancio se c'è da guardare, blu negli altri casi. */
+function Conteggio({ badge, title }: { badge: ReturnType<typeof getBadgeForNavItem>; title?: string }) {
+  if (!badge || badge.count == null || badge.count <= 0) return null;
+  return (
+    <span
+      title={title}
+      className={cn(
+        "ml-auto inline-flex shrink-0 items-center", VOCE_MENU_CONTEGGIO,
+        badge.variant === "destructive"
+          ? "bg-destructive text-destructive-foreground"
+          : badge.variant === "warning"
+            ? "bg-orange-500 text-white dark:bg-orange-600"
+            : "bg-sidebar-primary/15 text-sidebar-primary",
+      )}
+    >
+      {badge.count > 99 ? "99+" : badge.count}
+    </span>
+  );
+}
+
+/** Una voce del menu, uguale a quelle dell'area azienda. */
+function VoceMenu({ to, icona: Icona, titolo, descrizione, end, badge, titoloBadge }: {
+  to: string;
+  icona: LucideIcon;
+  titolo: string;
+  descrizione?: string;
+  end?: boolean;
+  badge?: ReturnType<typeof getBadgeForNavItem>;
+  titoloBadge?: string;
+}) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
+        <NavLink to={to} end={end} title={descrizione} className={VOCE_MENU} activeClassName={VOCE_MENU_ATTIVA}>
+          <Icona />
+          <span className="min-w-0 truncate">{titolo}</span>
+          <Conteggio badge={badge ?? null} title={titoloBadge} />
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+/** Un gruppo che si apre: icona, nome e freccia, col fondo tinto quando è aperto. Lo stesso disegno dell'area azienda. */
+function GruppoMenu({ nome, icona: Icona, badge, aperto, accesa, onToggle, children }: {
+  nome: string;
+  icona: LucideIcon;
+  badge?: number;
+  aperto: boolean;
+  /** Dentro c'è la pagina aperta. */
+  accesa: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <SidebarGroup className={cn("mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200", aperto ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40")}>
+      <button type="button" onClick={onToggle} aria-expanded={aperto} data-accesa={aperto || accesa ? "" : undefined}
+        className="menu-area-titolo group flex w-full items-center justify-between rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+        <span className="flex min-w-0 items-center gap-3">
+          <Icona className="h-4 w-4 shrink-0" />
+          <span className="truncate">{nome}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {!!badge && badge > 0 && <span className={cn("inline-flex items-center bg-orange-500 text-white", VOCE_MENU_CONTEGGIO)}>{badge > 99 ? "99+" : badge}</span>}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:opacity-100", aperto && "rotate-180")} />
+        </span>
+      </button>
+      {aperto && <SidebarGroupContent><SidebarMenu>{children}</SidebarMenu></SidebarGroupContent>}
+    </SidebarGroup>
+  );
+}
+
+/** In fondo al menu: chi sei, le impostazioni e l'uscita, nello stesso riquadro dell'area azienda. */
+function RiquadroProfilo({ impostazioni }: { impostazioni?: boolean }) {
+  const t = useT();
+  const { signOut, profile, role } = useAuth();
+  const { toggleSidebar } = useSidebar();
+  const nome = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Superadmin";
+  const bottone = "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground";
+  return (
+    <div className="mt-auto border-t border-sidebar-border p-3">
+      <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-2">
+        <div className="mb-2 flex items-center gap-3 px-1">
+          <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
+            <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
+            <AvatarFallback className="bg-sidebar-primary/10 text-xs font-semibold text-sidebar-primary">
+              {profile?.first_name?.[0]}{profile?.last_name?.[0]}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <p dir="auto" className="truncate text-sm font-medium">{nome}</p>
+            <p className="truncate text-xs text-muted-foreground">{role ? nomeRuolo(role) : ""}</p>
+          </div>
+          <button type="button" onClick={toggleSidebar} aria-label={t("Chiudi menu")} title={t("Chiudi menu")}
+            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          {impostazioni && (
+            <Button asChild variant="ghost" size="sm" className={bottone}>
+              <Link to="/admin/impostazioni"><Settings className="h-4 w-4" />{t("Impostazioni")}</Link>
+            </Button>
+          )}
+          <Button variant="ghost" size="sm" className={bottone} onClick={() => signOut()}>
+            <LogOut className="h-4 w-4" />{t("Esci")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Da tablet il menu sta sopra la pagina: scelta una voce si richiude. */
+function useChiudiPannello() {
+  const { setOpenMobile } = useSidebar();
+  const { pathname } = useLocation();
+  useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
+}
+
+const MARCHIO = "overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40 px-3 py-3";
+
+function Marchio() {
+  return (
+    <Link to="/admin" className="flex h-8 items-center px-1">
+      <img src={ediliziaLogo} alt="EdiliziaInCloud" className="h-8" />
+    </Link>
+  );
+}
 
 function AdminSettingsSidebar() {
   const t = useT();
-  const { signOut } = useAuth();
   const navigate = useNavigate();
   const { permissions } = useSuperAdminPermissions();
   const [search, setSearch] = useState("");
+  useChiudiPannello();
 
   const canAccess = (item: { permission?: string }): boolean => {
     if (!item.permission) return true;
@@ -257,95 +393,51 @@ function AdminSettingsSidebar() {
     }))
     .filter((g) => g.items.length > 0);
 
-  const navLinkClass = "flex items-start gap-3 rounded-lg px-3 py-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground group";
-  const activeClass = "bg-sidebar-primary/10 text-sidebar-primary font-medium";
-
   return (
     <Sidebar className="border-r">
-      <div className="flex h-14 items-center border-b px-4">
-        <Link to="/admin" className="flex items-center">
-          <img src={ediliziaLogo} alt="EdiliziaInCloud" className="h-8" />
-        </Link>
-      </div>
+      <div className={MARCHIO}><Marchio /></div>
       <SidebarContent>
-        <div className="px-3 pt-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="justify-start gap-2 mb-2 text-muted-foreground hover:text-foreground w-full"
-            onClick={() => navigate(paginaPrimaDelleImpostazioni())}
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t("Torna indietro")}
-          </Button>
-          <h2 className="text-lg font-semibold px-3 mb-3">{t("Impostazioni")}</h2>
-          <div className="relative mb-3 px-1">
-            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Cerca impostazioni"
-              placeholder={t("Cerca impostazioni...")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-8 text-sm"
-            />
+        <div className="settings-sidebar">
+          <div className="px-3 pt-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mb-1.5 h-7 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => navigate(paginaPrimaDelleImpostazioni())}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {t("Torna indietro")}
+            </Button>
+            <h2 className="mb-2 px-2 text-base font-semibold">{t("Impostazioni")}</h2>
+            <div className="relative mb-2">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                aria-label="Cerca impostazioni"
+                placeholder={t("Cerca impostazioni...")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-8 border-0 bg-muted/40 pl-8 text-xs focus-visible:ring-1"
+              />
+            </div>
           </div>
-        </div>
-
-        <ScrollArea className="flex-1">
           {filteredNav.length === 0 ? (
-            <p className="text-sm text-muted-foreground px-6 py-8 text-center">{t("Nessun risultato per \"{search}\"", { search: String(search ?? "") })}</p>
+            <p className="px-6 py-8 text-center text-sm text-muted-foreground">{t("Nessun risultato per \"{search}\"", { search: String(search ?? "") })}</p>
           ) : (
             filteredNav.map((group) => (
               <SidebarGroup key={group.group}>
                 <SidebarGroupLabel>{group.group}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <SidebarMenuItem key={item.id}>
-                          <SidebarMenuButton asChild>
-                            <NavLink
-                              to={item.url}
-                              className={navLinkClass}
-                              activeClassName={activeClass}
-                            >
-                              <Icon className="h-4 w-4 mt-0.5 shrink-0" />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm">{t(item.label)}</span>
-                                  {item.badge && (
-                                    <span className="inline-flex items-center rounded-full bg-sidebar-primary/10 px-1.5 py-0.5 text-xs font-medium text-sidebar-primary">
-                                      {item.badge}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-muted-foreground truncate mt-0.5 group-hover:text-muted-foreground/80">
-                                  {t(item.description)}
-                                </p>
-                              </div>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      );
-                    })}
+                    {group.items.map((item) => (
+                      <VoceMenu key={item.id} to={item.url} icona={item.icon} titolo={t(item.label)} descrizione={t(item.description)} />
+                    ))}
                   </SidebarMenu>
                 </SidebarGroupContent>
               </SidebarGroup>
             ))
           )}
-        </ScrollArea>
-
-        <div className="mt-auto p-4">
-          <Button 
-            variant="ghost" 
-            className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
-            onClick={() => signOut()}
-          >
-            <LogOut className="h-4 w-4" />
-            {t("Esci")}
-          </Button>
         </div>
+        <RiquadroProfilo />
       </SidebarContent>
     </Sidebar>
   );
@@ -353,9 +445,10 @@ function AdminSettingsSidebar() {
 
 function AdminMainSidebar() {
   const t = useT();
-  const { signOut } = useAuth();
+  const { pathname } = useLocation();
   const { permissions } = useSuperAdminPermissions();
   const { data: sidebarBadges } = useAdminSidebarBadges();
+  useChiudiPannello();
 
   // Una voce il cui URL e' prefisso di un'altra (es. /whatsapp-locale e
   // /whatsapp-locale/campagne) deve fare match ESATTO, altrimenti sulla pagina
@@ -378,361 +471,107 @@ function AdminMainSidebar() {
     (item) => permissions[item.permission] === true && matchesAdminSearch(navSearch, item.title, t(item.title), adminMarketingSubcategories.find(sub => sub.id === item.subcategory)?.label, item.url)
   );
 
-  // Sidebar SuperAdmin — palette blu (brand) + accenti arancio (active).
-  // Default: testo neutro muted, hover: tint blu chiaro.
-  // Active: bg blu pallido + testo blu scuro + bordo sinistro arancio = mix
-  // brand piattaforma + accent EdiliziaInCloud per coerenza col resto della UI.
-  const navLinkClass =
-    "flex items-center gap-3 rounded-lg px-3 py-2 text-sidebar-foreground/70 transition-all duration-150 hover:bg-blue-50 hover:text-blue-900 dark:hover:bg-sidebar-accent/40 dark:hover:text-sidebar-foreground";
-  const activeClass =
-    "bg-blue-50 text-blue-900 font-semibold border-l-2 border-orange-500 dark:bg-sidebar-primary/15 dark:text-sidebar-primary dark:border-orange-500";
+  const badgeDi = (url: string) => getBadgeForNavItem(url, sidebarBadges);
+  const accesa = (item: AdminNavItem) =>
+    item.url === "/admin/marketing" || urlHaFigli(item.url) ? pathname === item.url : pathname === item.url || pathname.startsWith(item.url + "/");
+  const voce = (item: AdminNavItem) => (
+    <VoceMenu key={item.url} to={item.url} icona={item.icon} titolo={t(item.title)} badge={badgeDi(item.url)}
+      end={item.url === "/admin" || item.url === "/admin/marketing" || urlHaFigli(item.url)} />
+  );
+
+  /* Regola UX: una macrocategoria con sotto una sola voce è rumore visivo (cliccando vai dritto al figlio).
+       • 1 voce  → la voce appare diretta, senza gruppo.
+       • 2 o più → gruppo che si apre. */
+  const gruppi = (categorie: typeof adminSubcategories, voci: AdminNavItem[]) => categorie.map((sub) => {
+    const items = voci.filter((i) => i.subcategory === sub.id);
+    if (items.length === 0) return null;
+    if (items.length === 1) {
+      return (
+        <SidebarGroup key={sub.id} className="mx-1.5 w-auto px-1.5 py-0">
+          <SidebarMenu>{voce(items[0])}</SidebarMenu>
+        </SidebarGroup>
+      );
+    }
+    return (
+      <GruppoMenu
+        key={sub.id}
+        nome={t(sub.label)}
+        icona={sub.icon}
+        badge={items.reduce((somma, i) => somma + (badgeDi(i.url)?.count ?? 0), 0)}
+        aperto={!!navSearch.trim() || isOpen(sub.id)}
+        accesa={items.some(accesa)}
+        onToggle={() => { if (!navSearch.trim()) toggle(sub.id); }}
+      >
+        {items.map(voce)}
+      </GruppoMenu>
+    );
+  });
 
   return (
-    <Sidebar className="border-r bg-gradient-to-b from-white via-slate-50/30 to-white dark:from-sidebar dark:via-sidebar dark:to-sidebar">
-      <div className="flex flex-col border-b">
-        <div className="flex h-14 items-center px-4 justify-between">
-          <Link to="/admin" className="flex items-center">
-            <img src={ediliziaLogo} alt="EdiliziaInCloud" className="h-8" />
-          </Link>
+    <Sidebar className="border-r">
+      <div className={cn(MARCHIO, "space-y-2")}>
+        <div className="flex items-center justify-between">
+          <Marchio />
           {sidebarBadges?.maintenanceActive && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-semibold text-orange-600 dark:text-orange-400" title={t("Manutenzione attiva")}>
               🔧
             </span>
           )}
         </div>
-        <div className="px-3 pb-3 space-y-2">
-          <CompanyQuickEnterPopover placement="sidebar" />
-          <div className="relative">
-            <Search aria-hidden="true" className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input type="search" aria-label="Cerca nel menu superadmin" placeholder="Cerca una sezione…" value={navSearch} onChange={(e) => setNavSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setNavSearch(""); }} className="h-9 pl-8" />
-          </div>
-          {navSearch.trim() && <p role="status" className="text-xs text-muted-foreground">{filteredNavItems.length + filteredMarketingItems.length} sezioni trovate</p>}
+        <CompanyQuickEnterPopover placement="sidebar" />
+        <div className="relative">
+          <Search aria-hidden="true" className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input type="search" aria-label="Cerca nel menu superadmin" placeholder="Cerca una sezione…" value={navSearch} onChange={(e) => setNavSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setNavSearch(""); }} className="h-8 bg-card pl-8 text-xs" />
         </div>
+        {navSearch.trim() && <p role="status" className="px-1 text-xs text-muted-foreground">{filteredNavItems.length + filteredMarketingItems.length} sezioni trovate</p>}
       </div>
       <SidebarContent className="flex flex-col" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a[href]")) setNavSearch(""); }}>
-        {/* ─── Cruscotto top — accesso rapido alle 3 voci quotidiane ────────
-           Dashboard / Attività / Chat sempre visibili in cima.
-           Dashboard prima → "home" mentale dell'utente
-           Attività → task CS gestione clienti (badge urgenza)
-           Chat     → conversazioni team interno */}
+        {/* Le voci di tutti i giorni, sempre in cima: Dashboard, Attività, Email, Chat. */}
         {(permissions.can_manage_companies || permissions.can_manage_tickets) && (
-          <SidebarGroup className="pt-3 pb-2">
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {permissions.can_view_platform_stats && (
-                  <SidebarMenuItem key="top-dashboard">
-                    <SidebarMenuButton asChild tooltip={t("Dashboard")}>
-                      <NavLink
-                        to="/admin"
-                        end
-                        className={navLinkClass}
-                        activeClassName={activeClass}
-                      >
-                        <LayoutDashboard className="h-4 w-4" />
-                        <span className="flex-1 font-medium">{t("Dashboard")}</span>
-                      </NavLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-                {permissions.can_manage_companies && (() => {
-                  const badge = getBadgeForNavItem("/admin/attivita", sidebarBadges);
-                  return (
-                    <SidebarMenuItem key="top-attivita">
-                      <SidebarMenuButton asChild tooltip={t("Attività")}>
-                        <NavLink
-                          to="/admin/attivita"
-                          className={navLinkClass}
-                          activeClassName={activeClass}
-                        >
-                          <CheckSquare className="h-4 w-4" />
-                          <span className="flex-1 font-medium">{t("Attività")}</span>
-                          {badge && badge.count != null && badge.count > 0 && (
-                            <span
-                              className={`ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full px-1 text-xs font-bold leading-none ${
-                                badge.variant === "destructive"
-                                  ? "bg-destructive text-destructive-foreground"
-                                  : badge.variant === "warning"
-                                  ? "bg-orange-500 text-white dark:bg-orange-600"
-                                  : "bg-sidebar-primary/15 text-sidebar-primary"
-                              }`}
-                              title={
-                                sidebarBadges
-                                  ? `${sidebarBadges.openTasks} task aperti${sidebarBadges.overdueTasks ? ` · ${sidebarBadges.overdueTasks} in ritardo` : ""}${sidebarBadges.dueTodayTasks ? ` · ${sidebarBadges.dueTodayTasks} oggi` : ""}`
-                                  : undefined
-                              }
-                            >
-                              {badge.count > 99 ? "99+" : badge.count}
-                            </span>
-                          )}
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })()}
-                {permissions.can_manage_companies && (() => {
-                  const badge = getBadgeForNavItem("/admin/email", sidebarBadges);
-                  return (
-                    <SidebarMenuItem key="top-email">
-                      <SidebarMenuButton asChild tooltip="Email">
-                        <NavLink
-                          to="/admin/email"
-                          className={navLinkClass}
-                          activeClassName={activeClass}
-                        >
-                          <Mail className="h-4 w-4" />
-                          <span className="flex-1 font-medium">Email</span>
-                          {badge && badge.count != null && badge.count > 0 && (
-                            <span className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-sidebar-primary/15 px-1 text-xs font-bold leading-none text-sidebar-primary">
-                              {badge.count > 99 ? "99+" : badge.count}
-                            </span>
-                          )}
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })()}
-                {/* "Triage AI" rimosso dalla sidebar: il triage è integrato
-                    nella toolbar del client /admin/email (filtri smart per
-                    categoria + AI Command Center). Niente più pagina duplicata. */}
-                {permissions.can_manage_companies && (() => {
-                  const badge = getBadgeForNavItem("/admin/chat", sidebarBadges);
-                  return (
-                    <SidebarMenuItem key="top-chat">
-                      <SidebarMenuButton asChild tooltip={t("Chat team")}>
-                        <NavLink
-                          to="/admin/chat"
-                          className={navLinkClass}
-                          activeClassName={activeClass}
-                        >
-                          <MessagesSquare className="h-4 w-4" />
-                          <span className="flex-1 font-medium">{t("Chat")}</span>
-                          {badge && badge.count != null && badge.count > 0 && (
-                            <span className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-sidebar-primary/15 px-1 text-xs font-bold leading-none text-sidebar-primary">
-                              {badge.count > 99 ? "99+" : badge.count}
-                            </span>
-                          )}
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })()}
-                {/* Silvio rimosso dalla sidebar: ora vive come canale dentro
-                    /admin/chat (visibile e accessibile come per le aziende).
-                    Il link sidebar separato era ridondante. */}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {/* ─── NAVIGAZIONE — subcategorie collapsabili SOLO se >1 item ───
-           Regola UX: una macrocategoria con sotto una sola voce è rumore
-           visivo (cliccando vai dritto al figlio). Quindi:
-             • Subcategory con 1 item  → render FLAT, l'item appare diretto.
-             • Subcategory con ≥2 item → render con SidebarSubcategory accordion.
-           Stile minimal Linear/Vercel mantenuto. */}
-        {filteredNavItems.length > 0 && (
-          <SidebarGroup className="pt-1 pb-1">
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {adminSubcategories.map((sub) => {
-                  const items = filteredNavItems.filter((i) => i.subcategory === sub.id);
-                  if (items.length === 0) return null;
-
-                  // ── Caso 1: 1 solo item → render flat (no wrapper) ─────
-                  if (items.length === 1) {
-                    const item = items[0];
-                    const badge = getBadgeForNavItem(item.url, sidebarBadges);
-                    return (
-                      <SidebarMenuItem key={`flat-${sub.id}`}>
-                        <SidebarMenuButton asChild>
-                          <NavLink
-                            to={item.url}
-                            end={item.url === "/admin" || urlHaFigli(item.url)}
-                            className={navLinkClass}
-                            activeClassName={activeClass}
-                          >
-                            <item.icon className="h-4 w-4" />
-                            <span className="flex-1">{t(item.title)}</span>
-                            {badge && badge.count != null && badge.count > 0 && (
-                              <span
-                                className={`ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full px-1 text-xs font-bold leading-none ${
-                                  badge.variant === "destructive"
-                                    ? "bg-destructive text-destructive-foreground"
-                                    : badge.variant === "warning"
-                                    ? "bg-orange-500 text-white dark:bg-orange-600"
-                                    : "bg-sidebar-primary/15 text-sidebar-primary"
-                                }`}
-                              >
-                                {badge.count > 99 ? "99+" : badge.count}
-                              </span>
-                            )}
-                          </NavLink>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  }
-
-                  // ── Caso 2: ≥2 item → accordion subcategory ────────────
-                  const aggregateBadge = items.reduce((sum, i) => {
-                    const b = getBadgeForNavItem(i.url, sidebarBadges);
-                    return sum + (b?.count ?? 0);
-                  }, 0);
-                  return (
-                    <SidebarSubcategory
-                      key={sub.id}
-                      label={t(sub.label)}
-                      icon={sub.icon}
-                      badge={aggregateBadge}
-                      isOpen={!!navSearch.trim() || isOpen(sub.id)}
-                      onToggle={() => { if (!navSearch.trim()) toggle(sub.id); }}
-                    >
-                      <SidebarMenu>
-                        {items.map((item) => {
-                          const badge = getBadgeForNavItem(item.url, sidebarBadges);
-                          return (
-                            <SidebarMenuItem key={item.title}>
-                              <SidebarMenuButton asChild>
-                                <NavLink
-                                  to={item.url}
-                                  end={item.url === "/admin" || urlHaFigli(item.url)}
-                                  className={navLinkClass}
-                                  activeClassName={activeClass}
-                                >
-                                  <item.icon className="h-4 w-4" />
-                                  <span className="flex-1">{t(item.title)}</span>
-                                  {badge && badge.count != null && badge.count > 0 && (
-                                    <span
-                                      className={`ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] rounded-full px-1 text-xs font-bold leading-none ${
-                                        badge.variant === "destructive"
-                                          ? "bg-destructive text-destructive-foreground"
-                                          : badge.variant === "warning"
-                                          ? "bg-orange-500 text-white dark:bg-orange-600"
-                                          : "bg-sidebar-primary/15 text-sidebar-primary"
-                                      }`}
-                                    >
-                                      {badge.count > 99 ? "99+" : badge.count}
-                                    </span>
-                                  )}
-                                </NavLink>
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          );
-                        })}
-                      </SidebarMenu>
-                    </SidebarSubcategory>
-                  );
-                })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        )}
-
-        {/* ─── MARKETING & VENDITA — separatore minimale ──────────────
-           Solo hairline + label discreto sentence-case. Senza dot arancio,
-           senza gradient — sembrava un secondo header. */}
-        {filteredMarketingItems.length > 0 && (
           <>
-            <div className="mx-3 my-3">
-              <div className="h-px bg-slate-200/80 dark:bg-sidebar-border/60" />
-              <p className="mt-3 px-1 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-400 dark:text-sidebar-foreground/40">
-                {t("Marketing")}
-              </p>
-            </div>
-            <SidebarGroup className="pt-0 pb-1">
+            <SidebarGroup className="mx-1.5 w-auto px-1.5 pb-0 pt-2">
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {adminMarketingSubcategories.map((sub) => {
-                    const items = filteredMarketingItems.filter((i) => i.subcategory === sub.id);
-                    if (items.length === 0) return null;
-
-                    // Stessa regola UX: 1 item → flat, ≥2 → accordion.
-                    if (items.length === 1) {
-                      const item = items[0];
-                      return (
-                        <SidebarMenuItem key={`flat-mkt-${sub.id}`}>
-                          <SidebarMenuButton asChild>
-                            <NavLink
-                              to={item.url}
-                              end={item.url === "/admin/marketing"}
-                              className={navLinkClass}
-                              activeClassName={activeClass}
-                            >
-                              <item.icon className="h-4 w-4" />
-                              <span>{t(item.title)}</span>
-                            </NavLink>
-                          </SidebarMenuButton>
-                        </SidebarMenuItem>
-                      );
-                    }
-
-                    return (
-                      <SidebarSubcategory
-                        key={sub.id}
-                        label={t(sub.label)}
-                        icon={sub.icon}
-                        isOpen={!!navSearch.trim() || isOpen(sub.id)}
-                        onToggle={() => { if (!navSearch.trim()) toggle(sub.id); }}
-                      >
-                        <SidebarMenu>
-                          {items.map((item) => (
-                            <SidebarMenuItem key={item.title}>
-                              <SidebarMenuButton asChild>
-                                <NavLink
-                                  to={item.url}
-                                  end={item.url === "/admin/marketing"}
-                                  className={navLinkClass}
-                                  activeClassName={activeClass}
-                                >
-                                  <item.icon className="h-4 w-4" />
-                                  <span>{t(item.title)}</span>
-                                </NavLink>
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          ))}
-                        </SidebarMenu>
-                      </SidebarSubcategory>
-                    );
-                  })}
+                  {permissions.can_view_platform_stats && <VoceMenu to="/admin" end icona={LayoutDashboard} titolo={t("Dashboard")} />}
+                  {permissions.can_manage_companies && (
+                    <VoceMenu to="/admin/attivita" icona={CheckSquare} titolo={t("Attività")} badge={badgeDi("/admin/attivita")}
+                      titoloBadge={sidebarBadges
+                        ? `${sidebarBadges.openTasks} task aperti${sidebarBadges.overdueTasks ? ` · ${sidebarBadges.overdueTasks} in ritardo` : ""}${sidebarBadges.dueTodayTasks ? ` · ${sidebarBadges.dueTodayTasks} oggi` : ""}`
+                        : undefined} />
+                  )}
+                  {/* "Triage AI" rimosso dalla sidebar: il triage è integrato nella toolbar del client /admin/email. */}
+                  {permissions.can_manage_companies && <VoceMenu to="/admin/email" icona={Mail} titolo="Email" badge={badgeDi("/admin/email")} />}
+                  {/* Silvio vive come canale dentro /admin/chat, come per le aziende. */}
+                  {permissions.can_manage_companies && <VoceMenu to="/admin/chat" icona={MessagesSquare} titolo={t("Chat")} badge={badgeDi("/admin/chat")} />}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
+            {/* Filo fra le voci di tutti i giorni e le sezioni */}
+            <div className="mx-4 border-t border-sidebar-border/60" />
           </>
         )}
 
-        <div className="mt-auto border-t">
-          <div className="px-2 pt-3">
-            <SidebarMenu>
-              {accountItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink 
-                      to={item.url} 
-                      className={navLinkClass}
-                      activeClassName={activeClass}
-                    >
-                      <item.icon className="h-4 w-4" />
-                      <span>{t(item.title)}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </div>
-          <div className="p-4">
-            <Button 
-              variant="ghost" 
-              className="w-full justify-start gap-3 text-muted-foreground hover:text-foreground"
-              onClick={() => signOut()}
-            >
-              <LogOut className="h-4 w-4" />
-              {t("Esci")}
-            </Button>
-          </div>
-        </div>
+        {filteredNavItems.length > 0 && gruppi(adminSubcategories, filteredNavItems)}
+
+        {filteredMarketingItems.length > 0 && (
+          <>
+            <div className="mx-4 border-t border-sidebar-border/60 pt-2">
+              <p className="px-2 text-xs text-muted-foreground">{t("Marketing")}</p>
+            </div>
+            {gruppi(adminMarketingSubcategories, filteredMarketingItems)}
+          </>
+        )}
+
+        <RiquadroProfilo impostazioni />
       </SidebarContent>
     </Sidebar>
   );
 }
+
+/** Pagine che riempiono lo schermo e scorrono al loro interno (chat, posta, scheda contatto, editor del preventivo):
+ *  lì l'altezza resta quella dello schermo. Tutte le altre scorrono con la finestra, come nell'area azienda. */
+const A_TUTTO_SCHERMO = /^\/admin\/(chat|email)\/?$/;
+const ALTEZZA_BLOCCATA = /^\/admin\/marketing\/(contatti\/[^/]+|preventivi\/(nuovo|[^/]+\/modifica))\/?$/;
 
 export function AdminLayout() {
   const t = useT();
@@ -745,6 +584,14 @@ export function AdminLayout() {
   const soloSuperAdmin = role === "super_admin";
   const isSettingsRoute = location.pathname.startsWith("/admin/impostazioni");
   useRicordaPrimaDelleImpostazioni();
+  const schermoIntero = A_TUTTO_SCHERMO.test(location.pathname);
+  const altezzaBloccata = schermoIntero || ALTEZZA_BLOCCATA.test(location.pathname);
+
+  // Lo stesso aspetto dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
+  useLayoutEffect(() => {
+    document.body.classList.add("eic-azienda");
+    return () => document.body.classList.remove("eic-azienda");
+  }, []);
 
   // Mobile: no sidebar at all — bottom nav replaces it
   if (isMobile) {
@@ -756,7 +603,7 @@ export function AdminLayout() {
             scrollava. Ramo solo-mobile (isMobile) → niente override md:.
             relative: àncora la bottom nav flottante (absolute) come in azienda. */}
         {/* Mobile header — clean, native-style */}
-        <header className="flex h-11 border-b items-center px-3 bg-background sticky top-0 z-40">
+        <header data-app-header className="sticky top-0 z-40 flex h-14 items-center gap-1.5 border-b bg-background px-2">
           <div className="flex-1 min-w-0">
             <AdminBreadcrumb />
           </div>
@@ -770,7 +617,8 @@ export function AdminLayout() {
         {/* Settings sub-navigation on mobile */}
         {isSettingsRoute && <AdminMobileSettingsNav />}
 
-        <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-28 bg-muted/30">
+        <main id="main-content" aria-label={t("Contenuto principale")} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 pb-[calc(7rem+env(safe-area-inset-bottom))] bg-muted/30">
+          <BarreTabelle />
           <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
             <Outlet />
           </ErrorBoundary>
@@ -781,31 +629,40 @@ export function AdminLayout() {
     );
   }
 
-  // Desktop: full sidebar + header
+  // Da tablet in su: menu a sinistra e pagina che scorre con la finestra, come nell'area azienda (CompanyLayout spiega
+  // perché `overflow-x: clip` e non `hidden`: gli elementi «sticky» restano agganciati). Sui tablet, anche in
+  // orizzontale, il menu si apre sopra il contenuto.
   return (
-    <SidebarProvider>
-      {/* Altezza del viewport BLOCCATA e scroll dentro <main>, come gia' fa il
-          ramo mobile qui sopra e il layout azienda. Prima era min-h-screen:
-          un'altezza MINIMA lascia crescere il contenitore col contenuto, quindi
-          a scorrere era il documento intero — e una pagina che deve riempire lo
-          schermo (la chat) non poteva ancorare nulla in basso, perche' `h-full`
-          non si risolve contro un contenitore senza altezza dichiarata. */}
-      <div className="h-screen overflow-hidden flex w-full">
+    <SidebarProvider pannelloSotto={1280} style={LARGHEZZA_MENU}>
+      <div className={cn("flex min-h-screen w-full", altezzaBloccata ? "h-dvh overflow-hidden" : "h-auto overflow-x-clip")}>
         {isSettingsRoute ? <AdminSettingsSidebar /> : <AdminMainSidebar />}
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
-          <header className="flex h-14 shrink-0 border-b items-center px-4 gap-4 bg-background">
+        <div className={cn("relative flex min-w-0 flex-1 flex-col", altezzaBloccata ? "min-h-0 overflow-hidden" : "overflow-x-clip")}>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[9999] focus:rounded focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md"
+          >
+            {t("Vai al contenuto principale")}
+          </a>
+          <header data-app-header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 xl:gap-3">
             <SidebarTrigger />
-            <Separator orientation="vertical" className="h-5" />
             <AdminBreadcrumb />
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {!soloCrm && <AdminQuickActions />}
               {!soloCrm && <AdminNotificationCenter />}
-              {!soloCrm && <Separator orientation="vertical" className="h-5" />}
               {isSettingsRoute && <CompanyQuickEnterPopover />}
               {soloSuperAdmin && <QuickLoginPopover />}
             </div>
           </header>
-          <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-6 bg-muted/30">
+          <main
+            id="main-content"
+            aria-label={t("Contenuto principale")}
+            className={cn(
+              "flex-1 bg-muted/30",
+              altezzaBloccata ? "min-h-0 overflow-y-auto overflow-x-hidden" : "overflow-x-clip",
+              schermoIntero ? "p-0" : "p-4 pt-2 xl:p-6 xl:pt-2",
+            )}
+          >
+            <BarreTabelle />
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               <Outlet />
             </ErrorBoundary>

@@ -1,14 +1,13 @@
-/**
- * PoliciesTab — automation policies CRUD
- * Estratto da SilvioAdminHub.tsx (refactor monolite → sub-component).
- */
+/** Come Silvio esegue ogni tipo di azione, per tutte le aziende. */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { MODE_COLORS, MODE_LABELS } from "./shared";
+import { cn } from "@/lib/utils";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { MODE_LABELS } from "./shared";
 import type { Policy } from "./shared";
 
 export function PoliciesTab() {
@@ -40,7 +39,7 @@ export function PoliciesTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Policy aggiornata");
+      toast.success("Regola aggiornata");
       queryClient.invalidateQueries({
         queryKey: ["silvio-automation-policies"],
       });
@@ -49,80 +48,44 @@ export function PoliciesTab() {
   });
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
-        🟢 <strong>Auto</strong>: Silvio agisce subito · 🟡{" "}
-        <strong>Auto+Notify</strong>: agisce + notifica con annulla 5min · 🔴{" "}
-        <strong>Approval</strong>: prepara bozza + attende OK · ⛔{" "}
-        <strong>Bloccato</strong>: solo Florin manualmente
+    <>
+      <p className="px-1 text-xs text-muted-foreground">
+        <strong className="text-foreground">Da solo</strong>: Silvio agisce subito · <strong className="text-foreground">Da solo, avvisando</strong>: agisce e avvisa, con 5 minuti per annullare ·{" "}
+        <strong className="text-foreground">Solo dopo il tuo OK</strong>: prepara la bozza e aspetta · <strong className="text-foreground">Bloccata</strong>: solo Florin, a mano
       </p>
 
       {isLoading ? (
         <Skeleton className="h-64" />
       ) : !data ? null : (
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Action type</th>
-                    <th className="px-3 py-2 text-left">Label</th>
-                    <th className="px-3 py-2 text-left">Modalità</th>
-                    <th className="px-3 py-2 text-right">Timeout (min)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.map((p) => (
-                    <tr
-                      key={p.action_type}
-                      className="border-t hover:bg-muted/20"
-                    >
-                      <td className="px-3 py-2 font-mono text-xs">
-                        {p.action_type}
-                      </td>
-                      <td className="px-3 py-2">{p.display_label}</td>
-                      <td className="px-3 py-2">
-                        <Select
-                          value={p.mode}
-                          onValueChange={(v) =>
-                            updateMutation.mutate({
-                              action_type: p.action_type,
-                              mode: v as Policy["mode"],
-                            })
-                          }
-                        >
-                          <SelectTrigger
-                            className={`h-8 w-44 text-xs ${MODE_COLORS[p.mode]}`}
-                          >
-                            <SelectValue>{MODE_LABELS[p.mode]}</SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="auto">🟢 Auto</SelectItem>
-                            <SelectItem value="auto_notify">
-                              🟡 Auto+Notify
-                            </SelectItem>
-                            <SelectItem value="approval_required">
-                              🔴 Approval
-                            </SelectItem>
-                            <SelectItem value="blocked">⛔ Bloccato</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </td>
-                      <td className="px-3 py-2 text-right text-xs text-muted-foreground">
-                        {p.approval_timeout_minutes ?? "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ElencoTabella
+              nome="Regole per tipo di azione"
+              righe={data}
+              chiave={(p) => p.action_type}
+              colonne={[
+                { titolo: "Azione", cella: (p) => p.display_label },
+                {
+                  titolo: "Come la esegue", telefono: "destra",
+                  cella: (p) => (
+                    <Select value={p.mode} onValueChange={(v) => updateMutation.mutate({ action_type: p.action_type, mode: v as Policy["mode"] })}>
+                      <SelectTrigger aria-label={`Come Silvio esegue: ${p.display_label}`}
+                        className={cn("h-8 w-44 text-xs", p.mode === "approval_required" && "text-orange-700", p.mode === "blocked" && "text-red-700")}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(MODE_LABELS).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  ),
+                },
+                { titolo: "Scadenza (min)", numero: true, cella: (p) => p.approval_timeout_minutes ?? "—" },
+                { titolo: "Codice", cella: (p) => p.action_type, classe: "text-xs text-muted-foreground" },
+              ]}
+            />
           </CardContent>
         </Card>
       )}
-    </div>
+    </>
   );
 }
-
-// ─── CHIEF OF STAFF TAB ───────────────────────────────────────────────────
-

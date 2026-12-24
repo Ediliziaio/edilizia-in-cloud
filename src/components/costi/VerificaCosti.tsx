@@ -367,9 +367,9 @@ export default function VerificaCosti({
         )}
         {pagina === "mese" ? "Situazione del mese" : sezioni[pagina]}
       </h2>
-      <ComandiPagina azioni={<>
+      <ComandiPagina filtri={
         <input
-          className="h-8 rounded-md border bg-background px-2 text-xs max-sm:w-32"
+          className="h-8 rounded-md border bg-background px-2 text-xs"
           aria-label="Mese di analisi"
           type="month"
           value={mese}
@@ -378,6 +378,7 @@ export default function VerificaCosti({
               onMonth(new Date(e.target.value + "-01T12:00:00"));
           }}
         />
+      } azioni={<>
         <Button
           type="button"
           variant="outline"
