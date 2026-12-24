@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CalendarDays, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/formatters";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -43,22 +43,22 @@ export function PrevisioniRegistrate({ piani, nomi, somme, totale, voce, onTogli
 
   if (!piani.length) return null;
   return (
-    <section aria-label={t("Previsioni salvate")} className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4">
+    <section aria-label={t("Previsioni salvate")} className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-4 w-4 text-primary" />{t("Previsioni salvate")}</h4>
-        {totale && <div className="text-sm" aria-label={voce ? t("Totale della voce") : t("Totale manodopera pianificata della fase")}>
-          {voce ? t("Totale voce") : t("Totale pianificato in fase")} <strong className="ml-1 tabular-nums">{ore.format(totale.ore)} h · {formatCurrency(totale.costo)}</strong>
-          {totale.incompleto && <span className="ml-2 text-xs text-amber-800">{t("Tariffe da completare")}</span>}
+        <h4 className="text-sm font-semibold">{t("Previsioni salvate")}</h4>
+        {totale && <div className="text-xs text-muted-foreground" aria-label={voce ? t("Totale della voce") : t("Totale manodopera pianificata della fase")}>
+          {voce ? t("Totale voce") : t("Totale pianificato in fase")} <strong className="ml-1 text-sm tabular-nums text-foreground">{ore.format(totale.ore)} h · {formatCurrency(totale.costo)}</strong>
+          {totale.incompleto && <span className="ml-2 text-xs font-medium text-orange-800 dark:text-orange-300">{t("Tariffe da completare")}</span>}
         </div>}
       </div>
-      <div className="divide-y rounded-lg border bg-background">
+      <div className="divide-y rounded-xl border">
         {piani.map((p) => {
           const chiave = chiavePrevisto(p.ambito);
           const effettivo = somme.get(chiave);
           const dichiarate = p.microOreGiorno * p.giorni.length * p.operai.length / 1e6;
           const assorbite = p.ambito.tipo === "fase" && (effettivo?.ore ?? 0) + 0.000001 < dichiarate;
           const chi = [...p.squadre.map((s) => s.nome), ...p.operai.filter((o) => p.persone.includes(o.id)).map((o) => o.nome)];
-          return <div key={chiave} className="space-y-1 p-3 text-sm">
+          return <div key={chiave} className="space-y-1 px-3 py-2 text-[13px]">
             <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
               <div className="min-w-0">
                 <p className="font-medium">{nomi.get(chiave) ?? t("Lavorazione")} · {chi.join(", ")}</p>

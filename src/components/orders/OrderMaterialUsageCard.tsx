@@ -58,7 +58,7 @@ export function OrderMaterialUsageCard({ orderId, showCosts }: { orderId: string
 
   return <RiquadroCommessa icona={icona} titolo={tr("Materiali in cantiere")} conteggio={rows.length}
     riassunto={showCosts && totaleUsato > 0 ? tr("≈ {importo} usati", { importo: formatCurrency(totaleUsato) }) : descrizioneVista}
-    numeri={rows.length > 0 ? <ContatoriFiltro etichetta={tr("Filtra i materiali")} attivo={filtro} onScegli={c => setFiltro(c as Filtro | null)} voci={[
+    numeri={rows.length > 0 ? <ContatoriFiltro etichetta={tr("Filtra i materiali")} totale={rows.length} attivo={filtro} onScegli={c => setFiltro(c as Filtro | null)} voci={[
       { chiave: 'verifica', etichetta: tr("Da verificare"), valore: conta('verifica'), avviso: true },
       { chiave: 'residuo', etichetta: tr("Con residuo"), valore: conta('residuo') },
       { chiave: 'reso', etichetta: tr("Con reso"), valore: conta('reso') },

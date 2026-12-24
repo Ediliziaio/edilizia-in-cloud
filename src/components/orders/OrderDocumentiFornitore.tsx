@@ -408,7 +408,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
       titolo={t("Bolle e DDT")} conteggio={data.length}
       azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
-        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} attivo={filtro} onScegli={setFiltro} voci={[
+        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} tutti={t("Tutte")} totale={data.length} attivo={filtro} onScegli={setFiltro} voci={[
           { chiave: "daConfermare", etichetta: t("Da confermare"), valore: conta("daConfermare") },
           { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
           { chiave: "aPosto", etichetta: t("A posto"), valore: conta("aPosto") },
@@ -977,18 +977,18 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
             : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} righe={visibili} chiave={(f) => f.id}
                 barra={<>
-                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />}
-                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro} onScegli={(c) => {
+                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore").toLowerCase() })} />}
+                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => {
                     if (c === "costi") { onApriCosti?.(); return; }
                     setFiltro(c === "tutte" ? null : c);
                   }} voci={[
+                    { chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true },
                     { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
                     { chiave: "verificate", etichetta: t("Verificate"), valore: conta("verificate") },
                     { chiave: "collegare", etichetta: t("Da collegare"), valore: conta("collegare"), avviso: true },
                     { chiave: "pagare", etichetta: t("Da pagare"), valore: conta("pagare") },
                     { chiave: "pagate", etichetta: t("Pagate"), valore: conta("pagate") },
                     { chiave: "costi", etichetta: t("Costi senza fattura"), valore: costiSenzaFattura },
-                    ...(filtro ? [{ chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true }] : []),
                   ]} />
                 </>}
                 vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{data.length === 0 ? t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.") : t("Nessun risultato")}</p>}

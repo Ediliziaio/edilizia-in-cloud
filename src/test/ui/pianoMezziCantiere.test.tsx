@@ -357,10 +357,10 @@ describe("UX pianificazione mezzi", () => {
       id:"p"+i, mezzo_id:"betoniera",fase_ids:id?[id]:[],dal:"2026-11-01",al: null as null,quantita:1,annullato:false,
     }));
     render(<PianoMezziCantiere orderId="o" faseId="fase-a" />);
-    expect(screen.getByRole("button",{name:"Tutti i mezzi · 2"})).toBeVisible();
-    fireEvent.click(screen.getByRole("button",{name:"Assegnati alla fase · 1"}));
+    expect(screen.getByRole("button",{name:"Tutti i mezzi 2"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"Assegnati alla fase 1"}));
     expect(screen.queryByText("Tutto il cantiere")).toBeNull();
-    fireEvent.click(screen.getByRole("button",{name:"Comuni al cantiere · 1"}));
+    fireEvent.click(screen.getByRole("button",{name:"Comuni al cantiere 1"}));
     expect(screen.getByText("Tutto il cantiere")).toBeVisible();
   });
   it("non attribuisce alla fase una presenza compatibile con più prenotazioni della commessa", () => {
@@ -433,7 +433,7 @@ describe("UX pianificazione mezzi", () => {
     expect(screen.getByText("Rientro in ritardo")).toBeVisible();
     expect(screen.queryByText("Noli Rossi")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tutti 2" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Cerca mezzi e attrezzature" }), { target: { value: "rossi" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca mezzi e attrezzature" }), { target: { value: "rossi" } });
     expect(screen.getByText("Noli Rossi")).toBeVisible();
     expect(screen.queryByText("Rientro in ritardo")).toBeNull();
   });

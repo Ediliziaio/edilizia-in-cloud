@@ -37,9 +37,10 @@ export function TestataSezione({ icona, titolo, livello: Titolo = "h2", idTitolo
   const generica = !sotto && dettoSopra ? descrizione : undefined;
   return (
     <div className={cn("flex flex-col gap-2 sm:min-h-10 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3", dettoSopra && "testata-detta")}>
-      <div className={cn("testata-titolo flex min-w-0 items-center gap-2.5 sm:min-h-10 sm:self-start", generica && "sm:flex-1 sm:basis-64")}>
+      {/* Il titolo prende lo spazio che resta e si accorcia lui: i pulsanti non vanno a capo per una riga di spiegazione lunga. */}
+      <div className="testata-titolo flex min-w-0 items-center gap-2.5 sm:min-h-10 sm:flex-1 sm:basis-64 sm:self-start">
         <span aria-hidden="true" className={cn("commessa-card-icon flex size-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300", dettoSopra && "max-sm:hidden")}>{icona}</span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3">
             <Titolo id={idTitolo} data-ui="card-title" className={cn("text-[15px] font-bold leading-6 tracking-normal", dettoSopra && "max-sm:sr-only")}>{titolo}</Titolo>
             {!!conteggio && <span className={cn("-ml-1.5 rounded-full bg-muted px-1.5 text-[11px] font-semibold leading-5 tabular-nums text-muted-foreground", dettoSopra && "max-sm:hidden")}>{conteggio}</span>}
@@ -98,10 +99,10 @@ export function CercaSezione({ valore, onCambia, etichetta, suggerimento, svuota
 }) {
   return (
     <div className="relative min-w-48 flex-1 sm:max-w-sm">
-      <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+      <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground sm:top-2" aria-hidden="true" />
       <Input type="search" value={valore} onChange={(e) => onCambia(e.target.value)} placeholder={suggerimento} aria-label={etichetta}
-        className={cn("h-9 pl-8", svuota && "pr-8 [&::-webkit-search-cancel-button]:hidden")} />
-      {svuota && valore && <button type="button" aria-label={svuota} className="tap-compact absolute right-2 top-2 rounded p-0.5 text-muted-foreground hover:text-foreground" onClick={() => onCambia("")}>
+        className={cn("h-9 pl-8 sm:h-8 md:text-[13px]", svuota && "pr-8 [&::-webkit-search-cancel-button]:hidden")} />
+      {svuota && valore && <button type="button" aria-label={svuota} className="tap-compact absolute right-2 top-2 rounded p-0.5 text-muted-foreground sm:top-1.5 hover:text-foreground" onClick={() => onCambia("")}>
         <X className="size-4" aria-hidden="true" />
       </button>}
     </div>

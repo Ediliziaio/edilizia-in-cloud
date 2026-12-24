@@ -99,8 +99,9 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
     (r, k) => valoreDi.get(k)!(r));
   return (
     <div>
-      <div className={cn("mb-1.5 flex justify-end", barra ? "commessa-barra" : "max-sm:hidden")}>
-        {barra}
+      {/* «Colonne» sta sempre in alto a destra: se i filtri non ci stanno, vanno a capo loro. */}
+      <div className={cn("commessa-barra commessa-barra-a-scelta", !barra && "max-sm:hidden")}>
+        <div className="commessa-barra-comandi">{barra}</div>
         <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} compatto /></div>
       </div>
       {vuoto != null && !righe.length ? vuoto : <TabellaFissa {...resto} colonne={visibili} righe={ordinate}

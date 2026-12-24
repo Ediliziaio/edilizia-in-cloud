@@ -36,7 +36,7 @@ export function ElencoAssegnazioni({ children, compact = false }: { children: Re
   const t = useT();
   const { canEditOrders, canViewCosts } = usePermissions();
   return (
-    <div className="divide-y overflow-hidden rounded-lg border bg-background">
+    <div className="divide-y overflow-hidden rounded-xl border">
       {canViewCosts && !compact && (
         <div aria-hidden="true" className="flex items-center gap-3 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground max-sm:hidden">
           <span className="flex-1 pl-10">{t("Persona o ditta")}</span>
@@ -146,12 +146,12 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
   };
   // Una riga dell'elenco (ElencoAssegnazioni): chi è, che cosa fa, i due costi
   // nelle colonne dell'intestazione, la matita per gestirla.
-  return <div className="flex items-start gap-3 px-3 py-2.5">
-    <span aria-hidden="true" className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md", internal ? "bg-blue-50 text-blue-700" : "bg-violet-50 text-violet-700")}>
+  return <div className="flex items-start gap-3 px-3 py-2 sm:py-1.5">
+    <span aria-hidden="true" className={"mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"}>
       {internal ? <UserRound className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
     </span>
-    <div className="min-w-0 flex-1">
-      <p className="break-words text-sm font-medium">{name}
+    <div className="min-w-0 flex-1 sm:flex sm:min-h-8 sm:flex-wrap sm:items-center sm:gap-x-3 [&>*:nth-child(n+3)]:basis-full">
+      <p className="break-words text-[13px] font-medium">{name}
         {diversoDalleVoci && <Popover>
           <PopoverTrigger asChild>
             <button type="button" aria-label={tr("Il costo previsto è diverso dalle voci della lavorazione")} title={tr("Diverso dalle voci della lavorazione")}
@@ -178,11 +178,11 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
         <span>{internal ? tr("Dipendente") : (a.executor_kind ?? externalTeams.find(t => t.id === a.external_team_id)?.kind) === "interna" ? tr("Squadra interna") : tr("Ditta esterna")}</span>
         {a.executor_inactive && <span> · {tr("storico, non attivo")}</span>}
         {internal && <> · <span>{compact && a.hours == null ? tr("Ore da rilevare") : tr("{n} h registrate", { n: a.hours ?? 0 })}</span></>}
-        {senzaApp && <> · <span className="font-medium text-amber-700"><span className="sm:hidden">{tr("senza app")}</span><span className="max-sm:hidden">{tr("senza app: non vede la commessa")}</span></span></>}
+        {senzaApp && <> · <span className="font-medium text-orange-800 dark:text-orange-300"><span className="sm:hidden">{tr("senza app")}</span><span className="max-sm:hidden">{tr("senza app: non vede la commessa")}</span></span></>}
         {!internal && canViewCosts && <span className="max-sm:hidden"> · {a.is_paid ? tr("pagamento registrato") : tr("pagamento da registrare")}</span>}
       </p>
       {!internal && canViewCosts && origineCostoDitta(a) && <p className="mt-0.5 text-[11px] text-muted-foreground">{origineCostoDitta(a)}</p>}
-      {propostaVoci && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-800">
+      {propostaVoci && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-orange-800 dark:text-orange-300">
         <span>{tr("Senza costo previsto: le voci della lavorazione valgono {importo}.", { importo: eur.format(previstoVoci) })}</span>
         {canEditOrders && <Button size="sm" variant="outline" className="tap-compact h-7 px-2 text-xs" disabled={busy} onClick={usaVoci}>
           {busy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{tr("Usa {importo}", { importo: eur.format(previstoVociSalvato) })}{ivaDitta > 0 ? ` ${tr("(IVA {aliquota}% inclusa)", { aliquota: ivaDitta })}` : ""}
@@ -192,10 +192,10 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
       {a.notes && (compact ? <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{tr("Note assegnazione")}</summary><p className="mt-1 whitespace-pre-wrap break-words">{a.notes}</p></details> : <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">{a.notes}</p>)}
     </div>
     {canViewCosts && !compact && <>
-      <span className="w-28 shrink-0 pt-0.5 text-right text-sm tabular-nums max-sm:hidden">
+      <span className="w-28 shrink-0 self-start text-right text-[13px] leading-8 tabular-nums max-sm:hidden">
         <span className="sr-only">{tr("Costo previsto")} </span>{eur.format(a.cost_preventivo)}
       </span>
-      <span className={cn("w-28 shrink-0 pt-0.5 text-right text-sm tabular-nums max-sm:hidden", sforato && "font-medium text-rose-700")}>
+      <span className={cn("w-28 shrink-0 self-start text-right text-[13px] leading-8 tabular-nums max-sm:hidden", sforato && "font-medium text-rose-700")}>
         <span className="sr-only">{tr("Costo consuntivo")} </span>{eur.format(a.cost_consuntivo)}
       </span>
     </>}

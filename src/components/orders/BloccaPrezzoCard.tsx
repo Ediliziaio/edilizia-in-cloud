@@ -224,7 +224,7 @@ export function BloccaPrezzoCard({
               a.livello === "grave"
                 ? "border-destructive/40 bg-destructive/5 text-destructive"
                 : a.livello === "attenzione"
-                  ? "border-amber-300 bg-amber-50/60 text-amber-800 dark:bg-amber-950/20 dark:text-amber-200"
+                  ? "border-orange-200 bg-orange-50/60 text-orange-800 dark:border-orange-900 dark:bg-orange-950/30 dark:text-orange-300"
                   : "border-border bg-muted/40 text-muted-foreground"
             }`}
           >
@@ -459,7 +459,7 @@ export function BloccaPrezzoCard({
   if (!compatta) return corpo;
   // Niente da dire e niente da restituire: una riga col suo comando, non una scheda da aprire.
   if (!isLoading && !isError && !righe.length && !avvisi.length && !apertoForm) return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-lg border bg-background px-3 py-2">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border bg-card px-3 py-2 sm:px-4">
       <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <p className="min-w-0 flex-1 text-sm" title={t("Versamenti per bloccare il listino, da restituire prima dei bonifici parlanti.")}>
         <span className="font-semibold">{t("Blocca prezzo")}</span> <span className="text-muted-foreground">· {t("Nessun versamento")}</span>
@@ -472,7 +472,7 @@ export function BloccaPrezzoCard({
   return (
     <SezioneRichiudibile titolo={t("Blocca prezzo")} icona={<Lock className="h-4 w-4" />} aperta={aperto > 0 || avvisi.length > 0 || apertoForm}
       riepilogo={isLoading ? t("Caricamento…") : isError ? t("Dati non disponibili") : aperto > 0
-        ? <span className="font-semibold text-amber-800 dark:text-amber-200">{t("{importo} da restituire", { importo: formatCurrency(aperto) })}</span>
+        ? <span className="font-semibold text-orange-800 dark:text-orange-300">{t("{importo} da restituire", { importo: formatCurrency(aperto) })}</span>
         : <span className="text-muted-foreground">{righe.length ? t("Nessuna restituzione in sospeso") : t("Nessun versamento")}</span>}>
       {corpo}
     </SezioneRichiudibile>

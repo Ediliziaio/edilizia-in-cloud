@@ -1,12 +1,13 @@
-import { FiltriSezione } from "./SezioneCommessa";
+import { CercaSezione, FiltriSezione } from "./SezioneCommessa";
+import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
 // src/components/orders/DistintaLavorazioni.tsx
 // Le lavorazioni in una tabella sola: ogni fase si apre sulle sue voci, tutto sulla stessa riga,
 // e si cambia cliccando sul dato. Per i cantieri con centinaia di voci.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
 import { Component } from "react";
 import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, ExternalLink, Layers3, ListChecks, MoreHorizontal, Package, Pencil, Plus, Search, Trash2, Truck, Users, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, ExternalLink, ListChecks, MoreHorizontal, Package, Pencil, Plus, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -51,16 +52,18 @@ export interface ChiLavora {
 
 export type FaseTabella = FaseDistinta & { start_date?: string | null; end_date?: string | null };
 
-// Scritte intere: Tailwind trova solo le classi che compaiono per esteso nel codice.
-// Sotto 1280 px date e previsto si leggono nel popup: la descrizione resta leggibile e non si scorre di lato.
-// Le colonne dei soldi (imponibile, previsto, consuntivo, margine) si scelgono da «Colonne»
-// (07/12/2026): dal computer il loro ordine e la loro larghezza arrivano da `--colonne-soldi`.
-// Sotto i 1280 px resta solo l'imponibile, se acceso.
-const COLONNE_MD_CON = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_5.75rem_1.25rem]";
-const COLONNE_MD_SENZA = "md:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_1.25rem]";
-const COLONNE_XL_CON = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_var(--colonne-soldi)_1.25rem]";
-const COLONNE_XL_SENZA = "xl:grid-cols-[1.25rem_minmax(0,1fr)_4.5rem_4.25rem_4rem_4rem_1.25rem]";
-const LARGHEZZA_SOLDI: Record<string, string> = { imponibile: "5.5rem", previsto: "5.5rem", consuntivo: "5.5rem", margine: "4.5rem" };
+// Dal computer (24/12/2026) tutte le colonne ci sono sempre e ogni riga sta su una riga sola: se non bastano i pixel
+// la tabella si trascina di lato, con la barra in cima come nelle Commesse, e la voce resta ferma a sinistra.
+// Prima il nome della fase si spezzava su tre righe e date, consuntivo e chi lavora sparivano o finivano sotto.
+// Le misure (in rem) stanno qui perché servono due volte: per le colonne e per la larghezza minima della tabella.
+const COLONNE = "md:min-w-full md:grid-cols-[var(--colonne-distinta)]";
+const MISURE_FISSE = { casella: 1.25, voce: 15, chi: 9.5, quantita: 5, stato: 5, dal: 4.25, al: 4.25, menu: 1.25 };
+const MISURE_SOLDI: Record<string, number> = { imponibile: 5.5, previsto: 5.5, consuntivo: 5.5, margine: 5 };
+/** Fra una colonna e l'altra 0,75 rem; ai lati della riga 0,625 per parte. */
+const SPAZIO = 0.75;
+
+/** Nella tendina delle fasi: un `Select` non accetta un valore vuoto. */
+const TUTTE_LE_FASI = "_tutte";
 
 const breve = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : "");
 const quantita = (n: number | null, u: string | null) => (n === null ? "" : `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })}${u ? ` ${u}` : ""}`);
@@ -89,7 +92,7 @@ function CellaData({ valore, etichetta, modificabile, rossa, onSalva }: {
   }
   return (
     <button type="button" aria-label={etichetta} onClick={() => setAperta(true)}
-      className={cn("rounded px-0.5 text-left text-xs tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", rossa ? "font-medium text-rose-700" : valore ? "" : "text-muted-foreground/40")}>
+      className={cn("block rounded text-left text-xs tabular-nums hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", rossa ? "font-medium text-rose-700" : valore ? "" : "text-muted-foreground/40")}>
       {breve(valore) || "—"}
     </button>
   );
@@ -243,7 +246,7 @@ interface Props {
   onApriScheda: (faseId: string) => void;
   onOrganizza?: (ids: string[], assegna: boolean) => void;
   soloOrganizza?: boolean;
-  renderOrganizza?: (scheda: (id: string, onChiudi: () => void) => ReactNode) => ReactNode;
+  renderOrganizza?: (scheda: (id: string, onChiudi: () => void, parte?: "chi") => ReactNode) => ReactNode;
 }
 
 type Elemento =
@@ -257,18 +260,19 @@ export function DistintaLavorazioni({
   onScheda, onAssegna, assegnaInCorso, onSegna, onSegnaTutte, onAvanza, onPianifica, onPianificaTutte, onDateFase, onDalleVoci, onAggiungi, onAggiungiTante, onAvanzaTante, onSalvaVoce, onRisorse, onParallelo, onRinomina, onElimina, onEliminaFasi, onEliminaFase, onRiordina, onRiordinaFasi, riordinoInCorso = false, lavorativo, onApriScheda, onOrganizza, renderOrganizza, soloOrganizza,
 }: Props) {
   const tr = useT();
-  // Il consuntivo si legge già sotto il nome della fase: in colonna è spento di serie, perché
-  // con quattro colonne di importi il nome della fase restava largo tre parole (collaudo 07/12).
   const formaSoldi = useMemo<ColonnaTabella[]>(() => [
     ...(vedeVenduto ? [{ chiave: "imponibile", etichetta: tr("Imponibile") }] : []),
-    ...(vedeCosti ? [{ chiave: "previsto", etichetta: tr("Previsto") }, { chiave: "consuntivo", etichetta: tr("Consuntivo"), spentaDiSerie: true }] : []),
+    ...(vedeCosti ? [{ chiave: "previsto", etichetta: tr("Previsto") }, { chiave: "consuntivo", etichetta: tr("Consuntivo") }] : []),
     ...(vedeVenduto && vedeCosti && vedeMargini ? [{ chiave: "margine", etichetta: tr("Margine") }] : []),
   ], [vedeVenduto, vedeCosti, vedeMargini, tr]);
   const sceltaSoldi = useColonneTabella("lavorazioni_soldi", formaSoldi);
   const soldi = sceltaSoldi.colonne.map((c) => c.chiave);
-  const COLONNE = cn(soldi.includes("imponibile") ? COLONNE_MD_CON : COLONNE_MD_SENZA, soldi.length ? COLONNE_XL_CON : COLONNE_XL_SENZA);
-  const stileColonne = { "--colonne-soldi": soldi.map((k) => LARGHEZZA_SOLDI[k]).join(" ") } as CSSProperties;
-  const classeSoldi = (k: string) => (k === "imponibile" ? "max-md:hidden" : "max-xl:hidden");
+  const { voce: larghezzaVoce, casella, menu, ...inMezzo } = MISURE_FISSE;
+  const mezzo = [...Object.values(inMezzo), ...soldi.map((k) => MISURE_SOLDI[k])];
+  const stileColonne = {
+    "--colonne-distinta": `${casella}rem minmax(${larghezzaVoce}rem, 1fr) ${[...mezzo, menu].map((n) => `${n}rem`).join(" ")}`,
+    "--larghezza-distinta": `${casella + larghezzaVoce + menu + 1.25 + mezzo.reduce((t, n) => t + n, 0) + SPAZIO * (mezzo.length + 2)}rem`,
+  } as CSSProperties;
   // Si parte dalla prima fase ancora da finire: con decine di voci, una fase alla volta.
   const [faseId, setFaseId] = useState<string | null>(() => {
     const voci = fasi.reduce((n, f) => n + (sottofasiDi.get(f.id)?.length ?? 0), 0);
@@ -387,7 +391,10 @@ export function DistintaLavorazioni({
     onSottofaseAperta?.();
   },[richiesta,onOrganizza,onSottofaseAperta]);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Lo stesso riquadro serve alla barra di trascinamento, che lo riceve quando c'è davvero.
+  const [riquadro, setRiquadro] = useState<HTMLDivElement | null>(null);
+  const collegaRiquadro = useCallback((e: HTMLDivElement | null) => { scrollRef.current = e; setRiquadro(e); }, []);
   const virtuale = elementi.length > 80;
 
 
@@ -517,44 +524,49 @@ export function DistintaLavorazioni({
     const finita = f.status === "completata" || pct >= 100;
     const senzaSottofase = dellaFase.filter((r) => r.voceId && !r.sottofaseId).length;
     const ritardo = !finita && !!f.end_date && f.end_date < oggi;
+    const risorse = <>
+      {!!chi?.mezzi.length && <span title={chi.mezzi.join(", ")} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Truck className="h-3 w-3" aria-hidden="true" />{chi.mezzi.length}</span>}
+      {!!chi?.articoli && <span title={tr("{n} articoli", { n: chi.articoli })} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Package className="h-3 w-3" aria-hidden="true" />{chi.articoli}</span>}
+    </>;
+    const chiLaFa = puoModificare || puoSquadre ? (
+      <button type="button" onClick={() => apriAssegnazione([f.id])} title={nomi.join(", ") || tr("Assegna chi la fa")} aria-label={tr("Chi fa {fase}", { fase: f.name })}
+        className={cn("tap-compact min-w-0 max-w-full truncate rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", telefono ? "text-[11px]" : "text-xs", nomi.length === 0 && !finita ? "font-semibold text-orange-700 dark:text-orange-300" : telefono ? "text-muted-foreground" : "")}>
+        {nomi.length ? `${nomi[0]}${nomi.length > 1 ? ` +${nomi.length - 1}` : ""}` : finita ? tr("Nessuno") : tr("+ Assegna")}
+      </button>
+    ) : <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={nomi.join(", ")}>{nomi.join(", ") || tr("Nessuno")}</span>;
     return (
       <>
-        <div className="flex items-center">
+        <div className="distinta-casella flex items-center">
           {puoModificare && <Checkbox checked={scelteFasi.has(f.id)} onCheckedChange={() => inverti(setScelteFasi, f.id)} aria-label={tr("Seleziona {nome}", { nome: f.name })} />}
         </div>
-        <div className="min-w-0">
-          <div className="flex max-w-full items-center gap-1">
+        <div className="distinta-voce min-w-0">
+          <div className="flex w-full min-w-0 items-center gap-1">
             {!faseId && (
-              <button type="button" onClick={() => apriChiudi(f.id)} aria-expanded={aperta} aria-label={aperta ? tr("Chiudi le voci di {nome}", { nome: f.name }) : tr("Apri le voci di {nome}", { nome: f.name })} className="tap-compact shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <button type="button" onClick={() => apriChiudi(f.id)} aria-expanded={aperta} aria-label={aperta ? tr("Chiudi le voci di {nome}", { nome: f.name }) : tr("Apri le voci di {nome}", { nome: f.name })} className="tap-compact grid size-5 shrink-0 place-items-center rounded hover:bg-muted-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {aperta ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
               </button>
             )}
-            <button type="button" onClick={() => onApriScheda(f.id)} aria-label={tr("Scheda di {nome}", { nome: f.name })} title={f.name} className="tap-compact line-clamp-2 min-w-0 rounded text-left text-[13px] font-semibold leading-tight max-md:text-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{f.name}</button>
+            <button type="button" onClick={() => onApriScheda(f.id)} aria-label={tr("Scheda di {nome}", { nome: f.name })} title={f.name} className="tap-compact min-w-0 rounded text-left text-[13px] font-semibold leading-tight max-md:line-clamp-2 max-md:text-sm md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{f.name}</button>
+            {!telefono && risorse}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 max-md:flex-nowrap max-md:overflow-hidden max-md:[&_*]:text-xs">
-            {puoModificare || puoSquadre ? (
-              <button type="button" onClick={() => apriAssegnazione([f.id])} title={nomi.join(", ") || tr("Assegna chi la fa")} aria-label={tr("Chi fa {fase}", { fase: f.name })}
-                className={cn("tap-compact min-w-0 max-w-full truncate rounded text-left text-[11px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", nomi.length === 0 && !finita ? "font-medium text-amber-700" : "text-muted-foreground")}>
-                {nomi.length ? `${nomi[0]}${nomi.length > 1 ? ` +${nomi.length - 1}` : ""}` : finita ? tr("Nessuno") : tr("+ Assegna chi la fa")}
-              </button>
-            ) : <span className="min-w-0 truncate text-[11px] text-muted-foreground" title={nomi.join(", ")}>{nomi.join(", ") || tr("Nessuno")}</span>}
-            {/* Sotto i 1280px la colonna «Fine» è nascosta: senza questo una fase scaduta
-                non si distingueva dalle altre da telefono e tablet (collaudo 23/11/2026). */}
-            {ritardo && <span title={tr("Doveva finire il {data}", { data: dataBreve(f.end_date!) })} className="shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700 xl:hidden">{tr("In ritardo {data}", { data: dataBreve(f.end_date!) })}</span>}
-            {!!chi?.mezzi.length && <span title={chi.mezzi.join(", ")} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Truck className="h-3 w-3" aria-hidden="true" />{chi.mezzi.length}</span>}
-            {!!chi?.articoli && <span title={tr("{n} articoli", { n: chi.articoli })} className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground"><Package className="h-3 w-3" aria-hidden="true" />{chi.articoli}</span>}
-            {vedeCosti && !!e?.costoConsuntivo && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", soldi.includes("consuntivo") && "xl:hidden", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) })}</span>}
-          </div>
+          {telefono && <div className="flex items-center gap-x-2 overflow-hidden [&_*]:text-xs">
+            {chiLaFa}
+            {/* Da telefono la colonna «Al» non c'è: senza questo una fase scaduta non si distingueva dalle altre (collaudo 23/11/2026). */}
+            {ritardo && <span title={tr("Doveva finire il {data}", { data: dataBreve(f.end_date!) })} className="shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700">{tr("In ritardo {data}", { data: dataBreve(f.end_date!) })}</span>}
+            {risorse}
+            {vedeCosti && !!e?.costoConsuntivo && <span className={cn("shrink-0 text-[11px] tabular-nums text-muted-foreground", e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto && "font-medium text-rose-700")}>{tr("Consuntivo {importo}", { importo: formatCurrency(e.costoConsuntivo) })}</span>}
+          </div>}
         </div>
+        {!telefono && <div className="flex min-w-0 items-center">{chiLaFa}</div>}
         <div className="whitespace-nowrap text-right text-[11px] tabular-nums text-muted-foreground max-md:hidden">{tr("{n} voci", { n: dellaFase.length })}</div>
-        <div className="flex items-center justify-end gap-1 max-md:col-start-3 max-md:row-start-1" title={(sottofasiDi.get(f.id)?.length ?? 0) > 0 ? tr("Avanzamento {percentuale}%: dalle sottofasi, pesate sull'importo", { percentuale: pct }) : tr("Avanzamento {percentuale}%: scritto a mano o dai rapportini (la fase non ha sottofasi)", { percentuale: pct })}>
-          <span className="h-1 w-6 overflow-hidden rounded-full bg-muted max-md:hidden"><span className={cn("block h-full", finita ? "bg-emerald-600" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
+        <div className="flex items-center gap-1.5 max-md:col-start-3 max-md:row-start-1 max-md:justify-end" title={(sottofasiDi.get(f.id)?.length ?? 0) > 0 ? tr("Avanzamento {percentuale}%: dalle sottofasi, pesate sull'importo", { percentuale: pct }) : tr("Avanzamento {percentuale}%: scritto a mano o dai rapportini (la fase non ha sottofasi)", { percentuale: pct })}>
+          <span className="h-1.5 w-9 overflow-hidden rounded-full bg-muted-foreground/20 max-md:hidden"><span className={cn("block h-full", finita ? "bg-emerald-600" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
           <span className="text-[11px] font-medium tabular-nums max-md:text-xs">{pct}%</span>
         </div>
-        <div className="max-xl:hidden"><CellaData valore={f.start_date} etichetta={tr("Inizio di {nome}", { nome: f.name })} modificabile={puoModificare} onSalva={(v) => salvaDataFase(f, "inizio", v)} /></div>
-        <div className="max-xl:hidden"><CellaData valore={f.end_date} etichetta={tr("Fine di {nome}", { nome: f.name })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataFase(f, "fine", v)} /></div>
+        <div className="max-md:hidden"><CellaData valore={f.start_date} etichetta={tr("Inizio di {nome}", { nome: f.name })} modificabile={puoModificare} onSalva={(v) => salvaDataFase(f, "inizio", v)} /></div>
+        <div className="max-md:hidden"><CellaData valore={f.end_date} etichetta={tr("Fine di {nome}", { nome: f.name })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataFase(f, "fine", v)} /></div>
         {soldi.map((k) => {
-          const classe = cn("text-right text-xs font-semibold tabular-nums", classeSoldi(k));
+          const classe = "whitespace-nowrap text-right text-xs font-semibold tabular-nums max-md:hidden";
           if (k === "imponibile") return <div key={k} className={classe}>{importo(e?.venduto)}</div>;
           if (k === "previsto") return <div key={k} className={classe}>{e?.costoPrevisto ? formatCurrency(e.costoPrevisto) : "—"}</div>;
           if (k === "consuntivo") {
@@ -598,12 +610,14 @@ export function DistintaLavorazioni({
     const q = quantita(r.quantita, r.unita);
     const unitaLunga = r.quantita !== null && (r.unita?.length ?? 0) > 7;
     const stato = statoVoce(r);
+    const chi = chiDellaSottofase(r.sottofaseId).map((c) => c.nome).join(", ");
     return (
       <>
-        <div className="flex items-center">
+        <div className="distinta-casella flex items-center">
           {puoModificare && <Checkbox checked={scelteRighe.has(r.key)} onCheckedChange={() => inverti(setScelteRighe, r.key)} aria-label={tr("Seleziona {nome}", { nome: r.descrizione })} />}
         </div>
-        <div className="flex min-w-0 items-center gap-1.5 pl-3">
+        <div className="distinta-voce flex min-w-0 items-center gap-1.5 max-md:pl-3">
+          {!telefono && <span aria-hidden="true" className="w-5 shrink-0" />}
           {r.sottofaseId ? (
             <button type="button" role="checkbox" aria-checked={r.fatta} disabled={!puoModificare} onClick={() => onSegna(r.sottofaseId!, !r.fatta)} aria-label={`${r.descrizione}: ${r.fatta ? tr("fatta") : tr("da fare")}`} className="tap-compact shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default">
               {r.fatta ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> : <Circle className="h-3.5 w-3.5 text-muted-foreground/50 hover:text-foreground" aria-hidden="true" />}
@@ -619,18 +633,19 @@ export function DistintaLavorazioni({
             />
           ) : (
             <button type="button" onClick={() => apriVoce(r.key)} title={r.descrizione}
-              className={cn("tap-compact min-w-0 flex-1 rounded text-left text-xs leading-snug max-md:text-[13px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring line-clamp-2", r.fatta && "text-muted-foreground")}>
+              className={cn("tap-compact min-w-0 flex-1 rounded text-left text-xs leading-snug max-md:line-clamp-2 max-md:text-[13px] md:truncate hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", r.fatta && "text-muted-foreground")}>
               {r.descrizione}
               {r.codice && <span className="ml-1 font-mono text-[10px] text-muted-foreground">{r.codice}</span>}
-            {chiDellaSottofase(r.sottofaseId).length > 0 && <span className="block truncate text-[10px] text-sky-800 max-md:text-[11px]">{chiDellaSottofase(r.sottofaseId).map((c) => c.nome).join(", ")}</span>}
-            {/* Solo con date proprie: senza sottofase la voce eredita quelle della fase, già segnalate sopra. */}
-            {ritardo && r.sottofaseId && <span className="block text-[10px] font-medium text-rose-700 max-md:text-[11px] xl:hidden">{tr("In ritardo {data}", { data: dataBreve(r.fine!) })}</span>}
+              {telefono && chi && <span className="block truncate text-[11px] text-sky-800 dark:text-sky-300">{chi}</span>}
+              {/* Solo con date proprie: senza sottofase la voce eredita quelle della fase, già segnalate sopra. */}
+              {telefono && ritardo && r.sottofaseId && <span className="block text-[11px] font-medium text-rose-700">{tr("In ritardo {data}", { data: dataBreve(r.fine!) })}</span>}
             </button>
           )}
         </div>
-        <div className="min-w-0 text-right text-xs tabular-nums [overflow-wrap:anywhere] max-md:text-[13px] max-md:col-start-3 max-md:row-start-1 max-md:max-w-20" title={q || undefined}>
+        {!telefono && <div className="min-w-0 truncate text-xs text-muted-foreground" title={chi || undefined}>{chi}</div>}
+        <div className="min-w-0 text-right text-xs tabular-nums max-md:[overflow-wrap:anywhere] md:truncate max-md:text-[13px] max-md:col-start-3 max-md:row-start-1 max-md:max-w-20" title={q || undefined}>
           {puoModificare && onSalvaVoce ? (
-            <button type="button" className="min-h-7 text-primary underline decoration-dotted underline-offset-4 hover:decoration-solid"
+            <button type="button" className="max-w-full text-primary underline decoration-dotted underline-offset-4 max-md:min-h-7 md:truncate hover:decoration-solid"
               aria-label={tr("Modifica quantità di {nome}", { nome: r.descrizione })} onClick={() => setModifica(r.key)}>
               {q || tr("+ Qtà")}
             </button>
@@ -639,10 +654,10 @@ export function DistintaLavorazioni({
         {rapido && r.sottofaseId && !r.fatta && puoModificare
           ? <div className="max-md:hidden"><CampoRapido riga={r} onAvanza={onAvanza} /></div>
           : <div className={cn("whitespace-nowrap text-[11px] tabular-nums max-md:hidden", stato.tono === "fatta" ? "font-medium text-emerald-700" : stato.tono === "corso" ? "font-medium text-primary" : "text-muted-foreground")}>{r.sottofaseId ? (stato.testo === "Fatta" || stato.testo === "Da fare" ? tr(stato.testo) : stato.testo) : ""}</div>}
-        <div className="max-xl:hidden">{r.sottofaseId ? <CellaData valore={r.inizio} etichetta={tr("Inizio di {nome}", { nome: r.descrizione })} modificabile={puoModificare} onSalva={(v) => salvaDataRiga(r, "inizio", v)} /> : null}</div>
-        <div className="max-xl:hidden">{r.sottofaseId ? <CellaData valore={r.fine} etichetta={tr("Fine di {nome}", { nome: r.descrizione })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataRiga(r, "fine", v)} /> : null}</div>
+        <div className="max-md:hidden">{r.sottofaseId ? <CellaData valore={r.inizio} etichetta={tr("Inizio di {nome}", { nome: r.descrizione })} modificabile={puoModificare} onSalva={(v) => salvaDataRiga(r, "inizio", v)} /> : null}</div>
+        <div className="max-md:hidden">{r.sottofaseId ? <CellaData valore={r.fine} etichetta={tr("Fine di {nome}", { nome: r.descrizione })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataRiga(r, "fine", v)} /> : null}</div>
         {soldi.map((k) => (
-          <div key={k} className={cn("text-right text-xs tabular-nums text-muted-foreground", classeSoldi(k))}>
+          <div key={k} className={"whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground max-md:hidden"}>
             {k === "imponibile" ? (r.venduto ? importo(r.venduto) : "") : k === "previsto" ? (r.previsto !== null ? formatCurrency(r.previsto) : "") : ""}
           </div>
         ))}
@@ -666,13 +681,13 @@ export function DistintaLavorazioni({
     );
   };
 
-  const griglia = cn("group grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.75rem] items-center gap-x-2 border-b px-2.5", COLONNE);
+  const griglia = cn("group grid grid-cols-[1.25rem_minmax(0,1fr)_auto_1.75rem] items-center gap-x-2 border-b px-2.5 md:gap-x-3", COLONNE);
   const mostra = (e: Elemento) => {
-    if (e.tipo === "fase") return <div style={stileColonne} className={cn(griglia, "min-h-11 bg-muted/55 py-1.5")}>{rigaFase(e.fase, e.righe)}</div>;
-    if (e.tipo === "riga") return <div style={stileColonne} className={cn(griglia, "min-h-9 py-1 hover:bg-muted/35")}>{rigaVoce(e.riga)}</div>;
+    if (e.tipo === "fase") return <div className={cn(griglia, "distinta-fase min-h-11 py-1.5 md:min-h-10 md:py-1")}>{rigaFase(e.fase, e.righe)}</div>;
+    if (e.tipo === "riga") return <div className={cn(griglia, "distinta-riga min-h-9 py-1")}>{rigaVoce(e.riga)}</div>;
     if (e.tipo === "aggiungi") {
       return (
-        <div className="border-b px-2 py-0.5 pl-9">
+        <div className="border-b py-0.5 pl-9 pr-2 md:sticky md:left-0 md:w-fit md:border-b-0 md:pl-[3.625rem]">
           <button type="button" onClick={() => setNuovaIn(e.faseId)} className="flex items-center gap-1 rounded text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Plus className="h-3 w-3" aria-hidden="true" />{tr("Aggiungi sottofase")}
           </button>
@@ -680,7 +695,7 @@ export function DistintaLavorazioni({
       );
     }
     return (
-      <div className="border-b px-2 py-1 pl-9">
+      <div className="border-b py-1 pl-9 pr-2 md:sticky md:left-0 md:max-w-lg md:border-b-0 md:pl-[3.625rem]">
         <Input ref={campoNuova} autoFocus value={nuova} maxLength={160} onChange={(ev) => setNuova(ev.target.value)} placeholder={tr("Nome e Invio, Esc per chiudere. Puoi incollare un elenco.")} aria-label={tr("Nuova sottofase")}
           onPaste={(ev) => {
             const nomi = ev.clipboardData.getData("text").split(/\r?\n/).map((x) => x.trim().slice(0, 160)).filter(Boolean);
@@ -693,13 +708,13 @@ export function DistintaLavorazioni({
     );
   };
 
-  const schedaVoce = (riga: RigaDistinta | null, chiudi: () => void, incorporata = false) => {
+  const schedaVoce = (riga: RigaDistinta | null, chiudi: () => void, incorporata = false, parte?: "chi") => {
     const elenco = incorporata ? tutte : righeInElenco;
     const idx = elenco.findIndex((v) => v.key === riga?.key);
     return (
       <SchedaVoce onScheda={onScheda} lavorativo={lavorativo}
         riga={riga}
-        incorporata={incorporata}
+        incorporata={incorporata} parte={parte}
         posizione={{ numero: (idx >= 0 ? idx : ultimoIndice) + 1, totale: elenco.length }}
         orderId={orderId}
         aliquota={aliquota}
@@ -747,7 +762,7 @@ export function DistintaLavorazioni({
       </Dialog>}
       {!soloOrganizza && <>
       {/* Una striscia sola (23/12/2026): prima l'avanzamento aveva un riquadro suo dentro il riquadro, alto il doppio. */}
-      <dl className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-3 py-2">
+      <dl className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2 rounded-xl border bg-card px-3 py-2">
         {andamento && <div className="min-w-[min(100%,15rem)] flex-1 lg:max-w-[21rem]">
           <dt className="sr-only">{tr("Avanzamento")}</dt>
           <dd><BarraAndamento a={andamento} sintesi /></dd>
@@ -767,78 +782,46 @@ export function DistintaLavorazioni({
         )}
       </dl>
 
-      <div className="grid gap-3 lg:grid-cols-[12.5rem_minmax(0,1fr)] 2xl:grid-cols-[14rem_minmax(0,1fr)]">
-      {/* Sotto i 1024px niente selettore «Tutte le fasi»: le fasi sono già l'elenco qui
-          sotto e si aprono con un tocco. Era il terzo menu impilato sotto «Lavorazioni» e
-          sopra i filtri, con un conteggio (fasi) diverso da quello dei filtri (voci). */}
-      <nav aria-label={tr("Fasi")} className="hidden max-h-[78vh] self-start overflow-y-auto rounded-xl border bg-card lg:block">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-card px-3 py-2.5 text-xs font-semibold">
-          <span className="flex items-center gap-2"><Layers3 className="size-4 text-muted-foreground" aria-hidden="true" />{tr("Fasi")}</span>
-          <span className="font-normal tabular-nums text-muted-foreground">{fasi.length}</span>
-        </div>
-        <div className="space-y-1 p-1.5">
-          <button type="button" aria-current={faseId === null ? "true" : undefined} onClick={() => { setFaseId(null); azzeraScelte(); }}
-            className={cn("flex min-h-9 w-full items-center justify-between gap-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring", faseId === null && "bg-primary/10 text-primary hover:bg-primary/15")}>
-            {tr("Tutte le fasi")} <span className="shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground">{tr("{n} voci", { n: tutte.length })}</span>
-          </button>
-        {fasi.map((f) => {
-          const pct = Number(f.percentuale) || 0;
-          const chi = chiDi.get(f.id);
-          const senzaNessuno = pct < 100 && f.status !== "completata" && !(chi && chi.squadre.length + chi.persone.length + chi.ditte.length > 0);
-          const v = economiaDi?.get(f.id)?.venduto ?? 0;
-          return (
-            <div key={f.id} className={cn("flex items-start gap-2 rounded-lg px-2.5 py-2 hover:bg-muted", faseId === f.id && "bg-primary/10 hover:bg-primary/15")}>
-              {puoModificare && <Checkbox checked={scelteFasi.has(f.id)} onCheckedChange={() => inverti(setScelteFasi, f.id)} aria-label={tr("Seleziona {nome}", { nome: f.name })} className="mt-0.5" />}
-              <button type="button" aria-current={faseId === f.id ? "true" : undefined} onClick={() => { setFaseId(f.id); setFiltro("tutte"); setScelteRighe(new Set()); }} className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <span className={cn("line-clamp-2 text-[13px] font-medium leading-tight", faseId === f.id && "text-primary")} title={f.name}>{f.name}</span>
-                <span className="mt-1 flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-                  <span className="h-1 w-6 shrink-0 overflow-hidden rounded-full bg-muted-foreground/15"><span className={cn("block h-full", pct >= 100 ? "bg-emerald-600" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
-                  {pct}%
-                  {senzaNessuno && <span title={tr("Da assegnare")} className="ml-0.5 size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />}
-                  {vedeVenduto && v > 0 && <span className="ml-auto truncate">{formatCurrency(conIva ? conAliquota(v, aliquota).totale : v)}</span>}
-                </span>
-              </button>
-            </div>
-          );
-        })}
-        </div>
-      </nav>
       <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+      {/* Una riga di comandi e una di filtri (24/12/2026). Le fasi stanno in una tendina, come in Articoli: l'elenco di
+          fianco ripeteva le righe della tabella e le toglieva un quarto dello spazio. */}
       <div className="flex flex-wrap items-center gap-2 border-b p-2.5">
         {telefono && caselleTutto && <label className="flex items-center gap-2 text-xs">{caselleTutto}<span aria-hidden="true">{etichettaTutto}</span></label>}
-        <div className="relative min-w-[min(100%,9rem)] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={tr("Cerca voce o codice…")} aria-label={tr("Cerca nella distinta")} className="h-9 pl-8 pr-8" />
-          {testo && <button type="button" aria-label={tr("Cancella ricerca")} className="absolute right-1.5 top-1.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setTesto("")}>
-            <X className="size-3.5" aria-hidden="true" />
-          </button>}
-        </div>
-        {/* Con il solo «Tutte» non c'è niente da scegliere: niente riga di filtri (a lavori finiti
-            restava un bottone «Tutte» da solo). */}
-        {filtriDistinta.length > 1 && <FiltriSezione etichetta={tr("Filtri")} scelto={filtro} onScegli={setFiltro}
-          voci={filtriDistinta.map((f) => ({ valore: f.value, nome: tr(f.label), n: f.value === "tutte" ? null : conti[f.value] }))} />}
+        <CercaSezione valore={testo} onCambia={setTesto} etichetta={tr("Cerca nella distinta")} suggerimento={tr("Cerca voce o codice…")} svuota={tr("Cancella ricerca")} />
+        {/* Da telefono niente tendina: le fasi sono già l'elenco qui sotto e si aprono con un tocco. */}
+        {!telefono && fasi.length > 1 && <OfficeSelect label={tr("Fase da vedere")} value={faseId ?? TUTTE_LE_FASI} className="h-8 w-48 shrink-0 text-xs xl:w-60"
+          onValueChange={(v) => { azzeraScelte(); setFaseId(v === TUTTE_LE_FASI ? null : v); if (v !== TUTTE_LE_FASI) setFiltro("tutte"); }}
+          options={[{ value: TUTTE_LE_FASI, label: `${tr("Tutte le fasi")} (${fasi.length})` }, ...fasi.map((f) => ({ value: f.id, label: `${f.name} · ${Number(f.percentuale) || 0}%` }))]} />}
         {puoModificare && (
-          <Button type="button" size="sm" variant={rapido ? "default" : "outline"} className="h-8 px-2 text-xs max-md:hidden" aria-pressed={rapido}
+          <Button type="button" size="sm" variant={rapido ? "secondary" : "outline"} className="h-8 px-2.5 text-xs max-md:hidden" aria-pressed={rapido}
             onClick={() => { const si = !rapido; setRapido(si); if (si && filtro === "tutte") setFiltro(conti.settimana > 0 ? "settimana" : "da_fare"); }}>
             <ListChecks className="size-3.5" aria-hidden="true" />
             {rapido ? tr("Fine aggiornamento") : tr("Aggiorna avanzamento")}
           </Button>
         )}
-        {formaSoldi.length > 0 && <div className="max-md:hidden"><SceltaColonne colonne={sceltaSoldi} compatto /></div>}
         {puoModificare && onRiordinaFasi && <RiordinaLavorazioni fasi={fasi} sottofasi={sottofasiDi}
           salvaFasi={onRiordinaFasi} salvaVoci={onRiordina} occupato={riordinoInCorso} />}
-        {!faseId && <Button type="button" variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground max-md:hidden" onClick={() => setAperte(tutteAperte ? new Set() : new Set(fasi.map((f) => f.id)))}>
-          <ChevronsUpDown className="size-3.5" aria-hidden="true" />{tutteAperte ? tr("Chiudi tutte") : tr("Apri tutte")}
-        </Button>}
+        {formaSoldi.length > 0 && <div className="max-md:hidden"><SceltaColonne colonne={sceltaSoldi} compatto /></div>}
+        {/* Con il solo «Tutte» non c'è niente da scegliere: niente riga di filtri (a lavori finiti
+            restava un bottone «Tutte» da solo). */}
+        {filtriDistinta.length > 1 && <FiltriSezione etichetta={tr("Filtri")} scelto={filtro} onScegli={setFiltro} className="md:basis-full"
+          voci={filtriDistinta.map((f) => ({ valore: f.value, nome: tr(f.label), n: f.value === "tutte" ? null : conti[f.value] }))} />}
       </div>
 
       {rapido && <p role="status" className="border-b bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{tr("Inserisci il totale fatto nella colonna Stato. Premi Invio per salvare e passare alla riga successiva.")}</p>}
-      <div ref={scrollRef} className={cn("max-h-[78vh] overflow-y-auto", !virtuale && "max-md:max-h-none")}>
-        <div>
-        <div style={stileColonne} className={cn("sticky top-0 z-10 hidden items-center gap-x-2 border-b bg-card px-2.5 py-2 text-[11px] font-semibold text-muted-foreground md:grid", COLONNE)}>
-          <div title={etichettaTutto} className="flex items-center">{!telefono && caselleTutto}</div><div>{tr("Voce")}</div><div className="text-right">{tr("Quantità")}</div><div>{tr("Stato")}</div><div className="max-xl:hidden">{tr("Dal")}</div><div className="max-xl:hidden">{tr("Al")}</div>
+      {!telefono && <BarraScorrimentoOrizzontale contenitore={riquadro} className="px-3 py-1.5" />}
+      <div ref={collegaRiquadro} className={cn("max-h-[78vh] overflow-y-auto md:overflow-x-auto md:overscroll-x-contain", !virtuale && "max-md:max-h-none")}>
+        <div style={stileColonne} className="distinta-tabella">
+        <div className={cn("testata-righe sticky top-0 z-10 hidden min-h-10 items-center gap-x-3 border-b px-2.5 text-xs text-muted-foreground md:grid", COLONNE)}>
+          <div title={etichettaTutto} className="distinta-casella flex items-center">{!telefono && caselleTutto}</div>
+          <div className="distinta-voce flex items-center gap-1">
+            {!faseId && !telefono && <button type="button" onClick={() => setAperte(tutteAperte ? new Set() : new Set(fasi.map((f) => f.id)))} title={tutteAperte ? tr("Chiudi tutte") : tr("Apri tutte")} aria-label={tutteAperte ? tr("Chiudi tutte") : tr("Apri tutte")}
+              className="grid size-5 shrink-0 place-items-center rounded hover:bg-muted-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronsUpDown className="size-3.5" aria-hidden="true" /></button>}
+            {tr("Voce")}
+          </div>
+          <div>{tr("Chi la fa")}</div><div className="text-right">{tr("Quantità")}</div><div>{tr("Stato")}</div><div>{tr("Dal")}</div><div>{tr("Al")}</div>
           {soldi.map((k) => (
-            <div key={k} className={cn("text-right", classeSoldi(k))}>
+            <div key={k} className={"text-right"}>
               {k === "imponibile" ? (
             (iva && aliquota > 0
               ? <button type="button" onClick={() => setConIva((v) => !v)} title={tr("Cambia tra imponibile e con IVA")} className="rounded underline decoration-dotted underline-offset-2 hover:text-foreground">{conIva ? tr("Con IVA") : tr("Imponibile")}</button>
@@ -857,7 +840,6 @@ export function DistintaLavorazioni({
           <RigheVirtuali elementi={elementi} mostra={mostra} scrollRef={scrollRef}/>
         ) : elementi.map((e) => <div key={e.key}>{mostra(e)}</div>)}
         </div>
-      </div>
       </div>
       </div>
 
@@ -915,7 +897,7 @@ export function DistintaLavorazioni({
 
       </>}
       {renderOrganizza
-        ? renderOrganizza((id, chiudi) => schedaVoce(tutte.find((r) => r.key === id) ?? null, chiudi, true))
+        ? renderOrganizza((id, chiudi, parte) => schedaVoce(tutte.find((r) => r.key === id) ?? null, chiudi, true, parte))
         : schedaVoce(rigaAperta, () => setAperta(null))}
       <DialogAssegna
         fasi={assegnaA ? fasi.filter((f) => assegnaA.includes(f.id)).map((f) => f.name) : null}

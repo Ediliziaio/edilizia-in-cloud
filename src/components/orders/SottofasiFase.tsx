@@ -135,7 +135,7 @@ export function SottofasiFase({
           <ListChecks className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{t("Dividi in sottofasi")}
         </Button>
         {dalleVoci}
-        {dalleVoci && avviata && <span className="text-[11px] text-amber-800">{t("La fase è già al {pct}%: con le sottofasi l'avanzamento si calcola da quelle fatte.", { pct: avviata.percentuale })}</span>}
+        {dalleVoci && avviata && <span className="text-[11px] text-orange-800 dark:text-orange-300">{t("La fase è già al {pct}%: con le sottofasi l'avanzamento si calcola da quelle fatte.", { pct: avviata.percentuale })}</span>}
       </div>
     );
   }
@@ -156,8 +156,8 @@ export function SottofasiFase({
   return (
     <section aria-label={t("Sottofasi di {fase}", { fase: nomeFase })} className={cn("space-y-2", className)}>
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-          <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />{t("Sottofasi")}
+        <h4 className="text-[13px] font-semibold">
+          {t("Sottofasi")}
         </h4>
         <div className="flex items-center gap-2">
           {totale > 0 && (
@@ -166,7 +166,7 @@ export function SottofasiFase({
             </span>
           )}
           {puoModificare && onPianificaTutte && totale > 0 && (
-            <Button type="button" size="sm" variant={pianifica ? "secondary" : "outline"} className="h-7 px-2 text-xs max-md:hidden" aria-pressed={pianifica}
+            <Button type="button" size="sm" variant={pianifica ? "secondary" : "outline"} className="h-8 px-2 text-xs max-md:hidden" aria-pressed={pianifica}
               onClick={() => setPianifica(!pianifica)}>
               <CalendarRange className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{pianifica ? t("Fine") : t("Pianifica i giorni")}
             </Button>
@@ -174,7 +174,7 @@ export function SottofasiFase({
         </div>
       </div>
       {totale === 0 && avviata && (
-        <p role="note" className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+        <p role="note" className="text-xs font-medium text-orange-800 dark:text-orange-300">
           {avviata.chiusa
             ? t("Questa fase è chiusa. Aggiungendo sottofasi da fare la riapri, finché non sono tutte fatte.")
             : t("Questa fase è già al {pct}%. Dividendola in sottofasi, l'avanzamento si calcola da quelle fatte: segna subito quelle già completate.", { pct: avviata.percentuale })}
@@ -188,7 +188,7 @@ export function SottofasiFase({
           </Button>
         </div>
       )}
-      <ul className="divide-y rounded-md border">
+      <ul className="divide-y rounded-xl border">
         {sottofasi.map((s, i) => {
           const q = cerca.trim().toLocaleLowerCase("it-IT");
           if (q ? !s.name.toLocaleLowerCase("it-IT").includes(q) : tante && soloDaFare && s.fatta) return null;
@@ -204,7 +204,7 @@ export function SottofasiFase({
             s.iniziata_il && !s.fatta ? `${t("lavorata dal {data}", { data: breve(s.iniziata_il) })}${s.giorni_lavorati ? `, ${s.giorni_lavorati} gg` : ""}` : null,
           ].filter(Boolean).join(" · ");
           return (
-          <li key={s.id} className="px-2 py-1.5">
+          <li key={s.id} className="px-3 py-1.5">
             <div className="flex items-start gap-2">
               <Checkbox
                 className="mt-0.5"
@@ -227,26 +227,26 @@ export function SottofasiFase({
                   className="h-8 min-w-0 flex-1 text-sm"
                 />
               ) : (
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className={cn("break-words", s.fatta && "text-muted-foreground line-through")}>
+                <div className="min-w-0 flex-1 text-[13px] lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-4">
+                  <p className={cn("min-w-0 break-words", s.fatta && "text-muted-foreground line-through")}>
                     {onApri ? <button type="button" onClick={() => onApri(s.id)} className="rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{s.name}</button> : s.name}
                     {!s.fatta && !!s.percentuale && <span className="ml-1.5 text-xs font-medium tabular-nums text-primary">{s.percentuale}%</span>}
                   </p>
                   {puoModificare && onPianifica && !s.fatta && inPiano !== s.id ? (
                     <button type="button" onClick={() => setInPiano(s.id)} aria-label={t("Date di {nome}", { nome: s.name })}
-                      className={cn("block rounded text-left text-[11px] tabular-nums hover:underline max-md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", p?.oltreLaFase ? "font-medium text-amber-700" : "text-muted-foreground")}>
+                      className={cn("block rounded text-left text-[11px] lg:text-right sm:text-xs tabular-nums hover:underline max-md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", p?.oltreLaFase ? "font-medium text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
                       {info || t("Senza date · aggiungi")}
                     </button>
-                  ) : info ? <p className={cn("text-[11px] tabular-nums", p?.oltreLaFase ? "font-medium text-amber-700" : "text-muted-foreground")}>{info}</p>
-                    : onApri && !s.fatta && <p className="text-[11px] text-muted-foreground max-md:hidden">{t("Senza date")}</p>}
-                  {reale && intervalloSottofase(s) && <p className={cn("text-[11px] tabular-nums", reale.scarto > 0 ? "text-rose-700" : "text-emerald-700")}>
+                  ) : info ? <p className={cn("text-[11px] tabular-nums lg:text-right sm:text-xs", p?.oltreLaFase ? "font-medium text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{info}</p>
+                    : onApri && !s.fatta && <p className="text-[11px] text-muted-foreground max-md:hidden lg:text-right sm:text-xs">{t("Senza date")}</p>}
+                  {reale && intervalloSottofase(s) && <p className={cn("text-[11px] tabular-nums lg:col-start-2 lg:row-start-2 lg:text-right sm:text-xs", reale.scarto > 0 ? "text-rose-700" : "text-emerald-700")}>
                     {t("finita il {data}", { data: breve(reale.finita) })}{reale.scarto !== 0 ? ` (${reale.scarto > 0 ? "+" : ""}${reale.scarto} gg)` : `, ${t("in tempo")}`}
                   </p>}
-                  {v && <p className="text-[11px] tabular-nums text-muted-foreground">
+                  {v && <p className="text-[11px] tabular-nums text-muted-foreground lg:col-start-1 lg:row-start-2 sm:text-xs">
                     {onApri && puoModificare ? <button type="button" className="text-primary underline decoration-dotted underline-offset-2"
                       aria-label={t("Modifica quantità di {nome}", { nome: s.name })} onClick={() => onApri(s.id)}>
                       {v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 6 })} {v.unita}
-                    </button> : `${v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${v.unita ? ` ${v.unita}` : ""}`} · {v.costo > 0 ? <>{t("costo previsto {importo}", { importo: euro(v.costo) })}</> : <span className="text-amber-700">{t("senza costo nel listino")}</span>}
+                    </button> : `${v.quantita.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })}${v.unita ? ` ${v.unita}` : ""}`} · {v.costo > 0 ? <>{t("costo previsto {importo}", { importo: euro(v.costo) })}</> : <span className="text-orange-800 dark:text-orange-300">{t("senza costo nel listino")}</span>}
                     {vediVenduto && v.importo != null && <> · {t("venduto {importo}", { importo: euro(v.importo) })}</>}
                     {s.risorse && s.giorni ? <> · {t("{n} giorni-uomo", { n: s.risorse * s.giorni })}</> : null}
                   </p>}
@@ -293,7 +293,7 @@ export function SottofasiFase({
                 {onParallelo && i > 0 && (
                   <button type="button" aria-pressed={!!s.in_parallelo} aria-label={t("{nome} insieme alla precedente", { nome: s.name })}
                     onClick={() => onParallelo(s.id, !s.in_parallelo)}
-                    className={cn("flex h-8 items-center gap-1 rounded-md border px-2", s.in_parallelo ? "border-sky-500 bg-sky-50 text-sky-900" : "border-border")}>
+                    className={cn("flex h-8 items-center gap-1 rounded-md border px-2", s.in_parallelo ? "border-orange-200 bg-orange-50 font-medium text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "border-border")}>
                     <Layers className="h-3.5 w-3.5" aria-hidden="true" />{t("Insieme alla precedente")}
                   </button>
                 )}
@@ -326,12 +326,12 @@ export function SottofasiFase({
         />
       )}
       {spostamento && spostamento.giorni > 0 && fineFase && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-2 py-1.5 text-xs text-rose-900">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 px-3 py-2 text-xs font-medium text-orange-800 dark:border-orange-500/40 dark:text-orange-300">
           <span>
             {t(dateFase?.end_date && fineFase > dateFase.end_date ? "«{fase}» finirebbe il {data}: si sovrappone a {fasi}." : "«{fase}» finisce il {data}: si sovrappone a {fasi}.", { fase: nomeFase, data: breve(fineFase), fasi: spostamento.sovrapposte.map((n) => `«${n}»`).join(", ") })}
           </span>
           {onSpostaFasiDopo && (
-            <Button size="sm" variant="outline" className="h-7 border-rose-300 bg-white" onClick={() => onSpostaFasiDopo(spostamento.giorni, spostamento.daSpostare)}>
+            <Button size="sm" variant="outline" className="h-8 text-foreground" onClick={() => onSpostaFasiDopo(spostamento.giorni, spostamento.daSpostare)}>
               {t(spostamento.daSpostare.length === 1 ? "Sposta la fase successiva di {giorni} gg" : "Sposta le {n} fasi successive di {giorni} gg", { n: spostamento.daSpostare.length, giorni: spostamento.giorni })}
             </Button>
           )}
@@ -339,7 +339,7 @@ export function SottofasiFase({
       )}
       {dalleVoci}
       {pianoAttivo && onPesa && pesi.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1.5 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs text-muted-foreground">
           <span>{t("Le sottofasi hanno tutte i giorni: una da 10 giorni può contare più di una da 1.")}</span>
           <Button size="sm" variant="outline" className="h-7" onClick={() => onPesa(pesi)}>
             <Scale className="mr-1 h-3.5 w-3.5" />{t("Pesa per giorni")}
@@ -419,7 +419,7 @@ function PianoRiga({ sottofase, nomeFase, dateFase, onSalva, onAnnulla }: {
       <Button size="sm" variant="ghost" className="h-8" onClick={onAnnulla}>{t("Annulla")}</Button>
       {invertite && <p role="alert" className="basis-full text-xs text-rose-700">{t("La fine è prima dell'inizio.")}</p>}
       {allungata?.start_date && allungata.end_date
-        ? <p role="status" className="basis-full text-xs text-amber-800">{t("«{fase}» si allunga: dal {dal} al {al}. Le squadre che seguono la fase si spostano con lei.", { fase: nomeFase, dal: breve(allungata.start_date), al: breve(allungata.end_date) })}</p>
+        ? <p role="status" className="basis-full text-xs text-orange-800 dark:text-orange-300">{t("«{fase}» si allunga: dal {dal} al {al}. Le squadre che seguono la fase si spostano con lei.", { fase: nomeFase, dal: breve(allungata.start_date), al: breve(allungata.end_date) })}</p>
         : <p className="basis-full text-[11px] text-muted-foreground">{t("Se la sottofase esce dalle date della fase, la fase si allunga per contenerla.")}</p>}
     </div>
   );
@@ -439,20 +439,19 @@ function RiepilogoPiano({ nomeFase, piano, dateFase, daSalvare, calendario, onSa
     ? t("{dal} → {al}, {n} giorni", { dal: breve(dateFase.start_date), al: breve(dateFase.end_date), n: piano.giorniFase })
     : t("senza date: si parte da oggi");
   return (
-    <div aria-label={t("Piano delle sottofasi di {fase}", { fase: nomeFase })} className={cn("space-y-1 rounded-md border px-2 py-1.5 text-xs",
-      piano.giorniInPiu > 0 ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-slate-50")}>
+    <div aria-label={t("Piano delle sottofasi di {fase}", { fase: nomeFase })} className={cn("space-y-1 rounded-xl border px-3 py-2 text-xs", piano.giorniInPiu > 0 && "border-orange-200 dark:border-orange-500/40")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="min-w-0 text-slate-700">
+        <span className="min-w-0 text-foreground">
           <CalendarRange className="mr-1.5 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" aria-hidden="true" />
           {piano.fine ? <>{t("In fila:")} <b className="tabular-nums">{t("dal {dal} al {al}", { dal: breve(piano.inizio), al: breve(piano.fine) })}</b></> : t("In fila: nessuna sottofase con i giorni")}
           <span className="text-muted-foreground"> · {t("fase {fase}", { fase })}</span>
         </span>
-        <Button size="sm" className="h-7" disabled={daSalvare === 0} onClick={onSalva}>
+        <Button size="sm" variant="outline" className="h-8" disabled={daSalvare === 0} onClick={onSalva}>
           {piano.giorniInPiu > 0 ? t("Metti le date e allunga la fase di {n} gg", { n: piano.giorniInPiu }) : t("Metti le date")}
         </Button>
       </div>
       {piano.giorniInPiu > 0 && piano.fine && (
-        <p role="alert" className="flex items-start gap-1.5 font-medium text-amber-900">
+        <p role="alert" className="flex items-start gap-1.5 font-medium text-orange-800 dark:text-orange-300">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {t(piano.giorniInPiu === 1 ? "1 giorno in più della fase: «{fase}» finirebbe il {data}. Accorcia una sottofase o allunga la fase." : "{n} giorni in più della fase: «{fase}» finirebbe il {data}. Accorcia una sottofase o allunga la fase.", { n: piano.giorniInPiu, fase: nomeFase, data: breve(piano.fine) })}
         </p>
@@ -461,7 +460,7 @@ function RiepilogoPiano({ nomeFase, piano, dateFase, daSalvare, calendario, onSa
         <p className="text-muted-foreground">{t(piano.giorniLiberi === 1 ? "Resta 1 giorno libero nella fase." : "Restano {n} giorni liberi nella fase.", { n: piano.giorniLiberi })}</p>
       )}
       {piano.senzaGiorni.length > 0 && (
-        <p className="text-amber-800">{t("Senza giorni, restano senza date: {elenco}.", { elenco: piano.senzaGiorni.join(", ") })}</p>
+        <p className="text-orange-800 dark:text-orange-300">{t("Senza giorni, restano senza date: {elenco}.", { elenco: piano.senzaGiorni.join(", ") })}</p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-muted-foreground">
         <span>{calendario ? t("Giorni di lavoro: niente domeniche né festività.") : t("Conta ogni giorno di calendario.")}{daSalvare > 0 && ` ${t("Le già fatte restano dove sono; le altre vanno una dopo l'altra.")}`}</span>

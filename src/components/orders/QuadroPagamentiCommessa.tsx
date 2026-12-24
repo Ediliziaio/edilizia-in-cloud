@@ -256,10 +256,10 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
     azione(u)?.();
   };
   const pillole: PillolaFiltro[] = [
+    { chiave: "tutte", etichetta: t("Tutti"), valore: uscite.length, sempre: true },
     { chiave: "aperte", etichetta: t("Da pagare"), valore: aperte, sempre: true },
     { chiave: "scadute", etichetta: t("Scaduti"), valore: scaduteUscite, avviso: true },
     ...categorie.map((c) => ({ chiave: c.value, etichetta: t(c.label), valore: c.residuo > 0 ? formatCurrency(c.residuo) : c.voci })),
-    { chiave: "tutte", etichetta: t("Tutti"), valore: uscite.length, sempre: true },
   ];
   const colonne: ColonnaTabella<Uscita>[] = [
     { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
@@ -312,7 +312,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
         icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
         descrizione={t("Importi pagati e residui, con scadenze e movimenti riconciliati.")}
         titolo={t("Pagamenti della commessa")} conteggio={uscite.length}
-        riassunto={scaduteUscite > 0 ? <span className="font-medium text-red-700">{t("{n} scaduti", { n: scaduteUscite })}</span> : undefined}
+        riassunto={scaduteUscite > 0 ? <span className="font-medium text-red-700">{scaduteUscite === 1 ? t("1 scaduto") : t("{n} scaduti", { n: scaduteUscite })}</span> : undefined}
         numeri={<NumeriCosti etichetta={t("Totali dei pagamenti")} voci={[
           { titolo: t("Pagato"), valore: totali.pagato },
           { titolo: t("Da pagare"), valore: totali.daPagare, tono: totali.daPagare > 0 ? "ambra" : undefined },
@@ -329,7 +329,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
           ) : (
             <TabellaCommessa nome="pagamenti" ordinamentoIniziale={{ chiave: "data_fattura", crescente: false }} etichetta={t("Pagamenti della commessa")} righe={righe} chiave={(u) => u.chiave}
               barra={<>
-                <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />
+                <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore").toLowerCase() })} />
                 <FiltriPillola etichetta={t("Filtra i pagamenti")} attivo={filtro} voci={pillole}
                   onScegli={(c) => setFiltro((c ?? "aperte") as FiltroUscite)} />
               </>}

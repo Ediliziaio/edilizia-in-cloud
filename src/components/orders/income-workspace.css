@@ -41,7 +41,7 @@
 .income-invoice-schedule { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12px; }
 .income-invoice-due-status { margin-inline-start: 6px; font-size: 11px; color: hsl(var(--muted-foreground)); }
 .income-invoice-due-status[data-status="Pagata"] { color: #047857; }
-.income-invoice-due-status[data-status="Parziale"] { color: #92400e; }
+.income-invoice-due-status[data-status="Parziale"] { color: hsl(15 79% 34%); }
 @media(max-width:900px) { .income-linked-document { grid-template-columns: 1fr auto; }.income-linked-document-money { grid-column:1/-1;grid-row:2;justify-content:space-between; }.income-linked-document-actions {grid-column:2;grid-row:1;} }
 @media(max-width:639px) { .income-linked-document-money {gap:8px;}.income-linked-document-money dd {text-align:left;} }
 
