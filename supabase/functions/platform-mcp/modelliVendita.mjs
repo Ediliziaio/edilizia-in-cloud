@@ -36167,7 +36167,7 @@ function preparaComputoMcp(d, articoli) {
     b.condizioni = "Validit\xE0 dell\u2019offerta in giorni " + d.validita_giorni;
   }
   b.ivaModalita = "applicata";
-  b.ivaAliquota = String(d.iva_predefinita ?? 22);
+  if (d.iva_predefinita != null) b.ivaAliquota = String(d.iva_predefinita);
   if (d.sconto_percentuale) {
     b.sconto = {
       tipo: "percentuale",

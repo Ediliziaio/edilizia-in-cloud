@@ -1,9 +1,9 @@
+import { changeFormControl, formOptions, nativeFormControl } from "@/test/helpers/changeFormControl";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
-  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -179,7 +179,12 @@ const mostra = () => {
   return r;
 };
 const cambia = (label: string, value: string) =>
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  changeFormControl(screen.getByLabelText(label), { target: { value } });
+/** Le voci offerte dal menu: dal 18/11/2026 è quello comune, col controllo vero nascosto accanto. */
+const voci = (label: string) =>
+  formOptions(nativeFormControl(screen.getByLabelText(label)))
+    .getAllByRole("option")
+    .map((o) => o.getAttribute("value"));
 describe("Prodotti della commessa e schede SDS", () => {
   it("legge su apertura, mantiene distinta assenza ed errore e disabilita con fase indisponibile", () => {
     s.error = true;
@@ -205,24 +210,13 @@ describe("Prodotti della commessa e schede SDS", () => {
     mostra();
     expect(screen.getByText(/2 materiali ancora da esaminare/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Registra prodotto" }));
-    const options = within(
-      screen.getByLabelText("Materiale di origine"),
-    ).getAllByRole("option");
-    expect(options.map((x) => x.getAttribute("value"))).toEqual([
-      "",
-      "m1",
-      "m2",
-    ]);
+    expect(voci("Materiale di origine")).toEqual(["", "m1", "m2"]);
     cambia("Materiale di origine", "m1");
     expect(screen.getByLabelText("Nome commerciale del prodotto")).toHaveValue(
       "Sigillante omonimo",
     );
     expect(screen.getByLabelText("SDS dal fascicolo")).toHaveValue("");
-    expect(
-      within(screen.getByLabelText("SDS dal fascicolo"))
-        .getAllByRole("option")
-        .map((o) => o.getAttribute("value")),
-    ).toEqual(["", "e1"]);
+    expect(voci("SDS dal fascicolo")).toEqual(["", "e1"]);
   });
   it("cambiare impresa o fase azzera file e conferma del prodotto", () => {
     mostra();
@@ -232,11 +226,7 @@ describe("Prodotti della commessa e schede SDS", () => {
     cambia("Impresa che impiega il prodotto", "sub");
     expect(screen.getByLabelText("SDS dal fascicolo")).toHaveValue("");
     expect(screen.getByLabelText(/Ho controllato che/)).not.toBeChecked();
-    expect(
-      within(screen.getByLabelText("SDS dal fascicolo"))
-        .getAllByRole("option")
-        .map((o) => o.getAttribute("value")),
-    ).toEqual(["", "e2"]);
+    expect(voci("SDS dal fascicolo")).toEqual(["", "e2"]);
   });
   it("un conflitto conserva dati, versione e richiesta per un retry identico", async () => {
     s.q!.impieghi = [prodotto()];

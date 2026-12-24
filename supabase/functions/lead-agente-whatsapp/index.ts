@@ -205,7 +205,7 @@ async function unGiro(admin: Admin, g: {
     // appuntamento per lunedì 28 settembre alle 13:00»: di un mese e mezzo
     // prima, e annullato — l'annullamento non passa da WhatsApp.
     admin.from("appointments")
-      .select("appointment_date, appointment_time, calendar_id, marketing_calendars(name)")
+      .select("appointment_date, appointment_time, calendar_id, marketing_calendars!appointments_calendar_id_fkey(name)")
       .eq("company_id", g.companyId).eq("contact_id", g.contatto.id)
       .gte("appointment_date", dataRomaOggi())
       .not("status", "in", '("annullato","cancelled")')

@@ -14,13 +14,15 @@ import { voceVuota } from "@/lib/computo/editorNativo";
 /** Contratto RPC simulato per il wiring UI; integrità e transazioni sono nei test SQL separati. */
 const db = vi.hoisted(() => ({
   uploads: [] as Record<string, unknown>[], voci: [] as Record<string, unknown>[], misure: [] as Record<string, unknown>[],
-  file: [] as string[], calls: [] as { nome: string; args: Record<string, unknown> }[],
+  file: [] as string[], prenotati: [] as string[], calls: [] as { nome: string; args: Record<string, unknown> }[],
   fail: null as { code?: string; message: string } | null,
   uncertain: false,
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => { throw new Error("Il salvataggio non deve scrivere direttamente nelle tabelle"); },
   rpc: async (nome: string, args: Record<string, unknown>) => {
+    // Dal 02/12/2026 ogni file si prenota prima di caricarlo: qui interessa solo il salvataggio del computo.
+    if (nome === "commercial_storage_stage") { db.prenotati.push(args.p_path as string); return { data: `prenotazione-${db.prenotati.length}`, error: null as { message: string } | null }; }
     db.calls.push({ nome, args });
     if (db.fail) return { data: null as unknown, error: db.fail };
     const testata = args.p_testata as Record<string, unknown>;
@@ -55,7 +57,7 @@ const wrapper = ({ children }: { children: ReactNode }) =>
 
 beforeEach(() => {
   vi.restoreAllMocks();vi.stubGlobal("crypto", webcrypto);sessionStorage.clear();
-  db.uploads = []; db.voci = []; db.misure = []; db.file = [];db.calls = [];db.fail = null;db.uncertain = false;
+  db.uploads = []; db.voci = []; db.misure = []; db.file = [];db.prenotati = [];db.calls = [];db.fail = null;db.uncertain = false;
 });
 
 describe("computo dalle voci importate", () => {
@@ -77,6 +79,7 @@ describe("computo dalle voci importate", () => {
     const primo = await result.current.mutateAsync({ voci: VOCI, file, totaleDocumento: 3000 });
     expect(primo).toMatchObject({ riusato: false, nonArchiviati: [] });
     expect(db.file[0]).toMatch(/prova\.xlsx\|application\/vnd\.openxml/);
+    expect(db.prenotati).toEqual([db.file[0].split("|")[0]]);
     expect(db.uploads).toHaveLength(1);
     expect(db.uploads[0]).toMatchObject({ order_id: "o1", stato: "bozza", extraction_status: "completed", extraction_method: "xlsx_parse", file_type: "xlsx", titolo: "prova", storage_path: db.file[0].split("|")[0] });
     expect(db.voci).toHaveLength(2);

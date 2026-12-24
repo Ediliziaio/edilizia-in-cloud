@@ -110,10 +110,10 @@ describe("rate di pagamento prima di mandare il PDF", () => {
 
   it("la lista di controllo dice quanto fanno le rate solo quando non tornano", () => {
     render(<StepPdf progettoId="p1" detail={preventivo({ pagamento_milestones: [{ label: "Acconto", percentuale: 30, when: "Firma" }, { label: "Saldo", percentuale: 40, when: "Lavori" }] as never }, 7700)} />);
-    expect(screen.getByText(/le rate fanno 70,00%/)).toBeTruthy();
+    expect(screen.getByText(/controlla ogni percentuale e la somma delle rate \(70,00%\)/)).toBeTruthy();
     cleanup();
     render(<StepPdf progettoId="p1" detail={preventivo({ pagamento_milestones: [{ label: "Acconto", percentuale: 30, when: "Firma" }, { label: "Saldo", percentuale: 70, when: "Lavori" }] as never }, 7700)} />);
-    expect(screen.queryByText(/le rate fanno/)).toBeNull();
+    expect(screen.queryByText(/la somma delle rate/)).toBeNull();
     expect(screen.getByText("Rate di pagamento al 100%")).toBeTruthy();
   });
 

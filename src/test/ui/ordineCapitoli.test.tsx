@@ -91,7 +91,12 @@ describe("editor: ordine e pagine", () => {
   it("le pagine-promessa sono accese e chiedono di rileggerle; la matita apre la sezione della pagina", () => {
     const apri = vi.fn();
     render(<Editor apriSezione={apri} />);
-    expect(screen.getAllByText(/Promette qualcosa al cliente: rileggila/).length).toBe(5);
+    // «Documenti consegnati» e «Diario fotografico» dal 15/12/2026 partono spente: chiedono di rileggerle quando si accendono.
+    const promesse = () => screen.getAllByText(/Promette qualcosa al cliente: rileggila/).length;
+    expect(promesse()).toBe(3);
+    fireEvent.click(screen.getByRole("button", { name: "Mostra Documenti consegnati" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mostra Diario fotografico" }));
+    expect(promesse()).toBe(5);
     for (const nome of ["Protezione degli ambienti", "Dicono di noi", "Le garanzie", "Domande e risposte", "Chi siamo", "I prossimi passi"]) {
       fireEvent.click(screen.getByRole("button", { name: `Modifica ${nome}` }));
     }

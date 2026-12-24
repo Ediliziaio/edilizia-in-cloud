@@ -9,6 +9,8 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => {
   const builder: any = { then: (ok: any) => Promise.resolve({ data: [], error: null }).then(ok) };
   for (const method of ["update", "eq", "select", "in", "insert"]) builder[method] = () => builder;
+  // Dal 13/12/2026 il salvataggio chiede indietro la riga: senza, non si dà per fatto.
+  builder.single = async () => ({ data: { id: "c1" }, error: null as unknown });
   return { supabase: { from: () => builder } };
 });
 

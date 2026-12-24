@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { InterruttoreAttivo } from "./InterruttoreAttivo";
 import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "../types";
-import { CATEGORIE_INTERVENTO, UNITA_LABEL, categoriaBadge } from "../constants";
+import { CATEGORIE_INTERVENTO, IVA_MANUTENZIONE_PCT, UNITA_LABEL, categoriaBadge } from "../constants";
 
 type Tabella = "tipi_impianto" | "tipi_intervento" | "listino_prezzi";
 
@@ -75,7 +75,7 @@ export function ElencoManutenzione({
         case "durata": return int?.durata_stimata_h ?? Number.MAX_SAFE_INTEGER;
         case "unita": return l.unita ?? "";
         case "prezzo": return Number(l.prezzo_base) || 0;
-        case "iva": return l.iva_percentuale ?? 22;
+        case "iva": return l.iva_percentuale ?? IVA_MANUTENZIONE_PCT;
         default: return int?.nome ?? "";
       }
     };
@@ -324,7 +324,7 @@ export function ElencoManutenzione({
                           </button>
                         ) : prezzo}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{l.iva_percentuale ?? 22}%</TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{l.iva_percentuale ?? IVA_MANUTENZIONE_PCT}%</TableCell>
                       <TableCell>
                         {l.note ? <span className="block truncate text-muted-foreground" title={l.note}>{l.note}</span> : <span className="text-muted-foreground/60">—</span>}
                       </TableCell>

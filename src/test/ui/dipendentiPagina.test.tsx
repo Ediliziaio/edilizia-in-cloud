@@ -21,6 +21,7 @@ const stato = vi.hoisted(() => ({
   erroreElimina: null as unknown,
   rispostaCreaAccesso: { data: null as unknown, error: null as unknown },
   toasts: [] as Array<{ tipo: string; testo: string; descrizione?: string }>,
+  permessi: {} as Record<string, boolean>,
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
@@ -45,6 +46,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1" } }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("sonner", () => ({
   toast: {
     success: (testo: string, o?: { description?: string }) => stato.toasts.push({ tipo: "ok", testo, descrizione: o?.description }),
@@ -109,6 +111,7 @@ beforeEach(() => {
   stato.erroreElimina = null;
   stato.rispostaCreaAccesso = { data: { success: true, temp_password: "Tmp-Pass-9876" }, error: null as unknown };
   stato.toasts = [];
+  stato.permessi = { canViewCosts: true, canViewEmployees: true, canViewPersone: false };
 });
 afterEach(cleanup);
 
@@ -128,6 +131,16 @@ describe("Dipendenti: titolo e costo orario", () => {
     const riga = (await screen.findByText("Luigi Blu")).closest("tr")!;
     expect(within(riga).getByText(/23,20/)).toBeVisible();
     expect(within(riga).queryByText(/12,50/)).toBeNull();
+  });
+
+  it("il costo orario lo vede solo chi vede i costi e le persone (12/11/2026)", async () => {
+    for (const permessi of [{ canViewCosts: false, canViewEmployees: true }, { canViewCosts: true, canViewEmployees: false, canViewPersone: false }]) {
+      stato.permessi = permessi;
+      pagina();
+      const riga = (await screen.findByText("Luigi Blu")).closest("tr")!;
+      expect(within(riga).queryByText(/23,20/)).toBeNull();
+      cleanup();
+    }
   });
 
   it("la tariffa scritta a mano vince sul calcolo; un'aliquota propria cambia il calcolo", async () => {

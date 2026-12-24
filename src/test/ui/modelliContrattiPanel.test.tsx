@@ -138,9 +138,8 @@ describe("Contratti nella libreria PDF", () => {
     expect(screen.getByLabelText("Testo contratto")).toHaveAttribute(
       "readonly",
     );
-    expect(
-      screen.getByRole("button", { name: "Salva contratto" }),
-    ).toBeDisabled();
+    // Dal 19/11/2026 chi guarda soltanto non vede il pulsante, invece di vederlo spento.
+    expect(screen.queryByRole("button", { name: "Salva contratto" })).toBeNull();
   });
   it("non carica il contenuto dei contratti a chi non può consultarli", () => {
     m.canView = false;
