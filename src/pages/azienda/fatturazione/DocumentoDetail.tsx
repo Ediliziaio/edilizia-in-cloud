@@ -49,6 +49,7 @@ import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { annoDelDocumento } from "@/lib/fatturazione/primaEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 const NC_ALLOWED_STATES = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
 const TIPI_PAGABILI = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
@@ -262,7 +263,7 @@ export default function DocumentoDetail() {
             {fase && <FaseSdiBadge doc={doc} />}
           </div>
           <p className="text-sm text-muted-foreground max-sm:text-xs">
-            {doc.cliente_snapshot?.ragione_sociale} — {formatDateShort(doc.data_emissione)}
+            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
             {/* Mobile: la scadenza sta qui (il riquadro Informazioni è nascosto). */}
             {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
           </p>
@@ -498,7 +499,7 @@ export default function DocumentoDetail() {
               <div className="flex justify-between"><span className="text-muted-foreground">{t("Numero")}</span><span className="font-mono">{doc.numero}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">{t("Data emissione")}</span><span>{formatDateShort(doc.data_emissione)}</span></div>
               {doc.data_scadenza && <div className="flex justify-between"><span className="text-muted-foreground">{t("Data scadenza")}</span><span>{formatDateShort(doc.data_scadenza)}</span></div>}
-              <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{doc.cliente_snapshot?.ragione_sociale || "—"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{nomeCliente(doc.cliente_snapshot as never) || "—"}</span></div>
               {doc.cliente_snapshot?.partita_iva && <div className="flex justify-between"><span className="text-muted-foreground">P.IVA</span><span className="font-mono">{doc.cliente_snapshot.partita_iva}</span></div>}
             </CardContent>
           </Card>

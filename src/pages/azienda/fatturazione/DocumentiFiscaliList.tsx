@@ -1039,7 +1039,7 @@ function DocumentiFiscaliListInner() {
                 className="flex min-h-[52px] w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-muted"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold leading-tight">{doc.cliente_snapshot?.ragione_sociale || "—"}</div>
+                  <div className="truncate text-[13px] font-semibold leading-tight">{nomeCliente(doc.cliente_snapshot as never) || "—"}</div>
                   <div className="mt-0.5 break-words text-[11px] leading-tight text-muted-foreground">
                     {doc.numero} · {formatDateShort(doc.data_emissione)}
                     {scadenza?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{tr("scaduta da {giorni} gg", { giorni: String(scadenza.giorni ?? "") })}</span></>}
@@ -1185,7 +1185,7 @@ function DocumentiFiscaliListInner() {
 
                       {/* Cliente */}
                       <TableCell className="text-sm font-medium">
-                        {doc.cliente_snapshot?.ragione_sociale || "—"}
+                        {nomeCliente(doc.cliente_snapshot as never) || "—"}
                       </TableCell>
 
                       {/* Storna Fattura (solo NC) */}

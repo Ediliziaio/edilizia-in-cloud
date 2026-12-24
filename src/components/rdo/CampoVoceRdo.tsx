@@ -87,7 +87,7 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
       defaultValue={valore}
       disabled={disabled || busy}
       rows={1}
-      className="min-h-9 min-w-0 flex-1 resize-y py-2 text-sm"
+      className="min-h-9 min-w-0 flex-1 resize-y py-2 text-sm max-sm:basis-[calc(100%-2rem)]"
       onBlur={async e => salva(e.currentTarget)}
     />;
   }
@@ -99,7 +99,7 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
     inputMode={numerico ? "decimal" : undefined}
     defaultValue={mostra(valore)}
     disabled={disabled || busy}
-    className={numerico ? "w-20 text-right tabular-nums" : "w-16"}
+    className={numerico ? "w-20 text-right tabular-nums max-sm:ml-7" : "w-16"}
     onBlur={async e => salva(e.currentTarget)}
   />;
 }

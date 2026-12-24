@@ -26,6 +26,7 @@ import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportat
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 const SDI_QUERY_TIMEOUT_MS = 12_000;
 
 /** Indenta XML grezzo per visualizzazione leggibile */
@@ -134,7 +135,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       const q = searchQuery.toLowerCase();
       result = result.filter(d =>
         d.numero?.toLowerCase().includes(q) ||
-        d.cliente_snapshot?.ragione_sociale?.toLowerCase().includes(q) ||
+        nomeCliente(d.cliente_snapshot as never).toLowerCase().includes(q) ||
         d.sdi_id_trasmissione?.toLowerCase().includes(q)
       );
     }
@@ -286,8 +287,8 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                   filtered.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell className="font-mono font-medium">{doc.numero}</TableCell>
-                      <TableCell>{formatDateShort(doc.data_emissione)}</TableCell>
-                      <TableCell>{doc.cliente_snapshot?.ragione_sociale || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateShort(doc.data_emissione)}</TableCell>
+                      <TableCell>{nomeCliente(doc.cliente_snapshot as never) || "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(doc.totale_documento)}</TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{doc.sdi_id_trasmissione || "—"}</TableCell>
                       <TableCell><FaseSdiBadge doc={doc} /></TableCell>

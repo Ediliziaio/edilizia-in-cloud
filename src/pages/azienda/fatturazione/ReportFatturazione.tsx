@@ -15,6 +15,9 @@ import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
 
+/** Sugli assi l'importo per esteso si tagliava («00000»): 300.000 si legge «300.000», 1.250.000 «1,3 Mln». */
+const importoBreve = (v: number) => new Intl.NumberFormat("it-IT", { notation: Math.abs(v) >= 1_000_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
+
 /**
  * Fetches ALL invoices for reporting by paginating through results.
  * Overcomes the 1000-row Supabase default limit.
@@ -140,10 +143,10 @@ export default function ReportFatturazione() {
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={monthlyData}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-              <XAxis dataKey="mese" className="text-xs" />
-              <YAxis className="text-xs" />
+              <XAxis dataKey="mese" tick={{ fontSize: 12 }} interval="preserveStartEnd" minTickGap={14} />
+              <YAxis tick={{ fontSize: 12 }} width={56} tickFormatter={importoBreve} />
               <Tooltip formatter={(v: number) => formatCurrency(v)} />
-              <Legend />
+              <Legend verticalAlign="top" height={46} wrapperStyle={{ fontSize: 12 }} />
               <Area type="monotone" dataKey="fatturato" name="Fatturato (netto IVA)" fill="hsl(var(--primary) / 0.2)" stroke="hsl(var(--primary))" />
               <Area type="monotone" dataKey="incassato" name="Incassi registrati (IVA inclusa)" fill="hsl(142 76% 36% / 0.2)" stroke="hsl(142, 76%, 36%)" />
             </AreaChart>
@@ -159,8 +162,8 @@ export default function ReportFatturazione() {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={topClients} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis type="number" className="text-xs" />
-                <YAxis dataKey="name" type="category" width={120} className="text-xs" />
+                <XAxis type="number" tick={{ fontSize: 12 }} minTickGap={14} tickFormatter={importoBreve} />
+                <YAxis dataKey="name" type="category" width={120} interval={0} tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} />
                 <Bar dataKey="fatturato" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
               </BarChart>

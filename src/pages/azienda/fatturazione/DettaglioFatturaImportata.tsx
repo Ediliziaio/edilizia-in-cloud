@@ -43,6 +43,7 @@ import type { DocumentoFiscale, RigaDocumento, RiepilogoIVA, TipoDocumento } fro
 import type { EditorState } from "./editor/useEditorState";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 /**
  * Il dettaglio di una fattura emessa con un altro programma e importata. Stessa
@@ -211,7 +212,7 @@ export default function DettaglioFatturaImportata() {
             <StatoSaldoDocumento documento={doc} />
           </div>
           <p className="text-sm text-muted-foreground max-sm:text-xs">
-            {doc.cliente_snapshot?.ragione_sociale} — {formatDateShort(doc.data_emissione)}
+            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
             {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
           </p>
         </div>
@@ -324,7 +325,7 @@ export default function DettaglioFatturaImportata() {
             <div className="flex justify-between"><span className="text-muted-foreground">{t("Numero")}</span><span className="font-mono">{doc.numero}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">{t("Data emissione")}</span><span>{formatDateShort(doc.data_emissione)}</span></div>
             {doc.data_scadenza && <div className="flex justify-between"><span className="text-muted-foreground">{t("Data scadenza")}</span><span>{formatDateShort(doc.data_scadenza)}</span></div>}
-            <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{doc.cliente_snapshot?.ragione_sociale || "—"}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{nomeCliente(doc.cliente_snapshot as never) || "—"}</span></div>
             {doc.cliente_snapshot?.partita_iva && <div className="flex justify-between"><span className="text-muted-foreground">P.IVA</span><span className="font-mono">{doc.cliente_snapshot.partita_iva}</span></div>}
           </CardContent>
         </Card>

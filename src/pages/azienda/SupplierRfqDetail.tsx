@@ -383,7 +383,7 @@ export default function SupplierRfqDetail() {
             ) : (
               <div className="divide-y rounded-md border">
                 {items.map((it, n) => (
-                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5">
+                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5 max-sm:flex-wrap">
                     <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
                     <CampoVoceRdo campo="descrizione" valore={it.descrizione} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{descrizione:value}})} />
                     <CampoVoceRdo campo="quantita" valore={Number(it.quantita)} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{quantita:value}})} />
