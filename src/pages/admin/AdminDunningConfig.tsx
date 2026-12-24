@@ -236,7 +236,7 @@ export default function AdminDunningConfig() {
       chiave: String(s.day), quando: `Giorno ${s.day}`, nome: s.label, oggetto: s.isAction ? null : s.subject, cosa: s.description,
       nota: s.day === 0 ? "Parte da payment_failed" : s.isAction ? "Azione automatica" : null, azione: s.isAction,
     })),
-    ...TRIAL_SEQUENCE.map((s) => ({ chiave: s.key, quando: s.quando, nome: s.label, oggetto: s.subject as string | null, cosa: s.description, nota: null, azione: false })),
+    ...TRIAL_SEQUENCE.map((s) => ({ chiave: s.key, quando: s.quando, nome: s.label, oggetto: s.subject as string | null, cosa: s.description, nota: null as string | null, azione: false })),
   ];
 
   return (

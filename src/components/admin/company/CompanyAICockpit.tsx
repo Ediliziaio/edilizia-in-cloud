@@ -193,7 +193,7 @@ function ProfileCard({
     health.data && health.data.score < 50 && { testo: "At-risk", rosso: true },
     profile.is_upsell_candidate && { testo: "Upsell candidate" },
     profile.angry_msgs_30d > 0 && { testo: `${profile.angry_msgs_30d} msg negativi ultimi 30gg`, rosso: true },
-  ].filter((s): s is { testo: string; rosso?: boolean } => !!s);
+  ].filter(Boolean) as { testo: string; rosso?: boolean }[];
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 p-3 text-sm">

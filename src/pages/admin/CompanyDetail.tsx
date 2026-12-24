@@ -111,7 +111,7 @@ export default function CompanyDetail() {
       // Prima l'errore diventava «nessuno studio»: ora si vede un avviso.
       if (error) throw error;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (data ?? []).map((r: any) => ({
+      return ((data ?? []) as any[]).map((r) => ({
         status: r.status as string,
         firmId: r.accountant_firms?.id as string,
         firmName: r.accountant_firms?.name as string,

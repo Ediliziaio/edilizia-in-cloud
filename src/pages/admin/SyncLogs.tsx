@@ -54,7 +54,7 @@ export default function SyncLogs() {
 
 // ─── Pezzi comuni ────────────────────────────────────
 
-function Tendina<T extends string>({ etichetta, valore, onCambia, voci }: { etichetta: string; valore: T; onCambia: (v: T) => void; voci: Record<T, string> }) {
+function Tendina<T extends string>({ etichetta, valore, onCambia, voci }: { etichetta: string; valore: T; onCambia: (v: NoInfer<T>) => void; voci: Record<NoInfer<T>, string> }) {
   return (
     <Select value={valore} onValueChange={(v) => onCambia(v as T)}>
       <SelectTrigger aria-label={etichetta} className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
@@ -157,7 +157,7 @@ function CalendarioGoogle() {
       </BarraElenco>
 
       <Elenco lettura={lettura} errore="Impossibile caricare i log di sincronizzazione." vuoto={totale === 0 && "Nessun log trovato"}>
-        <ElencoTabella nome="Sincronizzazioni di Google Calendar" righe={logs} chiave={(l) => l.id}
+        <ElencoTabella<(typeof logs)[number]> nome="Sincronizzazioni di Google Calendar" righe={logs} chiave={(l) => l.id}
           dettaglio={(l) => <EsitiPerUtente esiti={l.results as EsitoUtente[] | null} />}
           colonne={[
             { titolo: "Data avvio", cella: (l) => format(new Date(l.started_at), "dd/MM/yyyy HH:mm:ss"), classe: "tabular-nums" },
@@ -240,7 +240,7 @@ function StripeEventsTab() {
       </BarraElenco>
 
       <Elenco lettura={lettura} errore="Impossibile caricare gli eventi Stripe." vuoto={events.length === 0 && "Nessun evento Stripe trovato"}>
-        <ElencoTabella nome="Eventi Stripe" righe={events} chiave={(e) => e.id} colonne={[
+        <ElencoTabella<(typeof events)[number]> nome="Eventi Stripe" righe={events} chiave={(e) => e.id} colonne={[
           { titolo: "Tipo evento", cella: (e) => e.event_type, classe: "font-mono text-xs" },
           { titolo: "Stripe ID", cella: (e) => `${e.stripe_event_id?.slice(0, 20)}…`, classe: "font-mono text-xs text-muted-foreground", suggerimento: (e) => e.stripe_event_id },
           {
@@ -309,7 +309,7 @@ function DunningAttemptsTab() {
       </BarraElenco>
 
       <Elenco lettura={lettura} errore="Impossibile caricare i tentativi di recupero." vuoto={attempts.length === 0 && "Nessun tentativo di recupero trovato"}>
-        <ElencoTabella nome="Tentativi di recupero pagamenti" righe={attempts} chiave={(a) => a.id} colonne={[
+        <ElencoTabella<(typeof attempts)[number]> nome="Tentativi di recupero pagamenti" righe={attempts} chiave={(a) => a.id} colonne={[
           { titolo: "Azienda", cella: (a) => a.companies?.name ?? a.company_id.slice(0, 8), classe: "max-w-64 truncate", suggerimento: (a) => a.companies?.name },
           { titolo: "Tipo email", cella: (a) => a.dunning_day, classe: "font-mono text-xs text-muted-foreground" },
           {

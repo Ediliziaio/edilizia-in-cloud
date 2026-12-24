@@ -154,7 +154,7 @@ export function TabSupporto({ companyId }: TabSupportoProps) {
               titolo={tickets.length === 0 ? "Nessun ticket per questa azienda" : "Nessun ticket corrisponde ai filtri correnti"}
               azione={tickets.length === 0 ? nuovo("Crea il primo ticket") : undefined} />
           ) : (
-            <TabellaScheda righe={filtered} chiave={(t) => t.id} onRiga={setSelectedTicket}
+            <TabellaScheda righe={filtered} chiave={(t) => t.id} onRiga={(t) => setSelectedTicket(t)}
               colonne={[
                 { nome: "Oggetto", cella: (t) => t.titolo, classe: "max-w-md truncate font-medium max-lg:max-w-44", title: (t) => t.titolo },
                 { nome: "Priorità", cella: priorita },

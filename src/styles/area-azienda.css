@@ -211,9 +211,9 @@ span.striscia-commessa-riga { height: 1rem; overflow: hidden; }
 /* I numeri della commessa ridotti a una riga, nelle schede di lavoro: stesso disegno della striscia qui sopra.
    Il margine di -1px nasconde il filo prima della prima voce, qualunque essa sia. */
 .numeri-ridotti { --muted-foreground: 215 19% 35%; display: flex; align-items: stretch; }
-/* Il fondo del pannello è `--vetro` (fish-agent-pipeline.css): qui si tinge dell'azzurro dei riquadri della Panoramica. */
-.numeri-ridotti { --vetro: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); --numeri-divisore: hsl(var(--brand-navy-tinta, 213 60%) 86%); }
-.dark .numeri-ridotti { --muted-foreground: 215 18% 74%; --vetro: color-mix(in srgb, hsl(var(--primary)) 14%, #202226); --numeri-divisore: rgb(255 255 255 / 0.14); }
+/* Ridotto o aperto, il pannello ha lo stesso fondo bianco: si ridefinisce solo il filo tra una voce e l'altra. */
+.numeri-ridotti { --numeri-divisore: hsl(var(--brand-navy-tinta, 213 60%) 86%); }
+.dark .numeri-ridotti { --muted-foreground: 215 18% 74%; --numeri-divisore: rgb(255 255 255 / 0.14); }
 .numeri-ridotti > .numeri-riga { display: flex; min-width: 0; flex: 1; gap: 0; overflow: hidden; margin-left: -1px; }
 .numeri-ridotti .numeri-voci { display: contents; }
 .numeri-ridotti .numeri-solo-aperto { display: none; }

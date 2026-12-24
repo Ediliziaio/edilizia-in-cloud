@@ -354,7 +354,7 @@ export const OrdersTable = React.memo(function OrdersTable({
               valore={!conImporto ? null : libera ? <span className="font-normal text-muted-foreground">{formatCurrency(totalIvato)} {t("listino")}</span>
                 : (generale && riga.figlie.length === 0) || (generale && totalIvato === 0 && listinoInVendita > 0) ? "—" : formatCurrency(totalIvato)}
               stato={stato && <span className="inline-flex max-w-full items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: stato.color }} /><span className="truncate">{stato.fisso ? t(stato.name) : stato.name}</span></span>}
-              altraNota={(conImporto && (due > 0 || (!libera && collected > 0) || (generale && listinoInVendita > 0))) || previousReasons[order.id]?.length > 0 || order.order_type === "appaltatore_lavoro" || passaggio !== pipelineFallback || (riga.livello === 0 && !!mappaGenerali?.size) ? (
+              altraNota={(conImporto && (due > 0 || (!libera && collected > 0) || (generale && listinoInVendita > 0))) || previousReasons[order.id]?.length > 0 || order.order_type === "appaltatore_lavoro" || passaggio !== pipelineFallback || (riga.livello === 0 && (mappaGenerali?.figliePerGenerale.has(order.id) || mappaGenerali?.generaleDellaFiglia.has(order.id))) ? (
                 <span className="flex min-w-0 items-center gap-x-2">
                   {conImporto && (due > 0 ? <StatoRiga tono="arancio">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</StatoRiga>
                     : !libera && collected > 0 ? <StatoRiga tono="verde">✓ {t("Saldato")}</StatoRiga> : null)}

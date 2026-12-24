@@ -128,7 +128,7 @@ export function ReferralConversionsPanel({ referrers, referralCompanies, convers
         {rows.length === 0 ? <StatoVuoto icona={MousePointerClick} titolo="Nessuna conversione trovata" /> : (
           <ElencoTabella nome="Conversioni" righe={rows} chiave={(row) => row.id} colonne={[
             { titolo: "Azienda", cella: (row) => row.company?.name || "Azienda non trovata" },
-            { titolo: "Stato", telefono: "destra", cella: (row) => STATO_RIGA[row.status] },
+            { titolo: "Stato", telefono: "destra", cella: (row) => STATO_RIGA[row.status as keyof typeof STATO_RIGA] },
             { titolo: "Partner", cella: (row) => <NomePartner partner={row.referrer} onApri={onDetail} /> },
             { titolo: "Email", telefono: "intera", classe: "max-w-44 truncate", suggerimento: (row) => row.referrer?.email, cella: (row) => <span className="text-muted-foreground">{row.referrer?.email || "—"}</span> },
             { titolo: "Data", cella: (row) => formatDateShort(row.referred_at) },

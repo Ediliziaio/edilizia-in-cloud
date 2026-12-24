@@ -287,7 +287,7 @@ export function CompanyOverviewTab({
 
       <div className="grid gap-3 lg:grid-cols-3">
         <Riquadro className="lg:col-span-2" titolo="Trend Ordini" nota={PERIODI[chartPeriod]}
-          destra={<VisteElenco label="Periodo del grafico" valore={chartPeriod} onCambia={(id) => setChartPeriod(id as OverviewPeriod)} viste={Object.keys(PERIODI).map((id) => ({ id, nome: id }))} />}>
+          destra={<VisteElenco label="Periodo del grafico" valore={chartPeriod} onCambia={(id) => setChartPeriod(id as OverviewPeriod)} viste={(Object.keys(PERIODI) as OverviewPeriod[]).map((id) => ({ id, nome: id }))} />}>
           <CardContent className="p-3">
             {chartData.length > 0 ? (
               <CompanyOrdersTrend chartData={chartData} />

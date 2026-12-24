@@ -26,19 +26,19 @@ export interface ColonnaElenco<T> {
 export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettaglio, aperte, onApri, classeRiga, onRiga, scelta }: {
   /** Nome della tabella per i lettori di schermo. */
   nome: string;
-  colonne: readonly (ColonnaElenco<T> | false | null | undefined)[];
+  colonne: readonly (ColonnaElenco<NoInfer<T>> | false | null | undefined)[];
   righe: readonly T[];
-  chiave: (riga: T) => string;
+  chiave: (riga: NoInfer<T>) => string;
   /** Pulsanti in fondo alla riga. */
-  comandi?: (riga: T) => ReactNode;
+  comandi?: (riga: NoInfer<T>) => ReactNode;
   /** Si apre sotto la riga; niente freccia se torna vuoto. */
-  dettaglio?: (riga: T) => ReactNode;
+  dettaglio?: (riga: NoInfer<T>) => ReactNode;
   /** Le righe aperte, se le decide la pagina (altrimenti una alla volta, da sole). */
   aperte?: ReadonlySet<string>;
   onApri?: (id: string) => void;
-  classeRiga?: (riga: T) => string | false | undefined;
+  classeRiga?: (riga: NoInfer<T>) => string | false | undefined;
   /** Toccando la riga (non i suoi pulsanti). */
-  onRiga?: (riga: T) => void;
+  onRiga?: (riga: NoInfer<T>) => void;
   scelta?: string | null;
 }) {
   const [aperta, setAperta] = useState<string | null>(null);

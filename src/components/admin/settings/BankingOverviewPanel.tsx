@@ -201,7 +201,7 @@ export function BankingOverviewPanel() {
                 <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={azzera}>Reset filtri</Button>
               )} />
           ) : (
-            <ElencoTabella nome="Stato delle connessioni bancarie" righe={sorted} chiave={(r) => r.company_id} colonne={[
+            <ElencoTabella<(typeof sorted)[number]> nome="Stato delle connessioni bancarie" righe={sorted} chiave={(r) => r.company_id} colonne={[
               { titolo: "Azienda", cella: (r) => r.company_name, classe: "max-w-72 truncate", suggerimento: (r) => r.company_name },
               { titolo: "Banca", cella: (r) => r.bank_name ?? "—", classe: "max-w-48 truncate text-muted-foreground", suggerimento: (r) => r.bank_name },
               { titolo: "Stato", cella: (r) => <StatoConnessione row={r} />, telefono: "destra" },

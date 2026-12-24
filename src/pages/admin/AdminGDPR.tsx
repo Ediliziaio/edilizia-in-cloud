@@ -156,7 +156,7 @@ export default function AdminGDPR() {
               ) : requests.length === 0 ? (
                 <StatoVuoto icona={Shield} titolo="Nessuna richiesta" />
               ) : (
-                <ElencoTabella nome="Richieste GDPR" righe={requests} chiave={(r) => r.id} comandi={comandi} colonne={[
+                <ElencoTabella<(typeof requests)[number]> nome="Richieste GDPR" righe={requests} chiave={(r) => r.id} comandi={comandi} colonne={[
                   { titolo: "Utente", cella: (r) => `${r.profiles?.first_name ?? ""} ${r.profiles?.last_name ?? ""}`.trim() || "—" },
                   { titolo: "Tipo", cella: (r) => r.request_type === "export" ? "Export" : "Cancellazione" },
                   { titolo: "Stato", cella: (r) => <StatoTesto tono={r.status === "pending" ? "attenzione" : undefined}>{STATI[r.status] ?? r.status}</StatoTesto>, telefono: "destra" },

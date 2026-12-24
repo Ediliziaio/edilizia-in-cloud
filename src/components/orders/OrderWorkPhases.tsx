@@ -54,6 +54,7 @@ import {
   UsersRound,
   Building2,
   FileUp,
+  Package,
   ShieldCheck,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
