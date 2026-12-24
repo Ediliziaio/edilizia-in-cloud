@@ -3,7 +3,7 @@
  *
  * Fino al 24/12/2026 ogni apertura leggeva tutto due volte: una per mostrare la pagina e una
  * «per sicurezza». La seconda non serve se sul server non è cambiato niente da prima che la pagina
- * cominciasse a leggere. Vale per l'azienda attiva (AuthContext).
+ * cominciasse a leggere. Vale per l'azienda attiva (AuthContext) e per i conti (useFinancialLive).
  */
 
 /** L'apertura per l'orologio del computer: si confronta solo con altre ore del computer. */

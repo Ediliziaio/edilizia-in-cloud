@@ -105,6 +105,11 @@ letture ancora in corso: quelle il server le ha servite con l'azienda di prima.
 prima c'era `clear()`: un riquadro che non si ridisegna da solo restava coi dati
 dell'altra azienda. Le prove sono in `aziendaAllApertura.test.tsx`.
 
+**Anche i conti.** `useFinancialLive` chiede un'impronta dei conti a pagina ferma. La
+prima volta non aveva con cosa confrontarla e rileggeva tutti i conti, in fila. Ora usa la
+stessa regola sull'ultima riga di `finanza_revisioni`, chiesta dopo l'impronta: se i conti
+sono fermi da prima dell'apertura si riprovano solo le letture non riuscite.
+
 ## Una finestra deve poter cambiare l'azienda delle altre?
 
 No. Oggi può, perché la riga è una per utente: è il difetto di fondo.
