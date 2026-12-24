@@ -137,7 +137,7 @@ export function BarraScorrimentoOrizzontale({
       <div
         ref={pistaRef}
         onPointerDown={salta}
-        className="relative h-2.5 w-full rounded-full bg-muted/50"
+        className="relative h-1.5 w-full rounded-full bg-muted/50"
       >
         <div
           role="scrollbar"
@@ -156,7 +156,7 @@ export function BarraScorrimentoOrizzontale({
           className={cn(
             "absolute top-0 h-full min-w-[24px] touch-none rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             barra.visibile
-              ? "cursor-grab bg-muted-foreground/50 hover:bg-muted-foreground/70 active:cursor-grabbing active:bg-muted-foreground/80"
+              ? "cursor-grab bg-muted-foreground/30 hover:bg-muted-foreground/60 active:cursor-grabbing active:bg-muted-foreground/80"
               : "cursor-default bg-muted-foreground/20",
           )}
           style={{ left: `${barra.sinistraPct}%`, width: `${barra.larghezzaPct}%` }}

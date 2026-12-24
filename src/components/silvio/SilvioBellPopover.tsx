@@ -76,14 +76,10 @@ export function SilvioBellPopover() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative"
+          className="relative h-9 w-9 shrink-0"
           title={t("Silvio — Cose da sapere")}
         >
-          <Sparkles className={cn(
-            "h-5 w-5",
-            hasItems ? "text-orange-500" : "text-muted-foreground",
-            isCritical && "animate-pulse",
-          )} />
+          <Sparkles className={cn("h-[18px] w-[18px]", isCritical && "animate-pulse")} />
           {total > 0 && (
             <span
               className={cn(

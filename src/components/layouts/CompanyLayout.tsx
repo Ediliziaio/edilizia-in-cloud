@@ -26,6 +26,7 @@ import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { applyBrandTheme, clearBrandTheme } from "@/lib/brandTheme";
 import { applyBrandFavicon } from "@/lib/brandFavicon";
 import "@/styles/area-azienda.css";
+import "@/styles/cornice-azienda.css";
 import "@/styles/area-azienda-scuro.css";
 import { useCustomCSS } from "@/hooks/useCustomCSS";
 import { useBreadcrumb } from "@/hooks/useBreadcrumb";
@@ -77,7 +78,7 @@ import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/n
 import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo, type CSSProperties } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useUnreadSupportCount } from "@/hooks/useUnreadSupportCount";
 import { Badge } from "@/components/ui/badge";
@@ -127,11 +128,18 @@ import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementM
 import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Voci del menu laterale (25/11/2026): righe da 28px, testo 11,5px, icone 14px, per
- *  far stare più voci senza scorrere. Passata al SidebarMenuButton, che la fonde con
+/** Voci del menu laterale: righe da 32px, testo 13px, icone 16px (24/12/2026, dal mockup del titolare: prima
+ *  28px e 11,5px, più fitte ma faticose da leggere). Passata al SidebarMenuButton, che la fonde con
  *  tailwind-merge sopra h-8/text-sm/size-4 di base: sul NavLink figlio non basterebbe,
  *  perché lo Slot concatena le classi e h-8 resterebbe. */
-const VOCE_MENU_COMPATTA = "h-7 text-[11.5px] [&>svg]:size-3.5";
+const VOCE_MENU_COMPATTA = "h-8 text-[13px] [&>svg]:size-4";
+/** Colori e segno della voce aperta (fondo pesca, icona e barretta arancioni): `styles/cornice-azienda.css`. */
+const VOCE_MENU = "menu-voce flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13px]";
+const VOCE_MENU_ATTIVA = "menu-voce-attiva";
+/** 240px: quanto serve ai nomi lunghi col testo a 13px (la misura di serie, 216px, è per il testo piccolo). */
+const LARGHEZZA_MENU = { "--sidebar-width": "15rem" } as CSSProperties;
+/** Conteggio accanto a una voce: pieno, tondo, uguale per tutte. */
+const VOCE_MENU_CONTEGGIO = "h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums";
 
 const SupportChatSheet = lazyWithRetry(() => import("./SupportChatSheet"));
 const SupportChannelDialog = lazyWithRetry(() => import("./SupportChannelDialog"));
@@ -458,7 +466,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     }
 
     return (
-      <SidebarGroup className="py-0">
+      <SidebarGroup className="menu-area py-1.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
@@ -466,13 +474,11 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                 to={toHref(item.url)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg mx-1.5 px-3 py-1.5 text-[11.5px] transition-colors",
-                  active
-                    ? "bg-sidebar-primary/10 text-sidebar-primary font-semibold"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground",
+                  VOCE_MENU,
+                  active && VOCE_MENU_ATTIVA,
                 )}
               >
-                <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                <ItemIcon className="shrink-0" />
                 <span className="truncate">{t(item.title)}</span>
                 {item.isBeta && (
                   <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">
@@ -508,9 +514,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                 side="right"
                 align="start"
                 sideOffset={8}
-                className="z-50 w-52 p-1.5 bg-sidebar border border-sidebar-border shadow-lg rounded-lg"
+                className="z-50 w-56 p-1.5 bg-sidebar border border-sidebar-border shadow-lg rounded-xl"
               >
-                <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-normal text-sidebar-foreground/50 truncate">
+                <p className="menu-area-titolo truncate px-3 py-1.5">
                   {t(area.title)}
                 </p>
                 <div className="flex flex-col gap-0.5">
@@ -537,12 +543,12 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           to={toHref(item.url)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[11.5px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                            active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                            VOCE_MENU,
+                            active && VOCE_MENU_ATTIVA,
                             isDemo && "opacity-70"
                           )}
                         >
-                          <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                          <ItemIcon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{t(item.title)}</span>
                           {isDemo ? (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-amber-100 text-amber-800 border-amber-300">DEMO</Badge>
@@ -583,21 +589,12 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   // Expanded mode: collapsible section
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
-      <SidebarGroup className={cn(
-        "py-0 rounded-lg mx-1.5 transition-colors duration-200",
-        open ? "bg-sidebar-accent/50" : "hover:bg-sidebar-accent/40"
-      )}>
-        <CollapsibleTrigger className={cn(
-          "flex w-full items-center justify-between px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide transition-all duration-150 group",
-          (open || hasActiveChild)
-            ? "text-sidebar-primary/80"
-            : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90"
-        )}>
-          <span className="flex items-center gap-2.5 min-w-0">
-            <AreaIcon className={cn("h-3.5 w-3.5 shrink-0 transition-colors duration-150", (open || hasActiveChild) && "text-sidebar-primary")} />
-            <span className="truncate">{t(area.title)}</span>
-          </span>
-          <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200 opacity-60 group-hover:opacity-100", open && "rotate-180")} />
+      {/* Un filo sopra ogni sezione e il titolo in grassetto bastano a dividerle: niente fondo né icona di
+          sezione, che facevano due segni in più per ogni riga del menu. */}
+      <SidebarGroup className="menu-area py-1.5">
+        <CollapsibleTrigger className="menu-area-titolo group flex w-full items-center justify-between rounded-lg px-3 py-1.5">
+          <span className="min-w-0 truncate text-left">{t(area.title)}</span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:opacity-100", open && "rotate-180")} />
         </CollapsibleTrigger>
         <CollapsibleContent className="overflow-visible data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0">
           <SidebarGroupContent>
@@ -627,13 +624,13 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           to={toHref(item.url)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-sidebar-foreground/75 transition-all duration-150 hover:bg-muted hover:text-sidebar-foreground border-l-2 border-l-transparent",
-                            active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                            VOCE_MENU,
+                            active && VOCE_MENU_ATTIVA,
                             isLocked && "opacity-50",
                             isDemo && !active && "opacity-75"
                           )}
                         >
-                          <ItemIcon className="h-3.5 w-3.5" />
+                          <ItemIcon />
                           <span>{t(item.title)}</span>
                           {isLocked ? (
                             <Lock className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
@@ -695,7 +692,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   const t = useT();
 
   return (
-    <SidebarGroup className="py-2">
+    <SidebarGroup className="px-2 pb-1.5 pt-2">
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
@@ -742,13 +739,13 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                     to={itemUrl}
                     end={itemUrl === "/azienda" || itemUrl === "/azienda/marketing"}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent",
-                      nelCruscotto(item.url) && nelCruscotto(pathname) && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                      VOCE_MENU,
+                      nelCruscotto(item.url) && nelCruscotto(pathname) && VOCE_MENU_ATTIVA,
                     )}
-                    activeClassName="bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary"
+                    activeClassName={VOCE_MENU_ATTIVA}
                   >
-                    <item.icon className="h-3.5 w-3.5" />
-                    <span className="font-medium">{voce}</span>
+                    <item.icon />
+                    <span>{voce}</span>
                     {/* «Chat»: due badge di colore diverso, entrambi dai token del tema.
                         - Team interno → navy (secondary): identico ai conteggi di Email/Attività.
                         - Conversazioni esterne (WhatsApp/email/IG…) → verde (success): il canale coi clienti. */}
@@ -757,7 +754,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                         {internalChatUnread > 0 && (
                           <Badge
                             variant="secondary"
-                            className="h-[18px] min-w-[18px] px-1.5 text-[10px] font-bold"
+                            className={VOCE_MENU_CONTEGGIO}
                             title={t("{n} messaggi del team da leggere", { n: internalChatUnread })}
                           >
                             {internalChatUnread > 99 ? "99+" : internalChatUnread}
@@ -765,7 +762,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                         )}
                         {conversazioniUnread > 0 && (
                           <Badge
-                            className="h-[18px] min-w-[18px] border-transparent bg-success px-1.5 text-[10px] font-bold text-success-foreground hover:bg-success/80"
+                            className={cn(VOCE_MENU_CONTEGGIO, "border-transparent bg-success text-success-foreground hover:bg-success/80")}
                             title={t("{n} conversazioni con messaggi da leggere", { n: conversazioniUnread })}
                           >
                             {conversazioniUnread > 99 ? "99+" : conversazioniUnread}
@@ -777,7 +774,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                       <Badge
                         variant={badgeVariant === "destructive" ? "destructive" : "secondary"}
                         className={cn(
-                          "ml-auto h-[18px] min-w-[18px] px-1.5 text-[10px] font-bold",
+                          "ml-auto", VOCE_MENU_CONTEGGIO,
                           badgeVariant === "warning" && "bg-warning/15 text-warning border-warning/30"
                         )}
                       >
@@ -834,10 +831,9 @@ const SettingsSidebarContent = memo(function SettingsSidebarContent({
   }, [allGroups, query, voci, managementMode]);
 
   const navLinkClass =
-    // 25/11/2026: stessa scala del menu principale (VOCE_MENU_COMPATTA): testo 11,5px, icone 14px.
-    "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent [&>svg]:!h-3.5 [&>svg]:!w-3.5";
-  const navLinkActive =
-    "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary";
+    // Stessa scala e stessi colori del menu principale: testo 13px, icone 16px.
+    cn(VOCE_MENU, "[&>svg]:!h-4 [&>svg]:!w-4");
+  const navLinkActive = VOCE_MENU_ATTIVA;
 
   return (
     <div className="settings-sidebar">
@@ -1205,7 +1201,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
           link e voci attive, non su questa zona. */}
       <div
         className={cn(
-          "border-b border-sidebar-border overflow-hidden bg-sidebar-accent/40",
+          "overflow-hidden",
           isCollapsed ? "flex flex-col items-center gap-2.5 px-2 py-3" : "space-y-2 px-3 py-3",
         )}
       >
@@ -1244,9 +1240,6 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
             )}
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
-
-            {/* Separator: divide top-level items from collapsible sections */}
-            {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
 
             {/* Collapsible macro-areas — exclusive accordion.
                 Durante il loading di plan/feature-flags mostriamo skeleton
@@ -1360,8 +1353,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                     </Tooltip>
                   </>
                 ) : (
-                  <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3">
-                    <div className="flex items-center gap-3 mb-3">
+                  <div>
+                    <div className="mb-2 flex items-center gap-3 px-1">
                       <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
                         <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
                         <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary text-xs font-semibold">
@@ -1393,11 +1386,11 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                             variant="ghost"
                             size="sm"
                             className={cn(
-                              "w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent",
+                              "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
                               isDriveRoute && "bg-sidebar-accent text-sidebar-primary",
                             )}
                           >
-                            <FileStack className="h-3.5 w-3.5" />
+                            <FileStack className="h-4 w-4" />
                             EiC Drive
                           </Button>
                         </Link>
@@ -1407,9 +1400,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
+                            className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
                           >
-                            <Settings className="h-3.5 w-3.5" />
+                            <Settings className="h-4 w-4" />
                             {t("Impostazioni")}
                           </Button>
                         </Link>
@@ -1417,10 +1410,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
+                        className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
                         onClick={handleLogoutOrExit}
                       >
-                        <LogOut className="h-3.5 w-3.5" />
+                        <LogOut className="h-4 w-4" />
                         {isImpersonating ? t("Torna a Admin") : t("Esci")}
                       </Button>
                     </div>
@@ -1721,7 +1714,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     ? "p-3 md:p-0 pb-28 md:pb-0"
     : isSilvioSchermoIntero
       ? "p-0 pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-0"
-      : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
+      : "p-3 md:p-4 xl:p-6 md:pt-2 xl:pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
     setReplyThread(firstThread);
@@ -1734,7 +1727,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   return (
     <>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
-    <SidebarProvider pannelloSotto={1280}>
+    <SidebarProvider pannelloSotto={1280} style={LARGHEZZA_MENU}>
       <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
@@ -1777,7 +1770,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AnnouncementBanner />
           {/* Apple Guideline 3.1.1 — SubscriptionBanner contiene CTA upgrade Stripe, nascosto su iOS native */}
           {!isIOSNativePlatform && <SubscriptionBanner />}
-          <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-4">
+          <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
             {/* Mobile: back arrow on sub-pages (no hamburger — bottom nav "App" replaces sidebar) */}
             {isSubPage && (
               <Button variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
@@ -1817,7 +1810,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}
             {!/^\/azienda\/impostazioni(?:\/|$)/.test(location.pathname) && <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 hidden md:inline-flex" onClick={() => setCommandOpen(true)} title={t("Cerca (⌘K)")} aria-label={t("Cerca (⌘K)")}>
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </Button>}
             {/* 29/10/2026 — La rotellina Impostazioni non e' piu' qui.
                 L'intestazione del telefono aveva sette elementi in 375px
@@ -1866,7 +1859,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 md:h-9 md:rounded-full md:px-3.5" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
                 <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (

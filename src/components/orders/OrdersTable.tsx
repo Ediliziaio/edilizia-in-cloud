@@ -20,6 +20,7 @@ import { eInterna } from "@/lib/orders/commessaInterna";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { PillolaStato } from "@/components/orders/PillolaStato";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
@@ -257,7 +258,7 @@ export const OrdersTable = React.memo(function OrdersTable({
   const virtualizer = useVirtualizer({
     count: righe.length,
     getScrollElement: () => (useVirtual ? tableBodyRef.current?.closest(".overflow-x-auto") as HTMLElement | null : null),
-    estimateSize: () => 56,
+    estimateSize: () => 52,
     overscan: 10,
     enabled: useVirtual,
   });
@@ -343,11 +344,9 @@ export const OrdersTable = React.memo(function OrdersTable({
                 <p className="truncate text-sm font-semibold leading-snug">{order.description || "—"}</p>
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
                   {stato && (
-                    <span className="inline-flex max-w-[55%] shrink-0 items-center gap-1 rounded-full px-2 py-px text-[11px] font-medium"
-                      style={{ color: stato.color, backgroundColor: `${stato.color}1a` }}>
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: stato.color }} />
-                      <span className="truncate">{stato.fisso ? t(stato.name) : stato.name}</span>
-                    </span>
+                    <PillolaStato colore={stato.color} className="max-w-[55%] shrink-0 px-2 py-px text-[11px]">
+                      {stato.fisso ? t(stato.name) : stato.name}
+                    </PillolaStato>
                   )}
                   <span className="min-w-0 truncate text-xs text-muted-foreground">
                     {eInterna(order) ? t("Commessa interna") : order.customer ? `${order.customer.first_name ?? ""} ${order.customer.last_name ?? ""}`.trim() : ""}
@@ -460,9 +459,9 @@ export const OrdersTable = React.memo(function OrdersTable({
       <div className="overflow-x-auto">
         {/* Celle compatte (audit UX 2026-09): il p-4 di default = 32px di sola
             aria per riga; con gli a-capo le righe arrivavano a 93px. Ora ~52px,
-            in linea con l'estimateSize=56 del virtualizer (prima mentiva). */}
+            in linea con l'estimateSize=52 del virtualizer (prima mentiva). */}
         {/* Sotto i 1280px celle più strette: la tabella deve stare nella pagina. */}
-        <Table wrapperRef={setScrollContainer} className="text-[13px] [&_.text-sm]:text-[13px] [&_thead_th]:text-[13px] [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_thead_th]:px-2 xl:[&_thead_th]:px-3 [&_tbody_td]:whitespace-nowrap [&_tbody_td]:px-2 xl:[&_tbody_td]:px-3 [&_tbody_td]:py-2">
+        <Table wrapperRef={setScrollContainer} className="text-[13px] [&_.text-sm]:text-[13px] [&_thead_th]:text-[13px] [&_thead_th]:h-10 [&_thead_th]:whitespace-nowrap [&_thead_th]:px-2 xl:[&_thead_th]:px-3 [&_tbody_td]:whitespace-nowrap [&_tbody_td]:px-2 xl:[&_tbody_td]:px-3 [&_tbody_td]:py-1.5">
           <TableHeader>
             <TableRow>
               <TableHead className="w-[40px]">
@@ -568,7 +567,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                     />
                   </TableCell>
                   {ordinaElementiTabella(<>
-                  <TableCell key="order_code" className="font-medium">
+                  <TableCell key="order_code" className="font-semibold">
                     <div className={`flex items-center gap-1.5 min-w-0 ${riga.livello === 1 ? "pl-6" : ""}`}>
                       {riga.figlie.length > 0 && (
                         <button
@@ -582,7 +581,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                         </button>
                       )}
                       {riga.livello === 1 && <span className="text-muted-foreground" aria-hidden="true">└</span>}
-                      <Link to={`/azienda/ordini/${order.id}`} className="text-primary hover:underline cursor-pointer">
+                      <Link to={`/azienda/ordini/${order.id}`} className="text-[color:var(--blu)] hover:underline cursor-pointer">
                         {order.order_code || "—"}
                       </Link>
                       {previousReasons[order.id]?.length > 0 && <span className="text-[10px] text-amber-800" title={previousReasons[order.id].map((m) => t(m)).join(" · ")}>{t("Anno {anno} · {motivi}", { anno: new Date(order.created_at).getFullYear(), motivi: previousReasons[order.id].map((m) => t(m)).join(" · ") })}</span>}
@@ -607,8 +606,8 @@ export const OrdersTable = React.memo(function OrdersTable({
                       {format(new Date(order.created_at), "dd/MM/yyyy")}
                     </TableCell>
                   )}
-                  <TableCell key="description" className="min-w-[160px] max-w-[240px] xl:max-w-[300px]" title={order.description ?? undefined}>
-                    <span className="line-clamp-2 lg:line-clamp-1 whitespace-normal text-sm font-medium leading-5 text-slate-800">{order.description}</span>
+                  <TableCell key="description" className="min-w-[160px] max-w-[240px] xl:max-w-[300px] 2xl:min-w-[220px]" title={order.description ?? undefined}>
+                    <span className="line-clamp-2 lg:line-clamp-1 whitespace-normal text-sm leading-5 text-slate-800">{order.description}</span>
                     {visibleColumns.has("customer") && interna && <span className="block text-xs text-muted-foreground lg:hidden">{t("Commessa interna")}</span>}
                     {visibleColumns.has("customer") && order.customer && (
                       <span className="block truncate text-xs text-muted-foreground lg:hidden">
@@ -687,8 +686,8 @@ export const OrdersTable = React.memo(function OrdersTable({
                               title={t("Costo previsto {importo}", { importo: formatCurrency(previsto) })}
                             >
                               {t("{perc} del previsto", { perc: pct(spesiPct ?? 0) })}
-                              {variableCosts < previsto - 0.01 && <span className="block">{t("da sostenere {importo}", { importo: formatCurrency(previsto - variableCosts) })}</span>}
-                              {previstoParziale && <span className="block text-amber-700 dark:text-amber-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}>{t("previsto parziale")}</span>}
+                              {variableCosts < previsto - 0.01 && <span> · {t("da sostenere {importo}", { importo: formatCurrency(previsto - variableCosts) })}</span>}
+                              {previstoParziale && <span className="text-orange-700 dark:text-orange-300" title={t("Alcune lavorazioni non hanno ancora il costo previsto: il previsto è più alto di così.")}> · {t("previsto parziale")}</span>}
                             </span>
                       )}
                     </TableCell>
@@ -811,15 +810,7 @@ export const OrdersTable = React.memo(function OrdersTable({
                   {visibleColumns.has("pipeline") && <TableCell key="pipeline" className="text-xs">{riferimentiPipeline?.get(order.id) ?? pipelineFallback}</TableCell>}
                   <TableCell key="status">
                     {stato ? (
-                      <Badge
-                        variant="outline"
-                        style={{
-                          borderColor: stato.color,
-                          color: stato.color,
-                        }}
-                      >
-                        {stato.fisso ? t(stato.name) : stato.name}
-                      </Badge>
+                      <PillolaStato colore={stato.color}>{stato.fisso ? t(stato.name) : stato.name}</PillolaStato>
                     ) : generale && riga.figlie.length > 0 ? (
                       <StatiFiglie figlie={riga.figlie} mappa={mappaGenerali} />
                     ) : (

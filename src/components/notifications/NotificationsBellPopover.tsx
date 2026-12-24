@@ -195,7 +195,7 @@ export function NotificationsBellPopover({ badgePronti = true, className, avvisi
   const trigger = <Button type="button" variant="ghost" size="icon" title={t("Notifiche")}
     className={cn("relative size-11 shrink-0 md:size-9", className)}
     aria-label={unreadCount ? t("Notifiche, {n} da leggere o gestire", { n: unreadCount }) : t("Notifiche")}>
-    <Bell className={cn("size-4", unreadCount > 0 && "text-primary")} aria-hidden="true" />
+    <Bell className={cn("size-4 md:size-[18px]", unreadCount > 0 && "max-md:text-primary")} aria-hidden="true" />
     {unreadCount > 0 && <span aria-hidden="true"
       className="absolute right-0.5 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-background">
       {unreadCount > 99 ? "99+" : unreadCount}

@@ -73,7 +73,7 @@ export function OrderSearch({value, onChange, expand = false}: {value: string; o
   return (<div className={expand ? "relative min-w-32 flex-1" : cn(RICERCA_BARRA, "col-span-2 max-sm:w-full lg:w-auto lg:min-w-[104px] lg:max-w-72 lg:flex-[1_1_104px]")}>
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            placeholder={t("Cerca…")}
+            placeholder={t("Cerca commesse")}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className="h-10 border-slate-200 bg-white pl-7 shadow-none max-sm:h-9 sm:h-8 sm:text-xs"

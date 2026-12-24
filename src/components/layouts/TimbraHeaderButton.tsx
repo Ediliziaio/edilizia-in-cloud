@@ -137,11 +137,14 @@ export function TimbraHeaderButton() {
 
   const dotCls = isEntrato ? "bg-green-500" : isInPausa ? "bg-amber-500" : "bg-slate-400";
   const statoLabel = isUscito ? "Giornata completata" : isInPausa ? "In pausa" : isEntrato ? "In servizio" : "Non hai ancora timbrato";
-  const trigger = soloStato ? { label: nomePulsante, cls: "", ore: false } : loadingTimbrature ? { label: t("Timbra"), cls: "", ore: false }
-    : nonHaTimbrato ? { label: t("Timbra entrata"), cls: "border-green-300 bg-green-50 text-green-800 hover:bg-green-100", ore: false }
-    : isInPausa ? { label: t("In pausa"), cls: "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100", ore: true }
-    : isEntrato ? { label: t("Timbra uscita"), cls: "border-red-200 bg-red-50 text-red-700 hover:bg-red-100", ore: true }
-    : { label: t("Giornata finita"), cls: "", ore: true };
+  const trigger = soloStato ? { label: nomePulsante, ore: false } : loadingTimbrature ? { label: t("Timbra"), ore: false }
+    : nonHaTimbrato ? { label: t("Timbra entrata"), ore: false }
+    : isInPausa ? { label: t("In pausa"), ore: true }
+    : isEntrato ? { label: t("Timbra uscita"), ore: true }
+    : { label: t("Giornata finita"), ore: true };
+  // Da computer la scritta dice cosa si può fare: il pallino verde è «puoi entrare». Sul telefono la scritta
+  // non c'è e il pallino resta grigio finché non si è timbrato.
+  const dotPulsante = nonHaTimbrato && !soloStato && !loadingTimbrature ? "bg-slate-400 sm:bg-green-500" : dotCls;
   const apriStato =(s: SchedaStato) => { setPopoverAperto(false); setScheda(s); };
   const fai = (tipo: TimbraturaTipo) => {
     if (!companyId || !profilo) return;
@@ -155,9 +158,9 @@ export function TimbraHeaderButton() {
           {/* Il bottone dice la prossima mossa; il clic apre il popup (mai una
               timbratura per sbaglio da un clic distratto nella barra). */}
           <Button variant="outline" size="sm" title={nomePulsante} aria-label={nomePulsante}
-            className={cn("inline-flex h-9 shrink-0 gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:px-3", trigger.cls)}>
+            className="inline-flex h-9 shrink-0 gap-2 rounded-full px-2.5 text-xs font-semibold sm:px-3.5 sm:text-[13px]">
             <Fingerprint className="h-4 w-4" aria-hidden="true" />
-            <span className={cn("h-2 w-2 rounded-full", dotCls, (isEntrato || isInPausa) && "animate-pulse")} />
+            <span className={cn("h-2 w-2 rounded-full", dotPulsante, (isEntrato || isInPausa) && "animate-pulse")} />
             {/* Dal telefono basta l'icona col pallino di stato: la scritta dal tablet in su. */}
             <span className="hidden sm:inline">{trigger.label}</span>
             {trigger.ore && <span className="hidden font-normal tabular-nums opacity-80 lg:inline">· {fmtOre(ore)}</span>}

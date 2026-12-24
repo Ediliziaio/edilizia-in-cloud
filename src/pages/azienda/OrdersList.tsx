@@ -124,6 +124,8 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "date", etichetta: "Data commessa" },
   { chiave: "description", etichetta: "Descrizione", fissa: true },
   { chiave: "customer", etichetta: "Cliente" },
+  // Accanto al cliente (24/12/2026): in fondo, con le colonne di serie, restava fuori dallo schermo.
+  { chiave: "status", etichetta: "Stato", fissa: true },
   { chiave: "totalIvato", etichetta: "Contratto" },
   { chiave: "imponibile", etichetta: "Imponibile", spentaDiSerie: true },
   { chiave: "collected", etichetta: "Incassato" },
@@ -143,7 +145,6 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "payment_type", etichetta: "Tipo pagamento", spentaDiSerie: true },
   { chiave: "payments", etichetta: "Pagamenti", spentaDiSerie: true },
   { chiave: "pipeline", etichetta: "Pipeline" },
-  { chiave: "status", etichetta: "Stato", fissa: true },
 ];
 const VECCHIE_COLONNE_COMMESSE = ["orders-visible-columns-v3", "orders-visible-columns-v2"] as const;
 const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
@@ -1900,14 +1901,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
       <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} ref={riepilogoRef} className="eic-workspace">
         {riepilogoVisibile && <div className={`grid gap-3 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
           {/* Due pannelli staccati, riepilogo e grafico, col filo di luce delle pagine «vetro» (scelta dell'utente, 23/12/2026). */}
-          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3 lg:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_8px_18px_rgba(249,115,22,0.28)]">
-                  <Target className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
+                <Target aria-hidden="true" className="size-5 shrink-0 text-orange-500" />
                 <div className="min-w-0">
-                  <h2 id="titolo-riepilogo-commesse" className="text-base font-bold text-foreground">
+                  <h2 id="titolo-riepilogo-commesse" className="titolo-pannello text-base font-bold text-foreground">
                     {t("Riepilogo commesse · {periodo}", { periodo: selectedMonthLabel ?? (isYearCorrente ? currentYear : selectedYear ?? t("Tutti gli anni")) })}
                   </h2>
                 </div>
@@ -1915,12 +1914,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               <div className="flex shrink-0 items-center gap-1.5">
               {orderPerms.canEditSettingsOrders && !isMobile && effectiveCompany?.id && <button type="button" onClick={() => setSceltaRiepilogoAperta(true)}
                 title={t("Scegli i riquadri e il grafico per tutta l'azienda")}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <Settings2 className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{t("Personalizza")}</span>
               </button>}
               {orderPerms.canViewOrderAmounts && !isMobile && <button type="button" onClick={toggleAnalisi}
                 title={analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")} aria-expanded={analisiAperta} aria-controls="orders-annual-chart"
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <PieChart className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")}</span>
                 <ChevronDown className={`h-3.5 w-3.5 ${analisiAperta ? "rotate-180" : ""}`} />
               </button>}
@@ -1930,16 +1929,16 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
             {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300 dark:border-amber-500/40 p-3 text-sm text-amber-700 dark:text-amber-300">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
-            {!isGlobalStatsError && !isStatusesError && <div className={`mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
+            {!isGlobalStatsError && !isStatusesError && <div className={`numeri-riepilogo mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "green" as const, didascalia: t("incassato"),
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "arancio" as const, didascalia: t("incassato"),
                     spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
-                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "amber" as const,
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "blu" as const,
                     spiegazione: t("Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
                 const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1986,7 +1985,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </div>
 
           {analisiAperta && orderPerms.canViewOrderAmounts && !isMobile && (
-          <aside id="orders-annual-chart" className="flex min-w-0 rounded-xl border bg-card p-3">
+          <aside id="orders-annual-chart" className="flex min-w-0 rounded-xl border bg-card p-3 lg:p-4">
             {isStatusesError || isGlobalStatsError ? <div role="alert" className="p-4 text-sm text-amber-800">{t("Andamento non disponibile.")} <Button variant="outline" size="sm" onClick={() => {
               if (isStatusesError) void retryStatuses();
               else if (errorePerimetro) void ricaricaPerimetro();
