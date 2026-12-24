@@ -1,5 +1,6 @@
 /** Quello che si toglie a chi non vede gli importi deve tornare al suo posto quando salva: un prezzo perso è peggio di uno mostrato (24/12/2026). */
 import { describe, expect, it } from "vitest";
+import { bozzaPulita } from "@/lib/orders/variationCampi";
 import { emptyVariationDraft, type VariationDraft } from "@/lib/orders/variationDraft";
 import { TRATTINI_DA_LASCIARE, conImportiSalvati, documentoSenzaImporti, senzaImporti, varianteSenzaImporti } from "@/lib/orders/variationImporti";
 
@@ -37,6 +38,28 @@ describe("gli importi di una bozza", () => {
     for (const description of ["Massetto 10 mq a —.", "Massetto — — —"]) expect(() => conImportiSalvati({ ...vista, description }, salvata)).toThrow(TRATTINI_DA_LASCIARE);
     // Un testo che non aveva importi si riscrive come si vuole.
     expect(conImportiSalvati({ ...vista, paymentTerms: "60 giorni — fine mese" }, salvata).paymentTerms).toBe("60 giorni — fine mese");
+  });
+  it("un importo rimesso accanto a una lettera o a una cifra non si legge: ci si ferma", () => {
+    const salvata = bozza({ description: "Posa a corpo 850 euro" }), vista = ricevuta(salvata);
+    expect(vista.description).toBe("Posa a corpo —");
+    for (const description of ["Posa a corpo —x", "Posa a corpo —pavimento", "Posa a corpo 3—"]) expect(() => conImportiSalvati({ ...vista, description }, salvata)).toThrow(TRATTINI_DA_LASCIARE);
+    expect(conImportiSalvati({ ...vista, description: "Posa a corpo —, trasporto compreso" }, salvata).description).toBe("Posa a corpo 850 euro, trasporto compreso");
+  });
+  it("le frasi spostate scambierebbero i prezzi: ci si ferma, ma cambiare le parole si può", () => {
+    const salvata = bozza({ description: "Fornitura porte 900 € e posa 500 €.", additionalTerms: "100 € trasporto\n60 € smaltimento" }), vista = ricevuta(salvata);
+    for (const cambio of [{ description: "Posa — e fornitura porte —." }, { additionalTerms: "— smaltimento\n— trasporto" }]) expect(() => conImportiSalvati({ ...vista, ...cambio }, salvata)).toThrow(TRATTINI_DA_LASCIARE);
+    const scrivi = (description: string) => conImportiSalvati({ ...vista, description }, salvata).description;
+    expect(scrivi("Fornitura di tre porte — e montaggio —.")).toBe("Fornitura di tre porte 900 € e montaggio 500 €.");
+    expect(scrivi("— per le porte, — per la posa.")).toBe("900 € per le porte, 500 € per la posa.");
+  });
+  it("una voce col solo prezzo, che gli arriva vuota, non sparisce quando salva", () => {
+    const sola = { id: "c", description: "", quantity: "1", unit: "cad", price: "120" }, salvata = bozza({ lines: [...bozza().lines, sola] });
+    // La finestra toglie le righe vuote prima di mandare la bozza (`bozzaPulita`).
+    const mandata = bozzaPulita(ricevuta(salvata));
+    expect(mandata.lines.map(voce => voce.id)).toEqual(["a", "b"]);
+    expect(conImportiSalvati(mandata, salvata).lines).toEqual(salvata.lines);
+    // Una voce descritta, invece, l'ha tolta lui.
+    expect(conImportiSalvati({ ...mandata, lines: [mandata.lines[0]] }, salvata).lines.map(voce => voce.id)).toEqual(["a", "c"]);
   });
 });
 

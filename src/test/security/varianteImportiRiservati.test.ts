@@ -90,7 +90,19 @@ beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined))
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("gli importi di un lavoro extra", () => {
-  it.each(AZIONI)("a chi non li vede non arrivano: %s", async (azione, dati) => {
+  /** Confermano un prezzo: le fa solo chi lo vede. */
+  const COL_PREZZO = ["document", "publish", "approve_interno"];
+
+  it.each(AZIONI.filter(([azione]) => COL_PREZZO.includes(azione)))("il PDF, l'invio e l'accettazione senza documento li fa solo chi vede il prezzo: %s", async (azione, dati) => {
+    await prepara(OPERATIVO);
+    const prima = structuredClone(db.righe("ordini_variazione"));
+    const risposta = await chiama(azione, dati);
+    expect([risposta.stato, risposta.error]).toEqual([403, "Il prezzo, il PDF e l'invio al cliente li fa chi vede gli importi di vendita."]);
+    expect(JSON.stringify(risposta)).not.toMatch(RISERVATO);
+    expect(db.righe("ordini_variazione")).toEqual(prima);
+  });
+
+  it.each(AZIONI.filter(([azione]) => !COL_PREZZO.includes(azione)))("a chi non li vede non arrivano: %s", async (azione, dati) => {
     await prepara(OPERATIVO);
     const risposta = await chiama(azione, dati);
     expect(risposta.stato).toBe(200);

@@ -857,29 +857,43 @@ function documentoSenzaImporti(documento) {
   return { ...documento, public_terms: public_terms ? varianteSenzaImporti(public_terms) : public_terms, context: senzaContratto(context) };
 }
 var TRATTINI_DA_LASCIARE = "In un testo ci sono importi che non puoi vedere, al posto dei trattini \xAB\u2014\xBB. Lascia i trattini dove sono, oppure chiedi la modifica a chi vede gli importi di vendita.";
+var paroleVicine = (testo) => testo.split(IMPORTI_E_TRATTI).map((pezzo) => {
+  const parole = pezzo.toLowerCase().match(/\p{L}{4,}/gu);
+  return parole ? parole[parole.length - 1] : "";
+});
+function frasiSpostate(salvato, inviato) {
+  const prima = paroleVicine(salvato), ora = paroleVicine(inviato);
+  const unaVolta = (parola, elenco) => elenco.includes(parola) && elenco.indexOf(parola) === elenco.lastIndexOf(parola);
+  const posti = prima.filter((parola) => parola && unaVolta(parola, prima) && unaVolta(parola, ora)).map((parola) => ora.indexOf(parola));
+  return posti.some((posto, i) => i > 0 && posto < posti[i - 1]);
+}
 function testoConImporti(inviato, salvato) {
   if (!salvato) return inviato;
   const mostrato = testoSenzaImporti(salvato);
   if (mostrato === salvato) return inviato;
   if (mostrato === inviato) return salvato;
   const prima = salvato.match(IMPORTI_E_TRATTI) ?? [], ora = inviato.match(IMPORTI_E_TRATTI) ?? [];
-  if (prima.length !== ora.length) throw new Error(TRATTINI_DA_LASCIARE);
+  if (prima.length !== ora.length || frasiSpostate(salvato, inviato)) throw new Error(TRATTINI_DA_LASCIARE);
   let posto = 0;
-  return inviato.replace(IMPORTI_E_TRATTI, (pezzo) => {
+  const rimesso = inviato.replace(IMPORTI_E_TRATTI, (pezzo) => {
     const salvatoQui = prima[posto++];
     return pezzo === TRATTO ? salvatoQui : pezzo;
   });
+  if (testoSenzaImporti(rimesso) !== testoSenzaImporti(inviato)) throw new Error(TRATTINI_DA_LASCIARE);
+  return rimesso;
 }
 function conImportiSalvati(content, salvata) {
   if (!salvata) return content;
   const voci = new Map((salvata.lines ?? []).map((voce) => [voce.id, voce]));
+  const arrivate = new Set(content.lines.map((voce) => voce.id));
+  const soloPrezzo = (salvata.lines ?? []).filter((voce) => !arrivate.has(voce.id) && !voce.description?.trim() && voce.price?.trim());
   const unita = {
     ...content,
     amount: salvata.amount || content.amount,
-    lines: content.lines.map((voce) => {
+    lines: [...content.lines.map((voce) => {
       const prima = voci.get(voce.id);
       return prima ? { ...voce, description: testoConImporti(voce.description, prima.description), price: prima.price || voce.price } : voce;
-    })
+    }), ...soloPrezzo]
   };
   for (const campo of TESTI) unita[campo] = testoConImporti(content[campo] ?? "", salvata[campo]);
   return unita;

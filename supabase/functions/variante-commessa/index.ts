@@ -106,6 +106,9 @@ Deno.serve(async req => {
     // Gli importi li vede chi ha «Venduto e importi» (24/12/2026): la stessa regola della vista `ordini_variazione_visibili`.
     // Qui si legge col servizio, quindi si toglie qui, in un punto solo: ogni risposta passa da `mostra`.
     const vedeImporti=await ha("can_view_order_amounts");
+    // Preparare il PDF, mandarlo e accettare senza documento vuol dire confermare un prezzo: la finestra a chi non lo vede
+    // non mostra quei pulsanti, e qui si rifiuta anche la richiesta. La copia firmata su carta invece la registra chiunque approvi.
+    if(!vedeImporti&&["document","publish","approve_interno"].includes(body.action))return errorResponse("Il prezzo, il PDF e l'invio al cliente li fa chi vede gli importi di vendita.",403,cors);
     // deno-lint-ignore no-explicit-any
     const mostra=(dati:Record<string,any>)=>{
       const risposta={...dati};

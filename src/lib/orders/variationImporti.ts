@@ -58,8 +58,22 @@ export function documentoSenzaImporti<T extends object | null>(documento: T): T 
   return { ...documento, public_terms: public_terms ? varianteSenzaImporti(public_terms) : public_terms, context: senzaContratto(context) };
 }
 
-/** La dice il server a chi, senza vedere gli importi, ha tolto o aggiunto un trattino. */
+/** La dice il server a chi, senza vedere gli importi, ha tolto, aggiunto o spostato un trattino. */
 export const TRATTINI_DA_LASCIARE = "In un testo ci sono importi che non puoi vedere, al posto dei trattini «—». Lascia i trattini dove sono, oppure chiedi la modifica a chi vede gli importi di vendita.";
+
+/** Per ogni importo, la parola che dice di che cosa è: l'ultima di almeno quattro lettere prima di lui. */
+const paroleVicine = (testo: string): string[] => testo.split(IMPORTI_E_TRATTI).map(pezzo => {
+  const parole = pezzo.toLowerCase().match(/\p{L}{4,}/gu);
+  return parole ? parole[parole.length - 1] : "";
+});
+
+/** Le stesse parole in un altro ordine: ha spostato le frasi, e gli importi che non vede non le seguono. */
+function frasiSpostate(salvato: string, inviato: string): boolean {
+  const prima = paroleVicine(salvato), ora = paroleVicine(inviato);
+  const unaVolta = (parola: string, elenco: string[]) => elenco.includes(parola) && elenco.indexOf(parola) === elenco.lastIndexOf(parola);
+  const posti = prima.filter(parola => parola && unaVolta(parola, prima) && unaVolta(parola, ora)).map(parola => ora.indexOf(parola));
+  return posti.some((posto, i) => i > 0 && posto < posti[i - 1]);
+}
 
 /** Il testo inviato, con gli importi già salvati al posto dei trattini. Se i trattini non tornano ci si ferma: tirare a indovinare vuol dire perdere un prezzo. */
 function testoConImporti(inviato: string, salvato: string | undefined): string {
@@ -68,23 +82,29 @@ function testoConImporti(inviato: string, salvato: string | undefined): string {
   if (mostrato === salvato) return inviato;
   if (mostrato === inviato) return salvato;
   const prima = salvato.match(IMPORTI_E_TRATTI) ?? [], ora = inviato.match(IMPORTI_E_TRATTI) ?? [];
-  if (prima.length !== ora.length) throw new Error(TRATTINI_DA_LASCIARE);
+  if (prima.length !== ora.length || frasiSpostate(salvato, inviato)) throw new Error(TRATTINI_DA_LASCIARE);
   let posto = 0;
-  return inviato.replace(IMPORTI_E_TRATTI, pezzo => {
+  const rimesso = inviato.replace(IMPORTI_E_TRATTI, pezzo => {
     const salvatoQui = prima[posto++];
     return pezzo === TRATTO ? salvatoQui : pezzo;
   });
+  // «850 euro» rimesso in «—x» diventa «850 eurox»: non si riconosce più come importo, e chi non deve vederlo lo leggerebbe.
+  if (testoSenzaImporti(rimesso) !== testoSenzaImporti(inviato)) throw new Error(TRATTINI_DA_LASCIARE);
+  return rimesso;
 }
 
 /** La bozza inviata da chi non vede gli importi, con quelli già salvati rimessi al loro posto. Le voci nuove restano come le ha scritte. */
 export function conImportiSalvati(content: VariationDraft, salvata: VariationDraft | undefined): VariationDraft {
   if (!salvata) return content;
   const voci = new Map((salvata.lines ?? []).map(voce => [voce.id, voce]));
+  // Una voce col solo prezzo gli arriva vuota, e la finestra la toglie come una riga mai scritta: non l'ha tolta lui.
+  const arrivate = new Set(content.lines.map(voce => voce.id));
+  const soloPrezzo = (salvata.lines ?? []).filter(voce => !arrivate.has(voce.id) && !voce.description?.trim() && voce.price?.trim());
   const unita: VariationDraft = { ...content, amount: salvata.amount || content.amount,
-    lines: content.lines.map(voce => {
+    lines: [...content.lines.map(voce => {
       const prima = voci.get(voce.id);
       return prima ? { ...voce, description: testoConImporti(voce.description, prima.description), price: prima.price || voce.price } : voce;
-    }) };
+    }), ...soloPrezzo] };
   for (const campo of TESTI) unita[campo] = testoConImporti(content[campo] ?? "", salvata[campo]);
   return unita;
 }
