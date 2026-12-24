@@ -25,7 +25,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (tabella: string) => {
     const q = {
       select: (colonne: string) => { m.letture(tabella, colonne); return q; }, eq: () => q, order: () => q, limit: () => q, in: () => q,
-      upsert: (riga: unknown) => { m.allega(tabella, riga); return q; },
+      insert: (riga: unknown) => { m.allega(tabella, riga); return q; },
       single: async () => ({ data: { id: "allegato" }, error: null as null }),
       then: (ok: (r: unknown) => unknown) => Promise.resolve({ data: m.righe[tabella] ?? [], error: null }).then(ok),
     };
@@ -90,4 +90,6 @@ it("chi allega vede la spiegazione dell'AI, ma sull'allegato resta scritta quell
   fireEvent.click(screen.getByRole("button", { name: "Allega" }));
   await waitFor(() => expect(m.allega).toHaveBeenCalledOnce());
   expect(m.allega).toHaveBeenCalledWith("entity_attachments", expect.objectContaining({ entity_id: "ordine-1", link_confidence: 0.88, user_confirmed: true, link_reasoning: SPIEGAZIONE_SENZA_IMPORTI }));
+  // I collegamenti li legge tutta l'azienda: dei dati letti nel documento, prezzi compresi, non ci va niente.
+  expect(JSON.stringify(m.allega.mock.calls)).not.toMatch(/ai_payload|2005|€/);
 });

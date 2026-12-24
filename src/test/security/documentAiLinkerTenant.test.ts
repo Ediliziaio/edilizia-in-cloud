@@ -4,14 +4,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const azienda = "d2000000-0000-4000-a000-000000000002";
 const altra = "d2000000-0000-4000-a000-000000000003";
 const utente = "1dbe6ceb-6b04-4d43-a617-8a709cb22f07";
+type Riga = Record<string, unknown>;
 const stato = vi.hoisted(() => ({ authRpc: vi.fn(), createUserClient: vi.fn(), handler: null as null | ((req: Request) => Promise<Response>),
   analysis: null as null | Record<string, unknown>, accesso: vi.fn(), rpc: vi.fn(), provider: vi.fn(), query: vi.fn(), insert: vi.fn(),
+  /** Tutti gli ordini che stanno nel database: il servizio li legge tutti. */
+  ordini: [] as Record<string, unknown>[],
+  /** Quali righe dà il database a chi importa, dalla tabella coi prezzi e dalla vista senza. */
+  visibili: { purchase_orders: [], purchase_orders_senza_prezzi: [] } as Record<string, string[]>,
+  /** Chi legge gli ordini, da dove, quali colonne e quali id. */
+  letture: [] as { chi: string; tabella: string; colonne: string; id: string[] }[],
+  guasto: null as null | string,
+  /** Una lettura come la fa PostgREST: filtra, ordina e taglia le righe. */
+  leggiOrdini(chi: string, tabella: string, righe: Record<string, unknown>[]) {
+    let trovate = [...righe], colonne = "";
+    const ordine: [string, boolean][] = [];
+    const lettura = {
+      select: (c: string) => { colonne = c; return lettura; },
+      eq: (campo: string, valore: unknown) => { trovate = trovate.filter(r => r[campo] === valore); return lettura; },
+      in: (campo: string, valori: unknown[]) => { trovate = trovate.filter(r => valori.includes(r[campo])); return lettura; },
+      order: (campo: string, { ascending = true } = {}) => { ordine.push([campo, ascending]); return lettura; },
+      limit: (quante: number) => {
+        trovate.sort((a, b) => { for (const [c, su] of ordine) { const d = String(a[c]).localeCompare(String(b[c])); if (d) return su ? d : -d; } return 0; });
+        trovate = trovate.slice(0, quante); return lettura;
+      },
+      then: (ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) => {
+        stato.letture.push({ chi, tabella, colonne, id: trovate.map(r => String(r.id)) });
+        return Promise.resolve(stato.guasto === `${chi} ${tabella}` ? { data: null, error: { message: "lettura non riuscita" } } : { data: trovate, error: null }).then(ok, ko);
+      },
+    };
+    return lettura;
+  },
 }));
 vi.mock("https://esm.sh/@supabase/supabase-js@2", () => ({ createClient: (...args: unknown[]) => stato.createUserClient(...args) }));
 vi.mock("../../../supabase/functions/_shared/auth.ts", () => ({
   requireAuth: async () => ({ userId: utente, supabaseAdmin: {
     rpc: stato.rpc,
     from: (table: string) => {
+      if (table === "purchase_orders") return stato.leggiOrdini("servizio", table, stato.ordini);
       const query = { select: () => query, eq: (...args: unknown[]) => { stato.query(table, ...args); return query; },
         maybeSingle: async () => ({ data: stato.analysis, error: null as null }), insert: stato.insert };
       return query;
@@ -25,11 +54,19 @@ vi.mock("../../../supabase/functions/_shared/headers.ts", () => ({ getCorsHeader
 }));
 vi.mock("../../../supabase/functions/_shared/aiRouter.ts", () => ({ aiRouterComplete: (...args: unknown[]) => stato.provider(...args) }));
 vi.mock("../../../supabase/functions/_shared/directAiLedger.ts", () => ({ buildStableAiIdempotencyKey: async () => "key" }));
+const ordine = (id: string, altro: Riga = {}): Riga => ({ id, oda_number: id, company_id: azienda, supplier_id: "s", status: "inviato", total: 100, issue_date: "2026-11-01",
+  expected_delivery_date: null, order_id: null, orders: null, ...altro });
+/** Gli ordini del database e, se non si dice altro, li vede tutti chi importa: chi vede i prezzi dalla tabella. */
+function conOrdini(ordini: Riga[], visibili = ordini.map(o => String(o.id)), da = "purchase_orders") {
+  stato.ordini = ordini; stato.visibili = { purchase_orders: [], purchase_orders_senza_prezzi: [], [da]: visibili };
+}
 const ddt = (name = "Fornitore autorizzato") => ({ mittente: { ragione_sociale: name, partita_iva: "12345678901" }, righe_merce: [{ descrizione: "Cemento", quantita: 2 }] });
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks();
   stato.authRpc.mockResolvedValue({ data: false, error: null as null });
-  stato.createUserClient.mockReturnValue({ rpc: stato.authRpc }); stato.handler = null;
+  stato.createUserClient.mockReturnValue({ rpc: stato.authRpc,
+    from: (tabella: string) => stato.leggiOrdini("chi importa", tabella, stato.ordini.filter(o => stato.visibili[tabella].includes(String(o.id)))) });
+  stato.handler = null; stato.letture = []; stato.guasto = null; conOrdini([]);
   stato.analysis = { company_id: azienda, doc_type: "ddt", structured_fields: ddt(), storage_bucket: "documenti-smart", storage_path: `${azienda}/bolla.pdf`, file_name: "bolla.pdf" };
   stato.accesso.mockImplementation(async (_db: unknown, _user: string, company: string) => {
     if (company !== azienda) throw new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
@@ -86,12 +123,11 @@ describe("Linker reale: azienda del documento autorevole", () => {
 });
 
 function ranking(content: string) {
-  const candidati = ["PO-A", "PO-B"].map(purchase_order_id => ({ purchase_order_id, oda_number: purchase_order_id, combined_score: 0.8, total_eur: 100, status: "inviato" }));
+  // Il documento non ha totale né data: tutti e due gli ordini partono da 0,80.
+  conOrdini([ordine("PO-A"), ordine("PO-B")]);
   stato.rpc.mockImplementation(async (name: string) => ({ data: name === "get_link_policy"
     ? { always_confirm: false, auto_execute_threshold: 0.8, show_alternatives: true }
-    : name === "ddt_find_supplier_candidates"
-      ? [{ supplier_id: "s", supplier_name: "Fornitore autorizzato", match_kind: "vat_exact", score: 1 }]
-      : candidati, error: null as null }));
+    : [{ supplier_id: "s", supplier_name: "Fornitore autorizzato", match_kind: "vat_exact", score: 1 }], error: null as null }));
   stato.provider.mockResolvedValue({ content, modelUsed: "test", totalTokens: 10, costRealEur: 0.01, costBilledEur: 0.02 });
 }
 
@@ -143,11 +179,12 @@ describe("Linker reale: ranking da dati non fidati", () => {
 
 
 describe("Permessi degli endpoint documentali diretti", () => {
-  it.each(["utente_sola_lettura", "utente_bloccato", "e_solo_campo"])("nega %s prima del provider e delle scritture", async permesso => {
+  it.each(["utente_sola_lettura", "utente_bloccato", "e_solo_campo", "utente_e_cliente_esterno"])("nega %s prima del provider e delle scritture", async permesso => {
     stato.authRpc.mockImplementation(async (name: string) => ({data: name === permesso, error: null}));
     const result = await chiama();
     expect(result.status).toBe(403);
     expect(stato.rpc).not.toHaveBeenCalled(); expect(stato.provider).not.toHaveBeenCalled(); expect(stato.insert).not.toHaveBeenCalled();
+    expect(stato.letture).toEqual([]);
     expect(stato.createUserClient.mock.calls[0][2].global.headers.Authorization).toBe("Bearer user-test-token");
   });
   it.each([{data: null, error: {message: "offline"}}, {data: null, error: null}, {data: "false", error: null}])("non autorizza con risposta permessi non verificabile %j", async risposta => {
@@ -173,10 +210,9 @@ describe("Il totale degli ordini arriva solo a chi vede i costi", () => {
     vi.resetModules(); stato.insert.mockClear(); stato.provider.mockClear(); stato.authRpc.mockClear(); stato.createUserClient.mockClear();
     ranking(JSON.stringify({ best_reasoning: SPIEGAZIONE, rankings: [
       { purchase_order_id: "PO-B", ai_score: 0.9, reasoning: SPIEGAZIONE }, { purchase_order_id: "PO-A", ai_score: 0.2, reasoning: SPIEGAZIONE }] }));
-    const candidati = [["PO-A", 2005.05], ["PO-B", null]].map(([purchase_order_id, total_eur]) =>
-      ({ purchase_order_id, oda_number: purchase_order_id, combined_score: 0.8, total_eur, status: "inviato", order_id: "commessa" }));
-    const finto = stato.rpc.getMockImplementation()!;
-    stato.rpc.mockImplementation(async (nome: string) => nome === "ddt_find_purchase_order_candidates" ? { data: candidati, error: null } : finto(nome));
+    const vede = (risposta as { data: unknown }).data === true;
+    conOrdini([ordine("PO-A", { total: 2005.05, order_id: "commessa" }), ordine("PO-B", { total: null, order_id: "commessa" })], undefined,
+      vede ? "purchase_orders" : "purchase_orders_senza_prezzi");
     permesso(risposta);
     const { status, body } = await chiama(); expect(status).toBe(200);
     return { body, salvate: stato.insert.mock.calls[0][0] as Record<string, unknown>[], modello: stato.provider.mock.calls[0][0].messages };
@@ -227,4 +263,60 @@ describe("Il totale degli ordini arriva solo a chi vede i costi", () => {
       expect(chiave).toBe("public-anon-test"); expect(opzioni.global.headers.Authorization).toBe("Bearer user-test-token");
     }
   });
+});
+
+describe("Si propongono solo gli ordini che può vedere chi importa", () => {
+  const nomi = () => stato.rpc.mock.calls.map(([nome]) => nome);
+  const proposti = (body: { suggestions: { entity_id: string }[] }) => body.suggestions.map(s => s.entity_id);
+  const valutati = () => ["PO-VISTO", "PO-NASCOSTO"].filter(id => JSON.stringify(stato.provider.mock.calls[0][0].messages).includes(id));
+
+  it.each(["purchase_orders", "purchase_orders_senza_prezzi"])("da %s: l'altro ordine non arriva a chi importa, al modello, alle proposte salvate", async da => {
+    ranking(JSON.stringify({ rankings: [{ purchase_order_id: "PO-VISTO", ai_score: 0.9 }, { purchase_order_id: "PO-NASCOSTO", ai_score: 1 }] }));
+    conOrdini([ordine("PO-VISTO"), ordine("PO-NASCOSTO")], ["PO-VISTO"], da);
+    const { status, body } = await chiama();
+    expect(status).toBe(200); expect(proposti(body)).toEqual(["PO-VISTO"]); expect(JSON.stringify(body)).not.toContain("NASCOSTO");
+    expect(valutati()).toEqual(["PO-VISTO"]); expect(JSON.stringify(stato.insert.mock.calls)).not.toContain("NASCOSTO");
+    // Il servizio, che vedrebbe tutto, legge i totali solo degli ordini già visti da chi importa.
+    expect(stato.letture.filter(l => l.chi === "servizio").map(l => l.id)).toEqual([["PO-VISTO"]]);
+  });
+
+  it("chi importa legge solo quali sono, col suo token e nell'azienda del documento", async () => {
+    ranking("{}"); await chiama({ company_id: azienda.toUpperCase() });
+    expect(stato.letture.filter(l => l.chi === "chi importa").map(l => [l.tabella, l.colonne])).toEqual([["purchase_orders", "id"], ["purchase_orders_senza_prezzi", "id"]]);
+    const { headers } = stato.createUserClient.mock.calls.at(-1)![2].global;
+    expect(headers).toEqual({ Authorization: "Bearer user-test-token", "x-azienda-scheda": azienda });
+  });
+
+  it("non passa più dalla funzione che dà i totali di tutti gli ordini: con le regole commerciali rispondeva un errore", async () => {
+    ranking("{}"); expect((await chiama()).status).toBe(200);
+    expect(nomi()).toEqual(["get_link_policy", "ddt_find_supplier_candidates"]);
+  });
+
+  it("un ordine visibile non resta fuori perché cinque nascosti somigliano di più al documento", async () => {
+    ranking("{}"); stato.analysis!.structured_fields = { ...ddt(), totali: { totale_documento_eur: 100 } };
+    conOrdini([...[1, 2, 3, 4, 5].map(n => ordine(`PO-NASCOSTO-${n}`)), ordine("PO-VISTO", { total: 900 })], ["PO-VISTO"]);
+    expect(proposti((await chiama()).body)).toEqual(["PO-VISTO"]);
+  });
+
+  it("restano fuori gli ordini di un altro fornitore o di un'altra azienda, le bozze, gli arrivati e gli annullati", async () => {
+    ranking("{}");
+    conOrdini([ordine("PO-1", { status: "confermato" }), ordine("PO-2", { status: "parziale" }), ordine("ALTRO-FORNITORE", { supplier_id: "altro" }), ordine("ALTRA-AZIENDA", { company_id: altra }),
+      ...["bozza", "ricevuto", "annullato"].map(status => ordine(status, { status }))]);
+    expect(proposti((await chiama()).body).sort()).toEqual(["PO-1", "PO-2"]);
+  });
+
+  it("chi non ne vede nessuno riceve un elenco vuoto, senza spendere una chiamata all'AI", async () => {
+    ranking("{}"); conOrdini([ordine("PO-NASCOSTO")], []);
+    const { status, body } = await chiama();
+    expect(status).toBe(200); expect(body.suggestions).toEqual([]); expect(body.auto_executable).toBe(false);
+    expect(stato.provider).not.toHaveBeenCalled(); expect(stato.insert).not.toHaveBeenCalled();
+  });
+
+  it.each(["chi importa purchase_orders", "chi importa purchase_orders_senza_prezzi", "servizio purchase_orders"])(
+    "se non riesce la lettura «%s» si dice, e non si risponde «nessun ordine»", async guasto => {
+      ranking("{}"); stato.guasto = guasto;
+      const { status, body } = await chiama();
+      expect(status).toBe(500); expect(body.error).toBe("oda match: lettura non riuscita");
+      expect(stato.provider).not.toHaveBeenCalled(); expect(stato.insert).not.toHaveBeenCalled();
+    });
 });
