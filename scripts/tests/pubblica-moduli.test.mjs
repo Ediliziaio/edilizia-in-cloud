@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { entry, unisci, moduli, verifica, stabile } from "../pubblica-moduli.mjs";
+import { entry, unisci, moduli, verifica, durate, stabile } from "../pubblica-moduli.mjs";
 
 function fixture(t) {
   const tmp = mkdtempSync(join(tmpdir(),"eic-moduli-"));
@@ -41,6 +41,26 @@ test("collisione bloccata prima della copia",t=>{
   writeFileSync(join(b,"assets-cb3/Login-11111111.js"),"diverso");
   assert.throws(()=>unisci(a,b),/stesso hash/);
   assert.equal(existsSync(join(a,"assets-cb3/index-22222222.js")),false);
+});
+test("la pagina 404 resta quella di ogni versione, e la prima volta la vecchia non ce l'ha",t=>{
+  const [a,b]=fixture(t);
+  const pagina=dir=>join(dir,"assets-cb3/404.html");
+  writeFileSync(pagina(b),"nuova");
+  assert.equal(unisci(a,b),4);
+  assert.equal(existsSync(pagina(a)),false);
+  writeFileSync(pagina(a),"vecchia");
+  assert.equal(unisci(a,b),0);
+  assert.equal(readFileSync(pagina(a),"utf8"),"vecchia");
+  assert.equal(readFileSync(pagina(b),"utf8"),"nuova");
+});
+test("un file che manca ferma tutto solo se al suo posto resta in memoria una pagina",async()=>{
+  const lunga="public, max-age=31536000, immutable";
+  const online=(status,durata)=>durate("/assets-cb3/index-11111111.js",async url=>
+    new Response("",url.includes("/manca-")?{status,headers:{"cache-control":durata}}:{headers:{"cache-control":lunga}}));
+  assert.equal(await online(404,"no-store"),`File presente: 200 ${lunga}. File che manca: 404 no-store`);
+  await online(200,"public, max-age=14400, must-revalidate"); // la versione di prima: quattro ore al massimo
+  await assert.rejects(online(200,lunga),/resta in memoria/);
+  await assert.rejects(online(200,"public, max-age=31536000"),/resta in memoria/);
 });
 test("HTML 200, modulo troncato e versione inattesa bloccano la pubblicazione",async t=>{
   const [a,b]=fixture(t);

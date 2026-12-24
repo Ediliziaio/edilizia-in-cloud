@@ -13,12 +13,13 @@ export function entry(html) {
 }
 
 // Entrambe le pubblicazioni contengono la stessa unione degli asset.
-// HTML, service worker, regole e file senza hash restano della rispettiva build.
+// HTML, service worker, regole e file senza hash restano della rispettiva build. Anche la pagina
+// per i file che mancano (public/assets-cb3/404.html): va insieme alla durata scritta nelle regole.
 export function unisci(old, next, budget = 20000) {
   function files(dir) {
     const names = [];
     for (const f of readdirSync(join(dir,prefix), {withFileTypes:true})) {
-      if (!f.isFile() || f.name.endsWith(".map")) continue;
+      if (!f.isFile() || f.name.endsWith(".map") || f.name === "404.html") continue;
       if (!/^[\w.+-]+-[\w-]{8,}\.(?:m?js|json|css|wasm|woff2?|ttf|svg|png|jpe?g|webp|avif)$/i.test(f.name)) {
         throw Error("Asset da verificare prima di pubblicare: "+f.name);
       }
@@ -79,6 +80,19 @@ export async function verifica(expected, assets, fetcher=fetch) {
   }
 }
 
+// Le durate come arrivano a chi usa l'app, per un file che c'è e per uno che manca. Si ferma solo se
+// al posto di quello che manca arriva una pagina che i browser terrebbero a lungo: resterebbe lì
+// anche dopo aver corretto.
+export async function durate(presente, fetcher=fetch) {
+  const chiedi = async path => {
+    const res = await fetcher(origin+path,{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000)});
+    return res.status+" "+res.headers.get("cache-control");
+  };
+  const manca = await chiedi(`${prefix}manca-${Date.now().toString(36)}.js`);
+  if (/^2.*(?:immutable|max-age=\d{6})/.test(manca)) throw Error("Un file che manca resta in memoria come se ci fosse: "+manca);
+  return `File presente: ${await chiedi(presente)}. File che manca: ${manca}`;
+}
+
 export async function stabile(check, pause=wait, attempts=14) {
   let ok=0;
   for(let i=0;i<attempts;i++) {
@@ -105,6 +119,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   } else if(phase==="bridge" || phase==="live") {
     if(phase==="bridge") await wait(30000);
-    await stabile(()=>verifica(phase==="bridge"?current:target,both));
+    let esito;
+    await stabile(async()=>{
+      await verifica(phase==="bridge"?current:target,both);
+      esito = await durate(target);
+    });
+    console.log(esito);
   } else throw Error("Fase sconosciuta");
 }
