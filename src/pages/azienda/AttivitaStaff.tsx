@@ -37,7 +37,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
 import { ArrowDown, ArrowRight, ArrowUp, CalendarRange, Check, CircleDot, Columns3, Flag, FolderKanban, Link2, MessageSquare, Paperclip } from "lucide-react";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, NuovoInTestata, TestataScheda } from "@/components/orders/TestataScheda";
 import { AccantoPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -1578,7 +1578,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               <SlidersHorizontal className="size-4" />
               {(groupBy !== "none" || areaView !== "all" || priorityFilter !== "all" || ordering !== "priority") && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" aria-hidden />}
             </Button>
-            <div className="ms-auto flex shrink-0 items-center gap-1.5">
+            <div className="ms-auto flex shrink-0 items-center gap-1.5 max-sm:contents">
               <Button type="button" variant="outline" size="sm" className="size-8 p-0 text-primary max-sm:hidden" title={tr("Chiedi a Silvio come prioritizzare")} aria-label={tr("Chiedi a Silvio come prioritizzare")}
                 onClick={() => {
                   const active = filteredTasks.filter(row => !isTaskDoneStatus(row.status, taskStatuses));
@@ -1590,14 +1590,16 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
                 }}>
                 <Sparkles className="size-4" />
               </Button>
-              {/* Computer: «Nuova» apre la scheda completa. Telefono: apre la riga di aggiunta
-                  veloce (titolo e invio). Silvio ha già il bottone centrale in basso. */}
+              {/* Computer: «Nuova» apre la scheda completa. Telefono: è il «+» della testata, come in ogni pagina, e
+                  apre la riga di aggiunta veloce (titolo e invio). Silvio ha già il bottone centrale in basso. */}
+              <NuovoInTestata dati={{ etichetta: tr("Nuova attività"), onClick: apriAggiunta, disabled: solaLettura, title: creaTitle }}>
               <Button size="sm" className={cn(BOTTONE_NUOVO, "hidden sm:inline-flex")} disabled={solaLettura || mutationBusy} title={creaTitle} onClick={() => openCreate(calendarDate || undefined)}>
                 <Plus className="h-3.5 w-3.5" />{tr("Nuova")}
               </Button>
               <Button size="sm" className={cn(BOTTONE_NUOVO, "h-9 sm:hidden")} disabled={solaLettura} title={creaTitle} onClick={apriAggiunta}>
                 <Plus className="h-4 w-4" />{tr("Nuova")}
               </Button>
+              </NuovoInTestata>
             </div>
           </div>
 
