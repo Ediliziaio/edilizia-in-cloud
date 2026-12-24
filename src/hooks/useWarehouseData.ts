@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { readAllOrderRows } from "@/lib/orders/listScope";
@@ -670,28 +670,6 @@ export function useWarehouseData(canViewCosts = false) {
     exportCsvUtil(rows, columns, `magazzino_${format(new Date(), "yyyy-MM-dd")}.csv`);
     toast.success("Esportazione completata", { description: `${filteredItems.length} articoli esportati.` });
   };
-
-  // M6/B9 — Real-time subscription: invalidate warehouse items on any change
-  // Debounced to avoid excessive invalidations from rapid multi-row updates
-  useEffect(() => {
-    if (!companyId) return;
-    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-    const channel = supabase
-      .channel(`warehouse-items-rt-${companyId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "order_items" }, () => {
-        if (debounceTimer) clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-          queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
-          queryClient.invalidateQueries({ queryKey: ["warehouse-purchase-items"] });
-        }, 500);
-      })
-      .subscribe();
-    return () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      supabase.removeChannel(channel);
-    };
-  }, [companyId, queryClient]);
 
   const isUpdating = updateItemStatusMutation.isPending || batchUpdateMutation.isPending || batchUpdateSectionMutation.isPending;
 

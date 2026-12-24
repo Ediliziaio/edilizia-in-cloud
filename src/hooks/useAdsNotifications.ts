@@ -3,7 +3,6 @@
  *
  * Eventi sottoscritti:
  *   • ad_spend_guard UPDATE → last_autopause_at cambia → toast "Campagna pausata"
- *   • meta_campaigns UPDATE → status cambia → toast contestuale
  *
  * Usa Supabase realtime channels. Idempotente: cancella la subscription
  * al cleanup del componente che lo monta.
@@ -37,9 +36,11 @@ export function useAdsNotifications(companyId: string | undefined) {
             last_autopause_at: string | null;
             last_autopause_reason: string | null;
           };
-          // Notifica solo se è una NUOVA autopause (timestamp diverso)
+          // Solo per una pausa appena avvenuta: ogni altra modifica del guardiano (un tetto, una
+          // soglia) porta con sé la data di quella vecchia.
           if (
             newRow.last_autopause_at &&
+            Date.now() - Date.parse(newRow.last_autopause_at) < 15 * 60_000 &&
             newRow.last_autopause_at !== lastAutopauseRef.current
           ) {
             lastAutopauseRef.current = newRow.last_autopause_at;
@@ -56,44 +57,8 @@ export function useAdsNotifications(companyId: string | undefined) {
       )
       .subscribe();
 
-    // Channel per meta_campaigns (status changes)
-    const campaignChannel = supabase
-      .channel(`ads-campaigns-${companyId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "meta_campaigns",
-          filter: `company_id=eq.${companyId}`,
-        },
-        (payload) => {
-          const newRow = payload.new as { name: string; status: string; publish_error: string | null };
-          const oldRow = payload.old as { status: string };
-          if (newRow.status === oldRow.status) return;
-
-          if (newRow.status === "error" && newRow.publish_error) {
-            toast.error(`Errore pubblicazione: ${newRow.name}`, {
-              description: newRow.publish_error.substring(0, 200),
-              duration: 10000,
-            });
-          } else if (newRow.status === "active" && oldRow.status !== "active") {
-            toast.success(`Campagna LIVE: ${newRow.name}`, {
-              duration: 5000,
-            });
-          } else if (newRow.status === "paused" && oldRow.status === "active") {
-            toast.info(`Campagna messa in pausa: ${newRow.name}`, {
-              duration: 5000,
-            });
-          }
-          qc.invalidateQueries({ queryKey: ["meta-campaigns"] });
-        },
-      )
-      .subscribe();
-
     return () => {
       void supabase.removeChannel(guardChannel);
-      void supabase.removeChannel(campaignChannel);
     };
   }, [companyId, qc]);
 }

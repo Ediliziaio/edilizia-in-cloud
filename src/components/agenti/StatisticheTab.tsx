@@ -2,8 +2,8 @@ import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import {AndamentoAI} from "./AndamentoAI";
 import {useCompanyAiSpendStats} from "@/hooks/ai-provider";
 import {giorniAI,importoAI,scaricaDatiAI,tassoAI} from "@/lib/agentMeasures";
-import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,30 +36,10 @@ const TIPO_LABELS: Record<string, string> = {
 export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:number;cambiaPeriodo?:(n:number)=>void;apriCrediti?:()=>void}={}) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
-  const queryClient = useQueryClient();
   const [locale, scegli] = useState(30);
   const giorni=String(periodo??locale);
   const setGiorni=(s:string)=>(cambiaPeriodo??scegli)(Number(s));
   const consumi=useCompanyAiSpendStats({days:Number(giorni)});
-
-  // Realtime subscription: invalida le query stats ad ogni nuova conversazione
-  useEffect(() => {
-    if (!companyId) return;
-    // Nome nuovo a ogni apertura: supabase-js restituisce il canale già esistente con lo
-    // stesso nome e, se è ancora iscritto (riapertura veloce della scheda), `.on()` lancia
-    // un errore che fa cadere la pagina. Stesso guasto corretto in useFinancialLive.
-    let channel = supabase.channel(`ai-stats-realtime:${companyId}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
-    for (const table of ["ai_agent_conversations", "ai_conversations_v2", "ai_chat_sessions", "public_chat_sessions", "ai_credit_usage", "ai_credit_transactions", "ai_agents_v2"]) {
-      channel = channel.on("postgres_changes", {
-        event: "*", schema: "public", table, filter: `company_id=eq.${companyId}`,
-      }, () => {
-        queryClient.invalidateQueries({ queryKey: ["ai-analytics", companyId] });
-        queryClient.invalidateQueries({ queryKey: ["ai-company-stats", companyId] });
-      });
-    }
-    channel.subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [companyId, queryClient]);
 
   const { data: analytics, isLoading, isError, refetch, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ["ai-analytics", companyId, giorni],

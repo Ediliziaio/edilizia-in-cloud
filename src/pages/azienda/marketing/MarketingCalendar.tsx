@@ -332,59 +332,14 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
   const [selectedCalendarIds, setSelectedCalendarIds] = useMarketingSelection(scope && scope + ":calendars", calendars);
   const [selectedUserIds, setSelectedUserIds] = useMarketingSelection(scope && scope + ":users", users);
 
-  // 2026-05-26: Realtime bidirezionale.
-  //
-  // Quando il webhook Google notifica un cambiamento (evento creato/modificato/
-  // cancellato su Google Calendar), la edge function `google-calendar-webhook`
-  // aggiorna la tabella `google_calendar_busy_slots`. Con questo listener
-  // Supabase Realtime invalidiamo la cache UI in tempo reale → l'utente vede
-  // gli eventi Google senza ricaricare la pagina.
-  //
-  // Stesso pattern per `appointments`: se un collega crea un appuntamento da
-  // un altro device, lo vediamo apparire istantaneamente.
+  // Se un collega (o la pagina di prenotazione) crea un appuntamento, compare senza ricaricare.
+  // Qui NON si ascoltano le tabelle dei calendari esterni (Google, Apple, Outlook): sono fuori dalla
+  // pubblicazione realtime di proposito (migrazione 20281012100000, erano il 94% del traffico) e,
+  // messe su questo canale, facevano rifiutare l'intera iscrizione, appuntamenti compresi.
   useEffect(() => {
     if (!companyId) return;
     const channel = supabase
       .channel(`marketing-calendar-realtime-${companyId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "google_calendar_busy_slots",
-          filter: `company_id=eq.${companyId}`,
-        },
-        () => {
-          // Debounce naturale via React Query: invalidate accoda la refetch
-          void queryClient.invalidateQueries({ queryKey: ["gcal-busy-slots", companyId] });
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "apple_calendar_busy_slots",
-          filter: `company_id=eq.${companyId}`,
-        },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["apple-busy-slots", companyId] });
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          // outlook_calendar_busy_slots e' una VISTA su questa tabella: si
-          // ascolta la tabella (migrazione 20280911110002) e si rilegge la vista.
-          table: "outlook_calendar_events",
-          filter: `company_id=eq.${companyId}`,
-        },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ["outlook-busy-slots", companyId] });
-        },
-      )
       .on(
         "postgres_changes",
         {

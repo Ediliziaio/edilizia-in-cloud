@@ -1214,6 +1214,7 @@ jobs:
           src/test/logic/primePagineCancellabili.test.ts
           src/test/logic/kanbanCancellazioneCoda.test.tsx
           src/test/logic/shareSubscription.test.ts
+          src/test/logic/ascoltiRealtimePubblicati.test.ts
           src/test/ui/chatUnreadSharedRealtime.test.tsx
           src/test/logic/edgeWarmupConsoleSafety.test.ts
           src/test/logic/opportunitaTempoReale.test.tsx

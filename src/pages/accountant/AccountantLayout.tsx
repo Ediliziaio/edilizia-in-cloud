@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyChangeRequests } from "@/hooks/accountant/useAccountantChangeRequests";
-import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications, useAccountantNotificationsRealtime } from "@/hooks/accountant/useAccountantPortalData";
+import { useAccountantCompanies, useAccountantFirm, useAccountantNotifications } from "@/hooks/accountant/useAccountantPortalData";
 import { doveSonoStudio } from "@/lib/commercialista/menuStudio";
 import logo from "@/assets/edilizia-in-cloud-logo.webp";
 
@@ -21,7 +21,6 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
   const { signOut } = useAuth();
   const { data: firm, isLoading, isError, refetch } = useAccountantFirm();
   const { data: companies = [] } = useAccountantCompanies();
-  useAccountantNotificationsRealtime();
   const { data: notifications = [] } = useAccountantNotifications();
   const { data: richieste = [] } = useMyChangeRequests(firm?.id);
   const esci = async () => { await signOut(); navigate("/commercialista-login"); };
