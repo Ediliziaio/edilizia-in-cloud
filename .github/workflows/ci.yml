@@ -1305,6 +1305,9 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/ui/authSessionRecovery.test.tsx
+          src/test/ui/aziendaAllApertura.test.tsx
+          src/test/logic/aziendaServer.test.tsx
+          src/test/logic/oraDelServer.test.ts
           src/test/logic/authFetch.test.ts
           src/test/security/revocaSessioniAccessoVero.test.ts
           src/test/ui/rapportiniCommesse.test.tsx

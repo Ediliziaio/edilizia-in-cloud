@@ -1,3 +1,5 @@
+import { fermoDaPrima } from "@/lib/aperturaPagina";
+
 /**
  * Confronto fra l'azienda mostrata dalla schermata e quella usata dal server.
  *
@@ -68,6 +70,22 @@ export function testoAvviso(
     dettaglio:
       "L'ha cambiata un'altra finestra. Elenchi vuoti o salvataggi sull'azienda sbagliata: riallinea prima di continuare.",
   };
+}
+
+/**
+ * Il server era già su quest'azienda quando la pagina ha cominciato a leggere?
+ *
+ * Non basta che la riga dica l'azienda giusta adesso: può averla scritta un attimo
+ * fa un'altra scheda, dopo che questa aveva già letto con l'azienda di prima. Nel
+ * dubbio (nessuna riga, data che non si legge, ora del server sconosciuta) la
+ * risposta è no.
+ */
+export function sceltaFermaDaPrima(
+  riga: { company_id: string; updated_at: string } | null | undefined,
+  azienda: string | null,
+  aperturaMs: number | null,
+): boolean {
+  return !!riga && !!azienda && riga.company_id === azienda && fermoDaPrima(riga.updated_at, aperturaMs);
 }
 
 // ── Avviso fra le schede dello stesso browser ───────────────────────────────
