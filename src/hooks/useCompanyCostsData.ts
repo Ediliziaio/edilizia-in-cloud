@@ -9,7 +9,7 @@ import { format, isWithinInterval, startOfMonth, endOfMonth, addMonths, addDays,
 import { it } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import { excludeArchivedOrders, loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
+import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
 import {
   stimaPersonale,
@@ -205,8 +205,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const { data: commissionCosts = [], isLoading: isLoadingCommissions } = commissionsQuery;
 
   // Query orders for linking
-  // Margine e valore medio VERI dalle commesse degli ultimi 12 mesi (stessa
-  // vista di scheda commessa e CdG). Attenzione ai nomi della vista: il
+  // Margine e valore medio VERI dalle commesse degli ultimi 12 mesi (stessi
+  // numeri di scheda commessa e CdG). Attenzione ai nomi delle colonne: il
   // ricavo è preventivo_totale (contratto + variazioni approvate) e
   // "consuntivo" è la SOMMA DEI COSTI, non il fatturato. Contano solo le
   // commesse con entrambe le facce (>0); senza, si torna alle ipotesi
@@ -216,17 +216,10 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     queryFn: async (): Promise<{ marginePerc: number; commessaMedia: number } | null> => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      // le commesse nel cestino non fanno media
-      const archivedIds = await loadArchivedOrderIds(companyId!);
-      const data = await leggiTutteLeRighe((da, a) => excludeArchivedOrders((supabase as any)
-        .from("v_ordine_marginalita")
-        .select("preventivo_totale, consuntivo", { count: "exact" })
-        .eq("company_id", companyId!)
-        .gt("preventivo_totale", 0)
-        .gt("consuntivo", 0)
-        .gte("created_at", cutoff.toISOString())
-        .order("id").range(da, a), archivedIds));
-      const rows = (data ?? []) as { preventivo_totale: number | null; consuntivo: number | null }[];
+      const commesse = await leggiEconomiaAzienda<{ preventivo_totale: number | null; consuntivo: number | null }>(
+        companyId!, { dal: cutoff, colonne: "preventivo_totale, consuntivo" },
+      );
+      const rows = commesse.filter((r) => Number(r.preventivo_totale) > 0 && Number(r.consuntivo) > 0);
       if (rows.length === 0) return null;
       const ricavi = rows.reduce((s, r) => s + (Number(r.preventivo_totale) || 0), 0);
       const costi = rows.reduce((s, r) => s + (Number(r.consuntivo) || 0), 0);
@@ -239,7 +232,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     enabled: !!companyId,
     staleTime: 5 * 60 * 1000,
   });
-  const margineReale = margineRealeQuery.data ?? null;
+  // undefined = non ancora letto, o lettura non riuscita; null = letto, e nessuna commessa ha un consuntivo.
+  const margineReale = margineRealeQuery.data;
 
   // Rate mensili dei finanziamenti attivi (cg_loans): servono al "secondo
   // pareggio" del manuale (cap. 31) — il break-even che copre anche la banca.
@@ -895,8 +889,11 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     allCostsUnfiltered,
     senzaScadenzaStats,
     monthlyRevenue,
+    // Le ipotesi valgono solo se la lettura è riuscita: finché non arriva, o se non arriva, il pareggio non si inventa.
     breakEvenData: margineReale
       ? calculateBreakEven(fixedCosts, monthlyRevenue, margineReale.commessaMedia, margineReale.marginePerc, true)
-      : calculateBreakEven(fixedCosts, monthlyRevenue),
+      : margineReale === null ? calculateBreakEven(fixedCosts, monthlyRevenue) : undefined,
+    breakEvenNonLetto: margineReale === undefined && margineRealeQuery.isError,
+    riprovaBreakEven: () => { void margineRealeQuery.refetch(); },
   };
 }

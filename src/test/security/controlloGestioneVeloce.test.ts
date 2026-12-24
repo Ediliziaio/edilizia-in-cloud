@@ -4,7 +4,8 @@
  *
  * Il 23/12/2026, nelle aziende con più dati, queste tre letture impiegavano da 2,5 a quasi 5 secondi, e di più quando
  * partono insieme: il limite è 8. Non era la quantità di dati: gli stessi conti si rifacevano più volte. Le corregge
- * 20300122190000.
+ * 20300122190000. La stessa formula letta per un'azienda intera da Costi aziendali e Marginalità cantieri (da 4,6 a 5,2
+ * secondi, e una volta oltre gli 8) la corregge 20300125173000.
  *
  * Qui si tengono ferme due cose:
  *  - le funzioni nuove restituiscono gli stessi numeri e gli stessi rifiuti di quelle di prima
@@ -21,6 +22,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const CARTELLA = "supabase/migrations";
 const MIGRAZIONE = "20300122190000_controllo_gestione_veloce.sql";
+const PER_AZIENDA = "20300125173000_economia_commesse_azienda.sql";
 const DATI = "src/test/fixtures/controllo-gestione-veloce";
 const migrazione = readFileSync(`${CARTELLA}/${MIGRAZIONE}`, "utf8");
 const prima = readFileSync(`${DATI}/prima.sql`, "utf8");
@@ -67,15 +69,17 @@ beforeAll(async () => {
   await db.exec("grant usage on schema prima to authenticated, service_role");
   // Come in produzione: chi ha permessi pieni non legge la copia «raw» da sé, ci arriva dal controllo commerciale.
   await db.exec("revoke execute on function private.commercial_raw_rpc_7001(uuid,integer,text) from public");
-  // La migrazione intera, due volte: la seconda non deve cambiare niente.
+  // Le due migrazioni intere, ognuna due volte: la seconda non deve cambiare niente.
   const impronte = () => valore<string>(`select string_agg(p.oid::regprocedure||md5(p.prosrc)||coalesce(p.proconfig::text,'')||coalesce(p.proacl::text,''),',' order by p.oid)
     ||(select string_agg(signature||md5(original_definition),',' order by signature) from private.commercial_rpc_versions) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private')`);
-  const inizio = await impronte();
-  await db.exec(migrazione);
-  const una = await impronte();
-  expect(una).not.toBe(inizio);
-  await db.exec(migrazione);
-  expect(await impronte()).toBe(una);
+  for (const testo of [migrazione, readFileSync(`${CARTELLA}/${PER_AZIENDA}`, "utf8")]) {
+    const inizio = await impronte();
+    await db.exec(testo);
+    const una = await impronte();
+    expect(una).not.toBe(inizio);
+    await db.exec(testo);
+    expect(await impronte()).toBe(una);
+  }
 });
 afterAll(async () => { await db?.close(); });
 beforeEach(async () => { await imposta({}); });
@@ -180,9 +184,15 @@ describe("date dell'IVA", () => {
   });
 });
 
+const PERMESSI: Record<string, string>[] = [{}, { azienda: "2" }, { azienda: "3", senza_costi: "si" }, { senza_margini: "si" }, { senza_importi: "si" }, { diritti_vuoti: "si" }, { cliente: "si", solo_mie: "si" },
+  { solo_mie: "si" }, { regole: "si" }, { regole: "si", senza_costi: "si" }, { solo_campo: "si" }, { super: "si" }, { ruolo: "service_role" }, { senza_permesso: "si" }, { azienda: "9" }];
+/** Le due letture che scelgono prima le commesse e poi eseguono la formula intera solo su di loro. */
+const SOLO_LE_CHIESTE: [string, (elenco: string) => string, string][] = [
+  ["per id", (elenco) => `private.office_order_economics_by_ids(${elenco})`, CIFRE],
+  ["per azienda", (elenco) => `public.economia_commesse_azienda(public.uid('azienda',1),p_ids=>${elenco})`, "c.*"],
+];
+
 describe("marginalità delle commesse", () => {
-  const PERMESSI: Record<string, string>[] = [{}, { azienda: "2" }, { azienda: "3", senza_costi: "si" }, { senza_margini: "si" }, { senza_importi: "si" }, { diritti_vuoti: "si" }, { cliente: "si", solo_mie: "si" },
-    { solo_mie: "si" }, { regole: "si" }, { regole: "si", senza_costi: "si" }, { solo_campo: "si" }, { super: "si" }, { ruolo: "service_role" }, { senza_permesso: "si" }, { azienda: "9" }];
   const FILTRI = ["null,null", "2026,null", "2025,'completato'", "2026,'in_corso'", "2025,null", "2024,null", "2026,'completato'", "2025,'assistenza'", "2026,'annullato'", "null,'programmazione'", "2020,null"];
   /** La lettura coi permessi pieni («raw») o coi propri («rls»), come utente dell'app. */
   const leggi = async (schema: string, copia: string, argomenti: string) => {
@@ -253,33 +263,34 @@ describe("marginalità delle commesse", () => {
     }
   });
 
-  it("chi cambia la formula delle commesse la cambia anche qui, comunque la scriva", async () => {
-    const elenco = "array(select public.uid('commessa',n) from generate_series(1,60) n)";
+  it.each(SOLO_LE_CHIESTE)("chi cambia la formula delle commesse la cambia anche qui, comunque la scriva: %s", async (_, da, cifre) => {
+    // Tutte della prima azienda: chi legge è anche cliente di commesse altrui, che la lettura per azienda non dà.
+    const elenco = "array(select public.uid('commessa',4*n) from generate_series(1,60) n)";
     const corpo = await valore<string>("select prosrc from pg_proc where oid='private.office_order_economics_projection()'::regprocedure");
     const riscrivi = (testo: string, linguaggio = "sql", percorso = "") => db.exec(`create or replace function private.office_order_economics_projection() returns setof private.office_order_economics_base language ${linguaggio} stable security definer set search_path to '${percorso}' as $nuovo$${testo}$nuovo$`);
-    const primaCifra = await esito(`select sum(consuntivo) from private.office_order_economics_by_ids(${elenco})`);
+    const primaCifra = await esito(`select sum(consuntivo) from ${da(elenco)}`);
     const cambiato = corpo.replace("then b.consuntivo end", "then b.consuntivo+7 end");
     expect(cambiato).not.toBe(corpo);
     for (const [come, testo, linguaggio, percorso] of [["stessa forma", cambiato], ["punto e virgola e commento in coda", `${cambiato};\n -- fine`], ["con una CTE", `with tutte as (${cambiato}) select * from tutte`],
       ["due istruzioni", `select 1; ${cambiato}`], ["in plpgsql", `begin return query ${cambiato}; end`, "plpgsql"], ["con un altro percorso", cambiato.replace(/private\.office_visible_order/g, "office_visible_order"), "sql", "private"]] as [string, string, string?, string?][]) {
       await nellaProva(async () => {
         await riscrivi(testo, linguaggio, percorso);
-        const intera = await esito(`select ${CIFRE} from private.office_order_economics_projection() c where c.id=any(${elenco})`);
+        const intera = await esito(`select ${cifre} from private.office_order_economics_projection() c where c.id=any(${elenco})`);
         expect(intera, come).not.toMatch(/^[0-9A-Z]{5} /);
-        expect(await esito(`select * from private.office_order_economics_by_ids(${elenco})`), come).toBe(intera);
-        expect(await esito(`select sum(consuntivo) from private.office_order_economics_by_ids(${elenco})`), come).not.toBe(primaCifra);
+        expect(await esito(`select * from ${da(elenco)}`), come).toBe(intera);
+        expect(await esito(`select sum(consuntivo) from ${da(elenco)}`), come).not.toBe(primaCifra);
       });
     }
   });
 
-  it("se la formula intera smette di controllare da sola chi legge, si ferma invece di mostrare troppo", async () => {
+  it.each(SOLO_LE_CHIESTE)("se la formula intera smette di controllare da sola chi legge, si ferma invece di mostrare troppo: %s", async (_, da) => {
     await nellaProva(async () => {
       await db.exec("alter function private.office_order_economics_projection() security invoker");
-      expect(await esito("select * from private.office_order_economics_by_ids(array[public.uid('commessa',5)])")).toMatch(/^42501 .*non controlla più da sola chi legge/);
+      expect(await esito(`select * from ${da("array[public.uid('commessa',4)]")}`)).toMatch(/^42501 .*non controlla più da sola chi legge/);
     });
   });
 
-  it("un errore a metà lettura resta un errore: nessuna commessa si conta due volte", async () => {
+  it.each(SOLO_LE_CHIESTE)("un errore a metà lettura resta un errore, nessuna commessa si conta due volte: %s", async (_, da) => {
     const elenco = "array(select public.uid('commessa',n) from generate_series(1,240) n)";
     const corpo = await valore<string>("select prosrc from pg_proc where oid='private.office_order_economics_projection()'::regprocedure");
     await nellaProva(async () => {
@@ -288,7 +299,7 @@ describe("marginalità delle commesse", () => {
         if nextval('public.passi')=30 then raise exception 'inciampo' using errcode='42501'; end if; return true; end$$;
         create or replace function private.office_order_economics_projection() returns setof private.office_order_economics_base language sql stable security definer set search_path to ''
           as $nuovo$select x.* from (${corpo}) x where public.inciampa(x.id)$nuovo$`);
-      expect(await esito(`select * from private.office_order_economics_by_ids(${elenco})`)).toMatch(/^42501 .*inciampo/);
+      expect(await esito(`select * from ${da(elenco)}`)).toMatch(/^42501 .*inciampo/);
     });
   });
 
@@ -322,6 +333,88 @@ describe("marginalità delle commesse", () => {
       await db.exec(togli);
       expect(await esito(tutte), togli).not.toBe(pieno);
     });
+  });
+});
+
+describe("le commesse di un'azienda intera: Costi aziendali e Marginalità cantieri", () => {
+  /** Quello che le pagine chiedono alla funzione, e lo stesso filtro scritto sulle commesse. */
+  const SCELTE = [
+    ["", "true"],
+    [",p_interne=>false", "order_type is distinct from 'interna'"],
+    [",p_dal=>'2026-01-01'", "created_at>='2026-01-01'"],
+    [",p_dal=>'2025-06-01',p_interne=>false", "created_at>='2025-06-01' and order_type is distinct from 'interna'"],
+    [",p_ids=>array[public.uid('commessa',4),public.uid('commessa',5),public.uid('commessa',17),null]", "id in (public.uid('commessa',4),public.uid('commessa',5),public.uid('commessa',17))"],
+    [",p_ids=>'{}'", "false"],
+  ];
+  const funzione = (azienda: number, argomenti: string) => `public.economia_commesse_azienda(public.uid('azienda',${azienda})${argomenti})`;
+  /** Le commesse si scelgono qui da proprietario, come se le vedesse tutte: a nasconderle dev'essere la vista. */
+  const vista = async (azienda: number, filtro: string) => {
+    const ids = await valore<string>(`select coalesce(array_agg(id),'{}')::text from public.orders where company_id=public.uid('azienda',${azienda}) and deleted_at is null and ${filtro}`);
+    return `public.v_ordine_marginalita v where v.id=any('${ids}')`;
+  };
+  /** Come le legge l'app: col ruolo di chi è collegato, o del servizio. */
+  const daCollegato = async (ruolo: string, lettura: string) => {
+    await db.exec(`set role ${ruolo}`);
+    try { return await esito(lettura); } finally { await db.exec("reset role"); }
+  };
+
+  it("stesse commesse e stesse cifre della vista, per ogni permesso, azienda e filtro", async () => {
+    await db.exec("grant select on public.v_ordine_marginalita to service_role");
+    const visti = new Set<string>();
+    for (const permesso of [...PERMESSI, { ruolo: "service_role", regole: "si" }]) {
+      await imposta(permesso);
+      const ruolo = permesso.ruolo ?? "authenticated";
+      for (const azienda of [1, 2, 3, 9]) for (const [argomenti, filtro] of SCELTE) {
+        const attese = await daCollegato(ruolo, `select * from ${await vista(azienda, filtro)}`);
+        expect(attese).not.toMatch(/^[0-9A-Z]{5} /);
+        expect(await daCollegato(ruolo, `select * from ${funzione(azienda, argomenti)}`), `${JSON.stringify(permesso)} ${azienda} ${argomenti}`).toBe(attese);
+        visti.add(attese);
+      }
+    }
+    // I permessi e i filtri devono cambiare davvero il risultato, altrimenti il confronto non dice niente.
+    expect(visti.size).toBeGreaterThan(40);
+  });
+
+  it("chi non vede costi, importi o margini non li vede nemmeno qui", async () => {
+    const somma = (campo: string) => valore<number>(`select coalesce(sum(${campo}),0)::float8 from ${funzione(1, "")}`);
+    for (const campo of ["consuntivo", "preventivo_totale", "margine"]) expect(await somma(campo), campo).toBeGreaterThan(0);
+    for (const [permesso, nascosti] of [["senza_costi", ["consuntivo", "costo_acquisti", "costo_manodopera", "margine"]], ["senza_importi", ["preventivo_totale", "margine"]], ["senza_margini", ["margine"]]] as [string, string[]][]) {
+      await imposta({ [permesso]: "si" });
+      for (const campo of nascosti) expect(await somma(campo), `${permesso} ${campo}`).toBe(0);
+      expect(await valore<number>(`select count(*)::int from ${funzione(1, "")}`), permesso).toBeGreaterThan(20);
+    }
+  });
+
+  it("si controllano e si contano le sole commesse chieste, non quelle di tutte le aziende", async () => {
+    const vive = await valore<number>("select count(*)::int from public.orders where deleted_at is null");
+    for (const [argomenti, filtro] of SCELTE.slice(0, 3)) {
+      const chieste = await valore<number>(`select count(*)::int from ${funzione(1, argomenti)}`);
+      expect(chieste).toBeGreaterThan(5);
+      expect(chieste).toBeLessThan(vive / 3);
+      expect(await chiamate("conta_controlli", `select * from ${await vista(1, filtro)}`), argomenti).toBeGreaterThanOrEqual(vive);
+      expect(await chiamate("conta_commesse", `select * from ${funzione(1, argomenti)}`), argomenti).toBe(chieste);
+      // Uno per commessa, più quello dentro i diritti.
+      expect(await chiamate("conta_controlli", `select * from ${funzione(1, argomenti)}`), argomenti).toBeLessThanOrEqual(2 * chieste);
+    }
+  });
+
+  it("il cestino resta fuori anche per chi dalla vista lo vedrebbe", async () => {
+    await imposta({ super: "si" });
+    await nellaProva(async () => {
+      const testo = await valore<string>("select pg_get_viewdef('private.office_order_economics_base'::regclass)");
+      const conCestino = testo.replace(/\s+where \(o\.deleted_at is null\)/i, "");
+      expect(conCestino).not.toBe(testo);
+      await db.exec(`create or replace view private.office_order_economics_base as ${conCestino}`);
+      const nelCestino = (da: string) => valore<number>(`select count(*)::int from ${da} x join public.orders o on o.id=x.id where o.deleted_at is not null`);
+      expect(await nelCestino("public.v_ordine_marginalita")).toBeGreaterThan(0);
+      expect(await nelCestino(funzione(1, ""))).toBe(0);
+    });
+  });
+
+  it("la legge chi è collegato e il servizio, non chi arriva da fuori", async () => {
+    await db.exec("grant usage on schema public to anon");
+    expect(await daCollegato("anon", `select * from ${funzione(1, "")}`)).toMatch(/^42501 permission denied/);
+    for (const ruolo of ["authenticated", "service_role"]) expect(await daCollegato(ruolo, `select id from ${funzione(1, "")}`), ruolo).not.toMatch(/^[0-9A-Z]{5} /);
   });
 });
 
@@ -408,6 +501,10 @@ describe("nessuna migrazione successiva riporta la lentezza", () => {
   });
 
   it("la marginalità sceglie prima le commesse", () => {
+    expect(definizioni("economia_commesse_azienda").length).toBeGreaterThan(0);
+    for (const [file, testo] of definizioni("economia_commesse_azienda")) expect(testo, file).toMatch(/\bc\.id\s*=\s*any\(\$1\)/i);
+    // Scritta in plpgsql la formula funzionerebbe lo stesso, ma il filtro resterebbe fuori: si tornerebbe a passare da tutte.
+    for (const [file, testo] of definizioni("office_order_economics_projection")) expect(testo, file).toMatch(/\blanguage\s+sql\b/i);
     for (const [file, testo] of definizioni("(?:cg_get_marginalita_commesse|commercial_(?:raw|rls)_rpc_\\d+)")) {
       if (/n_pregresso/.test(testo)) expect(testo, file).toContain("office_order_economics_by_ids(");
     }
