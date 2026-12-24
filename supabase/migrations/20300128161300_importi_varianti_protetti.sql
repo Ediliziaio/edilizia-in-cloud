@@ -1,7 +1,6 @@
 -- Gli importi delle varianti arrivano solo a chi ha «Venduto e importi». Prima parte: la vista e i lettori.
 --
--- IN ATTESA DEL SÌ DEL TITOLARE. Prima di spostarla in supabase/migrations/ ricontrollare che la versione sia ancora
--- libera e successiva all'ultima registrata.
+-- Applicata in produzione il 24/12/2026 col sì del titolare, prima del sito nuovo.
 --
 -- Prima: chi non ha «Venduto e importi» vedeva la commessa senza prezzo, ma delle sue varianti riceveva dal database
 -- l'importo, i prezzi delle voci scritti dentro la descrizione e il link di firma, che apre il documento col prezzo.

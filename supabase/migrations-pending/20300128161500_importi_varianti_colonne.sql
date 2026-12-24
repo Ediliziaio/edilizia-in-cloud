@@ -1,6 +1,6 @@
 -- Gli importi delle varianti, seconda parte: le colonne protette non si leggono più dalle tabelle.
 --
--- IN ATTESA DEL SÌ DEL TITOLARE, e da applicare per ULTIMA: dopo `importi_varianti_protetti` e con l'app e la funzione
+-- Il titolare ha detto sì il 24/12/2026. Va applicata per ULTIMA: dopo `importi_varianti_protetti` e con l'app e la funzione
 -- `variante-commessa` che leggono dalla vista già online. Prima, il `select("*")` delle pagine vecchie fallirebbe per
 -- tutti, amministratori compresi. Una scheda del browser rimasta aperta da prima va ricaricata.
 --
