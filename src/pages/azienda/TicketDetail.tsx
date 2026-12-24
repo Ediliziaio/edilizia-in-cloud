@@ -908,7 +908,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               </div>
 
               {fineVisita && <p className="text-sm text-muted-foreground">{tr("Fine prevista")} · {fineVisita}</p>}
-              {interventoDirty && <p role="status" className="text-xs font-medium text-amber-800">{tr("Modifiche da salvare")}</p>}
+              {interventoDirty && <p role="status" className="text-xs font-medium text-allerta-800">{tr("Modifiche da salvare")}</p>}
               <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {canViewOrders && <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini?tab=programmazione${dataPrevista ? `&giorno=${valoriSalvati.data.slice(0,10)}` : ""}`}>{tr("Apri programmazione")}</Link></Button>}
                 {ticket.indirizzo_intervento && <Button asChild size="sm" variant="outline"><a href={"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(ticket.indirizzo_intervento)} target="_blank" rel="noreferrer">{tr("Naviga")}</a></Button>}

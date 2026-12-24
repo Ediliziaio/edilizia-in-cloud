@@ -93,15 +93,15 @@ export function useCostiFattureIntervento(companyId: string, ticketId: string) {
 export function CostiFattureIntervento({ companyId, ticketId }: { companyId: string; ticketId: string }) {
   const query = useCostiFattureIntervento(companyId, ticketId);
   if (query.isLoading) return <p role="status" className="text-sm">Caricamento fatture contabilizzate…</p>;
-  if (query.isError) return <p role="alert" className="text-sm text-amber-700">Non riesco a leggere le fatture dell’intervento. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></p>;
+  if (query.isError) return <p role="alert" className="text-sm text-allerta-700">Non riesco a leggere le fatture dell’intervento. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></p>;
   const risultato = query.data!;
-  if (risultato.storniDaVerificare > 0) return <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold">Quote fatture da verificare</p><p className="mt-1 text-xs">Sono presenti {risultato.storniDaVerificare} storni collegati alle fatture. Il totale non è disponibile finché non viene verificata l'attribuzione all'intervento.</p></div>;
+  if (risultato.storniDaVerificare > 0) return <div role="alert" className="rounded-lg border border-allerta-200 bg-allerta-50 p-3 text-sm"><p className="font-semibold">Quote fatture da verificare</p><p className="mt-1 text-xs">Sono presenti {risultato.storniDaVerificare} storni collegati alle fatture. Il totale non è disponibile finché non viene verificata l'attribuzione all'intervento.</p></div>;
   return <div className="rounded-lg border bg-slate-50 p-3 text-sm"><p className="font-semibold">Quote di fatture contabilizzate collegate: {risultato.totale.toLocaleString(intlCampo(), { style: 'currency', currency: 'EUR' })} senza IVA</p><p className="mt-1 text-xs text-muted-foreground">{risultato.contabilizzate} fatture o note di credito · {risultato.daVerificare} da contabilizzare o verificare. Le quote sono considerate nel riepilogo solo quando non rischiano di duplicare i costi manuali.</p></div>;
 }
 
 export function ContoEconomicoConFatture({ companyId, ticketId, ...props }: { companyId: string; ticketId: string } & Omit<ComponentProps<typeof TicketContoEconomico>, 'fatture'>) {
   const query = useCostiFattureIntervento(companyId, ticketId);
   if (query.isLoading) return <p role="status" className="text-sm">Caricamento costi e fatture…</p>;
-  if (query.isError) return <p role="alert" className="text-sm text-amber-700">Non riesco a riconciliare le fatture. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></p>;
+  if (query.isError) return <p role="alert" className="text-sm text-allerta-700">Non riesco a riconciliare le fatture. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></p>;
   return <TicketContoEconomico {...props} fatture={query.data} />;
 }

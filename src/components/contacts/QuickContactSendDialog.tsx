@@ -427,7 +427,7 @@ function QuickContactEditor({
           </DialogHeader>
 
           {bozzaTornata && (
-            <div className="flex items-center justify-between gap-2 border-b bg-amber-50 px-4 py-1 text-xs text-amber-900">
+            <div className="flex items-center justify-between gap-2 border-b bg-allerta-50 px-4 py-1 text-xs text-allerta-900">
               <span>{tr("Bozza ripresa da dove l'avevi lasciata.")}</span>
               <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={scartaBozza}>{tr("Scarta")}</button>
             </div>
@@ -573,7 +573,7 @@ function QuickContactEditor({
             {!hasEmail ? (
               <p className="py-6 text-center text-xs italic text-muted-foreground">{tr("Il contatto non ha un'email.")}</p>
             ) : emailAccounts.length === 0 ? (
-              <div className="m-4 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-800">
+              <div className="m-4 rounded-md border border-allerta-200 bg-allerta-50 px-2.5 py-2 text-xs text-allerta-800">
                 {tr("Nessuna casella collegata.")}{" "}
                 <LinkImpostazione to="/azienda/impostazioni/mio-profilo?tab=email" className="font-medium underline">{tr("Collega Gmail/Outlook/IMAP")}</LinkImpostazione> {tr("per inviare email da qui.")}
               </div>
@@ -695,7 +695,7 @@ function QuickContactEditor({
                 </div>
 
                 {avvisoAllegato && (
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-amber-50 px-4 py-1.5 text-xs text-amber-900">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-allerta-50 px-4 py-1.5 text-xs text-allerta-900">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 flex-1">{tr("Il testo parla di un allegato, ma non c'è nessun file.")}</span>
                     <button type="button" className="font-medium underline-offset-2 hover:underline" onClick={() => setPannello("allegati")}>{tr("Allega")}</button>

@@ -118,7 +118,7 @@ export function TicketCostiCard({
           <Button type="button" size="sm" variant="outline" disabled={!canEdit || !!ore} onClick={() => setOre(String(oreRapportini.data!.ore))}>{t("Usa queste ore")}</Button>
           {!!ore && <span className="text-muted-foreground">{t("Le ore già indicate non vengono sovrascritte. Svuota il campo per usare quelle dei rapportini.")}</span>}
         </div>}
-        {oreRapportini.isError && <p role="alert" className="text-xs text-amber-700">{t("Ore dei rapportini non disponibili.")} <button type="button" className="underline" onClick={() => void oreRapportini.refetch()}>{t("Riprova")}</button></p>}
+        {oreRapportini.isError && <p role="alert" className="text-xs text-allerta-700">{t("Ore dei rapportini non disponibili.")} <button type="button" className="underline" onClick={() => void oreRapportini.refetch()}>{t("Riprova")}</button></p>}
 
         <div className="grid grid-cols-3 gap-2">
           <div className="space-y-1.5">
@@ -166,7 +166,7 @@ export function TicketCostiCard({
             </>
           ) : (
             costoTotale > 0 && (
-              <p className="border-t border-border pt-1 text-amber-700">{ticket.motivo_gratuito === "garanzia" ? t("Intervento in garanzia: {costoTotale} è costo a carico nostro.", { costoTotale: String(eur(costoTotale) ?? "") }) : t("Costo indicato per l'intervento: {costoTotale}.", { costoTotale: String(eur(costoTotale) ?? "") })}</p>
+              <p className="border-t border-border pt-1 text-allerta-700">{ticket.motivo_gratuito === "garanzia" ? t("Intervento in garanzia: {costoTotale} è costo a carico nostro.", { costoTotale: String(eur(costoTotale) ?? "") }) : t("Costo indicato per l'intervento: {costoTotale}.", { costoTotale: String(eur(costoTotale) ?? "") })}</p>
             )
           )}
         </div>

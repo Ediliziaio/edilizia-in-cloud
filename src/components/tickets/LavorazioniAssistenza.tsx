@@ -305,7 +305,7 @@ export function LavorazioniAssistenza({
     return (
       <div
         role="alert"
-        className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10"
+        className="space-y-3 rounded-xl border border-allerta-200 bg-allerta-50 p-4 text-sm text-allerta-950 dark:border-allerta-500/30 dark:bg-allerta-500/10"
       >
         <p>
           {nonInstallato
@@ -779,7 +779,7 @@ export function LavorazioniAssistenza({
               {sovrapposte.length > 0 && (
                 <p
                   role="status"
-                  className="rounded-md bg-amber-50 p-2 text-sm text-amber-900 dark:bg-amber-500/10"
+                  className="rounded-md bg-allerta-50 p-2 text-sm text-allerta-900 dark:bg-allerta-500/10"
                 >
                   Altre lavorazioni assegnate nelle stesse date in questa scheda
                   · {sovrapposte.map((f) => f.nome).join(", ")}

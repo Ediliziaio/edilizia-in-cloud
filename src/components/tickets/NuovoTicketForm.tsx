@@ -293,7 +293,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
   return (
     <div className="space-y-4" aria-busy={createMutation.isPending}>
       {createdTicketId && createMutation.isError && (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="rounded-xl border border-allerta-200 bg-allerta-50 p-3 text-sm text-allerta-900">
           {tr("Il ticket è già stato creato. Riprova per completare messaggio e allegati senza crearne un altro. I contenuti ancora da inviare restano in questo modulo finché non lo chiudi.")}
         </div>
       )}
@@ -494,7 +494,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
               </Select>
             </div>
             {merceStato === "da_ordinare" && (
-              <p className="flex items-start gap-1.5 rounded-lg bg-amber-50 p-2 text-xs text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+              <p className="flex items-start gap-1.5 rounded-lg bg-allerta-50 p-2 text-xs text-allerta-700 dark:bg-allerta-950/30 dark:text-allerta-300">
                 <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 {tr("Appena creato il ticket ti chiedo fornitore e cosa serve: parte un ordine d'acquisto collegato e tracciato in magazzino.")}
               </p>

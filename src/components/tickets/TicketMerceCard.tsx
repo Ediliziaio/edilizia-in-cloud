@@ -178,7 +178,7 @@ export function TicketMerceCard({
         {!canViewPurchases ? null : isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         ) : isError ? (
-          <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{t("Non riesco a caricare gli ordini.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
+          <p role="alert" className="text-xs text-allerta-700 dark:text-allerta-300">{t("Non riesco a caricare gli ordini.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
         ) : ordini.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {t("Nessun materiale ordinato per questa assistenza.")}
