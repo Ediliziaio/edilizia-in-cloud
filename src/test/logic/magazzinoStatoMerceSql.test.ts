@@ -193,6 +193,13 @@ describe("la scala dei materiali: pagina e database dicono la stessa cosa", () =
     expect(casi).toHaveLength(1764);
     expect(diversi).toEqual([]);
   });
+
+  // Con il conto degli ordini in un blocco a parte, il database lo rifaceva per intero a ogni materiale: 1.210 volte sulla Demo, 1,6 secondi.
+  it("ogni materiale legge i suoi ordini, non li riconta tutti", async () => {
+    const { rows } = await db.query<{ testo: string }>("select pg_get_functiondef('public._materiali_riconciliazione_righe(uuid, uuid)'::regprocedure) testo");
+    expect(rows[0].testo).not.toMatch(/copertura/);
+    expect(rows[0].testo).toMatch(/left join lateral \(\s+select\s[^;]*?and poi\.order_item_id = r\.id\) c on true/);
+  });
 });
 
 describe("riquadri e pastiglie", () => {

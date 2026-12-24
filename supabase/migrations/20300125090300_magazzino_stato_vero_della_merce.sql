@@ -14,9 +14,14 @@ set local lock_timeout = '3s';
 --    messo da parte dalla scorta: quella merce c'è, e restava «Da ordinare» con tutta la quantità da comprare. La stessa
 --    regola è nell'app (copertoSenzaOrdine): le due vanno cambiate insieme, le tiene uguali riconciliazioneMateriali.test.
 --    Il ricevuto sta sulla riga E sull'ordine quando l'ordine c'è: conta solo quello in più, per non contarlo due volte.
+--    E diventa veloce. Dentro una funzione il database non sa quante righe arriveranno: ne prevedeva una e rifaceva il conto di
+--    tutti gli ordini per ognuna (Demo, 1.210 materiali: 1,6 secondi). Ora ogni riga legge i suoi ordini dall'indice.
 do $scala$
 declare
   testo text := pg_get_functiondef('public._materiali_riconciliazione_righe(uuid, uuid)'::regprocedure);
+  blocco constant text := E'  copertura as \\(\n    select poi\\.order_item_id,\n(.*?)\n       and poi\\.order_item_id in \\(select id from righe\\)\n     group by poi\\.order_item_id\n  \\),\n';
+  unione constant text := 'left join copertura c on c.order_item_id = r.id';
+  conto constant text := substring(testo from blocco);
   cambi text[] := array[
     $t$coalesce(oi.quantity, 0) as previsto, oi.data_fabbisogno,$t$,
     $t$coalesce(oi.quantity, 0) as previsto, oi.data_fabbisogno,
@@ -36,6 +41,11 @@ declare
     cross join lateral (select k.da_scorta + case when k.unita_grezza then 0 else greatest(0, k.ricevuto_riga - k.ricevuto) end as senza_ordine) x;$t$];
 begin
   if position('x.senza_ordine' in testo) > 0 then return; end if;
+  if conto is null or position(unione in testo) = 0 then
+    raise exception 'La scala dei materiali non è quella attesa: manca il conto degli ordini';
+  end if;
+  testo := replace(regexp_replace(testo, blocco, ''), unione,
+    E'left join lateral (\n    select\n' || conto || E'\n       and poi.order_item_id = r.id) c on true');
   for i in 1 .. array_length(cambi, 1) / 2 loop
     if position(cambi[2 * i - 1] in testo) = 0 then
       raise exception 'La scala dei materiali non è quella attesa: manca «%»', cambi[2 * i - 1];
