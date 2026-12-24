@@ -23,7 +23,7 @@ export function OrdersCarryoverSummary({previous,reasons,showAmounts}: {previous
   const t = useT();
   return <div className="riquadro-riepilogo pregresso-riepilogo mt-2 text-muted-foreground">
     <details className="min-w-0 flex-1">
-    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300 [&::-webkit-details-marker]:hidden">
+    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2.5 gap-y-1 rounded text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300 [&::-webkit-details-marker]:hidden">
       <span className="font-semibold text-foreground">{t("Pregresso da gestire · {n} commesse", { n: previous.count })}</span>
       {showAmounts && <span title={t("IVA inclusa")}>{t("Da incassare")} <strong className="tabular-nums text-foreground">{money(previous.pending)}</strong></span>}
       <span className="ml-auto inline-flex items-center gap-1 font-semibold text-[color:var(--blu)]">{t("Dettagli")}<ChevronDown aria-hidden="true" className="size-3.5" /></span>

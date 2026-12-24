@@ -466,7 +466,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     }
 
     return (
-      <SidebarGroup className="menu-area py-1.5">
+      <SidebarGroup className="mx-1.5 w-auto px-1.5 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
@@ -589,11 +589,17 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   // Expanded mode: collapsible section
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
-      {/* Un filo sopra ogni sezione e il titolo in grassetto bastano a dividerle: niente fondo né icona di
-          sezione, che facevano due segni in più per ogni riga del menu. */}
-      <SidebarGroup className="menu-area py-1.5">
-        <CollapsibleTrigger className="menu-area-titolo group flex w-full items-center justify-between rounded-lg px-3 py-1.5">
-          <span className="min-w-0 truncate text-left">{t(area.title)}</span>
+      {/* La divisione delle sezioni (scelta del titolare, 24/12/2026): icona, nome e freccia, fondo tinto quando è aperta. */}
+      <SidebarGroup className={cn(
+        "mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200",
+        open ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40"
+      )}>
+        <CollapsibleTrigger data-accesa={open || hasActiveChild ? "" : undefined}
+          className="menu-area-titolo group flex w-full items-center justify-between px-3 py-1.5">
+          <span className="flex min-w-0 items-center gap-3">
+            <AreaIcon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{t(area.title)}</span>
+          </span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:opacity-100", open && "rotate-180")} />
         </CollapsibleTrigger>
         <CollapsibleContent className="overflow-visible data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0">
@@ -692,7 +698,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   const t = useT();
 
   return (
-    <SidebarGroup className="px-2 pb-1.5 pt-2">
+    <SidebarGroup className="px-3 py-2">
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
@@ -1201,7 +1207,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
           link e voci attive, non su questa zona. */}
       <div
         className={cn(
-          "overflow-hidden",
+          "overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40",
           isCollapsed ? "flex flex-col items-center gap-2.5 px-2 py-3" : "space-y-2 px-3 py-3",
         )}
       >
@@ -1240,6 +1246,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
             )}
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
+
+            {/* Filo fra le voci di tutti i giorni e le sezioni */}
+            {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
 
             {/* Collapsible macro-areas — exclusive accordion.
                 Durante il loading di plan/feature-flags mostriamo skeleton
@@ -1353,7 +1362,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                     </Tooltip>
                   </>
                 ) : (
-                  <div>
+                  <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-2">
                     <div className="mb-2 flex items-center gap-3 px-1">
                       <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
                         <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />

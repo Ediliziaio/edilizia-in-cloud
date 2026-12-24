@@ -117,13 +117,13 @@ export function OrdersFilters({
       role="group"
       aria-label={t("Filtri commesse")}
     >
-      <div className={panel ? "grid grid-cols-2 items-end gap-3" : "grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-1.5 min-[1400px]:flex-nowrap min-[1400px]:gap-1 2xl:gap-1.5 [&>[role=combobox]]:min-[1400px]:shrink"}>
+      <div className={panel ? "grid grid-cols-2 items-end gap-3" : "grid min-w-0 flex-1 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-1.5 lg:flex-nowrap lg:gap-1 2xl:gap-1.5 lg:[&>[role=combobox]]:min-w-0 lg:[&>[role=combobox]]:shrink"}>
         {!panel && <OrderSearch value={searchQuery} onChange={onSearchChange} />}
 
         <FilterField panel={panel} title={t("Stato commessa")}><Select value={statusFilter} onValueChange={onStatusFilterChange}>
           <SelectTrigger
             aria-label={t("Stato commessa")}
-            className={panel ? "h-9 w-full bg-background text-sm" : cn("h-10 w-full border-slate-200 bg-white shadow-none sm:px-2", "sm:h-8 sm:w-[180px] sm:shrink-0 sm:text-xs lg:w-[132px] 2xl:w-[180px]")}
+            className={panel ? "h-9 w-full bg-background text-sm" : cn("h-10 w-full border-slate-200 bg-white shadow-none sm:px-2", "sm:h-8 sm:w-[180px] sm:shrink-0 sm:text-xs lg:w-auto lg:min-w-[84px] lg:max-w-[132px] 2xl:w-[180px] 2xl:max-w-none")}
           >
             <SelectValue placeholder={t("Stato")} />
           </SelectTrigger>

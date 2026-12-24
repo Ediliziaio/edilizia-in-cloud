@@ -7,7 +7,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading, ring, info, alternateValue, children, compatto = false }: {
   id: string; title: string; value: string; note: string; icon: LucideIcon; loading: boolean;
   /** didascalia: una parola sotto il cerchio («incassato», «margine»), così si capisce senza la «i». */
-  ring?: { value: number; label: string; color: "arancio" | "blu"; didascalia?: string; spiegazione?: string };
+  ring?: { value: number; label: string; color: "arancio" | "blu" | "green" | "amber"; didascalia?: string; spiegazione?: string };
   info?: string;
   alternateValue?: string;
   children?: ReactNode;
@@ -40,42 +40,44 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
       {details.length > 0 && <div className="mt-1 border-t border-slate-200 dark:border-white/15 pt-1">{details}</div>}
     </section>;
   }
-  // Da tablet in su è una casella della griglia divisa da fili (`.numero-riepilogo`, cornice-azienda.css): icona su
-  // fondo pastello, cifra grande, cerchio a destra. Sul telefono resta il riquadro compatto di prima.
+  // Nella casella stretta l'anno cade: è già nel titolo del pannello, e senza il nome sta su una riga.
+  const [, nome, anno] = /^(.*\S)\s+(\d{4})$/.exec(title) ?? [null, title, null];
+  const quota = !loading && ring && Number.isFinite(ring.value) ? Math.min(100, Math.max(0, ring.value)) : null;
+  const tono = ring?.color === "arancio" ? "text-orange-500" : "text-[color:var(--blu)]";
+  // Ogni pezzo ha la sua zona (icona, titolo, cerchio, cifra, nota, dettagli): la casella misura il proprio spazio e
+  // `cornice-azienda.css` le ridispone. Larga: icona grande e cerchio. Media: icona accanto al titolo e cerchio piccolo.
+  // Stretta: al posto del cerchio una barra sotto la cifra, che così non viene mai coperta. Sul telefono riquadro compatto.
   return <section data-riquadro={id} data-tinta={tinta} aria-label={title} aria-busy={loading || undefined} className="riquadro-riepilogo numero-riepilogo">
-    <div className="numero-riepilogo-nome flex items-center gap-2">
+    <div className="numero-riepilogo-zone">
       <span className="riquadro-riepilogo-icona"><Icon aria-hidden="true" /></span>
-      <h3 className="min-w-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{title}</h3>
-    </div>
-    <div className="numero-riepilogo-corpo mt-1 flex items-center justify-between gap-2 sm:items-start">
-      <div className="min-w-0">
-        {loading ? <Skeleton className="h-7 w-24 bg-slate-200 dark:bg-white/20" /> : info ? <Tooltip open={infoOpen} onOpenChange={setInfoOpen}>
-          <TooltipTrigger asChild><button type="button" onClick={() => setInfoOpen(open => !open)} aria-label={t("Note su {titolo}", { titolo: title })} className="numero-riepilogo-cifra inline-flex max-w-full items-center gap-1.5 rounded text-left text-base font-extrabold tabular-nums tracking-tight text-[color:var(--blu)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
-            <span className="break-words">{value}</span><Info aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      <div className="numero-riepilogo-nome">
+        <h3 className="min-w-0 text-[10px] font-bold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{nome}{anno && <span className="solo-larga"> {anno}</span>}</h3>
+        {info && !loading && <Tooltip open={infoOpen} onOpenChange={setInfoOpen}>
+          <TooltipTrigger asChild><button type="button" onClick={() => setInfoOpen(open => !open)} aria-label={t("Note su {titolo}", { titolo: title })} className="tap-compact -my-1 inline-flex shrink-0 rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+            <Info aria-hidden="true" className="h-3.5 w-3.5" />
           </button></TooltipTrigger>
           <TooltipContent side="top" className="max-w-72 text-xs font-normal leading-5">{info}</TooltipContent>
-        </Tooltip> : <p className="numero-riepilogo-cifra break-words text-base font-extrabold tabular-nums tracking-tight text-[color:var(--blu)]">{value}</p>}
-        {/* Da telefono due riquadri per riga: il cerchio copriva la cifra, la percentuale sta qui sotto. */}
-        {!loading && ring && Number.isFinite(ring.value) && <p aria-hidden="true" className={`text-[11px] font-semibold leading-4 tabular-nums sm:hidden ${ring.color === "arancio" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]"}`}>{Math.round(ring.value)}% {ring.didascalia ?? t("del totale")}</p>}
-        {/* Telefono (riepilogo sempre aperto, 23/11/2026): cifra e dettaglio sotto; nota e IVA inclusa da tablet. */}
-        <div className="flex flex-wrap gap-x-2 text-xs leading-4 max-sm:hidden"><p className="text-muted-foreground">{note}</p>
-        {!loading && alternateValue && <p className="text-muted-foreground">{t("IVA inclusa")} <span className="ml-1 font-medium tabular-nums text-foreground">{alternateValue}</span></p>}</div>
+        </Tooltip>}
       </div>
-      {!loading && ring && Number.isFinite(ring.value) && <div className="numero-riepilogo-cerchio shrink-0 cursor-help max-sm:sr-only" title={ring.spiegazione}>
-        {/* La parola che dice cosa misura sta DENTRO il cerchio: sotto allungava il riquadro, accanto si
-            sovrapponeva alla cifra sugli schermi stretti. La frase intera è nel title. */}
-        <div role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`} className="relative aspect-square w-full">
+      {loading ? <Skeleton className="numero-riepilogo-cifra h-7 w-24 bg-slate-200 dark:bg-white/20" />
+        : <p className="numero-riepilogo-cifra text-base font-extrabold tabular-nums tracking-tight text-[color:var(--blu)]">{value}</p>}
+      {quota !== null && ring && <>
+        <div className="numero-riepilogo-cerchio cursor-help" title={ring.spiegazione} role="img" aria-label={`${ring.label}: ${ring.value.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%`}>
           <svg viewBox="0 0 56 56" aria-hidden="true" className="h-full w-full -rotate-90">
-            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="6" className="text-slate-200 dark:text-white/10" />
-            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${circle * Math.min(100, Math.max(0, ring.value)) / 100} ${circle}`} className={ring.color === "arancio" ? "text-orange-500" : "text-[color:var(--blu)]"} />
+            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="5.5" className="text-slate-200 dark:text-white/10" />
+            <circle cx="28" cy="28" r="23" fill="none" stroke="currentColor" strokeWidth="5.5" strokeLinecap="round" strokeDasharray={`${circle * quota / 100} ${circle}`} className={tono} />
           </svg>
-          <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-            <span className="numero-riepilogo-percento font-extrabold tabular-nums text-[color:var(--blu)]">{Math.round(ring.value)}%</span>
-          </span>
+          <span className="numero-riepilogo-percento font-extrabold tabular-nums text-[color:var(--blu)]">{Math.round(ring.value)}%</span>
         </div>
-      </div>}
+        <div className="numero-riepilogo-barra">
+          <span aria-hidden="true" className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><span className={`block h-full rounded-full bg-current ${tono}`} style={{ width: `${quota}%` }} /></span>
+          <span className="shrink-0 text-[11px] font-bold leading-4 tabular-nums text-[color:var(--blu)]">{Math.round(ring.value)}%<span className="sm:hidden"> {ring.didascalia ?? t("del totale")}</span></span>
+        </div>
+      </>}
+      {/* Telefono: cifra, barra e dettaglio; nota e IVA inclusa da tablet. */}
+      <div className="numero-riepilogo-nota flex flex-wrap gap-x-2 text-xs leading-4 max-sm:hidden"><p className="text-muted-foreground">{note}</p>
+        {!loading && alternateValue && <p className="text-muted-foreground">{t("IVA inclusa")} <span className="ml-1 font-medium tabular-nums text-foreground">{alternateValue}</span></p>}</div>
+      {details.length > 0 && <div className="numero-riepilogo-dettagli">{details}</div>}
     </div>
-    {/* In fondo al riquadro: così «Da incassare» e «Da pagare» stanno alla stessa altezza anche se uno solo ha il cerchio. */}
-    {details.length > 0 && <div className="numero-riepilogo-dettagli mt-auto pt-1.5"><div className="max-sm:border-t max-sm:border-slate-200 max-sm:pt-1.5 max-sm:dark:border-white/15">{details}</div></div>}
   </section>;
 }

@@ -33,7 +33,7 @@
 /* ── Menu laterale ────────────────────────────────────────────────────────── */
 .menu-voce { position: relative; color: rgb(var(--tono-ardesia-700)); font-weight: 500; transition: background-color 120ms ease, color 120ms ease; }
 .menu-voce > svg { color: rgb(var(--tono-ardesia-400)); stroke-width: 1.75; transition: color 120ms ease; }
-.menu-voce:hover { background: hsl(var(--brand-navy-tinta, 213 60%) 96.5%); color: var(--testo-titolo); }
+.menu-voce:hover { background: hsl(var(--brand-navy-tinta, 213 60%) 93.5%); color: var(--testo-titolo); }
 .menu-voce:hover > svg { color: rgb(var(--tono-ardesia-600)); }
 .menu-voce.menu-voce-attiva { background: var(--scelta-fondo); color: var(--testo-titolo); font-weight: 700; }
 .menu-voce.menu-voce-attiva > svg { color: rgb(var(--brand-accent, 249 115 22)); }
@@ -42,12 +42,11 @@
 .dark .menu-voce:hover { background: rgb(255 255 255 / 0.06); }
 .dark .menu-voce:hover > svg { color: rgb(var(--tono-ardesia-200)); }
 .dark .menu-voce.menu-voce-attiva { color: #fff; }
-/* Il filo fra le sezioni si ferma prima dei bordi del menu. */
-.menu-area { position: relative; }
-.menu-area::before { content: ""; position: absolute; top: 0; left: 1.25rem; right: 1.25rem; height: 1px; background: var(--filo-leggero); }
-.menu-area-titolo { color: var(--testo-titolo); font-size: 0.71875rem; font-weight: 800; letter-spacing: 0.035em; line-height: 1.25rem; text-transform: uppercase; }
-button.menu-area-titolo:hover { background: hsl(var(--brand-navy-tinta, 213 60%) 96.5%); }
-.dark button.menu-area-titolo:hover { background: rgb(255 255 255 / 0.06); }
+/* Titolo di sezione: icona, nome e freccia; il fondo tinto della sezione aperta sta sul gruppo (CompanyLayout). */
+.menu-area-titolo { color: rgb(var(--tono-ardesia-600)); font-size: 0.71875rem; font-weight: 700; letter-spacing: 0.035em; line-height: 1.25rem; text-transform: uppercase; transition: color 120ms ease; }
+.menu-area-titolo:hover, .menu-area-titolo[data-accesa] { color: var(--testo-titolo); }
+.dark .menu-area-titolo { color: rgb(var(--tono-ardesia-300)); }
+.dark .menu-area-titolo:hover, .dark .menu-area-titolo[data-accesa] { color: #fff; }
 
 /* ── Titolo della pagina: icona a tratto arancione e nome grande, senza riquadro ──────────────────────────── */
 @media (min-width: 640px) {
@@ -88,29 +87,54 @@ button.menu-area-titolo:hover { background: hsl(var(--brand-navy-tinta, 213 60%)
    Ogni casella misura il proprio spazio (cqi): la cifra e il cerchio si adattano da 1024 a schermo intero. */
 .eic-azienda { --serie-acquisito: rgb(var(--brand-navy, 27 63 107)); --serie-incassato: rgb(var(--brand-accent, 249 115 22)); --serie-residuo: rgb(var(--tono-blu-300)); }
 .dark .eic-azienda { --serie-acquisito: hsl(var(--brand-navy-tinta, 214 48%) 72%); --serie-residuo: hsl(var(--brand-navy-tinta, 214 30%) 42%); }
+.numero-riepilogo { container-type: inline-size; }
+/* Stretta (e telefono): tutto a tutta larghezza, la quota è una barra sotto la cifra. */
+.numero-riepilogo-zone {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-content: start; align-items: center; min-width: 0;
+  grid-template-areas: "icona nome" "cifra cifra" "quota quota" "nota nota" "dettagli dettagli";
+}
+.numero-riepilogo-zone > .riquadro-riepilogo-icona { grid-area: icona; }
+.numero-riepilogo-nome { grid-area: nome; display: flex; min-width: 0; align-items: center; gap: 0.125rem; }
+.numero-riepilogo-cifra { grid-area: cifra; margin-top: 0.125rem; white-space: nowrap; font-size: clamp(1rem, 11cqi, 1.375rem); line-height: 1.3; }
+.numero-riepilogo-cerchio { grid-area: quota; position: relative; display: none; aspect-ratio: 1; }
+.numero-riepilogo-percento { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; line-height: 1; letter-spacing: -0.02em; }
+.numero-riepilogo-barra { grid-area: quota; display: flex; align-items: center; gap: 0.5rem; margin: 0.125rem 0; }
+.numero-riepilogo-nota { grid-area: nota; }
+.numero-riepilogo-dettagli { grid-area: dettagli; margin-top: 0.375rem; }
+.numero-riepilogo .solo-larga { display: none; }
+@media (max-width: 639.98px) {
+  .numero-riepilogo-zone { column-gap: 0.25rem; } .numero-riepilogo h3 { letter-spacing: -0.01em; } .numero-riepilogo-nome > button { padding: 0.125rem; }
+  .numero-riepilogo-dettagli > div { font-size: 0.6875rem; column-gap: 0.25rem; }
+  .numero-riepilogo-dettagli { border-top: 1px solid rgb(226 232 240); padding-top: 0.375rem; } .dark .numero-riepilogo-dettagli { border-color: rgb(255 255 255 / 0.15); } }
 @media (min-width: 640px) {
   .eic-azienda .titolo-pannello { color: var(--testo-titolo); font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; }
   .numeri-riepilogo { gap: 0; overflow: hidden; }
   /* Il filo sta sul bordo alto e sinistro di ogni casella; il margine di -1px nasconde quelli esterni. */
   .numeri-riepilogo > .numero-riepilogo { margin: -1px 0 0 -1px; border: 0 solid var(--filo-leggero); border-width: 1px 0 0 1px; }
-  .numero-riepilogo {
-    container-type: inline-size; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; align-content: start;
-    border-radius: 0; background: none; padding: 0.75rem 0.875rem;
-  }
-  .dark .numero-riepilogo { background: none; }
-  .numero-riepilogo > .numero-riepilogo-nome { display: contents; }
-  .numero-riepilogo .riquadro-riepilogo-icona { grid-row: 1 / span 2; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; background: var(--pastello-blu); color: var(--pastello-blu-segno); }
+  .numero-riepilogo, .dark .numero-riepilogo { border-radius: 0; background: none; padding: 0.75rem 0.875rem; }
+  .numero-riepilogo .riquadro-riepilogo-icona { width: 1.625rem; height: 1.625rem; border-radius: 0.5rem; background: var(--pastello-blu); color: var(--pastello-blu-segno); }
   .numero-riepilogo[data-tinta="arancio"] .riquadro-riepilogo-icona { background: var(--pastello-arancio); color: var(--pastello-arancio-segno); }
-  .numero-riepilogo .riquadro-riepilogo-icona > svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
-  .numero-riepilogo h3 { align-self: end; font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.04em; }
-  .numero-riepilogo > .numero-riepilogo-corpo { grid-column: 2; margin-top: 0; align-items: flex-start; }
-  .numero-riepilogo-cifra { color: var(--testo-titolo); font-size: clamp(1.25rem, 8.4cqi, 1.75rem); line-height: 1.25; letter-spacing: -0.025em; }
-  .numero-riepilogo-cerchio { width: clamp(2.75rem, 19cqi, 4.25rem); margin-top: -0.75rem; }
-  .numero-riepilogo-percento { font-size: clamp(0.75rem, 4.4cqi, 1rem); }
-  .numero-riepilogo > .numero-riepilogo-dettagli { grid-column: 2; padding-top: 0.375rem; }
-  /* Casella stretta: l'icona cede il posto alla cifra. */
-  @container (max-width: 15rem) { .numero-riepilogo .riquadro-riepilogo-icona { width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; } }
-  .pregresso-riepilogo { padding: 0.5rem 0.875rem; border-radius: 0.75rem; background: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); }
+  .numero-riepilogo h3 { font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.035em; }
+  .numero-riepilogo-cifra { color: var(--testo-titolo); letter-spacing: -0.025em; }
+  .pregresso-riepilogo { padding: 0.5rem 0.625rem; border-radius: 0.75rem; background: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); }
+}
+/* Media: icona accanto al titolo, cerchio in una colonna sua a destra di titolo e cifra. */
+@container (min-width: 13rem) {
+  .numero-riepilogo-zone { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icona nome quota" "cifra cifra quota" "nota nota nota" "dettagli dettagli dettagli"; }
+  .numero-riepilogo-cerchio { display: block; width: 2.875rem; margin-left: 0.25rem; }
+  .numero-riepilogo-barra { display: none; }
+  .numero-riepilogo-nota { margin-top: 0.125rem; }
+  .numero-riepilogo .solo-larga { display: inline; }
+  .numero-riepilogo .solo-stretta { display: none; }
+}
+/* Larga: icona grande a sinistra, tutto il resto allineato sotto il titolo. */
+@container (min-width: 17.5rem) {
+  .numero-riepilogo-zone { column-gap: 0.75rem; grid-template-areas: "icona nome quota" "icona cifra quota" ". nota nota" ". dettagli dettagli"; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona > svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
+  .numero-riepilogo-cifra { margin-top: 0; font-size: clamp(1.25rem, 7.4cqi, 1.75rem); line-height: 1.25; }
+  .numero-riepilogo-cerchio { width: clamp(3rem, 15cqi, 4rem); }
+  .numero-riepilogo-percento { font-size: clamp(0.8125rem, 3.9cqi, 1rem); }
 }
 .pregresso-riepilogo details[open] summary svg { transform: rotate(180deg); }
 
@@ -129,7 +153,14 @@ button.menu-area-titolo:hover { background: hsl(var(--brand-navy-tinta, 213 60%)
 /* ── Barra dei filtri: una riga, comandi della stessa altezza ────────────────────────────────────────────── */
 @media (min-width: 1024px) {
   .eic-azienda .eic-barra-commesse { align-items: center; padding: 0.625rem 0.75rem; }
+  /* Le tendine cedono qualche lettera, mai la riga: il testo si taglia in fondo, non a metà frase. */
+  .eic-azienda .eic-barra-commesse [role="combobox"] > span { display: block; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
   .eic-azienda .eic-barra-commesse :is(input, [role="combobox"], button.border) { height: 2.25rem; border-radius: 0.625rem; border-color: var(--filo-leggero); }
+}
+
+@media (min-width: 1024px) and (max-width: 1399.98px) {
+  .eic-azienda .eic-barra-commesse { gap: 0.375rem; padding-inline: 0.5rem; }
+  .eic-azienda .eic-barra-commesse [role="combobox"] { gap: 0.125rem; padding-inline: 0.5rem 0.375rem; }
 }
 
 /* ── Niente giallo: gli avvisi e le etichette ambra diventano pesca, come la voce scelta ─────────────────── */
