@@ -80,7 +80,8 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
   const [preparo, setPreparo] = useState(false);
   const [lettura, setLettura] = useState<Lettura | null>(null);
   const [scelte, setScelte] = useState({ importi: true, voci: true, rate: true, fasi: true, documento: true, note: true });
-  const { chiusure } = useCalendarioCantiere();
+  // Le chiusure dell'azienda servono solo alle date delle fasi: si leggono quando si comincia col contratto.
+  const { chiusure, chiusureInLettura } = useCalendarioCantiere(undefined, lettore || preparo || !!lettura);
   const [salvo, setSalvo] = useState(false);
 
   /** Il contratto è letto: si legge com'è la commessa adesso e si prepara l'anteprima. */
@@ -339,7 +340,7 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
           )}
           <DialogFooter>
             <Button variant="outline" disabled={salvo} onClick={() => setLettura(null)}>{t("Annulla")}</Button>
-            <Button disabled={salvo || !lettura || !Object.values(scelte).some(Boolean)} onClick={() => void applica()}>
+            <Button disabled={salvo || !lettura || !!chiusureInLettura || !Object.values(scelte).some(Boolean)} onClick={() => void applica()}>
               {salvo && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} {t("Applica")}
             </Button>
           </DialogFooter>

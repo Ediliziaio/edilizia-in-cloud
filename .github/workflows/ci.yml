@@ -635,6 +635,8 @@ jobs:
         run: node scripts/qa-master-oda-browser.mjs work/master-oda-browser
       - name: Verify invoice chart-of-accounts selector in desktop browser
         run: node scripts/qa-conto-generale-browser.mjs work/conto-generale-browser
+      - name: Verify plan questions stay visible on phone, tablet and desktop
+        run: node scripts/qa-planimetrie-verifiche-browser.mjs work/planimetrie-verifiche-browser
       - name: Save desktop browser evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -643,6 +645,7 @@ jobs:
           path: |
             work/master-oda-browser
             work/conto-generale-browser
+            work/planimetrie-verifiche-browser
           if-no-files-found: warn
           retention-days: 7
       - name: Save build output
@@ -1140,6 +1143,7 @@ jobs:
           src/test/ui/contractPreparation.test.tsx
           src/test/ui/contractOfficePeople.test.tsx
           src/test/ui/contractInterventions.test.tsx
+          src/test/ui/commessaLettureQuandoServono.test.tsx
           src/test/ui/contractCosts.test.tsx
           src/test/ui/contractCostsQueries.test.tsx
           src/test/ui/linkedTasksLoading.test.tsx
@@ -1305,6 +1309,9 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/ui/authSessionRecovery.test.tsx
+          src/test/ui/aziendaAllApertura.test.tsx
+          src/test/logic/aziendaServer.test.tsx
+          src/test/logic/oraDelServer.test.ts
           src/test/logic/authFetch.test.ts
           src/test/security/revocaSessioniAccessoVero.test.ts
           src/test/ui/rapportiniCommesse.test.tsx

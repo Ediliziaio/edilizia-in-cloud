@@ -37,6 +37,8 @@ interface Props {
   fatture: FiscalDoc[];
   documenti: FileDoc[];
   items: ItemWithFiles[];
+  /** Gli allegati degli articoli si stanno ancora leggendo: non si dice «nessun altro allegato». */
+  inLettura?: boolean;
   /** Non più usato: cliccando, gli allegati si scaricano. */
   onOpenDocumento?: (d: FileDoc) => void;
   /** Etichetta tipo allegato commessa. */
@@ -76,7 +78,7 @@ function SectionTitle({ icon: Icon, children, count }: { icon: typeof FileText; 
 }
 
 export function OrderFilesDialog({
-  open, onOpenChange, fatture, documenti, items, formatDocType, onDownloadFattura, onDownloadOrderPdf, pdfBusy, documentiCollegati, gestioneAllegati,
+  open, onOpenChange, fatture, documenti, items, inLettura = false, formatDocType, onDownloadFattura, onDownloadOrderPdf, pdfBusy, documentiCollegati, gestioneAllegati,
 }: Props) {
   const t = useT();
   const isMobile = useIsMobile();
@@ -230,8 +232,9 @@ export function OrderFilesDialog({
             </section>
           )}
 
+          {inLettura && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{t("Caricamento…")}</p>}
           {/* Un solo stato vuoto, invece di tre "nessun…" uno sotto l'altro */}
-          {isEmpty && (
+          {isEmpty && !inLettura && (
             <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-10 text-center">
               <FolderOpen className="h-9 w-9 text-muted-foreground/40" />
               <p className="text-sm font-medium">{t("Nessun altro allegato o documento fiscale")}</p>

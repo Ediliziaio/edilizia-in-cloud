@@ -271,6 +271,11 @@ export interface DocEdileDati {
   stile?: "sobrio";
   modulo: DocEdileModulo;
   codice: string | null;
+  /**
+   * La data del documento, già scritta per esteso («28 settembre 2026»): quella del preventivo,
+   * non il giorno in cui il PDF viene generato. Senza, copertina e testata ripiegano su oggi.
+   */
+  dataDocumento?: string | null;
   /** «Mario Rossi» */
   cliente: string;
   /** «C.F. …» o «P.IVA … · C.F. …»: nella pagina di accettazione, accanto al committente. */

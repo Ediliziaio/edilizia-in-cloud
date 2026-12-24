@@ -363,6 +363,7 @@ function FilettoSettore({ dati, tema }: { dati: DocEdileDati; tema: TemaDocument
 
 function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati }) {
   const { azienda, modulo, codice } = dati;
+  // La data del documento, non quella della stampa: lo stesso foglio non può dire due date (30/11/2026).
   const sobrio = dati.stile === "sobrio";
   const veste = personalizzazioneDocumento(azienda.companyId);
   // Logo grande: occupa la riga, e il riferimento del preventivo va sotto. Il nome sta già nel logo.
@@ -375,7 +376,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
             {`PIANO DEI LAVORI · ${modulo.etichetta.toUpperCase()}`}
           </Text>
         )}
-        {codice ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio }}>{`PREVENTIVO N. ${codice} · ${oggi()}`}</Text> : null}
+        {codice ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio }}>{`PREVENTIVO N. ${codice} · ${dati.dataDocumento || oggi()}`}</Text> : null}
       </View>
       {sobrio
         ? <View style={{ marginTop: 4, height: 0.8, backgroundColor: tema.inchiostro }} />
@@ -401,7 +402,7 @@ function Intestazione({ tema, dati }: { tema: TemaDocumento; dati: DocEdileDati 
             {`PIANO DEI LAVORI · ${modulo.etichetta.toUpperCase()}`}
           </Text>
           )}
-          {codice ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio, marginTop: 2 }}>{`PREVENTIVO N. ${codice} · ${oggi()}`}</Text> : null}
+          {codice ? <Text style={{ fontFamily: tema.caratteri.testo, fontSize: 8.5, color: tema.grigio, marginTop: 2 }}>{`PREVENTIVO N. ${codice} · ${dati.dataDocumento || oggi()}`}</Text> : null}
         </View>
       </View>
       {sobrio
@@ -827,7 +828,7 @@ function RigaRiepilogo({ tema, etichetta, valore, forte = false }: {
 }
 
 // ─── Copertina ───────────────────────────────────────────────────────────────
-export type DatiCopertinaDocumento = Pick<DocEdileDati, "cliente" | "cantiere" | "codice" | "tipoIntervento" | "localita" | "stile"> & {
+export type DatiCopertinaDocumento = Pick<DocEdileDati, "cliente" | "cantiere" | "codice" | "tipoIntervento" | "localita" | "stile" | "dataDocumento"> & {
   modello: Pick<DocEdileDati["modello"], "copertina">;
   azienda: Pick<DocEdileDati["azienda"], "nome" | "logoUrl" | "logoChiaroUrl" | "companyId"> & { indirizzo?: string | null };
   modulo: Pick<DocEdileDati["modulo"], "titoloCopertina" | "sottotitoloCopertina">;
@@ -885,7 +886,7 @@ export function CopertinaDocumento({ tema, dati, bookmark, data, nota, avviso, c
     { etichetta: "Cantiere", valore: dati.cantiere || "—" },
     { etichetta: "Riferimento", valore: dati.codice ?? "—" },
     // `data=""` è chiesto apposta: la copia «senza data» (per ora solo dai Serramenti) non stampa la casella.
-    ...(data === "" ? [] : [{ etichetta: "Data", valore: data ?? oggi() }]),
+    ...(data === "" ? [] : [{ etichetta: "Data", valore: data ?? dati.dataDocumento ?? oggi() }]),
   ];
 
   return (
@@ -2378,7 +2379,7 @@ export function DocumentoEdilePDF({ dati }: { dati: DocEdileDati }) {
             <RigaRiepilogo tema={tema} etichetta="Committente" valore={[dati.cliente, dati.datiFiscaliCliente].filter(Boolean).join(" · ")} />
             <RigaRiepilogo tema={tema} etichetta="Oggetto" valore={dati.tipoIntervento || modulo.etichetta} />
             {dati.cantiere ? <RigaRiepilogo tema={tema} etichetta="Luogo dei lavori" valore={dati.cantiere} /> : null}
-            <RigaRiepilogo tema={tema} etichetta="Documento" valore={[dati.codice ? `Preventivo ${dati.codice}` : "Preventivo", `del ${oggi()}`].join(" ")} />
+            <RigaRiepilogo tema={tema} etichetta="Documento" valore={[dati.codice ? `Preventivo ${dati.codice}` : "Preventivo", `del ${dati.dataDocumento || oggi()}`].join(" ")} />
             <RigaRiepilogo tema={tema} etichetta="Importo" valore={`${formatCurrency(totali.totale)} · ${etichettaIvaInclusa(totali)}`} forte />
             {modello.giorniValidita && modello.giorniValidita > 0 ? (
               <RigaRiepilogo tema={tema} etichetta="Validità" valore={`${modello.giorniValidita} giorni dalla data del documento`} />

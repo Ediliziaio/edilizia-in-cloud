@@ -19,7 +19,7 @@ const testAuth = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-query", () => {
   // Come QueryClientProvider, mantieni la stessa istanza fra i render.
-  const client = { invalidateQueries: testAuth.invalidateQueries, clear: vi.fn() };
+  const client = { invalidateQueries: testAuth.invalidateQueries, resetQueries: vi.fn(), clear: vi.fn() };
   return { useQueryClient: () => client };
 });
 vi.mock("@/utils/logger", () => ({

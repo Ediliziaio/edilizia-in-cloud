@@ -456,6 +456,8 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     [verificheAperte, livelloId, documento]);
   // Schermo medio con la foto accanto: i dettagli coprirebbero la pianta, li apre «Stanze».
   const dettagliDaSoli = !(confrontoAperto && compatto && !telefono);
+  // Nel computo la scheda è più stretta: con foto e verifiche aperte il pannello delle stanze si fa da parte, se no al disegno non resta posto.
+  const stanzeInVista = pannelloAperto && !chatAperta && !(ambitoComputo && confrontoAperto);
   const setSelezione = useCallback((oggetto: Selezione | null) => {
     aggiornaSelezione(oggetto);
     if (oggetto && dettagliDaSoli) setPannelloAperto(true);
@@ -2735,7 +2737,9 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           </fieldset>
   );
   return (
-    <div ref={radiceRef} className={cn("flex h-full min-h-[480px] flex-col overflow-hidden rounded-xl border bg-background shadow-sm", confrontoAperto && "max-lg:min-h-[800px]", chatAperta && "max-lg:min-h-[830px]", className)}>
+    // Sotto i 1024 px foto, domande e disegno stanno uno sotto l'altro, e sul telefono in fondo c'è anche il pannello dell'oggetto: con le verifiche aperte la scheda
+    // non si stringe mai sotto il suo contenuto e scorre la pagina. Con un'altezza fissa il pannello finiva sopra la risposta e il disegno sopra il pannello.
+    <div ref={radiceRef} className={cn("flex h-full min-h-[480px] flex-col overflow-hidden rounded-xl border bg-background shadow-sm", confrontoAperto && !chatAperta && "max-lg:!h-auto max-lg:!flex-[1_0_auto]", confrontoAperto && !chatAperta && ambitoComputo && "lg:min-h-[560px]", chatAperta && "max-lg:!min-h-[850px]", className)}>
       {lavoriAperti && vista==="progetto" && !sola && puoAprireLavori && <ConPrezziAzienda attivo={!!passaggioCosti}>{fonti => <LavoriStanza
         fonti={fonti} documento={documentoConfermato} livello={pianoAttivo} variante={propostaId}
         iniziale={selezione?.tipo==="locale"?selezione.id:undefined} costi={!!passaggioCosti}
@@ -3043,7 +3047,8 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             if (!stessiLivelli) applica(piantaVerificata);
           }}
           onSeleziona={(v, aggiornato) => { setEvidenzaId(v.id); const r = v.riferimento, piano = v.sigla?.livelloId ?? r?.livelloId; if (!piano) { setSelezione(null); return; } if (piano !== (livelloId ?? documento.livelli[0]?.id)) vaiAlPiano(piano, aggiornato); setVista("fatto"); setSelezione(v.sigla || !r ? null : { tipo: r.tipo, id: r.oggettoId }); }} />}
-        <div className={cn("flex min-h-0 min-w-0 flex-1", pannelloTracciati && "max-lg:min-h-[180px]", anteprimaAffiancata && "pl-editor-viste")}>
+        {/* L'altezza del disegno la decide lo spazio, non il disegno (contain): se no terrebbe quella che aveva prima di aprire le verifiche. */}
+        <div className={cn("flex min-h-0 min-w-0 flex-1", pannelloTracciati && "max-lg:min-h-[180px]", confrontoAperto && !chatAperta && "max-lg:min-h-[280px] max-lg:[contain:size]", anteprimaAffiancata && "pl-editor-viste")}>
         <div className={cn("flex min-h-0 min-w-0 flex-1", anteprimaAffiancata && "pl-editor-viste-con-3d")}
           data-pianta-nascosta={piantaNascosta || undefined}
           style={anteprimaAffiancata ? { "--peso-pianta": `${quotaPianta}fr`, "--peso-anteprima": `${100 - quotaPianta}fr` } as CSSProperties : undefined}>
@@ -3211,7 +3216,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           {/* Col pannello aperto il foglio del telefono è basso: «Annulla» passa nel pannello, si ingrandisce con due dita. */}
           {!(telefono && selezione && !chatAperta) && <div ref={comandiTelaRef} className={cn("absolute flex items-center gap-1", telefono && propostaPronta ? "bottom-14" : "bottom-2",
             // da computer, su schermo medio, il pannello delle stanze sta sopra la pianta
-            compatto && !telefono && pannelloAperto && !chatAperta && !pannelloTracciati ? "right-[18.5rem]" : "right-[var(--zoom-destra,0.5rem)]")}>
+            compatto && !telefono && stanzeInVista && !pannelloTracciati ? "right-[18.5rem]" : "right-[var(--zoom-destra,0.5rem)]")}>
             <fieldset className="min-w-0" disabled={bloccoChat} aria-label={tr("Cronologia")}>{annullaRipeti}</fieldset>{zoom}
           </div>}
           </>}
@@ -3257,7 +3262,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           onAzzera={() => { setVerticiTracciato([]); setPuntoDaSpostare(null); }}
           onAnnulla={() => scegliTratto(trattoId)} onApplica={() => { if (tratto && verticiTracciato) aggiornaTracciato(trattoId, verticiTracciato); }}
           onRipristina={aggiornaTracciato} onChiudi={chiudiTracciati} />}
-        {!pannelloTracciati && !telefono && (sceltaTratto || !chatAperta && pannelloAperto) && (
+        {!pannelloTracciati && !telefono && (sceltaTratto || stanzeInVista) && (
           <aside ref={pannelloRef} className={cn("shrink-0 overflow-y-auto border-l p-3", compatto ? "absolute inset-y-0 right-0 z-10 w-72 bg-background shadow-xl" : "w-72 xl:w-80")}>
             {sceltaTratto || <>
               {(compatto || compattoDesktop) && (

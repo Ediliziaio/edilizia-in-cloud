@@ -378,7 +378,7 @@ export function EditorConSalvataggio({
           value={titolo}
           maxLength={200}
           placeholder={tr("Nome della planimetria")}
-          className="h-9 w-56 bg-muted/25 max-md:w-44"
+          className="h-9 w-56 bg-muted/25 max-md:w-0 max-md:min-w-28 max-md:flex-1"
           onChange={(e) => setTitolo(e.target.value)}
         />
       )}
@@ -404,12 +404,13 @@ export function EditorConSalvataggio({
   );
   const statoPianta = anteprimaChat ? tr("Anteprima della chat") : modificata ? tr("Modifiche da salvare") : nuova ? "" : tr("Versione salvata");
   return (
-    <div className={nelComputo ? "quote-wizard-ai-project-editor flex min-w-0 flex-col gap-2" : intero ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3" : "flex flex-col gap-3 pb-2 md:h-[calc(100dvh-7rem)] md:min-h-[600px] md:[--zoom-destra:4.5rem] max-md:h-[calc(100dvh-11.5rem)] max-md:min-h-[420px] max-md:gap-2"}>
+    // Sul telefono l'«after» non occupa posto: quando verifiche o chat allungano l'editor oltre la pagina, lascia scorrere la sua fine sopra il menu in fondo.
+    <div className={nelComputo ? "quote-wizard-ai-project-editor flex min-w-0 flex-col gap-2" : intero ? "fixed inset-0 z-50 flex flex-col gap-2 bg-background p-3 max-lg:overflow-y-auto" : "flex flex-col gap-3 pb-2 md:h-[calc(100dvh-7rem)] md:min-h-[600px] md:[--zoom-destra:4.5rem] max-md:h-[calc(100dvh-11.5rem)] max-md:min-h-[420px] max-md:gap-2 max-md:after:-mt-2 max-md:after:mb-[calc(-7rem-env(safe-area-inset-bottom))] max-md:after:h-[calc(7rem+env(safe-area-inset-bottom))] max-md:after:shrink-0"}>
       {nelComputo ? <div className="flex flex-wrap items-center justify-between gap-2">
         {statoPianta && (!nelComputo.inSilvio || anteprimaChat || modificata) && <p role="status" className="text-xs text-muted-foreground">{statoPianta}</p>}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">{azioni}</div>
       </div> : <div className="shrink-0 rounded-xl border bg-background px-2.5 py-2.5 shadow-sm sm:px-3">
-        <TestataPlanimetrie compatta indietro={ritorno}
+        <TestataPlanimetrie compatta titoloSoloComputer={nuova} indietro={ritorno}
           titolo={creataQui ? titolo.trim() : titoloPagina}
           sottotitolo={[creataQui ? "" : sottotitoloPagina, statoPianta].filter(Boolean).join(" · ")} azioni={azioni} />
       </div>}
