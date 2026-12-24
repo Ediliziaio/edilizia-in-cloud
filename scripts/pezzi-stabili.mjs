@@ -112,17 +112,18 @@ export function scriptMappa(voci, avvio, avvioDiPrima) {
   const elenco = voci.map(([chiave, file]) => `${chiave.slice(1)}:${file.replace(/\.js$/, "")}`).join(",");
   return `(function(){
 var d=document,b="/${CARTELLA}/",n={},finito=false;
-function avvia(f,ok){var s=d.createElement("script");s.type="module";s.crossOrigin="";s.src=b+f;if(ok)s.onload=ok;d.head.appendChild(s)}
+function avvia(f,ok,ko){var s=d.createElement("script");s.type="module";s.crossOrigin="";s.src=b+f;if(ok){s.onload=ok;s.onerror=ko}d.head.appendChild(s)}
 function comePrima(){if(!finito){finito=true;avvia(${JSON.stringify(avvioDiPrima)})}}
 var S=window.HTMLScriptElement;
 if(!S||!S.supports||!S.supports("importmap"))return comePrima();
 ${JSON.stringify(elenco)}.split(",").forEach(function(v){var i=v.indexOf(":"),f=v.slice(i+1);n["~"+v.slice(0,i)]=b+f+(/\\.css$/.test(f)?"":".js")});
 /* Se un'estensione ha già caricato un modulo, alcuni browser ignorano la mappa e si fermano alla prima chiave,
-   senza eseguire niente: si parte coi file di prima. Il messaggio cambia da un browser all'altro, la chiave no. */
+   senza eseguire niente: si parte coi file di prima. Il messaggio cambia da un browser all'altro, la chiave no.
+   Dove l'errore arriva allo script e non alla finestra (o se manca un file) lo stesso lo fa «onerror». */
 addEventListener("error",function(e){var k=/~\\w{6,12}/.exec(e.message||"");if(k&&n[k[0]])comePrima()},true);
 var m=d.createElement("script");m.type="importmap";m.textContent=JSON.stringify({imports:n});d.head.appendChild(m);
 window.__EIC_PEZZI__=n;
-avvia(${JSON.stringify(avvio)},function(){finito=true});
+avvia(${JSON.stringify(avvio)},function(){finito=true},comePrima);
 })();
 `;
 }

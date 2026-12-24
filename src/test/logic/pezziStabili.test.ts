@@ -108,6 +108,24 @@ describe("nomi stabili dei file", () => {
     expect(nomi(dopo).filter((f) => !nomi(prima).includes(f)).length).toBeGreaterThanOrEqual(4);
   });
 
+  it("una funzione in più in un pezzo condiviso non rinomina chi non la usa", async () => {
+    const cambi = {
+      "src/calcoli.js": `export const sconto = (a) => a * Number("2"); ${SORGENTI["src/calcoli.js"]}`,
+      "src/pagine/a.js": SORGENTI["src/pagine/a.js"].replace("{ somma }", "{ sconto, somma }").replace("somma(1, 2)", "sconto(somma(1, 2))"),
+    };
+    const rinominati = async (sigle: boolean) => {
+      const [uno, due] = [await compila(`uno-${sigle}`, {}, sigle), await compila(`due-${sigle}`, cambi, sigle)];
+      await pezziStabili(uno);
+      await pezziStabili(due);
+      const [a, b] = [uno, due].map((dist) => avvia(scriptMappa(dist)).mappa());
+      return Object.keys(b).filter((k) => a[k] !== b[k]).map((k) => b[k].replace(/^.*\/|-[\w-]{8}\.js$/g, "")).sort();
+    };
+    expect(await rinominati(false)).toEqual(["a", "calcoli"]);
+    // Con le sigle corte cambia anche la pagina «b», che nessuno ha toccato: vite.config.ts le tiene spente.
+    expect(await rinominati(true)).toEqual(["a", "b", "calcoli"]);
+    expect(readFileSync("vite.config.ts", "utf8")).toMatch(/^\s*minifyInternalExports: false,$/m);
+  });
+
   it("i file di prima restano tutti, e ogni nome della mappa esiste", () => {
     expect(file(prima)).toEqual(expect.arrayContaining(originali));
     for (const via of Object.values(avvia(scriptMappa(prima)).mappa())) expect(existsSync(join(prima, via))).toBe(true);
@@ -161,6 +179,18 @@ describe("avvio della pagina", () => {
       expect(pagina.moduli()).toHaveLength(2);
       expect(pagina.moduli()[1]).toBe(diPrima);
     }
+  });
+
+  it("se l'errore arriva allo script e non alla finestra, o il primo file manca, riparte lo stesso e una volta sola", () => {
+    const diPrima = htmlDiPrima.match(/\/assets-cb3\/index-[\w-]+\.js/)![0];
+    const pagina = avvia(scriptMappa(prima));
+    const primo = pagina.messi.find((e) => e.type === "module")!;
+    (primo.onerror as () => void)();
+    pagina.errore(`Module name, '${Object.keys(pagina.mappa())[0]}' does not resolve to a valid URL.`);
+    expect(pagina.moduli()).toHaveLength(2);
+    expect(pagina.moduli()[1]).toBe(diPrima);
+    // Se non parte nemmeno il file di prima ci pensa il recupero della pagina (index.html), non un altro giro.
+    expect(pagina.messi.at(-1)!.onerror).toBeUndefined();
   });
 
   it("non riparte per l'errore di un'estensione né quando l'app è già partita", () => {
