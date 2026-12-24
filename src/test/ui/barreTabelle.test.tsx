@@ -92,6 +92,12 @@ describe("L'aspetto unico delle tabelle", () => {
     expect(css).toMatch(/:is\(\.grid, \.flex\) > :has\(table\)\) \{ min-width: 0; \}/);
     expect(css).toMatch(/table\.table-fixed:not\([^{]*\{ overflow: hidden; text-overflow: ellipsis; \}/);
   });
+  it("il messaggio di una tabella vuota e i dettagli aperti vanno a capo da sé", () => {
+    expect(css).toMatch(/:where\(\[colspan\]:only-child\) \{ white-space: normal; \}/);
+    const inFila = css.split("\n").filter((r) => /> tr > :is\(td, th\)/.test(r) && /inline-block|display: flex|flex-flow/.test(r));
+    expect(inFila.length).toBeGreaterThan(4);
+    for (const r of inFila) expect(r).toContain(":not([colspan]:only-child)");
+  });
   it("nessun elenco principale colora le righe o la prima colonna", () => {
     for (const f of ["components/scadenzario/ScadenzarioTable", "pages/azienda/TicketsList", "components/forecast/CostsTable", "components/manutenzione/ImpiantiTable"]) {
       expect(readFileSync(`src/${f}.tsx`, "utf8")).not.toMatch(/<TableRow[^>]*bg-(red|amber|orange|blue)-50/);
