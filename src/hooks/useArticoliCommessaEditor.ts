@@ -19,7 +19,8 @@ interface OrderItemAttachmentData {
   file_size: number;
 }
 
-export function useDatiArticoliCommessa(id: string | undefined, abilitato: boolean) {
+/** `conAllegati`: chi non mostra gli allegati degli articoli (la Panoramica della commessa) non li chiede. */
+export function useDatiArticoliCommessa(id: string | undefined, abilitato: boolean, conAllegati = true) {
   const { data: orderItems = [], isPending: orderItemsPending, isError: orderItemsError, refetch: refetchArticoli } = useQuery({
     queryKey: ["order-items", id],
     queryFn: async () => {
@@ -45,7 +46,7 @@ export function useDatiArticoliCommessa(id: string | undefined, abilitato: boole
       }
       return (await Promise.all(gruppi)).flat();
     },
-    enabled: abilitato && orderItems.length > 0,
+    enabled: abilitato && conAllegati && orderItems.length > 0,
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });

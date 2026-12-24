@@ -23,12 +23,13 @@ export function useImportHrFestivita() {
   });
 }
 
-export function useHrFestivita() {
+/** `abilitato`: chi le usa solo dentro una finestra le chiede quando la finestra serve. */
+export function useHrFestivita(abilitato = true) {
   const companyId = useEffectiveCompanyId();
 
   return useQuery({
     queryKey: ["hr-festivita", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && abilitato,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("hr_festivita")

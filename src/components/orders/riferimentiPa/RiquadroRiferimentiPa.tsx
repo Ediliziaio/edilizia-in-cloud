@@ -83,7 +83,7 @@ export function RigaRiferimentoPa({ r, compatta = false, nomeUfficio }: { r: Rif
 
 export function RiquadroRiferimentiPa({ orderId, puoModificare }: { orderId: string; puoModificare: boolean }) {
   const t = useT();
-  const { data, isLoading, isError, salva } = useRiferimentiPaCommessa(orderId);
+  const { data, isLoading, isError, salva } = useRiferimentiPaCommessa(orderId, true);
   const [bozze, setBozze] = useState<BozzaRiferimentoPa[] | null>(null);
   if (isLoading || isError || !data) return null;
   const { righe, fonti, attivi, clientePa } = data;

@@ -113,7 +113,9 @@ export function ContrattoAIDialog({ orderId, companyId, triggerLabel }: Props) {
   const [condizioniOriginali, setCondizioniOriginali] = useState("");
   const permessi = usePermissions();
   const puoRiscrivere = puoRiscrivereLeCondizioni(permessi);
-  const archivio = useCondizioniArchivio();
+  // L'archivio delle condizioni si vede solo qui dentro: si comincia a leggerlo quando si arriva sul pulsante.
+  const [inArrivo, setInArrivo] = useState(false);
+  const archivio = useCondizioniArchivio(open || inArrivo);
   const modelliAppalto = useMemo(() => archivio.modelli.filter((m) => m.attivo && m.ambito === "appalto"), [archivio.modelli]);
   const predefinitoAppalto = modelliAppalto.find((m) => m.predefinito) ?? null;
   const condizioniScelte = modelliAppalto.find((m) => m.id === opzioni.condizioni_modello_id) ?? predefinitoAppalto;
@@ -269,7 +271,7 @@ export function ContrattoAIDialog({ orderId, companyId, triggerLabel }: Props) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
+        <Button variant="outline" size="sm" className="gap-2" onPointerEnter={() => setInArrivo(true)} onFocus={() => setInArrivo(true)}>
           <FileText className="h-4 w-4" />
           {triggerLabel ?? t("Contratto")}
         </Button>
@@ -287,7 +289,9 @@ export function ContrattoAIDialog({ orderId, companyId, triggerLabel }: Props) {
               <CardContent className="space-y-3 p-3 text-sm">
                 <div className="space-y-1">
                   <Label className="flex items-center gap-1 text-xs"><Scale className="h-3 w-3" />{t("Condizioni dell'azienda")}</Label>
-                  {modelliAppalto.length === 0 ? (
+                  {archivio.inCaricamento ? (
+                    <p role="status" className="text-[11px] text-muted-foreground">{t("Caricamento…")}</p>
+                  ) : modelliAppalto.length === 0 ? (
                     <p className="text-[11px] text-muted-foreground">
                       {t("Mancano le condizioni: il contratto non si può fare senza.")}{" "}
                       <Link to={PAGINA_CONDIZIONI} className="underline">{t("Scrivile una volta")}</Link>
