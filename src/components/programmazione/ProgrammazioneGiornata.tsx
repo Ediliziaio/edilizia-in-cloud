@@ -749,7 +749,7 @@ export default function ProgrammazioneGiornata() {
   const passo = vista === "settimana" || vista === "mese" ? vista : "giorno";
   const conStato = !["tutti_cantieri", "periodo", "riepilogo", "settimana", "mese"].includes(vista);
   // «Salvata» e «Pubblicata» stanno accanto al titolo; quando c'è da fare qualcosa il messaggio prende una riga sua.
-  const statoInTestata = dati.caricamento || (dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore"
+  const statoInTestata = dati.caricamento || (dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore" && !cosaManca(dati).manca
     && !(dati.server?.stato === "pubblicata" && dati.server.modificata_dopo));
   const stato = (breve: boolean) => <StatoGiornata breve={breve} dati={dati} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />;
   const etichettaPubblica = dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : config ? <><span className="max-lg:hidden">Controlla e pubblica</span><span className="lg:hidden">Pubblica</span></> : "Pubblica";
@@ -1353,6 +1353,21 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
 /** «Riprova» in coda a una frase: si tocca bene col dito ma non alza la riga. */
 const AZIONE_IN_RIGA = "-my-2 whitespace-nowrap py-2 font-semibold underline disabled:no-underline disabled:opacity-60";
 
+type DatiStato = Pick<ReturnType<typeof useBozzaGiornata>, "caricamento" | "nelDatabase" | "salvataggio" | "erroreSalvataggio" | "server" | "erroreServer" | "giornata" | "daBozza" | "modificata" | "usciteNonLette" | "rilettura" | "ricarica" | "riprova" | "rileggi">;
+
+/** Che cosa di quello che si vede non è ancora nel database: `null` se c'è tutto. */
+function cosaManca(dati: Pick<DatiStato, "server" | "giornata" | "daBozza" | "modificata" | "usciteNonLette">) {
+  const { server } = dati;
+  const aSchermo = dati.giornata?.interventi.length ?? 0;
+  // Preparata solo in parte («fisso fino a fine lavori», o una fonte ferma): il resto a schermo è la proposta.
+  const conProposta = server?.completa === false && !dati.modificata && aSchermo > (server.interventi?.length ?? 0);
+  const manca = server?.esiste === false ? `${aSchermo === 0 ? "Giornata vuota" : dati.daBozza ? "Bozza di questo browser" : "Proposta"}, non ancora salvata`
+    : conProposta ? "Preparata in parte: il resto è una proposta, non ancora salvata"
+    : server?.completa === false && dati.usciteNonLette ? "Salvata, ma incompleta: mancano sopralluoghi o assistenze"
+    : null;
+  return { manca, conProposta };
+}
+
 /**
  * Dice «Giornata salvata» solo quando il database ha tutto quello che si vede. Fino al 24/12/2026 lo diceva anche
  * di una proposta mai salvata, e di una giornata completata a schermo con lavori che il database non aveva.
@@ -1360,7 +1375,7 @@ const AZIONE_IN_RIGA = "-my-2 whitespace-nowrap py-2 font-semibold underline dis
 export function StatoGiornata({ breve = false, dati, onTieniLaMia }: {
   /** Accanto al titolo: due parole, il resto nel suggerimento. */
   breve?: boolean;
-  dati: Pick<ReturnType<typeof useBozzaGiornata>, "caricamento" | "nelDatabase" | "salvataggio" | "erroreSalvataggio" | "server" | "erroreServer" | "giornata" | "daBozza" | "modificata" | "usciteNonLette" | "rilettura" | "ricarica" | "riprova" | "rileggi">;
+  dati: DatiStato;
   onTieniLaMia?: () => void;
 }) {
   const { server, salvataggio, erroreSalvataggio, nelDatabase } = dati;
@@ -1384,22 +1399,14 @@ export function StatoGiornata({ breve = false, dati, onTieniLaMia }: {
       </p>
     );
   }
-  const aSchermo = dati.giornata?.interventi.length ?? 0;
-  // Preparata solo in parte («fisso fino a fine lavori», o una fonte ferma): il resto a schermo è la proposta.
-  const conProposta = server?.completa === false && !dati.modificata && aSchermo > (server.interventi?.length ?? 0);
-  const manca = server?.esiste === false ? `${aSchermo === 0 ? "Giornata vuota" : dati.daBozza ? "Bozza di questo browser" : "Proposta"}, non ancora salvata`
-    : conProposta ? "Preparata in parte: il resto è una proposta, non ancora salvata"
-    : server?.completa === false && dati.usciteNonLette ? "Salvata, ma incompleta: mancano sopralluoghi o assistenze"
-    : null;
+  const { manca, conProposta } = cosaManca(dati);
   const ora = server?.pubblicata_at ? new Date(server.pubblicata_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   if (breve) {
     const pubblicata = server?.stato === "pubblicata";
-    // Accanto al titolo non c'è posto per la frase intera, ma «salvata» non si dice mai di quello che non lo è.
-    const mancaBreve = !manca ? null : server?.esiste === false ? "Non ancora salvata" : conProposta ? "Salvata solo in parte" : "Salvata, ma incompleta";
     return (
-      <p className={cn("flex items-center gap-1.5 whitespace-nowrap text-xs", manca && salvataggio !== "in_corso" ? "text-orange-700" : "text-slate-500")} title={manca ?? (pubblicata ? "Gli operai la vedono nell'app" : "Salvata per tutto l'ufficio")}>
-        <span className={cn("h-1.5 w-1.5 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-orange-400" : manca ? "bg-orange-400" : "bg-emerald-500")} aria-hidden="true" />
-        {salvataggio === "in_corso" ? "Salvo…" : mancaBreve ?? (pubblicata ? `Pubblicata${ora ? ` il ${ora}` : ""}` : "Giornata salvata")}
+      <p className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-500" title={pubblicata ? "Gli operai la vedono nell'app" : "Salvata per tutto l'ufficio"}>
+        <span className={cn("h-1.5 w-1.5 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-orange-400" : "bg-emerald-500")} aria-hidden="true" />
+        {salvataggio === "in_corso" ? "Salvo…" : pubblicata ? `Pubblicata${ora ? ` il ${ora}` : ""}` : "Giornata salvata"}
       </p>
     );
   }
