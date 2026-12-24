@@ -6,7 +6,8 @@ const identifier = (v: string) => {
   return `"${v}"`;
 };
 export class SaltTestDatabase {
-  pg = new PGlite();
+  // Le date arrivano come testo, come da PostgREST: da oggetti Date si ordinerebbero per nome del giorno.
+  pg = new PGlite({ parsers: { 1082: (v: string) => v } });
   failTable = "";
   async setup() {
     await this.pg.exec(`create role anon; create role authenticated; create role service_role bypassrls;
@@ -31,6 +32,13 @@ export class SaltTestDatabase {
       const r = await this.pg.query<{ value: boolean }>("select saltedge_account_conflict($1,$2,$3) as value", [args.p_company, args.p_connection, args.p_iban]);
       return { data: r.rows[0].value, error: null as null };
     }
+    if (name.startsWith("distyra_")) {
+      const keys = Object.keys(args), values = keys.map(k => { const v: unknown = args[k]; return v && typeof v === "object" ? JSON.stringify(v) : v; });
+      try {
+        const r = await this.pg.query<{ value: unknown }>(`select ${identifier(name)}(${keys.map((k, i) => `${identifier(k)} => $${i + 1}`).join(",")}) as value`, values);
+        return { data: r.rows[0].value, error: null as null };
+      } catch (error) { return { data: null as null, error }; }
+    }
     if (name !== "claim_saltedge_lock") throw new Error("Unexpected RPC");
     const r = await this.pg.query<{ token: string | null }>("select claim_saltedge_lock($1) as token", [args.p_key]);
     return { data: r.rows[0].token, error: null as null };
@@ -50,6 +58,8 @@ class SaltQuery {
   is(c: string, v: null) { this.filters.push([c, "IS NULL", v]); return this; }
   neq(c: string, v: unknown) { this.filters.push([c, "<>", v]); return this; }
   gt(c: string, v: unknown) { this.filters.push([c, ">", v]); return this; }
+  gte(c: string, v: unknown) { this.filters.push([c, ">=", v]); return this; }
+  lte(c: string, v: unknown) { this.filters.push([c, "<=", v]); return this; }
   in(c: string, v: unknown[]) { this.filters.push([c, "IN", v]); return this; }
   order(c:string,{ascending=true}:{ascending?:boolean}={}) { this.sort=` order by ${identifier(c)} ${ascending?"asc":"desc"}`;return this; }
   limit(n: number) { this.max = n; return this; }
