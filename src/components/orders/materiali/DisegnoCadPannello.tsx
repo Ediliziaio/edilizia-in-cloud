@@ -57,7 +57,7 @@ interface Props {
   scopeDocumento?: "operativo" | "riservato";
 }
 
-export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrivere, onSalvati, documenti = [], puoArchiviare = puoScrivere, scopeDocumento }: Props) {
+export default function DisegnoCadPannello({ orderId, companyId, fasi, puoScrivere, onSalvati, documenti = [], puoArchiviare = puoScrivere, scopeDocumento = "operativo" }: Props) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const annulla = useRef<(() => void) | null>(null);

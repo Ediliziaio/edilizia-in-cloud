@@ -8,6 +8,7 @@ import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { supabase } from "@/integrations/supabase/client";
 import { ATTACHMENTS_BUCKET } from "@/components/orders/filePreviewUtils";
 import { cartellaSuggerita, percorsoDocumento, type CartellaDocumenti } from "@/lib/commesse/documentiCommessa";
+import type { AmbitoDocumento } from "@/lib/commesse/ambitoDocumento";
 
 /** Oltre questa dimensione si avvisa che il caricamento richiede tempo. */
 export const AVVISO_MB_DOCUMENTO = 15;
@@ -18,7 +19,8 @@ export async function caricaDocumentoCommessa(p: {
   userId: string;
   file: File;
   tipo?: string;
-  accessScope?: "operativo" | "riservato";
+  /** Obbligatorio: senza, la riga nasce «riservato» e a chi non amministra viene rifiutata. */
+  accessScope: AmbitoDocumento;
 }): Promise<{ id: string; percorso: string }> {
   const tipo = p.file.type || p.tipo || "application/octet-stream";
   // Cartella: quella proposta dal nome (un DXF va in «Progetto / Architettonico»).
@@ -36,7 +38,7 @@ export async function caricaDocumentoCommessa(p: {
   const { data, error: e2 } = await supabase.from("order_attachments").insert({
     order_id: p.orderId, file_name: p.file.name, file_url: percorso, file_type: tipo,
     file_size: p.file.size, uploaded_by: p.userId, visible_to_customer: false, folder_id: folderId,
-    ...(p.accessScope ? { access_scope: p.accessScope } : {}),
+    access_scope: p.accessScope,
   } as never).select("id").single();
   if (e2 || !data) {
     await supabase.storage.from(ATTACHMENTS_BUCKET).remove([percorso]);

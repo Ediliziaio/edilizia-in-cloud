@@ -1172,6 +1172,8 @@ jobs:
           src/test/ui/lavoroAppaltatoreRipresa.test.tsx
           src/test/ui/caricaDocumentiRecupero.test.tsx
           src/test/ui/generalePianoMutazioni.test.tsx
+          src/test/logic/ambitoDocumento.test.ts
+          src/test/security/ambitoCaricamentiCommessa.test.tsx
           src/test/ui/generaleUnita.test.tsx
           src/test/ui/commesseGenerali.test.tsx
           src/test/ui/immobiliareGestioneGlobale.test.tsx
