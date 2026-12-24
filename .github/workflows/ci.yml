@@ -1659,6 +1659,7 @@ jobs:
           src/test/ui/variationEditor.test.tsx
           src/test/ui/varianteFinestra.test.tsx
           src/test/ui/cronologiaVariantiImporti.test.tsx
+          src/test/ui/registroVariantiImporti.test.tsx
           src/test/logic/calendarFinanceDetails.test.ts
           src/test/ui/calendarEventDetailsPanels.test.tsx
           src/test/logic/dossierEconomico.test.ts
