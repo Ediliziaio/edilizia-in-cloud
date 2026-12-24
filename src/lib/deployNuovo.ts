@@ -6,7 +6,12 @@
  * Safari dà lo stesso messaggio («Importing a module script failed») per i due casi, quindi si guarda il server.
  */
 
-/** Lo script principale dell'app (`/assets/index-<hash>.js`) dentro un HTML. */
+/**
+ * Lo script principale dell'app (`/assets/index-<hash>.js`) dentro un HTML: è il nome della versione.
+ * Nella pagina dell'app sta in un commento («versione: …»), perché a partire è la copia coi nomi stabili
+ * (scripts/pezzi-stabili.mjs), inserita dopo in fondo alla testata: conta sempre il primo. È lo stesso nome
+ * che hanno le pagine pubbliche, quindi il confronto vale anche fra le due.
+ */
 export function scriptPrincipale(html: string): string | null {
   const m = html.match(/<script[^>]*type=["']module["'][^>]*src=["']([^"']*\/assets[^/"']*\/index-[^"']+\.js)["']/i)
     ?? html.match(/src=["']([^"']*\/assets[^/"']*\/index-[^"']+\.js)["'][^>]*type=["']module["']/i);

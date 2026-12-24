@@ -48,6 +48,44 @@ it("un avvio tardivo annulla il recupero senza toccare la pagina aperta", async 
   expect(document.getElementById("eic-boot-guard")).toBeNull();
 });
 
+it("se manca un pezzo qualunque aspetta che torni quello, poi ricarica una volta", async () => {
+  const win = avvia("/azienda") as ReturnType<typeof avvia> & {
+    __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;
+  };
+  const inizio = Date.now();
+  const fetchPezzo = vi.fn(async () => {
+    const tornato = Date.now() - inizio >= 2500;
+    return {
+      ok: tornato,
+      headers: { get: () => (tornato ? "application/javascript" : "text/html; charset=utf-8") },
+      text: async () => (tornato ? "export {}" : "File non trovato."),
+    };
+  });
+  Object.assign(win, { fetch: fetchPezzo, AbortController, clearTimeout });
+  win.__EIC_RECOVER_BOOT__("asset-load-error", "https://app.ediliziaincloud.com/assets-cb3/vendor-shared-BgGdmt2N.js");
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(fetchPezzo).toHaveBeenCalledWith("/assets-cb3/vendor-shared-BgGdmt2N.js", expect.objectContaining({ cache: "reload" }));
+  expect(replace).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
+it("se manca la mappa dei file rinfresca quella, poi ricarica una volta", async () => {
+  const win = avvia("/azienda") as ReturnType<typeof avvia> & {
+    __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;
+  };
+  const fetchMappa = vi.fn(async () => ({
+    ok: true,
+    headers: { get: () => "text/javascript" },
+    text: async () => "(function(){})()",
+  }));
+  Object.assign(win, { fetch: fetchMappa, AbortController, clearTimeout });
+  win.__EIC_RECOVER_BOOT__("asset-load-error", "https://app.ediliziaincloud.com/assets-cb3/mappa-a1b2c3d4.js");
+  await vi.advanceTimersByTimeAsync(1300);
+  expect(fetchMappa).toHaveBeenCalledWith("/assets-cb3/mappa-a1b2c3d4.js", expect.objectContaining({ cache: "reload" }));
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
 it.each([true, false])("verifica il modulo prima dell'unica ricarica, ripristino %s", async ripristino => {
   const win = avvia("/admin") as ReturnType<typeof avvia> & {
     __EIC_RECOVER_BOOT__: (reason: string, asset: string) => void;
