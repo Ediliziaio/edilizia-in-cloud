@@ -50643,6 +50643,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "Sin fecha, fuera del plan: entradas {in} · salidas {out}. Importes mostrados por separado, no compensados.",
   "Stime nel piano: entrate {in} · uscite {out}.": "Estimaciones en el plan: entradas {in} · salidas {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "Histórico insuficiente: el retraso real no está disponible. El gráfico usa el plan puntual, no un retraso medido de cero días.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "Las compras aún sin factura no están en las salidas: para verlas hace falta el permiso «Costes» o «Compras».",
   "Disponibilità oggi": "Disponibilidad hoy",
   "Banca · al {data}": "Banco · a {data}",
   "Prima Nota · saldo fino a oggi": "Libro de caja · saldo hasta hoy",

@@ -50736,6 +50736,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "Pa datë, jashtë planit: hyrje {in} · dalje {out}. Shumat paraqiten veçmas, pa kompensim.",
   "Stime nel piano: entrate {in} · uscite {out}.": "Vlerësime në plan: hyrje {in} · dalje {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "Historik i pamjaftueshëm: vonesa reale nuk është e disponueshme. Grafiku përdor planin në kohë, jo një vonesë të matur prej zero ditësh.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "Blerjet ende pa faturë nuk janë në daljet: për t’i parë duhet leja «Kostot» ose «Blerjet».",
   "Disponibilità oggi": "Disponueshmëria sot",
   "Banca · al {data}": "Banka · më {data}",
   "Prima Nota · saldo fino a oggi": "Regjistri i arkës · gjendja deri sot",

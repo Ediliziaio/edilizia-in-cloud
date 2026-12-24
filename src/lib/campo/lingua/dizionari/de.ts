@@ -50643,6 +50643,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "Ohne Datum, außerhalb des Plans: Einnahmen {in} · Ausgaben {out}. Beträge getrennt ausgewiesen, nicht verrechnet.",
   "Stime nel piano: entrate {in} · uscite {out}.": "Schätzungen im Plan: Einnahmen {in} · Ausgaben {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "Zu wenig Verlauf: der echte Verzug ist nicht verfügbar. Das Diagramm nutzt den pünktlichen Plan, nicht einen gemessenen Verzug von null Tagen.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "Einkäufe ohne Rechnung sind nicht in den Ausgaben enthalten: um sie zu sehen, brauchst du die Berechtigung «Kosten» oder «Einkauf».",
   "Disponibilità oggi": "Bestand heute",
   "Banca · al {data}": "Bank · zum {data}",
   "Prima Nota · saldo fino a oggi": "Kassenbuch · Saldo bis heute",
