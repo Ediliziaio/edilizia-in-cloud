@@ -38,10 +38,12 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { oggiRoma } from "@/hooks/useOperai";
 import {
-  chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useFasiAssistenze, useMeteoPunti, usePuntiCommesse, type FaseGiorno, type GiornataServer, type StatoSalvataggio,
+  chiaveMeteo, conflittoDiVersione, leggiBozza, useBozzaGiornata, useGiornatePreparate, useCercaCommesse, useFasiCommesse, useFasiAssistenze, useMeteoPunti, usePuntiCommesse, type FaseGiorno,
 } from "@/hooks/useProgrammazioneGiornata";
+import { elencoFonti, riprovabile, testoLettura, testoSalvataggio, tipoErrore } from "@/lib/programmazione/errori";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import VistaPersone from "@/components/programmazione/VistaPersone";
 import { NuovaCommessaVeloce } from "@/components/programmazione/NuovaCommessaVeloce";
@@ -61,7 +63,7 @@ import { TONO_SERA } from "@/components/programmazione/aspetto";
 import { ID_GRIGLIA, orarioDopoTrascinamento } from "@/lib/programmazione/calendarioGiorno";
 import {
   aggiorna, aggiungiSquadra, aggiungiUsciteMancanti, fasiVisibiliPerIntervento, avvisi as calcolaAvvisi, conteggi, copiaGiornata, copiaSettimana, lunediDi, documentiScaduti, esitoSera,
-  giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaCompleta, spostaGruppo, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
+  giorniLavorativiDopo, ripetiSuGiorni, proponiRiempimento, capoMancante, spostaCompleta, spostaGruppo, unisciInterventi, unisciIntervento, ABILITAZIONI, type EsternoGiorno, type MerceGiorno,
   type Suggerimento, type EsitoSera, type Giornata, type Punto, interventoDaCommessa, nuovoId, sposta,
   commissioniAgganciate, giornoDelCantiere, testoGiornoCantiere, type TipoIntervento, spostaGiorno, togliIntervento, type CommessaGiorno, type Intervento, type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -117,7 +119,10 @@ export default function ProgrammazioneGiornata() {
   const pickerScope = JSON.stringify([auth.user?.id, auth.viewAsUserId, auth.viewAsRole, auth.role, companyId, permessi]);
   const modificabile = !!permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
   const cambia = (f: (g: Giornata) => Giornata, opzioni?: { azzeraStoria?: boolean; conferma?: {nota:number;comando:boolean;versione:number} }) => { if (modificabile) cambiaNativa(f, opzioni); };
-  const usciteMancanti = giornata && dati.daBozza ? dati.uscite.filter((u) => !giornata.interventi.some((i) => i.tipo === u.tipo && i.fonteId === u.id)) : [];
+  const usciteMancanti = giornata && (dati.daBozza || dati.modificata) ? dati.uscite.filter((u) => !giornata.interventi.some((i) => i.tipo === u.tipo && i.fonteId === u.id)) : [];
+
+  /** Le letture che non rispondono, per nome: la pagina va avanti ma lo dice. */
+  const fontiFerme = dati.fontiFerme ?? [];
 
   const [trascinato, setTrascinato] = useState<Trascinato | null>(null);
   const [scelto, setScelto] = useState<Trascinato | null>(null);
@@ -353,7 +358,7 @@ export default function ProgrammazioneGiornata() {
   const [domaniPreparato] = useGiornatePreparate(companyId, [domaniR], dati.nelDatabase);
   const dopoLe16 = Number(new Date().toLocaleTimeString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false })) >= 16;
   const promemoria = !dopoLe16 ? null
-    : giorno === oggiR && !domaniPreparato.caricamento && !domaniPreparato.giornata ? "prepara"
+    : giorno === oggiR && !domaniPreparato.caricamento && !domaniPreparato.errore && !domaniPreparato.giornata ? "prepara"
     : giorno === domaniR && dati.nelDatabase && dati.server?.stato !== "pubblicata" && !!giornata?.interventi.length ? "pubblica"
     : null;
   // La sera (oggi o giorni passati): previsto contro timbrature e rapportini.
@@ -492,7 +497,7 @@ export default function ProgrammazioneGiornata() {
   const pubblica = async (confermata=false, comunica=false) => {
     if (!modificabile) return;
     if (dati.erroreServer) {
-      toast.error("Non riesco a parlare col database", { description: dati.erroreServer.message, action: { label: "Riprova", onClick: () => void dati.ricarica() } });
+      toast.error("Non riesco a leggere la giornata salvata", { description: "Le tue modifiche restano in questo browser. Pubblica appena il database risponde.", action: { label: "Riprova", onClick: () => void dati.rileggi() } });
       return;
     }
     if (!dati.nelDatabase) {
@@ -594,18 +599,20 @@ export default function ProgrammazioneGiornata() {
     if (config && quanti==="fine" && !window.confirm("Copia «"+i.titolo+"» su "+giorni.length+" giorni lavorativi, fino al "+ultimo.split("-").reverse().join("/")+"? Le copie si rimuovono giorno per giorno.")) return;
     const lunghe = new Set(assenti);
     const giornate: Giornata[] = [];
+    const versioni: Record<string, number> = {};
     try {
       for (const d of giorni) {
-        const base = (await dati.leggiGiorno(d)) ?? { giorno: d, interventi: [], parziale: true };
-        giornate.push({ ...unisciIntervento(base, i, lunghe), giorno: d, parziale: base.parziale });
+        const { versione = 0, ...base } = (await dati.leggiGiorno(d)) ?? { giorno: d, interventi: [], parziale: true };
+        versioni[d] = versione;
+        giornate.push({ ...unisciIntervento(base, i, lunghe), giorno: d });
       }
-      await dati.salvaAltriGiorni(giornate);
+      await dati.salvaAltriGiorni(giornate, { versioni });
       toast.success(`Fisso su ${giornate.length} giorni, fino al ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}`, {
         description: "Negli altri giorni si somma a quello che c'è; chi è in ferie oggi è escluso. Ctrl+Z non lo toglie: si toglie giorno per giorno.",
         action: { label: "Vedi i giorni", onClick: () => setVista("lavagna") },
       });
     } catch (e) {
-      toast.error("Non riuscito", { description: (e as Error).message });
+      toast.error("Non riuscito", { description: messaggioErrore(e) });
     }
   };
 
@@ -641,12 +648,17 @@ export default function ProgrammazioneGiornata() {
   const portaAlGiornoDopo = async (lista: Intervento[]) => {
     const dopo = spostaGiorno(giorno, 1);
     try {
-      let base = (await dati.leggiGiorno(dopo)) ?? { giorno: dopo, interventi: [], parziale: true };
-      for (const i of lista) base = { ...unisciIntervento(base, i, new Set()), parziale: base.parziale };
-      await dati.salvaAltriGiorni([{ ...base, giorno: dopo }]);
-      toast.success(`${lista.length} ${lista.length === 1 ? "intervento portato" : "interventi portati"} al giorno dopo`, { action: { label: "Vai", onClick: () => setGiorno(dopo) } });
+      const { versione = 0, ...base } = (await dati.leggiGiorno(dopo)) ?? { giorno: dopo, interventi: [], parziale: true };
+      // Tutti in un colpo: uno alla volta, il secondo lavoro sulla stessa commessa prendeva il posto del primo.
+      const nuova = { ...unisciInterventi(base, lista), giorno: dopo };
+      await dati.salvaAltriGiorni([nuova], { versioni: { [dopo]: versione } });
+      const giaLi = base.interventi.length + lista.length - nuova.interventi.length;
+      toast.success(`${lista.length} ${lista.length === 1 ? "intervento portato" : "interventi portati"} al giorno dopo`, {
+        description: giaLi ? `${giaLi === 1 ? "Uno c'era già ed è stato aggiornato." : `${giaLi} c'erano già e sono stati aggiornati.`}` : undefined,
+        action: { label: "Vai", onClick: () => setGiorno(dopo) },
+      });
     } catch (e) {
-      toast.error("Non riuscito", { description: (e as Error).message });
+      toast.error("Non riuscito", { description: messaggioErrore(e) });
     }
   };
 
@@ -654,8 +666,10 @@ export default function ProgrammazioneGiornata() {
   if (dati.caricamentoConfig) return <p role="status">Carico la programmazione…</p>;
   if (errore) {
     return (
-      <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
-        Non riesco a leggere persone e cantieri del giorno. Serve il permesso «Operai» oltre a «Commesse».
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-800">
+        <p className="min-w-0 flex-1 basis-60">{testoLettura(errore)}</p>
+        {/* Un permesso che manca non torna riprovando. */}
+        {tipoErrore(errore) !== "permesso" && <Button variant="outline" size="sm" className="min-h-11 bg-white sm:min-h-9" disabled={dati.rilettura} onClick={dati.riprovaLetture}>{dati.rilettura ? "Riprovo…" : "Riprova"}</Button>}
       </div>
     );
   }
@@ -878,7 +892,7 @@ export default function ProgrammazioneGiornata() {
           </div>
           </div>
         </section></details>
-        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />}
+        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata dati={dati} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />}
         </div>
 
         {vistaDellaGiornata && promemoria === "prepara" && (
@@ -889,11 +903,20 @@ export default function ProgrammazioneGiornata() {
         )}
         {vistaDellaGiornata && promemoria === "pubblica" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
-            <span>Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora.</span>
+            <span>{dati.server?.esiste === false ? "Per domani c'è solo una proposta, non ancora salvata: gli operai non la vedono." : "Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora."}</span>
             <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
 
+        {fontiFerme.length > 0 && (
+          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-amber-700">
+            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
+              Non riesco a leggere {elencoFonti(fontiFerme)}: quello che vedi può essere incompleto o non aggiornato.{" "}
+              <button type="button" disabled={dati.rilettura} onClick={dati.riprovaLetture} className={AZIONE_IN_RIGA}>{dati.rilettura ? "Riprovo…" : "Riprova"}</button>
+            </span>
+          </p>
+        )}
         {/* Senza questo le lavorazioni sparivano e la pagina taceva: «non ce ne sono»
             e «non riesco a leggerle» sembravano la stessa cosa. */}
         {fasiQ.error && (
@@ -1217,11 +1240,11 @@ export default function ProgrammazioneGiornata() {
       {copiaSett && companyId && (
         <CopiaSettimana key={`copia-settimana-${lunediDi(giorno)}`} onChiudi={() => setCopiaSett(false)} giorno={giorno} attuale={giornata} leggiGiorno={dati.leggiGiorno}
           ancoraAperta={(orderId, g) => { const c = commessaDi.get(orderId); return !c || (!c.chiusa && !(c.al && c.al < g)); }}
-          salva={async giornate => { await dati.salvaAltriGiorni(giornate); }}
+          salva={async (giornate, versioni) => { await dati.salvaAltriGiorni(giornate, { versioni }); }}
           onFatto={(n, primo) => toast.success(`Settimana copiata: ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Controlla assenze e orari giorno per giorno prima di pubblicare.", action: { label: "Vai", onClick: () => setGiorno(primo) } })} />
       )}
       {giornata && companyId && (
-        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={async giornate => { await dati.salvaAltriGiorni(giornate); }}
+        <RipetiGiorni key={giorno} aperto={ripeti} onChiudi={() => setRipeti(false)} giornata={giornata} companyId={companyId} nelDatabase={dati.nelDatabase} salva={async (giornate, versioni) => { await dati.salvaAltriGiorni(giornate, { versioni }); }}
           assentiOggi={assenti} onFatto={(n) => toast.success(`Giornata copiata su ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Le trovi andando avanti coi giorni: lì si ritoccano." })} />
       )}
 
@@ -1257,26 +1280,31 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
 
 // ── Dove sta la giornata: browser o database, salvata, pubblicata ──────────
 
-function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicarica, onTieniLaMia }: {
-  nelDatabase: boolean;
-  salvataggio: StatoSalvataggio;
-  server: GiornataServer | null;
-  /** La lettura dal database è fallita: non è «manca la migrazione». */
-  erroreServer: Error | null;
-  onRicarica: () => void;
+/** «Riprova» in coda a una frase: si tocca bene col dito ma non alza la riga. */
+const AZIONE_IN_RIGA = "-my-2 whitespace-nowrap py-2 font-semibold underline disabled:no-underline disabled:opacity-60";
+
+/**
+ * Dice «Giornata salvata» solo quando il database ha tutto quello che si vede. Fino al 24/12/2026 lo diceva anche
+ * di una proposta mai salvata, e di una giornata completata a schermo con lavori che il database non aveva.
+ */
+export function StatoGiornata({ dati, onTieniLaMia }: {
+  dati: Pick<ReturnType<typeof useBozzaGiornata>, "caricamento" | "nelDatabase" | "salvataggio" | "erroreSalvataggio" | "server" | "erroreServer" | "giornata" | "daBozza" | "modificata" | "usciteNonLette" | "rilettura" | "ricarica" | "riprova" | "rileggi">;
   onTieniLaMia?: () => void;
 }) {
-  if (erroreServer) {
+  const { server, salvataggio, erroreSalvataggio, nelDatabase } = dati;
+  if (dati.caricamento) return <p className="px-1 text-[11px] text-slate-400">Leggo la giornata…</p>;
+  if (dati.erroreServer && salvataggio !== "conflitto") {
     return (
-      <p role="alert" className="flex flex-wrap items-center gap-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-800 ring-1 ring-rose-200">
-        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-        Non riesco a leggere la giornata dal database: quello che prepari resta su questo computer e gli operai non lo vedono.
-        <span className="text-rose-600">{erroreServer.message}</span>
-        <button type="button" onClick={onRicarica} className="font-semibold underline">Riprova</button>
+      <p role="alert" className="flex items-start gap-1.5 rounded-lg bg-rose-50 px-2 py-1 text-[11px] text-rose-800 ring-1 ring-rose-200">
+        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">
+          Non riesco a leggere la giornata salvata: quello che prepari resta in questo browser e lo mando appena il database risponde.{" "}
+          <button type="button" disabled={dati.rilettura} onClick={() => void dati.rileggi()} className={AZIONE_IN_RIGA}>{dati.rilettura ? "Riprovo…" : "Riprova"}</button>
+        </span>
       </p>
     );
   }
-  if (!nelDatabase) {
+  if (!nelDatabase && salvataggio !== "conflitto") {
     return (
       <p className="flex items-center gap-1.5 px-1 text-[11px] text-slate-400">
         <span className="h-1.5 w-1.5 rounded-full bg-slate-300" aria-hidden="true" />
@@ -1284,27 +1312,37 @@ function StatoGiornata({ nelDatabase, salvataggio, server, erroreServer, onRicar
       </p>
     );
   }
+  const aSchermo = dati.giornata?.interventi.length ?? 0;
+  // Preparata solo in parte («fisso fino a fine lavori», o una fonte ferma): il resto a schermo è la proposta.
+  const conProposta = server?.completa === false && !dati.modificata && aSchermo > (server.interventi?.length ?? 0);
+  const manca = server?.esiste === false ? `${aSchermo === 0 ? "Giornata vuota" : dati.daBozza ? "Bozza di questo browser" : "Proposta"}, non ancora salvata`
+    : conProposta ? "Preparata in parte: il resto è una proposta, non ancora salvata"
+    : server?.completa === false && dati.usciteNonLette ? "Salvata, ma incompleta: mancano sopralluoghi o assistenze"
+    : null;
   const ora = server?.pubblicata_at ? new Date(server.pubblicata_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px]">
       {salvataggio === "conflitto" ? (
-        <span className="inline-flex items-center gap-1.5 text-rose-700">
+        <span className="inline-flex flex-wrap items-center gap-x-1.5 text-rose-700">
           <AlertTriangle className="h-3 w-3" aria-hidden="true" />Qualcun altro ha cambiato questa giornata.
-          <button type="button" onClick={onRicarica} className="font-semibold underline">Ricarica la sua versione</button>
+          <button type="button" onClick={() => void dati.ricarica()} className="font-semibold underline">Ricarica la sua versione</button>
           {onTieniLaMia && <button type="button" onClick={() => { if (window.confirm("Salvo la tua versione sopra la sua: le modifiche dell'altra persona su questa giornata si perdono. Procedo?")) onTieniLaMia(); }} className="font-semibold underline">Tieni la mia</button>}
         </span>
       ) : salvataggio === "errore" ? (
-        <span className="text-rose-700">Non salvato: controlla la connessione, riprovo alla prossima modifica.</span>
+        <span role="alert" className="min-w-0 text-rose-700">
+          <span>{erroreSalvataggio ? testoSalvataggio(erroreSalvataggio) : "Modifiche non ancora salvate, rimaste in questo browser."}</span>{" "}
+          {(!erroreSalvataggio || riprovabile(erroreSalvataggio)) && <button type="button" onClick={() => void dati.riprova()} className={AZIONE_IN_RIGA}>{erroreSalvataggio ? "Riprova ora" : "Salva ora"}</button>}
+        </span>
       ) : (
-        <span className="inline-flex items-center gap-1.5 text-slate-500">
-          <span className={cn("h-1.5 w-1.5 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
-          {salvataggio === "in_corso" ? "Salvo…" : <>Giornata salvata<span className="max-sm:hidden"> per tutto l'ufficio</span></>}
+        <span className={cn("inline-flex items-center gap-1.5", manca && salvataggio !== "in_corso" ? "text-amber-700" : "text-slate-500")}>
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-amber-400" : manca ? "bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
+          {salvataggio === "in_corso" ? "Salvo…" : manca ?? <span>Giornata salvata<span className="max-sm:hidden"> per tutto l'ufficio</span></span>}
         </span>
       )}
       {server?.stato === "pubblicata" && (
         server.modificata_dopo
           ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione: nell'app gli operai vedono ancora quella{ora ? ` del ${ora}` : " pubblicata"}. Ripubblica per aggiornarla.</span>
-          : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}<span className="max-sm:hidden">: gli operai la vedono nell'app</span></span>
+          : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}{conProposta ? ": gli operai vedono solo la parte salvata" : <span className="max-sm:hidden">: gli operai la vedono nell'app</span>}</span>
       )}
     </div>
   );
@@ -1551,8 +1589,8 @@ function Sezione({ titolo, icona, children }: { titolo: string; icona?: ReactNod
 
 // ── Ripeti la giornata nei prossimi giorni ─────────────────────────────────
 
-function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salva, assentiOggi, onFatto }: {
-  salva: (g: Giornata[]) => Promise<void>;
+export function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salva, assentiOggi, onFatto }: {
+  salva: (g: Giornata[], versioni: Record<string, number>) => Promise<void>;
   aperto: boolean;
   onChiudi: () => void;
   giornata: Giornata;
@@ -1561,21 +1599,39 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
   assentiOggi: Set<string>;
   onFatto: (n: number) => void;
 }) {
+  const qc = useQueryClient();
   const giorni = giorniLavorativiDopo(giornata.giorno, 10);
-  const [scelti, setScelti] = useState<Set<string>>(() => new Set(giorni.slice(0, 4)));
+  const [inCorso, setInCorso] = useState(false);
   // «Già preparato» va chiesto al database, non alla bozza di questo browser:
   // altrimenti il giorno che ha preparato un collega risulta vuoto e si
   // sovrascrive senza che nessuno lo veda.
   const dalServer = useGiornatePreparate(companyId, aperto ? giorni : [], nelDatabase && aperto);
-  const giaPronti = giorni.filter((g, k) => !!dalServer[k]?.giornata || !!leggiBozza(companyId, g));
+  // L'ultima risposta di ogni giorno resta mentre si rilegge (ogni minuto). Un giorno mai letto non si può scegliere.
+  const [lette, ricorda] = useState<Record<string, { versione: number; pronta: boolean }>>({});
+  const nuove = dalServer.filter((r) => !r.caricamento && !r.errore && (!lette[r.giorno] || lette[r.giorno].versione !== r.versione || lette[r.giorno].pronta !== !!r.giornata));
+  if (nuove.length > 0) ricorda({ ...lette, ...Object.fromEntries(nuove.map((r) => [r.giorno, { versione: r.versione, pronta: !!r.giornata }])) });
+  const inLettura = dalServer.some((r) => r.caricamento && !lette[r.giorno]);
+  const nonLetti = dalServer.filter((r) => !r.caricamento && r.errore && !lette[r.giorno]).map((r) => r.giorno);
+  const giaPronti = giorni.filter((g) => lette[g]?.pronta || !!leggiBozza(companyId, g));
+  const liberi = (quali: string[]) => quali.filter((g) => !!lette[g] && !giaPronti.includes(g));
+  // Finché non si tocca niente: i prossimi quattro, meno quelli già preparati.
+  const [aMano, setAMano] = useState<Set<string> | null>(null);
+  const scelti = aMano ?? new Set(inLettura ? [] : liberi(giorni.slice(0, 4)));
   const sovrascritti = [...scelti].filter((g) => giaPronti.includes(g));
   const etichetta = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const rileggi = (quali: string[]) => { for (const g of quali) void qc.invalidateQueries({ queryKey: ["programmazione", "preparata", companyId, g] }); };
   const conferma = () => {
     // Le assenze dei giorni dopo non le sappiamo qui: chi è in ferie/malattia lunga oggi resta fuori.
     const lunghe = new Set([...assentiOggi]);
     const copie = ripetiSuGiorni(giornata, [...scelti].sort(), () => lunghe);
-    salva(copie).then(() => { onFatto(copie.length); onChiudi(); }, (e: Error) => toast.error("Copia non riuscita", { description: e.message }));
+    setInCorso(true);
+    salva(copie, Object.fromEntries(copie.map((c) => [c.giorno, lette[c.giorno]?.versione ?? 0]))).then(
+      () => { setInCorso(false); setAMano(null); onFatto(copie.length); onChiudi(); },
+      (e: unknown) => { setInCorso(false); rileggi(giorni); toast.error("Copia non riuscita", { description: messaggioErrore(e) }); },
+    );
   };
+  const venerdi = giorni.find((g) => new Date(`${g}T12:00:00Z`).getUTCDay() === 5) ?? giorni[4];
+  const rapido = "rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200 disabled:opacity-50";
   return (
     <Dialog open={aperto} onOpenChange={(v) => !v && onChiudi()}>
       <DialogContent className="max-w-md">
@@ -1584,24 +1640,29 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
           <DialogDescription>Stessi interventi, persone, mezzi e orari sui giorni che scegli. Poi ogni giorno si ritocca da solo.</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" className="rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200"
-            onClick={() => setScelti(new Set(giorni.filter((g) => new Date(`${g}T12:00:00Z`) <= new Date(`${giorni.find((x) => new Date(`${x}T12:00:00Z`).getUTCDay() === 5) ?? giorni[4]}T12:00:00Z`))))}>
-            Fino a venerdì
-          </button>
-          <button type="button" className="rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200" onClick={() => setScelti(new Set(giorni.slice(0, 5)))}>Prossimi 5</button>
-          <button type="button" className="rounded-md bg-slate-100 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-200" onClick={() => setScelti(new Set(giorni))}>Prossimi 10</button>
-          <button type="button" className="rounded-md px-2 py-1 text-[11px] text-slate-500 hover:bg-slate-100" onClick={() => setScelti(new Set())}>Nessuno</button>
+          <button type="button" disabled={inLettura} className={rapido} onClick={() => setAMano(new Set(liberi(giorni.filter((g) => g <= venerdi))))}>Fino a venerdì</button>
+          <button type="button" disabled={inLettura} className={rapido} onClick={() => setAMano(new Set(liberi(giorni.slice(0, 5))))}>Prossimi 5</button>
+          <button type="button" disabled={inLettura} className={rapido} onClick={() => setAMano(new Set(liberi(giorni)))}>Prossimi 10</button>
+          <button type="button" className="rounded-md px-2 py-1 text-[11px] text-slate-500 hover:bg-slate-100" onClick={() => setAMano(new Set())}>Nessuno</button>
         </div>
         <div className="grid grid-cols-2 gap-1">
           {giorni.map((g) => (
-            <label key={g} className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs ring-1", scelti.has(g) ? "bg-orange-50 ring-orange-200" : "ring-slate-200 hover:bg-slate-50")}>
-              <input type="checkbox" className="accent-orange-500" checked={scelti.has(g)}
-                onChange={(e) => setScelti((s) => { const n = new Set(s); if (e.target.checked) n.add(g); else n.delete(g); return n; })} />
+            <label key={g} className={cn("flex items-center gap-2 rounded-md px-2 py-1.5 text-xs ring-1", lette[g] ? "cursor-pointer" : "text-slate-400", scelti.has(g) ? "bg-orange-50 ring-orange-200" : "ring-slate-200 hover:bg-slate-50")}>
+              <input type="checkbox" className="accent-orange-500" checked={scelti.has(g)} disabled={!lette[g]}
+                onChange={(e) => { const n = new Set(scelti); if (e.target.checked) n.add(g); else n.delete(g); setAMano(n); }} />
               <span className="capitalize">{etichetta(g)}</span>
-              {giaPronti.includes(g) && <span className="ml-auto text-[10px] text-amber-700">già preparato</span>}
+              {nonLetti.includes(g) ? <span className="ml-auto text-[10px] text-rose-700">non letto</span>
+                : !lette[g] ? <span className="ml-auto text-[10px]">…</span>
+                : giaPronti.includes(g) && <span className="ml-auto text-[10px] text-amber-700">già preparato</span>}
             </label>
           ))}
         </div>
+        {nonLetti.length > 0 && (
+          <p role="alert" className="rounded-md bg-rose-50 px-2 py-1.5 text-[11px] text-rose-800">
+            <span>{nonLetti.length === 1 ? "Un giorno non si legge: potrebbe essere già preparato, quindi non si può scegliere." : `${nonLetti.length} giorni non si leggono: potrebbero essere già preparati, quindi non si possono scegliere.`}</span>{" "}
+            <button type="button" className={AZIONE_IN_RIGA} onClick={() => rileggi(nonLetti)}>Riprova</button>
+          </p>
+        )}
         {sovrascritti.length > 0 && (
           <p className="rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
             {sovrascritti.length === 1 ? "Un giorno è già preparato e verrà sostituito." : `${sovrascritti.length} giorni sono già preparati e verranno sostituiti.`}
@@ -1609,8 +1670,8 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
         )}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" disabled={scelti.size === 0} onClick={conferma}>
-            Copia su {scelti.size} {scelti.size === 1 ? "giorno" : "giorni"}
+          <Button size="sm" disabled={scelti.size === 0 || inLettura || inCorso} onClick={conferma}>
+            {inCorso ? "Copio…" : inLettura ? "Leggo i giorni…" : `Copia su ${scelti.size} ${scelti.size === 1 ? "giorno" : "giorni"}`}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1618,15 +1679,17 @@ function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabase, salv
   );
 }
 
+/** Una giornata con la versione che aveva quando è stata letta. */
+type GiornataLetta = Giornata & { versione?: number };
 
 /** Copia la settimana del giorno aperto su una delle prossime: un giorno sull'altro, lunedì su lunedì. */
 function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, salva, onFatto }: {
   onChiudi: () => void;
   giorno: string;
   attuale: Giornata | null;
-  leggiGiorno: (giorno: string) => Promise<Giornata | null>;
+  leggiGiorno: (giorno: string) => Promise<GiornataLetta | null>;
   ancoraAperta: (orderId: string, giorno: string) => boolean;
-  salva: (g: Giornata[]) => Promise<void>;
+  salva: (g: Giornata[], versioni: Record<string, number>) => Promise<void>;
   onFatto: (n: number, primo: string) => void;
 }) {
   const lunedi = lunediDi(giorno);
@@ -1636,12 +1699,12 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, 
   const sorgenti = useMemo(() => Array.from({ length: 6 }, (_, k) => spostaGiorno(lunedi, k)), [lunedi]);
   const arrivi = useMemo(() => sorgenti.map((g) => spostaGiorno(g, 7 * settimane)), [sorgenti, settimane]);
   // Una lettura sola all'apertura: la settimana e le tre possibili di arrivo (18 giorni).
-  const [letti, setLetti] = useState<Map<string, Giornata | null> | null>(null);
+  const [letti, setLetti] = useState<Map<string, GiornataLetta | null> | null>(null);
   useEffect(() => {
     let vivo = true;
     const tutti = [0, 1, 2, 3].flatMap((n) => sorgenti.map((g) => spostaGiorno(g, 7 * n)));
     Promise.all(tutti.map(async (g) => [g, await leggiGiorno(g)] as const))
-      .then((coppie) => { if (vivo) setLetti(new Map(coppie)); }, (e: Error) => { if (vivo) { toast.error("Non riesco a leggere le giornate", { description: e.message }); onChiudi(); } });
+      .then((coppie) => { if (vivo) setLetti(new Map(coppie)); }, (e: unknown) => { if (vivo) { toast.error("Non riesco a leggere le giornate", { description: messaggioErrore(e) }); onChiudi(); } });
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- si legge una volta per settimana aperta
   }, [sorgenti]);
@@ -1653,7 +1716,8 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, ancoraAperta, 
   const breve = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
   const conferma = () => {
     setInCorso(true);
-    salva(copie).then(() => { onFatto(copie.length, copie[0].giorno); onChiudi(); }, (e: Error) => { setInCorso(false); toast.error("Copia non riuscita", { description: e.message }); });
+    // Con la versione letta all'apertura: se intanto un collega ha cambiato uno di quei giorni non si copia niente.
+    salva(copie, Object.fromEntries(copie.map((c) => [c.giorno, letti?.get(c.giorno)?.versione ?? 0]))).then(() => { onFatto(copie.length, copie[0].giorno); onChiudi(); }, (e: unknown) => { setInCorso(false); toast.error("Copia non riuscita", { description: messaggioErrore(e) }); });
   };
   return (
     <Dialog open onOpenChange={(v) => !v && onChiudi()}>

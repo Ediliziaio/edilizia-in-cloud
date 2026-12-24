@@ -16,6 +16,7 @@ vi.mock('@/hooks/useProgrammazioneGiornata',()=>({
     config:null, propostaAttiva:false, caricamentoConfig:false, erroreConfig:false, suggerimenti:[],
     companyId:state.company,giornata:{giorno,interventi:[]},persone:[],squadre:[],mezzi:[],commesse:[],esterni:[],merce:[],uscite:[],utenteDi:new Map(),capi:new Map(),
     caricamento:false,errore:null,daBozza:true,conAbilitazioni:false,conCosti:false,nelDatabase:true,pubblicando:false,salvataggio:'salvato',server:{esiste:true,stato:'bozza',versione:1,pubblicata_at:null,modificata_dopo:false,interventi:[],utenti:{}},erroreServer:null,
+    condivisa:true,fontiFerme:[],usciteNonLette:false,riprovaLetture:vi.fn(),rilettura:false,modificata:false,erroreSalvataggio:null,riprova:vi.fn(),rileggi:vi.fn(),
     cambia:vi.fn(),annulla:vi.fn(),rifai:vi.fn(),puoAnnullare:false,puoRifare:false,ricarica:vi.fn(),tieniLaMia:vi.fn(),ricominciaDallaProposta:vi.fn(),pubblica:vi.fn(),leggiGiorno:vi.fn(),
     verificaAltriGiorni:state.verifica,salvaAltriGiorni:state.salva,
   }),

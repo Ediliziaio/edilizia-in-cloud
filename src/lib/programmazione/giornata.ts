@@ -75,19 +75,37 @@ export interface Giornata {
   parziale?: boolean;
 }
 
-/** Una giornata parziale unita alla proposta: gli interventi fissati sostituiscono quelli della stessa commessa. */
-export function completaConProposta(parziale: Giornata, proposta: Giornata): Giornata {
-  let g: Giornata = { giorno: proposta.giorno, interventi: proposta.interventi };
-  for (const i of parziale.interventi) g = unisciInterventoTenendoId(g, i);
-  return g;
+/** Un sopralluogo o un'assistenza è uguale solo a sé stesso: nel dubbio meglio due schede che un'uscita sparita. */
+const stessaFonte = (a: Intervento, b: Intervento) => (a.fonteId ?? null) === (b.fonteId ?? null);
+
+/**
+ * Mette i lavori `nuovi` fra quelli che ci sono già: ognuno prende il posto di quello uguale, se c'è, altrimenti si aggiunge.
+ * Il confronto è solo con chi c'era PRIMA, e ciascuno si prende una volta sola: due lavori della stessa copia
+ * (Tigli 08-12 e Tigli 13-17) non si sostituiscono a vicenda. Era così fino al 24/12/2026 e il primo spariva.
+ */
+function fondi(esistenti: Intervento[], nuovi: Intervento[], uguali: (vecchio: Intervento, nuovo: Intervento) => boolean, metti: (nuovo: Intervento, vecchio?: Intervento) => Intervento): Intervento[] {
+  const presi = new Map<number, Intervento>();
+  let restano = nuovi;
+  // Prima chi ha lo stesso orario: un lavoro senza orario non deve prendersi il posto di quello giusto.
+  for (const stessaOra of [true, false]) {
+    restano = restano.filter((n) => {
+      const k = esistenti.findIndex((v, j) => !presi.has(j) && uguali(v, n) && (!stessaOra || (v.inizio === n.inizio && v.fine === n.fine)));
+      if (k >= 0) presi.set(k, metti(n, esistenti[k]));
+      return k < 0;
+    });
+  }
+  const tenuti = esistenti.map((v, k) => presi.get(k) ?? v);
+  return restano.length ? ordina([...tenuti, ...restano.map((n) => metti(n))]) : tenuti;
 }
 
-function unisciInterventoTenendoId(g: Giornata, i: Intervento): Giornata {
-  const k = g.interventi.findIndex((x) => x.tipo === i.tipo && !!i.orderId && x.orderId === i.orderId);
-  if (k < 0) return { ...g, interventi: ordina([...g.interventi, i]) };
-  const interventi = [...g.interventi];
-  interventi[k] = { ...i, punto: i.punto ?? interventi[k].punto };
-  return { ...g, interventi };
+/**
+ * Una giornata parziale unita alla proposta: ogni lavoro fissato prende il posto di quello proposto per la stessa uscita
+ * (sopralluogo, assistenza) o per la stessa commessa; gli altri si aggiungono.
+ */
+export function completaConProposta(parziale: Giornata, proposta: Giornata): Giornata {
+  const uguali = (proposto: Intervento, i: Intervento) => proposto.tipo === i.tipo
+    && (proposto.fonteId || i.fonteId ? stessaFonte(proposto, i) : !!i.orderId && proposto.orderId === i.orderId);
+  return { giorno: proposta.giorno, interventi: fondi(proposta.interventi, parziale.interventi, uguali, (i, proposto) => proposto ? { ...i, punto: i.punto ?? proposto.punto } : i) };
 }
 
 export interface PersonaGiorno {
@@ -676,17 +694,38 @@ export function abilitazioniDaTitoli(titoli: string[]): string[] {
   return ABILITAZIONI.filter((a) => titoli.some((t) => a.regola.test(t))).map((a) => a.chiave);
 }
 
-/** Un intervento inserito (o sostituito, se la stessa commessa c'è già) in una giornata. */
+/** Lo stesso lavoro: la stessa uscita; oppure la stessa commessa e lavorazione (o, senza commessa, lo stesso titolo) in orari che si toccano. */
+function stessoLavoro(a: Intervento, b: Intervento): boolean {
+  if (a.tipo !== b.tipo) return false;
+  if (a.fonteId || b.fonteId) return stessaFonte(a, b);
+  const uguale = a.orderId || b.orderId
+    ? a.orderId === b.orderId && (a.faseId ?? null) === (b.faseId ?? null)
+    : a.titolo.trim().toLowerCase() === b.titolo.trim().toLowerCase();
+  return uguale && siSovrappongono(a, b);
+}
+
+/** Più lavori portati insieme su un altro giorno: arrivano tutti, e sostituiscono solo quelli uguali che lì c'erano già. */
+export function unisciInterventi(g: Giornata, lista: Intervento[], assenti: Set<string> = new Set()): Giornata {
+  return { ...g, interventi: fondi(g.interventi, lista, stessoLavoro, (i, vecchio) => ({
+    ...i, id: vecchio?.id ?? nuovoId(), persone: i.persone.filter((p) => !assenti.has(p)), capoId: i.capoId && !assenti.has(i.capoId) ? i.capoId : null,
+  })) };
+}
+
+/** Un intervento inserito (o sostituito, se lo stesso lavoro c'è già) in una giornata. */
 export function unisciIntervento(g: Giornata, i: Intervento, assenti: Set<string> = new Set()): Giornata {
-  const copia: Intervento = { ...i, id: nuovoId(), persone: i.persone.filter((p) => !assenti.has(p)), capoId: i.capoId && !assenti.has(i.capoId) ? i.capoId : null };
-  // Lo stesso intervento: stessa commessa (e lavorazione), oppure — senza commessa — stesso tipo e titolo.
-  const k = g.interventi.findIndex((x) => x.tipo === i.tipo && (i.orderId
-    ? x.orderId === i.orderId && (x.faseId ?? null) === (i.faseId ?? null)
-    : !x.orderId && x.titolo.trim().toLowerCase() === i.titolo.trim().toLowerCase()));
-  if (k < 0) return { ...g, interventi: ordina([...g.interventi, copia]) };
-  const interventi = [...g.interventi];
-  interventi[k] = { ...copia, id: interventi[k].id };
-  return { ...g, interventi };
+  return unisciInterventi(g, [i], assenti);
+}
+
+/** Le due liste dicono la stessa cosa, comunque il server le abbia riscritte (ordine delle persone, campi vuoti, identificativi). */
+export function stessiInterventi(a: Intervento[], b: Intervento[]): boolean {
+  const testo = (x: string | null | undefined) => x?.trim() || null;
+  const insieme = (x: string[] | undefined) => [...new Set(x ?? [])].sort();
+  const firma = (i: Intervento) => JSON.stringify([
+    i.tipo, i.orderId ?? null, i.faseId ?? null, i.fonteId ?? null, testo(i.titolo), testo(i.codice), testo(i.indirizzo), testo(i.note),
+    i.inizio ?? null, i.fine ?? null, i.inizio ? null : i.momento ?? null, i.servono ?? null, i.capoId ?? null,
+    insieme(i.persone), insieme(i.mezzi), insieme(i.esterni), insieme(i.richiede),
+  ]);
+  return a.length === b.length && a.every((i, k) => firma(i) === firma(b[k]));
 }
 
 /** Sposta l'orario di un intervento di n minuti (passo di 15), dentro la giornata. Senza orario parte dalle 8. */
