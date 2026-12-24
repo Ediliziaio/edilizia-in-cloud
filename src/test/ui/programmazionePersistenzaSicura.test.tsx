@@ -12,7 +12,7 @@ vi.mock("@/hooks/useMezzi",()=>({useMezzi:()=>({data:[] as unknown[],isLoading:f
 vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:(...args:unknown[])=>{const promise=api.rpc(...args);const builder={
  setHeader:()=>builder,abortSignal:()=>builder,then:(resolve:(value:unknown)=>unknown,reject:(reason:unknown)=>unknown)=>Promise.resolve(promise).then(resolve,reject),
 };return builder;},from:()=>{
- const q:Record<string,unknown>={};for(const k of ['select','eq','neq','is','in','gte','lte','order','limit','or','range']) q[k]=()=>q;
+ const q:Record<string,unknown>={};for(const k of ['select','eq','neq','is','in','gte','lte','order','limit','or','range','setHeader']) q[k]=()=>q;
  q.then=(ok:(x:unknown)=>unknown)=>Promise.resolve({data:[],error:null}).then(ok);return q;
 }}}));
 import { useBozzaGiornata, useGiornatePreparate } from "@/hooks/useProgrammazioneGiornata";

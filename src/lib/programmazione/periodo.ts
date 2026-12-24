@@ -1,4 +1,4 @@
-import { nuovoId, spostaGiorno, type Giornata, type Intervento } from "./giornata";
+import { nuovoId, senzaCollegamento, spostaGiorno, type Giornata, type Intervento } from "./giornata";
 
 export const MAX_GIORNI_PERIODO = 62;
 export const GIORNI_PER_PAGINA = 7;
@@ -31,7 +31,13 @@ export function righeGiornatePeriodo(giornate: Array<{ giorno: string; giornata:
   return giornate.flatMap(g => (g.giornata?.interventi ?? []).map(i => ({ chiave: `${g.giorno}:${i.id}`, giorno: g.giorno, intervento: i, versione: g.versione })));
 }
 
-export function giorniOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePeriodo, oggi: string): string[] {
+/** Le date di una ripetizione: i giorni della settimana scelti, tolte le feste e le chiusure dell'azienda (che si dicono a parte). */
+export function dateRipetizione(op: Extract<OperazionePeriodo, { azione: "ripeti" }>, chiusure: ReadonlySet<string> = new Set()): { date: string[]; chiuse: string[] } {
+  const scelte = giorniIntervallo(op.dal, op.al).filter(d => op.giorniSettimana.includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
+  return { date: scelte.filter(d => !chiusure.has(d)), chiuse: scelte.filter(d => chiusure.has(d)) };
+}
+
+export function giorniOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePeriodo, oggi: string, chiusure?: ReadonlySet<string>): string[] {
   if (!righe.length) throw new Error("Seleziona almeno un’attività.");
   if (new Set(righe.map(r => r.chiave)).size !== righe.length || righe.some(r => !dataPeriodoValida(r.giorno))) throw new Error("La selezione delle attività non è valida.");
   const origine = [...righe.map(r => r.giorno)].sort()[0];
@@ -47,8 +53,8 @@ export function giorniOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePeri
     if (!righe.some(r => r.intervento.persone.includes(op.personaId))) throw new Error("La persona da sostituire non è nelle attività selezionate.");
   } else {
     if (!op.giorniSettimana.length || op.giorniSettimana.some(n => !Number.isInteger(n) || n < 0 || n > 6)) throw new Error("Scegli almeno un giorno della settimana.");
-    const date = giorniIntervallo(op.dal, op.al).filter(d => op.giorniSettimana.includes(new Date(`${d}T12:00:00Z`).getUTCDay()));
-    if (!date.length) throw new Error("Nel periodo non ci sono date nei giorni della settimana scelti.");
+    const { date, chiuse } = dateRipetizione(op, chiusure);
+    if (!date.length) throw new Error(chiuse.length ? "Nel periodo scelto l’azienda è chiusa: ci sono solo feste o giorni di chiusura." : "Nel periodo non ci sono date nei giorni della settimana scelti.");
     for (const d of date) coinvolti.add(d);
   }
   if (coinvolti.size > MAX_GIORNI_PERIODO) throw new Error("L’operazione coinvolge più di 62 giornate. Riduci la selezione o la durata.");
@@ -62,8 +68,8 @@ function impronta(i: Intervento): string {
 }
 /** Merge sugli snapshot verificati: mai sostituire gli altri interventi di una
  * giornata per ricostruirla solo con ciò che era selezionato. */
-export function preparaOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePeriodo, precedenti: Record<string, Giornata>, oggi: string): PianoPeriodo {
-  const giorni = giorniOperazionePeriodo(righe, op, oggi);
+export function preparaOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePeriodo, precedenti: Record<string, Giornata>, oggi: string, chiusure?: ReadonlySet<string>): PianoPeriodo {
+  const giorni = giorniOperazionePeriodo(righe, op, oggi, chiusure);
   const mappa = new Map<string, Giornata>();
   for (const d of giorni) {
     const g = precedenti[d];
@@ -72,9 +78,9 @@ export function preparaOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePer
   }
   for (const r of righe) if (!mappa.get(r.giorno)?.interventi.some(i => i.id === r.intervento.id)) throw new Error("Un’attività selezionata è cambiata. Aggiorna la selezione.");
   let copie = 0;
-  const aggiungi = (data: string, i: Intervento) => {
+  const aggiungi = (data: string, i: Intervento, uguale = (x: Intervento) => impronta(x) === impronta(i)) => {
     const target = mappa.get(data)!;
-    if (target.interventi.some(x => impronta(x) === impronta(i))) return;
+    if (target.interventi.some(uguale)) return;
     target.interventi.push({ ...copiaIntervento(i), id: nuovoId() }); copie++;
   };
   if (op.azione === "sposta") {
@@ -89,9 +95,12 @@ export function preparaOperazionePeriodo(righe: RigaPeriodo[], op: OperazionePer
     for (const g of mappa.values()) g.interventi = g.interventi.map(i => chiavi.has(`${g.giorno}:${i.id}`) && i.persone.includes(op.personaId)
       ? { ...i, persone: [...new Set(i.persone.map(p => p === op.personaId ? op.sostitutoId : p))], capoId: i.capoId === op.personaId ? op.sostitutoId : i.capoId } : i);
   } else {
-    for (const d of giorniIntervallo(op.dal, op.al)) {
-      if (!op.giorniSettimana.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) continue;
-      for (const r of righe) if (r.giorno !== d) aggiungi(d, r.intervento);
+    // Un'assistenza o un sopralluogo in agenda sta in un giorno solo: la ripetizione è un lavoro slegato, e non raddoppia chi c'è già.
+    for (const d of dateRipetizione(op, chiusure).date) {
+      for (const r of righe) {
+        const copia = senzaCollegamento(r.intervento);
+        if (r.giorno !== d) aggiungi(d, copia, x => impronta(senzaCollegamento(x)) === impronta(copia));
+      }
     }
   }
   const giornate = [...mappa.values()].filter(g => JSON.stringify(g) !== JSON.stringify(precedenti[g.giorno]));

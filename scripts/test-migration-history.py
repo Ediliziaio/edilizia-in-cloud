@@ -11,6 +11,12 @@ ROOT = Path(__file__).resolve().parents[1]
 PG = 'public.ecr.aws/supabase/postgres:17.11.0.018'
 STORAGE = 'public.ecr.aws/supabase/storage-api:v1.84.19'
 AUTH = 'public.ecr.aws/supabase/gotrue:v2.197.0'
+# Cambiano insieme alla versione: sono le stesse su tutti i depositi pubblici che le offrono.
+DIGESTS = {
+    PG: 'sha256:7c31363a3f7434ff14945f1b8a4880e6eca8b362e197e88b87c476c77aa3cf8c',
+    STORAGE: 'sha256:a0420573837ee08c0afdc9cd01f90b4b8027579da99e0b9a159fe912ef756c99',
+    AUTH: 'sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b',
+}
 name = 'eic-history-' + uuid.uuid4().hex[:10]
 storage_name = name + '-storage'
 auth_name = name + '-auth'
@@ -224,9 +230,8 @@ def pn_insert_failure_metadata(metadata):
         return {}
 
 try:
-    for image in [PG, STORAGE, AUTH]:
-        if subprocess.run(['docker','image','inspect',image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
-            pull_image(image, run)
+    for image, digest in DIGESTS.items():
+        pull_image(image, digest, run)
     stage = 'postgres_start'
     run(['docker','run','-d','--name',name,'--network','none','-e','POSTGRES_PASSWORD=offline-fixture-only',PG])
     for attempt in range(120):

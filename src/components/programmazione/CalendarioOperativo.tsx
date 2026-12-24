@@ -236,7 +236,7 @@ export function CalendarioOperativo(p: {
   for (const g of affidabili)
     if (g.giornata)
       for (const a of avvisi(g.giornata, new Set()))
-        if ("interventi" in a)
+        if ("interventi" in a && !a.presunto)
           for (const id of a.interventi) conflitti.add(g.giorno + ":" + id);
   const intestazione = mese
     ? data(dal).toLocaleDateString("it-IT", {
