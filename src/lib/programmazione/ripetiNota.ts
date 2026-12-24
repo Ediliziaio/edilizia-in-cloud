@@ -1,12 +1,17 @@
 import {
   copiaGiornata,
   spostaGiorno,
-  siSovrappongono,
+  siSovrappongonoDiSicuro,
   type Giornata,
 } from "./giornata";
 
 // La sorgente è sempre lo snapshot salvato, mai il testo ancora da confermare.
-export function ripetiNota(testo: string, base: Giornata) {
+// «Feriali» sono i giorni dal lunedì al venerdì che non sono festa né chiusura (`chiusure`).
+export function ripetiNota(
+  testo: string,
+  base: Giornata,
+  chiusure: ReadonlySet<string> = new Set(),
+) {
   const normalizzato = testo
     .trim()
     .toLowerCase()
@@ -52,7 +57,8 @@ export function ripetiNota(testo: string, base: Giornata) {
         .slice(k + 1)
         .some(
           (j) =>
-            i.mezzi.some((id) => j.mezzi.includes(id)) && siSovrappongono(i, j),
+            i.mezzi.some((id) => j.mezzi.includes(id)) &&
+            siSovrappongonoDiSicuro(i, j),
         ),
     )
   )
@@ -63,7 +69,8 @@ export function ripetiNota(testo: string, base: Giornata) {
   for (let n = 1; n <= 90; n++) {
     const data = spostaGiorno(base.giorno, n);
     const dow = new Date(data + "T12:00:00Z").getUTCDay();
-    if (dow !== escludi && (!m[5] || (dow !== 6 && dow !== 0)))
+    const feriale = dow !== 6 && dow !== 0 && !chiusure.has(data);
+    if (dow !== escludi && (!m[5] || feriale))
       giorni.push(copiaGiornata({ ...base, interventi }, data, new Set()));
     if (giorni.length > 62) break;
     if (fino ? data === fino : giorni.length === Number(m[1])) {

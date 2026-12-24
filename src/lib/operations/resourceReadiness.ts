@@ -18,11 +18,15 @@ export function motiviRisorseNative(orderId: string, giornata: Giornata, problem
   for (const warning of avvisi(giornata, new Set())) {
     const applies = "interventoId" in warning ? ownIds.has(warning.interventoId)
       : "interventi" in warning && warning.interventi.some(id => ownIds.has(id));
-    if (!applies || warning.tipo === "assente" || warning.tipo === "documenti" || warning.tipo === "da_completare") continue;
-    out.push({ codice: `piano_${warning.tipo}`, fonte: "risorse", livello: warning.tipo === "doppio_mezzo" || warning.tipo === "doppio_persona" ? "blocco" : "verifica",
+    // Assenze e orari sbagliati li porta già il preflight qui sopra.
+    if (!applies || warning.tipo === "assente" || warning.tipo === "documenti" || warning.tipo === "da_completare" || warning.tipo === "orario") continue;
+    const presunto = "presunto" in warning && !!warning.presunto;
+    // Un codice a parte: con lo stesso, un doppio impegno solo possibile coprirebbe quello certo.
+    out.push({ codice: `piano_${warning.tipo}${presunto ? "_presunto" : ""}`, fonte: "risorse", livello: (warning.tipo === "doppio_mezzo" || warning.tipo === "doppio_persona") && !presunto ? "blocco" : "verifica",
       testo: warning.tipo === "vuoto" ? "Il programma non indica ancora la squadra per questo intervento."
         : warning.tipo === "mancano" ? "La squadra non copre ancora il fabbisogno dichiarato."
-          : "Il programma contiene un conflitto di assegnazione da risolvere.", azioneUrl: programUrl(giornata.giorno) });
+          : presunto ? "Orari forse sovrapposti: manca un’ora di fine."
+            : "Il programma contiene un conflitto di assegnazione da risolvere.", azioneUrl: programUrl(giornata.giorno) });
   }
   const requested = new Set([...own.flatMap(i => i.mezzi),...piani.filter(p=>p.order_id===orderId).map(p=>p.mezzo_id)]);
   for (const mezzo of mezzi) if (requested.has(mezzo.id) && ["fuori_servizio", "in_officina"].includes(mezzo.stato)) {

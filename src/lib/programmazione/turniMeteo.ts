@@ -22,7 +22,8 @@ export function creaTurno(g:Giornata,domani:Giornata,i:Intervento,da:string,a:st
  ];
  for(const [k,d] of giorni.entries()){
    const turno=k?alba:sera;
-   const conflitto=avvisi(d,new Set()).find(x=>"interventi" in x&&x.interventi.includes(turno.id));
+   // Un altro lavoro senza ora di fine non è un impegno certo: avvisa sulla scheda, qui non ferma il turno.
+   const conflitto=avvisi(d,new Set()).find(x=>"interventi" in x&&!x.presunto&&x.interventi.includes(turno.id));
    if(conflitto)throw Error((conflitto.tipo==="doppio_mezzo"?"Mezzo già impegnato":"Persona già impegnata")+" il "+d.giorno.split("-").reverse().join("/"));
    if(d.interventi.some(x=>x.id!==turno.id&&x.orderId===turno.orderId&&x.titolo===turno.titolo&&x.inizio===turno.inizio&&x.fine===turno.fine))throw Error("Questa fascia è già in programma. Verifica la scheda esistente.");
  }

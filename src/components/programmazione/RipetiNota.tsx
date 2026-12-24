@@ -5,13 +5,24 @@ import type { Giornata } from "@/lib/programmazione/giornata";
 import {
   etichettaProblema,
   type AnteprimaGiornate,
+  type NomeDi,
   type OpzioniSalvaGiornate,
+  type ProblemaGiornate,
 } from "@/lib/programmazione/salvataggi";
+import {
+  togliImpedimenti,
+  type FuoriDallaCopia,
+} from "@/lib/programmazione/copie";
+import { ElencoFuori } from "./ChiRestaFuori";
 
 export interface OperazioniNota {
   base: Giornata;
   verifica: (g: Giornata[]) => Promise<AnteprimaGiornate>;
   salva: (g: Giornata[], o: OpzioniSalvaGiornate) => Promise<unknown>;
+  /** Il nome di una persona, per dire chi resta fuori. */
+  nomeDi?: NomeDi;
+  /** Feste e chiusure dell'azienda: «feriali» le salta. */
+  chiusure?: ReadonlySet<string>;
 }
 export function RipetiNota({
   ops,
@@ -29,7 +40,9 @@ export function RipetiNota({
   const [piano, mostra] = useState<{
     nuove: Giornata[];
     saltate: string[];
-    controlli: AnteprimaGiornate;
+    avvisi: ProblemaGiornate[];
+    fuori: FuoriDallaCopia[];
+    restano: ProblemaGiornate[];
     richiesta: string;
   }>();
   const [esito, segnala] = useState("");
@@ -42,17 +55,24 @@ export function RipetiNota({
     segnala("");
     try {
       if (!piano) {
-        const tutte = ripetiNota(testo, ops.base);
+        const tutte = ripetiNota(testo, ops.base, ops.chiusure);
         const controlli = await ops.verifica(tutte);
         const nuove = tutte.filter(
           (g) =>
             controlli.versioni[g.giorno] === 0 &&
             !controlli.precedenti?.[g.giorno]?.interventi?.length,
         );
+        const suoi = controlli.problemi.filter((x) =>
+          nuove.some((g) => g.giorno === x.giorno),
+        );
+        // Chi quel giorno è assente resta fuori e si dice chi è: le altre date si possono confermare.
+        const resto = togliImpedimenti(nuove, {}, suoi);
         mostra({
-          nuove,
+          nuove: resto.restano.length ? nuove : resto.giornate,
           saltate: tutte.filter((g) => !nuove.includes(g)).map((g) => g.giorno),
-          controlli,
+          avvisi: suoi.filter((x) => !x.bloccante),
+          fuori: resto.restano.length ? [] : resto.fuori,
+          restano: resto.restano,
           richiesta: crypto.randomUUID(),
         });
       } else {
@@ -85,10 +105,7 @@ export function RipetiNota({
       lock.current = false;
     }
   }
-  const problemi =
-    piano?.controlli.problemi.filter((x) =>
-      piano.nuove.some((g) => g.giorno === x.giorno),
-    ) ?? [];
+  const nomeDi: NomeDi = (id) => ops?.nomeDi?.(id);
   return (
     <div className="space-y-2">
       <p>
@@ -112,9 +129,10 @@ export function RipetiNota({
           {!!piano.saltate.length && (
             <p>Già preparate · {piano.saltate.join(", ")}</p>
           )}
-          {problemi.map((x, i) => (
+          <ElencoFuori fuori={piano.fuori} nomeDi={nomeDi} />
+          {[...piano.restano, ...piano.avvisi].map((x, i) => (
             <p role="alert" key={i}>
-              {etichettaProblema(x)}
+              {etichettaProblema(x, nomeDi)}
             </p>
           ))}
           <Button
@@ -134,8 +152,7 @@ export function RipetiNota({
           !ops ||
           !pronta ||
           attesa ||
-          (!!piano &&
-            (!piano.nuove.length || problemi.some((x) => x.bloccante)))
+          (!!piano && (!piano.nuove.length || !!piano.restano.length))
         }
         onClick={() => void esegui()}
       >

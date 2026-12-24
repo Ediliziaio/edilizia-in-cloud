@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
+import { dataCivileValida } from "@/lib/programmazione/assegnazioni";
+import { testoUscite } from "@/lib/programmazione/copie";
 import {
-  agendaPersone, ordina, testoProgramma, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Suggerimento,
+  agendaPersone, giornoBreve, ordina, testoProgramma, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Suggerimento,
 } from "@/lib/programmazione/giornata";
 import { InvioWhatsApp } from "@/components/programmazione/InvioWhatsApp";
 import { numeroWhatsApp } from "@/lib/programmazione/invioWhatsApp";
@@ -319,22 +321,33 @@ export function MessaggiSenzaApp({ aperto, onChiudi, giornata, personaDi, mezzoD
 
 // ── Porta a domani ──────────────────────────────────────────────────────────
 
-export function PortaADomani({ aperto, onChiudi, giornata, domaniTesto, onConferma }: {
+export function PortaADomani({ aperto, onChiudi, giornata, prossimo, domani, onConferma }: {
   aperto: boolean;
   onChiudi: () => void;
   giornata: Giornata;
-  domaniTesto: string;
-  onConferma: (interventi: Intervento[]) => void;
+  /** Il prossimo giorno di lavoro: si propone quello, e si può cambiare. */
+  prossimo: string;
+  /** Domani, per chiamarlo così. */
+  domani: string;
+  onConferma: (interventi: Intervento[], giorno: string) => void;
 }) {
   // Di solito si continua sui cantieri e sulle commissioni non fatte; sopralluoghi e assistenze no.
   const [scelti, setScelti] = useState<Set<string>>(() => new Set(giornata.interventi.filter((i) => i.tipo === "commessa").map((i) => i.id)));
+  const [arrivo, setArrivo] = useState(prossimo);
+  const valido = dataCivileValida(arrivo) && arrivo !== giornata.giorno;
+  const quando = !valido ? "…" : arrivo === domani ? "domani" : giornoBreve(arrivo);
+  const uscite = giornata.interventi.filter((i) => i.fonteId && scelti.has(i.id));
   return (
     <Dialog open={aperto} onOpenChange={(v) => !v && onChiudi()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Porta a {domaniTesto}</DialogTitle>
-          <DialogDescription>Gli interventi scelti, con persone, mezzi e orari, si aggiungono al giorno dopo. Lì si ritoccano.</DialogDescription>
+          <DialogTitle>Porta a {quando}</DialogTitle>
+          <DialogDescription>Gli interventi scelti, con persone, mezzi e orari, si aggiungono a quel giorno. Lì si ritoccano.</DialogDescription>
         </DialogHeader>
+        <label className="flex items-center justify-between gap-3 text-xs text-slate-600">
+          Giorno di arrivo
+          <input type="date" className="min-h-9 rounded-md border px-2 text-sm text-slate-900" value={arrivo} onChange={(e) => setArrivo(e.target.value)} />
+        </label>
         <div className="max-h-[55vh] space-y-1 overflow-y-auto">
           {ordina(giornata.interventi).map((i) => (
             <label key={i.id} className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs ring-1", scelti.has(i.id) ? "bg-orange-50 ring-orange-200" : "ring-slate-200")}>
@@ -346,11 +359,14 @@ export function PortaADomani({ aperto, onChiudi, giornata, domaniTesto, onConfer
             </label>
           ))}
         </div>
+        {valido && uscite.length > 0 && (
+          <p className="text-[11px] text-slate-600">{testoUscite(uscite)}: quando pubblichi quel giorno, anche in agenda la data passa a {quando}.</p>
+        )}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" disabled={scelti.size === 0}
-            onClick={() => { onConferma(giornata.interventi.filter((i) => scelti.has(i.id))); onChiudi(); }}>
-            Porta {scelti.size} a {domaniTesto}
+          <Button size="sm" disabled={scelti.size === 0 || !valido}
+            onClick={() => { onConferma(giornata.interventi.filter((i) => scelti.has(i.id)), arrivo); onChiudi(); }}>
+            Porta {scelti.size} a {quando}
           </Button>
         </DialogFooter>
       </DialogContent>

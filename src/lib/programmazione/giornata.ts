@@ -75,19 +75,37 @@ export interface Giornata {
   parziale?: boolean;
 }
 
-/** Una giornata parziale unita alla proposta: gli interventi fissati sostituiscono quelli della stessa commessa. */
-export function completaConProposta(parziale: Giornata, proposta: Giornata): Giornata {
-  let g: Giornata = { giorno: proposta.giorno, interventi: proposta.interventi };
-  for (const i of parziale.interventi) g = unisciInterventoTenendoId(g, i);
-  return g;
+/** Un sopralluogo o un'assistenza è uguale solo a sé stesso: nel dubbio meglio due schede che un'uscita sparita. */
+const stessaFonte = (a: Intervento, b: Intervento) => (a.fonteId ?? null) === (b.fonteId ?? null);
+
+/**
+ * Mette i lavori `nuovi` fra quelli che ci sono già: ognuno prende il posto di quello uguale, se c'è, altrimenti si aggiunge.
+ * Il confronto è solo con chi c'era PRIMA, e ciascuno si prende una volta sola: due lavori della stessa copia
+ * (Tigli 08-12 e Tigli 13-17) non si sostituiscono a vicenda. Era così fino al 24/12/2026 e il primo spariva.
+ */
+function fondi(esistenti: Intervento[], nuovi: Intervento[], uguali: (vecchio: Intervento, nuovo: Intervento) => boolean, metti: (nuovo: Intervento, vecchio?: Intervento) => Intervento): Intervento[] {
+  const presi = new Map<number, Intervento>();
+  let restano = nuovi;
+  // Prima chi ha lo stesso orario: un lavoro senza orario non deve prendersi il posto di quello giusto.
+  for (const stessaOra of [true, false]) {
+    restano = restano.filter((n) => {
+      const k = esistenti.findIndex((v, j) => !presi.has(j) && uguali(v, n) && (!stessaOra || (v.inizio === n.inizio && v.fine === n.fine)));
+      if (k >= 0) presi.set(k, metti(n, esistenti[k]));
+      return k < 0;
+    });
+  }
+  const tenuti = esistenti.map((v, k) => presi.get(k) ?? v);
+  return restano.length ? ordina([...tenuti, ...restano.map((n) => metti(n))]) : tenuti;
 }
 
-function unisciInterventoTenendoId(g: Giornata, i: Intervento): Giornata {
-  const k = g.interventi.findIndex((x) => x.tipo === i.tipo && !!i.orderId && x.orderId === i.orderId);
-  if (k < 0) return { ...g, interventi: ordina([...g.interventi, i]) };
-  const interventi = [...g.interventi];
-  interventi[k] = { ...i, punto: i.punto ?? interventi[k].punto };
-  return { ...g, interventi };
+/**
+ * Una giornata parziale unita alla proposta: ogni lavoro fissato prende il posto di quello proposto per la stessa uscita
+ * (sopralluogo, assistenza) o per la stessa commessa; gli altri si aggiungono.
+ */
+export function completaConProposta(parziale: Giornata, proposta: Giornata): Giornata {
+  const uguali = (proposto: Intervento, i: Intervento) => proposto.tipo === i.tipo
+    && (proposto.fonteId || i.fonteId ? stessaFonte(proposto, i) : !!i.orderId && proposto.orderId === i.orderId);
+  return { giorno: proposta.giorno, interventi: fondi(proposta.interventi, parziale.interventi, uguali, (i, proposto) => proposto ? { ...i, punto: i.punto ?? proposto.punto } : i) };
 }
 
 export interface PersonaGiorno {
@@ -121,6 +139,8 @@ export interface PersonaGiorno {
    * (di solito una persona aggiunta al volo dalla programmazione). Per la sicurezza va verificata.
    */
   daCompletare?: boolean;
+  /** È in giornata ma non più negli elenchi: che cosa dirne accanto al nome («non più attivo»…). Vedi `useRisorseMostrate`. */
+  fuoriElenco?: string;
 }
 
 export interface Consuntivo {
@@ -202,6 +222,7 @@ export interface MezzoGiorno {
   /** Attrezzatura (betoniera, trabattello…) e non mezzo con targa. */
   attrezzatura?: boolean;
   stato?: string;
+  fuoriElenco?: string;
 }
 
 /** Squadra esterna o subappaltatore (external_teams). */
@@ -210,6 +231,7 @@ export interface EsternoGiorno {
   nome: string;
   colore: string | null;
   telefono: string | null;
+  fuoriElenco?: string;
 }
 
 /** Merce che arriva quel giorno (ordini ai fornitori). */
@@ -237,7 +259,7 @@ export interface CommessaGiorno {
   avanzamento?: number | null;
   telefono?: string | null;
   punto?: Punto | null;
-  /** Completata, chiusa o annullata (stessa regola dell'app di cantiere). */
+  /** Completata (anche solo per fase), chiusa o annullata: vedi `commessaFinita`. Non si propone, ma in giornata può esserci. */
   chiusa?: boolean;
 }
 
@@ -282,7 +304,8 @@ export function interventoDaCommessa(c: CommessaGiorno, extra: Partial<Intervent
 /**
  * La giornata di partenza: un intervento per ogni commessa in calendario quel
  * giorno, con dentro chi ci è previsto con la squadra e i mezzi assegnati.
- * Chi è assente non viene messo da nessuna parte.
+ * Chi è assente non viene messo da nessuna parte; chi era previsto su una
+ * commessa ormai chiusa resta libero.
  */
 export function proponiGiornata(input: {
   giorno: string;
@@ -295,7 +318,7 @@ export function proponiGiornata(input: {
   capi?: Map<string, string>;
 }): Giornata {
   const perCommessa = new Map<string, Intervento>();
-  for (const c of input.commesse) perCommessa.set(c.id, interventoDaCommessa(c));
+  for (const c of input.commesse) if (!c.chiusa) perCommessa.set(c.id, interventoDaCommessa(c));
   const squadraDi = new Map(input.squadre.map((s) => [s.id, s]));
 
   for (const p of input.persone) {
@@ -400,11 +423,15 @@ export function togliIntervento(g: Giornata, id: string): Giornata {
   return { ...g, interventi: g.interventi.filter((i) => i.id !== id) };
 }
 
-/** Copia gli interventi di un altro giorno (persone, mezzi, orari) su questo. */
+/**
+ * Copia gli interventi di un altro giorno (persone, mezzi, orari) su questo. Un'assistenza o un sopralluogo in agenda
+ * sta in un giorno solo e non si copia: con la stessa assistenza in due giornate, pubblicarle ne cambiava la data
+ * avanti e indietro. Quanti restano fuori lo dice `usciteCollegate`.
+ */
 export function copiaGiornata(da: Giornata, giorno: string, assenti: Set<string>): Giornata {
   return {
     giorno,
-    interventi: da.interventi.map((i) => ({
+    interventi: da.interventi.filter((i) => !i.fonteId).map((i) => ({
       ...i,
       id: nuovoId(),
       persone: i.persone.filter((p) => !assenti.has(p)),
@@ -413,9 +440,48 @@ export function copiaGiornata(da: Giornata, giorno: string, assenti: Set<string>
   };
 }
 
+/** Le uscite in agenda (assistenze, sopralluoghi) di una giornata: copiandola restano dove sono. */
+export const usciteCollegate = (g: Giornata): Intervento[] => g.interventi.filter((i) => !!i.fonteId);
+
+/** La stessa scheda ripetuta in altri giorni: è un lavoro nuovo, slegato dall'uscita (e dalle sue lavorazioni). */
+export function senzaCollegamento(i: Intervento): Intervento {
+  if (!i.fonteId) return i;
+  return { ...i, fonteId: null, faseId: i.tipo === "manutenzione" ? null : i.faseId };
+}
+
 function minuti(h: string): number {
   const [a, b] = h.split(":").map(Number);
   return a * 60 + b;
+}
+
+/** L'orario non torna, con la stessa regola del server: la fine prima dell'inizio, o una fine senza inizio. */
+export function orarioSbagliato(i: Pick<Intervento, "inizio" | "fine">): "fine_prima" | "senza_inizio" | null {
+  if (!i.fine) return null;
+  if (!i.inizio) return "senza_inizio";
+  return minuti(i.fine) <= minuti(i.inizio) ? "fine_prima" : null;
+}
+
+/** La fine indicata, in minuti; null se manca o non torna (una fine prima dell'inizio non dice quando si finisce). */
+const fineIndicata = (i: Pick<Intervento, "inizio" | "fine">): number | null => i.fine && !orarioSbagliato(i) ? minuti(i.fine) : null;
+
+/**
+ * Quando finisce un intervento con orario, in minuti dalla mezzanotte: è la fine che si disegna ed è la stessa che
+ * decide gli avvisi di sovrapposizione. Se non è indicata si presume: un cantiere cominciato la mattina va avanti fino
+ * a fine giornata (17:00), dopo le 13 un paio d'ore; un sopralluogo, un'assistenza o una commissione durano un'ora.
+ */
+export function finePrevista(i: Pick<Intervento, "tipo" | "inizio" | "fine">): number {
+  const indicata = fineIndicata(i);
+  if (indicata !== null) return indicata;
+  const da = minuti(i.inizio ?? "00:00");
+  if (i.tipo !== "commessa" && i.tipo !== "altro") return da + 60;
+  return Math.max(da + 60, da < 13 * 60 ? 17 * 60 : Math.min(da + 120, 21 * 60));
+}
+
+function accavallati(a: Intervento, b: Intervento, fine: (i: Intervento) => number): boolean {
+  if (!a.inizio && !b.inizio && a.momento && b.momento) return a.momento === b.momento;
+  if ((!a.inizio && a.momento) || (!b.inizio && b.momento)) return false;
+  if (!a.inizio || !b.inizio) return true;
+  return minuti(a.inizio) < fine(b) && minuti(b.inizio) < fine(a);
 }
 
 /**
@@ -424,12 +490,15 @@ function minuti(h: string): number {
  * (né con un orario), salvo due cose nello stesso momento.
  */
 export function siSovrappongono(a: Intervento, b: Intervento): boolean {
-  if (!a.inizio && !b.inizio && a.momento && b.momento) return a.momento === b.momento;
-  if ((!a.inizio && a.momento) || (!b.inizio && b.momento)) return false;
-  if (!a.inizio || !b.inizio) return true;
-  const fa = a.fine ? minuti(a.fine) : minuti(a.inizio) + 60;
-  const fb = b.fine ? minuti(b.fine) : minuti(b.inizio) + 60;
-  return minuti(a.inizio) < fb && minuti(b.inizio) < fa;
+  return accavallati(a, b, finePrevista);
+}
+
+/**
+ * Come `siSovrappongono`, ma dove manca la fine conta un'ora sola, come il server. È la regola per ciò che si vieta o
+ * si unisce: una durata presunta fa solo un avviso.
+ */
+export function siSovrappongonoDiSicuro(a: Intervento, b: Intervento): boolean {
+  return accavallati(a, b, (i) => fineIndicata(i) ?? minuti(i.inizio!) + 60);
 }
 
 export type Avviso =
@@ -439,8 +508,10 @@ export type Avviso =
   | { tipo: "mancano"; interventoId: string; mancano: number }
   | { tipo: "abilitazione"; interventoId: string; manca: string }
   | { tipo: "senza_capo"; interventoId: string; proposto: string | null }
-  | { tipo: "doppio_persona"; personaId: string; interventi: [string, string] }
-  | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string] }
+  /** `presunto`: si accavallano solo per la durata presunta, perché di uno manca l'ora di fine. Avvisa, non blocca. */
+  | { tipo: "doppio_persona"; personaId: string; interventi: [string, string]; presunto?: true }
+  | { tipo: "doppio_mezzo"; mezzoId: string; interventi: [string, string]; presunto?: true }
+  | { tipo: "orario"; interventoId: string; errore: "fine_prima" | "senza_inizio" }
   | { tipo: "vuoto"; interventoId: string };
 
 export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<string> = new Set(), abilitazioniDi?: Map<string, string[]>, daCompletare: Set<string> = new Set()): Avviso[] {
@@ -460,12 +531,15 @@ export function avvisi(g: Giornata, assenti: Set<string>, senzaDocumenti: Set<st
         for (let y = x + 1; y < lista.length; y++) {
           if (!siSovrappongono(lista[x], lista[y])) continue;
           const coppia: [string, string] = [lista[x].id, lista[y].id];
-          out.push(k === "persone" ? { tipo: "doppio_persona", personaId: id, interventi: coppia } : { tipo: "doppio_mezzo", mezzoId: id, interventi: coppia });
+          const presunto = siSovrappongonoDiSicuro(lista[x], lista[y]) ? {} : { presunto: true as const };
+          out.push(k === "persone" ? { tipo: "doppio_persona", personaId: id, interventi: coppia, ...presunto } : { tipo: "doppio_mezzo", mezzoId: id, interventi: coppia, ...presunto });
         }
       }
     }
   };
   for (const i of g.interventi) {
+    const errore = orarioSbagliato(i);
+    if (errore) out.push({ tipo: "orario", interventoId: i.id, errore });
     if (i.persone.length === 0 && !(i.esterni?.length)) out.push({ tipo: "vuoto", interventoId: i.id });
     for (const p of i.persone) if (assenti.has(p)) out.push({ tipo: "assente", personaId: p, interventoId: i.id });
     for (const p of i.persone) if (senzaDocumenti.has(p)) out.push({ tipo: "documenti", personaId: p, interventoId: i.id });
@@ -506,6 +580,16 @@ export function giornoDelCantiere(giorno: string, dal: string | null, al: string
   const n = g(giorno) - g(dal) + 1;
   const di = al ? g(al) - g(dal) + 1 : null;
   return { n: Math.max(n, 0), di, ritardo: di != null && n > di ? n - di : 0, traGiorni: n < 1 ? 1 - n : 0 };
+}
+
+/** La commessa di cui si può dire a che punto è: un'assistenza su un cantiere finito non ha né percentuale né giorni. */
+export function cantiereInCorso(i: Intervento, c: CommessaGiorno | undefined): CommessaGiorno | undefined {
+  return c?.chiusa && i.tipo !== "commessa" ? undefined : c;
+}
+
+/** Il giorno di cantiere della commessa. Una commessa chiusa non è più in ritardo: dopo la fine non si conta. */
+export function giornoDellaCommessa(giorno: string, c: CommessaGiorno | undefined): ReturnType<typeof giornoDelCantiere> {
+  return !c || (c.chiusa && (!c.al || giorno > c.al)) ? null : giornoDelCantiere(giorno, c.dal ?? null, c.al ?? null);
 }
 
 /** «Giorno 3 di 10», «In ritardo di 4 gg», «Inizia tra 2 gg». */
@@ -558,16 +642,23 @@ export function documentiScaduti(p: PersonaGiorno, giorno: string): boolean {
   return d.scaduti > 0 || (!!d.prossima && d.prossima.slice(0, 10) <= giorno);
 }
 
-/** I prossimi n giorni lavorativi (lunedì–venerdì) dopo il giorno dato. */
-export function giorniLavorativiDopo(giorno: string, n: number): string[] {
+const dalLunediAlVenerdi = (giorno: string) => ![0, 6].includes(new Date(`${giorno}T12:00:00Z`).getUTCDay());
+
+/** I prossimi n giorni di lavoro dopo il giorno dato: dal lunedì al venerdì, o secondo il calendario del cantiere (feste, chiusure, sabato). */
+export function giorniLavorativiDopo(giorno: string, n: number, lavorativo: (giorno: string) => boolean = dalLunediAlVenerdi): string[] {
   const out: string[] = [];
   let g = giorno;
-  while (out.length < n) {
+  // Un anno basta sempre: oltre, è un calendario tutto chiuso e si restituisce quello che c'è.
+  for (let k = 0; k < 366 && out.length < n; k++) {
     g = spostaGiorno(g, 1);
-    const dow = new Date(`${g}T12:00:00Z`).getUTCDay();
-    if (dow !== 0 && dow !== 6) out.push(g);
+    if (lavorativo(g)) out.push(g);
   }
   return out;
+}
+
+/** «lun 28 dic»: per dire un giorno in poco spazio. */
+export function giornoBreve(giorno: string): string {
+  return new Date(`${giorno}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 /** La stessa giornata copiata su altri giorni (chi è assente quel giorno resta a casa). */
@@ -676,17 +767,38 @@ export function abilitazioniDaTitoli(titoli: string[]): string[] {
   return ABILITAZIONI.filter((a) => titoli.some((t) => a.regola.test(t))).map((a) => a.chiave);
 }
 
-/** Un intervento inserito (o sostituito, se la stessa commessa c'è già) in una giornata. */
+/** Lo stesso lavoro: la stessa uscita; oppure la stessa commessa e lavorazione (o, senza commessa, lo stesso titolo) in orari che si toccano. */
+function stessoLavoro(a: Intervento, b: Intervento): boolean {
+  if (a.tipo !== b.tipo) return false;
+  if (a.fonteId || b.fonteId) return stessaFonte(a, b);
+  const uguale = a.orderId || b.orderId
+    ? a.orderId === b.orderId && (a.faseId ?? null) === (b.faseId ?? null)
+    : a.titolo.trim().toLowerCase() === b.titolo.trim().toLowerCase();
+  return uguale && siSovrappongonoDiSicuro(a, b);
+}
+
+/** Più lavori portati insieme su un altro giorno: arrivano tutti, e sostituiscono solo quelli uguali che lì c'erano già. */
+export function unisciInterventi(g: Giornata, lista: Intervento[], assenti: Set<string> = new Set()): Giornata {
+  return { ...g, interventi: fondi(g.interventi, lista, stessoLavoro, (i, vecchio) => ({
+    ...i, id: vecchio?.id ?? nuovoId(), persone: i.persone.filter((p) => !assenti.has(p)), capoId: i.capoId && !assenti.has(i.capoId) ? i.capoId : null,
+  })) };
+}
+
+/** Un intervento inserito (o sostituito, se lo stesso lavoro c'è già) in una giornata. */
 export function unisciIntervento(g: Giornata, i: Intervento, assenti: Set<string> = new Set()): Giornata {
-  const copia: Intervento = { ...i, id: nuovoId(), persone: i.persone.filter((p) => !assenti.has(p)), capoId: i.capoId && !assenti.has(i.capoId) ? i.capoId : null };
-  // Lo stesso intervento: stessa commessa (e lavorazione), oppure — senza commessa — stesso tipo e titolo.
-  const k = g.interventi.findIndex((x) => x.tipo === i.tipo && (i.orderId
-    ? x.orderId === i.orderId && (x.faseId ?? null) === (i.faseId ?? null)
-    : !x.orderId && x.titolo.trim().toLowerCase() === i.titolo.trim().toLowerCase()));
-  if (k < 0) return { ...g, interventi: ordina([...g.interventi, copia]) };
-  const interventi = [...g.interventi];
-  interventi[k] = { ...copia, id: interventi[k].id };
-  return { ...g, interventi };
+  return unisciInterventi(g, [i], assenti);
+}
+
+/** Le due liste dicono la stessa cosa, comunque il server le abbia riscritte (ordine delle persone, campi vuoti, identificativi). */
+export function stessiInterventi(a: Intervento[], b: Intervento[]): boolean {
+  const testo = (x: string | null | undefined) => x?.trim() || null;
+  const insieme = (x: string[] | undefined) => [...new Set(x ?? [])].sort();
+  const firma = (i: Intervento) => JSON.stringify([
+    i.tipo, i.orderId ?? null, i.faseId ?? null, i.fonteId ?? null, testo(i.titolo), testo(i.codice), testo(i.indirizzo), testo(i.note),
+    i.inizio ?? null, i.fine ?? null, i.inizio ? null : i.momento ?? null, i.servono ?? null, i.capoId ?? null,
+    insieme(i.persone), insieme(i.mezzi), insieme(i.esterni), insieme(i.richiede),
+  ]);
+  return a.length === b.length && a.every((i, k) => firma(i) === firma(b[k]));
 }
 
 /** Sposta l'orario di un intervento di n minuti (passo di 15), dentro la giornata. Senza orario parte dalle 8. */
@@ -700,23 +812,11 @@ export function spostaOrario(i: Intervento, delta: number, inizioSenzaOra = "08:
   return { inizio: fmt(nuovo), fine: durata > 0 ? fmt(Math.min(nuovo + durata, 23 * 60 + 45)) : null };
 }
 
-/** Allunga o accorcia la fine (passo di 15, almeno 15 minuti). */
-/**
- * Dove disegnare la fine di un intervento che non la indica (solo per disegnarlo e per
- * allungarlo, non per gli avvisi di sovrapposizione): chi comincia la mattina lavora fino a
- * fine giornata (17:00), chi comincia dopo le 13 per un paio d'ore. Minuti dalla mezzanotte.
- */
-export function finePresunta(inizio: string): number {
-  const m = Number(inizio.slice(0, 2)) * 60 + Number(inizio.slice(3, 5));
-  return m < 13 * 60 ? Math.max(m + 60, 17 * 60) : Math.min(m + 120, 21 * 60);
-}
-
+/** Allunga o accorcia la fine (passo di 15, almeno 15 minuti) partendo da dove è disegnata. */
 export function cambiaDurata(i: Intervento, delta: number): Pick<Intervento, "fine"> {
   if (!i.inizio) return { fine: i.fine };
-  const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
   const fmt = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-  const fine = i.fine ? m(i.fine) : finePresunta(i.inizio);
-  return { fine: fmt(Math.min(Math.max(fine + Math.round(delta / 15) * 15, m(i.inizio) + 15), 23 * 60 + 45)) };
+  return { fine: fmt(Math.min(Math.max(finePrevista(i) + Math.round(delta / 15) * 15, minuti(i.inizio) + 15), 23 * 60 + 45)) };
 }
 
 export interface Suggerimento {

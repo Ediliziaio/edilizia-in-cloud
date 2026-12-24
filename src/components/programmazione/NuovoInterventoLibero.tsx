@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
+import { MAX_NOTA, MAX_TITOLO } from "@/lib/programmazione/limitiTesto";
 import type { Intervento, TipoIntervento } from "@/lib/programmazione/giornata";
 import { cn } from "@/lib/utils";
 
@@ -93,6 +95,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
         <Label htmlFor="il-titolo" className="text-[10px] font-semibold text-slate-500">Cosa fare</Label>
         <Input id="il-titolo" autoFocus value={titolo} onChange={(e) => setTitolo(e.target.value)}
           placeholder={scelto.predefinito} className="h-8 text-xs" />
+        <ContatoreTesto testo={titolo} max={MAX_TITOLO} />
       </div>
 
       <div>
@@ -133,6 +136,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
           <Label htmlFor="il-note" className="text-[10px] font-semibold text-slate-500">Cosa sapere</Label>
           <Textarea id="il-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Chiedere di Luca, bancale 3…" className="min-h-0 resize-none text-xs" />
+          <ContatoreTesto testo={note} max={MAX_NOTA} />
         </div>
         <div>
           <Label htmlFor="il-servono" className="text-xs font-semibold text-slate-500">Persone necessarie</Label>

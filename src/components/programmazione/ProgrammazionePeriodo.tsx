@@ -11,8 +11,10 @@ import { oggiRoma } from "@/hooks/useOperai";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { lunediDi, spostaGiorno, type Giornata, type PersonaGiorno, type SquadraGiorno } from "@/lib/programmazione/giornata";
-import { etichettaProblema, type AnteprimaGiornate, type EsitoGiornate, type OpzioniSalvaGiornate } from "@/lib/programmazione/salvataggi";
-import { giorniIntervallo, giorniOperazionePeriodo, paginaGiorniPeriodo, preparaOperazionePeriodo, righeGiornatePeriodo, GIORNI_PER_PAGINA, RIGHE_PER_PAGINA, type ComandoPeriodo, type OperazionePeriodo, type RigaPeriodo } from "@/lib/programmazione/periodo";
+import { etichettaProblema, fermaIlSalvataggio, type AnteprimaGiornate, type EsitoGiornate, type OpzioniSalvaGiornate, type ProblemaGiornate } from "@/lib/programmazione/salvataggi";
+import { togliImpedimenti, type FuoriDallaCopia } from "@/lib/programmazione/copie";
+import { ElencoFuori } from "./ChiRestaFuori";
+import { dateRipetizione, giorniIntervallo, giorniOperazionePeriodo, paginaGiorniPeriodo, preparaOperazionePeriodo, righeGiornatePeriodo, GIORNI_PER_PAGINA, RIGHE_PER_PAGINA, type ComandoPeriodo, type OperazionePeriodo, type RigaPeriodo } from "@/lib/programmazione/periodo";
 
 export interface ProgrammazionePeriodoProps {
   modo?:"settimana"|"mese"; cambiaData?:(d:string)=>void;
@@ -22,6 +24,8 @@ export interface ProgrammazionePeriodoProps {
   onVerificaGiorni?: (giornate: Giornata[]) => Promise<AnteprimaGiornate>;
   onSalvaGiorni: (giornate: Giornata[], opzioni?: OpzioniSalvaGiornate) => Promise<unknown>;
   comando?: ComandoPeriodo; onComandoConsumato?: () => void;
+  /** Feste e chiusure dell'azienda: una ripetizione su più date le salta. */
+  chiusure?: ReadonlySet<string>;
 }
 function trasferisci(origine:RigaPeriodo,op:Trasferimento,prima:Record<string,Giornata>,oggi:string){
  const src=prima[origine.giorno]?.interventi.find(i=>i.id===origine.intervento.id);
@@ -33,14 +37,26 @@ function trasferisci(origine:RigaPeriodo,op:Trasferimento,prima:Record<string,Gi
    i===src?{...i,persone:i.persone.filter(id=>id!==op.persona),capoId:i.capoId===op.persona?null:i.capoId}:i===dst?{...i,persone:[...i.persone,op.persona]}:i)}));
  return {giornate,attivita:1,copie:0};
 }
-type Piano = { giornate: Giornata[]; anteprima: AnteprimaGiornate; richiesta: string; titolo: string; attivita: number; copie: number };
+type Piano = { giornate: Giornata[]; anteprima: AnteprimaGiornate; richiesta: string; titolo: string; attivita: number; copie: number;
+  /** Chi resta fuori, i giorni che restano com'erano, ciò che ferma tutto e le date saltate perché l'azienda è chiusa. */
+  fuori: FuoriDallaCopia[]; restano: ProblemaGiornate[]; blocchi: ProblemaGiornate[]; chiuse: string[] };
+
+/** Chi quel giorno è assente resta fuori e il resto si può confermare: una sola assenza non ferma più tutto il periodo. */
+function senzaImpedimenti(azione: OperazionePeriodo["azione"] | "trasferisci", giornate: Giornata[], prima: Record<string, Giornata>, problemi: ProblemaGiornate[]): Pick<Piano, "giornate" | "fuori" | "restano" | "blocchi"> {
+  // Una persona sola da un cantiere all'altro: se quel giorno non può, non c'è altro da spostare.
+  if (azione === "trasferisci") return { giornate, fuori: [], restano: [], blocchi: problemi.filter(fermaIlSalvataggio) };
+  const resto = togliImpedimenti(giornate, prima, problemi, azione === "sposta" ? { soloAssenti: true } : azione === "sostituisci" ? { lasciaComEra: true } : { senzaNessuno: "salta" });
+  // Uno spostamento si fa tutto o niente: un lavoro tolto da una data e non arrivato nell'altra andrebbe perso.
+  if (azione === "sposta" && resto.restano.length) return { giornate, fuori: [], restano: [], blocchi: resto.restano };
+  return { ...resto, blocchi: [] };
+}
 const NOMI_GIORNI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
 const nomeOperazione = (op: OperazionePeriodo) => op.azione === "sposta" ? "Sposta attività selezionate" : op.azione === "sostituisci" ? "Sostituisci persona nelle attività selezionate" : "Ripeti attività selezionate";
 const messaggio = (e: unknown) => e instanceof Error ? e.message : (e as { message?: string } | null)?.message || "Operazione non disponibile. Riprova.";
 
 /** Legge al massimo sette giornate per pagina e disegna cinquanta attività.
  * Le modifiche leggono solo i giorni coinvolti, entro il limite server62. */
-export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPersona, companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato }: ProgrammazionePeriodoProps) {
+export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPersona, companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato, chiusure }: ProgrammazionePeriodoProps) {
   const permessi = usePermissions();
   const puoModificare = permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
   const oggi = oggiRoma();
@@ -86,17 +102,22 @@ export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPe
     occupato.current = true; setInAttesa(true); setErrore(null);
     try {
       const fonti=op.azione==="trasferisci"?[...scelte,op.arrivo]:scelte;
-      const coinvolti = op.azione==="trasferisci"?[...new Set(fonti.map(r=>r.giorno))]:giorniOperazionePeriodo(scelte, op, oggiRoma());
+      // Una data sola è una scelta precisa: si rispetta anche se è festa.
+      const feste = op.azione === "ripeti" && op.dal !== op.al ? chiusure : undefined;
+      const coinvolti = op.azione==="trasferisci"?[...new Set(fonti.map(r=>r.giorno))]:giorniOperazionePeriodo(scelte, op, oggiRoma(), feste);
       const snapshot = await onVerificaGiorni(coinvolti.map((d): Giornata => ({ giorno: d, interventi: [], parziale: true })));
       if (!snapshot.precedenti || fonti.some(r => snapshot.versioni[r.giorno] !== r.versione)) throw new Error("Un giorno selezionato è cambiato. Aggiorna la selezione prima di proseguire.");
-      const proposta = op.azione==="trasferisci"?trasferisci(scelte[0],op,snapshot.precedenti,oggiRoma()):preparaOperazionePeriodo(scelte, op, snapshot.precedenti, oggiRoma());
+      const proposta = op.azione==="trasferisci"?trasferisci(scelte[0],op,snapshot.precedenti,oggiRoma()):preparaOperazionePeriodo(scelte, op, snapshot.precedenti, oggiRoma(), feste);
       if(op.azione==="sposta" && proposta.copie<scelte.length)throw Error("La destinazione contiene già questa attività. Controlla le schede prima di spostarla.");
       const anteprima = await onVerificaGiorni(proposta.giornate);
       if (proposta.giornate.some(g => anteprima.versioni[g.giorno] !== snapshot.versioni[g.giorno])) throw new Error("Un collega ha cambiato la programmazione durante il controllo. Riprova con una nuova anteprima.");
-      setPiano({ ...proposta, anteprima, titolo: op.azione==="trasferisci"?"Sposta "+(nomi.get(op.persona)??"persona")+" da "+scelte[0].intervento.titolo+" a "+op.arrivo.intervento.titolo+(scelte[0].intervento.capoId===op.persona?" · scegli poi il nuovo capo nella scheda di origine":""):nomeOperazione(op), richiesta: crypto.randomUUID() });
+      const prima = snapshot.precedenti;
+      const resto = senzaImpedimenti(op.azione, proposta.giornate, prima, anteprima.problemi);
+      const copie = resto.giornate.reduce((n, g) => n + g.interventi.filter(i => !prima[g.giorno].interventi.some(x => x.id === i.id)).length, 0);
+      setPiano({ ...proposta, ...resto, copie, chiuse: op.azione === "ripeti" ? dateRipetizione(op, feste).chiuse : [], anteprima, titolo: op.azione==="trasferisci"?"Sposta "+(nomi.get(op.persona)??"persona")+" da "+scelte[0].intervento.titolo+" a "+op.arrivo.intervento.titolo+(scelte[0].intervento.capoId===op.persona?" · scegli poi il nuovo capo nella scheda di origine":""):nomeOperazione(op), richiesta: crypto.randomUUID() });
     } catch (e) { setErrore(messaggio(e)); }
     finally { occupato.current = false; setInAttesa(false); }
-  }, [nelDatabase, onVerificaGiorni, puoModificare,nomi]);
+  }, [nelDatabase, onVerificaGiorni, puoModificare,nomi,chiusure]);
 
   // Un comando prepara fonti effettivamente presenti e apre lo stesso
   // riepilogo delle azioni manuali; non salta mai la conferma dell'utente.
@@ -136,10 +157,10 @@ export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPe
   }, [comando, giorno, inAttesa, onComandoConsumato, onVerificaGiorni, prepara, puoModificare]);
 
   const applica = async () => {
-    if (!piano || occupato.current || !puoModificare || piano.anteprima.problemi.some(p => p.bloccante)) return;
+    if (!piano || occupato.current || !puoModificare || piano.blocchi.length || !piano.giornate.length) return;
     occupato.current = true; setInAttesa(true); setErrore(null);
     try {
-      const esito = await onSalvaGiorni(piano.giornate, { versioni: piano.anteprima.versioni, richiesta: piano.richiesta }) as EsitoGiornate | undefined;
+      const esito = await onSalvaGiorni(piano.giornate, { versioni: Object.fromEntries(piano.giornate.map(g => [g.giorno, piano.anteprima.versioni[g.giorno]])), richiesta: piano.richiesta }) as EsitoGiornate | undefined;
       const precedenti = piano.anteprima.precedenti;
       setUndo(esito?.versioni && precedenti ? { giornate: piano.giornate.map(g => precedenti[g.giorno]), versioni: esito.versioni, richiesta: crypto.randomUUID() } : null);
       setPiano(null); setSelezione(new Map());
@@ -169,6 +190,8 @@ export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPe
   };
   const operazione: OperazionePeriodo = azione === "sposta" ? { azione, destinazione } : azione === "sostituisci" ? { azione, personaId, sostitutoId } : { azione, dal: ripetiDal, al: ripetiAl, giorniSettimana };
   const disabilitato = inAttesa || !!piano;
+  const nomeDi = (id: string) => nomi.get(id);
+  const daLeggere = piano ? [...new Set([...piano.blocchi, ...piano.anteprima.problemi.filter(p => !p.bloccante)].map(p => etichettaProblema(p, nomeDi)))] : [];
 
   return <section className="space-y-3" aria-label="Programmazione del periodo" aria-busy={inAttesa}>
     {modo&&cambiaData?<CalendarioOperativo modo={modo} giorni={giorni} oggi={oggi} companyId={companyId} persone={persone} squadre={squadraDellaPersona}
@@ -209,11 +232,13 @@ export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPe
     {modo&&errore&&!piano&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">{errore}</p>}
     {undo && <Button variant="outline" size="sm" disabled={disabilitato || !puoModificare} onClick={() => void annulla()}><Undo2 className="mr-2 h-4 w-4" />Annulla ultima operazione del periodo</Button>}
     <Dialog open={!!piano} onOpenChange={v => { if (!v && !inAttesa) setPiano(null); }}><DialogContent className="max-w-xl"><DialogHeader><DialogTitle>{piano?.titolo}</DialogTitle><DialogDescription>Solo le modifiche riepilogate vengono salvate, tutte insieme. Rimangono bozze: nessuna notifica viene inviata.</DialogDescription></DialogHeader>
-      <p className="text-sm">{piano?.attivita} attività selezionate · {piano?.giornate.length} giornate da aggiornare{piano?.copie ? ` · ${piano.copie} attività aggiunte nelle destinazioni` : ""}</p>
-      <ul className="max-h-40 overflow-y-auto text-sm">{piano?.giornate.map(g => <li key={g.giorno}><span className="capitalize">{dataBreve(g.giorno)}</span> · {g.interventi.length} interventi nella versione risultante</li>)}</ul>
-      {!!piano?.anteprima.problemi.length && <div role="alert" className="max-h-40 overflow-y-auto rounded-md bg-amber-50 p-3 text-sm text-amber-900">{[...new Set(piano.anteprima.problemi.map(etichettaProblema))].map(p => <p key={p}>{p}</p>)}</div>}
+      <p className="text-sm">{piano?.attivita} attività {piano?.attivita === 1 ? "selezionata" : "selezionate"} · {piano?.giornate.length} {piano?.giornate.length === 1 ? "giornata" : "giornate"} da aggiornare{piano?.copie ? ` · ${piano.copie} attività ${piano.copie === 1 ? "aggiunta" : "aggiunte"} nelle destinazioni` : ""}</p>
+      <ul className="max-h-40 overflow-y-auto text-sm">{piano?.giornate.map(g => <li key={g.giorno}><span className="capitalize">{dataBreve(g.giorno)}</span> · {g.interventi.length} {g.interventi.length === 1 ? "intervento" : "interventi"} nella versione risultante</li>)}</ul>
+      {!!piano?.chiuse.length && <p className="text-xs text-muted-foreground">Feste e chiusure saltate: {piano.chiuse.map(dataBreve).join(", ")}.</p>}
+      {!!piano && (piano.fuori.length > 0 || piano.restano.length > 0) && <div className="space-y-2"><p className="text-sm font-medium">Chi resta fuori</p><ElencoFuori fuori={piano.fuori} restano={piano.restano} nomeDi={nomeDi} /></div>}
+      {daLeggere.length > 0 && <div role="alert" className="max-h-40 overflow-y-auto rounded-md bg-amber-50 p-3 text-sm text-amber-900">{daLeggere.map(p => <p key={p}>{p}</p>)}</div>}
       {errore&&<p role="alert">{errore}</p>}
-      <DialogFooter><Button variant="outline" disabled={inAttesa} onClick={() => setPiano(null)}>Annulla</Button><Button disabled={inAttesa || !puoModificare || !!piano?.anteprima.problemi.some(p => p.bloccante)} onClick={() => void applica()}>{inAttesa ? "Salvataggio…" : "Conferma operazione del periodo"}</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" disabled={inAttesa} onClick={() => setPiano(null)}>Annulla</Button><Button className="h-auto min-h-10 whitespace-normal" disabled={inAttesa || !puoModificare || !!piano?.blocchi.length || !piano?.giornate.length} onClick={() => void applica()}>{inAttesa ? "Salvataggio…" : "Conferma operazione del periodo"}</Button></DialogFooter>
     </DialogContent></Dialog>
     <p className="text-xs text-muted-foreground">Le ore indicate sono pianificate, non timbrate o approvate. Cambiare programma non crea registrazioni HR.</p>
   </section>;
