@@ -34,6 +34,7 @@ import { rewriteToMetaPrompt } from "../_shared/ai-provider/metaPromptRewriter.t
 import { buildWindowPrompt } from "../../../shared/render-window/windowPromptBuilder.ts";
 import { buildReferenceImageLegend, type RenderReferenceImage } from "../../../shared/render-window/windowReferenceImages.ts";
 import type { WindowRenderConfig } from "../../../shared/render-window/types.ts";
+import { correzioneInclusa, correzioniUsate, renderDaCorreggere, ripristinoRenderPrecedente } from "./correzione.ts";
 
 /**
  * data:image/...;base64,XXX -> byte grezzi. Usata sia per misurare il formato
@@ -341,6 +342,8 @@ Deno.serve(async (req) => {
   let refundableSessionId: string | null = null;
   let refundableCompanyId: string | null = null;
   let creditDeducted = false;
+  // In una correzione: come rimettere il render di prima se non si arriva in fondo.
+  let ripristino: Record<string, unknown> | null = null;
   const providerChain: Array<{
     model: string;
     attempt: number;
@@ -419,6 +422,13 @@ Deno.serve(async (req) => {
       );
     }
 
+    // ── F4 — Refinement mirato (correzione del risultato precedente) ─────
+    // Usiamo il render come immagine sorgente e la nota utente come istruzione
+    // correttiva. Senza un risultato da correggere è una generazione normale.
+    const refineSourcePath = renderDaCorreggere(refine, session);
+    const isRefine = refineSourcePath !== null;
+    if (isRefine) ripristino = ripristinoRenderPrecedente(session);
+
     // Gate "carta obbligatoria": il render documenti/infissi ha un costo (AI image).
     const pmCheck = await checkPaymentMethod(supabase, session.company_id as string);
     if (!pmCheck.allowed) {
@@ -468,22 +478,6 @@ Deno.serve(async (req) => {
         },
       );
     }
-
-    // ── F4 — Refinement mirato (correzione del risultato precedente) ─────
-    // Valido solo su sessione COMPLETED con risultato: usiamo il render come
-    // immagine sorgente e la nota utente come istruzione correttiva. Se le
-    // condizioni non ci sono, degrada a generazione normale.
-    let refineSourcePath: string | null = null;
-    if (
-      refine === true &&
-      session.status === "completed" &&
-      Array.isArray(session.result_urls) &&
-      session.result_urls.length > 0
-    ) {
-      const match = String(session.result_urls[0]).match(/render-results\/(.+)$/);
-      refineSourcePath = match ? decodeURIComponent(match[1]) : null;
-    }
-    const isRefine = refineSourcePath !== null;
 
     // ── Idempotency check ─────────────────────────────────────────────────
     // (saltato per i refine: la sessione è per definizione già completed con
@@ -582,20 +576,8 @@ Deno.serve(async (req) => {
     // F4 — La PRIMA correzione entro 10 minuti dal render è inclusa (nessun
     // addebito): trasforma il "quasi giusto" in "giusto" senza far ricomprare.
     // Dalla seconda correzione in poi, o oltre la finestra, credito normale.
-    const refinementsUsed = Number(
-      ((session.meta as Record<string, unknown> | null)?.refinements_used as
-        | number
-        | undefined) ?? 0,
-    );
-    let freeRefine = false;
-    if (isRefine) {
-      const completedAtMs = session.processing_completed_at
-        ? new Date(session.processing_completed_at as string).getTime()
-        : 0;
-      freeRefine = refinementsUsed === 0 &&
-        completedAtMs > 0 &&
-        Date.now() - completedAtMs < 10 * 60_000;
-    }
+    const refinementsUsed = correzioniUsate(session);
+    const freeRefine = isRefine && correzioneInclusa(session, Date.now());
 
     let revenueEur = 0;
     let purchaseId: string | null | undefined = null;
@@ -621,7 +603,12 @@ Deno.serve(async (req) => {
       if (deductResult.status === "insufficient") {
         // Rilascia il claim: la sessione torna 'pending' e l'utente può
         // riprovare dopo la ricarica (senza takeover-window di 170s).
-        await supabase.rpc("release_render_session", { _session_id: session_id });
+        // Una correzione torna invece al render di prima, che è ancora buono.
+        if (ripristino) {
+          await supabase.from("render_sessions").update(ripristino).eq("id", session_id);
+        } else {
+          await supabase.rpc("release_render_session", { _session_id: session_id });
+        }
         return new Response(
           JSON.stringify({
             error: "insufficient_credits",
@@ -728,8 +715,10 @@ Deno.serve(async (req) => {
         // F1 (audit 16/07) — refund_render_credit_all al posto di v1: v1 si
         // blocca ("already_refunded") se la sessione ha GIÀ un refund da un
         // ciclo precedente → il consume del ciclo corrente restava non
-        // rimborsato. refund_all rimborsa tutti i consume scoperti.
-        if (refundableCompanyId && refundableSessionId) {
+        // rimborsato. refund_all rimborsa tutti i consume scoperti: con la
+        // correzione inclusa non c'è niente da restituire, e renderebbe il
+        // credito del render di prima, che è stato consegnato.
+        if (creditDeducted && refundableCompanyId && refundableSessionId) {
           try {
             const { data: refundAllRes, error: refundAllErr } = await supabase
               .rpc("refund_render_credit_all", {
@@ -761,8 +750,9 @@ Deno.serve(async (req) => {
             .from("render_sessions")
             .update({
               status: "failed",
-              error_message: msg.substring(0, 500),
               processing_completed_at: new Date().toISOString(),
+              ...ripristino,
+              error_message: msg.substring(0, 500),
             })
             .eq("id", session_id!);
         } catch (updateErr) {
@@ -816,6 +806,7 @@ Deno.serve(async (req) => {
       refundableCompanyId,
       creditDeducted,
       providerChain,
+      ripristino,
     });
   }
 });
@@ -1782,10 +1773,12 @@ interface SyncErrorArgs {
   refundableCompanyId: string | null;
   creditDeducted: boolean;
   providerChain: Array<Record<string, unknown>>;
+  /** Solo in una correzione: i campi che rimettono il render di prima. */
+  ripristino: Record<string, unknown> | null;
 }
 
 async function handleSyncError(args: SyncErrorArgs): Promise<Response> {
-  const { err, supabase, user, refundableSessionId, refundableCompanyId, creditDeducted, providerChain } = args;
+  const { err, supabase, user, refundableSessionId, refundableCompanyId, creditDeducted, providerChain, ripristino } = args;
   if (err instanceof Response) return err;
   const msg = err instanceof Error ? err.message : String(err);
   logError({
@@ -1826,8 +1819,9 @@ async function handleSyncError(args: SyncErrorArgs): Promise<Response> {
         .from("render_sessions")
         .update({
           status: "failed",
-          error_message: msg,
           provider_chain_used: providerChain,
+          ...ripristino,
+          error_message: msg,
         })
         .eq("id", refundableSessionId);
       if (failedUpdate.error) {
@@ -1840,6 +1834,7 @@ async function handleSyncError(args: SyncErrorArgs): Promise<Response> {
           .from("render_sessions")
           .update({
             status: "failed",
+            ...ripristino,
             error_message: msg,
           })
           .eq("id", refundableSessionId);

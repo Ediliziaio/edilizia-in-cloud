@@ -86,6 +86,12 @@ import {
   normalizeWindowSceneAnalysis,
 } from "@/modules/render/lib/windowSceneAnalysis";
 import type { WindowPhotoMeta, WindowRenderConfig, WindowSceneAnalysis } from "@/modules/render/lib/types";
+import {
+  esitoSessioneRender,
+  improntaScelte,
+  type PrimaDellaCorrezione,
+  type RigaSessioneRender,
+} from "@/modules/render/lib/correzioneRender";
 import { preloadImage } from "@/lib/render/preloadImage";
 import { compressRenderPhoto } from "@/lib/render/compressRenderPhoto";
 import { RenderProcessingCard } from "@/components/render/RenderProcessingCard";
@@ -161,6 +167,8 @@ interface ResumeSnapshot {
   photoMeta: WindowPhotoMeta | null;
   contactId: string | null;
   opportunityId: string | null;
+  /** Le scelte non sono più quelle del render già fatto. */
+  scelteCambiate?: boolean;
 }
 
 export default function RenderNewV2() {
@@ -206,6 +214,8 @@ export default function RenderNewV2() {
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [originalSignedUrl, setOriginalSignedUrl] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  // Le scelte con cui è stato fatto il render mostrato (null = non ancora fatto).
+  const [scelteDelRender, setScelteDelRender] = useState<string | null>(null);
 
   const [contactId, setContactId] = useState<string | null>(null);
   const [opportunityId, setOpportunityId] = useState<string | null>(null);
@@ -226,6 +236,9 @@ export default function RenderNewV2() {
   // Guard SINCRONO anti doppio-submit (vedi startRender): `generating` è stato
   // React asincrono, startingRef chiude la finestra di race tra due click.
   const startingRef = useRef(false);
+  // Durante una correzione: com'era la sessione prima. Il render precedente
+  // resta nella riga, e senza questo confronto verrebbe preso per il nuovo.
+  const primaDellaCorrezioneRef = useRef<PrimaDellaCorrezione | null>(null);
   // v8.6.23 — Realtime channel: notifica istantanea su UPDATE render_sessions
   // invece di polling 3-15s. Il channel è opaco al type checker quindi
   // usiamo Awaited<ReturnType<...>> non disponibile facilmente → ref unknown.
@@ -300,6 +313,11 @@ export default function RenderNewV2() {
       return null;
     }
   }, [sceneAnalysis, selectedOpeningIds, state, notes, photoMeta]);
+
+  const scelteCambiate = useMemo(
+    () => scelteDelRender !== null && scelteDelRender !== improntaScelte(state, selectedOpeningIds, sceneAnalysis),
+    [scelteDelRender, state, selectedOpeningIds, sceneAnalysis],
+  );
 
   const handleFileChange = useCallback((file: File | null) => {
     // v8.6.33 — Revoke EAGERLY del objectURL precedente per evitare memory
@@ -548,22 +566,18 @@ export default function RenderNewV2() {
   // Ritorna true se ha raggiunto stato terminale (caller deve fermarsi).
   const handleSessionRow = useCallback(async (
     sid: string,
-    sess: {
-      status?: string | null;
-      result_urls?: string[] | null;
-      error_message?: string | null;
-      processing_started_at?: string | null;
-      meta?: unknown;
-    } | null,
+    sess: RigaSessioneRender | null,
   ): Promise<boolean> => {
     // F3 (audit 16/07) — Stage reale dal server (meta.stage) → ProcessingCard.
     const stage = sess?.meta && typeof sess.meta === "object" && "stage" in sess.meta ? sess.meta.stage : null;
     if (typeof stage === "string" && stage) setServerStage(stage);
 
-    if (sess?.status === "completed" && sess.result_urls?.length) {
+    const esito = esitoSessioneRender(sess, primaDellaCorrezioneRef.current, Date.now());
+
+    if (esito.stato === "pronto") {
       stopPolling();
-      await preloadImage(sess.result_urls[0]);
-      setResultUrl(sess.result_urls[0]);
+      await preloadImage(esito.url);
+      setResultUrl(esito.url);
       setGenerating(false);
       // v8.6.33 — usa companyIdRef per evitare stale closure se l'utente
       // cambia azienda mid-render. Il callback Realtime invalida la
@@ -585,21 +599,17 @@ export default function RenderNewV2() {
     }
 
     // Dead session detection (immutato da v8.6.20).
-    if (sess?.status === "processing" && sess.processing_started_at) {
-      const startedAt = new Date(sess.processing_started_at).getTime();
-      const ageSec = (Date.now() - startedAt) / 1000;
-      if (ageSec > 170) {
-        stopPolling();
-        setGenerating(false);
-        setGenerateError(
-          t("Render interrotto sul server dopo {secondi}s (timeout 150s edge function Supabase). Riprova: di solito al secondo tentativo va a buon fine.", { secondi: Math.round(ageSec) }),
-        );
-        return true;
-      }
+    if (esito.stato === "interrotto") {
+      stopPolling();
+      setGenerating(false);
+      setGenerateError(
+        t("Render interrotto sul server dopo {secondi}s (timeout 150s edge function Supabase). Riprova: di solito al secondo tentativo va a buon fine.", { secondi: esito.secondi }),
+      );
+      return true;
     }
 
-    if (sess?.status === "failed") {
-      const errorMessage = sess.error_message || t("Render fallito");
+    if (esito.stato === "fallito") {
+      const errorMessage = esito.errore || t("Render fallito");
       stopPolling();
       setGenerating(false);
       setGenerateError(errorMessage);
@@ -647,14 +657,7 @@ export default function RenderNewV2() {
           filter: `id=eq.${sid}`,
         },
         (payload) => {
-          const sess = payload.new as {
-            status?: string | null;
-            result_urls?: string[] | null;
-            error_message?: string | null;
-            processing_started_at?: string | null;
-            meta?: { stage?: string } | null;
-          };
-          void handleSessionRow(sid, sess);
+          void handleSessionRow(sid, payload.new as RigaSessioneRender);
         },
       )
       .subscribe();
@@ -675,7 +678,7 @@ export default function RenderNewV2() {
 
       const { data: sess, error: pollError } = await supabase
         .from("render_sessions")
-        .select("status, result_urls, error_message, processing_started_at, meta")
+        .select("status, result_urls, error_message, processing_started_at, processing_completed_at, meta")
         .eq("id", sid)
         .single();
 
@@ -700,7 +703,8 @@ export default function RenderNewV2() {
 
   // F4 (audit 16/07) — opts.refine: correzione MIRATA del risultato precedente
   // (image-to-image sul render, non rigenerazione da zero). La prima entro
-  // 10 minuti è inclusa — la logica free vive nell'edge.
+  // 10 minuti è inclusa — la logica free vive nell'edge, che la riconosce dal
+  // render ancora presente nella sessione: qui si salva solo la configurazione.
   const startRender = useCallback(async (opts?: { refine?: boolean }) => {
     // v8.6.34 — Guard SINCRONO anti doppio-submit. `generating` è stato React
     // (async): due click ravvicinati nello stesso frame lo leggono entrambi
@@ -709,6 +713,7 @@ export default function RenderNewV2() {
     // la finestra a monte; si resetta nel finally.
     if (!sessionId || !companyId || generating || startingRef.current) return;
     startingRef.current = true;
+    const correzione = opts?.refine === true && !!resultUrl;
 
     try {
     let config: WindowRenderConfig;
@@ -731,27 +736,36 @@ export default function RenderNewV2() {
 
     setGenerating(true);
     setGenerateError(null);
-    setResultUrl(null);
+    if (!correzione) setResultUrl(null);
     setServerStage(null);
     elapsedRef.current = 0;
     setElapsedSec(0);
 
-    const { error: updateError } = await supabase
-      .from("render_sessions")
-      .update({
-        config: jsonPayload(config),
-        status: "pending",
-        result_urls: null,
-        error_message: null,
-      })
-      .eq("id", sessionId);
+    const salvata = correzione
+      ? await supabase
+          .from("render_sessions")
+          .update({ config: jsonPayload(config) })
+          .eq("id", sessionId)
+          .select("processing_started_at, processing_completed_at")
+          .single()
+      : await supabase
+          .from("render_sessions")
+          .update({
+            config: jsonPayload(config),
+            status: "pending",
+            result_urls: null,
+            error_message: null,
+          })
+          .eq("id", sessionId);
 
-    if (updateError) {
+    if (salvata.error) {
       setGenerating(false);
       setGenerateError(t("Salvataggio configurazione fallito. Riprova tra qualche secondo."));
-      toast.error(t("Salvataggio configurazione render fallito: {message}", { message: String(updateError.message ?? "") }));
+      toast.error(t("Salvataggio configurazione render fallito: {message}", { message: String(salvata.error.message ?? "") }));
       return;
     }
+    primaDellaCorrezioneRef.current = correzione ? salvata.data : null;
+    if (!correzione) setScelteDelRender(improntaScelte(state, selectedOpeningIds, sceneAnalysis));
 
     // v8.6.33 — Defensive: se per qualche ragione tickRef è ancora vivo
     // (es. un retry più rapido del cleanup), fermarlo prima di creare il nuovo.
@@ -773,7 +787,7 @@ export default function RenderNewV2() {
           config,
           target_width: photoMeta?.width,
           target_height: photoMeta?.height,
-          refine: opts?.refine === true,
+          refine: correzione,
         },
         headers,
       });
@@ -847,7 +861,7 @@ export default function RenderNewV2() {
     } finally {
       startingRef.current = false;
     }
-  }, [companyId, generating, notes, photoMeta, queryClient, sceneAnalysis, selectedOpeningIds, sessionId, startPolling, stopPolling, state, t]);
+  }, [companyId, generating, notes, photoMeta, queryClient, resultUrl, sceneAnalysis, selectedOpeningIds, sessionId, startPolling, stopPolling, state, t]);
 
   useEffect(() => {
     if (!photoPath || originalSignedUrl) return;
@@ -877,12 +891,13 @@ export default function RenderNewV2() {
         photoMeta,
         contactId,
         opportunityId,
+        scelteCambiate,
       };
       sessionStorage.setItem(RESUME_KEY, JSON.stringify(snap));
     } catch {
       // storage non disponibile (Safari private) → nessuna persistenza
     }
-  }, [sessionId, photoPath, step, state, notes, selectedOpeningIds, photoMeta, contactId, opportunityId]);
+  }, [sessionId, photoPath, step, state, notes, selectedOpeningIds, photoMeta, contactId, opportunityId, scelteCambiate]);
 
   useEffect(() => {
     try {
@@ -916,16 +931,19 @@ export default function RenderNewV2() {
     // Analisi + stato reale della sessione dal DB (fonte di verità).
     const { data: row } = await supabase
       .from("render_sessions")
-      .select("status, foto_analisi, result_urls, processing_started_at")
+      .select("status, foto_analisi, result_urls, processing_started_at, processing_completed_at")
       .eq("id", snap.sessionId)
       .maybeSingle();
 
+    let analisi: WindowSceneAnalysis | null = null;
+    let aperture = snap.selectedOpeningIds ?? [];
     if (row?.foto_analisi) {
       try {
-        const normalized = normalizeWindowSceneAnalysis(row.foto_analisi, snap.photoMeta ?? null);
-        setSceneAnalysis(normalized);
-        if (!snap.selectedOpeningIds?.length) {
-          setSelectedOpeningIds(normalized.openings.map((o) => o.id));
+        analisi = normalizeWindowSceneAnalysis(row.foto_analisi, snap.photoMeta ?? null);
+        setSceneAnalysis(analisi);
+        if (!aperture.length) {
+          aperture = analisi.openings.map((o) => o.id);
+          setSelectedOpeningIds(aperture);
         }
       } catch {
         // analisi non ricostruibile → lo step 2 permette il retry
@@ -933,6 +951,14 @@ export default function RenderNewV2() {
     }
 
     setStep(((snap.step ?? 2) as Step));
+
+    // Un risultato nella riga c'è anche mentre si corregge o dopo una correzione
+    // non riuscita: è il render di prima, e si continua a vedere.
+    const giaFatto = Array.isArray(row?.result_urls) ? row.result_urls[0] ?? null : null;
+    if (giaFatto) {
+      setResultUrl(giaFatto);
+      setScelteDelRender(snap.scelteCambiate ? "" : improntaScelte(snap.state ?? INITIAL_STATE, aperture, analisi));
+    }
 
     // Render ancora in corso al momento del refresh → riaggancia il tracking
     // (il render prosegue lato server anche a pagina chiusa).
@@ -949,10 +975,12 @@ export default function RenderNewV2() {
         elapsedRef.current += 1;
         setElapsedSec(elapsedRef.current);
       }, 1000);
+      primaDellaCorrezioneRef.current = giaFatto
+        ? { processing_started_at: null, processing_completed_at: row.processing_completed_at }
+        : null;
       startPolling(snap.sessionId);
-    } else if (row?.status === "completed" && Array.isArray(row.result_urls) && row.result_urls.length) {
+    } else if (giaFatto) {
       setStep(7);
-      setResultUrl(row.result_urls[0] as string);
     }
     toast.success(t("Sessione ripresa da dove l'avevi lasciata."));
   }, [resumable, startPolling, t]);
@@ -1014,8 +1042,10 @@ export default function RenderNewV2() {
   }, [navigate, renderBalance, startWindowAnalysis, step, uploadAndCreateSession, t]);
 
   const goBack = useCallback(() => {
+    // Chi torna alle scelte dopo una correzione non riuscita ritrova il render, non il vecchio errore.
+    if (resultUrl) setGenerateError(null);
     if (step > 1) setStep((current) => (current - 1) as Step);
-  }, [step]);
+  }, [resultUrl, step]);
 
   const reset = useCallback(() => {
     stopPolling();
@@ -1044,6 +1074,7 @@ export default function RenderNewV2() {
     setAnalysisLoading(false);
     setAnalysisError(null);
     setResultUrl(null);
+    setScelteDelRender(null);
     setOriginalSignedUrl(null);
     setGenerateError(null);
     setGenerating(false);
@@ -1285,8 +1316,8 @@ export default function RenderNewV2() {
             onContactChange={setContactId}
             onOpportunityChange={setOpportunityId}
             onNotesChange={setNotes}
+            scelteCambiate={scelteCambiate}
             onGenerate={startRender}
-            onRetry={startRender}
             onReset={reset}
             onBack={goBack}
             onDownload={downloadResult}
@@ -2541,8 +2572,8 @@ function StepRender({
   onContactChange,
   onOpportunityChange,
   onNotesChange,
+  scelteCambiate,
   onGenerate,
-  onRetry,
   onReset,
   onBack,
   onDownload,
@@ -2564,8 +2595,8 @@ function StepRender({
   onContactChange: (id: string | null) => void;
   onOpportunityChange: (id: string | null) => void;
   onNotesChange: (value: string) => void;
+  scelteCambiate: boolean;
   onGenerate: (opts?: { refine?: boolean }) => void;
-  onRetry: () => void;
   onReset: () => void;
   onBack: () => void;
   onDownload: () => void;
@@ -2577,6 +2608,24 @@ function StepRender({
   // Telefono: con il render in corso o pronto il riepilogo lascia la schermata
   // al risultato (prima bisognava scorrerlo per arrivare all'immagine).
   const mostraRiepilogo = !(isMobile && (generating || resultUrl));
+  // Con un render già fatto si corregge quello; se però sono cambiate le scelte la
+  // correzione (che segue solo la nota) le ignorerebbe: si genera un render nuovo.
+  const rigenera = () => onGenerate({ refine: !!resultUrl && !scelteCambiate });
+  const confronto = resultUrl && (originalSignedUrl || localPreview) && (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between max-md:hidden">
+        <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+          {t("Prima / Dopo")}
+        </div>
+        <Badge className="bg-orange-500 text-white hover:bg-orange-600">{t("RENDER AI")}</Badge>
+      </div>
+      <BeforeAfterSlider
+        beforeUrl={originalSignedUrl ?? localPreview ?? ""}
+        afterUrl={resultUrl}
+        className="border"
+      />
+    </div>
+  );
   const collegaCrm = (
     <Card>
       <CardContent className="p-2">
@@ -2724,16 +2773,16 @@ function StepRender({
       </Card>
       )}
 
-      {error ? (
+      {error && (
         <Card className="border-destructive/30 bg-destructive/5">
           <CardContent className="space-y-3 p-5 max-md:p-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
               <RefreshCw className="h-4 w-4" />
-              {t("Render non riuscito")}
+              {resultUrl ? t("Correzione non riuscita: il render di prima è rimasto") : t("Render non riuscito")}
             </div>
             <div className="text-sm text-muted-foreground">{error}</div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={onRetry} className="gap-2">
+              <Button onClick={rigenera} className="gap-2">
                 <RefreshCw className="h-4 w-4" />
                 {t("Riprova")}
               </Button>
@@ -2758,9 +2807,11 @@ function StepRender({
             </div>
           </CardContent>
         </Card>
-      ) : generating ? (
+      )}
+
+      {generating && !error && (
         <RenderProcessingCard
-          photoPreview={originalSignedUrl ?? localPreview ?? undefined}
+          photoPreview={resultUrl ? undefined : originalSignedUrl ?? localPreview ?? undefined}
           elapsedSec={elapsedSec}
           serverStage={serverStage}
           accent="orange"
@@ -2771,35 +2822,34 @@ function StepRender({
             t("Una volta pronto, potrai confrontare prima/dopo e collegare il render al CRM."),
           ]}
         />
-      ) : resultUrl ? (
-        <>
-          <Card className="border-emerald-500/30 bg-emerald-50 max-md:hidden">
-            <CardContent className="flex items-center gap-3 p-4 text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              <div>
-                <div className="font-semibold">{t("Render completato")}</div>
-                <div className="text-sm text-emerald-800">
-                  {t("Il risultato è pronto per confronto, download e collegamento CRM.")}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+      )}
 
-          {(originalSignedUrl || localPreview) && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between max-md:hidden">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {t("Prima / Dopo")}
+      {generating && !error && confronto && (
+        <>
+          <p className="text-sm text-muted-foreground max-md:text-[13px]">
+            {t("Il render di prima resta qui finché non arriva quello corretto.")}
+          </p>
+          {confronto}
+        </>
+      )}
+
+      {resultUrl && !generating && (
+        <>
+          {!error && (
+            <Card className="border-emerald-500/30 bg-emerald-50 max-md:hidden">
+              <CardContent className="flex items-center gap-3 p-4 text-emerald-900">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <div>
+                  <div className="font-semibold">{t("Render completato")}</div>
+                  <div className="text-sm text-emerald-800">
+                    {t("Il risultato è pronto per confronto, download e collegamento CRM.")}
+                  </div>
                 </div>
-                <Badge className="bg-orange-500 text-white hover:bg-orange-600">{t("RENDER AI")}</Badge>
-              </div>
-              <BeforeAfterSlider
-                beforeUrl={originalSignedUrl ?? localPreview ?? ""}
-                afterUrl={resultUrl}
-                className="border"
-              />
-            </div>
+              </CardContent>
+            </Card>
           )}
+
+          {confronto}
 
           {!isMobile && collegaCrm}
 
@@ -2841,15 +2891,19 @@ function StepRender({
             noteValue={notes}
             onNoteChange={onNotesChange}
             onEditChoices={onBack}
-            onRegenerate={() => onGenerate({ refine: true })}
+            onRegenerate={rigenera}
             disabled={generating}
-            regenerateLabel={isMobile ? t("Correggi il render") : t("Correggi questo render (1ª correzione entro 10 min inclusa)")}
-            regenerateNote={isMobile ? t("La prima correzione entro 10 minuti è inclusa.") : undefined}
+            regenerateLabel={scelteCambiate
+              ? t("Genera variante")
+              : isMobile ? t("Correggi il render") : t("Correggi questo render (1ª correzione entro 10 min inclusa)")}
+            regenerateNote={scelteCambiate
+              ? t("Hai cambiato le scelte: si genera un render nuovo e si usa un credito.")
+              : isMobile ? t("La prima correzione entro 10 minuti è inclusa.") : undefined}
           />
 
           {!isMobile && creaPreventivo}
         </>
-      ) : null}
+      )}
     </div>
   );
 }
