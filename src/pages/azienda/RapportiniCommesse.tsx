@@ -512,10 +512,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   } : undefined}
                   azioniRiga={canApprove ? (r) => <AzioniRapportino compatto report={r} orderId={r.order_id} /> : undefined} />
             ) : vista === "giorni" ? (
-              <div>
-                <div aria-hidden="true" className="hidden border-b border-slate-200 bg-slate-50 py-2 pl-3 pr-[3.25rem] text-xs font-semibold text-slate-500 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:gap-x-3">
-                  <span>{t("Cantiere")}</span><span>{t("Lavori eseguiti")}</span><span>{t("Persone")}</span><span className="text-right">{t("Ore")}</span><span className="text-right">{t("Foto")}</span><span className="text-right">{t("Stato")}</span>
-                </div>
+              isMobile ? <div>
                 {giorni.map((g) => (
                   <div key={g.data}>
                     <div className="sticky top-0 z-[1] flex flex-wrap items-baseline justify-between gap-x-3 border-b border-slate-100 bg-slate-50 px-3 py-1.5">
@@ -536,7 +533,9 @@ function Pagina({ companyId }: { companyId?: string }) {
                     </ul>
                   </div>
                 ))}
-              </div>
+              </div> : (
+                <TabellaGiorni giorni={giorni} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} />
+              )
             ) : vista === "cantieri" ? (
               <TabellaCantieri postoColonne={postoColonne} righe={cantieri} conCosti={canViewCosts} onScegli={(id) => vaiA({ rap_cantiere: id })} />
             ) : vista === "persone" ? (
@@ -593,20 +592,80 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   const cantiere = cantiereSuDueRighe(r.order);
   return (
     <button type="button" onClick={onApri}
-      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50 lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:items-center",
+      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50",
         stato === "rifiutato" && "opacity-70")}>
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold text-slate-900">{cantiere.titolo}</span>
         {cantiere.dettaglio && <span className="block truncate text-xs text-slate-400">{cantiere.dettaglio}</span>}
       </span>
-      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700 lg:col-start-auto lg:row-start-auto">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
-      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500 lg:col-start-auto lg:row-start-auto">{nomiBrevi(r)}</span>
-      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900 lg:col-start-auto lg:row-start-auto">{ore(oreDi(r))}</span>
-      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400 lg:col-start-auto lg:row-start-auto" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
+      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
+      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500">{nomiBrevi(r)}</span>
+      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900">{ore(oreDi(r))}</span>
+      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
         {foto > 0 && <><ImageIcon className="h-3 w-3" aria-label={t("Foto")} />{foto}</>}
       </span>
-      <span className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto"><StatoBadge stato={stato} /></span>
+      <span className="col-start-2 row-start-1 text-right"><StatoBadge stato={stato} /></span>
     </button>
+  );
+}
+
+type GruppoGiorno = { data: string; righe: RapportinoRiga[]; contati: number; ore: number; cantieri: number };
+
+/** Per giorno, da schermo largo: una colonna per dato e ogni rapportino su una riga sola (24/12/2026). */
+function TabellaGiorni({ giorni, onApri, onPdf, pdfInCorso }: { giorni: GruppoGiorno[]; onApri: (id: string) => void; onPdf: (r: RapportinoRiga) => void; pdfInCorso: string | null }) {
+  const t = useT();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead className="border-b border-slate-100 bg-slate-50/70">
+          <tr>
+            {[t("Cantiere"), t("Commessa"), t("Lavori eseguiti"), t("Persone")].map((nome) => <th key={nome} scope="col" className={cn(TESTA, "text-left")}>{nome}</th>)}
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Ore")}</th>
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Foto")}</th>
+            <th scope="col" className={cn(TESTA, "text-left")}>{t("Stato")}</th>
+            <th scope="col" className="w-10"><span className="sr-only">PDF</span></th>
+          </tr>
+        </thead>
+        {giorni.map((g) => (
+          <tbody key={g.data} className="divide-y divide-slate-100 border-b border-slate-100">
+            <tr className="bg-slate-50/70">
+              <th scope="rowgroup" colSpan={8} className="px-3 py-1.5 text-left">
+                <span className="flex items-baseline gap-x-3">
+                  <h3 className="text-sm font-semibold text-slate-900">{giornoLungo(g.data)}</h3>
+                  <span className="text-xs font-normal tabular-nums text-slate-500">{t(g.contati === 1 ? "{n} rapportino" : "{n} rapportini", { n: g.contati.toLocaleString(intlCampo()) })} · {ore(g.ore)} · {t(g.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: g.cantieri.toLocaleString(intlCampo()) })}</span>
+                </span>
+              </th>
+            </tr>
+            {g.righe.map((r) => {
+              const cantiere = cantiereSuDueRighe(r.order);
+              const foto = r.foto_urls?.length ?? 0;
+              const lavori = r.descrizione_lavori?.trim();
+              return (
+                <tr key={r.id} className={cn("cursor-pointer transition-colors hover:bg-slate-50", statoDi(r) === "rifiutato" && "opacity-70")} onClick={() => onApri(r.id)}>
+                  <td className="max-w-[16rem] px-3 py-2">
+                    <button type="button" className="block max-w-full truncate text-left text-sm font-semibold text-slate-900 hover:underline" title={cantiere.titolo}
+                      onClick={(e) => { e.stopPropagation(); onApri(r.id); }}>{cantiere.titolo}</button>
+                  </td>
+                  <td className={cn(TD, "max-w-[18rem] truncate text-slate-500")} title={cantiere.dettaglio || undefined}>{cantiere.dettaglio || "—"}</td>
+                  <td className={cn(TD, "max-w-[24rem] truncate")} title={lavori || undefined}>{lavori || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</td>
+                  <td className={cn(TD, "max-w-[14rem] truncate")} title={personeDi(r).map((p) => p.nome).join(", ") || undefined}>{nomiBrevi(r) || "—"}</td>
+                  <td className={cn(TD, "text-right font-semibold text-slate-900")}>{ore(oreDi(r))}</td>
+                  <td className={cn(TD, "text-right")}>{foto || "—"}</td>
+                  <td className={TD}><StatoBadge stato={statoDi(r)} /></td>
+                  <td className="px-1">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onPdf(r); }} disabled={pdfInCorso === r.id}
+                      aria-label={t("Scarica il PDF: {cantiere}, {giorno}", { cantiere: String(nomeCantiere(r) ?? ""), giorno: giornoLungo(r.data_lavoro) })} title={t("Scarica PDF")}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60">
+                      {pdfInCorso === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
   );
 }
 

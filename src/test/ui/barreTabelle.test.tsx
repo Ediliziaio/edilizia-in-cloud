@@ -82,6 +82,16 @@ describe("L'aspetto unico delle tabelle", () => {
     expect(css).toMatch(/table:not\(\.tabella-libera[^{]*\)\) \{ background-color: hsl\(var\(--card\)\); \}/);
     expect(css).toMatch(/:where\(td, th\) \{ white-space: nowrap; \}/);
   });
+  it("mettere i dati in fila non riaccende ciò che a quella larghezza è nascosto", () => {
+    // Movimenti di magazzino: la riga per il telefono (lg:hidden) ricompariva accanto alle colonne, e i dati si leggevano due volte.
+    for (const [larghezza, classe] of [["768px", "md"], ["1024px", "lg"], ["1280px", "xl"]]) {
+      expect(css).toMatch(new RegExp(`@media \\(min-width: ${larghezza}\\) \\{\\n[^\\n]*\\.${classe}\\\\:hidden \\{ display: none !important; \\}`));
+    }
+  });
+  it("una tabella larga non schiaccia la colonna accanto e il testo non esce dalla sua colonna", () => {
+    expect(css).toMatch(/:is\(\.grid, \.flex\) > :has\(table\)\) \{ min-width: 0; \}/);
+    expect(css).toMatch(/table\.table-fixed:not\([^{]*\{ overflow: hidden; text-overflow: ellipsis; \}/);
+  });
   it("nessun elenco principale colora le righe o la prima colonna", () => {
     for (const f of ["components/scadenzario/ScadenzarioTable", "pages/azienda/TicketsList", "components/forecast/CostsTable", "components/manutenzione/ImpiantiTable"]) {
       expect(readFileSync(`src/${f}.tsx`, "utf8")).not.toMatch(/<TableRow[^>]*bg-(red|amber|orange|blue)-50/);
