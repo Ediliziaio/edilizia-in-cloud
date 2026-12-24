@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { ContestoSchedaCommessa } from "@/components/sicurezza/ContestoSchedaCommessa";
 /**
@@ -166,8 +167,42 @@ export default function MezzoDetail() {
 
   const schedaAperta = tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale);
 
+  const targaEStato = <>
+                {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700 dark:bg-card dark:text-muted-foreground">{mezzo.targa}</span>}
+                {mezzo.codice && (
+                  <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-500 dark:bg-card dark:text-muted-foreground" title={t("Codice dell'etichetta QR")}>{mezzo.codice}</span>
+                )}
+                <Badge variant="outline" className={`text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
+  </>;
+  const caricatoSu = <>
+              {mezzo.su_mezzo_id && mezzo.su_mezzo_nome && (
+                <p className="mt-1 text-sm">
+                  {t("Caricato su")}{" "}
+                  <Link to={`/azienda/mezzi/${mezzo.su_mezzo_id}`} className="font-medium text-orange-700 hover:underline dark:text-orange-300">{mezzo.su_mezzo_nome}</Link>
+                </p>
+              )}
+  </>;
+  const azioniMezzo = <>
+            <NuovaAttivitaCollegata kind="mezzi" id={mezzo.id} className="max-sm:h-8" />
+            {puoModificare && <>
+              {mezzo.codice && (
+                <Button size="sm" variant="outline" onClick={() => setEtichetta(true)}>
+                  <QrCode className="mr-1 h-4 w-4" />{t("Etichetta")}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" className="max-md:hidden" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
+                <Pencil className="mr-1 h-4 w-4 " /><span>{t("Modifica")}</span>
+              </Button>
+              <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </>}
+  </>;
+
   return (
     <div className="space-y-3 sm:space-y-4">
+      {telefono && <TestataScheda titolo={mezzo.nome} azioni={azioniMezzo} sotto={<>{targaEStato}<span>{sottotitolo}</span>{caricatoSu}</>}
+        nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setModificaAperta(true) } : undefined} />}
       {/* Mobile no: la freccia indietro è già nella barra in alto. */}
       {!schedaCommessa && <Link to={elenco} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{attrezzo ? t("Attrezzature") : t("Mezzi")}
@@ -201,6 +236,7 @@ export default function MezzoDetail() {
       )}
 
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 p-3 shadow-sm sm:p-5 dark:border-border">
+        {!telefono && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3 max-sm:flex-1 max-sm:basis-0 max-sm:gap-2.5">
             {fotoCopertina ? (
@@ -217,38 +253,17 @@ export default function MezzoDetail() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">{mezzo.nome}</h1>
-                {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700 dark:bg-card dark:text-muted-foreground">{mezzo.targa}</span>}
-                {mezzo.codice && (
-                  <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-500 dark:bg-card dark:text-muted-foreground" title={t("Codice dell'etichetta QR")}>{mezzo.codice}</span>
-                )}
-                <Badge variant="outline" className={`text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
+                {targaEStato}
               </div>
               <p className="mt-0.5 text-sm text-slate-500 max-sm:text-xs dark:text-muted-foreground">{sottotitolo}</p>
-              {mezzo.su_mezzo_id && mezzo.su_mezzo_nome && (
-                <p className="mt-1 text-sm">
-                  {t("Caricato su")}{" "}
-                  <Link to={`/azienda/mezzi/${mezzo.su_mezzo_id}`} className="font-medium text-orange-700 hover:underline dark:text-orange-300">{mezzo.su_mezzo_nome}</Link>
-                </p>
-              )}
+              {caricatoSu}
             </div>
           </div>
           <div className="flex shrink-0 gap-2 max-sm:gap-1">
-            <NuovaAttivitaCollegata kind="mezzi" id={mezzo.id} className="max-sm:h-8" />
-            {puoModificare && <>
-              {mezzo.codice && (
-                <Button size="sm" variant="outline" className="max-sm:hidden" onClick={() => setEtichetta(true)}>
-                  <QrCode className="mr-1 h-4 w-4" />{t("Etichetta")}
-                </Button>
-              )}
-              <Button size="sm" variant="outline" className="max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
-                <Pencil className="mr-1 h-4 w-4 max-sm:mr-0" /><span className="max-sm:hidden">{t("Modifica")}</span>
-              </Button>
-              <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </>}
+            {azioniMezzo}
           </div>
         </div>
+        )}
 
         {/* Mobile: quattro dati in due colonne, senza icone. */}
         <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4 max-sm:mt-2 max-sm:grid-cols-2 max-sm:gap-1.5 max-sm:text-[13px]">
@@ -390,7 +405,7 @@ export default function MezzoDetail() {
           ...(!aQuantita && !telefono ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
           ...(!telefono ? [{ id: "storico", label: t("Assegnazioni e QR") }] : []),
           { id: "segnalazioni", label: t("Segnalazioni"), badge: aperte > 0 ? aperte : undefined },
-        ]} />
+        ]} onCambia={setTabScelto} />
         </div>
         {aQuantita && (
           <TabsContent value="montaggi" className="mt-3">

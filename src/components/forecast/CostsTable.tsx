@@ -446,7 +446,7 @@ export function CostsTable({
         {/* MOBILE: una riga da ~52px per costo (nome; categoria, fornitore e
             scadenza; lordo e «Paga» o lo stato). Si tocca per modificarlo.
             Prima: una scheda con badge, data e tre bottoni per ogni costo. */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {paginatedItems.map((cost) => {
             const vatRate = Number(cost.vat_rate ?? (cost as any).supplier?.vat_rate ?? 0) || 0;
             const grossM = calculateGrossFromNet(Number(cost.amount) || 0, vatRate).grossAmount;

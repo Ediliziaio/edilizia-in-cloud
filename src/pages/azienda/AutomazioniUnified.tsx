@@ -31,7 +31,7 @@ import { CreaAutomazioneAIDialog } from "@/components/automazioni/CreaAutomazion
 import { CalendarClock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 
 type CategoriaFiltro = "tutte" | "crm" | "marketing" | "cantieri" | "task" | "generale" | "notifiche" | "preventivi" | "fatturazione" | "assistenza" | "ordini" | "magazzino" | "hr";
 
@@ -104,25 +104,25 @@ function HostedAutomazioniUnified() {
           pagina vuole vedere i suoi flussi. Restano il titolo, una riga di
           spiegazione e il tasto che serve davvero; le altre tre azioni stanno
           in un menu, dove non rubano spazio e non vanno mai a capo. */}
+      {/* 25/09/2026 — Telefono: le automazioni si guardano, non si creano né si
+          modificano (regola dell'utente). Al posto della descrizione, dove si fanno. */}
+      {isMobile ? (
+        <TestataScheda titolo={t("Flussi di lavoro")} icona={Workflow}
+          filtri={<p className="text-xs text-muted-foreground">{t("si creano e si modificano da computer o tablet")}</p>} />
+      ) : (
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><Workflow aria-hidden="true" className="size-5" /></span>
           <div className="min-w-0">
             <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{t("Flussi di lavoro")}</h1>
-            {/* 25/09/2026 — Telefono: le automazioni si guardano, non si creano né si
-                modificano (regola dell'utente). Al posto della descrizione, dove si fanno. */}
             {/* 25/11/2026 — Testata come Commesse: da computer niente frase sotto il titolo
                 (resta per i lettori di schermo). */}
-            {isMobile ? (
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{t("si creano e si modificano da computer o tablet")}</p>
-            ) : (
-              <p className="sr-only">
-                {t("Automazioni per CRM, cantieri, preventivi e notifiche.")}
-              </p>
-            )}
+            <p className="sr-only">
+              {t("Automazioni per CRM, cantieri, preventivi e notifiche.")}
+            </p>
           </div>
         </div>
-        <div className={cn("flex shrink-0 items-center gap-1.5", isMobile && "hidden")}>
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" className={BOTTONE_NUOVO} onClick={() => navigate(`${routePrefix}/automazioni/nuova`)}>
             <Plus />
             {t("Crea flusso")}
@@ -150,6 +150,7 @@ function HostedAutomazioniUnified() {
           </DropdownMenu>
         </div>
       </header>
+      )}
 
       <Tabs value={vistaTemplates ? "modelli" : "flussi"} onValueChange={(v) => setVistaTemplates(v === "modelli")} className="space-y-3">
       {!isMobile && (

@@ -361,6 +361,7 @@ export default function QuoteDetail() {
   const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;
   // Fatto col preventivatore: si corregge e si manda da lì, dove il documento è sempre quello aggiornato.
   const modificaEInvia = rigaDiModulo && preventivoInviabile(quote.status) && puoInviare && !!(moduloDellaRiga || idComputoNativo(quote.source));
+  const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder;
 
   return (
     <div className="space-y-3">
@@ -368,6 +369,10 @@ export default function QuoteDetail() {
           cliente va accanto a numero e stato (il sottotitolo lì è nascosto). */}
       <QuotePageHeader compatta
         className="testata-pagina"
+        principale={modificaEInvia ? { etichetta: t("Modifica e invia"), icona: Pencil, onClick: () => navigate(`/azienda/marketing/preventivi/${id}/modifica`) }
+          : puoMandare ? { etichetta: quote.status === "bozza" ? t("Invia per firma") : t("Reinvia"), icona: Send, onClick: () => setSendDialogOpen(true) }
+          : daTrasformare ? { etichetta: t("Crea commessa"), icona: HardHat, onClick: () => setConversionOpen(true), disabled: converting || controlloCommessa }
+          : puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => navigate(`/azienda/marketing/preventivi/${id}/modifica`) } : undefined}
         azioniInRiga={quote.status !== "accettata" && !puoMandare && !modificaEInvia}
         numero={quote.quote_number}
         title={quote.title || t("Preventivo")}
@@ -494,7 +499,7 @@ export default function QuoteDetail() {
             )}
 
             {modificaEInvia && (
-              <Button onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)} className="h-9 flex-1 bg-orange-500 font-bold text-white hover:bg-orange-600 max-lg:min-h-11 sm:flex-none">
+              <Button onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)} className="max-md:hidden h-9 flex-1 bg-orange-500 font-bold text-white hover:bg-orange-600 max-lg:min-h-11 sm:flex-none">
                 <Pencil className="mr-2 size-4" />{t("Modifica e invia")}
               </Button>
             )}
@@ -503,7 +508,7 @@ export default function QuoteDetail() {
               <button
                 type="button"
                 onClick={() => setSendDialogOpen(true)}
-                className={cn("inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-orange-500 to-eic-amber shadow-[0_4px_12px_rgba(249,115,22,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(249,115,22,0.4)] h-9 max-lg:min-h-11")}
+                className={cn("max-md:hidden inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-orange-500 to-eic-amber shadow-[0_4px_12px_rgba(249,115,22,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(249,115,22,0.4)] h-9 max-lg:min-h-11")}
               >
                 <Send className="h-4 w-4" />
                 {quote.status === "bozza" ? "Invia per firma" : "Reinvia"}
@@ -535,7 +540,7 @@ export default function QuoteDetail() {
                 type="button"
                 onClick={() => setConversionOpen(true)}
                 disabled={converting || controlloCommessa}
-                className="inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(16,185,129,0.4)] disabled:opacity-50 min-h-11"
+                className="max-md:hidden inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(16,185,129,0.4)] disabled:opacity-50 min-h-11"
               >
                 {converting
                   ? <Loader2 className="h-4 w-4 animate-spin" />

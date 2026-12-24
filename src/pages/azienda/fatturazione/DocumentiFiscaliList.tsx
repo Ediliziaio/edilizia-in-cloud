@@ -4,7 +4,7 @@ import { ContoDocumentoCella } from "@/components/fatturazione/ContoDocumentoCel
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, MenuAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, FiltriTablet } from "@/components/orders/BarraElenco";
 import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { TabsContent } from "@/components/ui/tabs";
@@ -729,40 +729,26 @@ function DocumentiFiscaliListInner() {
                 {tr("Fatture in bozza")}
               </Button>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label={tr("Altre azioni")}>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem asChild>
-                  <Link to="/azienda/documenti/report"><BarChart3 className="mr-2 h-4 w-4" />{tr("Report fiscali")}</Link>
-                </DropdownMenuItem>
-                {/* Abbinare scrive su fatture e rate: lo fa chi ha «Pagamenti» (regola del database). */}
-                {!isCommercialistaMode && effectiveCompany?.id && permissions.canManagePayments && !permissions.solaLettura && (
-                  <DropdownMenuItem onSelect={() => setAbbinaAperto(true)}><Link2 className="mr-2 h-4 w-4" />{tr("Abbina alle commesse")}</DropdownMenuItem>
-                )}
-                <DropdownMenuItem asChild>
-                  <Link to="/azienda/documenti/emesse-importate" title={tr("Fatture emesse con un altro programma e importate, mese per mese")}><FileText className="mr-2 h-4 w-4" />{tr("Emesse importate")}</Link>
-                </DropdownMenuItem>
-                {!isCommercialistaMode && (
+            <MenuAltre etichetta={tr("Altre azioni")} voci={[
+              { etichetta: tr("Report fiscali"), icona: BarChart3, href: "/azienda/documenti/report" },
+              // Abbinare scrive su fatture e rate: lo fa chi ha «Pagamenti» (regola del database).
+              !isCommercialistaMode && !!effectiveCompany?.id && permissions.canManagePayments && !permissions.solaLettura
+                && { etichetta: tr("Abbina alle commesse"), icona: Link2, onSelect: () => setAbbinaAperto(true) },
+              { etichetta: tr("Emesse importate"), icona: FileText, href: "/azienda/documenti/emesse-importate", title: tr("Fatture emesse con un altro programma e importate, mese per mese") },
+              !isCommercialistaMode && { etichetta: tr("Scontrini"), icona: ReceiptText, href: "/azienda/documenti/scontrini" },
+            ]}>
+              {/* Da telefono la fatturazione non si imposta (solo computer o tablet).
+                  Chi importa imposta il collegamento al gestionale, non la numerazione. */}
+              {!isCommercialistaMode && (
+                <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link to="/azienda/documenti/scontrini"><ReceiptText className="mr-2 h-4 w-4" />{tr("Scontrini")}</Link>
+                    <Link to={esterna ? "/azienda/impostazioni/fatturazione" : "/azienda/impostazioni/fatturazione-nativa"}><Settings2 className="mr-2 h-4 w-4" />{tr("Impostazioni")}</Link>
                   </DropdownMenuItem>
-                )}
-                {/* Da telefono la fatturazione non si imposta (solo computer o tablet).
-                    Chi importa imposta il collegamento al gestionale, non la numerazione. */}
-                {!isCommercialistaMode && !isMobile && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <Link to={esterna ? "/azienda/impostazioni/fatturazione" : "/azienda/impostazioni/fatturazione-nativa"}><Settings2 className="mr-2 h-4 w-4" />{tr("Impostazioni")}</Link>
-                    </DropdownMenuItem>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </>
+              )}
+            </MenuAltre>
+      </>} nuovo={<>
             {!isCommercialistaMode && (
               <>
                 {puoCreare && (

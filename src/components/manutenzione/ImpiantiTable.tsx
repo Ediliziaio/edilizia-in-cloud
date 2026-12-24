@@ -102,7 +102,7 @@ export function ImpiantiTable({
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
       {/* Mobile: righe compatte come l'assistenza. */}
       {/* Righe anche da tablet (fino a 1024): a 768 la tabella scorreva di lato (collaudo 23/11/2026). */}
-      <ul className="divide-y lg:hidden">
+      <ul className="elenco-telefono divide-y lg:hidden">
         {impianti.map((im) => {
           const meta = STATO_MANUT_META[im.stato];
           const cliente = [im.customer?.first_name, im.customer?.last_name].filter(Boolean).join(" ") || "—";

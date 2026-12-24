@@ -2997,7 +2997,7 @@ function CampaignsList({
             </div>
 
             {/* Telefono: una riga per campagna (canale, budget, richieste), stato e pausa/online a destra. */}
-            <div className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
+            <div className="elenco-telefono divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
               {filtered.map((campaign) => {
                 const inCorso = togglingId === campaign.id;
                 const online = campaign.status === "active";

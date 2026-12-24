@@ -8,6 +8,7 @@
  * Un errore dice il motivo; modificare, disattivare o eliminare un ricordo che le regole di accesso non lasciano toccare
  * lo dice, invece di rispondere «eliminato» e non fare niente.
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -542,10 +543,12 @@ export default function AIMemoryPage() {
               {showDemoExamples ? tr("Torna alle memorie salvate") : tr("Vedi esempi demo")}
             </Button>
           )}
-          <Button onClick={openCreate} size="sm" className="h-8 gap-1.5 max-md:h-11">
-            <Plus className="h-4 w-4" />
-            {tr("Aggiungi ricordo")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Aggiungi ricordo"), onClick: openCreate }}>
+            <Button onClick={openCreate} size="sm" className="h-8 gap-1.5 max-md:h-11">
+              <Plus className="h-4 w-4" />
+              {tr("Aggiungi ricordo")}
+            </Button>
+          </NuovoInTestata>
         </>}
       >
         <div className="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,2fr)]">

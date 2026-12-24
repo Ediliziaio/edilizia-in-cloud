@@ -14,15 +14,16 @@ import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
-import { useState, useMemo, useCallback, useEffect, useRef, Suspense, type ReactNode } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
 import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { CercaConFiltri, PannelloFiltri, SelettoreSezione } from "@/components/mobile/FiltriMobile";
+import { CercaConFiltri, PannelloFiltri } from "@/components/mobile/FiltriMobile";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
@@ -34,7 +35,7 @@ import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
-import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
+import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -165,7 +166,7 @@ const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
   };
 };
 
-function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNode }) {
+function OrdersListInner() {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
   const orderPerms = usePermissions();
@@ -1753,9 +1754,20 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Da telefono la testata è quella della pagina: qui solo i comandi, «+» compreso. */}
+      {isMobile ? (
+        <ComandiPagina
+          altre={canDeleteOrders ? [{ etichetta: t("Cestino"), icona: Trash2, onSelect: () => setTrashOpen(true) }] : undefined}
+          nuovo={{
+            etichetta: t("Nuova commessa"),
+            disabled: isCommercialistaMode || !canCreateOrders || nienteDaCreare,
+            title: isCommercialistaMode ? t("Sola lettura") : !canCreateOrders ? createOrdersBlockedTitle : nienteDaCreare ? t(NIENTE_DA_CREARE) : undefined,
+            onClick: () => (conBivio ? setShowOrderTypeDialog(true) : navigate("/azienda/ordini/nuovo")),
+          }}
+        />
+      ) : (
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 max-lg:gap-2 max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {navigazioneCompatta}
           <div className="icona-solo-computer hidden h-9 w-9 md:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
             <Package className="h-4 w-4" />
           </div>
@@ -1773,7 +1785,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           {canDeleteOrders && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs max-lg:hidden" onClick={() => setTrashOpen(true)}>{t("Cestino")}</Button>}
           {/* Qui c'era anche il selettore dell'anno: lo stesso della riga dei
               filtri sotto (dove ora ha anche «{anno} + precedenti da gestire»). */}
-          {(!isMobile || canDeleteOrders) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" className="size-9 rounded-full md:size-8 md:rounded-md" aria-label={t("Altre azioni commesse")}>
@@ -1781,7 +1792,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 max-lg:[&_[role=menuitem]]:min-h-11">
-                {!isMobile && <>
                   {!isCommercialistaMode && (
                     <DropdownMenuItem onSelect={() => setImportOpen(true)}>
                       <Upload className="mr-2 size-4" /> {t("Importa commesse")}
@@ -1801,14 +1811,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   <DropdownMenuItem onSelect={openCustomerSheetsDialog}>
                     <UsersIcon className="mr-2 size-4" /> {t("PDF schede clienti")}
                   </DropdownMenuItem>
-                </>}
                 {vistaCompatta && canDeleteOrders && <>
-                  {!isMobile && <DropdownMenuSeparator />}
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setTrashOpen(true)}>{t("Cestino")}</DropdownMenuItem>
                 </>}
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
           {isCommercialistaMode ? (
             <Button variant="outline" size="sm" disabled className="h-8 px-2.5 text-xs border-blue-200 bg-blue-50 text-blue-700 disabled:opacity-100">
               <ShieldCheck className="h-3.5 w-3.5 mr-1" />
@@ -1854,6 +1862,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           )}
         </div>
       </div>
+      )}
 
       <PlanLimitWarning resourceType="orders" />
 
@@ -2271,14 +2280,14 @@ export default function OrdersList() {
     { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders && !isMobile },
+    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
     { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
     { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders },
-    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts && !isMobile },
+    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
@@ -2303,26 +2312,10 @@ export default function OrdersList() {
     }
   }, [activeTab, navigate, requestedTab, setSearchParams]);
 
-  const navigazioneCompatta = (
-    <SelettoreSezione nome={tr("Sezioni commesse")} valore={activeTab} sezioni={tabs} onScegli={handleTabChange} className="flex-1 md:hidden"
-      // Le altre sezioni (rapportini, sopralluoghi, acquisti, DDT) mettono qui «⋯» e «+» (useSlotAzioniSezione).
-      azione={activeTab !== "ordini" ? <div id="slot-azioni-sezione" className="flex items-center gap-1.5 empty:hidden" /> : undefined} />
-  );
-
-  return (
-    <div className="space-y-3 overflow-x-clip">
-      {/* ─── Tab navigation ─────────────────────────────────────────── */}
-      {activeTab !== "ordini" && activeTab !== "programmazione" && navigazioneCompatta}
-      {/* `hidden` come attributo: con la sola classe lasciava 12px vuoti sopra il titolo di Programmazione. */}
-      <Tabs value={activeTab} onValueChange={handleTabChange} hidden={activeTab === "programmazione"} className={activeTab === "programmazione" ? "hidden" : "eic-workspace hidden md:contents"}>
-        <div className="eic-barra-fissa eic-barra-piena">
-          <WorkspaceTabs items={tabs} selected={activeTab} label={tr("Sezioni commesse")} />
-        </div>
-      </Tabs>
-
+  const pannelli = <>
       {activeTab === "ordini" && (
         <ErrorBoundary title={tr("Errore nella lista commesse")}>
-          <OrdersListInner navigazioneCompatta={navigazioneCompatta} />
+          <OrdersListInner />
         </ErrorBoundary>
       )}
 
@@ -2387,7 +2380,30 @@ export default function OrdersList() {
         <MarginalitaCantieri />
       )}
       </Suspense>
+  </>;
 
+  // Programmazione ha la sua testata e la sua barra.
+  if (isMobile && activeTab !== "programmazione") {
+    const aperta = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+    return (
+      <PaginaAzienda titolo={aperta?.label ?? tr("Commesse")} icona={aperta?.icon ?? ClipboardList}
+        schede={{ label: tr("Sezioni commesse"), voci: tabs, scelta: activeTab, onCambia: handleTabChange }}>
+        {pannelli}
+      </PaginaAzienda>
+    );
+  }
+
+  return (
+    <div className="space-y-3 overflow-x-clip">
+      {/* ─── Tab navigation ─────────────────────────────────────────── */}
+      {/* `hidden` come attributo: con la sola classe lasciava 12px vuoti sopra il titolo di Programmazione. */}
+      <Tabs value={activeTab} onValueChange={handleTabChange} hidden={activeTab === "programmazione"} className={activeTab === "programmazione" ? "hidden" : "eic-workspace contents"}>
+        <div className="eic-barra-fissa eic-barra-piena">
+          <WorkspaceTabs items={tabs} selected={activeTab} label={tr("Sezioni commesse")} />
+        </div>
+      </Tabs>
+
+      {pannelli}
     </div>
   );
 }

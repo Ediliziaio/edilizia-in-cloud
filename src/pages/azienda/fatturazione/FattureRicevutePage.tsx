@@ -13,7 +13,7 @@ import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, TestataScheda } from "@/components/orders/TestataScheda";
 import { BarraElenco } from "@/components/orders/BarraElenco";
 import { terminiLocaliConIndice, corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
 import { leggiXmlRicevuta, scaricaOriginaleRicevuta } from "@/lib/fatturazione/originaleRicevuta";
@@ -1415,23 +1415,7 @@ export default function FattureRicevutePage() {
 
   // ─── Render ─────────────────────────────────────────────
 
-  return (
-    <div className="space-y-3">
-      {/* Fatture che risultano pagate mentre i soldi non risultano usciti (26/11/2026):
-          finché restano così il pagamento vero non si può riconciliare. */}
-      <PagamentiSegnatiDaSistemare companyId={companyId ?? undefined} />
-      {/* Testata come le altre pagine di Finanza (25/11/2026): titolo a 20px; in vista solo la
-          classificazione AI (quando serve), l'importazione e il «Nuovo»; tipi dei fornitori ed
-          esportazioni nel «⋯». Prima erano cinque bottoni da 40px. Mobile: solo il titolo e il «Nuovo». */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Senza sottotitolo: «Fatture passive ricevute dal Sistema di
-            Interscambio» ripeteva il titolo con altre parole. */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="eic-workspace-icon eic-icona-pagina max-md:hidden"><FileDown aria-hidden="true" className="size-5" /></span>
-          <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{tr("Fatture Ricevute")}</h1>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-          {companyId && saldi && storni && permessiCosti.canViewBilling && permessiCosti.canViewCosts &&
+  const verificaPartite = companyId && saldi && storni && permessiCosti.canViewBilling && permessiCosti.canViewCosts &&
             permessiCosti.canViewTesoreria && permessiCosti.canViewBankBalances && permessiCosti.canViewPrimaNota && (
             <VerificaPartite key={companyId + annoFilter} company={companyId} anno={annoFilter}
               debiti={fatture.flatMap(f => {
@@ -1451,8 +1435,31 @@ export default function FattureRicevutePage() {
                 if (notaDaCollegare(f) && !permessiCosti.solaLettura) setCollegaNota(f);
                 else void handleViewFattura(f);
               }} />
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:hidden">
+          );
+
+  return (
+    <div className="space-y-3">
+      {/* Fatture che risultano pagate mentre i soldi non risultano usciti (26/11/2026):
+          finché restano così il pagamento vero non si può riconciliare. */}
+      <PagamentiSegnatiDaSistemare companyId={companyId ?? undefined} />
+      {/* Testata come le altre pagine di Finanza (25/11/2026): titolo a 20px; in vista solo la
+          classificazione AI (quando serve), l'importazione e il «Nuovo»; tipi dei fornitori ed
+          esportazioni nel «⋯». Prima erano cinque bottoni da 40px. Mobile: la testata di tutte le pagine. */}
+      {isMobile ? (
+        <TestataScheda titolo={tr("Fatture Ricevute")} icona={FileDown} azioni={verificaPartite}
+          altre={[{ etichetta: tr("Tipi dei fornitori"), icona: Tags, href: "/azienda/documenti/tipi-fornitori" }]}
+          nuovo={!!companyId && permessiCosti.canViewCosts && !permessiCosti.solaLettura && { etichetta: tr("Nuovo costo senza fattura"), onClick: () => setModuloUscitaAperto(true) }} />
+      ) : (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Senza sottotitolo: «Fatture passive ricevute dal Sistema di
+            Interscambio» ripeteva il titolo con altre parole. */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina max-md:hidden"><FileDown aria-hidden="true" className="size-5" /></span>
+          <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{tr("Fatture Ricevute")}</h1>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          {verificaPartite}
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
           {puoClassificare && kpi.daClassificare > 0 && (
             <Button
               variant="outline"
@@ -1518,6 +1525,7 @@ export default function FattureRicevutePage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Mobile: una riga con il problema; la spiegazione e il bottone (che
           porta a un collegamento da fare al computer) restano al desktop.
@@ -1879,7 +1887,7 @@ export default function FattureRicevutePage() {
         )}
         {/* Mobile: una riga per fattura (fornitore, numero · data, totale e
             stato); si apre un riquadro dal basso. Via la tabella a dieci colonne. */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {/* 40 righe, poi «Mostra altre»: con tutte in pagina era alta 19.000px (23/11/2026). */}
           {filtered.slice(0, quanteTelefono).map((f) => (
             <div key={f.id} className="flex items-center">

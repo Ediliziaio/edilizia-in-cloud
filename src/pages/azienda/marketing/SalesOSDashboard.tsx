@@ -958,7 +958,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
       </div>
     )}
     {/* Telefono: righe (opportunità, contatto · fase, giorni ferma, valore) al posto della tabella a 6 colonne. */}
-    <div className="-mx-2 divide-y divide-border sm:hidden">
+    <div className="-mx-2 elenco-telefono divide-y divide-border sm:hidden">
       {stalled.map((s) => {
         const severity = severityLabel(s.days_stalled, s.stalled_threshold);
         return (
@@ -1303,7 +1303,7 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
       </div>
     )}
     {/* Telefono: righe (nome, azienda · fonte, score, fascia) al posto della tabella. */}
-    <div className="-mx-2 divide-y divide-border sm:hidden">
+    <div className="-mx-2 elenco-telefono divide-y divide-border sm:hidden">
       {leads.map((lead) => {
         const hasScore = leadHasUsefulScore(lead);
         return (

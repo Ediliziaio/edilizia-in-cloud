@@ -1733,7 +1733,7 @@ export function ForecastWorkspace({
                 </tbody>
               </table>
             </div>
-            <div className="divide-y sm:hidden">
+            <div className="elenco-telefono divide-y sm:hidden">
               {weeks.map((w) => {
                 const below = w.minimum != null && w.minimum < f.threshold;
                 return (

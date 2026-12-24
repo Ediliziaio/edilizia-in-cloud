@@ -266,7 +266,7 @@ function TesoreriaAzienda() {
   return (
     <PaginaAzienda titolo={tr("Tesoreria")} icona={Landmark}
       azioni={<>
-        <Badge variant="outline" className="text-xs max-sm:hidden">{hasConnections ? tr("Open Banking · PSD2") : tr("Gestione manuale")}</Badge>
+        <Badge variant="outline" className="text-xs max-md:hidden">{hasConnections ? tr("Open Banking · PSD2") : tr("Gestione manuale")}</Badge>
         {hasConnections && (
           <Button onClick={handleSync} disabled={syncing} size="sm" className={BOTTONE_NUOVO}>
             {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}{tr("Sincronizza")}

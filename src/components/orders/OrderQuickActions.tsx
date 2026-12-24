@@ -18,7 +18,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Phone, Receipt, Mail, FileText, CalendarPlus, Loader2, BellRing, UserCog, FolderOpen, StickyNote, PenLine, ChevronDown, Zap, ListPlus, Sparkles, MoreHorizontal, BookOpen, FileDown, Copy, Trash2, Pencil, HardHat, type LucideIcon } from "lucide-react";
+import { Phone, Receipt, Mail, FileText, CalendarPlus, Loader2, BellRing, UserCog, FolderOpen, StickyNote, PenLine, ChevronDown, Zap, ListPlus, Sparkles, BookOpen, FileDown, Copy, Trash2, Pencil, HardHat, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -64,8 +64,7 @@ interface Props {
   /** Apre il popup "Responsabile commessa" (chi segue la commessa). */
   onOpenOps?: () => void;
   /**
-   * Telefono (06/10/2026): solo le icone di attività, documenti e «Altro»,
-   * accanto ai dati della commessa invece di una fila a parte.
+   * Telefono (24/12/2026): le voci entrano nel «⋯» della testata; «Nuova attività» è il «+» accanto.
    */
   inline?: boolean;
   /** Computer e tablet: bottoni bassi dentro la testata, senza una fascia propria. Dove lo spazio è poco resta l'icona. */
@@ -245,10 +244,9 @@ export function OrderQuickActions({
     ...(onElimina ? [{ id: "elimina", label: t("Elimina"), icon: Trash2, iconClass: "text-red-600", onClick: onElimina, group: "elimina" as const, tone: "danger" as const }] : []),
   ];
 
-  // Sul telefono una sola riga: attività, documenti, menu. Stessi callback,
-  // nessuna funzione rimossa: contatti, fattura e appuntamento stanno nel menu.
+  // Sul telefono «Nuova attività» è il «+» della testata, tutto il resto sta nel suo «⋯»: nessuna funzione rimossa.
   // Al computer tre azioni: documenti e appuntamenti hanno già i loro riquadri nella Panoramica.
-  const primaryActions = (isMobile ? ["task", "files"] : ["task", "contatta", "invoice"]).flatMap((id) => actions.filter((a) => a.id === id));
+  const primaryActions = (inline ? ["task"] : isMobile ? ["task", "files"] : ["task", "contatta", "invoice"]).flatMap((id) => actions.filter((a) => a.id === id));
   // Nel menu solo ciò che non è già sulla barra: un gruppo vuoto non mostra il titolo.
   const nelMenu = (gruppo: QuickAction["group"]) => actions.filter((a) => a.group === gruppo && !primaryActions.some((p) => p.id === a.id));
   const comunica = nelMenu("comunica");
@@ -278,14 +276,8 @@ export function OrderQuickActions({
   return (
     <div role="region" aria-label={t("Azioni rapide commessa")} className={inline || inTestata ? "flex shrink-0 items-center" : "bg-white border-b border-gray-100 px-3 sm:px-6 py-2"}>
       <div className={inline || inTestata ? "flex items-center gap-1.5" : "flex items-center gap-1.5 md:flex-wrap md:gap-2"}>
-        {primaryActions.map(a => {
+        {!inline && primaryActions.map(a => {
           const Icon = a.icon;
-          // Nella testata mobile sono icone: una sola azione principale per riga.
-          if (inline) return <Button key={a.id} variant="outline" size="icon" onClick={a.onClick} disabled={a.disabled}
-            title={a.label} aria-label={a.label}
-            className={cn("size-11 shrink-0 border-slate-300 bg-white hover:bg-blue-50", a.id === "task" ? "text-orange-700" : "text-blue-950")}>
-            <Icon className="h-4 w-4" aria-hidden="true" />
-          </Button>;
           // Spenta: il pulsante resta grigio ma si tocca, e dice perché e dove si sistema. Un suggerimento
           // al solo passaggio del mouse non lo legge chi usa il tablet o la tastiera.
           const spenta = !!a.disabled && !a.busy && !!a.hint;
@@ -309,17 +301,11 @@ export function OrderQuickActions({
         {/* Azioni secondarie raggruppate, uguali su desktop e mobile. */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            {inline ? (
-              <Button variant="outline" size="icon" aria-label={t("Altre azioni")} title={t("Altre azioni")} className="size-11 shrink-0 border-slate-300 bg-white text-blue-950">
-                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            ) : (
             <Button variant="outline" size="sm" aria-label={t("Altre azioni")} className="group h-11 min-h-11 gap-1.5 rounded-lg border-slate-300 px-2 text-xs font-semibold text-blue-950 md:h-8 md:min-h-8 md:gap-1.5 md:px-2.5 md:text-xs">
               {!isMobile && <Zap className="h-3.5 w-3.5 text-primary" />}
               <span className={inTestata ? "max-xl:sr-only" : undefined}>{isMobile ? t("Altro") : t("Altre azioni")}</span>
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
             </Button>
-            )}
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align={inTestata ? "end" : "start"}

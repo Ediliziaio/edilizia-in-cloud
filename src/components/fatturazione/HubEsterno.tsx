@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate } from "react-router-dom";
@@ -44,6 +45,7 @@ const PER_PAGINA = 30;
 /** Clienti fiscali di chi importa: uno per P.IVA (poi CF, poi nome), con fatturato e residuo. */
 export function ClientiFiscaliImportatiTable() {
   const t = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const navigate = useNavigate();
   const [cerca, setCerca] = useState("");
@@ -69,6 +71,16 @@ export function ClientiFiscaliImportatiTable() {
   const pagine = Math.max(1, Math.ceil(filtrati.length / PER_PAGINA));
   const visibili = filtrati.slice(pagina * PER_PAGINA, pagina * PER_PAGINA + PER_PAGINA);
 
+  const pagineSotto = pagine > 1 && (
+    <div className="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
+      <span>{t("{n} clienti · pagina {pagina} di {pagine}", { n: filtrati.length, pagina: pagina + 1, pagine: String(pagine ?? "") })}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>{t("Indietro")}</Button>
+        <Button variant="outline" size="sm" disabled={pagina >= pagine - 1} onClick={() => setPagina(pagina + 1)}>{t("Avanti")}</Button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-3">
       <BarraElenco label={t("Clienti fiscali")}>
@@ -89,6 +101,18 @@ export function ClientiFiscaliImportatiTable() {
         <div className="py-12 text-center text-sm text-muted-foreground">
           {cerca ? t("Nessun cliente con questa ricerca.") : t("Nessun cliente: compariranno con le prime fatture importate.")}
         </div>
+      ) : telefono ? (
+        <ElencoTelefono etichetta={t("Clienti fiscali")}>
+          {visibili.map((c) => (
+            <RigaElenco key={c.chiave} titolo={c.ragione_sociale ?? "—"}
+              onApri={() => navigate(`/azienda/documenti?cerca=${encodeURIComponent(c.partita_iva ?? c.codice_fiscale ?? c.ragione_sociale ?? "")}`)}
+              nota={note(c.partita_iva ?? c.codice_fiscale, c.comune)}
+              altraNota={note(t(c.fatture === 1 ? "{n} fattura" : "{n} fatture", { n: c.fatture }), c.note_credito > 0 && `${c.note_credito} NC`, c.ultima_fattura && `${t("Ultima fattura")} ${formatDateShort(c.ultima_fattura)}`)}
+              valore={formatCurrency(Number(c.fatturato))}
+              stato={Number(c.residuo_lordo) > 0 ? <StatoRiga tono="arancio">{t("Da incassare")} {formatCurrency(Number(c.residuo_lordo))}</StatoRiga> : null} />
+          ))}
+          {pagine > 1 && <li>{pagineSotto}</li>}
+        </ElencoTelefono>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
@@ -123,15 +147,7 @@ export function ClientiFiscaliImportatiTable() {
               ))}
             </tbody>
           </table>
-          {pagine > 1 && (
-            <div className="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
-              <span>{t("{n} clienti · pagina {pagina} di {pagine}", { n: filtrati.length, pagina: pagina + 1, pagine: String(pagine ?? "") })}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>{t("Indietro")}</Button>
-                <Button variant="outline" size="sm" disabled={pagina >= pagine - 1} onClick={() => setPagina(pagina + 1)}>{t("Avanti")}</Button>
-              </div>
-            </div>
-          )}
+          {pagineSotto}
         </div>
       )}
     </div>

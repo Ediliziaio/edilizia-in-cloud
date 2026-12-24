@@ -253,7 +253,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   /** Riga di dettaglio: l'etichetta rientrata e il valore sotto la sua colonna. */
   const sotto = (key: string, label: ReactNode, col: "oggi" | "finire", valore: ReactNode, titolo?: string) => (
     <tr key={key} className="text-muted-foreground" title={titolo}>
-      <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal">{label}</th>
+      <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal max-md:whitespace-normal">{label}</th>
       {colonne === 3 ? (
         <td colSpan={2} className={cn(cella, "text-foreground")}>
           {valore != null && <span className="mr-2 text-muted-foreground">{col === "oggi" ? t("Ad oggi") : t("A finire")}</span>}{valore}
@@ -287,7 +287,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     return (
       <Fragment key={v.key}>
         <tr className={cn("border-t hover:bg-muted/30", aperta && "bg-blue-50/60 dark:bg-muted")}>
-          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium">
+          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium max-md:whitespace-normal">
             <div className="flex w-full min-w-0 items-center gap-1 max-md:flex-col max-md:items-start">
               {espandi(v.key, t(v.label))}
               {v.fuoriBudget && <span className={cn(pill, "bg-orange-50 text-orange-800 max-lg:hidden")}>{t("senza budget")}</span>}
@@ -409,7 +409,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const key = "totale-" + spiega;
     return <Fragment key={key}>
     <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 dark:border-emerald-900" : "border-t-2 border-slate-200 dark:border-white/15"))} title={nota}>
-      <th scope="row" className={cn("py-2.5 px-2 text-left", forte ? "font-semibold" : "font-medium")}>
+      <th scope="row" className={cn("py-2.5 px-2 text-left max-md:whitespace-normal", forte ? "font-semibold" : "font-medium")}>
         {contenuto ? espandi(key, label) : (
           <button type="button" className="pl-5 underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"
             title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
@@ -589,7 +589,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             {props.mostraMargini && <>
               {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: limiti.diretto, perdita: p.margineDirettoMassimo < 0 })}
               <tr className="border-t text-muted-foreground">
-                <th scope="row" className="pl-7 py-2 text-left font-medium">{t("Margine diretto %")}</th>
+                <th scope="row" className="pl-7 py-2 text-left font-medium max-md:whitespace-normal">{t("Margine diretto %")}</th>
                 {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
                   <td key={key} className={cn(cella, [nasc.budget, nasc.oggi, nasc.finire, nasc.finale][i])}>
                     {pct(percento(p.margineDiretto[key], p.ricavi[key]))}
@@ -602,7 +602,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 nota: t("gestionale, non l'utile dell'azienda") })}
               {strutturaNota && (
               <tr className="border-t">
-                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium">
+                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium max-md:whitespace-normal">
                   <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
                     title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine dopo struttura %")}</button>
                 </th>

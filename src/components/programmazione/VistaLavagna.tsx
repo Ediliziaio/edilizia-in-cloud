@@ -230,9 +230,9 @@ function Chip({ children, onTogli, modificabile, titolo }: { children: ReactNode
 }
 
 /** L'orario nella scheda: largo quanto serve; vuoto mostra «inizio» o «fine» finché non ci si scrive. */
-const ORARIO = "peer h-6 min-h-0 w-[2.8rem] rounded border-0 bg-transparent p-0 text-xs font-medium tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden";
+const ORARIO = "peer h-6 min-h-0 w-[2.8rem] max-sm:w-[3.6rem] rounded border-0 bg-transparent p-0 text-xs font-medium tabular-nums text-slate-700 focus:ring-1 focus:ring-orange-300 [&::-webkit-calendar-picker-indicator]:hidden";
 const ORARIO_VUOTO = "text-transparent focus:text-slate-700 dark:text-transparent";
-const SEGNAPOSTO = "pointer-events-none absolute right-0 w-[2.8rem] text-xs text-slate-400 underline decoration-dotted underline-offset-2 peer-focus:hidden";
+const SEGNAPOSTO = "pointer-events-none absolute right-0 w-[2.8rem] max-sm:w-[3.6rem] text-xs text-slate-400 underline decoration-dotted underline-offset-2 peer-focus:hidden";
 
 function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
   const problema = avvisi.some(a=>a.tipo==="assente"||a.tipo==="doppio_mezzo"||a.tipo==="doppio_persona") ||

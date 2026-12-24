@@ -1,3 +1,6 @@
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { ContactWaFiles } from "@/components/marketing/ContactWaFiles";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
@@ -144,6 +147,7 @@ function etichettaFonte(fonte: string): string {
 
 const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingContactDetail(_props, _ref) {
   const tr = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -872,6 +876,20 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     icpTier === "C" ? "bg-amber-500 text-white" :
     "bg-slate-400 text-white";
 
+  const menuContatto = canEditContacts && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+  );
+
   return (
     // Altezza definita per il layout a colonne con scroll interno. In area admin
     // (contesto piattaforma) la top-bar + padding del <main> sono più alti, quindi
@@ -879,7 +897,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     // In azienda il layout blocca l'altezza su questa pagina (CompanyLayout):
     // h-full la riempie senza sforare, e cronologia e composer restano fermi.
     <div className={cn(
-      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden bg-background",
+      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden md:bg-background",
+      telefono && "eic-workspace",
       isPlatformContext ? "md:h-[calc(100dvh-8rem)]" : "md:h-full md:min-h-0",
       // Telefono: 188px = barra in alto (64) + margini di <main> (12 sopra, 112
       // sotto per la barra flottante). Tablet: 137px come le Opportunità
@@ -898,7 +917,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       {/* ══════════ HERO HEADER — full width ══════════
           MOBILE: ultra-compact (1 riga identity + 3 quick action max, KPI scroll horizontal)
           DESKTOP: full layout (avatar XL, badges, KPI grid 4 col) */}
-      <div className="border-b bg-gradient-to-b from-card to-background shrink-0">
+      <div className="border-b bg-gradient-to-b from-card to-background shrink-0 max-md:border-0 max-md:bg-none">
         {/* Breadcrumb + nav — solo desktop */}
         <div className="hidden lg:flex items-center justify-between px-3 sm:px-5 pt-1.5 pb-1">
           <div className="flex items-center gap-2 min-w-0">
@@ -928,7 +947,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             sezioni. Via la riga «indietro · 1/173 · ‹ ›» (la freccia c'è già
             nella barra in alto), i bottoni alti 48px e i quattro riquadri
             Score/Opp./Appunt./Attività: numeri che le sezioni ripetono. ─── */}
-        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1">
+        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1 max-md:space-y-3 max-md:px-0 max-md:pt-0">
+          {telefono ? (
+            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
+              azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
+              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} />} />
+          ) : (
           <div className="flex items-center gap-2.5">
             <Avatar className="h-10 w-10 shrink-0">
               <AvatarFallback className={cn("text-sm font-bold text-white", getAvatarColor(fullName))}>{initials || "?"}</AvatarFallback>
@@ -940,20 +964,17 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </p>
             </div>
             <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="tap-compact h-8 w-8 shrink-0 px-0 [&>span]:hidden [&>svg]:mr-0" />
-            {canEditContacts && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {menuContatto}
           </div>
+          )}
+
+          {telefono && <>
+            <Tabs value={sezioneMobile} onValueChange={(v) => setSezioneMobile(v as typeof sezioneMobile)}>
+              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni del contatto")}
+                items={[{ id: "attivita", label: tr("Attività") }, { id: "dati", label: tr("Dati") }, { id: "collegati", label: tr("Collegati") }]} />
+            </Tabs>
+            <p className="truncate text-xs text-muted-foreground">{[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}</p>
+          </>}
 
           {/* Azioni: chiamata e messaggi a icona, il preventivo a riempire la
               riga. Solo i canali che il contatto ha (prima c'erano anche quelli
@@ -963,7 +984,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               <a
                 href={`tel:${contact.phone}`}
                 aria-label={tr("Chiama")}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white active:bg-emerald-700", isPlatformContext && "flex-1")}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white active:bg-emerald-700", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -973,7 +994,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 type="button"
                 aria-label="WhatsApp"
                 onClick={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", isPlatformContext && "flex-1")}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <MessageSquare className="h-4 w-4 text-emerald-600" />
               </button>
@@ -983,18 +1004,19 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 type="button"
                 aria-label="Email"
                 onClick={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", isPlatformContext && "flex-1")}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <Mail className="h-4 w-4 text-violet-600" />
               </button>
             )}
-            {!isPlatformContext && (
+            {!isPlatformContext && !telefono && (
               <div className="min-w-0 flex-1 [&>button]:w-full [&>a]:w-full">
                 <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
               </div>
             )}
           </div>
 
+          {!telefono && (
           <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
             {([
               ["attivita", "Attività"],
@@ -1015,6 +1037,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </button>
             ))}
           </div>
+          )}
         </div>
 
         {/* ─── DESKTOP HERO (md+) ─── */}

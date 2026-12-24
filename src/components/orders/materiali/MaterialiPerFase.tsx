@@ -17,6 +17,7 @@
  * modificarlo, duplicarlo, cambiarne lo stato, gli allegati, toglierlo. La
  * finestra dell'articolo è quella di OrderItemsList (soloFinestra).
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { MaterialiDaRegolarizzare } from "@/components/orders/materiali/MaterialiDaRegolarizzare";
 import { MaterialiDaConfermare, useMaterialiProposti } from "./MaterialiDaConfermare";
 import { RevisioneTecnico } from "./RevisioneTecnico";
@@ -1271,7 +1272,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
         ) : (
           <div className="overflow-x-auto rounded-xl border bg-card">
             <ColonneMateriali.Provider value={tab}>
-            <table className="block w-full text-sm lg:table">
+            <TabellaASchede className="block w-full text-sm lg:table">
               <caption className="sr-only">{vista === "fasi" ? t("Articoli della commessa per fase") : vista === "fornitori" ? t("Articoli della commessa per fornitore") : t("Articoli della commessa per disponibilità di magazzino")}</caption>
               <thead className="hidden border-b bg-muted/30 text-xs text-muted-foreground lg:table-header-group">
                 <tr>{tab.teste("px-2 py-1.5 font-medium")}</tr>
@@ -1339,7 +1340,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                   })}
                 </tbody>;
               })}
-            </table>
+            </TabellaASchede>
             </ColonneMateriali.Provider>
           </div>
         )}

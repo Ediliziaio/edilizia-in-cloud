@@ -598,6 +598,7 @@ function SupplierDetail({
               { id: "prima-nota", label: primaNota.length > 0 ? t("Prima Nota ({n})", { n: primaNota.length }) : t("Prima Nota"), icon: BookOpen },
               { id: "stats", label: t("Statistiche"), icon: BarChart3 },
             ]}
+            onCambia={(value) => { if (confermaNavigazioneImpostazioni()) setDetailTab(value); }}
           />
         </div>
 
@@ -736,7 +737,7 @@ function OdaTab({
 
   return (
     <>
-      <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
+      <div className="sm:hidden elenco-telefono divide-y overflow-hidden rounded-xl border bg-card">
         {oda.map((o) => (
           <div
             key={o.id}
@@ -844,7 +845,7 @@ function ScadenzeTab({
   return (
     <div className="space-y-3">
       <>
-        <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
+        <div className="sm:hidden elenco-telefono divide-y overflow-hidden rounded-xl border bg-card">
           {scadenze.map((s) => {
             const remaining = Number(s.amount) - Number(s.paid_amount);
             const isOverdue =
@@ -1005,7 +1006,7 @@ function PrimaNotaTab({
   return (
     <div className="space-y-3">
       <>
-        <div className="sm:hidden divide-y overflow-hidden rounded-xl border bg-card">
+        <div className="sm:hidden elenco-telefono divide-y overflow-hidden rounded-xl border bg-card">
           {entries.map((e) => (
             <div
               key={e.id}

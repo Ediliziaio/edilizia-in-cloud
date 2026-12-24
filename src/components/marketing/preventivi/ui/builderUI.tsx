@@ -14,7 +14,10 @@
  *   yellow = #FACC15  (warning)
  */
 
-import type { ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { PostoComandi, type DatiNuovo } from "@/components/shared/TestataTelefono";
+import { isValidElement, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SelettoreFase } from "@/components/preventivatore/SelettoreFase";
@@ -55,7 +58,13 @@ interface QuotePageHeaderProps {
   compatta?: boolean;
   /** Senza riquadro, con l'icona e il titolo delle pagine dell'area azienda (`PaginaAzienda`). */
   pagina?: boolean;
+  /** Da telefono: l'azione in evidenza, all'ultimo posto a destra come in tutte le pagine; `actions` va nel «⋯». */
+  principale?: DatiNuovo | ReactNode;
 }
+
+/** La freccia della pagina, da dare alla testata da telefono. */
+const frecciaDi = (n: ReactNode) => isValidElement<{ onClick?: () => void; "aria-label"?: string }>(n) && n.props.onClick
+  ? { etichetta: n.props["aria-label"] ?? "", onClick: () => n.props.onClick?.() } : undefined;
 
 export function QuotePageHeader({
   numero,
@@ -74,12 +83,22 @@ export function QuotePageHeader({
   azioniSottoTitolo,
   compatta = false,
   pagina = false,
+  principale,
 }: QuotePageHeaderProps) {
+  const telefono = useIsMobile();
   const dettagli = <>
     {numero && <span className={cn("font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px]", numeroSoloDaComputer && "max-sm:hidden")}>{numero}</span>}
     {stato}{chips}{lastModified && <span>· {lastModified}</span>}
   </>;
   const conDettagli = numero || stato || chips || lastModified;
+  if (telefono) return (
+    <div data-ui="document-header" className="testata-documento">
+      <PostoComandi.Provider value={null}>
+        <TestataScheda titolo={title} indietro={frecciaDi(leading)} azioni={actions} nuovo={principale}
+          sotto={(conDettagli || subtitle) && <>{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</>} />
+      </PostoComandi.Provider>
+    </div>
+  );
   return (
     <div data-ui="document-header"
       className={cn(

@@ -48,24 +48,22 @@ export function BarreTabelle() {
       attesa = undefined;
       let cambiato = false;
       const visti = new Set<HTMLElement>();
-      if (window.innerWidth >= 640) {
-        for (const tabella of pagina!.querySelectorAll<HTMLElement>(TABELLE)) {
-          if (tabella.parentElement?.closest("table") || tabella.closest(FUORI)) continue;
-          if (!seguite.has(tabella)) { seguite.add(tabella); misure.observe(tabella); }
-          const contenitore = riquadroDi(tabella.matches("table") ? tabella.parentElement : tabella, pagina!);
-          if (!contenitore || contenitore.hasAttribute("data-barra-propria")) continue;
-          if (contenitore.scrollWidth <= contenitore.clientWidth + 4) continue;
-          visti.add(contenitore);
-          contenitore.setAttribute("data-barra-tabella", "");
-          const presente = posti.get(contenitore);
-          if (presente?.parentElement === contenitore) continue;
-          const posto = presente ?? document.createElement("div");
-          posto.className = "posto-barra-tabella";
-          posto.dataset.numero ??= String(++numero);
-          contenitore.prepend(posto);
-          posti.set(contenitore, posto);
-          cambiato = true;
-        }
+      for (const tabella of pagina!.querySelectorAll<HTMLElement>(TABELLE)) {
+        if (tabella.parentElement?.closest("table") || tabella.closest(FUORI)) continue;
+        if (!seguite.has(tabella)) { seguite.add(tabella); misure.observe(tabella); }
+        const contenitore = riquadroDi(tabella.matches("table") ? tabella.parentElement : tabella, pagina!);
+        if (!contenitore || contenitore.hasAttribute("data-barra-propria")) continue;
+        if (contenitore.scrollWidth <= contenitore.clientWidth + 4) continue;
+        visti.add(contenitore);
+        contenitore.setAttribute("data-barra-tabella", "");
+        const presente = posti.get(contenitore);
+        if (presente?.parentElement === contenitore) continue;
+        const posto = presente ?? document.createElement("div");
+        posto.className = "posto-barra-tabella";
+        posto.dataset.numero ??= String(++numero);
+        contenitore.prepend(posto);
+        posti.set(contenitore, posto);
+        cambiato = true;
       }
       for (const contenitore of [...posti.keys()]) {
         if (!visti.has(contenitore)) { togli(contenitore); cambiato = true; }

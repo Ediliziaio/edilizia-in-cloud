@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
@@ -1508,51 +1509,23 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             </p>
           </div>
         ) : (
-          filtered.map((row) => {
-            const margine = safeNumber(row.margine);
-            const marginePerc = safeNumber(row.margine_perc);
-            const adjusted = getAdjustedMargin(row);
-            const reliable = hasReliableMargin(row);
-            return (
-            // Da telefono la scheda è stretta: si tocca e si apre il dettaglio dei costi.
-            <Card key={row.id} role="button" tabIndex={0} onClick={() => setDrillRow(row)}
-              onKeyDown={(e) => { if (e.key === "Enter") setDrillRow(row); }} aria-label={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}>
-              <CardContent className="space-y-1.5 px-3 py-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      to={`/azienda/ordini/${row.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="tap-compact font-medium text-sm hover:text-primary flex items-center gap-1"
-                    >
-                      {row.order_code ? `#${row.order_code}` : "–"}
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
-                    <p className="text-xs text-muted-foreground truncate">{row.description}</p>
-                  </div>
-                  {reliable
-                    ? <MargineBadge perc={marginePerc} />
-                    : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">{t("Contratto − costi")}</p>
-                    <p className={cn("font-semibold", MargineColorClass(marginePerc))}>
-                      {reliable ? formatCurrency(margine) : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">{t("Dopo struttura stimata")}</p>
-                    <p className={cn("font-semibold", MargineColorClass(adjusted.adjustedMarginPct))}>
-                      {reliable && adjusted.source !== "none" ? formatCurrency(adjusted.adjustedMargin) : "—"}
-                    </p>
-                  </div>
-                </div>
-
-              </CardContent>
-            </Card>
-            );
-          })
+          // Da telefono la riga è quella di tutti gli elenchi: si tocca e si apre il dettaglio dei costi, col collegamento alla commessa.
+          <ElencoTelefono etichetta={t("Commesse")}>
+            {filtered.map((row) => {
+              const marginePerc = safeNumber(row.margine_perc);
+              const adjusted = getAdjustedMargin(row);
+              const reliable = hasReliableMargin(row);
+              const conStruttura = reliable && adjusted.source !== "none";
+              return (
+                <RigaElenco key={row.id} onApri={() => setDrillRow(row)} etichetta={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}
+                  titolo={row.description || (row.order_code ? `#${row.order_code}` : "–")}
+                  nota={note(row.order_code && `#${row.order_code}`, `${t("Contratto − costi")} ${reliable ? formatCurrency(safeNumber(row.margine)) : "—"}`)}
+                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
+                  valore={reliable ? <MargineBadge perc={marginePerc} /> : undefined}
+                  stato={reliable ? undefined : <StatoRiga tono="arancio">{t("Dati incompleti")}</StatoRiga>} />
+              );
+            })}
+          </ElencoTelefono>
         )}
       </div>
 

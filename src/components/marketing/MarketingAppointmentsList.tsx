@@ -207,7 +207,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
       </BarraElenco>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
-      <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
+      <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (
           <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">
             {search.trim()

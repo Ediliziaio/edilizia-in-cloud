@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useRenderHistory } from "@/lib/render/renderHistory";
 import { useMemo, useRef, useState } from "react";
@@ -228,6 +229,7 @@ const groupLabels: Record<CategoryGroup, string> = {
 
 export default function RenderCategoryHub() {
   const t = useT();
+  const telefono = useIsMobile();
   const permessi = usePermissions();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -258,8 +260,10 @@ export default function RenderCategoryHub() {
   if (isScopriPlan) return <UpgradeScopriWall type="render_ai" inline />;
 
   return <PaginaAzienda titolo={t("Render AI")} icona={Image}
+    filtri={<RenderCreditsWidget />}
+    // Su computer e tablet «Nuovo render» è il primo riquadro qui sotto.
+    nuovo={telefono && { etichetta: t("Nuovo render"), onClick: openModulePicker }}
     azioni={<>
-      <RenderCreditsWidget />
       {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
         <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>

@@ -5,9 +5,9 @@ import { usePannelli } from "./usePannelli";
 import { BordoPannello,PannelliGiornata } from "./PannelliGiornata";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {AzioniGiornata} from "./AzioniGiornata";
-import { BarraProgrammazione, SceltaGiorno, VoceBarra } from "./BarraProgrammazione";
+import { BarraProgrammazione, BarraProgrammazioneTelefono, SceltaGiorno, VoceBarra } from "./BarraProgrammazione";
 import { inizioMese } from "./dateCalendario";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import {suggerisciCambio,sostituisci} from "@/lib/programmazione/sostituzioni";
 /**
  * Programmazione della giornata (Commesse → Programmazione, 26/11/2026).
@@ -695,27 +695,8 @@ export default function ProgrammazioneGiornata() {
   const statoInTestata = dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore"
     && !(dati.server?.stato === "pubblicata" && dati.server.modificata_dopo);
   const stato = (breve: boolean) => <StatoGiornata breve={breve} nelDatabase={dati.nelDatabase} salvataggio={dati.salvataggio} server={dati.server} erroreServer={dati.erroreServer} onRicarica={() => void dati.ricarica()} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />;
-  return (
-    <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
-      <div className="eic-workspace eic-pagina space-y-3">
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="eic-workspace-icon eic-icona-pagina"><CalendarRange aria-hidden="true" className="size-5" /></span>
-            <div className="min-w-0">
-              <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg max-sm:leading-tight">Programmazione</h1>
-              {/* Da telefono «Giornata salvata» sta sotto il titolo: non prende una riga in più. */}
-              {mobile && conStato && statoInTestata && stato(true)}
-            </div>
-          </div>
-          {!mobile && conStato && statoInTestata && stato(true)}
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
-            {permessi.canViewSettingsOrders && <Button variant="outline" size="icon" className="h-8 w-8 max-md:hidden" aria-label="Modalità di lavoro" title="Modalità di lavoro" onClick={()=>naviga("/azienda/impostazioni/programmazione-operativa")}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /></Button>}
-            {(!mobile || !vistaDellaGiornata) && <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>}
-            {vistaDellaGiornata && <>
-            <details className="relative">
-            <summary aria-label="Strumenti" className="flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted max-sm:w-8 max-sm:px-0 [&::-webkit-details-marker]:hidden"><Wrench className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:hidden">Strumenti</span></summary>
-            <div className="absolute top-full z-30 right-0 mt-2 flex w-72 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-            {mobile && <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>}
+  const etichettaPubblica = dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : config ? <><span className="max-lg:hidden">Controlla e pubblica</span><span className="lg:hidden">Pubblica</span></> : "Pubblica";
+  const strumenti = <>
             <span className="flex items-center">
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Annulla (Ctrl+Z)" title="Annulla (Ctrl+Z)" disabled={!modificabile || !dati.puoAnnullare} onClick={dati.annulla}><Undo2 className="h-4 w-4" /></Button>
               <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rifai (Ctrl+Shift+Z)" title="Rifai (Ctrl+Shift+Z)" disabled={!modificabile || !dati.puoRifare} onClick={dati.rifai}><Redo2 className="h-4 w-4" /></Button>
@@ -772,15 +753,61 @@ export default function ProgrammazioneGiornata() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+  </>;
+  const dettaAVoce = () => { richiediNota({ tipo: "detta", giorno, ambito: pickerScope }); setVista("note"); };
+  const visteTelefono = config
+    ? [{ id: "lavagna", label: "Giorno" }, { id: "settimana", label: "Settimana" }, { id: "mese", label: "Mese" }, { id: "mappa", label: "Mappa" }, { id: "persone", label: "Persone" }, { id: "tutti_cantieri", label: "Cantieri" }, { id: "riepilogo", label: "Riepilogo" }, { id: "giorno", label: "Orari" }]
+    : [{ id: "lavagna", label: "Pianifica" }, { id: "mappa", label: "Mappa" }, { id: "tutti_cantieri", label: "Cantieri" }];
+  const altreVisteTelefono = config
+    ? [{ id: "note", label: "Scrittura libera" }, { id: "ibrida", label: "Scrittura e schede" }, { id: "periodo", label: "Periodo" }]
+    : [{ id: "giorno", label: "Orari" }, { id: "persone", label: "Persone nella giornata" }, { id: "periodo", label: "Periodo" }, { id: "riepilogo", label: "Riepilogo" }];
+  const sceltaGiorno = <SceltaGiorno giorno={giorno} etichetta={passo === "giorno" ? etichettaGiorno(giorno) : etichettaPeriodo(giorno, passo)} breve={passo === "giorno" ? etichettaGiorno(giorno, true) : etichettaPeriodo(giorno, passo)} passo={passo} oggi={oggiR} domani={spostaGiorno(oggiR, 1)} onGiorno={setGiorno}
+            prefisso={vista === "tutti_cantieri" ? "Giorno da preparare:" : vista === "periodo" ? "Periodo dalla data:" : vista === "riepilogo" ? "Riferimento riepilogo:" : undefined}
+            onPrima={() => passo === "mese" ? setGiorno(inizioMese(giorno, -1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? -7 : -1))}
+            onDopo={() => passo === "mese" ? setGiorno(inizioMese(giorno, 1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? 7 : 1))} />;
+  return (
+    <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
+      <div className="eic-workspace eic-pagina space-y-3">
+        {mobile ? (
+          <TestataScheda titolo="Programmazione" icona={CalendarRange}
+            azioni={<>
+              {vistaDellaGiornata && <>
+                <Button variant="outline" disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle aria-hidden="true" />Riepilogo e messaggio</Button>
+                {strumenti}
+              </>}
+              {config && modificabile && <Button variant="outline" onClick={dettaAVoce}><Mic aria-hidden="true" />Detta a voce</Button>}
+              {permessi.canViewSettingsOrders && <Button variant="outline" onClick={() => naviga("/azienda/impostazioni/programmazione-operativa")}><SlidersHorizontal aria-hidden="true" />Modalità di lavoro</Button>}
+              <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
+            </>}
+            nuovo={vistaDellaGiornata ? { etichetta: typeof etichettaPubblica === "string" ? etichettaPubblica : "Controlla e pubblica", icona: Send, disabled: !modificabile || dati.pubblicando, onClick: () => void pubblica() } : undefined} />
+        ) : (
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="eic-workspace-icon eic-icona-pagina"><CalendarRange aria-hidden="true" className="size-5" /></span>
+            <div className="min-w-0">
+              <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg max-sm:leading-tight">Programmazione</h1>
+            </div>
+          </div>
+          {conStato && statoInTestata && stato(true)}
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
+            {permessi.canViewSettingsOrders && <Button variant="outline" size="icon" className="h-8 w-8 max-md:hidden" aria-label="Modalità di lavoro" title="Modalità di lavoro" onClick={()=>naviga("/azienda/impostazioni/programmazione-operativa")}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" /></Button>}
+            <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
+            {vistaDellaGiornata && <>
+            <details className="relative">
+            <summary aria-label="Strumenti" className="flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted max-sm:w-8 max-sm:px-0 [&::-webkit-details-marker]:hidden"><Wrench className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:hidden">Strumenti</span></summary>
+            <div className="absolute top-full z-30 right-0 mt-2 flex w-72 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+            {strumenti}
             </div></details>
             <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className={cn(BOTTONE_SECONDARIO, "max-sm:w-8 max-sm:px-0")} disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle aria-hidden="true" /><span className="max-sm:hidden"><span className="max-lg:hidden">Riepilogo e messaggio</span><span className="lg:hidden">Messaggio</span></span></Button>
             <Button size="sm" className="h-8 gap-1.5 px-3 text-xs font-semibold" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
-              <Send className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /> {dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : config ? <><span className="max-lg:hidden">Controlla e pubblica</span><span className="lg:hidden">Pubblica</span></> : "Pubblica"}
+              <Send className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /> {etichettaPubblica}
             </Button>
             </>}
           </div>
         </header>
-        <BarraProgrammazione vista={vista}
+        )}
+        {mobile ? <BarraProgrammazioneTelefono vista={config && conNote ? "lavagna" : vista} viste={visteTelefono} giorno={sceltaGiorno} onVista={(v) => setVista(v as Vista)}
+          menu={{ etichetta: "Altro", gruppi: [{ voci: altreVisteTelefono }], onCambia: (v) => setVista(v as Vista) }} /> : <BarraProgrammazione vista={vista}
           viste={<>
             {config ? <nav aria-label="Viste della programmazione" className="flex items-center gap-1">
               {([["lavagna","Giorno"],["settimana","Settimana"],["mese","Mese"],["mappa","Mappa"],["persone","Persone"],["tutti_cantieri","Cantieri"],["riepilogo","Riepilogo"],["giorno","Orari"]] as const).map(([v,nome])=>{
@@ -806,7 +833,7 @@ export default function ProgrammazioneGiornata() {
             <DropdownMenu><DropdownMenuTrigger asChild><VoceBarra scelta={!!altraVista} aria-label="Altre viste"><span className={cn(!altraVista && "max-sm:sr-only", !altraVista && config && "max-2xl:sr-only")}>{altraVista ?? "Altre viste"}</span><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></VoceBarra></DropdownMenuTrigger><DropdownMenuContent>
               {config && <DropdownMenuItem onSelect={()=>setVista("note")}><PenLine className="mr-2 h-4 w-4"/>Scrittura libera</DropdownMenuItem>}
               {config && <DropdownMenuItem onSelect={()=>setVista("ibrida")}><LayoutGrid className="mr-2 h-4 w-4"/>Scrittura e schede</DropdownMenuItem>}
-              {config && modificabile && <DropdownMenuItem onSelect={()=>{richiediNota({tipo:"detta",giorno,ambito:pickerScope});setVista("note")}}><Mic className="mr-2 h-4 w-4"/>Detta a voce</DropdownMenuItem>}
+              {config && modificabile && <DropdownMenuItem onSelect={dettaAVoce}><Mic className="mr-2 h-4 w-4"/>Detta a voce</DropdownMenuItem>}
               {!config && <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>}
               {!config && <DropdownMenuItem onSelect={() => setVista("persone")}><UserRound className="mr-2 h-4 w-4"/>Persone nella giornata</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => setVista("periodo")}><CalendarRange className="mr-2 h-4 w-4"/>Periodo</DropdownMenuItem>
@@ -815,12 +842,9 @@ export default function ProgrammazioneGiornata() {
               <DropdownMenuItem className="md:hidden" onSelect={()=>naviga("/azienda/impostazioni/programmazione-operativa")}><SlidersHorizontal className="mr-2 h-4 w-4"/>Modalità di lavoro</DropdownMenuItem></>}
             </DropdownMenuContent></DropdownMenu>
           </>}
-          giorno={<SceltaGiorno giorno={giorno} etichetta={passo === "giorno" ? etichettaGiorno(giorno) : etichettaPeriodo(giorno, passo)} breve={passo === "giorno" ? etichettaGiorno(giorno, true) : etichettaPeriodo(giorno, passo)} passo={passo} oggi={oggiR} domani={spostaGiorno(oggiR, 1)} onGiorno={setGiorno}
-            prefisso={vista === "tutti_cantieri" ? "Giorno da preparare:" : vista === "periodo" ? "Periodo dalla data:" : vista === "riepilogo" ? "Riferimento riepilogo:" : undefined}
-            onPrima={() => passo === "mese" ? setGiorno(inizioMese(giorno, -1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? -7 : -1))}
-            onDopo={() => passo === "mese" ? setGiorno(inizioMese(giorno, 1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? 7 : 1))} />}
-        />
-        {conStato && !statoInTestata && stato(false)}
+          giorno={sceltaGiorno}
+        />}
+        {conStato && (mobile || !statoInTestata) && stato(mobile && statoInTestata)}
         {vista === "tutti_cantieri" && <p className="text-xs text-muted-foreground">Il giorno serve solo per preparare interventi giornalieri.</p>}
         {rapida&&giornata&&<AzioniGiornata g={giornata} oggi={oggiR} persone={persone} sposta={()=>spostaInGiorno("",spostaGiorno(giorno,1))} problemi={verifiche.length} modifica={modificabile} pronta={dati.nelDatabase} conNote={conNote}
           importa={()=>apriImporta(true)} settimana={()=>setCopiaSett(true)} ripeti={()=>setRipeti(true)} pubblica={()=>void pubblica()}
@@ -880,13 +904,13 @@ export default function ProgrammazioneGiornata() {
         {vistaDellaGiornata && promemoria === "prepara" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>È sera e domani non è ancora preparato.</span>
-            <button type="button" onClick={() => setGiorno(domaniR)} className="rounded-md border border-orange-300 px-2.5 py-1 font-semibold text-orange-800 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-500/15">Prepara domani</button>
+            <button type="button" onClick={() => setGiorno(domaniR)} className="shrink-0 whitespace-nowrap rounded-md border border-orange-300 px-2.5 py-1 font-semibold text-orange-800 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-500/15">Prepara domani</button>
           </div>
         )}
         {vistaDellaGiornata && promemoria === "pubblica" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora.</span>
-            <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
+            <button type="button" onClick={() => void pubblica()} className="shrink-0 whitespace-nowrap rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
 

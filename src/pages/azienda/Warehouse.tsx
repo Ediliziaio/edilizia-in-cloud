@@ -1,6 +1,6 @@
 import { INVENTORY_METRIC_LABELS } from "@/lib/magazzino/filtriInventario";
 import { InventoryPresets } from "@/components/warehouse/InventoryPresets";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, MenuAltre, type VoceAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import type { WarehouseMetricCard } from "@/components/warehouse/WarehouseMetric";
@@ -39,7 +39,6 @@ import {
   ArrowUpFromLine,
   Trash2,
   ShoppingCart,
-  MoreHorizontal,
   Undo2,
   Boxes,
   ClipboardList,
@@ -76,14 +75,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -787,46 +783,22 @@ function WarehousePage() {
       </>}
     </>
   );
-  const warehouseMenuItems = <>
-                  {puoVedereFabbisogno && (
-                    <DropdownMenuItem className="lg:hidden" onClick={() => navigate("/azienda/fabbisogno-materiali")}>
-                      <Package className="h-4 w-4 mr-2" />
-                      {t("Fabbisogno materiali")}
-                    </DropdownMenuItem>
-                  )}
-                  {!isReadOnly && permissions.canEditOrders && (
-                    <DropdownMenuItem className="2xl:hidden" onClick={() => setReturnOpen(true)}>
-                      <Undo2 className="h-4 w-4 mr-2" />
-                      {t("Reso da cantiere")}
-                    </DropdownMenuItem>
-                  )}
-                  {!isReadOnly && (
-                    <>
-                      <DropdownMenuItem onClick={() => setTransferOpen(true)}>
-                        <ArrowLeftRight className="h-4 w-4 mr-2" />
-                        {t("Trasferisci tra magazzini")}
-                      </DropdownMenuItem>
-                      {gestisceMagazzini && (
-                        <DropdownMenuItem onClick={() => navigate("/azienda/magazzino/gestione")}>
-                          <SettingsIcon className="h-4 w-4 mr-2" />
-                          {t("Gestisci magazzini")}
-                        </DropdownMenuItem>
-                      )}
-                    </>
-                  )}
-                  {!isReadOnly && <>
-                    <DropdownMenuItem onClick={() => setReorderOpen(true)} disabled={lowStockAlerts.length === 0}>
-                      <ShoppingCart className="mr-2 h-4 w-4" />{t("Riordina sotto scorta")}{lowStockAlerts.length > 0 ? ` (${lowStockAlerts.length})` : ""}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setPrelievoSettingsOpen(true)}><Settings2 className="mr-2 h-4 w-4" />{t("Impostazioni prelievi dal cantiere")}</DropdownMenuItem>
-                  </>}
-                  <DropdownMenuItem onClick={() => setMetricsDialogOpen(true)}>
-                    <Settings2 className="h-4 w-4 mr-2" />
-                    {t("Personalizza i riquadri")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator className="max-sm:hidden" />
+  const vociMagazzino: VoceAltre[] = [
+    ...(puoVedereFabbisogno ? [{ etichetta: t("Fabbisogno materiali"), icona: Package, onSelect: () => navigate("/azienda/fabbisogno-materiali"), classe: "lg:hidden" }] : []),
+    ...(!isReadOnly && permissions.canEditOrders ? [{ etichetta: t("Reso da cantiere"), icona: Undo2, onSelect: () => setReturnOpen(true), classe: "2xl:hidden" }] : []),
+    ...(!isReadOnly ? [{ etichetta: t("Trasferisci tra magazzini"), icona: ArrowLeftRight, onSelect: () => setTransferOpen(true) }] : []),
+    ...(!isReadOnly && gestisceMagazzini ? [{ etichetta: t("Gestisci magazzini"), icona: SettingsIcon, onSelect: () => navigate("/azienda/magazzino/gestione") }] : []),
+    ...(!isReadOnly ? [
+      { etichetta: `${t("Riordina sotto scorta")}${lowStockAlerts.length > 0 ? ` (${lowStockAlerts.length})` : ""}`, icona: ShoppingCart, onSelect: () => setReorderOpen(true), disabled: lowStockAlerts.length === 0 },
+      { etichetta: t("Impostazioni prelievi dal cantiere"), icona: Settings2, onSelect: () => setPrelievoSettingsOpen(true) },
+    ] : []),
+    { etichetta: t("Personalizza i riquadri"), icona: Settings2, onSelect: () => setMetricsDialogOpen(true) },
+  ];
+  // Le esportazioni sono lavoro da scrivania: da telefono non ci sono.
+  const esportazioni = <>
+                  <DropdownMenuSeparator />
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="max-sm:hidden">
+                    <DropdownMenuSubTrigger>
                       <Download className="h-4 w-4 mr-2" />
                       {t("Esporta")}
                     </DropdownMenuSubTrigger>
@@ -866,10 +838,7 @@ function WarehousePage() {
                 </>;
   const comandiComuni = <>
     {warehouseActions}
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">{warehouseMenuItems}</DropdownMenuContent>
-    </DropdownMenu>
+    <MenuAltre etichetta={t("Altre azioni del magazzino")} voci={vociMagazzino} larghezza="w-64">{esportazioni}</MenuAltre>
   </>;
   // Nelle viste con un'azione propria (nuovo lotto, nuovo acquisto) l'arancione è di quella.
   const comandiConCarica = <>{pulsanteCarica?.(false)}{comandiComuni}</>;
@@ -1335,7 +1304,8 @@ function WarehousePage() {
             primaryActions={warehouseActions}
             nuovo={pulsanteCarica?.(true)}
             sottoViste={sottoViste}
-            additionalMenuItems={warehouseMenuItems}
+            altreVoci={vociMagazzino}
+            esportazioni={esportazioni}
             onReorder={isReadOnly ? undefined : () => setReorderOpen(true)}
             actionRequest={stockActionRequest}
             onActionHandled={clearStockAction}

@@ -455,7 +455,7 @@ export default function RegistroIncassi({
           {/* Mobile: un incasso per riga (importo, metodo e riferimento, data),
               senza tabella a sette colonne e senza cestino. */}
           {!movLoading && (
-            <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+            <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
               {(movimenti ?? []).slice(0, quanteTelefono).map((m) => (
                 <button
                   key={m.id}

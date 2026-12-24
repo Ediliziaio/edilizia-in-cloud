@@ -1235,7 +1235,7 @@ function CustomersListInner() {
       ) : (
         <Card>
           {/* Mobile card list */}
-          <div className="sm:hidden divide-y">
+          <div className="sm:hidden elenco-telefono divide-y">
             {customers.map((customer) => {
               const initials = formatInitials(customer);
               const fullName = formatDisplayName(customer);

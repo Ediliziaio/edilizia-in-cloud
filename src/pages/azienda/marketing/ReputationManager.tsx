@@ -1273,14 +1273,14 @@ export default function ReputationManager() {
     <PaginaAzienda titolo={tr("Reputazione")} icona={Star}
       azioni={<>
         {isHydrating && (
-          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />{tr("Sincronizzazione…")}</span>
+          <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden"><Loader2 className="h-3 w-3 animate-spin" />{tr("Sincronizzazione…")}</span>
         )}
         <Button variant="outline" size="sm" onClick={() => navigate("/azienda/impostazioni/integrazioni")} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}>
           <Settings />
           {tr("Integrazioni")}
         </Button>
       </>}
-      nuovo={<Button size="sm" onClick={() => handleTabChange("richieste")} className={BOTTONE_NUOVO}>
+      nuovo={<Button size="sm" onClick={() => handleTabChange("richieste")} className={cn(BOTTONE_NUOVO, "icona-propria")}>
         <Send />
         {tr("Chiedi recensioni")}
       </Button>}
@@ -1560,7 +1560,7 @@ export default function ReputationManager() {
                 <CardDescription className="max-sm:hidden">{tr("Richieste attive, performance e conversione in recensioni pubblicate.")}</CardDescription>
               </CardHeader>
               <CardContent className="max-sm:p-0">
-                <div className="divide-y border-t sm:hidden">
+                <div className="elenco-telefono divide-y border-t sm:hidden">
                   {campaigns.map((campaign) => (
                     <div key={campaign.id} className="flex items-center gap-2 pr-3">
                       <RigaMobile

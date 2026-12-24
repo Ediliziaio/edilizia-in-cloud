@@ -16,6 +16,7 @@
  *
  * Responsive: tabella su md+, card view su mobile.
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useEffect } from "react";
 import {
   Plus, Pencil, Trash2, Percent, AlertCircle, Info, Calculator,
@@ -328,10 +329,12 @@ export default function SettingsScontistica() {
               </p>
             </div>
           </div>
-          <Button onClick={openNew} size="sm" className="w-full sm:w-auto">
-            <Plus className="h-4 w-4 mr-1.5" />
-            {tr("Nuova regola")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Nuova regola"), onClick: openNew }}>
+            <Button onClick={openNew} size="sm" className="w-full sm:w-auto">
+              <Plus className="h-4 w-4 mr-1.5" />
+              {tr("Nuova regola")}
+            </Button>
+          </NuovoInTestata>
         </div>
 
         {/* «Come funziona»: chiuso. Prima erano sei righe che spingevano l'elenco delle regole fuori dalla prima schermata. */}

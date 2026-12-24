@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { CalendarBrand } from "@/components/integrations/CalendarBrand";
 import { TeamCalendars } from "@/components/integrations/TeamCalendars";
 import { cn } from "@/lib/utils";
@@ -886,9 +887,11 @@ export default function MarketingCalendarsConfig() {
             </Button>}
             <div className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
             {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-8 px-2.5 text-xs max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
-            <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-8 gap-1.5 px-2.5 text-xs max-md:h-11 max-md:flex-1">
-              <Plus className="h-3.5 w-3.5" /> {t("Nuovo calendario")}
-            </Button>
+            <NuovoInTestata dati={{ etichetta: t("Nuovo calendario"), onClick: () => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }, disabled: !canManageCalendars }}>
+              <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-8 gap-1.5 px-2.5 text-xs max-md:h-11 max-md:flex-1">
+                <Plus className="h-3.5 w-3.5" /> {t("Nuovo calendario")}
+              </Button>
+            </NuovoInTestata>
             </div>
           </div>
 

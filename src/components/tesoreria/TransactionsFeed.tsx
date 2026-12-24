@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { DuplicateChecks } from "./TreasuryChecks";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
@@ -940,6 +941,18 @@ function ScopedFeed({
               </span>
             </div>
           ))}
+          {telefono && !!data.data?.rows.length ? (
+            <ElencoTelefono etichetta={tr("Movimenti")}>
+              {data.data.rows.map((m) => (
+                <RigaElenco key={m.id} onApri={() => openMovement(m.id)}
+                  titolo={controparteMovimento(m, contropartiPagina.data?.[m.id]).nome || "—"}
+                  nota={note(formatDateIt(m.booking_date), bankCausale(m))}
+                  altraNota={note(m.account_name, vociPagina.data?.[m.id] ? undefined : m.category)}
+                  valore={<span className={m.amount >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{money(m.amount, "—", m.currency)}</span>}
+                  stato={m.status !== "booked" ? tr("In attesa in banca") : tr(bankState(m).label)} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
             {/* Un movimento per riga: niente a capo, la causale intera sta nel title e nel dettaglio. */}
             <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:py-2 [&_th]:py-2.5">
@@ -1048,6 +1061,7 @@ function ScopedFeed({
               </tbody>
             </table>
           </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {tr("{n} risultati · pagina {pagina} di {pagine}", { n: data.data?.count ?? 0, pagina: page + 1, pagine: Math.max(1, Math.ceil((data.data?.count ?? 0) / 50)) })}

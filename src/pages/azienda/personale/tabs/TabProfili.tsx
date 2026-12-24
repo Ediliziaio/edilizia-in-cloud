@@ -264,7 +264,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
         <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"><CardContent className="py-12 text-center text-muted-foreground max-sm:p-0 max-sm:text-left max-sm:text-xs">{t("Nessun profilo trovato.")}</CardContent></Card>
       ) : (
         <>
-          <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+          <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
             {visible.map((p) => (
               <ProfiloRigaMobile key={p.id} profilo={p} scad={scadCounts?.get(p.id)} onClick={() => handleEdit(p)} utenti={utentiAzienda} app={statiApp?.[p.id]} />
             ))}

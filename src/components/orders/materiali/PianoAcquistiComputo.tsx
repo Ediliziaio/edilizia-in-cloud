@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useState } from "react";
 import { AlertCircle, CalendarClock, CheckCircle2, Package, Search } from "lucide-react";
 import type { AcquistoPianificato } from "@/lib/distinta/pianoAcquisti";
@@ -70,7 +71,7 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
     {vociDaScomporre > 0 && <p className="rounded-lg border border-orange-200 bg-card p-3 text-xs">{t("Piano parziale: {n} voci richiedono ancora la scomposizione dei materiali.", { n: vociDaScomporre })}</p>}
     {!righe.length ? <p>{t("Non ci sono ancora materiali nel piano. Inseriscili dal computo o aggiungili nella commessa.")}</p> : !visibili.length ? <p className="rounded-lg border border-dashed p-6 text-center text-muted-foreground">{t("Nessun materiale con questi filtri.")}</p> :
       <div className="overflow-hidden rounded-xl border bg-card">
-      <table className="block w-full text-left lg:table">
+      <TabellaASchede className="block w-full text-left lg:table">
         <caption className="sr-only">{t("Quantità, coperture e scadenze degli acquisti")}</caption>
         <thead className="hidden border-b bg-muted/30 text-[11px] uppercase tracking-wide text-muted-foreground lg:table-header-group"><tr>
           {onGestisci && <th className="w-9 p-3"><input type="checkbox" aria-label={t("Seleziona i materiali visibili del piano")} checked={tuttiScelti} onChange={e => seleziona(visibili.map(r => r.chiave), e.target.checked)} /></th>}
@@ -137,7 +138,7 @@ export function PianoAcquistiComputo({ righe, nomeFase, vociDaScomporre = 0, ogg
             })}
           </tr>;
         })}</tbody>
-      </table></div>}
+      </TabellaASchede></div>}
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <span>{t("{visibili} di {totale} materiali", { visibili: visibili.length, totale: righe.length })}</span>
       {onGestisci && selezionati.length > 0 && <div className="flex flex-wrap items-center gap-2"><span>{t("{n} selezionati", { n: selezionati.length })}</span><Button type="button" size="sm" onClick={() => onGestisci(selezionati.map(r => r.chiave))}>{t("Gestisci gli articoli selezionati")}</Button></div>}

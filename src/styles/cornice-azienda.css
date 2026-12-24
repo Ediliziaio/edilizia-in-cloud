@@ -115,7 +115,7 @@
    `tabella-libera` tiene fuori documenti, computi ed editor, dove il testo va letto intero. */
 .eic-azienda { --testata-tabella: hsl(var(--brand-navy-tinta, 213 60%) 97.5%); --riga-sotto-mano: hsl(var(--brand-navy-tinta, 213 60%) 98.3%); }
 .dark .eic-azienda { --testata-tabella: color-mix(in srgb, white 5%, hsl(var(--card))); --riga-sotto-mano: color-mix(in srgb, white 3%, hsl(var(--card))); }
-@media (min-width: 640px) {
+@media all {
   :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) { background-color: hsl(var(--card)); }
   :where(.dark .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) { background-color: transparent; }
   :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) :where(td, th) { white-space: nowrap; }
@@ -150,7 +150,9 @@
   /* Una riga di piccoli dati affiancati resta affiancata, con gli spazi suoi. */
   .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > * + .flex:is(p, div[class*="text-"]) { display: inline-flex; flex-wrap: nowrap; }
   /* Le regole qui sopra decidono come si mostra un dato, non se: ciò che è nascosto a una certa larghezza resta nascosto. */
-  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(.sm\:hidden, .hidden:not([class*=":block"], [class*=":flex"], [class*=":grid"], [class*=":inline"], [class*=":table"])) { display: none !important; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .hidden:not([class*=":block"], [class*=":flex"], [class*=":grid"], [class*=":inline"], [class*=":table"]) { display: none !important; }
+  @media (min-width: 640px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .sm\:hidden { display: none !important; } }
+  @media (max-width: 639.98px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(.max-sm\:hidden, .max-md\:hidden, .hidden) { display: none !important; } }
   @media (min-width: 768px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .md\:hidden { display: none !important; } }
   @media (min-width: 1024px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .lg\:hidden { display: none !important; } }
   @media (min-width: 1280px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .xl\:hidden { display: none !important; } }

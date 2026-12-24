@@ -1597,7 +1597,7 @@ export function UnifiedPreventiviList() {
               {/* Telefono: una riga per preventivo (cliente; numero, tipo e data;
                   importo e stato a destra). Erano schede da tre righe con due
                   etichette colorate e l'icona del commerciale: quattro a schermo. */}
-              <div className={cn("md:hidden divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
+              <div className={cn("md:hidden elenco-telefono divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
                 {pageRows.map((r) => {
                   const tipoCfg = TIPO_LABEL[r.tipo];
                   const statoCfg = targaStato(r);

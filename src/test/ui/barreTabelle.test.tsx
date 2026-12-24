@@ -38,16 +38,18 @@ describe("La barra di trascinamento sopra le tabelle larghe", () => {
     expect(riquadro.firstElementChild).toContainElement(barre()[0]);
   });
 
-  it("non compare quando la tabella ci sta, né sul telefono", async () => {
+  it("non compare quando la tabella ci sta", async () => {
     larga = 900;
-    const { unmount } = render(<Pagina><Tabella /></Pagina>);
-    await passa();
-    expect(barre()).toHaveLength(0);
-    unmount();
-    larga = 1800; window.innerWidth = 390;
     render(<Pagina><Tabella /></Pagina>);
     await passa();
     expect(barre()).toHaveLength(0);
+  });
+
+  it("compare anche sul telefono, dove le tabelle di resoconto restano tabelle", async () => {
+    window.innerWidth = 390;
+    render(<Pagina><Tabella /></Pagina>);
+    await passa();
+    expect(barre()).toHaveLength(1);
   });
 
   it("lascia stare documenti ed editor", async () => {

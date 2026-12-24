@@ -1101,7 +1101,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
             variant="outline"
             size="sm"
             onClick={() => navigate(-1)}
-            className="text-xs"
+            className="text-xs max-md:hidden"
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" />
             {t("Indietro")}

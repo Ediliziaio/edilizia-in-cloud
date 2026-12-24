@@ -8,19 +8,25 @@
  * - `azioni`: comandi secondari (outline, h-8) — usare BOTTONE_SECONDARIO.
  * - `altre`: voci del menu «⋯» (esportazioni, stampe, importazioni, impostazioni).
  * - `nuovo`: l'unica azione in evidenza, sempre arancio sfumato.
- * Da telefono le pillole della sezione dicono già il nome: il titolo resta per i lettori di schermo
- * (anche da tablet, dove accanto c'è il selettore delle sezioni). Le schede che mettono «+»/«⋯» nelle pillole (useSlotAzioniSezione) nascondono qui i
- * propri comandi sotto i 1024px con `className` sui bottoni o passando `azioni` già filtrate.
+ * - `filtri`: ciò che deve restare in vista (periodo, anno, un conteggio): da telefono sta sotto la barra.
+ *
+ * Da telefono (sotto i 768px, 24/12/2026) la testata è quella di `TestataTelefono`: `azioni` e `altre` nel menu «⋯»,
+ * `nuovo` diventa il «+» in fondo a destra. Vale per tutte le pagine senza che ognuna faccia niente.
  */
-import { createContext, Fragment, isValidElement, useContext, useMemo, useState, type ElementType, type ReactNode } from "react";
+import { Fragment, isValidElement, useContext, useMemo, useState, type ElementType, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AccantoPagina, BottonePrincipale, ComandiTelefono, PostoComandi, RigaTelefono, Voci, type DatiNuovo, type Indietro, type Posto, type VoceAltre } from "@/components/shared/TestataTelefono";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+export type { VoceAltre };
 
 /** Bottone secondario della testata e della barra: outline, 32px, testo 12px. */
 export const BOTTONE_SECONDARIO = "h-8 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5";
@@ -34,20 +40,7 @@ export const TENDINA_STATO_BARRA = "h-8 w-[180px] max-w-full shrink-0 text-xs";
 /** Il «Nuovo» di tutte le schede: lo stesso di «Nuova Commessa». */
 export const BOTTONE_NUOVO = "h-8 gap-1 px-3 text-xs font-semibold bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25";
 
-export interface VoceAltre {
-  etichetta: string;
-  icona?: ElementType;
-  onSelect: () => void;
-  disabled?: boolean;
-  /** Titoletto che apre un gruppo nel menu (es. «Esporta»). */
-  gruppo?: string;
-}
-
-type DatiNuovo = { etichetta: string; /** Da telefono, accanto al titolo. */ breve?: string; onClick: () => void; disabled?: boolean; title?: string };
 const sonoDatiNuovo = (n: unknown): n is DatiNuovo => typeof n === "object" && n !== null && !isValidElement(n) && "etichetta" in n;
-
-/** Posto dei comandi quando la testata la disegna già la pagina sopra (`TestataConSezioni`). */
-const PostoComandi = createContext<{ nodo: HTMLElement | null } | null>(null);
 
 /** Icona e titolo, alla stessa altezza e nello stesso punto in tutte le schede (23/12/2026). Colore e misura
  *  dell'icona li dà `.testata-pagina` in area-azienda.css, come in Commesse. */
@@ -72,9 +65,26 @@ function TitoloPagina({ titolo, icona: Icona }: { titolo: ReactNode; icona?: Ele
  * Una scheda divisa in sezioni (Rapportini: Rapportini | Rendiconti | Giornale): titolo e selettore stanno qui e
  * non si muovono; la sezione aperta disegna come sempre la sua `TestataScheda`, che mette solo i comandi a destra.
  */
-export function TestataConSezioni({ titolo, icona, sezioni, pagina, children }: { titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode; /** Testata di una pagina a sé: si usa da `PaginaAzienda`. */ pagina?: boolean; children: ReactNode }) {
+export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, children }: {
+  titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode;
+  /** Testata di una pagina a sé: si usa da `PaginaAzienda`. */
+  pagina?: boolean;
+  /** Da telefono: la freccia al posto dell'icona. */
+  indietro?: Indietro;
+  children: ReactNode;
+}) {
   const [nodo, setNodo] = useState<HTMLElement | null>(null);
   const posto = useMemo(() => ({ nodo }), [nodo]);
+  const telefono = useIsMobile();
+  const esterno = useContext(PostoComandi);
+  const [postoTelefono, setPostoTelefono] = useState<Posto>({ nodo: null });
+  // Da telefono dentro una pagina che ha già la sua testata: qui restano solo le sezioni, sotto la barra.
+  if (telefono && esterno && !pagina) return <>{sezioni && <AccantoPagina>{sezioni}</AccantoPagina>}{children}</>;
+  if (telefono) return <>
+    <RigaTelefono titolo={titolo} icona={icona} indietro={indietro} onPosto={setPostoTelefono} />
+    {sezioni}
+    <PostoComandi.Provider value={postoTelefono}>{children}</PostoComandi.Provider>
+  </>;
   if (pagina) return <>
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
       <TitoloPagina titolo={titolo} icona={icona} />
@@ -95,25 +105,95 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, children }: 
   </>;
 }
 
-export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, comandiNellePillole }: {
+/** Le voci di «⋯» su computer e tablet. */
+function VociTendina({ voci }: { voci: VoceAltre[] }) {
+  return <>
+    {voci.map((v, i) => {
+      const Icona = v.icona;
+      const nuovoGruppo = v.gruppo && v.gruppo !== voci[i - 1]?.gruppo;
+      const dentro = <>{Icona && <Icona className="mr-2 h-4 w-4" />}{v.etichetta}</>;
+      return (
+        <Fragment key={`${v.gruppo ?? ""}-${v.etichetta}`}>
+          {nuovoGruppo && i > 0 && <DropdownMenuSeparator />}
+          {nuovoGruppo && <DropdownMenuLabel className="text-xs text-muted-foreground">{v.gruppo}</DropdownMenuLabel>}
+          {v.href
+            ? <DropdownMenuItem asChild className={v.classe}><Link to={v.href} title={v.title}>{dentro}</Link></DropdownMenuItem>
+            : <DropdownMenuItem disabled={v.disabled} title={v.title} className={v.classe} onSelect={v.onSelect}>{dentro}</DropdownMenuItem>}
+        </Fragment>
+      );
+    })}
+  </>;
+}
+
+/**
+ * Un menu «⋯» che la pagina mette da sé fra i comandi, con cose sue in fondo (`children`: sottomenu, esportazioni).
+ * Da telefono le stesse voci entrano nel «⋯» della testata, senza un menu dentro il menu, e `children` non c'è.
+ */
+export function MenuAltre({ etichetta, voci, larghezza = "w-56", bottoneRef, classeBottone, children }: {
+  etichetta: string; voci: (VoceAltre | false | null | undefined)[]; larghezza?: string; bottoneRef?: Ref<HTMLButtonElement>; classeBottone?: string; children?: ReactNode;
+}) {
+  const telefono = useIsMobile();
+  const vere = voci.filter((v): v is VoceAltre => !!v);
+  if (telefono) return <Voci voci={vere} />;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button ref={bottoneRef} variant="outline" size="icon" className={cn("h-8 w-8", classeBottone)} aria-label={etichetta}><MoreHorizontal className="h-4 w-4" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className={larghezza}><VociTendina voci={vere} />{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Un «Nuovo…» che da computer e tablet sta dentro il suo pannello: da telefono sale in testata, al posto di tutti gli
+ * altri. `dati` vuoto = chi guarda non può creare. Fuori da una pagina con la testata resta dov'è.
+ */
+export function NuovoInTestata({ dati, azioni, altre, children }: { dati?: DatiNuovo | false | null; azioni?: ReactNode; altre?: VoceAltre[]; children?: ReactNode }) {
+  const ospite = useContext(PostoComandi);
+  const telefono = useIsMobile();
+  if (!telefono || !ospite) return <>{children}</>;
+  return <TestataScheda nuovo={dati || undefined} azioni={azioni} altre={altre} />;
+}
+
+export function TestataScheda({ titolo, icona, classeIcona, azioni, altre, nuovo, filtri, indietro, sotto, className, comandiNellePillole }: {
   /** Può mancare solo dentro una testata già disegnata dalla pagina (`PaginaAzienda`). */
   titolo?: ReactNode;
   /** L'icona della scheda, la stessa della barra in alto. */
   icona?: ElementType;
+  /** Da telefono: l'icona che ha un colore suo (WhatsApp). */
+  classeIcona?: string;
   azioni?: ReactNode;
   altre?: VoceAltre[];
   /** L'azione in evidenza: i dati per il bottone standard, oppure un bottone già fatto (con BOTTONE_NUOVO)
    *  quando apre una finestra propria, come «Scrivi rapportini». */
   nuovo?: DatiNuovo | ReactNode;
+  /** Prima dei comandi; da telefono sotto la testata, sempre in vista. */
+  filtri?: ReactNode;
+  /** Da telefono, nelle pagine che si aprono da un elenco: la freccia al posto dell'icona. */
+  indietro?: Indietro;
+  /** Da telefono: numero, stato e date del documento, in piccolo sotto il titolo. */
+  sotto?: ReactNode;
   className?: string;
   /** La scheda mette già «+»/«⋯» nelle pillole sotto i 1024px: qui i comandi solo da computer. */
   comandiNellePillole?: boolean;
 }) {
   const t = useT();
   const ospite = useContext(PostoComandi);
+  const telefono = useIsMobile();
+  const [postoTelefono, setPostoTelefono] = useState<Posto>({ nodo: null });
   const voci = (altre ?? []).filter(Boolean);
+  if (telefono) {
+    const comandiTelefono = <>
+      <ComandiTelefono posto={ospite ?? postoTelefono} azioni={azioni} altre={voci} principale={sonoDatiNuovo(nuovo) ? <BottonePrincipale dati={nuovo} /> : nuovo} />
+      {filtri && <AccantoPagina>{filtri}</AccantoPagina>}
+    </>;
+    if (ospite) return comandiTelefono;
+    return <><RigaTelefono titolo={titolo} icona={icona} classeIcona={classeIcona} indietro={indietro} onPosto={setPostoTelefono} />{sotto && <div className="testata-telefono-sotto">{sotto}</div>}{comandiTelefono}</>;
+  }
   const comandi = (
     <>
+        {filtri}
         {azioni}
         {voci.length > 0 && (
           <DropdownMenu>
@@ -123,19 +203,7 @@ export function TestataScheda({ titolo, icona, azioni, altre, nuovo, className, 
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              {voci.map((v, i) => {
-                const Icona = v.icona;
-                const nuovoGruppo = v.gruppo && v.gruppo !== voci[i - 1]?.gruppo;
-                return (
-                  <Fragment key={`${v.gruppo ?? ""}-${v.etichetta}`}>
-                    {nuovoGruppo && i > 0 && <DropdownMenuSeparator />}
-                    {nuovoGruppo && <DropdownMenuLabel className="text-xs text-muted-foreground">{v.gruppo}</DropdownMenuLabel>}
-                    <DropdownMenuItem disabled={v.disabled} onSelect={v.onSelect}>
-                      {Icona && <Icona className="mr-2 h-4 w-4" />}{v.etichetta}
-                    </DropdownMenuItem>
-                  </Fragment>
-                );
-              })}
+              <VociTendina voci={voci} />
             </DropdownMenuContent>
           </DropdownMenu>
         )}

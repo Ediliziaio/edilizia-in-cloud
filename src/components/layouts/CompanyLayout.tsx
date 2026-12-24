@@ -1,3 +1,4 @@
+import { IndietroApp } from "@/components/shared/TestataTelefono";
 import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
@@ -28,6 +29,7 @@ import { applyBrandTheme, clearBrandTheme } from "@/lib/brandTheme";
 import { applyBrandFavicon } from "@/lib/brandFavicon";
 import "@/styles/area-azienda.css";
 import "@/styles/cornice-azienda.css";
+import "@/styles/telefono-azienda.css";
 import "@/styles/area-azienda-scuro.css";
 import { useCustomCSS } from "@/hooks/useCustomCSS";
 import { useBreadcrumb } from "@/hooks/useBreadcrumb";
@@ -1662,6 +1664,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
 
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
+  const tornaIndietro = useCallback(() => navigate(-1), [navigate]);
 
   // Update document title
   useEffect(() => {
@@ -1783,7 +1786,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
             {/* Mobile: back arrow on sub-pages (no hamburger — bottom nav "App" replaces sidebar) */}
             {isSubPage && (
-              <Button variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
+              <Button data-indietro-app variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Button>
             )}
@@ -1903,11 +1906,13 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                 </div>
               }>
                 <SoftphoneProvider>
+                  <IndietroApp.Provider value={isSubPage && !location.pathname.startsWith("/azienda/impostazioni") ? tornaIndietro : null}>
                   {verificareDelega ? (
                     <DelegatedCompanyContent companyId={commercialistaCompanyId} effectiveCompanyId={effectiveCompany?.id}>
                       {contenutoAzienda}
                     </DelegatedCompanyContent>
                   ) : contenutoAzienda}
+                  </IndietroApp.Provider>
                   {!deferredRealtimeReady && <DopoPrimaPagina onReady={attivaServiziSecondari} />}
                 </SoftphoneProvider>
               </Suspense>

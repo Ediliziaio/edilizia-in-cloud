@@ -582,6 +582,24 @@ export default function MezziList() {
             </button>
           )}
         </p>
+      ) : per === "elenco" && isMobile ? (
+        // Da telefono le stesse righe degli altri raggruppamenti, una sotto l'altra: il posto e il tipo insieme.
+        <ul className="elenco-telefono" aria-label={tr("Elenco")}>
+          {filtrati.map((m) => (
+            <RigaMezzo
+              key={m.id}
+              mezzo={m}
+              copertina={m.foto_path ? copertine?.get(m.foto_path) : undefined}
+              scadenze={perMezzo.get(m.id) ?? []}
+              nGuasti={guastiPerMezzo.get(m.id) ?? 0}
+              disponibilita={disponibilita?.get(m.id)}
+              ultimaVista={ultimeViste?.get(m.id)}
+              mancanze={mancanzePer.get(m.id)}
+              mostra="posto"
+              libero={libero}
+            />
+          ))}
+        </ul>
       ) : per === "elenco" ? (
         <ElencoMezzi
           righe={filtrati}

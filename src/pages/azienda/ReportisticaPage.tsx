@@ -130,7 +130,7 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
   // Nell'area superadmin titolo e icona sono già nella testata della pagina: qui restano le schede.
   if (senzaTitolo) return (
     <Tabs value={activeTab} onValueChange={cambiaScheda} className="space-y-3">
-      <WorkspaceTabs label={tr("Reportistica")} items={voci} selected={activeTab} />
+      <WorkspaceTabs label={tr("Reportistica")} items={voci} selected={activeTab} onCambia={cambiaScheda} />
       {pannelli}
     </Tabs>
   );

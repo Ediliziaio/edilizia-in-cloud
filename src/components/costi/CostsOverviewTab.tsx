@@ -317,7 +317,7 @@ export function CostsOverviewTab({
     <>
       {telefono ? (
         <>
-          {periodo}
+          <ComandiPagina filtri={periodo} />
           <KpiMobili
             voci={[
               { label: tr("Totale {labelPeriodo}", { labelPeriodo }), valore: formatCurrency(totalePeriodo), tono: "text-[color:var(--blu)]" },
@@ -330,7 +330,7 @@ export function CostsOverviewTab({
       ) : (
         <>
         {/* Fino a 1280: il periodo sta accanto al titolo, così i numeri tengono tutta la larghezza. */}
-        {stretto && <ComandiPagina azioni={periodo} />}
+        {stretto && <ComandiPagina filtri={periodo} />}
         <OperationalSummary compatto fascia label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={stretto ? undefined : periodo}>
           <OperationalSummaryMetric
             label={tr("Totale {labelPeriodo}", { labelPeriodo })}

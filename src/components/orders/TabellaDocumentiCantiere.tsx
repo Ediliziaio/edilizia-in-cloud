@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import "./TabellaDocumentiCantiere.css";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -50,6 +52,8 @@ const STATI: Record<string, { label: string; classe: string }> = {
   },
 };
 
+const TONO: Record<string, TonoStato> = { inviato: "arancio", approvato: "verde", rifiutato: "rosso", bozza: "grigio", firmata: "blu" };
+
 const statoDocumento = (d: DocumentoCantiere) =>
   STATI[d.tipo === "giornale" ? statoGiornale(d.riga) : statoDi(d.riga)];
 const cantiereDi = (d: DocumentoCantiere) =>
@@ -95,6 +99,7 @@ export function TabellaDocumentiCantiere({
   /* La colonna «Tipo» distingue rapportino e pagina di giornale. Dove arrivano solo rapportini
      — l'elenco di Commesse → Rapportini, dal 30/11/2026 — direbbe sempre la stessa parola:
      si toglie, invece di sprecare larghezza in una tabella già fitta. */
+  const telefono = useIsMobile();
   const conTipo = righe.some((d) => d.tipo === "giornale");
   const [pagina, setPagina] = useState(0);
   const pagine = Math.max(1, Math.ceil(righe.length / 50));
@@ -116,8 +121,47 @@ export function TabellaDocumentiCantiere({
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-[7.25rem]" : "w-20", "px-3 py-2 font-medium") },
   ]);
   const ordinate = tab.ordina(righe);
+  const vistaTelefono = () => (
+    <>
+      {selezione && selezione.quanti > 0 && (
+        <label className="flex min-h-10 items-center gap-3 border-b px-3 text-xs text-muted-foreground">
+          <Checkbox aria-label={t("Seleziona tutti i rapportini da approvare")} checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false} onCheckedChange={() => selezione.onTutti()} />
+          {t("Seleziona tutti i rapportini da approvare")}
+        </label>
+      )}
+      <ElencoTelefono etichetta={t("Elenco rapportini")}>
+        {ordinate.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
+          const giornale = d.tipo === "giornale";
+          const stato = giornale ? statoGiornale(d.riga) : statoDi(d.riga);
+          const presenti = giornale
+            ? d.riga.personale_presente != null && t("{n} presenze", { n: d.riga.personale_presente })
+            : personeDi(d.riga).map((p) => p.nome).join(", ");
+          const scelta = selezione && !giornale && selezione.selezionabile(d.riga);
+          const foto = fotoDi(d);
+          return (
+            <RigaElenco
+              key={d.chiave}
+              segno={scelta && (
+                <Checkbox aria-label={t("Seleziona il rapportino: {cantiere}, {data}", { cantiere: cantiereDi(d), data: d.data })}
+                  checked={selezione.scelti.has(d.riga.id)} onCheckedChange={() => selezione.onAlterna(d.riga.id)} />
+              )}
+              scelta={!!scelta && selezione.scelti.has(d.riga.id)}
+              titolo={commessaInColonna(d.riga.order) || (giornale ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga))}
+              nota={note(format(parseISO(d.data), "dd/MM/yyyy"), giornale && t("Giornale lavori"), clienteCommessa(d.riga.order))}
+              altraNota={note(presenti, descrizioneDi(d) || t("Nessuna descrizione"), foto > 0 && t("{n} foto", { n: foto }))}
+              valore={giornale ? null : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`}
+              stato={<StatoRiga tono={TONO[stato]}>{t(STATI[stato].label)}</StatoRiga>}
+              etichetta={t(giornale ? "Apri giornale lavori: {cantiere}, {data}" : "Apri rapportino: {cantiere}, {data}", { cantiere: cantiereDi(d), data: d.data })}
+              {...(giornale ? { href: linkGiornale(d.riga) } : { onApri: () => onApri(d.riga.id) })}
+            />
+          );
+        })}
+      </ElencoTelefono>
+    </>
+  );
   return (
     <>
+      {telefono ? vistaTelefono() : <>
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
       <div className="documenti-cantiere overflow-x-auto">
         <table
@@ -319,6 +363,7 @@ export function TabellaDocumentiCantiere({
           </tbody>
         </table>
       </div>
+      </>}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-slate-500">
         <span>
           {t("{da}–{a} di {totale} documenti", { da: attuale * 50 + 1, a: Math.min((attuale + 1) * 50, righe.length), totale: righe.length })}

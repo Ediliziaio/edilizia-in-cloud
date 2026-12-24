@@ -16,9 +16,7 @@ import { OperationalTable } from "@/components/orders/OperationalTable";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { listaSopralluoghiBacheca } from "@/lib/api/surveysBoard";
@@ -40,7 +38,6 @@ import {
 } from "@/components/ui/select";
 import { Map as IconaScheda,
   ClipboardList,
-  Plus,
   MapPin,
   Search,
   Calendar,
@@ -291,7 +288,6 @@ export default function SopralluoghiList() {
   const filtri = useMemo(() => leggiFiltriBacheca(params), [params]);
   // Telefono: sempre l'elenco a righe (la bacheca a colonne è da tablet in su).
   const telefono = useIsMobile(640);
-  const slotAzioni = useSlotAzioniSezione(640);
   const vista = !telefono && params.get("sop_vista") === "pipeline" ? "pipeline" : "elenco";
   const [pagina, setPagina] = useState(1);
   const [daPianificare, setDaPianificare] = useState<SopralluogoBacheca | null>(
@@ -399,15 +395,9 @@ export default function SopralluoghiList() {
 
   return (
     <div className="min-w-0 space-y-3">
-      {/* Telefono: «+» tondo sulla riga delle sezioni di Commesse, niente titolo (lo dice la pillola). */}
-      {slotAzioni && puoCreare && createPortal(
-        <Button asChild size="icon" className="h-9 w-9 rounded-full bg-orange-600 hover:bg-orange-700">
-          <Link to="/azienda/sopralluoghi/nuovo" aria-label={t("Nuovo sopralluogo")}><Plus className="h-4 w-4" /></Link>
-        </Button>, slotAzioni)}
       {/* Testata comune delle schede di Commesse (25/11/2026): niente frase sotto il titolo,
           «Modelli e impostazioni» nel «⋯», «Nuovo» arancio sfumato come «Nuova Commessa». */}
       <TestataScheda
-        className={cn(slotAzioni && "hidden")}
         icona={IconaScheda} titolo={t("Sopralluoghi")}
         altre={permessi.isAdmin || permessi.canViewSettingsCustomization ? [{ etichetta: t("Modelli e impostazioni"), icona: Settings, onSelect: () => vaiA("/azienda/impostazioni/sopralluoghi") }] : undefined}
         nuovo={puoCreare ? { etichetta: t("Nuovo sopralluogo"), onClick: () => vaiA("/azienda/sopralluoghi/nuovo") } : undefined}

@@ -4,6 +4,8 @@
  * Vista d'insieme di tutti i carichi/scarichi (warehouse_movements) della company
  * nel periodo selezionato, con filtri tipo/periodo/ricerca, riepilogo e export CSV.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -55,6 +57,7 @@ const PERIOD_LABEL: Record<PeriodKey, string> = {
 
 export default function WarehouseMovementsTab({ companyId, warehouseFilter, sottoViste }: Props) {
   const t = useT();
+  const telefono = useIsMobile();
   const permissions = usePermissions();
   const canViewCosts = !permissions.isLoading && permissions.canViewCosts;
   // 26/11/2026: si parte dagli ultimi 90 giorni (a 30 la pagina era spesso vuota).
@@ -213,6 +216,17 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
       ) : (
         <Card>
           <CardContent className="p-0">
+              {telefono ? (
+                <ElencoTelefono etichetta={t("Movimenti")}>
+                  {filtered.slice(0, mostrate).map((m) => (
+                    <RigaElenco key={m.id} titolo={m.itemName} onApri={() => setArticoloAperto(m.stock_item_id)}
+                      nota={note(format(new Date(m.created_at), "dd/MM/yy HH:mm"), m.orderCode, m.performerName)}
+                      altraNota={note(m.lot_number && `${t("Lotto")} ${m.lot_number}`, m.notes && senzaSiglaDoppia(m.notes))}
+                      valore={<span className={m.movement_type === "carico" ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{m.movement_type === "carico" ? "+" : "−"}{formattaQuantitaMovimento(Number(m.quantity))}{m.unit ? ` ${m.unit}` : ""}</span>}
+                      stato={m.rientro_commessa ? t("Reso da cantiere") : m.movement_type === "carico" ? t("Carico") : t("Scarico")} />
+                  ))}
+                </ElencoTelefono>
+              ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader className="[&_th]:h-9 [&_th]:text-xs sm:[&_th]:px-2.5">
@@ -273,6 +287,7 @@ export default function WarehouseMovementsTab({ companyId, warehouseFilter, sott
                 </TableBody>
               </Table>
             </div>
+              )}
             {filtered.length > mostrate && (
               <div className="border-t px-3 py-2 text-center">
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setMostrate((n) => n + 300)}>{t("Mostra altri {valore} di {n}", { valore: Math.min(300, filtered.length - mostrate), n: filtered.length - mostrate })}</Button>

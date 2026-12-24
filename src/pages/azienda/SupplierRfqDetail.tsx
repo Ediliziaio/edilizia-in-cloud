@@ -1,5 +1,6 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { SintesiOfferte } from "@/components/acquisti/SintesiOfferte";
@@ -89,6 +90,7 @@ export default function SupplierRfqDetail() {
   const rfqId = useIdDocumento(rfqIdIndirizzo);
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
+  const telefono = useIsMobile();
   const { effectiveCompany } = useAuth();
   const {
     rfq, items, fornitori, quotes, isLoading,
@@ -258,47 +260,34 @@ export default function SupplierRfqDetail() {
     catch(e){toast.error(tTesto("Impossibile scaricare il PDF"),{description:e instanceof Error ? e.message : tTesto("Riprova.")});}
     finally{setDownloadingFor(null);}
   };
-  return (
-    <div className="riquadri-commessa space-y-3 pb-10">
-      {/* ═══ TESTATA — come la bolla: numero, stato, azioni sulla stessa riga ═══ */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-          {!inPopup && (
-            <Button variant="ghost" size="sm" className="shrink-0" aria-label={tTesto("Torna alle richieste d'offerta")} onClick={() => navigate("/azienda/ordini?tab=offerte")}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          )}
-          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileQuestion className="size-5" /></span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
+  const offertaBloccata = editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending;
+  const scegliOfferta = () => {
+                  const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
+                  if (scelto) setAggiudicaA(scelto);
+                  else document.getElementById("rdo-scelta")?.focus();
+                };
+  const statoRdo = <>
               <Badge className={`${RDO_STATUS_COLORS[rfq.status] ?? ""} text-xs font-medium`}>{tTesto(RDO_STATUS_LABELS[rfq.status] ?? rfq.status)}</Badge>
               {rfq.purchase_order_id && (
                 <Link to={`/azienda/ordini-acquisto/${rfq.purchase_order_id}`} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-200">
                   {tTesto("Apri ordine")} <ExternalLink className="h-3 w-3" />
                 </Link>
               )}
-            </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+  </>;
+  const dettagliRdo = <>
               <span>{rfq.rfq_number}</span>
               <span>{tTesto(inviate === 1 ? "· {n} richiesta inviata" : "· {n} richieste inviate", { n: inviate })}</span>
               <span>{tTesto("· creata il {created_at}", { created_at: String(dataIt(rfq.created_at) ?? "") })}</span>
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+  </>;
+  const azioniRdo = <>
           <NuovaAttivitaCollegata kind="supplier_rfqs" id={rfq.id} className={BOTTONE_SECONDARIO} />
           {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && <>
             {haRisposte && confrontoVisibile && !chiusa && (
               <Button
                 size="sm"
-                className={BOTTONE_SECONDARIO}
-                disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending}
-                onClick={() => {
-                  const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
-                  if (scelto) setAggiudicaA(scelto);
-                  else document.getElementById("rdo-scelta")?.focus();
-                }}
+                className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
+                disabled={offertaBloccata}
+                onClick={scegliOfferta}
               >
                 <Trophy className="h-4 w-4" />
                 {migliori.size===1?tTesto("Crea ordine da offerta"):tTesto("Esamina le offerte")}
@@ -314,8 +303,37 @@ export default function SupplierRfqDetail() {
               {tTesto("Annulla richiesta")}
             </Button>
           </>}
+  </>;
+  return (
+    <div className="riquadri-commessa space-y-3 pb-10">
+      {/* ═══ TESTATA — come la bolla: numero, stato, azioni sulla stessa riga ═══ */}
+      {telefono ? (
+        <TestataScheda titolo={rfq.titolo} icona={FileQuestion} azioni={azioniRdo} sotto={<>{statoRdo}{dettagliRdo}</>}
+          indietro={inPopup ? undefined : { etichetta: tTesto("Torna alle richieste d'offerta"), onClick: () => navigate("/azienda/ordini?tab=offerte") }}
+          nuovo={rfq.status !== "aggiudicata" && rfq.status !== "annullata" && haRisposte && confrontoVisibile && !chiusa
+            ? { etichetta: migliori.size === 1 ? tTesto("Crea ordine da offerta") : tTesto("Esamina le offerte"), icona: Trophy, disabled: offertaBloccata, onClick: scegliOfferta } : undefined} />
+      ) : (
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+          {!inPopup && (
+            <Button variant="ghost" size="sm" className="shrink-0" aria-label={tTesto("Torna alle richieste d'offerta")} onClick={() => navigate("/azienda/ordini?tab=offerte")}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileQuestion className="size-5" /></span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
+              {statoRdo}
+            </div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              {dettagliRdo}
+            </p>
+          </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">{azioniRdo}</div>
       </div>
+      )}
 
       <RdoDettagliCard
         key={rfq.id}

@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { UserCheck, Plus, Pencil, Trash2, Loader2, Percent, DollarSign, Receipt, UserPlus, Check, Copy, Settings2 } from "lucide-react";
@@ -326,9 +327,11 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
             <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
               <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
             </Button>
-            <Button onClick={handleCreate} size="sm" className="w-full sm:w-auto shrink-0" disabled={soloLettura}>
-              <Plus className="h-4 w-4 mr-2" aria-hidden="true" />{t("Nuovo venditore")}
-            </Button>
+            <NuovoInTestata dati={{ etichetta: t("Nuovo venditore"), onClick: handleCreate, disabled: soloLettura }}>
+              <Button onClick={handleCreate} size="sm" className="w-full sm:w-auto shrink-0" disabled={soloLettura}>
+                <Plus className="h-4 w-4 mr-2" aria-hidden="true" />{t("Nuovo venditore")}
+              </Button>
+            </NuovoInTestata>
           </div>
         </div>
       </CardHeader>

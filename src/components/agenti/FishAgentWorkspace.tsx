@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import {GuidaSettore} from "./CentroProve";
 import { useFishAssistanceCapabilities } from "@/lib/fishAssistanceCapabilities";
 import { FishAssistanceSetup } from "./FishAssistanceSetup";
@@ -25,13 +27,12 @@ import {
   Loader2,
   MessageSquare,
   Mic,
-  MoreHorizontal,
   Phone,
   Save,
   Settings2,
   Wrench,
 } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -202,6 +203,7 @@ export function FishAgentWorkspace({
   historyHref?: string;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
   const client = useQueryClient();
   const { isAdmin } = usePermissions();
   const auth = useAuth();
@@ -642,9 +644,41 @@ export function FishAgentWorkspace({
       t("Flusso caricato nella bozza. Personalizza e salva prima della prova."),
     );
   }
+  const nonSalvabile = !canManage || save.isPending || (!status.data?.keyConfigured && !localPreview) || (binding?.enabled && !dirty && ready);
+  const fraseSalvataggio = save.isPending
+    ? t("Salvataggio…")
+    : dirty
+    ? t("Modifiche da salvare")
+    : status.isPending
+    ? t("Caricamento…")
+    : localPreview
+    ? t("Bozza locale")
+    : binding?.fish_agent_id
+    ? status.data?.synchronized === false
+    ? t("Da preparare")
+    : t("Bozza sincronizzata")
+    : t("Da collegare");
+  const azioni = <>
+            {tab !== "simulazioni" && (
+              <Button size="sm" variant="outline" onClick={() => setTab("simulazioni")}>
+                <FlaskConical className="mr-1.5 size-3.5" /> {t("Prova agente")}
+              </Button>
+            )}
+            {historyHref && (
+              <Button asChild size="sm" variant="outline">
+                <Link to={historyHref}><MessageSquare className="mr-1.5 size-3.5" /> {t("Chiamate nel Centralino")}</Link>
+              </Button>
+            )}
+  </>;
   return (
     <div className="eic-workspace min-w-0 text-foreground">
       <header className="mb-3">
+        {telefono ? (
+          <TestataScheda titolo={form.name || t("Il tuo agente")} indietro={{ etichetta: t(backLabel), onClick: onBack }} azioni={azioni}
+            sotto={<><span>{t("Agente vocale · Fish Audio · {stato}", { stato: binding?.enabled ? t("Attivo") : t("Bozza") })}</span>
+              <span role="status" className={cn(dirty && "rounded-md bg-orange-100 px-1.5 font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200")}>{fraseSalvataggio}</span></>}
+            nuovo={{ etichetta: binding?.enabled ? t("Metti in pausa e salva") : t("Salva bozza"), icona: Save, disabled: nonSalvabile, onClick: () => save.mutate() }} />
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Button
@@ -667,16 +701,7 @@ export function FishAgentWorkspace({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
-            {tab !== "simulazioni" && (
-              <Button size="sm" variant="outline" className="max-sm:hidden" onClick={() => setTab("simulazioni")}>
-                <FlaskConical className="mr-1.5 size-3.5" /> {t("Prova agente")}
-              </Button>
-            )}
-            {historyHref && (
-              <Button asChild size="sm" variant="outline" className="max-sm:hidden">
-                <Link to={historyHref}><MessageSquare className="mr-1.5 size-3.5" /> {t("Chiamate nel Centralino")}</Link>
-              </Button>
-            )}
+            {azioni}
             <span
               role="status"
               className={
@@ -685,29 +710,12 @@ export function FishAgentWorkspace({
                   : "max-sm:mr-auto text-xs text-muted-foreground"
               }
             >
-              {save.isPending
-                ? t("Salvataggio…")
-                : dirty
-                  ? t("Modifiche da salvare")
-                  : status.isPending
-                    ? t("Caricamento…")
-                    : localPreview
-                      ? t("Bozza locale")
-                      : binding?.fish_agent_id
-                      ? status.data?.synchronized === false
-                        ? t("Da preparare")
-                        : t("Bozza sincronizzata")
-                      : t("Da collegare")}
+              {fraseSalvataggio}
             </span>
             <Button
               size="sm"
               onClick={() => save.mutate()}
-              disabled={
-                !canManage ||
-                save.isPending ||
-                (!status.data?.keyConfigured && !localPreview) ||
-                (binding?.enabled && !dirty && ready)
-              }
+              disabled={nonSalvabile}
               className="eic-motion-button"
             >
               {save.isPending ? (
@@ -717,26 +725,9 @@ export function FishAgentWorkspace({
               )}
               {binding?.enabled ? t("Metti in pausa e salva") : t("Salva bozza")}
             </Button>
-            {/* Telefono: resta in vista solo il salvataggio, il resto sta qui. */}
-            {(tab !== "simulazioni" || historyHref) && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="icon" variant="outline" className="size-9 sm:hidden" aria-label="Altre azioni">
-                    <MoreHorizontal aria-hidden="true" className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {tab !== "simulazioni" && (
-                    <DropdownMenuItem onSelect={() => setTab("simulazioni")}><FlaskConical className="mr-2 size-4" /> {t("Prova agente")}</DropdownMenuItem>
-                  )}
-                  {historyHref && (
-                    <DropdownMenuItem asChild><Link to={historyHref}><MessageSquare className="mr-2 size-4" /> {t("Chiamate nel Centralino")}</Link></DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
           </div>
         </div>
+        )}
         {binding?.enabled && dirty && (
           <p className="mt-3 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
             {t("Salvando, metti in pausa l’agente sulla linea. Dopo la prova, la versione aggiornata va pubblicata e riattivata.")}
@@ -745,7 +736,7 @@ export function FishAgentWorkspace({
       </header>
       <Tabs value={tab} onValueChange={setTab}>
         <div className="eic-barra-fissa">
-          <WorkspaceTabs items={tabs} selected={tab} label={t("Gestione dell’agente")} />
+          <WorkspaceTabs items={tabs} selected={tab} label={t("Gestione dell’agente")} onCambia={setTab} />
         </div>
         <div className="pt-3">
           {status.isError && (

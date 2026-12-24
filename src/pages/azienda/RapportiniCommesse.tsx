@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
@@ -680,6 +681,7 @@ const TD = "px-3 py-2 tabular-nums text-sm text-slate-700";
 
 function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, c) => Math.max(m, c.ore), 0);
   type Riga = ReturnType<typeof perCantiere>[number];
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
@@ -695,6 +697,17 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (c) => c.ultimo, destra: true },
     { chiave: "apri", titolo: t("Apri commessa"), ultima: true, nascosta: true, classe: "w-9" },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Cantieri")}>
+      {righe.map((c) => (
+        <RigaElenco key={c.orderId} titolo={c.nome} onApri={() => onScegli(c.orderId)}
+          nota={note(c.codice, t(c.rapportini === 1 ? "{n} rapportino" : "{n} rapportini", { n: c.rapportini }), t(c.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: c.giorni }), t(c.persone === 1 ? "{n} persona" : "{n} persone", { n: c.persone }))}
+          valore={ore(c.ore)}
+          stato={c.daApprovare > 0 ? <StatoRiga tono="arancio">{t("{n} da approvare", { n: c.daApprovare })}</StatoRiga> : conCosti && c.costo ? formatCurrency(c.costo) : c.ultimo ? giornoBreve(c.ultimo) : null}
+          azioni={<Link to={`/azienda/ordini/${c.orderId}`} aria-label={t("Apri la commessa {nome}", { nome: String(c.nome ?? "") })} className="flex size-10 items-center justify-center text-muted-foreground"><ArrowUpRight className="h-4 w-4" /></Link>} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
@@ -764,6 +777,7 @@ function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoCol
 
 function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, p) => Math.max(m, p.ore), 0);
   type Riga = ReturnType<typeof perPersona>[number];
   const mediaDi = (p: Riga) => (!p.giorni || p.ore === 0 ? 0 : p.ore / p.giorni);
@@ -775,6 +789,16 @@ function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLE
     { chiave: "media", titolo: t("Ore per giorno"), valore: mediaDi, destra: true },
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (p) => p.ultimo, destra: true },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Persone")}>
+      {righe.map((p) => (
+        <RigaElenco key={p.chiave} titolo={p.nome} onApri={() => onScegli(p.chiave)}
+          nota={note(p.ditta && t("Ditta"), t(p.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: p.giorni }), t(p.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: p.cantieri }), p.giorni && p.ore > 0 && `${t("Ore per giorno")} ${numeroOre(mediaDi(p))}`)}
+          valore={p.ore === 0 && p.ditta ? t("Solo presenza") : ore(p.ore)}
+          stato={p.ultimo ? giornoBreve(p.ultimo) : null} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />

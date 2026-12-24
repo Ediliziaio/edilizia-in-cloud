@@ -142,7 +142,7 @@ import { ModalitaLavoroCard } from "@/components/orders/ModalitaLavoroCard";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { OrderAssistenzaTab, OrderAssistenzaAlert } from "@/components/orders/OrderAssistenzaTab";
 // ── New sub-components ──────────────────────────────────────────
-import { OrdineDetailHeader } from "@/components/orders/OrdineDetailHeader";
+import { DatiCommessaTelefono, OrdineDetailHeader } from "@/components/orders/OrdineDetailHeader";
 import { StrisciaSilvioCommessa } from "@/components/silvio-commessa/StrisciaSilvioCommessa";
 import { CompletaConSilvio } from "@/components/silvio-commessa/CompletaConSilvio";
 import { PianoDiVoloCommessa } from "@/components/silvio-commessa/PianoDiVoloCommessa";
@@ -1712,6 +1712,12 @@ function OrderDetailInner() {
     permissions.canViewOrderAmounts && contractLink.data?.workflow_kind !== "contratto" &&
     visteEconomiche.some(v => v.value === "margini") && !inAppalto && !operationalIntervention && !interna;
   const mostraConto = puoAprireConto && contoAperto === id;
+  const nomeCliente = order.customer
+    ? nomeClienteProfilo(order.customer)
+    : interna ? t("Commessa interna") : order.client_name?.trim() || (order.customer_id ? t("Cliente non disponibile") : inAppalto ? t("Committente non collegato") : t("Cliente da collegare"));
+  const referente = order.order_type === "appaltatore_lavoro" && order.customer?.business_name
+    ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined;
+
   return (
     // Presentazione condivisa per testata, navigazione e riepiloghi delle commesse.
     <div id="order-detail-overview" className="commessa-workspace min-h-screen scroll-mt-4">
@@ -1732,17 +1738,13 @@ function OrderDetailInner() {
         orderCode={order.order_code || "—"}
         descrizione={order.description}
         dataCreazione={order.created_at}
-        nomeCliente={
-          order.customer
-            ? nomeClienteProfilo(order.customer)
-            : interna ? t("Commessa interna") : order.client_name?.trim() || (order.customer_id ? t("Cliente non disponibile") : inAppalto ? t("Committente non collegato") : t("Cliente da collegare"))
-        }
-        referente={order.order_type === "appaltatore_lavoro" && order.customer?.business_name
-          ? [order.customer.first_name, order.customer.last_name].filter(Boolean).join(" ") : undefined}
+        nomeCliente={nomeCliente}
+        referente={referente}
         orderType={order.order_type}
         onModifica={modificaCommessa}
         canEdit={permissions.canEditOrders && !operationalIntervention}
         azioniTelefono={isMobile ? azioniRapide : undefined}
+        onNuovaAttivita={permissions.canViewOrders ? () => setTaskDialogOpen(true) : undefined}
         // Tutto in alto a destra, accanto a «Modifica» (23/12/2026): prima erano due righe intere sotto la testata.
         azioni={isMobile ? undefined : azioniRapide}
         // Fase 2: «Completa al 34 %» e «Completa con Silvio», dietro lo stesso interruttore.
@@ -1768,6 +1770,7 @@ function OrderDetailInner() {
           }}
         >
           <OrderDetailNavigation selected={activeTab} operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
+          {isMobile && <DatiCommessaTelefono orderCode={order.order_code || "—"} nomeCliente={nomeCliente} referente={referente} orderType={order.order_type} dataCreazione={order.created_at} />}
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}

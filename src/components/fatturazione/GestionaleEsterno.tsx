@@ -176,7 +176,8 @@ export function GestionaleEsternoAzioni({ companyId }: { companyId: string }) {
   if (isLoading) return null;
 
   // Stesso posto e stesso aspetto di «Nuovo documento» nell'hub nativo.
-  const primario = BOTTONE_NUOVO;
+  // Da telefono è il bottone in fondo alla testata: non crea niente, quindi col suo segno e non col «+».
+  const primario = `${BOTTONE_NUOVO} icona-propria`;
 
   if (!integration) {
     return (

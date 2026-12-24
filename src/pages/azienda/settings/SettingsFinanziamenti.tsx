@@ -15,6 +15,7 @@
  * I testi di questa pagina lo dicono.
  */
 
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -214,9 +215,11 @@ function TabellePrestiti() {
               {tr("Calcolatore")}
             </Link>
           </Button>
-          <PulsanteNuovaTabella puoModificare={puoModificare} size="sm">
-            {tr("Nuova tabella")}
-          </PulsanteNuovaTabella>
+          <NuovoInTestata dati={{ etichetta: tr("Nuova tabella"), onClick: () => navigate("/azienda/impostazioni/finanziamenti/nuova"), disabled: !puoModificare, title: proprietaComandoSpento(puoModificare).title }}>
+            <PulsanteNuovaTabella puoModificare={puoModificare} size="sm">
+              {tr("Nuova tabella")}
+            </PulsanteNuovaTabella>
+          </NuovoInTestata>
         </div>
       </div>
 

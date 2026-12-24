@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { maturatoMenoCosti, TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
@@ -320,24 +321,26 @@ export const OrdersTable = React.memo(function OrdersTable({
   return (
     <Card>
       {/* Le schede solo da telefono: dal tablet in su c'è la tabella con le sue colonne (24/12/2026). */}
-      <div className="divide-y md:hidden">
+      <ElencoTelefono etichetta={t("Commesse")} className="md:hidden">
         {righe.map((riga) => {
           const order = riga.order;
           const { generale, totalIvato, collected, due, unitaInVendita: libera, listinoInVendita } = numeriRiga(riga);
           const stato = statoMostrato(order, mappaGenerali);
           const aperta = aperte.has(order.id);
+          const interna = eInterna(order);
+          const cliente = interna ? t("Commessa interna") : `${order.customer?.first_name ?? ""} ${order.customer?.last_name ?? ""}`.trim();
+          const passaggio = visibleColumns.has("pipeline") ? riferimentiPipeline?.get(order.id) ?? pipelineFallback : pipelineFallback;
+          const conImporto = mostraImporti && !interna;
           return (
-            // Due colonne: a sinistra codice e stato, descrizione, cliente; a
-            // destra il totale e quanto manda incassare. Prima tre righe con
-            // 16px di margine: una commessa prendeva 130px, ora ~64.
-            <div
+            // Per il titolare (23/11/2026): prima il nome del lavoro. Sotto codice e cliente, a destra importo e stato
+            // come in ogni elenco (24/12/2026); quanto manca da ricevere e il resto stanno nella seconda nota.
+            <RigaElenco
               key={order.id}
-              className={`flex items-center ${riga.livello === 1 ? "bg-muted/30 pl-4" : ""}`}
-            >
-              {riga.figlie.length > 0 && (
+              className={riga.livello === 1 ? "bg-muted/30 pl-4" : undefined}
+              segno={riga.figlie.length > 0 && (
                 <button
                   type="button"
-                  className="ml-1 flex size-11 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted"
+                  className="-ml-2 flex size-10 items-center justify-center rounded text-muted-foreground"
                   aria-expanded={aperta}
                   aria-label={aperta ? t("Chiudi le commesse dentro") : t("Apri le {n} commesse dentro", { n: riga.figlie.length })}
                   onClick={() => apriChiudi(order.id)}
@@ -345,52 +348,27 @@ export const OrdersTable = React.memo(function OrdersTable({
                   {aperta ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                 </button>
               )}
-              <Link
-                to={`/azienda/ordini/${order.id}`}
-                className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 px-3 py-2.5 transition-colors hover:bg-muted/50 active:bg-muted"
-              >
-              {/* Per il titolare (23/11/2026): prima il nome del lavoro, poi lo stato in una pillola
-                  colorata e il cliente; il codice in fondo, piccolo. Prima il codice era la prima cosa. */}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold leading-snug">{order.description || "—"}</p>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
-                  {stato && (
-                    <PillolaStato colore={stato.color} className="max-w-[55%] shrink-0 px-2 py-px text-[11px]">
-                      {stato.fisso ? t(stato.name) : stato.name}
-                    </PillolaStato>
-                  )}
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">
-                    {eInterna(order) ? t("Commessa interna") : order.customer ? `${order.customer.first_name ?? ""} ${order.customer.last_name ?? ""}`.trim() : ""}
-                  </span>
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground">
-                  <span className="shrink-0 font-mono">{order.order_code || "—"}</span>
-                  {previousReasons[order.id]?.length > 0 && <span className="text-amber-800">{t("Anno {anno} · {motivi}", { anno: String(new Date(order.created_at).getFullYear() ?? ""), motivi: previousReasons[order.id].join(" · ") })}</span>}
-                  {order.order_type === "appaltatore_lavoro" && (
-                    <HardHat className="h-3 w-3 shrink-0 text-amber-600" aria-label={t("Lavoro per appaltatore")} />
-                  )}
+              href={`/azienda/ordini/${order.id}`}
+              titolo={order.description || "—"}
+              nota={note(order.order_code || "—", cliente)}
+              valore={!conImporto ? null : libera ? <span className="font-normal text-muted-foreground">{formatCurrency(totalIvato)} {t("listino")}</span>
+                : (generale && riga.figlie.length === 0) || (generale && totalIvato === 0 && listinoInVendita > 0) ? "—" : formatCurrency(totalIvato)}
+              stato={stato && <span className="inline-flex max-w-full items-center gap-1.5"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: stato.color }} /><span className="truncate">{stato.fisso ? t(stato.name) : stato.name}</span></span>}
+              altraNota={(conImporto && (due > 0 || (!libera && collected > 0) || (generale && listinoInVendita > 0))) || previousReasons[order.id]?.length > 0 || order.order_type === "appaltatore_lavoro" || passaggio !== pipelineFallback || (riga.livello === 0 && !!mappaGenerali?.size) ? (
+                <span className="flex min-w-0 items-center gap-x-2">
+                  {conImporto && (due > 0 ? <StatoRiga tono="arancio">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</StatoRiga>
+                    : !libera && collected > 0 ? <StatoRiga tono="verde">✓ {t("Saldato")}</StatoRiga> : null)}
+                  {conImporto && generale && listinoInVendita > 0 && <span>{t("in vendita {importo}", { importo: formatCurrencyCompact(listinoInVendita) })}</span>}
+                  {order.order_type === "appaltatore_lavoro" && <HardHat className="h-3 w-3 shrink-0 text-allerta-600" aria-label={t("Lavoro per appaltatore")} />}
                   {riga.livello === 0 && <SegnoGenerale order={order} mappa={mappaGenerali} compatto />}
-                  {visibleColumns.has("pipeline") && (riferimentiPipeline?.get(order.id) ?? pipelineFallback) !== pipelineFallback && <span className="max-w-full truncate">{riferimentiPipeline?.get(order.id)}</span>}
-                </div>
-              </div>
-              {mostraImporti && !eInterna(order) && <div className="max-w-[45%] shrink-0 break-words text-right tabular-nums">
-                {libera ? (
-                  <p className="text-sm leading-tight text-muted-foreground">{formatCurrency(totalIvato)} <span className="text-[11px]">{t("listino")}</span></p>
-                ) : (
-                  <p className="text-sm font-bold leading-tight">{(generale && riga.figlie.length === 0) || (generale && totalIvato === 0 && listinoInVendita > 0) ? "—" : formatCurrency(totalIvato)}</p>
-                )}
-                {generale && listinoInVendita > 0 && <p className="text-[11px] text-muted-foreground">{t("in vendita {importo}", { importo: formatCurrencyCompact(listinoInVendita) })}</p>}
-                {due > 0 ? (
-                  <p className="text-[11px] font-medium text-allerta-600 dark:text-allerta-400">{t("da ricevere {importo}", { importo: formatCurrencyCompact(due) })}</p>
-                ) : libera ? null : collected > 0 ? (
-                  <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">✓ {t("Saldato")}</p>
-                ) : null}
-              </div>}
-              </Link>
-            </div>
+                  {passaggio !== pipelineFallback && <span className="min-w-0 truncate">{passaggio}</span>}
+                  {previousReasons[order.id]?.length > 0 && <StatoRiga tono="arancio">{t("Anno {anno} · {motivi}", { anno: String(new Date(order.created_at).getFullYear() ?? ""), motivi: previousReasons[order.id].join(" · ") })}</StatoRiga>}
+                </span>
+              ) : undefined}
+            />
           );
         })}
-      </div>
+      </ElencoTelefono>
 
       <div className="hidden md:block">
       {/* Bulk Actions Bar */}

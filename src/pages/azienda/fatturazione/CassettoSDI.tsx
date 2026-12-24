@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { originaleSdi } from "@/lib/fatturazione/scaricaXml";
 import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
@@ -240,6 +241,20 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       {/* Table */}
       <Card>
         <CardContent className="p-0">
+          {isMobile && !isLoading && !isError && filtered.length > 0 ? (
+            <ElencoTelefono etichetta={t("Cassetto SDI")}>
+              {filtered.map((doc) => (
+                <RigaElenco key={doc.id} titolo={nomeCliente(doc.cliente_snapshot as never) || "—"}
+                  nota={note(doc.numero, formatDateShort(doc.data_emissione), doc.sdi_notifica_tipo)}
+                  altraNota={doc.sdi_id_trasmissione && `${t("ID Trasmissione")} ${doc.sdi_id_trasmissione}`}
+                  valore={formatCurrency(doc.totale_documento)}
+                  stato={<FaseSdiBadge doc={doc} />}
+                  {...(puoReinviare(doc) && !isInvioInCorso(doc)
+                    ? { onApri: () => navigate(`/azienda/documenti/${doc.id}`), etichetta: `${t("Correggi e rimanda")}: ${doc.numero}` }
+                    : doc.sdi_file_xml_url || doc.sdi_id_trasmissione ? { onApri: () => void handlePreviewXml(doc.id, doc.numero), etichetta: `${t("Visualizza XML")}: ${doc.numero}` } : {})} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -341,6 +356,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
               </TableBody>
             </Table>
           </div>
+          )}
         </CardContent>
       </Card>
 

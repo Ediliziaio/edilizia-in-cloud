@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { NomeRata } from "./NomeRata";
 /**
  * Passo «Economia» del preventivo con computo (29/10/2026): quanto pesa ogni
@@ -239,7 +240,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
           <Button type="button" size="sm" className="h-7" onClick={() => { const nuove = presetDaConfermare.rate; setPresetDaConfermare(null); cambiaRate(nuove); }}>{presetDaConfermare.rate.length ? tTesto("Sostituisci") : tTesto("Togli")}</Button>
         </span>
       </div>}
-      {!!rate.length && <div className="lg:overflow-x-auto"><table role="table" className="w-full text-sm max-lg:block lg:min-w-[760px]">
+      {!!rate.length && <div className="lg:overflow-x-auto"><TabellaASchede role="table" className="w-full text-sm max-lg:block lg:min-w-[760px]">
         <thead className="max-lg:hidden"><tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground"><th className="min-w-[11rem] py-1 pr-2 font-medium">{tTesto("Rata")}</th><th className="w-40 py-1 pr-2 font-medium">{tTesto("Quota concordata")}</th><th className="w-64 py-1 pr-2 font-medium">{tTesto("Quando")}</th><th className="w-36 py-1 pr-2 font-medium">{tTesto("Pagata entro")}</th><th className="w-28 py-1 text-right font-medium">{tTesto("Importo")}</th>{conRitenuta && <th className="w-32 py-1 pl-3 text-right font-medium">{tTesto("Netto incassato")}</th>}<th className="w-8" /></tr></thead>
         <tbody className="max-lg:block max-lg:space-y-2">{analisi.rate.map(({ rata: r, importo, trattenuta, percentuale }, k) => { const aMisura = r.base === "avanzamento"; return <tr key={r.id} className="align-top max-lg:relative max-lg:grid max-lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] max-lg:gap-1.5 max-lg:rounded-lg max-lg:border max-lg:bg-slate-50/70 max-lg:p-2.5 lg:border-t">
           <td className="min-w-0 max-lg:col-span-full max-lg:pr-11 lg:py-1 lg:pr-2">
@@ -283,7 +284,7 @@ function ComputoEconomiaVista({ bozza, totale, onChange, vediMargini = false, on
         </tr>; })}</tbody>
         <tfoot className="max-lg:mt-2 max-lg:block"><tr className="border-t text-sm lg:[&>td]:align-middle max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-2"><td className="py-1.5 font-medium max-lg:col-span-full"><span className="flex items-center justify-between gap-2"><Button type="button" size="sm" variant="outline" className="h-9 lg:h-8" disabled={rate.length >= 24} onClick={() => cambiaRate([...rate, rataVuota(`Rata ${rate.length + 1}`)])}><Plus className="mr-1 h-4 w-4" />{tTesto("Aggiungi rata")}</Button><span className="pr-2 max-lg:hidden">{tTesto("Totale")}</span></span></td><td className={`py-1.5 tabular-nums ${analisi.errorePiano ? "text-amber-700" : ""}`}><span className="lg:hidden">{tTesto("Totale")} </span>{analisi.sommaPercentuali.toLocaleString(intlCampo())}%</td><td colSpan={2} className="py-1.5 text-xs text-muted-foreground empty:max-lg:hidden max-lg:order-last max-lg:col-span-full">{analisi.quotaAMisura > 0 && analisi.rate.some(r => r.rata.base === "avanzamento") ? tTesto("più il {quotaAMisura}% che si paga a misura, sull'avanzamento", { quotaAMisura: analisi.quotaAMisura.toLocaleString(intlCampo()) }) : ""}
           {rate.some(r => MOMENTI_SAL.includes(r.evento)) && !durata && <span className="block">{tTesto("I SAL si collocano nel tempo col cronoprogramma")}{onCronoprogramma && <> · <button type="button" className="underline" onClick={onCronoprogramma}>{tTesto("crealo")}</button></>}.</span>}</td><td className="py-1.5 text-right font-semibold tabular-nums">{analisi.totaleCliente == null ? "—" : `${formatEuro(analisi.rate.reduce((t, r) => t + (r.importo ?? 0), 0))} €`}</td>{conRitenuta && <td className="py-1.5 text-right font-semibold tabular-nums max-lg:col-span-full"><span className="text-xs font-normal text-muted-foreground lg:hidden">{tTesto("Netto")} </span>{analisi.totaleCliente == null ? "—" : `${formatEuro(analisi.rate.reduce((t, r) => t + ((r.importo ?? 0) - r.trattenuta), 0))} €`}</td>}<td className="max-lg:hidden" /></tr></tfoot>
-      </table></div>}
+      </TabellaASchede></div>}
       {analisi.errorePiano && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-800">
         <span>{analisi.errorePiano}</span>
         {percentualiLeggibili && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={riportaA100}>{tTesto("Riporta le rate a 100%")}</Button>}

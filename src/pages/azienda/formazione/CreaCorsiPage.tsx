@@ -32,7 +32,7 @@ export default function CreaCorsiPage() {
   const permessi = usePermissions();
   // Dal telefono i corsi si guardano, non si creano (regola dell'utente, 25/09/2026). Il tablet no.
   if (useIsMobile()) {
-    return <AvvisoSoloDaComputer titolo={t("I corsi si creano da computer o tablet")} azione={permessi.canViewFormazione ? { etichetta: t("Vedi i corsi"), to: "/azienda/formazione" } : undefined} />;
+    return <PaginaAzienda titolo={t("Crea corsi")} icona={SquarePen}><AvvisoSoloDaComputer titolo={t("I corsi si creano da computer o tablet")} azione={permessi.canViewFormazione ? { etichetta: t("Vedi i corsi"), to: "/azienda/formazione" } : undefined} /></PaginaAzienda>;
   }
   // La chiave fa ripartire tutto da capo se si passa a un'altra azienda: le modifiche in sospeso restano della prima.
   return effectiveCompany?.id ? <ElencoCorsi key={effectiveCompany.id} companyId={effectiveCompany.id} userId={user?.id ?? null} /> : null;
@@ -74,7 +74,7 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
   };
 
   return <PaginaAzienda titolo={t("Crea corsi")} icona={SquarePen}
-    azioni={corsi.length > 0 && <>
+    filtri={corsi.length > 0 && <>
         <div className={RICERCA_BARRA}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input value={testo} onChange={(e) => setTesto(e.target.value)} placeholder={t("Cerca un corso")} aria-label={t("Cerca un corso")} className="h-8 pl-8 text-xs" />

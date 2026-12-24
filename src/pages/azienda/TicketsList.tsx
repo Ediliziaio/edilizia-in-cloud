@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco } from "@/components/shared/ElencoTelefono";
 import { oraRomaHM } from "@/lib/oraLocaleCalendario";
 import { AnteprimaAssistenza } from "@/components/tickets/AgendaAssistenza";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -908,7 +909,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
         <Card>
           {/* Righe da telefono e da tablet (fino a 1024): a 768 la tabella scorreva di lato
               e l'oggetto restava tagliato (collaudo tablet 23/11/2026). */}
-          <div className="md:hidden divide-y">
+          <ElencoTelefono etichetta={tr("Assistenza")} className="md:hidden">
             {sortedTickets.map((ticket) => (
               <MobileTicketRow apri={apri}
                 key={ticket.id}
@@ -916,7 +917,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
                 unreadCount={unreadByTicket[ticket.id]}
               />
             ))}
-          </div>
+          </ElencoTelefono>
 
           {/* Desktop table. Scadenza e Assegnato da 1280, Aggiornato e Ordine
               da 1536, celle più strette sotto: con le tendine di stato e
@@ -1272,42 +1273,25 @@ function MobileTicketRow({
   const fermo = calcolaFermo(ticket as never);
   const cliente = `${ticket.customer?.first_name ?? ""} ${ticket.customer?.last_name ?? ""}`.trim();
   return (
-    <Link
-      onClick={e=>{if(!e.metaKey && !e.ctrlKey && !e.shiftKey){e.preventDefault();apri(ticket.id);}}}
-      to={`/azienda/assistenza/${ticket.id}`}
-      className="tap-compact flex items-center gap-2.5 px-3 py-2 hover:bg-muted/50 active:bg-muted transition-colors"
-    >
-      <span
-        className="h-2 w-2 shrink-0 rounded-full"
-        style={{ backgroundColor: priorityColor.text }}
-        title={t(getTicketPriorityLabel(ticket.priority))}
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate text-[13px] font-semibold leading-tight">{ticket.subject}</span>
-          {unreadCount !== undefined && unreadCount > 0 && (
-            <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-              {unreadCount}
-            </span>
-          )}
-        </div>
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-          {cliente && <span className="truncate">{cliente}</span>}
-          {cliente && <span aria-hidden>·</span>}
-          {fermo
-            ? <span className={cn("shrink-0", CLASSI_FERMO[fermo.livello])}>{fermo.etichetta}</span>
-            : <span className="shrink-0">{formatRelativeTime(ticket.last_message_at || ticket.updated_at)}</span>}
-          {scadenza && <span className="shrink-0"><ScadenzaCell iso={scadenza} /></span>}
-        </div>
-        {/* Bolla incompleta, merce in arrivo, richiami: una riga solo se c'è. */}
-        <div className="mt-0.5 empty:hidden">
-          <BadgeMerceRichiami ticket={ticket as unknown as Record<string, unknown>} />
-        </div>
-      </div>
-      <span className="max-w-[4.5rem] shrink-0 text-right text-[11px] font-medium leading-tight" style={{ color: statusColor.text }}>
-        {t(getTicketStatusLabel(ticket.status))}
-      </span>
-    </Link>
+    <RigaElenco
+      onApri={() => apri(ticket.id)}
+      segno={<span className="h-2 w-2 rounded-full" style={{ backgroundColor: priorityColor.text }} title={t(getTicketPriorityLabel(ticket.priority))} />}
+      titolo={<>
+        {ticket.subject}
+        {unreadCount !== undefined && unreadCount > 0 && (
+          <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 align-middle text-[10px] font-bold text-primary-foreground">{unreadCount}</span>
+        )}
+      </>}
+      nota={<>
+        {cliente && `${cliente} · `}
+        {fermo ? <span className={CLASSI_FERMO[fermo.livello]}>{fermo.etichetta}</span> : formatRelativeTime(ticket.last_message_at || ticket.updated_at)}
+      </>}
+      stato={<>
+        <span className="block font-medium" style={{ color: statusColor.text }}>{t(getTicketStatusLabel(ticket.status))}</span>
+        {scadenza && <ScadenzaCell iso={scadenza} />}
+      </>}
+      altraNota={<BadgeMerceRichiami ticket={ticket as unknown as Record<string, unknown>} />}
+    />
   );
 }
 

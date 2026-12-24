@@ -9,6 +9,7 @@
  * e nella funzione SQL `analisi_acquisti`.
  */
 
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -481,6 +482,7 @@ function inOrdine(chiavi: string[], celle: Record<string, ReactNode>) {
 
 function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }: { righe: FornitoreAnalisi[]; compatta?: boolean; cerca?: string; postoColonne?: HTMLElement | null }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const [ordine, setOrdine] = useState<{ col: Colonna; giu: boolean }>({ col: "ordinato", giu: true });
   const [tutti, setTutti] = useState(false);
@@ -515,6 +517,17 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
 
   return (
     <>
+      {telefono ? (
+        <ElencoTelefono etichetta={tr("Fornitori")}>
+          {visibili.map((r) => (
+            <RigaElenco key={r.chiave} titolo={r.nome} href={linkFornitore(r.supplierId) ?? undefined}
+              nota={note(r.supplierId ? r.categoria : tr("Non in anagrafica fornitori"), tr("{numeroOrdini} ordini · {numeroFatture} fatture", { numeroOrdini: String(r.numeroOrdini ?? ""), numeroFatture: String(r.numeroFatture ?? "") }))}
+              altraNota={compatta ? undefined : note(r.ordinatoNonFatturato > 0.5 && `${tr("Ordinato non fatturato")} ${formatCurrency(r.ordinatoNonFatturato)}`, r.ultimoAcquisto && `${tr("Ultimo acquisto")} ${formatDateIt(r.ultimoAcquisto)}`)}
+              valore={r.ordinato ? formatCurrency(r.ordinato) : "—"}
+              stato={r.scaduto > 0 ? <StatoRiga tono="rosso">{tr("Scaduto")} {formatCurrency(r.scaduto)}</StatoRiga> : r.fatturato ? `${tr("Fatturato")} ${formatCurrency(r.fatturato)}` : null} />
+          ))}
+        </ElencoTelefono>
+      ) : <>
       {!compatta && <ColonneInBarra colonne={colonneFornitori} posto={postoColonne ?? null} />}
       <Scorre>
         <Table className="min-w-[640px] [&_td]:px-3 [&_th]:px-3">
@@ -560,6 +573,7 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
           </TableBody>
         </Table>
       </Scorre>
+      </>}
       {!compatta && ordinate.length > 10 && (
         <Button variant="ghost" size="sm" className="m-2" onClick={() => setTutti((t) => !t)}>
           {tutti ? tr("Mostra solo i primi 10") : tr("Mostra tutti ({n})", { n: ordinate.length })}
@@ -572,6 +586,18 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
 function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati; compatta?: boolean }) {
   const t = useT();
   const righe = compatta ? dati.commesse.filter((c) => c.orderId).slice(0, 5) : dati.commesse;
+  const telefono = useIsMobile();
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Commesse")}>
+      {righe.map((c) => (
+        <RigaElenco key={c.orderId ?? NESSUNA} href={c.orderId ? `/azienda/ordini/${c.orderId}` : undefined}
+          titolo={c.orderId ? (c.codice || c.cliente ? nomeCommessa(c.codice, c.cliente) : t("Commessa senza codice")) : <StatoRiga tono="arancio">{t("Senza commessa")}</StatoRiga>}
+          nota={c.numeroOrdini === 1 ? t("{n} ordine", { n: 1 }) : t("{n} ordini", { n: c.numeroOrdini })}
+          valore={c.ordinato ? formatCurrency(c.ordinato) : "—"}
+          stato={c.fatturato ? `${t("Fatturato")} ${formatCurrency(c.fatturato)}` : null} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <Scorre>
       <Table className="min-w-[520px] [&_td]:px-3 [&_th]:px-3">
@@ -721,10 +747,8 @@ export default function AnalisiAcquisti() {
         onCambia: (v) => imposta({ scheda: v === "panoramica" ? null : v }),
         fitta: true,
       }}
-      azioni={(solaLettura || (scheda === "panoramica" && !isMobile)) && <>
-        {solaLettura && <Badge variant="secondary" className="font-normal">{tr("Sola lettura")}</Badge>}
-        {scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
-      </>}
+      filtri={solaLettura && <Badge variant="secondary" className="font-normal">{tr("Sola lettura")}</Badge>}
+      azioni={scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
     >
       {conFiltri && !analisiQuery.isError && (isMobile ? (
         <KpiMobili voci={[
@@ -945,6 +969,14 @@ export default function AnalisiAcquisti() {
             {caricaAnalisi((d) =>
               d.scadenze.length === 0 ? (
                 <Vuoto titolo={tr("Nessuna rata scaduta o in scadenza nei prossimi 30 giorni")} guida={tr("Verifica anche le rate in Fatture e debiti del fornitore: potrebbero non essere ancora presenti nello scadenzario.")} />
+              ) : isMobile ? (
+                <ElencoTelefono etichetta={tr("Scadenze")}>
+                  {d.scadenze.map((s) => (
+                    <RigaElenco key={s.id} titolo={s.fornitore} href={linkFornitore(s.supplierId) ?? undefined} nota={s.descrizione}
+                      valore={formatCurrency(s.residuo)}
+                      stato={s.scaduta ? <StatoRiga tono="rosso">{tr("Scaduta")} {formatDateIt(s.scadenza)}</StatoRiga> : formatDateIt(s.scadenza)} />
+                  ))}
+                </ElencoTelefono>
               ) : (
                 <Scorre>
                   <Table className="min-w-[560px] [&_td]:px-3 [&_th]:px-3">

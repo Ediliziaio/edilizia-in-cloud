@@ -3,8 +3,6 @@ import { campiRicercaBolla } from "@/lib/ddt/ricercaBolle";
 import { quantitaOmogenea } from "@/lib/ddt/quantitaPerUnita";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
-import { createPortal } from "react-dom";
-import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
@@ -68,7 +66,7 @@ import {
   X,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown, MoreHorizontal } from "lucide-react";
+  ArrowDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -397,7 +395,6 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const setSearch = (v: string) => update({ cerca: v });
   // Sul telefono le colonne affiancate non ci stanno: sempre l'elenco, a righe.
   const telefono = useIsMobile(640);
-  const slotAzioni = useSlotAzioniSezione(640);
   const view = !telefono && params.get("ddt_vista") === "pipeline" ? "pipeline" : "elenco";
   const archive = useOperationalArchive(
     "ddt_ambito",
@@ -942,35 +939,9 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
 
   return (
     <div className="space-y-3">
-      {/* Telefono: «⋯» e «+» tondi sulla riga delle sezioni di Commesse; niente titolo né barra. */}
-      {slotAzioni && createPortal(
-        <>
-          {canCreate && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" aria-label={t("Altre azioni DDT")}>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                {(pendingBase.length > 0 || ingresso.invii.length > 0 || !!invioSelezionato) && (
-                  <DropdownMenuItem onSelect={() => setTab(tab === "da_registrare" ? "tutti" : "da_registrare")}>
-                    {tab === "da_registrare" ? t("Tutti i DDT") : t("Documenti in ingresso ({n})", { n: pendingBase.length })}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => setBloccoOpen(true)}>{t("Carica più bolle")}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button size="icon" disabled={!canCreate} aria-label={t("Nuovo DDT")} onClick={() => { if (canCreate) setNewOpen(true); }}
-            className="h-9 w-9 rounded-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm">
-            <Plus className="h-4 w-4" />
-          </Button>
-        </>, slotAzioni)}
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta» nel «⋯», comandi da 32px,
-          niente frase sotto il titolo. Da telefono «⋯» e «+» stanno nelle pillole (qui sopra). */}
+          niente frase sotto il titolo. */}
       <TestataScheda
-        className={cn(slotAzioni && "hidden")}
         icona={FileCheck} titolo={t("DDT fornitori")}
         azioni={canCreate && <>
           {(pendingBase.length > 0 || ingresso.invii.length > 0 || !!invioSelezionato) && (
@@ -990,7 +961,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
             {t("Carica più bolle")}
           </Button>
         </>}
-        altre={[
+        altre={telefono ? undefined : [
           { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV, disabled: nienteEsportazione },
           { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: nienteEsportazione },
           { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: nienteEsportazione },

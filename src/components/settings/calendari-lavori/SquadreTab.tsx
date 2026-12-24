@@ -2,6 +2,8 @@
  * Tab Squadre della pagina Squadre e calendari lavori: la tabella, il dialog, e per ogni
  * squadra il collegamento al suo calendario Google (facoltativo).
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Pencil, Trash2, HardHat, FileText, Users } from "lucide-react";
@@ -154,17 +156,19 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
         <p className="hidden text-sm text-muted-foreground sm:block">
           {t("Calendari delle squadre interne ed esterne. Componenti e responsabile delle interne si gestiscono in Manodopera e Mezzi.")}
         </p>
-        <Button
-          disabled={!canWrite}
-          onClick={() => {
-            setInModifica(null);
-            setDialogOpen(true);
-          }}
-          size="sm"
-          className="shrink-0 gap-2"
-        >
-          <Plus className="h-4 w-4" /> {t("Nuova squadra esterna")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuova squadra esterna"), onClick: () => { setInModifica(null); setDialogOpen(true); }, disabled: !canWrite }}>
+          <Button
+            disabled={!canWrite}
+            onClick={() => {
+              setInModifica(null);
+              setDialogOpen(true);
+            }}
+            size="sm"
+            className="shrink-0 gap-2"
+          >
+            <Plus className="h-4 w-4" /> {t("Nuova squadra esterna")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {!isLoading && !isError && <div className="flex flex-wrap gap-2" role="group" aria-label={t("Riepilogo squadre")}>
@@ -264,7 +268,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
             </p>
           )}
           <div className="overflow-x-auto rounded-md border bg-card">
-            <Table className={compact ? "tabella-libera block" : "block lg:table"}>
+            <TabellaASchede come={Table} className={compact ? "tabella-libera block" : "block lg:table"}>
               <TableHeader className={compact ? "hidden" : "hidden lg:table-header-group"}>
                 <TableRow>
                   <TableHead>{t("Squadra")}</TableHead>
@@ -465,7 +469,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                   );
                 })}
               </TableBody>
-            </Table>
+            </TabellaASchede>
             {!visibili.length && (
               <div className="space-y-2 p-6 text-center text-sm text-muted-foreground">
                 <p>{t("Nessuna squadra corrisponde ai filtri.")}</p>

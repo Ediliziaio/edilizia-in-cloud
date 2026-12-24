@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import "@/components/ui/fish-agent-pipeline.css";
 import {interpretaDrive, risultatiDriveAI, indicizzaCommesseDrive, type RiferimentoDrive} from "@/lib/ricercaDriveAI";
 import type {RigaStoricoDrive} from "@/lib/leggiAllegatiDrive";
@@ -111,7 +112,7 @@ import {
   type MediaLibraryView,
 } from "@/lib/mediaLibrary";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type DocumentAnalysisRow = Pick<
@@ -1307,6 +1308,7 @@ export default function ContenutiMultimediali() {
 
 function DriveAzienda() {
   const t = useT();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
@@ -1954,6 +1956,11 @@ function DriveAzienda() {
           già sul telefono. Da tablet c'erano quattro bottoni che andavano su
           due righe: «Nuova cartella» è già il + della colonna Cartelle, Inbox
           AI e strumenti PDF stanno nel menu «⋯» (sul telefono restano fuori). */}
+      {isMobile ? (
+        <TestataScheda titolo="EiC Drive" icona={FileStack}
+          altre={puoScrivere ? [{ etichetta: t("Nuova cartella"), icona: FolderPlus, onSelect: () => apriCartella() }] : undefined}
+          nuovo={puoScrivere && { etichetta: t("Carica file"), onClick: () => apriCaricamento() }} />
+      ) : (
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><FileStack aria-hidden="true" className="size-5" /></span>
@@ -1986,6 +1993,7 @@ function DriveAzienda() {
           </Button>}
         </div>
       </header>
+      )}
 
       <div className="flex flex-wrap items-center gap-1 rounded-xl border bg-background p-1.5">
         <Button size="sm" variant="ghost" className="hidden sm:flex" aria-pressed={laterale} onClick={()=>mostraLaterale(!laterale)}>

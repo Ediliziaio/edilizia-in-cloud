@@ -512,9 +512,9 @@ html.capacitor .fixed.bottom-0 {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Niente più 16px forzati nei campi dell'app: l'ingrandimento di iOS al tocco
-   lo blocca il viewport (src/lib/mobile/zoomCampiIos.ts), e i campi stanno a
-   14px come sul computer. */
+/* L'ingrandimento di iOS al tocco di un campo lo blocca il viewport
+   (src/lib/mobile/zoomCampiIos.ts). Da telefono, nell'area azienda, i campi
+   stanno comunque a 16px: telefono-azienda.css (24/12/2026). */
 
 /* Disable pull-to-refresh in native (Capacitor handles it) */
 html.capacitor {

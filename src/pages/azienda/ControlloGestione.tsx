@@ -259,10 +259,12 @@ function AnalisiAzienda() {
   );
 
   return (
-    <PaginaAzienda titolo={isMobile ? <span className="text-[0.9375rem]">{t("Controllo gestione")}</span> : t("Controllo di Gestione")} icona={PieChart}
-      azioni={<>
+    <PaginaAzienda titolo={t("Controllo di Gestione")} icona={PieChart}
+      filtri={<>
         <DashboardSelectorBar title={t("Controllo di Gestione")} soloSelettore />
         {anno}
+      </>}
+      azioni={<>
         <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica anno {anno}", { anno: String(filters.anno) })} />
       </>}
       schede={{

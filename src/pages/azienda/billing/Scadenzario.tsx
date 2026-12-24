@@ -2,7 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { DocumentiInPopup } from "@/components/orders/DocumentiInPopup";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { BarraElenco, FiltriTablet, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -612,51 +612,61 @@ function ScadenzarioContenuto() {
   const conDistinte = !!companyId && !soloLettura && (permessi.canManagePayments || role === "company_admin" || role === "super_admin");
   const exportDisabilitato = isLoading || isError || ricercaInAttesa || dateInvertite;
 
+  const periodo = (
+    <ScegliPeriodo preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
+    etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
+    dal={valoriFiltri.dal} al={valoriFiltri.al}
+    onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
+    onDate={(dal, al) => { cambiaFiltri({ periodo: "custom", dal, al }); if (tab === "senza_data") setTab("tutte"); }} />
+  );
+  const bottoneTornaAlMese = inArretrato && ritornoPeriodo && (
+    <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs" onClick={tornaAlMese}>
+      <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
+    </Button>
+  );
+  const tornaAlleAperte = tab === "senza_data" && (
+    <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0")} onClick={() => { setTab("aperte"); setPage(1); }}>
+      <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
+    </Button>
+  );
+  const quadratura = <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />;
+  const pagamenti = <>
+  {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
+    carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
+    onModifica={!permessi.solaLettura ? setDaModificare : undefined}
+    puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
+  {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
+  </>;
+  const esporta = (
+    <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
+    periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
+    disabilitato={exportDisabilitato} />
+  );
+
   return (
     <div className="space-y-3">
       {/* Una riga: che periodo guardo e cosa posso fare. I mesi si scelgono dalla striscia qui sotto,
           il bottone serve per tutto il resto (22/12/2026: mese, date e striscia dicevano la stessa cosa). */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="eic-workspace-icon eic-icona-pagina max-md:hidden"><CalendarClock aria-hidden="true" className="size-5" /></span>
-        <h1 className="mr-1 text-xl font-bold leading-tight tracking-tight max-md:order-1 max-sm:text-lg">{tr("Scadenzario")}</h1>
-        <ScegliPeriodo className="max-md:order-4 max-md:shrink-0 max-md:grow max-sm:px-2 max-sm:[&>svg:first-child]:hidden" preset={datePreset} anno={yearFilter} annoVista={annoStriscia}
-          etichettaFissa={tab === "senza_data" ? tr("Senza data") : inArretrato && ritornoPeriodo ? tr("Arretrato al {data}", { data: ritornoPeriodo.fine.split("-").reverse().join("/") }) : undefined}
-          dal={valoriFiltri.dal} al={valoriFiltri.al}
-          onPeriodo={(preset, anno) => { cambiaPeriodo(preset, anno); if (tab === "senza_data" || inArretrato) setTab("tutte"); }}
-          onDate={(dal, al) => { cambiaFiltri({ periodo: "custom", dal, al }); if (tab === "senza_data") setTab("tutte"); }} />
-        {inArretrato && ritornoPeriodo && (
-          <Button size="sm" variant="secondary" className="h-8 shrink-0 gap-1 px-2.5 text-xs max-md:order-6 max-md:h-10" onClick={tornaAlMese}>
-            <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />{tr("Torna al mese")}
-          </Button>
-        )}
-        <div className={cn("flex items-center gap-2 empty:hidden max-md:order-6", tab !== "senza_data" && "max-sm:order-1")}>
-          {tab === "senza_data" && (
-            <Button size="sm" variant="secondary" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-md:h-10")} onClick={() => { setTab("aperte"); setPage(1); }}>
-              <ChevronLeft aria-hidden="true" />{tr("Torna alle aperte")}
-            </Button>
-          )}
-          <QuadraturaScadenzario companyId={companyId} senzaData={nSenzaData} onSenzaData={() => { clearFilters(); setTab("senza_data"); }} />
-        </div>
-        <span aria-hidden="true" className="w-full max-md:order-3 md:hidden" />
-        <div className="flex items-center gap-2 max-md:contents md:ml-auto md:max-lg:[&_button>svg]:hidden max-md:[&>*]:order-5 max-md:[&_button]:h-10 max-sm:[&_button>svg]:hidden">
-          {companyId && <DaPagare key={companyId} companyId={companyId} azienda={effectiveCompany?.name ?? undefined}
-            carica={caricaPerEsportazione} onApri={(s) => void apriDocumentoScadenza(s)}
-            onModifica={!permessi.solaLettura ? setDaModificare : undefined}
-            puoPagare={!permessi.solaLettura && permessi.canViewCosts} vedeBanca={permessi.canViewTesoreria || permessi.canManagePayments || permessi.isAdmin} />}
-          {companyId && conDistinte && <DistintePagamenti key={`distinte-${companyId}`} companyId={companyId} />}
-        </div>
-        <div className="flex items-center gap-2 max-md:order-2 max-md:ml-auto">
-          {/* Da telefono basta l'icona: il nome resta per chi usa il lettore di schermo. */}
-          <div className="md:hidden max-sm:[&_button]:gap-0 max-sm:[&_button]:px-3 max-sm:[&_button]:text-[0px]">
-            <EsportaScadenzario colonneTabella={chiaviColonneTabella} carica={caricaPerEsportazione} azienda={effectiveCompany?.name ?? undefined}
-              periodo={periodoEsportazione} descrizioneFiltri={filtriEsportazione} nomeFile={nomeFileEsportazione}
-              disabilitato={exportDisabilitato} />
+      {vistaCompatta ? <>
+        <TestataScheda titolo={tr("Scadenzario")} icona={CalendarClock} azioni={<>{pagamenti}{esporta}</>}
+          nuovo={!studio && { etichetta: tr("Nuova Scadenza"), onClick: () => setNewOpen(true) }} />
+        <div className="riga-accanto flex items-center">{periodo}{bottoneTornaAlMese}{tornaAlleAperte}{quadratura}</div>
+      </> : (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="eic-workspace-icon eic-icona-pagina"><CalendarClock aria-hidden="true" className="size-5" /></span>
+          <h1 className="mr-1 text-xl font-bold leading-tight tracking-tight">{tr("Scadenzario")}</h1>
+          {periodo}
+          {bottoneTornaAlMese}
+          <div className="flex items-center gap-2 empty:hidden">
+            {tornaAlleAperte}
+            {quadratura}
           </div>
-          {!studio && <Button size="sm" onClick={() => setNewOpen(true)} className={cn(BOTTONE_NUOVO, "max-md:min-h-11 max-sm:px-3 max-sm:text-sm")}>
-            <Plus className="h-3.5 w-3.5" /> <span className="max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="max-sm:sr-only xl:hidden">{tr("Nuova")}</span>
+          <div className="flex items-center gap-2 md:ml-auto md:max-lg:[&_button>svg]:hidden">{pagamenti}</div>
+          {!studio && <Button size="sm" onClick={() => setNewOpen(true)} className={BOTTONE_NUOVO}>
+            <Plus className="h-3.5 w-3.5" /> <span className="max-xl:hidden">{tr("Nuova Scadenza")}</span><span className="xl:hidden">{tr("Nuova")}</span>
           </Button>}
         </div>
-      </div>
+      )}
 
       {/* I dodici mesi con entrate e uscite (22/12/2026), poi una riga di numeri: prima erano quattro
           riquadri, due pillole e una fascia gialla, e l'elenco cominciava a metà schermo. */}

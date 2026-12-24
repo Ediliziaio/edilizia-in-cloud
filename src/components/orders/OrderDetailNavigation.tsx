@@ -48,7 +48,7 @@ export function OrderDetailNavigation({selected,operational=false,conCosti=true,
             >
               {selected === tab.value && <motion.span aria-hidden="true" className="eic-workspace-tab-marker" layoutId="area-scelta"
                 transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.65 }} />}
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Icon className="h-4 w-4 shrink-0 max-md:hidden" aria-hidden="true" />
               {/* Nomi interi ovunque ci stiano (richiesta dell'utente): quelli corti solo sul telefono. */}
               <span className="md:hidden">{t(tab.shortLabel)}</span>
               <span className="hidden max-w-full truncate md:block"><span className="eic-scheda-testo" data-testo={t(tab.label)}>{t(tab.label)}</span></span>

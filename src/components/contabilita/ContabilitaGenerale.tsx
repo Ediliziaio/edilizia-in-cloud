@@ -219,7 +219,7 @@ export default function ContabilitaGenerale() {
         onCambia: (v) => p.set({ vista: v }),
         fitta: true,
       }}
-      azioni={
+      filtri={
         <Select value={String(p.anno)} onValueChange={(v) => p.set({ anno: v })}>
           <SelectTrigger className="h-8 w-auto gap-2 text-xs" aria-label={t("Esercizio")}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -1839,7 +1839,7 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
     <div className="space-y-3">
       {/* Su tablet, accanto al periodo, le sotto-sezioni non ci stanno: sotto la barra, che così resta ferma. */}
       {stretto ? sezioniIva : <AccantoPagina>{sezioniIva}</AccantoPagina>}
-      {conPeriodo && <ComandiPagina azioni={<FiscalPeriodFilters senzaAnno anno={p.anno} mese={p.mese} trimestre={p.trimestre} tipo={p.tipo} showPeriod onChange={p.set} />} />}
+      {conPeriodo && <ComandiPagina filtri={<FiscalPeriodFilters senzaAnno anno={p.anno} mese={p.mese} trimestre={p.trimestre} tipo={p.tipo} showPeriod onChange={p.set} />} />}
       {vedeFatture && controllo.data
         ? <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} avvisi={<>
           <StatoEsercizio companyId={companyId} anno={anno} />

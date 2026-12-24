@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { CentralinoInterni } from "@/components/telephony/CentralinoInterni";
 import { SilvioAssistanceActivities } from "@/components/silvio/SilvioAssistanceActivities";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
@@ -124,6 +125,9 @@ export default function Centralino() {
 
   return (
     <div className="eic-workspace centralino space-y-2 sm:space-y-3">
+      {isMobile ? (
+        <TestataScheda titolo={t("Centralino")} icona={Phone} />
+      ) : (
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="eic-workspace-icon eic-icona-pagina"><Phone aria-hidden="true" className="size-5" /></span>
@@ -131,14 +135,17 @@ export default function Centralino() {
         </div>
         {canViewCalls && <StatoOperatore />}
       </header>
+      )}
       <Tabs value={activeTab} onValueChange={changeTab}>
         <div ref={schede} className="centralino-schede eic-barra-fissa">
           <WorkspaceTabs
             items={sections.map((s) => ({ ...s, label: t(s.label) }))}
             selected={activeTab}
             label={t("Sezioni del centralino")}
+            onCambia={changeTab}
           />
         </div>
+        {isMobile && canViewCalls && <div className="mt-3"><StatoOperatore /></div>}
         {phone?.listening && (
           <p role="status" className="text-sm font-medium text-emerald-700">
             {t("Ricezione browser attiva")} ·{" "}
