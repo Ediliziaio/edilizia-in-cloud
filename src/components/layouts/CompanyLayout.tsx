@@ -1869,11 +1869,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 md:h-9 md:rounded-full md:px-3.5" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
-                <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t("Assistenza")}</span>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
+                <HeadphonesIcon className="h-4 w-4 lg:mr-2" />
+                <span className="hidden lg:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
-                  <Badge variant="destructive" className="ml-1 sm:ml-2 h-5 min-w-[20px] px-1 flex items-center justify-center text-xs">
+                  <Badge variant="destructive" className="ml-1 lg:ml-2 h-5 min-w-[20px] px-1 flex items-center justify-center text-xs">
                     {unreadCount}
                   </Badge>
                 )}

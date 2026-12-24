@@ -158,11 +158,11 @@ export function TimbraHeaderButton() {
           {/* Il bottone dice la prossima mossa; il clic apre il popup (mai una
               timbratura per sbaglio da un clic distratto nella barra). */}
           <Button variant="outline" size="sm" title={nomePulsante} aria-label={nomePulsante}
-            className="inline-flex h-9 shrink-0 gap-2 rounded-full px-2.5 text-xs font-semibold sm:px-3.5 sm:text-[13px]">
+            className="inline-flex h-9 shrink-0 gap-2 rounded-full px-2.5 text-xs font-semibold lg:px-3.5 lg:text-[13px]">
             <Fingerprint className="h-4 w-4" aria-hidden="true" />
             <span className={cn("h-2 w-2 rounded-full", dotPulsante, (isEntrato || isInPausa) && "animate-pulse")} />
-            {/* Dal telefono basta l'icona col pallino di stato: la scritta dal tablet in su. */}
-            <span className="hidden sm:inline">{trigger.label}</span>
+            {/* Telefono e tablet: l'icona col pallino di stato, così resta posto per il nome della pagina (24/12/2026). */}
+            <span className="hidden lg:inline">{trigger.label}</span>
             {trigger.ore && <span className="hidden font-normal tabular-nums opacity-80 lg:inline">· {fmtOre(ore)}</span>}
           </Button>
         </PopoverTrigger>

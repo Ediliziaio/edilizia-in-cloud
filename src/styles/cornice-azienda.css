@@ -78,11 +78,25 @@
   .testata-sezioni .testo-lungo { display: none; }
   .testata-sezioni .testo-breve { display: inline; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   @container testata (max-width: 969px) {
     .testata-sezioni :is(.testo-breve, .testo-intero, .comando-freccia) { display: none; }
     .testata-sezioni .testo-minimo { display: inline; }
   }
+}
+
+/* Tablet: stesso schema del computer, con comandi alti abbastanza per un dito (40px accanto al titolo, 36 nelle barre). */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .eic-azienda .testata-pagina h1 { color: var(--testo-titolo); font-weight: 800; letter-spacing: -0.02em; }
+  .eic-azienda .testata-pagina .eic-icona-pagina, .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber { display: flex; }
+  .eic-azienda .testata-pagina :is([data-ui="button"], [role="combobox"]) { height: 2.5rem; border-radius: 0.625rem; }
+  .eic-azienda .testata-pagina [data-ui="button"].w-8 { width: 2.375rem; }
+  .eic-azienda :is(.eic-barra-elenco, .eic-riepilogo) :is(input, [role="combobox"], [data-ui="button"]) { height: 2.25rem; }
+  .testata-sezioni > div { column-gap: 0.375rem; }
+  .testata-sezioni > div > div.from-orange-500 { margin-right: 0.25rem; }
+  .eic-azienda .eic-barra-elenco > div > .ml-auto { min-height: 2.25rem; }
+  .eic-azienda .eic-barra-elenco :is([role="group"], [role="tablist"]) > button.h-7 { height: 2rem; }
+  .eic-azienda .eic-barra-elenco .relative:has(> input) > svg { top: 0; bottom: 0; margin-block: auto; transform: none; }
 }
 
 /* ── Pannelli: bianchi, angoli morbidi, un'ombra appena accennata che li stacca dallo sfondo ────────────────
@@ -212,6 +226,15 @@
   .numero-riepilogo-cifra { color: var(--testo-titolo); letter-spacing: -0.025em; }
   .numero-riepilogo-nota, .numero-riepilogo-dettagli > div { font-size: 0.6875rem; }
   .pregresso-riepilogo { padding: 0.5rem 0.625rem; border-radius: 0.75rem; background: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); }
+}
+/* Tablet: quattro numeri in fila. Senza icona il nome sta su una riga; dove c'è la barra con la percentuale la nota la
+   ripeterebbe, e resta per i lettori di schermo. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .numeri-riepilogo > .numero-riepilogo { padding: 0.5rem 0.75rem; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona { display: none; }
+  .numero-riepilogo-zone { grid-template-areas: "nome nome" "cifra cifra" "quota quota" "nota nota" "dettagli dettagli"; }
+  .numero-riepilogo-barra ~ .numero-riepilogo-nota { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .numero-riepilogo-dettagli { margin-top: 0.125rem; }
 }
 /* Media: icona accanto al titolo, cerchio in una colonna sua a destra di titolo e cifra. */
 @container (min-width: 13rem) {

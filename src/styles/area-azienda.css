@@ -100,8 +100,8 @@
   }
   .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber > svg { width: 1.0625rem; height: 1.0625rem; stroke-width: 1.75; }
 }
-/* Dove sotto i 1024px il titolo non si vede (lo dicono le pillole), l'icona da sola non dice niente. */
-@media (max-width: 1023px) {
+/* Dove da telefono il titolo non si vede (lo dicono le pillole), l'icona da sola non dice niente. */
+@media (max-width: 767.98px) {
   .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber.icona-solo-computer { display: none !important; }
 }
 

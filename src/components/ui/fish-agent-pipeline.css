@@ -395,6 +395,12 @@ button .eic-voice-bars { color: inherit; }
 @container (max-width: 1050px) {
   .eic-barra-piena .eic-workspace-tab > svg { display: none; }
 }
+/* Tablet (24/12/2026): la stessa barra del computer, con le nove voci su una riga e tutte in vista. Se una lingua ha
+   nomi più lunghi vanno su due righe, mai tagliati. */
+@container (max-width: 900px) {
+  .eic-barra-piena .eic-workspace-tabs { gap: 0; padding-inline: 0.25rem; }
+  .eic-barra-piena .eic-workspace-tab { flex: 1 1 auto; min-height: 2.25rem; padding-inline: 0.25rem; font-size: 0.8125rem; }
+}
 
 /* Effetto vetro (Centralino, Agenti AI, Automazioni, Email Marketing, SMS, WhatsApp e WhatsApp QR Code): pannelli chiari con la luce del marchio sul filo del bordo,
    arancione dall'angolo in alto e blu da quello in basso, che si accende dove passa il mouse

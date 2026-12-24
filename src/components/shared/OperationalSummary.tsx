@@ -39,7 +39,7 @@ export function OperationalSummary({ label, title, icon: Icon, children, columns
   const griglia = <div className={cn(compatto ? "mt-1.5 grid grid-cols-2 gap-1.5 max-sm:mt-0" : "mt-2.5 grid grid-cols-2 gap-2 max-sm:mt-0 lg:mt-3", columns === 3 ? "grid-cols-3" : compatto ? "lg:grid-cols-4" : "grid-cols-4 max-lg:gap-1.5", linea && "xl:mt-0 xl:min-w-0 xl:flex-1")}>{children}</div>;
   const avviso = <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200">{t("Riepilogo non disponibile: verifica il caricamento dei dati e riprova.")}</p>;
   if (fascia) return <section aria-label={label} className={cn("eic-riepilogo px-3 py-2", embedded && "rounded-none")}>
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:min-h-[2.125rem] sm:max-lg:gap-x-2 lg:max-[1439px]:gap-x-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:min-h-[2.125rem] md:max-lg:min-h-[2.375rem] sm:max-lg:gap-x-2 lg:max-[1439px]:gap-x-3">
       <h2 className={cn("flex items-center gap-1.5 text-sm font-semibold", destra && "sm:max-[819px]:sr-only")} title={typeof note === "string" ? note : typeof title === "string" ? title : undefined}><Icon className="size-4" aria-hidden="true" />
         {/* Tablet, e schermi medi se a destra c'è il periodo: del titolo resta l'icona, così i numeri stanno su una riga.
             Sui tablet da 768 va via anche l'icona, e i testi scendono di un punto (24/12/2026). */}

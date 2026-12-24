@@ -12,8 +12,8 @@ import type { ElementType, ReactNode } from "react";
 import { SceltaColonne, type PannelloColonne } from "@/components/tabelle/SceltaColonne";
 import { cn } from "@/lib/utils";
 
-/** La ricerca nella barra: 288px dove c'è posto, si stringe fino a 192 (128 sotto i 1440) prima di mandare a capo i filtri. */
-export const RICERCA_ELENCO = "relative min-w-0 max-w-72 flex-[1_1_12rem] sm:max-[1439px]:basis-32 max-sm:max-w-none max-sm:flex-1 [&_input]:text-ellipsis";
+/** La ricerca nella barra: 288px dove c'è posto, si stringe fino a 192 (128 sotto i 1440, 96 su tablet) prima di mandare a capo i filtri. */
+export const RICERCA_ELENCO = "relative min-w-0 max-w-72 flex-[1_1_12rem] sm:max-md:basis-32 md:max-lg:basis-24 lg:max-[1439px]:basis-32 max-sm:max-w-none max-sm:flex-1 [&_input]:text-ellipsis";
 
 export function BarraElenco({ label, children, destra, sotto, className, classeFiltri }: {
   label: string;
@@ -29,7 +29,7 @@ export function BarraElenco({ label, children, destra, sotto, className, classeF
   classeFiltri?: string;
 }) {
   return (
-    <section aria-label={label} className={cn("rounded-xl border bg-white p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0", className)}>
+    <section aria-label={label} className={cn("eic-barra-elenco rounded-xl border bg-white p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0", className)}>
       <div className="flex flex-wrap items-start gap-2 lg:flex-nowrap">
         <div className={cn("flex min-w-0 flex-[1_1_22rem] items-center gap-2 max-sm:basis-full sm:flex-wrap lg:basis-0 [&_[role=combobox]]:text-left sm:max-[1439px]:[&_[role=combobox]]:w-auto sm:max-[1439px]:[&_[role=combobox]]:max-w-40", classeFiltri)}>{children}</div>
         {destra && <div className="ml-auto flex max-w-full shrink-0 items-center gap-2 max-sm:ml-0 max-sm:w-full max-sm:empty:hidden">{destra}</div>}

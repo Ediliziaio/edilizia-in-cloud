@@ -53,8 +53,8 @@ const PostoComandi = createContext<{ nodo: HTMLElement | null } | null>(null);
  *  dell'icona li dà `.testata-pagina` in area-azienda.css, come in Commesse. */
 function TitoloScheda({ titolo, icona: Icona, soloComputer }: { titolo: ReactNode; icona?: ElementType; soloComputer?: boolean }) {
   return <>
-    {Icona && <div aria-hidden="true" className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white lg:flex", soloComputer && "icona-solo-computer")}><Icona className="h-4 w-4" /></div>}
-    <h1 className={cn("min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900", soloComputer ? "max-lg:sr-only" : "max-sm:sr-only")}>{titolo}</h1>
+    {Icona && <div aria-hidden="true" className={cn("hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white md:flex", soloComputer && "icona-solo-computer")}><Icona className="h-4 w-4" /></div>}
+    <h1 className={cn("min-w-0 text-xl font-bold leading-tight tracking-tight text-slate-900", soloComputer ? "max-md:sr-only" : "max-sm:sr-only")}>{titolo}</h1>
   </>;
 }
 
