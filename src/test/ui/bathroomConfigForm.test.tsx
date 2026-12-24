@@ -179,7 +179,8 @@ describe("BathroomConfigForm", () => {
     for (const [alt, tabella, chiave] of attese) expect(srcDi(alt), alt).toEqual([thumb(tabella, chiave)]);
 
     // Piastrelle: parete e pavimento sono aperte; ognuno dei 22 effetti con foto c'è due volte.
-    const srcPiastrelle = Array.from(container.querySelectorAll("img")).map((img) => img.getAttribute("src"));
+    // Si contano le schede da scegliere, non il campione della scelta attuale in cima (dal 13/12/2026).
+    const srcPiastrelle = Array.from(container.querySelectorAll("button[aria-pressed] img")).map((img) => img.getAttribute("src"));
     for (const chiave of Object.keys(TILE_EFFECT_PHOTOS)) {
       expect(srcPiastrelle.filter((src) => src === thumb(TILE_EFFECT_PHOTOS, chiave)), chiave).toHaveLength(2);
     }

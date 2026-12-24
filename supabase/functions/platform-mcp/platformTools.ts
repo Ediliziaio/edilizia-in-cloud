@@ -185,7 +185,7 @@ const STRUMENTI: ToolDef[] = [
     handler: async (admin, ctx, args) => {
       const az = await aziendaCliente(admin, args.company);
       const [{ data: riga }, { data: eventi }, tutte] = await Promise.all([
-        admin.from("companies").select("id, name, email, phone, updated_at, vat_number, sector, status, trial_ends_at, payment_method, payment_notes, subscription_plan_id, stripe_subscription_status, created_at, legal_city, subscription_plans(name, price_monthly)").eq("id", az.id).maybeSingle(),
+        admin.from("companies").select("id, name, email, phone, updated_at, vat_number, sector, status, trial_ends_at, payment_method, payment_notes, subscription_plan_id, stripe_subscription_status, created_at, legal_city, subscription_plans:subscription_plan_id(name, price_monthly)").eq("id", az.id).maybeSingle(),
         admin.from("subscription_logs").select("created_at, event_type, old_status, new_status, notes").eq("company_id", az.id).order("created_at", { ascending: false }).limit(10),
         chiama(admin, ctx, "home_aziende"),
       ]);
@@ -278,7 +278,7 @@ const STRUMENTI: ToolDef[] = [
       const entro = new Date(ora + giorniProva * 86400000).toISOString();
       const [tutte, { data: prove, error: erroreProve }, { data: insoluti, error: erroreInsoluti }] = await Promise.all([
         chiama(admin, ctx, "home_aziende"),
-        admin.from("companies").select("id, name, trial_ends_at, subscription_plans(name)").eq("status", "trial")
+        admin.from("companies").select("id, name, trial_ends_at, subscription_plans:subscription_plan_id(name)").eq("status", "trial")
           .is("deleted_at", null).gte("trial_ends_at", new Date(ora).toISOString()).lte("trial_ends_at", entro).order("trial_ends_at").order("id"),
         admin.from("v_insoluti").select("azienda, piano, giorni_scaduto, importo_dovuto, prossima_azione").order("giorni_scaduto", { ascending: false }),
       ]);

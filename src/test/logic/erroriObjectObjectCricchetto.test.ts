@@ -39,6 +39,8 @@ describe("cricchetto: niente «[object Object]» negli errori", () => {
     for (const file of fileSorgente("src")) {
       if (file.endsWith("erroriObjectObjectCricchetto.test.ts")) continue; // i suoi esempi
       const testo = readFileSync(file, "utf8");
+      // Senza «instanceof» lo schema non può esserci: saltati così, i dizionari non fanno più scadere i 5 secondi.
+      if (!testo.includes("instanceof")) continue;
       for (const m of testo.matchAll(SCHEMA)) {
         const riga = testo.slice(0, m.index).split("\n").length;
         trovate.push(`${file}:${riga}`);
