@@ -2718,6 +2718,8 @@ const dizionario: Dizionario = {
   "Richiesta pronta: copia il link e mandalo tu.": "Solicitud lista: copiá el enlace y envialo vos.",
   "Copia non riuscita: seleziona il link e copialo a mano.": "Copia fallida: seleccioná el enlace y copialo a mano.",
   "Scrivi cosa fai, guardi il PDF, lo mandi. Niente parte senza il tuo clic.": "Escribí qué hacés, mirá el PDF, envialo. Nada sale sin tu clic.",
+  "Scrivi cosa si fa e quanto, poi salva la bozza.": "Escribí qué se hace y cuánto, después guardá el borrador.",
+  "In un testo ci sono importi che non puoi vedere, al posto dei trattini «—». Lascia i trattini dove sono, oppure chiedi la modifica a chi vede gli importi di vendita.": "En un texto hay importes que no podés ver, en lugar de los guiones «—». Dejá los guiones donde están o pedí el cambio a quien ve los importes de venta.",
   "Il PDF si prepara quando arrivi qui.": "El PDF se prepara cuando llegás acá.",
   "Se cambi qualcosa, il PDF si rifà: quelli vecchi restano nei Documenti della commessa.": "Si cambiás algo, el PDF se rehace: los antiguos se quedan en los Documentos del encargo.",
   "Mandalo al cliente da firmare": "Envialo al cliente para firmar",

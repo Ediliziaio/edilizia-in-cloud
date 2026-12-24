@@ -389,6 +389,25 @@ GET e gli embed (`lib/orders/protectedPhaseRequests.ts`). Le scritture restano s
 - Niente regola restrittiva sulle righe per proteggerle: il 12/11 una restrittiva su `orders`
   ha svuotato 61 regole di altre tabelle.
 
+## Gli importi delle varianti
+
+Dalla migrazione `importi_varianti_colonne` è la stessa regola delle fasi, su tre tabelle. Il ruolo `authenticated` ha il GRANT di SELECT per colonna, tutto tranne:
+- `ordini_variazione`: `impatto_economico`, `descrizione` (nel testo ci sono i prezzi delle voci) e `firma_token` (il link apre il
+  documento col prezzo). Il browser le legge da `ordini_variazione_visibili`: stesse righe, l'importo e il link solo a chi ha
+  «Venduto e importi», agli altri la descrizione coi trattini. Lo fa da sé il client (`lib/orders/protectedVariationRequests.ts`).
+- `order_variation_workspaces` (`content`, `context`) e `order_variation_documents` (`public_terms`, `context`): bozze e documenti li dà
+  solo la funzione `variante-commessa`, coi filtri di `lib/orders/variationImporti.ts` e `variationCosti.ts`.
+
+Quindi:
+- Un `select("*")`, un `.insert(…).select()` vuoto o un `returning *` sulla tabella grezza falliscono per **tutti**, amministratori compresi.
+- Una funzione SQL non definer, una vista invoker o una edge function col token dell'utente legge dalla vista, non dalla tabella.
+- Chi non vede gli importi può scrivere la bozza: quando salva, il server rimette i prezzi che non gli ha mandato (`conImportiSalvati`).
+  Prezzo, PDF, invio e «Accettala tu» li fa chi gli importi li vede.
+- Un importo che non arriva si mostra «—», mai 0,00 €, e non entra nelle somme come zero.
+- La regola che toglie le cifre dai testi è scritta due volte, `testoSenzaImporti` (app) e `private.testo_senza_importi` (database): si
+  cambiano insieme, `variantiImportiProtetti.test.ts` le confronta.
+- Una colonna nuova su queste tabelle si apre rilanciando le due migrazioni `importi_varianti_protetti` e `importi_varianti_colonne`.
+
 ## Lo stato di un materiale non è `order_items.status`
 
 `order_items.status` è quello scritto a mano: l'ordine d'acquisto e la bolla non lo aggiornano. Merce ordinata e arrivata

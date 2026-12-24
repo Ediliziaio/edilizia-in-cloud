@@ -56,6 +56,8 @@ type Totale = "ricavi" | "costi" | "margineDiretto" | "struttura" | "margineDopo
 
 const DettaglioCostiVoceDialog = lazy(() => import("@/components/orders/DettaglioCostiVoceDialog").then((m) => ({ default: m.DettaglioCostiVoceDialog })));
 
+/** I ricavi di chi non ha «Venduto e importi»: il contratto non arriva dal database, e non vale zero. */
+const RICAVI_RISERVATI: ColonnePrevisione = { budget: null, consuntivo: null, aFinire: null, finale: null, delta: null };
 /** Le voci fatte di fatture e costi dei fornitori: si aprono in finestra, senza lasciare la commessa. */
 const VOCI_DA_FATTURE = new Set(["materiali", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare"]);
 /**
@@ -100,6 +102,8 @@ export interface PrevisioneFineLavoriProps {
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
   mostraMargini: boolean;
+  /** Chi guarda non ha «Venduto e importi»: nella riga dei ricavi va «—», non 0,00 €. */
+  ricaviRiservati?: boolean;
   /** Da dove arriva il consuntivo di una voce (fasi, fatture, scarichi): si vede aprendo la riga. */
   dettagli?: Partial<Record<string, Array<{ id: string; label: string; value: number }>>>;
 }
@@ -213,6 +217,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const haStime = Object.values(stime).some((v) => v != null);
   const haBozze = Object.keys(bozze).length > 0 || (!puoSalvare && Object.keys(localiVisibili).length > 0);
   const periodo = vista === "fine" ? "finale" : "consuntivo";
+  const ricaviInVista = props.ricaviRiservati ? RICAVI_RISERVATI : p.ricavi;
   const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
   const strutturaNota = p.struttura[periodo] != null;
   const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDopoStrutturaMassimo ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
@@ -573,8 +578,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             </tr>
           </thead>
           <tbody>
-            {totale({ label: t("Ricavi"), c: p.ricavi, forte: true, spiega: "ricavi",
-              nota: props.maturatoStimato && p.ricavi.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
+            {totale({ label: t("Ricavi"), c: ricaviInVista, forte: true, spiega: "ricavi",
+              nota: props.maturatoStimato && ricaviInVista.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
             {p.voci.filter(v=>mostraVuote || !vuote.has(v.key)).map((v) => rigaVoce({ v }))}
             {vuote.size>0 && <tr><td colSpan={colonne} className="px-3 py-1 text-xs"><button type="button" className="text-muted-foreground hover:text-primary" aria-expanded={mostraVuote} onClick={()=>setMostraVuote(!mostraVuote)}>{mostraVuote?"Nascondi voci a zero":"Mostra voci a zero"} ({vuote.size})</button></td></tr>}
             {!p.voci.some(v => v.key === "subappalti") && props.righeSubappalti && <>
@@ -645,7 +650,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         )}
       </p>
       {spiegato && (() => {
-        const contr: ColonnePrevisione = { budget: p.ricavi.budget, consuntivo: p.ricavi.consuntivo, aFinire: p.ricavi.aFinire, finale: p.ricavi.finale, delta: null };
+        const contr: ColonnePrevisione = { ...ricaviInVista, delta: null };
         const fonteMaturato = p.ricavi.consuntivo == null
           ? t("Ad oggi: il ricavo maturato manca, perché non c'è né un SAL confermato né l'avanzamento dei lavori.")
           : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
@@ -654,7 +659,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         const spieg: Record<Totale, { titolo: string; descrizione: string; righe: RigaSpiegazione[]; note: string[] }> = {
           ricavi: { titolo: t("Ricavi"), descrizione: t("Quanto vale il lavoro per il committente, senza IVA."),
             righe: [r("ricavi", t("Ricavi"), contr, { forte: true })],
-            note: [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
+            note: props.ricaviRiservati ? [t("Solo chi vede gli importi di vendita")]
+              : [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
           costi: { titolo: t("Costi diretti"), descrizione: t("La somma delle voci di costo del cantiere. Clicca una voce per vederne fatture e costi."),
             righe: [...p.voci.map((v, i) => r(v.key, t(v.label), v, { segno: i === 0 ? "" : "+", ...(props.orderId && VOCI_DA_FATTURE.has(v.key) ? { onApri: () => apriVoce(v) } : {}) })),
               r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true, limite: limiti.costi })],

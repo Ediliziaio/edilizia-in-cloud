@@ -94,6 +94,18 @@ describe("Dettaglio finanziario e presenze nel popup", () => {
         .getAttribute("href"),
     ).toBe("/azienda/ordini/order-55?tab=finanza#section-sal");
   });
+  it("gli importi che non arrivano sono «—», e non diventano «nessuna rata»", () => {
+    state.finance = calendarFinanceModel({
+      order: { total_amount: null, vat_rate: null, payment_type: null, financing_cost: null }, variations: [], maturity: "emesso", rates: [],
+      sals: [{ id: "sal", numero_sal: 1, stato: "firmato", data_emissione: "2026-09-29", installment_id: "rate", importo_totale: null }],
+    });
+    payment();
+    for (const titolo of ["Incassato", "Residuo"]) expect(screen.getByText(titolo).parentElement!.textContent).toBe(`${titolo}—`);
+    expect(document.body.textContent).not.toMatch(/€|0,00/);
+    expect(screen.getByText("SAL #1")).toBeTruthy();
+    expect(screen.getByText("Solo chi vede gli importi di vendita")).toBeTruthy();
+    for (const falso of ["Nessun piano rate registrato.", "Nessuna rata collegata: incasso da verificare"]) expect(screen.queryByText(falso)).toBeNull();
+  });
   it("un errore non viene presentato come nessun incasso o nessun SAL", () => {
     state.error = true;
     payment();

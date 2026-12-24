@@ -174,6 +174,22 @@ describe("Indirizzi e tempi operativi", () => {
   });
 });
 
+describe("Chi non ha «Venduto e importi» nel calendario", () => {
+  it("contratto, varianti e rate non arrivano: nessuna cifra, invece di zero o di una rata ricostruita", () => {
+    const m = calendarFinanceModel({
+      order: { total_amount: null, vat_rate: null, financing_cost: null, payment_type: null },
+      rates: [rate("legacy-0", 0, 0, { label: "Saldo" })], sals: [sal("uno", { importo_totale: null })], maturity: "emesso",
+      variations: [{ status: "approvato", impatto_economico: null }],
+    });
+    expect(m).toMatchObject({ rates: [], target: null, collected: null, remaining: null });
+    expect(m.sals).toHaveLength(1);
+  });
+  it("un contratto da zero euro resta zero: non è un importo che manca", () => {
+    expect(calendarFinanceModel({ order: { total_amount: 0, vat_rate: 22, financing_cost: 0, payment_type: null }, rates: [], sals: [], variations: [], maturity: "emesso" }))
+      .toMatchObject({ target: 0, collected: 0, remaining: 0 });
+  });
+});
+
 describe("Modalità del costo finanziaria nel calendario", () => {
   it.each(["trattenuto", "separato"] as const)("non riduce il credito cliente: %s", financing_cost_mode => {
     const m = calendarFinanceModel({

@@ -349,7 +349,9 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
     const variantiApprovate = varianti.filter(v => v.status === 'approvato');
     const riepilogo = {
       varianti: variantiApprovate.length,
-      impattoVarianti: variantiApprovate.reduce((tot, v) => tot + (Number(v.impatto_economico) || 0), 0),
+      // A chi non ha «Venduto e importi» arrivano vuoti: la somma non è zero, è sconosciuta.
+      impattoVarianti: variantiApprovate.some(v => v.impatto_economico == null) ? null
+        : variantiApprovate.reduce((tot, v) => tot + (Number(v.impatto_economico) || 0), 0),
       sal: sal.length,
       // importo_totale è il CUMULATIVO («lavori a tutto il…»): i SAL non si sommano, vale l'ultimo.
       importoSal: sal.length && sal.some(x => x.importo_totale != null)
@@ -404,7 +406,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
                 {tr(riepilogo.varianti === 1 ? "Variante approvata ({n})" : "Varianti approvate ({n})", { n: riepilogo.varianti })}
               </dt>
               <dd className="mt-0.5 text-lg font-bold tabular-nums text-slate-900">
-                {riepilogo.impattoVarianti > 0 ? '+' : ''}{formatCurrency(riepilogo.impattoVarianti)}
+                {riepilogo.impattoVarianti == null ? "—" : `${riepilogo.impattoVarianti > 0 ? '+' : ''}${formatCurrency(riepilogo.impattoVarianti)}`}
               </dd>
             </div>
           )}

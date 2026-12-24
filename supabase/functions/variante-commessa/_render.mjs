@@ -821,11 +821,78 @@ function conCostiSalvati(content, salvata) {
   const totale = content.pricing === "voci" ? costoExtra(lines) : null;
   return { ...content, lines, estimatedCost: totale === null ? "" : numeroItaliano(totale) };
 }
+
+// src/lib/orders/variationImporti.ts
+var TRATTO = "\u2014";
+var CIFRA = String.raw`[-−]?[0-9]+(?:[.,'’\u00a0\u202f][0-9]+| [0-9]{3}(?![0-9]))*`;
+var SPAZI = String.raw`[ \u00a0\u202f]*`;
+var IMPORTO = String.raw`${CIFRA}(?:[.,][-–]{1,2})?${SPAZI}(?:(?:mila|mln|milion[ei](?: di)?|k)${SPAZI})?(?:€|euro?\b)(?:${SPAZI}${CIFRA})?|(?:€|\beuro?)(?:/[a-z0-9²³]{1,6})?[ \u00a0\u202f:]*${CIFRA}`;
+var IMPORTI = new RegExp(IMPORTO, "gi");
+var IMPORTI_E_TRATTI = new RegExp(`${IMPORTO}|${TRATTO}`, "gi");
+var testoSenzaImporti = (testo) => testo.replace(IMPORTI, TRATTO);
+var TESTI = ["description", "documentIntro", "additionalTerms", "paymentTerms", "contractReference", "internalNotes"];
+function senzaContratto(contesto) {
+  const { currentNet: _contratto, vatRate: _iva, ...resto } = contesto ?? {};
+  return resto;
+}
+function senzaImporti(bozza) {
+  if (!bozza?.content) return bozza;
+  const { lines } = bozza.content;
+  const content = {
+    ...bozza.content,
+    amount: "",
+    lines: Array.isArray(lines) ? lines.map((voce) => ({ ...voce, description: testoSenzaImporti(voce.description ?? ""), price: "" })) : lines
+  };
+  for (const campo of TESTI) if (typeof content[campo] === "string") content[campo] = testoSenzaImporti(content[campo]);
+  return { ...bozza, content, context: senzaContratto(bozza.context) };
+}
+function varianteSenzaImporti(riga) {
+  if (!riga) return riga;
+  const { descrizione } = riga;
+  return { ...riga, impatto_economico: null, descrizione: typeof descrizione === "string" ? testoSenzaImporti(descrizione) : descrizione, firma_token: null };
+}
+function documentoSenzaImporti(documento) {
+  if (!documento) return documento;
+  const { public_terms, context } = documento;
+  return { ...documento, public_terms: public_terms ? varianteSenzaImporti(public_terms) : public_terms, context: senzaContratto(context) };
+}
+var TRATTINI_DA_LASCIARE = "In un testo ci sono importi che non puoi vedere, al posto dei trattini \xAB\u2014\xBB. Lascia i trattini dove sono, oppure chiedi la modifica a chi vede gli importi di vendita.";
+function testoConImporti(inviato, salvato) {
+  if (!salvato) return inviato;
+  const mostrato = testoSenzaImporti(salvato);
+  if (mostrato === salvato) return inviato;
+  if (mostrato === inviato) return salvato;
+  const prima = salvato.match(IMPORTI_E_TRATTI) ?? [], ora = inviato.match(IMPORTI_E_TRATTI) ?? [];
+  if (prima.length !== ora.length) throw new Error(TRATTINI_DA_LASCIARE);
+  let posto = 0;
+  return inviato.replace(IMPORTI_E_TRATTI, (pezzo) => {
+    const salvatoQui = prima[posto++];
+    return pezzo === TRATTO ? salvatoQui : pezzo;
+  });
+}
+function conImportiSalvati(content, salvata) {
+  if (!salvata) return content;
+  const voci = new Map((salvata.lines ?? []).map((voce) => [voce.id, voce]));
+  const unita = {
+    ...content,
+    amount: salvata.amount || content.amount,
+    lines: content.lines.map((voce) => {
+      const prima = voci.get(voce.id);
+      return prima ? { ...voce, description: testoConImporti(voce.description, prima.description), price: prima.price || voce.price } : voce;
+    })
+  };
+  for (const campo of TESTI) unita[campo] = testoConImporti(content[campo] ?? "", salvata[campo]);
+  return unita;
+}
 export {
   conCostiSalvati,
+  conImportiSalvati,
+  documentoSenzaImporti,
   prepareVariation,
   senzaCosti,
+  senzaImporti,
   validateVariationWorkspace,
+  varianteSenzaImporti,
   variationDocumentParts,
   variationDraftPublicTerms,
   variationPdfFilename,
