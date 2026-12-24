@@ -104,6 +104,7 @@ export async function uploadWarehouseDDTToOrders({
   supplierName,
   insertedAt,
   companyId,
+  vedeCosti,
 }: {
   file: File;
   orderIds: string[];
@@ -111,6 +112,8 @@ export async function uploadWarehouseDDTToOrders({
   supplierName?: string | null;
   insertedAt: string;
   companyId: string;
+  /** `canViewCosts` di chi carica: decide chi potrà leggere la bolla. */
+  vedeCosti: boolean;
 }) {
   const uploaded: string[] = [];
   const failed: string[] = [];
@@ -138,6 +141,9 @@ export async function uploadWarehouseDDTToOrders({
       file_size: file.size,
       uploaded_by: userId,
       visible_to_customer: false,
+      // Senza ambito nasce «riservato»: solo chi amministra la salva e la vede, agli altri è rifiutata.
+      // La bolla può avere i prezzi, quindi sta tra i costi; chi non li vede non può scrivere lì.
+      access_scope: vedeCosti ? "costi" : "operativo",
     });
 
     if (dbError) {
