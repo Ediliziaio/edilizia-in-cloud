@@ -104,6 +104,8 @@
   .eic-schede-misura > .eic-workspace-tab { flex: none; font-weight: 800; }
   .eic-workspace .eic-workspace-tabs .eic-scheda-altro { justify-content: center; }
   /* Commessa: le cinque aree si vedono tutte, quindi il nome è un filo più piccolo. */
+  /* La fascia ferma ha 6 px sopra la barra: rialzata di altrettanto, la barra sta all'altezza di tutte le altre pagine. */
+  .commessa-workspace .commessa-schede > .commessa-fascia-ferma { margin-top: -6px; }
   .commessa-workspace .commessa-main-tabs.eic-workspace-tabs[role="tablist"] { min-height: 0; gap: 0; padding: 0.25rem; border-radius: 0.875rem; }
   .commessa-workspace .commessa-main-tabs.eic-workspace-tabs [role="tab"] { flex: 1 1 auto; padding: 0 0.25rem; border: 0; font-size: clamp(0.6875rem, 3.2vw, 0.8125rem); }
 
@@ -187,6 +189,7 @@
     content: ""; position: absolute; z-index: -1; top: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); right: 0; bottom: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); left: 0;
   }
   :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="checkbox"], button[role="radio"])::after { inset: -0.625rem; }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="switch"])::after { inset: -0.625rem -0.125rem; }
 
   /* La freccina che apre una fase è un segno di 20px: il dito ha 40px anche ai lati, dove non c'è altro da toccare. */
   .eic-azienda #main-content .distinta-voce button[aria-expanded]::after { inset: -0.625rem; }
