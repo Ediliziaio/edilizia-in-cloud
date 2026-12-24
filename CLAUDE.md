@@ -120,6 +120,12 @@ più piccola.
   - Un file che contiene un valore diverso a ogni compilazione (una data, un numero a caso) si
     riscarica ogni volta: oggi è solo `CampoLayout`.
   - Non togliere `minifyInternalExports: false`: senza, un'icona in più rinomina 800 file.
+  - I file di `/assets-cb3/` restano nel browser **un anno** (`public/_headers`), perché a parità di nome il
+    contenuto è identico. Regge solo insieme a `public/assets-cb3/404.html`: senza quella pagina un file che
+    manca risponde 200 con la pagina dell'app, e chi l'ha chiesto se la tiene un anno. Se la cartella cambia
+    nome vanno spostate tutte e due; la build si ferma se la pagina manca.
+  - Mai un `404.html` nella cartella principale di `public/`: Cloudflare Pages smetterebbe di rispondere
+    con l'app a tutte le sue pagine.
 - Le pagine admin sono lazy-loaded: dopo un deploy, l'hash del bundle principale
   può non cambiare anche se le pagine sono cambiate. Per verificare che una
   modifica sia online, guardare il chunk giusto (es. `adminRoutes-*.js`), non

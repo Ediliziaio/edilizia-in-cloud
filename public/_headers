@@ -147,7 +147,7 @@
 /assets-v2/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Nuova namespace bundle dopo cache poisoning Cloudflare. Non usare immutable:
+# Namespace bundle vecchie, dopo cache poisoning Cloudflare. Non usare immutable:
 # se durante un deploy la SPA fallback risponde HTML a un URL JS/CSS, il
 # browser deve poter revalidare e recuperare senza restare bloccato in bianco.
 /assets-v3/*
@@ -162,8 +162,16 @@
 /assets-cb2/*
   Cache-Control: public, max-age=0, must-revalidate
 
+# Il codice dell'app. Ogni file ha nel nome l'impronta del suo contenuto, quindi
+# non cambia mai: il browser lo tiene un anno e non ne chiede più la conferma.
+# Prima, chi riapriva una commessa dopo 4 ore ne chiedeva circa 820.
+# Regge SOLO insieme a public/assets-cb3/404.html: con quella pagina un file che
+# manca risponde 404, e a un 404 Cloudflare mette no-store al posto di questa
+# durata. Senza, risponde 200 con l'HTML dell'app e il browser se lo terrebbe un
+# anno al posto del file. La build si ferma se la pagina non c'è
+# (scripts/genera-routes-cloudflare.mjs).
 /assets-cb3/*
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 
 # Never cache index.html — ensure fresh deploys load immediately
 /index.html

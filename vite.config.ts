@@ -421,8 +421,9 @@ export default defineConfig(({ command, mode }) => {
               // aggiornamento (config/vitePezziStabili.ts): con 400 posti si buttavano a ogni apertura.
               expiration: { maxEntries: 1200, maxAgeSeconds: 30 * 24 * 3600 },
               cacheableResponse: { statuses: [200] },
-              // Un file che manca risponde 200 con la pagina dell'app: tenuta al suo posto lo
-              // romperebbe finché il nome resta lo stesso, cioè non più fino al prossimo aggiornamento.
+              // Un file che manca risponde 404 (public/assets-cb3/404.html) e qui non entra. Le versioni
+              // di prima rispondevano 200 con la pagina dell'app: tenuta al suo posto lo romperebbe
+              // finché il nome resta lo stesso, cioè non più fino al prossimo aggiornamento.
               plugins: [{
                 cacheWillUpdate: async ({ response }) =>
                   response.headers.get("content-type")?.includes("text/html") ? null : response,
