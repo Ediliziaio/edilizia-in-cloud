@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { linkProgrammazione, useConProgrammazione, useProgrammaDelGiorno, type RiepilogoGiorno } from "@/hooks/useProgrammazioneCalendario";
 
 function statoTesto(p: RiepilogoGiorno): { testo: string; tono: string } {
-  if (p.stato === "pubblicata" && p.modificata_dopo) return { testo: "Pubblicata, poi cambiata", tono: "bg-amber-50 text-amber-800 ring-amber-200" };
+  if (p.stato === "pubblicata" && p.modificata_dopo) return { testo: "Pubblicata, poi cambiata", tono: "bg-orange-50 text-orange-800 ring-orange-200" };
   if (p.stato === "pubblicata") return { testo: "Pubblicata", tono: "bg-emerald-50 text-emerald-800 ring-emerald-200" };
   return { testo: "In bozza", tono: "bg-slate-100 text-slate-700 ring-slate-200" };
 }
@@ -36,7 +36,7 @@ export function SegnoProgrammato({ giorno }: { giorno: Date }) {
   return (
     <span title={`Programmazione: ${statoTesto(p).testo.toLowerCase()} · ${conteggio(p.interventi.length, persone)}`}
       className={cn("ml-auto inline-flex items-center gap-0.5 rounded px-1 text-[9px] font-semibold tabular-nums ring-1",
-        pubblicata ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200")}>
+        pubblicata ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-orange-50 text-orange-700 ring-orange-200")}>
       <ClipboardList className="h-2.5 w-2.5" aria-hidden="true" />{persone ?? p.interventi.length}
     </span>
   );
@@ -77,7 +77,7 @@ export function ProgrammaDelGiorno({ giorno, onNaviga }: { giorno: Date; onNavig
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium text-slate-800">{i.titolo}</span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
-                {i.persone.length > 0 ? <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" aria-hidden="true" />{i.persone.join(", ")}</span> : !i.esterni.length && <span className="text-amber-700">nessuno</span>}
+                {i.persone.length > 0 ? <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" aria-hidden="true" />{i.persone.join(", ")}</span> : !i.esterni.length && <span className="text-orange-700">nessuno</span>}
                 {i.capo && <span className="inline-flex items-center gap-1"><Crown className="h-3 w-3 text-orange-500" aria-hidden="true" />{i.capo}</span>}
                 {i.esterni.length > 0 && <span>{i.esterni.join(", ")}</span>}
                 {i.mezzi.length > 0 && <span className="inline-flex items-center gap-1"><Truck className="h-3 w-3" aria-hidden="true" />{i.mezzi.join(", ")}</span>}
@@ -126,7 +126,7 @@ export function StatoProgrammazione({ stato }: {
   if (stato.attesa) return <p role="status" className="text-sm">Caricamento della programmazione…</p>;
   if (stato.negato) return <p role="alert" className="text-sm">Non hai accesso alla programmazione.</p>;
   if (!stato.errore) return null;
-  return <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 text-sm text-amber-950">
+  return <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-orange-50 px-3 text-sm text-orange-950">
     Impossibile verificare gli interventi programmati.
     <button type="button" className="min-h-11 font-semibold underline" onClick={stato.riprova}>Riprova</button>
   </div>;

@@ -186,7 +186,7 @@ it("i vecchi indirizzi aprono i report di vendita, senza doppio titolo né lettu
   apri([], "?tab=venditori");
   expect(await screen.findByText("Report di vendita senza titolo")).toBeInTheDocument();
   expect(rpc).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("tab", { name: "Contatti" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Contatti" }), { button: 0 });
   expect(screen.getByTestId("url").textContent).toBe("?sezione=contatti");
 });
 

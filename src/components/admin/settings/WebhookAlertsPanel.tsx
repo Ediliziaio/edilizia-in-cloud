@@ -1,8 +1,15 @@
 import { useState } from "react";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -22,118 +29,22 @@ import {
   RotateCcw,
   Ban,
   Play,
+  type LucideIcon,
 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useWebhookLogs, useWebhookStats, useRetryWebhook, type WebhookLog } from "@/hooks/useWebhookAlerts";
+import { useWebhookLogs, useWebhookStats, useRetryWebhook } from "@/hooks/useWebhookAlerts";
 import { formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
 
-const STATUS_CONFIG: Record<
-  string,
-  { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: React.ComponentType<{ className?: string }> }
-> = {
-  received:  { label: "Ricevuto",   variant: "secondary",    icon: Clock },
-  processed: { label: "Processato", variant: "default",      icon: CheckCircle2 },
-  failed:    { label: "Fallito",    variant: "destructive",  icon: XCircle },
-  retried:   { label: "Ritentato",  variant: "outline",      icon: RotateCcw },
-  exhausted: { label: "Esaurito",   variant: "destructive",  icon: Ban },
+const STATUS_CONFIG: Record<string, { label: string; icon: LucideIcon; guasto?: boolean }> = {
+  received:  { label: "Ricevuto",   icon: Clock },
+  processed: { label: "Processato", icon: CheckCircle2 },
+  failed:    { label: "Fallito",    icon: XCircle, guasto: true },
+  retried:   { label: "Ritentato",  icon: RotateCcw },
+  exhausted: { label: "Esaurito",   icon: Ban, guasto: true },
 };
-
-function KpiCard({
-  label,
-  value,
-  sub,
-  highlight,
-}: {
-  label: string;
-  value: string | number;
-  sub?: string;
-  highlight?: "red" | "green";
-}) {
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p
-          className={`text-2xl font-bold mt-1 ${
-            highlight === "red"
-              ? "text-destructive"
-              : highlight === "green"
-              ? "text-green-600"
-              : ""
-          }`}
-        >
-          {value}
-        </p>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
-      </CardContent>
-    </Card>
-  );
-}
-
-function WebhookRow({
-  log,
-  onRetry,
-  isRetrying,
-}: {
-  log: WebhookLog;
-  onRetry: (id: string) => void;
-  isRetrying: boolean;
-}) {
-  const cfg = STATUS_CONFIG[log.status] ?? STATUS_CONFIG.received;
-  const Icon = cfg.icon;
-  const timeAgo = formatDistanceToNow(new Date(log.received_at), {
-    addSuffix: true,
-    locale: it,
-  });
-
-  return (
-    <div className="flex items-center gap-3 py-2.5 px-3 rounded-lg border text-sm hover:bg-accent/20 min-w-[600px]">
-      <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
-      <div className="flex-1 min-w-0 grid grid-cols-4 gap-2 items-center">
-        <span className="text-xs text-muted-foreground truncate">{timeAgo}</span>
-        <Badge variant="outline" className="text-xs w-fit">
-          {log.provider}
-        </Badge>
-        <span className="text-xs truncate font-mono">{log.event_type}</span>
-        <div className="flex items-center gap-2">
-          <Badge variant={cfg.variant} className="text-xs">
-            {cfg.label}
-          </Badge>
-          {log.fail_count > 1 && (
-            <span className="text-xs text-muted-foreground">#{log.fail_count}</span>
-          )}
-        </div>
-      </div>
-      {log.last_fail_reason && (
-        <span
-          className="text-xs text-destructive truncate max-w-[180px]"
-          title={log.last_fail_reason}
-        >
-          {log.last_fail_reason.slice(0, 80)}
-        </span>
-      )}
-      {log.status === "failed" && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 text-xs shrink-0"
-          onClick={() => onRetry(log.id)}
-          disabled={isRetrying}
-        >
-          {isRetrying ? (
-            <RefreshCw className="h-3 w-3 animate-spin" />
-          ) : (
-            <RotateCcw className="h-3 w-3 mr-1" />
-          )}
-          Retry
-        </Button>
-      )}
-    </div>
-  );
-}
 
 function useAutoRetryBatch() {
   const qc = useQueryClient();
@@ -186,12 +97,25 @@ export function WebhookAlertsPanel() {
   };
 
   const hasFailed = (stats?.failed_today ?? 0) > 0;
+  const successo = stats?.success_rate ?? 100;
 
   return (
-    <div className="space-y-4">
+    <PaginaAzienda titolo="Registro webhook" icona={Webhook}
+      azioni={<>
+        <Button
+          variant="outline" size="sm" className={BOTTONE_SECONDARIO}
+          onClick={() => autoRetryMutation.mutate()}
+          disabled={autoRetryMutation.isPending || (stats?.pending_retry ?? 0) === 0}
+          title="Ritenta automaticamente tutti i webhook falliti in coda"
+        >
+          {autoRetryMutation.isPending ? <RefreshCw className="animate-spin" /> : <Play />}
+          Lancia Auto-Retry
+        </Button>
+        <BottoneAggiorna onClick={() => void refetch()} disabled={isLoading} inCorso={isLoading} />
+      </>}>
       {/* Alert se ci sono webhook falliti */}
       {hasFailed && (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
             <strong>{stats!.failed_today} webhook falliti</strong> nelle ultime 24 ore.
@@ -200,37 +124,16 @@ export function WebhookAlertsPanel() {
         </Alert>
       )}
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard label="Webhook oggi" value={stats?.total_today ?? 0} />
-        <KpiCard
-          label="Falliti oggi"
-          value={stats?.failed_today ?? 0}
-          highlight={hasFailed ? "red" : undefined}
-        />
-        <KpiCard
-          label="In attesa retry"
-          value={stats?.pending_retry ?? 0}
-        />
-        <KpiCard
-          label="Tasso successo"
-          value={`${stats?.success_rate ?? 100}%`}
-          highlight={
-            (stats?.success_rate ?? 100) >= 95
-              ? "green"
-              : (stats?.success_rate ?? 100) < 80
-              ? "red"
-              : undefined
-          }
-        />
-      </div>
+      <NumeriPagina titolo="Webhook in entrata" icona={Webhook} numeri={[
+        { nome: "Oggi", valore: stats?.total_today ?? 0, spiega: "Webhook ricevuti da GoCardless, Stripe e Telnyx" },
+        { nome: "Falliti oggi", valore: stats?.failed_today ?? 0, tono: hasFailed ? "critico" : undefined },
+        { nome: "In attesa retry", valore: stats?.pending_retry ?? 0 },
+        { nome: "Tasso successo", valore: `${successo}%`, tono: successo < 80 ? "critico" : undefined },
+      ]} />
 
-      {/* Filters + Refresh */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <BarraElenco label="Filtra il registro webhook" destra={<span className="text-xs tabular-nums text-muted-foreground">{logs.length} eventi</span>}>
         <Select value={providerFilter} onValueChange={setProviderFilter}>
-          <SelectTrigger className="h-8 text-xs w-36">
-            <SelectValue placeholder="Provider" />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Provider" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Provider" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tutti i provider</SelectItem>
             <SelectItem value="gocardless">GoCardless</SelectItem>
@@ -238,13 +141,10 @@ export function WebhookAlertsPanel() {
             <SelectItem value="telnyx">Telnyx</SelectItem>
           </SelectContent>
         </Select>
-
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="h-8 text-xs w-36">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Stato" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Stato" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutti gli status</SelectItem>
+            <SelectItem value="all">Tutti gli stati</SelectItem>
             <SelectItem value="failed">Solo falliti</SelectItem>
             <SelectItem value="exhausted">Esauriti</SelectItem>
             <SelectItem value="received">In attesa</SelectItem>
@@ -252,80 +152,63 @@ export function WebhookAlertsPanel() {
             <SelectItem value="retried">Ritentati</SelectItem>
           </SelectContent>
         </Select>
+      </BarraElenco>
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8"
-          onClick={() => autoRetryMutation.mutate()}
-          disabled={autoRetryMutation.isPending || (stats?.pending_retry ?? 0) === 0}
-          title="Ritenta automaticamente tutti i webhook falliti in coda"
-        >
-          {autoRetryMutation.isPending ? (
-            <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-          ) : (
-            <Play className="h-3.5 w-3.5 mr-1.5" />
-          )}
-          Lancia Auto-Retry
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="ml-auto h-8"
-          onClick={() => void refetch()}
-          disabled={isLoading}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${isLoading ? "animate-spin" : ""}`} />
-          Aggiorna
-        </Button>
-      </div>
-
-      {/* Log table */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <Webhook className="h-4 w-4" />
-            Log Webhook
-            <Badge variant="secondary" className="text-xs ml-auto">
-              {logs.length} eventi
-            </Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="overflow-x-auto">
-          {/* Header — 4 cols ≥600px (su mobile scroll orizzontale) */}
-          <div className="grid grid-cols-4 gap-2 px-3 py-1.5 text-xs font-medium text-muted-foreground border-b mb-1 min-w-[600px]">
-            <span>Quando</span>
-            <span>Provider</span>
-            <span>Evento</span>
-            <span>Status</span>
-          </div>
-
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-2 mt-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
+            <div className="space-y-2 p-3">
+              {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
             </div>
           ) : logs.length === 0 ? (
-            <div className="py-10 text-center text-muted-foreground">
-              <Webhook className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Nessun webhook trovato</p>
-            </div>
+            <StatoVuoto icona={Webhook} titolo="Nessun webhook trovato" />
           ) : (
-            <div className="space-y-1 mt-1">
-              {logs.map((log) => (
-                <WebhookRow
-                  key={log.id}
-                  log={log}
-                  onRetry={handleRetry}
-                  isRetrying={retryingId === log.id}
-                />
-              ))}
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Quando</TableHead>
+                  <TableHead>Provider</TableHead>
+                  <TableHead>Evento</TableHead>
+                  <TableHead>Stato</TableHead>
+                  <TableHead className="text-right">Tentativi falliti</TableHead>
+                  <TableHead>Motivo</TableHead>
+                  <TableHead><span className="sr-only">Azioni</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {logs.map((log) => {
+                  const { label, icon: Icona, guasto } = STATUS_CONFIG[log.status] ?? STATUS_CONFIG.received;
+                  const ritentando = retryingId === log.id;
+                  return (
+                    <TableRow key={log.id} className="whitespace-nowrap">
+                      <TableCell className="text-muted-foreground" title={new Date(log.received_at).toLocaleString("it-IT")}>
+                        {formatDistanceToNow(new Date(log.received_at), { addSuffix: true, locale: it })}
+                      </TableCell>
+                      <TableCell>{log.provider}</TableCell>
+                      <TableCell className="font-mono text-xs">{log.event_type}</TableCell>
+                      <TableCell>
+                        <span className={cn("inline-flex items-center gap-1.5", guasto && "font-medium text-destructive")}>
+                          <Icona className="h-3.5 w-3.5 shrink-0" />{label}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{log.fail_count || "—"}</TableCell>
+                      <TableCell className="max-w-80 truncate" title={log.last_fail_reason ?? undefined}>{log.last_fail_reason ?? "—"}</TableCell>
+                      <TableCell className="py-1 text-right">
+                        {log.status === "failed" && (
+                          <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => handleRetry(log.id)} disabled={ritentando}>
+                            {ritentando ? <RefreshCw className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />}
+                            Riprova
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -1,6 +1,7 @@
 import { ElencoSalute } from "@/components/admin/platform-health/Pezzi";
 import { Tabella } from "@/components/admin/platform-health/Tabella";
 import { confrontabile, misure, nelPeriodo, numero, periodi, quota, type Periodo, type Persona } from "@/components/admin/report-lead/dati";
+import { BarraElenco } from "@/components/orders/BarraElenco";
 import { ferma, GIORNI_FERMA, GIORNI_SCADENZA, inScadenza, maiEntrata, misureVideo, settimane, type DatiReport } from "./dati";
 import { useElenchi } from "./useElenchi";
 
@@ -37,7 +38,7 @@ export function Riepilogo({ dati: { lead, vendita }, periodo, dentro, filtri, sa
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">{filtri}</div>
+      <BarraElenco label="Filtri del riepilogo">{filtri}</BarraElenco>
       <ElencoSalute title="Da fare adesso" description="Quello che sta aspettando qualcuno. Premi un numero per vedere chi.">
         <Tabella titolo="Da fare adesso" colonne={[{ titolo: "Cosa" }, { titolo: "Quante", largo: 75, numero: true }, { titolo: "Perché", largo: 470, da: 760 }]}
           righe={daFare.map((r) => ({ chiave: r.nome, nome: r.nome, celle: [r.nome, r.cella, <span key="c" className="text-muted-foreground">{r.cosa}</span>] }))} />

@@ -26,7 +26,7 @@ function getPasswordStrength(pw: string): { score: number; label: string; color:
   if (/[^A-Za-z0-9]/.test(pw)) score++;
   if (score <= 1) return { score: 20, label: "Debole", color: "bg-destructive" };
   if (score <= 2) return { score: 40, label: "Scarsa", color: "bg-orange-500" };
-  if (score <= 3) return { score: 60, label: "Media", color: "bg-yellow-500" };
+  if (score <= 3) return { score: 60, label: "Media", color: "bg-orange-300" };
   if (score <= 4) return { score: 80, label: "Buona", color: "bg-primary" };
   return { score: 100, label: "Forte", color: "bg-green-500" };
 }
@@ -206,7 +206,7 @@ export default function CreateMultiCompanyUserDialog({ open, onOpenChange }: Pro
               {emailError && <p className="text-xs text-destructive">{emailError}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Telefono <span className="text-muted-foreground/70 font-normal">(opzionale)</span></Label>
+              <Label>Telefono <span className="text-muted-foreground font-normal">(opzionale)</span></Label>
               <Input
                 type="tel"
                 value={phone}

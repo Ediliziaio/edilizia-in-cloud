@@ -1,6 +1,6 @@
 /**
- * Una campagna WhatsApp Locale mostrata come le sequenze email: riga compatta
- * (nome, stato, passi, numeri, azioni) che si apre sul FLUSSO — primo
+ * Una campagna WhatsApp Locale come riga dell'elenco (nome, stato, passi, numeri,
+ * azioni) che si apre sul FLUSSO — primo
  * messaggio e follow-up in timeline, con l'attesa tra un passo e l'altro — e
  * sulle REGOLE che lo governano (numeri, orari, ritmo, cosa succede se il
  * contatto risponde).
@@ -12,16 +12,18 @@ import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dato, RigaScheda } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import {
   ChevronDown, ChevronRight, MessageSquare, Clock, Users, Pencil, FlaskConical, Copy,
-  KanbanSquare, Trash2, AlertTriangle, RotateCcw, Sparkles, CalendarClock, Smartphone,
+  KanbanSquare, MoreHorizontal, Trash2, AlertTriangle, RotateCcw, Sparkles, CalendarClock, Smartphone,
   Reply, Gauge, Braces,
 } from "lucide-react";
 import { TimelineStartCap } from "@/components/admin/outreach/SequenceTimeline";
-import { CH_ACCENT } from "@/components/admin/outreach/sequenceShared";
 import { RegoleRisposta } from "./RegoleRisposta";
 import { useRegoleCampagna } from "./useRegoleCampagna";
 
@@ -73,10 +75,6 @@ export interface NumeroWa {
 
 const STATO_LABEL: Record<string, string> = {
   bozza: "Bozza", in_corso: "In corso", in_pausa: "In pausa", completata: "Completata", annullata: "Annullata",
-};
-const STATO_DOT: Record<string, string> = {
-  bozza: "bg-muted-foreground/40", in_corso: "bg-emerald-500", in_pausa: "bg-amber-500",
-  completata: "bg-blue-500", annullata: "bg-muted-foreground/30",
 };
 const GIORNI: Record<number, string> = { 1: "Lun", 2: "Mar", 3: "Mer", 4: "Gio", 5: "Ven", 6: "Sab", 7: "Dom" };
 
@@ -147,64 +145,17 @@ export function CampagnaFlusso({
   const ammessi = statiAmmessi(c.stato);
 
   return (
-    <div className="rounded-xl border border-border bg-card">
-      <div className="flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <button
-            className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            onClick={onToggle} aria-label={aperta ? "Comprimi" : "Apri il flusso"}
-          >
-            {aperta ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+    <>
+      <RigaScheda>
+        <TableCell className="max-w-72 font-medium max-md:order-first max-md:col-span-2">
+          <button type="button" className="flex max-w-full items-center gap-1.5 text-left hover:underline" onClick={onToggle} aria-expanded={aperta} title={c.nome}>
+            {aperta ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+            <span className="truncate">{c.nome}</span>
           </button>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <button className="truncate text-left text-base font-semibold" onClick={onToggle}>{c.nome}</button>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <span className={cn("h-2 w-2 rounded-full", STATO_DOT[c.stato] ?? STATO_DOT.bozza)} />
-                {STATO_LABEL[c.stato] ?? c.stato}
-              </span>
-              <span className="text-muted-foreground/40">·</span>
-              <span className="text-xs text-muted-foreground">{passi.length || 1} step</span>
-              <span className="hidden items-center gap-1 sm:inline-flex" title="Passi del flusso, in ordine">
-                {Array.from({ length: passi.length || 1 }).map((_, i) => (
-                  <span key={i} className={cn("flex h-5 w-5 items-center justify-center rounded-md", CH_ACCENT.whatsapp.wrap, CH_ACCENT.whatsapp.text)}>
-                    <MessageSquare className="h-3 w-3" />
-                  </span>
-                ))}
-              </span>
-              {t?.messaggio_b && <Badge variant="outline" className="text-[10px]">A/B</Badge>}
-              {t?.ai_personalizza && <Badge variant="outline" className="text-[10px] text-violet-700 dark:text-violet-400">AI</Badge>}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <Chip valore={c.totali} etichetta="destinatari" />
-              <Chip valore={c.da_inviare} etichetta="in coda" tono="attivo" />
-              <Chip valore={contattati} etichetta="contattati" />
-              {c.risposti > 0 ? (
-                <button onClick={onRisposte} title="Apri le risposte">
-                  <Chip valore={c.risposti} etichetta="risposte" tono="buono" cliccabile />
-                </button>
-              ) : <Chip valore={0} etichetta="risposte" tono="buono" />}
-              <Chip valore={`${replyRate}%`} etichetta="reply rate" tono="buono" />
-              {c.falliti > 0 && (
-                <button onClick={onProblemi} title="Vedi cosa è andato storto">
-                  <Chip valore={c.falliti} etichetta="falliti" tono="rosso" cliccabile />
-                </button>
-              )}
-              {c.saltati > 0 && (
-                <button onClick={onProblemi} title="Vedi perché sono stati saltati">
-                  <Chip valore={c.saltati} etichetta="saltati" tono="spento" cliccabile />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" onClick={onDestinatari} title="Aggiungi destinatari da un filtro sui contatti">
-            <Users className="h-3.5 w-3.5" /> Destinatari
-          </Button>
+        </TableCell>
+        <TableCell className="max-md:order-first max-md:col-span-2">
           <Select value={c.stato} onValueChange={onStato} disabled={ammessi.length === 1 || inCorso.stato}>
-            <SelectTrigger className="h-8 w-[112px] text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-8 w-28 text-xs max-md:w-full" aria-label={`Stato di ${c.nome}`}><SelectValue /></SelectTrigger>
             <SelectContent>
               {ammessi.map((s) => (
                 <SelectItem key={s} value={s} disabled={s === "in_corso" && c.stato === "bozza" && c.totali === 0}>
@@ -213,45 +164,91 @@ export function CampagnaFlusso({
               ))}
             </SelectContent>
           </Select>
-          {modificabile && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Modifica testi e regole" onClick={onModifica}><Pencil className="h-3.5 w-3.5" /></Button>
-          )}
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Prova: mandalo prima a te" onClick={onProva}><FlaskConical className="h-3.5 w-3.5" /></Button>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Pipeline: destinatari ed esiti su una bacheca" onClick={onPipeline}><KanbanSquare className="h-3.5 w-3.5" /></Button>
-          <Button size="sm" variant="ghost" className="h-8 w-8 p-0" title="Duplica: stessi testi e regole, senza destinatari" disabled={inCorso.duplica} onClick={onDuplica}><Copy className="h-3.5 w-3.5" /></Button>
-          {c.stato === "bozza" && (
-            <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-destructive" title="Elimina bozza" disabled={inCorso.elimina} onClick={onElimina}><Trash2 className="h-3.5 w-3.5" /></Button>
-          )}
-        </div>
-      </div>
+        </TableCell>
+        <Dato nome="Passi" className="text-muted-foreground md:max-lg:hidden" title={[t?.messaggio_b && "Due varianti del primo messaggio a confronto", t?.ai_personalizza && "Ogni messaggio personalizzato dall'AI"].filter(Boolean).join(" · ") || undefined}>
+          {[passi.length || 1, t?.messaggio_b && "A/B", t?.ai_personalizza && "AI"].filter(Boolean).join(" · ")}
+        </Dato>
+        <Dato nome="Destinatari" className="text-right tabular-nums">{c.totali.toLocaleString("it-IT")}</Dato>
+        <Dato nome="In coda" className="text-right tabular-nums">{c.da_inviare.toLocaleString("it-IT")}</Dato>
+        <Dato nome="Contattati" className="text-right tabular-nums">{contattati.toLocaleString("it-IT")}</Dato>
+        <Dato nome="Risposte" className="text-right tabular-nums">
+          {c.risposti > 0
+            ? <button type="button" className={VOCE} onClick={onRisposte} title="Apri le risposte">{c.risposti.toLocaleString("it-IT")} · {replyRate}%</button>
+            : "0"}
+        </Dato>
+        <Dato nome="Falliti" className="text-right tabular-nums">
+          {c.falliti > 0
+            ? <button type="button" className={cn(VOCE, "text-destructive")} onClick={onProblemi} title="Vedi cosa è andato storto">{c.falliti.toLocaleString("it-IT")}</button>
+            : "0"}
+        </Dato>
+        <Dato nome="Saltati" className="text-right tabular-nums">
+          {c.saltati > 0
+            ? <button type="button" className={VOCE} onClick={onProblemi} title="Vedi perché sono stati saltati">{c.saltati.toLocaleString("it-IT")}</button>
+            : "0"}
+        </Dato>
+        <TableCell className="md:w-px max-md:col-span-2">
+          <div className="flex items-center justify-end gap-1.5 max-md:justify-start">
+            <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={onDestinatari} title="Aggiungi destinatari da un filtro sui contatti">
+              <Users aria-hidden="true" /> <span className="md:max-xl:sr-only">Destinatari</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="icon" variant="ghost" className="h-8 w-8" aria-label={`Azioni su ${c.nome}`}><MoreHorizontal className="h-4 w-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {modificabile && <DropdownMenuItem onSelect={onModifica}><Pencil className="mr-2 h-4 w-4" /> Modifica testi e regole</DropdownMenuItem>}
+                <DropdownMenuItem onSelect={onProva}><FlaskConical className="mr-2 h-4 w-4" /> Prova: mandalo prima a te</DropdownMenuItem>
+                <DropdownMenuItem onSelect={onPipeline}><KanbanSquare className="mr-2 h-4 w-4" /> Pipeline: destinatari ed esiti</DropdownMenuItem>
+                <DropdownMenuItem onSelect={onDuplica} disabled={inCorso.duplica}><Copy className="mr-2 h-4 w-4" /> Duplica, senza destinatari</DropdownMenuItem>
+                {c.stato === "bozza" && (
+                  <DropdownMenuItem onSelect={onElimina} disabled={inCorso.elimina} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" /> Elimina bozza</DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </TableCell>
+      </RigaScheda>
 
       {aperta && (
-        <div className="grid gap-4 border-t border-border bg-muted/20 p-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="min-w-0 space-y-4">
-            <Flusso c={c} t={t} passi={passi} onModifica={modificabile ? onModifica : undefined} />
-            <RegoleRisposta campagnaId={c.id} stopSeRisponde={t?.stop_se_risponde !== false} />
-          </div>
-          <Regole c={c} t={t} numeri={numeri} capacitaGiorno={capacitaGiorno} onRiprova={onRiprova} riprovaInCorso={inCorso.riprova} />
-        </div>
+        <TableRow className="hover:bg-transparent max-md:block">
+          <TableCell colSpan={10} className="whitespace-normal bg-muted/20 max-md:block">
+            <div className="grid gap-3 py-1 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="min-w-0 space-y-3">
+                <Flusso c={c} t={t} passi={passi} onModifica={modificabile ? onModifica : undefined} />
+                <RegoleRisposta campagnaId={c.id} stopSeRisponde={t?.stop_se_risponde !== false} />
+              </div>
+              <Regole c={c} t={t} numeri={numeri} capacitaGiorno={capacitaGiorno} onRiprova={onRiprova} riprovaInCorso={inCorso.riprova} />
+            </div>
+          </TableCell>
+        </TableRow>
       )}
-    </div>
+    </>
   );
 }
 
-/** Chip numerico, stesso stile dei numeri delle sequenze email. */
-function Chip({ valore, etichetta, tono = "base", cliccabile = false }: {
-  valore: number | string; etichetta: string; tono?: "base" | "attivo" | "buono" | "rosso" | "spento"; cliccabile?: boolean;
-}) {
-  const cls = tono === "buono" ? "border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-400"
-    : tono === "attivo" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-400"
-    : tono === "rosso" ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400"
-    : tono === "spento" ? "bg-muted text-muted-foreground"
-    : "bg-card";
+/** Cifra che apre il suo elenco. */
+const VOCE = "font-medium underline-offset-2 hover:underline";
+
+/** L'elenco: una riga per campagna, che si apre sul flusso e sulle regole. */
+export function TabellaCampagne({ children }: { children: ReactNode }) {
   return (
-    <span className={cn("rounded-md border px-2 py-1 text-[11px] tabular-nums", cls, cliccabile && "underline-offset-2 hover:underline")}>
-      <span className="font-semibold">{typeof valore === "number" ? valore.toLocaleString("it-IT") : valore}</span>{" "}
-      <span className="opacity-70">{etichetta}</span>
-    </span>
+    <Table className="md:max-lg:[&_td]:!px-2 md:max-lg:[&_th]:!px-2">
+      <TableHeader className="max-md:sr-only">
+        <TableRow>
+          <TableHead>Campagna</TableHead>
+          <TableHead>Stato</TableHead>
+          <TableHead className="md:max-lg:hidden">Passi</TableHead>
+          <TableHead className="text-right">Destinatari</TableHead>
+          <TableHead className="text-right">In coda</TableHead>
+          <TableHead className="text-right">Contattati</TableHead>
+          <TableHead className="text-right">Risposte</TableHead>
+          <TableHead className="text-right">Falliti</TableHead>
+          <TableHead className="text-right">Saltati</TableHead>
+          <TableHead><span className="sr-only">Azioni</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   );
 }
 
@@ -283,12 +280,12 @@ function Flusso({ c, t, passi, onModifica }: { c: CampagnaRiepilogo; t?: Campagn
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Flusso</span>
-        <span className="text-[10px] text-muted-foreground">
+        <span className="text-sm font-semibold">Flusso</span>
+        <span className="text-[11px] text-muted-foreground">
           {onModifica ? "clicca un passo per modificarlo" : "i testi si modificano solo in bozza o in pausa"}
         </span>
       </div>
-      <div className="rounded-xl border border-border bg-card p-4">
+      <div className="rounded-xl border border-border bg-card p-3">
         <TimelineStartCap label={partenza} />
         {passi.length === 0 ? (
           <p className="py-3 pl-[66px] text-xs text-muted-foreground">Testi in caricamento…</p>
@@ -325,7 +322,7 @@ function Attesa({ etichetta }: { etichetta: string }) {
     <div className="relative flex h-9 items-center justify-center">
       <span className="absolute left-[27px] top-0 h-full w-px bg-border" aria-hidden />
       <div className="relative z-10 pl-[27px]">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-[11px] font-medium text-muted-foreground">
           <Clock className="h-3 w-3" /> {etichetta}
         </span>
       </div>
@@ -337,18 +334,14 @@ function PassoCard({ passo, indice, fermi, ultimo, onModifica }: {
   passo: Passo; indice: number; fermi?: number; ultimo: boolean; onModifica?: () => void;
 }) {
   const [tutto, setTutto] = useState(false);
-  const accent = CH_ACCENT.whatsapp;
   const titolo = indice === 0 ? "Primo messaggio" : `Follow-up ${indice}`;
   const corpo = (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-semibold text-foreground">Step {indice + 1}</span>
         <span className="text-muted-foreground/40">·</span>
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{titolo}</span>
-        <Badge variant="secondary" className="gap-1 text-[10px] font-medium">
-          <Clock className="h-3 w-3" />{passo.giorno === 0 ? "Giorno 0" : `Giorno ${passo.giorno}`}
-        </Badge>
-        {passo.varianteB && <Badge variant="outline" className="text-[10px]">A/B</Badge>}
+        <span className="text-[11px] font-medium text-muted-foreground">{titolo}</span>
+        <span className="text-[11px] text-muted-foreground">{passo.giorno === 0 ? "Giorno 0" : `Giorno ${passo.giorno}`}{passo.varianteB && " · A/B"}</span>
         {typeof fermi === "number" && fermi > 0 && (
           <span className="text-[11px] text-muted-foreground" title="Destinatari che hanno ricevuto questo passo e aspettano il successivo (o hanno finito)">
             {fermi.toLocaleString("it-IT")} {ultimo ? "hanno finito il flusso" : "arrivati qui"}
@@ -360,7 +353,7 @@ function PassoCard({ passo, indice, fermi, ultimo, onModifica }: {
       </p>
       {passo.varianteB && (
         <div className="mt-2 rounded-md border border-dashed border-border p-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Variante B</p>
+          <p className="text-[11px] font-semibold text-muted-foreground">Variante B</p>
           <p className={cn("mt-1 whitespace-pre-line text-xs leading-relaxed text-muted-foreground", !tutto && "line-clamp-2")}>{passo.varianteB}</p>
         </div>
       )}
@@ -370,11 +363,11 @@ function PassoCard({ passo, indice, fermi, ultimo, onModifica }: {
     <div className="group relative flex gap-3">
       <div className="relative flex w-[54px] shrink-0 flex-col items-center">
         <span className="absolute left-1/2 top-[44px] h-[calc(100%-44px+0.5rem)] w-px -translate-x-1/2 bg-border" aria-hidden />
-        <div className={cn("flex h-[44px] w-[44px] items-center justify-center rounded-xl", accent.wrap, accent.text)}>
+        <div className="flex h-[44px] w-[44px] items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <MessageSquare className="h-[18px] w-[18px]" />
         </div>
       </div>
-      <div className="min-w-0 flex-1 rounded-xl border border-border bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all hover:border-primary/30">
+      <div className="min-w-0 flex-1 rounded-xl border border-border bg-card p-3">
         {onModifica ? (
           <button type="button" className="w-full text-left" onClick={onModifica} title="Modifica testi e regole">{corpo}</button>
         ) : corpo}
@@ -404,20 +397,17 @@ function Regole({ c, t, numeri, capacitaGiorno, onRiprova, riprovaInCorso }: {
 
   return (
     <div className="space-y-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Regole</span>
+      <span className="text-sm font-semibold">Regole</span>
       <div className="divide-y divide-border rounded-xl border border-border bg-card text-xs">
         <Regola icona={Smartphone} titolo="Numeri">
           {suoiNumeri.length === 0 ? (
-            <span className="text-amber-700 dark:text-amber-400">Nessun numero con {tag.length ? `il tag ${tag.join(", ")}` : "questa regola"}: la campagna non può partire.</span>
+            <span className="text-orange-700 dark:text-orange-400">Nessun numero con {tag.length ? `il tag ${tag.join(", ")}` : "questa regola"}: la campagna non può partire.</span>
           ) : (
-            <span className="flex flex-wrap gap-1">
-              {suoiNumeri.map((n) => (
-                <span key={n.id} className={cn("rounded px-1.5 py-0.5 text-[11px]",
-                  n.stato === "connected" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400")}>
-                  {n.display_name || n.numero || "numero"}{n.stato !== "connected" ? " · non connesso" : ""}
-                </span>
-              ))}
-            </span>
+            suoiNumeri.map((n, i) => (
+              <span key={n.id} className={n.stato === "connected" ? undefined : "text-orange-700 dark:text-orange-400"}>
+                {i > 0 && ", "}{n.display_name || n.numero || "numero"}{n.stato !== "connected" ? " · non connesso" : ""}
+              </span>
+            ))
           )}
         </Regola>
         <Regola icona={CalendarClock} titolo="Quando">
@@ -441,7 +431,7 @@ function Regole({ c, t, numeri, capacitaGiorno, onRiprova, riprovaInCorso }: {
         {variabili.length > 0 && (
           <Regola icona={Braces} titolo="Variabili">
             <span className="flex flex-wrap gap-1">
-              {variabili.map(([k, v]) => <span key={k} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">{`{{${k}}}`} = {v}</span>)}
+              {variabili.map(([k, v]) => <span key={k} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">{`{{${k}}}`} = {v}</span>)}
             </span>
           </Regola>
         )}

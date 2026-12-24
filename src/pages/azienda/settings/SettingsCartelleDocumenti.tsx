@@ -1,6 +1,7 @@
 // Impostazioni → Cantieri & Costi → Cartelle documenti.
 // Route protetta in companyRoutes.tsx con withCompanyPermission("canViewSettingsOrders").
 // Il titolo e la frase della pagina li mette già il layout delle Impostazioni.
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,7 +141,7 @@ function CartelleDocumentiConfig() {
           ) : (
             <div>
               {erroreConteggi && <Alert className="mb-3"><AlertDescription>{t("Conteggi non disponibili: non sono zero.")}<Button size="sm" variant="ghost" onClick={() => ricaricaConteggi()}>{t("Ricalcola")}</Button></AlertDescription></Alert>}
-              <table className="block w-full text-sm md:table">
+              <TabellaASchede className="block w-full text-sm md:table">
                 <caption className="sr-only">{t("Cartelle attive dell’azienda, nello stesso ordine delle commesse")}</caption>
                 <thead className="hidden md:table-header-group">
                   <tr className="text-xs text-muted-foreground border-b">
@@ -241,7 +242,7 @@ function CartelleDocumentiConfig() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </TabellaASchede>
             </div>
           )}
         </div>

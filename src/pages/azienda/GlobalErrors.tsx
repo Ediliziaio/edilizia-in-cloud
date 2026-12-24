@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -151,6 +153,8 @@ const ATTRIBUTION_META: Record<AttributionKind, { label: string; shortLabel: str
   unassigned: { label: "Da assegnare", shortLabel: "N/D", icon: AlertTriangle, color: "bg-slate-50 text-slate-700 border-slate-200" },
 };
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_REVISIONE: Record<ReviewStatus, TonoStato> = { aperta: "rosso", in_verifica: "arancio", assegnata: "blu", risolta: "verde", non_imputabile: "grigio" };
 const REVIEW_STATUS_META: Record<ReviewStatus, { label: string; color: string; icon: typeof Clock3 }> = {
   aperta: { label: "Aperta", color: "bg-red-50 text-red-700 border-red-200", icon: AlertTriangle },
   in_verifica: { label: "In verifica", color: "bg-amber-50 text-amber-700 border-amber-200", icon: Clock3 },
@@ -591,6 +595,7 @@ function FilterSelect({
 
 export default function GlobalErrors() {
   const t = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const permissions = usePermissions();
   const [params] = useSearchParams();
@@ -1199,7 +1204,7 @@ export default function GlobalErrors() {
 
       <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
         destra={<>
-          {view === "register" && <SceltaColonne colonne={colonneAnomalie} compatto />}
+          {view === "register" && !telefono && <SceltaColonne colonne={colonneAnomalie} compatto />}
           <VisteElenco valore={view} onCambia={setView} label={t("Vista")} viste={[{ id: "register", nome: t("Registro anomalie") }, { id: "analytics", nome: t("Analisi e statistiche") }]} />
         </>}>
           <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
@@ -1550,7 +1555,23 @@ export default function GlobalErrors() {
             )}
           </div>
         </CardHeader>
-        <CardContent className="px-3 pb-3">
+        <CardContent className="px-3 pb-3 max-md:p-0">
+          {telefono ? (
+            visibleRows.length === 0 ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{isLoading ? t("Caricamento anomalie…") : t("Nessuna anomalia per questi filtri.")}</p> : (
+            <ElencoTelefono etichetta={t("Registro anomalie operative")}>
+              {visibleRows.map((e) => {
+                const inRitardo = !anomalyClosed(e.reviewStatus) && !!e.corrective_due_date && e.corrective_due_date < format(new Date(), "yyyy-MM-dd");
+                return (
+                  <RigaElenco key={e.id} onApri={() => setSelectedId(e.id)}
+                    titolo={e.operationalDetail || t(CATEGORY_META[e.normalizedCategory].label)}
+                    nota={note(e.orders?.order_code, formatErrorDate(e.error_date), t(SEVERITY_META[e.severity].label))}
+                    altraNota={<>{e.confirmed_responsibility_name || t("Da assegnare")} · {t("Scadenza intervento")} <span className={inRitardo ? "font-medium text-destructive" : undefined}>{e.corrective_due_date ? formatErrorDate(e.corrective_due_date) : t("Da definire")}</span></>}
+                    valore={formatCurrency(getErrorAmount(e.amount))}
+                    stato={<><StatoRiga tono={TONO_REVISIONE[e.reviewStatus]}>{t(REVIEW_STATUS_META[e.reviewStatus].label)}</StatoRiga> · {anomalyNotes(e).finalCost == null ? t("stima") : t("finale netto")}</>} />
+                );
+              })}
+            </ElencoTelefono>)
+          ) : (
           <div className="max-h-[65vh] overflow-auto rounded-lg border">
             <Table aria-label={t("Registro anomalie operative")} className="min-w-[1050px] text-xs [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
               <TableHeader className="sticky top-0 z-10 bg-background shadow-sm"><TableRow>
@@ -1581,6 +1602,7 @@ export default function GlobalErrors() {
               </TableRow>)}</TableBody>
             </Table>
           </div>
+          )}
           {pageCount > 1 && <div className="mt-4 flex items-center justify-between gap-3 text-sm"><span>{t("Pagina {n} di {totale}", { n: currentPage, totale: pageCount })}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t("Precedente")}</Button><Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>{t("Successiva")}</Button></div></div>}
         </CardContent>
       </Card>}

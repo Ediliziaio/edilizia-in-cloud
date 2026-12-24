@@ -143,7 +143,7 @@ export function PrevisioneLavori({ righe, fonte }: { righe: readonly RigaStudio[
         {fuori > 0 && <>{t(fuori === 1 ? "{n} voce è fuori dal conto perché senza prezzo o senza quantità." : "{n} voci sono fuori dal conto perché senza prezzo o senza quantità.", { n: fuori })}</>}
       </p>}
       {/* Sul telefono cinque colonne non ci stanno: una riga per fase, con l'attesa a tutta larghezza. */}
-      <ul className="divide-y text-xs sm:hidden" aria-label={t("Costo e durata per fase")}>
+      <ul className="elenco-telefono divide-y text-xs sm:hidden" aria-label={t("Costo e durata per fase")}>
         {p.fasi.map((f) => <li key={f.fase} className="space-y-0.5 py-2">
           <p className="flex justify-between gap-3 font-medium"><span>{f.fase}</span><span className="tabular-nums">{euro().format(f.importo)}</span></p>
           <p className="flex justify-between gap-3 text-muted-foreground"><span>{t("Manodopera {manodopera} · materiali {materiali}", { manodopera: String(euro().format(f.manodopera) ?? ""), materiali: String(euro().format(f.materiali) ?? "") })}</span><span className="shrink-0 tabular-nums">{giorni(f.giorni)}{f.correzione ? ` (${t("tipiche {giorni}", { giorni: giorni(f.giorniBase) })})` : ""}</span></p>

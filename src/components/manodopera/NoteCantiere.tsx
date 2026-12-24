@@ -5,10 +5,10 @@
  * ogni nota: chi l'ha già letta nell'app.
  */
 import { useEffect, useMemo, useState } from "react";
-import { AZIONE_TENUE } from "@/lib/manodopera/colori";
 import { AlertTriangle, Check, Loader2, MessageSquarePlus, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { EmptyRow } from "@/components/orders/EmptyRow";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,7 +67,7 @@ export function NoteCantiere({
 
   const note = useMemo(() => data.filter((n) => (n.phase_id ?? null) === phaseId), [data, phaseId]);
 
-  if (error) return <div role="alert" className="space-y-2 rounded-lg border border-amber-200 p-3 text-xs"><p>{t("Le note non sono disponibili. Riprova prima di aggiungerne una, per evitare duplicati.")}</p><Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Ricarica note")}</Button></div>;
+  if (error) return <div role="alert" className="space-y-2 rounded-lg border border-orange-200 p-3 text-xs"><p>{t("Le note non sono disponibili. Riprova prima di aggiungerne una, per evitare duplicati.")}</p><Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Ricarica note")}</Button></div>;
 
   return (
     <div className="space-y-2">
@@ -75,9 +75,7 @@ export function NoteCantiere({
         <p className="text-xs text-muted-foreground">{t("Carico le note…")}</p>
       ) : note.length === 0 ? (
         !compatta && (
-          <p className="text-sm text-muted-foreground">
-            {t("Nessuna nota. Scrivi qui le istruzioni per chi lavora: le legge nell'app di cantiere.")}
-          </p>
+          <EmptyRow icon={MessageSquarePlus}>{t("Nessuna nota. Scrivi qui le istruzioni per chi lavora: le legge nell'app di cantiere.")}</EmptyRow>
         )
       ) : (
         <ul className="space-y-2">
@@ -85,13 +83,13 @@ export function NoteCantiere({
             <li
               key={n.id}
               className={cn(
-                "rounded-xl border px-3 py-2.5 text-sm",
-                n.importante ? "border-amber-300 bg-amber-50" : "bg-white",
+                "rounded-xl border px-3 py-2 text-[13px]",
+                n.importante ? "border-orange-200 dark:border-orange-500/40" : "",
               )}
             >
               <div className="flex items-start justify-between gap-2">
-                <p className="min-w-0 whitespace-pre-wrap text-slate-800">
-                  {n.importante && <AlertTriangle className="mr-1 inline h-3.5 w-3.5 text-amber-600" aria-label={t("Importante")} />}
+                <p className="min-w-0 whitespace-pre-wrap text-foreground">
+                  {n.importante && <AlertTriangle className="mr-1 inline h-3.5 w-3.5 text-orange-700 dark:text-orange-300" aria-label={t("Importante")} />}
                   {n.testo}
                 </p>
                 {modificabile && (
@@ -117,7 +115,7 @@ export function NoteCantiere({
                 )}
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                <span className="font-medium text-slate-600">{t("Per:")} <PerChi n={n} /></span>
+                <span className="font-medium text-foreground">{t("Per:")} <PerChi n={n} /></span>
                 <span>· {n.autore ?? t("Ufficio")}, {quando(n.creata_il)}{n.modificata_il && ` ${t("(modificata)")}`}</span>
                 <Letture n={n} />
               </p>
@@ -129,7 +127,7 @@ export function NoteCantiere({
         <Button
           size="sm"
           variant="outline"
-          className={cn("gap-1.5", AZIONE_TENUE.nota, compatta && "tap-compact h-8 rounded-full px-3")}
+          className={cn("gap-1.5", compatta && "tap-compact h-8 px-3")}
           onClick={() => setAperta("nuova")}
         >
           <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />

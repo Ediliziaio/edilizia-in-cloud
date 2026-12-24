@@ -1,4 +1,4 @@
-import { filtroScelto, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
+import { filtroScelto, gruppoViste, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import "@/components/tasks/task-editor-dialog.css";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
@@ -140,13 +140,15 @@ const isViewMode = (v: string | null): v is ViewMode => !!v && VIEW_MODES.some((
 const VISTE_MOBILE: ViewMode[] = ["list", "agenda"];
 /** Larghezza di partenza e ordinamento di ogni colonna: lo spazio che resta va al titolo. */
 const TESTATE: Record<string, { ordina?: ColonnaOrdinabile; larghezza: string }> = {
-  titolo: { ordina: "title", larghezza: "task-grid-title w-full min-w-[200px]" },
+  titolo: { ordina: "title", larghezza: "task-grid-title w-full min-w-[280px]" },
   assegnatario: { ordina: "assignee", larghezza: "min-w-36 lg:min-w-44" },
   collegamento: { larghezza: "hidden xl:table-cell" },
   categoria: { larghezza: "hidden xl:table-cell" },
   priorita: { ordina: "priority", larghezza: "min-w-24" },
   scadenza: { ordina: "due_date", larghezza: "min-w-24" },
   stato: { ordina: "status", larghezza: "min-w-24 lg:min-w-28" },
+  creatore: { larghezza: "hidden xl:table-cell" },
+  note: { larghezza: "hidden xl:table-cell" },
 };
 /** I comandi sopra l'elenco: stessa altezza e stesso testo dell'agenda personale. */
 const comando = "h-8 shrink-0 gap-1.5 px-2.5 text-xs";
@@ -435,6 +437,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     { chiave: "priorita", etichetta: tr("Priorità") },
     { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "categoria", etichetta: tr("Categoria") },
+    ...(crmIndex ? [] : [{ chiave: "creatore", etichetta: tr("Creata da") }, { chiave: "note", etichetta: tr("Note") }]),
   ]);
   useTaskRefresh(embedded ? undefined : companyId,user?.id);
   const layout=useTableLayout(companyId+"-"+user?.id);
@@ -629,7 +632,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     <Tabs
       value={activeTab}
       onValueChange={(v) => setActiveTab(v as "myday" | "all")}
-      className={embedded ? "space-y-4" : "space-y-4"}
+      className="space-y-3"
     >
       {/* Su mobile niente riquadro: le linguette stanno da sole in cima. Da
           tablet nemmeno: era un riquadro con titolo, etichetta, descrizione
@@ -678,7 +681,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
           </>}
           {!crmIndex && activeTab === "all" && (
             hasTeamView ? (
-              <div role="group" aria-label={tr("Vista")} className="flex w-full items-center overflow-x-auto scrollbar-hide max-sm:justify-between max-sm:border-b sm:w-auto sm:max-w-full sm:flex-wrap sm:gap-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden">
+              <div role="group" aria-label={tr("Vista")} className={cn(gruppoViste, "overflow-x-auto scrollbar-hide max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden")}>
                 {VIEW_MODES.filter(m => m.value !== "stats" && m.value !== "agenda").map(m => {
                   const mode = isMobile && m.value === "calendar" ? "agenda" : m.value;
                   return <button type="button" key={m.value} className={taskViewButton}

@@ -161,7 +161,7 @@ describe("Lavorazioni dal telefono", () => {
 });
 
 describe("Testata della commessa dal telefono", () => {
-  const testata = (azioni?: React.ReactNode) => {
+  const testata = (azioni?: React.ReactNode, onNuovaAttivita?: () => void) => {
     const modifica = vi.fn();
     render(
       <MemoryRouter>
@@ -169,26 +169,32 @@ describe("Testata della commessa dal telefono", () => {
           orderCode="ORD-001" descrizione="Bagno completo" dataCreazione="2026-07-02T10:00:00Z" nomeCliente="Mario Bianchi"
           onModifica={modifica}
           azioniTelefono={azioni}
+          onNuovaAttivita={onNuovaAttivita}
         />
       </MemoryRouter>,
     );
     return { modifica };
   };
 
-  it("una fila sola con le icone delle azioni rapide, senza «Registra incasso»; «Modifica» in «Altre azioni»", async () => {
+  // 24/12/2026: la testata è quella di tutte le pagine — «+» in fondo a destra, il resto nel «⋯».
+  it("«Nuova attività» è il «+» della testata; documenti e «Modifica» stanno nel «⋯», senza «Registra incasso»", () => {
     const modifica = vi.fn();
+    const nuova = vi.fn();
     testata(
       <OrderQuickActions inline orderId="o1" orderCode="ORD-001" companyId="c" customer={null} getPdfBlob={async () => null} onCreateTask={vi.fn()} onOpenFiles={vi.fn()} onModifica={modifica} />,
+      nuova,
     );
-    expect(screen.queryByRole("button", { name: /Registra incasso/ })).not.toBeInTheDocument();
-    for (const nome of ["Nuova attività", "Documenti", "Altre azioni"]) {
-      expect(screen.getByRole("button", { name: nome })).toHaveTextContent("");
-    }
-    // Un menu solo: niente più i tre puntini accanto al titolo.
-    expect(screen.queryByRole("button", { name: "Altre azioni commessa" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registra incasso/)).not.toBeInTheDocument();
+    const principale = document.querySelector<HTMLElement>("[data-azione-principale]")!;
+    fireEvent.click(within(principale).getByRole("button", { name: "Nuova attività" }));
+    expect(nuova).toHaveBeenCalledOnce();
+    // Un menu solo, con le voci già in fila: niente menu dentro il menu.
     expect(screen.queryByRole("button", { name: "Modifica commessa" })).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Modifica commessa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Altre azioni" }));
+    const menu = within(screen.getByRole("menu", { name: "Altre azioni" }));
+    expect(menu.getByRole("menuitem", { name: "Documenti" })).toBeInTheDocument();
+    expect(menu.queryByRole("menuitem", { name: "Nuova attività" })).not.toBeInTheDocument();
+    fireEvent.click(menu.getByRole("menuitem", { name: "Modifica commessa" }));
     expect(modifica).toHaveBeenCalledOnce();
   });
 

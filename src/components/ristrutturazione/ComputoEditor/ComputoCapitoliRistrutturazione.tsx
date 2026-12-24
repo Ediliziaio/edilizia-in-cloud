@@ -275,7 +275,7 @@ export default function ComputoCapitoliRistrutturazione({ value, onChange, empty
 
           {!!capitoli.length && (
             <div aria-label={t("Elenco dei capitoli")} className="rounded-lg border bg-white lg:overflow-x-auto">
-              <table className="w-full table-fixed border-collapse text-xs max-lg:block lg:min-w-[860px]">
+              <table className="tabella-libera w-full table-fixed border-collapse text-xs max-lg:block lg:min-w-[860px]">
                 <colgroup className="max-lg:hidden"><col /><col className="w-[76px]" /><col className="w-[76px]" /><col className="w-[96px]" /><col className="w-[130px]" /><col className="w-[176px]" /></colgroup>
                 <thead className="bg-slate-50 text-[11px] font-medium text-slate-500 max-lg:hidden">
                   <tr><th scope="col" className="px-3 py-2 text-left font-medium">{t("Lavorazione")}</th><th scope="col" className="px-2 py-2 text-left font-medium">U.M.</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Quantità")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Prezzo unit. €")}</th><th scope="col" className="px-2 py-2 text-right font-medium">{t("Importo €")}</th><th scope="col"><span className="sr-only">{t("Azioni della voce")}</span></th></tr>

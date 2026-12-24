@@ -1976,6 +1976,22 @@ function FotovoltaicoWizard() {
 
   if (modelloSalvato.error || (!id && requestedModel && !modelloRichiesto)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento non disponibile")}</h1><p>{modelloSalvato.error ?? t("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=fotovoltaico")}>{t("Scegli un intervento")}</Button></div>;
 
+  const chiudi = () => {
+    if (readOnlyMode) { navigate("/azienda/marketing/preventivi"); return; }
+    if (progettoId) {
+      // Diceva «salvata» senza salvare: l'autosave è solo nel browser.
+      // Ora salva davvero ed esce solo se il salvataggio riesce.
+      void handleSaveDraft().then((salvata) => {
+        if (salvata) navigate("/azienda/marketing/preventivi");
+      });
+      return;
+    }
+    const dirty = Boolean(nomeCliente || data.indirizzo);
+    if (!dirty) { navigate("/azienda/marketing/preventivi"); return; }
+    // Dati inseriti ma nessuna bozza DB ancora: chiedi cosa fare
+    setExitDialogOpen(true);
+  };
+
   return (
     // A filo coi bordi del contenitore che scorre (<main> ha 12/24 px di spazio): barra e
     // piede fissi restano a filo, senza la fessura in cui passavano i campi.
@@ -1987,6 +2003,7 @@ function FotovoltaicoWizard() {
         title={titoloHeader}
         subtitle={subtitleHeader}
         lastModified={lastSaveText}
+        indietro={{ etichetta: readOnlyMode ? t("Chiudi") : t("Salva e chiudi"), onClick: chiudi }}
         actions={
           <>
             {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
@@ -2009,21 +2026,7 @@ function FotovoltaicoWizard() {
             )}
             <button
               type="button"
-              onClick={() => {
-                if (readOnlyMode) { navigate("/azienda/marketing/preventivi"); return; }
-                if (progettoId) {
-                  // Diceva «salvata» senza salvare: l'autosave è solo nel browser.
-                  // Ora salva davvero ed esce solo se il salvataggio riesce.
-                  void handleSaveDraft().then((salvata) => {
-                    if (salvata) navigate("/azienda/marketing/preventivi");
-                  });
-                  return;
-                }
-                const dirty = Boolean(nomeCliente || data.indirizzo);
-                if (!dirty) { navigate("/azienda/marketing/preventivi"); return; }
-                // Dati inseriti ma nessuna bozza DB ancora: chiedi cosa fare
-                setExitDialogOpen(true);
-              }}
+              onClick={chiudi}
               aria-label={readOnlyMode ? t("Chiudi") : t("Salva e chiudi")}
               className="px-3 py-1.5 text-sm font-semibold text-slate-500 hover:text-slate-700 inline-flex items-center gap-1.5 max-md:px-2.5"
             >

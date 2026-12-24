@@ -524,8 +524,10 @@ describe("Contatti: «Esporta» segue «Esporta Clienti»", () => {
 describe("Opportunità: «Esporta» segue «Esporta Clienti»", () => {
   /** Apre «Altre azioni» quando i permessi sono letti (c'è «Cestino»). */
   const apriAltreAzioni = async () => {
-    apriMenu(await screen.findByRole("button", { name: "Altre azioni" }));
-    await screen.findByRole("menuitem", { name: /Cestino/ });
+    const bottone = await screen.findByRole("button", { name: "Altre azioni" });
+    // Da telefono il «⋯» è quello unico della testata, che si apre col tocco.
+    if (stato.mobile) fireEvent.click(bottone); else apriMenu(bottone);
+    await screen.findByRole(stato.mobile ? "button" : "menuitem", { name: /Cestino/ });
   };
   /** Dalla voce del menu alla finestra: formato CSV, tutte le fasi, «Esporta». */
   const esportaCsv = async () => {
@@ -583,9 +585,10 @@ describe("Opportunità: «Esporta» segue «Esporta Clienti»", () => {
     stato.mobile = true;
     stato.rigaPermessi = staff(true);
     monta(<MarketingOpportunities />, "/azienda/marketing/opportunita");
-    await waitFor(() => abilitato(screen.getByRole("button", { name: "Nuova opportunità" })));
+    await waitFor(() => abilitato(screen.getByRole("button", { name: "Aggiungi opportunità" })));
     await apriAltreAzioni();
     expect(screen.queryByRole("menuitem", { name: /Esporta/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Esporta/ })).toBeNull();
   });
 });
 

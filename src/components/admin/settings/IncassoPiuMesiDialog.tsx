@@ -118,7 +118,7 @@ function Modulo<T extends ContrattoRiga>({ cliente, onClose, incassi, meseCorren
         <div className="grid gap-1.5"><Label htmlFor="piu-mesi-data">Data</Label><Input id="piu-mesi-data" type="date" value={data} onChange={(e) => setData(e.target.value)} /></div>
       </div>
       {!mesi.length && <p className="text-xs text-muted-foreground">Spunta almeno un mese.</p>}
-      {avanza > 0 && mesi.length > 0 && <p role="alert" className="text-xs text-amber-800 dark:text-amber-300">Sono {eur(avanza)} in più dei mesi scelti: spunta un altro mese o correggi l'importo.</p>}
+      {avanza > 0 && mesi.length > 0 && <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">Sono {eur(avanza)} in più dei mesi scelti: spunta un altro mese o correggi l'importo.</p>}
       <Button type="submit" className="w-full gap-1.5" disabled={!mesi.length || entrato <= 0 || avanza > 0 || !data || salva.isPending}>
         {salva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Segna {eur(entrato)} incassati
       </Button>

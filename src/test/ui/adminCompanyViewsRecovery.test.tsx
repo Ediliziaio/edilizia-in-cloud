@@ -122,7 +122,7 @@ describe("Aziende: viste e recupero paginazione", () => {
   });
   it("ultimo accesso fallito non equivale a Mai e riepilogo fallito non equivale a zero aziende", () => {
     qa.errors.add("admin-companies-summary"); qa.errors.add("admin-companies-last-access"); show();
-    expect(screen.getByText("Riepilogo non disponibile")).toBeInTheDocument();
+    expect(screen.getByText(/^Riepilogo non disponibile/)).toBeInTheDocument();
     const row = within(screen.getByRole("table", { name: "Elenco aziende" })).getAllByRole("row")[1]; expect(within(row).queryByText("Mai")).not.toBeInTheDocument(); expect(within(row).getByText("N/D")).toBeInTheDocument();
   });
   it("filtri dipendenti da una fonte fallita non mostrano un falso elenco vuoto", async () => {

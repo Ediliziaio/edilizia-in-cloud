@@ -1,27 +1,18 @@
-/**
- * PublicChatbotSettings — pagina admin per configurare il chatbot pubblico
- *
- * Mostra:
- *  - Token widget pubblico (con copy)
- *  - Snippet HTML embed pronto
- *  - Settings: enabled, welcome message, primary color, bot name
- *  - Stats sessioni recenti (count, qualified, abandoned)
- *  - Live preview con <PublicChatWidget>
- */
+/** La chat che un'azienda mette sul suo sito: aspetto, limiti, codice da incollare e prova dal vivo. */
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avviso, Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Copy, Eye, EyeOff, MessageCircle, RefreshCw } from "lucide-react";
+import { Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 import { PublicChatWidget } from "@/components/public-chat/PublicChatWidget";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -122,7 +113,7 @@ export function PublicChatbotSettings() {
       return newToken;
     },
     onSuccess: () => {
-      toast.success("Token rigenerato — aggiorna lo snippet sul sito");
+      toast.success("Codice rigenerato: aggiorna quello sul sito");
       queryClient.invalidateQueries({ queryKey: ["public-chatbot-settings", companyId] });
     },
   });
@@ -135,8 +126,7 @@ export function PublicChatbotSettings() {
     toast.success(`${label} copiato`);
   };
 
-  // L'embed.js è servito dallo stesso dominio dell'app EiC (Cloudflare Pages).
-  // Si auto-deriva l'host dalla src dello script in runtime.
+  // embed.js sta sullo stesso dominio dell'app: ricava l'indirizzo dalla propria src.
   const appHost =
     typeof window !== "undefined"
       ? `${window.location.protocol}//${window.location.host}`
@@ -152,251 +142,98 @@ export function PublicChatbotSettings() {
 ></script>`
     : "";
 
-  if (settingsQuery.isLoading) {
-    return (
-      <div className="space-y-4 p-4">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
+  if (settingsQuery.isLoading) return <Skeleton className="h-64 w-full" />;
+
+  const LIMITI = [
+    { campo: "daily_session_limit", nome: "Conversazioni al giorno", base: 100 },
+    { campo: "rate_limit_per_minute", nome: "Messaggi al minuto", base: 10 },
+    { campo: "auto_handoff_after_messages", nome: "Passa a una persona dopo", base: 8 },
+  ] as const;
 
   return (
-    <div className="space-y-4">
-      {/* Stats */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <MessageCircle className="h-4 w-4" /> Sessioni chatbot pubblico
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {statsQuery.isLoading ? (
-            <Skeleton className="h-16 w-full" />
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-              <div>
-                <div className="text-2xl font-bold">{stats?.total ?? 0}</div>
-                <div className="text-xs text-muted-foreground">Sessioni totali</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-emerald-600">{stats?.qualified ?? 0}</div>
-                <div className="text-xs text-muted-foreground">Lead qualificati</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-blue-600">{stats?.active ?? 0}</div>
-                <div className="text-xs text-muted-foreground">Attive ora</div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold text-muted-foreground">{stats?.abandoned ?? 0}</div>
-                <div className="text-xs text-muted-foreground">Abbandonate</div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+    <>
+      {!companyId && <Avviso>Queste impostazioni sono di una singola azienda: entra prima in quella giusta, altrimenti non si salva niente.</Avviso>}
+      {settingsQuery.error && <Avviso critico>Non riesco a leggere le impostazioni: {messaggioErrore(settingsQuery.error)}</Avviso>}
+      <NumeriPagina titolo="Conversazioni" inAttesa={statsQuery.isLoading} numeri={[
+        { nome: "Totali", valore: stats?.total ?? 0 },
+        { nome: "Contatti buoni", valore: stats?.qualified ?? 0, spiega: "Conversazioni con un contatto qualificato" },
+        { nome: "In corso", valore: stats?.active ?? 0 },
+        { nome: "Abbandonate", valore: stats?.abandoned ?? 0 },
+      ]} />
 
-      {/* Settings */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center justify-between">
-            <span>Configurazione widget</span>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="enabled" className="text-xs">Attivo</Label>
-              <Switch
-                id="enabled"
-                checked={settings?.enabled ?? false}
-                onCheckedChange={(checked) => updateMutation.mutate({ enabled: checked })}
-              />
-            </div>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Token + regenerate */}
-          <div className="space-y-2">
-            <Label className="text-xs">Token widget pubblico</Label>
-            <div className="flex gap-2">
-              <Input
-                value={settings?.public_widget_token ?? ""}
-                readOnly
-                className="font-mono text-xs"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => copyToClipboard(settings?.public_widget_token ?? "", "Token")}
-                disabled={!settings}
-              >
-                <Copy className="h-3 w-3" />
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => regenerateTokenMutation.mutate()}
-                disabled={regenerateTokenMutation.isPending}
-              >
-                <RefreshCw className="h-3 w-3" />
-              </Button>
-            </div>
-            <p className="text-[10px] text-muted-foreground">
-              ⚠ Rigenerare invalida lo snippet sul sito web — devi ricopiarlo.
-            </p>
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+        <Riquadro titolo="Impostazioni" azioni={
+          <div className="flex items-center gap-2">
+            <Label htmlFor="enabled" className="text-xs font-normal">Chat attiva</Label>
+            <Switch id="enabled" checked={settings?.enabled ?? false} onCheckedChange={(checked) => updateMutation.mutate({ enabled: checked })} />
           </div>
-
-          {/* Bot name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="bot_name" className="text-xs">Nome del bot</Label>
-            <Input
-              id="bot_name"
-              value={settings?.bot_name ?? ""}
-              onChange={(e) => updateMutation.mutate({ bot_name: e.target.value })}
-              placeholder="Assistente Edile"
-            />
+        }>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bot_name" className="text-xs">Nome dell'assistente</Label>
+              <Input id="bot_name" value={settings?.bot_name ?? ""} onChange={(e) => updateMutation.mutate({ bot_name: e.target.value })} placeholder="Assistente Edile" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="color" className="text-xs">Colore</Label>
+              <div className="flex items-center gap-2">
+                <Input id="color" type="color" value={settings?.primary_color ?? "#2563EB"} onChange={(e) => updateMutation.mutate({ primary_color: e.target.value })} className="h-9 w-14 shrink-0 cursor-pointer p-1" />
+                <Input aria-label="Codice del colore" value={settings?.primary_color ?? "#2563EB"} onChange={(e) => updateMutation.mutate({ primary_color: e.target.value })} className="min-w-0 flex-1" />
+              </div>
+            </div>
           </div>
-
-          {/* Welcome message */}
           <div className="space-y-1.5">
             <Label htmlFor="welcome" className="text-xs">Messaggio di benvenuto</Label>
-            <Textarea
-              id="welcome"
-              value={settings?.welcome_message ?? ""}
-              onChange={(e) => updateMutation.mutate({ welcome_message: e.target.value })}
-              placeholder="Ciao! Posso aiutarti..."
-              rows={2}
-            />
+            <Textarea id="welcome" value={settings?.welcome_message ?? ""} onChange={(e) => updateMutation.mutate({ welcome_message: e.target.value })} placeholder="Ciao! Posso aiutarti..." rows={2} />
           </div>
-
-          {/* Primary color */}
-          <div className="space-y-1.5">
-            <Label htmlFor="color" className="text-xs">Colore primario</Label>
-            <div className="flex gap-2 items-center">
-              <Input
-                id="color"
-                type="color"
-                value={settings?.primary_color ?? "#2563EB"}
-                onChange={(e) => updateMutation.mutate({ primary_color: e.target.value })}
-                className="h-10 w-20 p-1 cursor-pointer"
-              />
-              <Input
-                value={settings?.primary_color ?? "#2563EB"}
-                onChange={(e) => updateMutation.mutate({ primary_color: e.target.value })}
-                className="font-mono text-sm flex-1"
-              />
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <div className="flex items-center gap-2">
+              <Switch id="chat-email" checked={settings?.collect_email_required ?? true} onCheckedChange={(c) => updateMutation.mutate({ collect_email_required: c })} />
+              <Label htmlFor="chat-email" className="text-xs font-normal">Email obbligatoria</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch id="chat-telefono" checked={settings?.collect_phone_required ?? true} onCheckedChange={(c) => updateMutation.mutate({ collect_phone_required: c })} />
+              <Label htmlFor="chat-telefono" className="text-xs font-normal">Telefono obbligatorio</Label>
             </div>
           </div>
-
-          {/* Required fields */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex items-center justify-between border rounded-md p-2">
-              <Label className="text-xs">Email obbligatoria</Label>
-              <Switch
-                checked={settings?.collect_email_required ?? true}
-                onCheckedChange={(c) => updateMutation.mutate({ collect_email_required: c })}
-              />
-            </div>
-            <div className="flex items-center justify-between border rounded-md p-2">
-              <Label className="text-xs">Telefono obbligatorio</Label>
-              <Switch
-                checked={settings?.collect_phone_required ?? true}
-                onCheckedChange={(c) => updateMutation.mutate({ collect_phone_required: c })}
-              />
-            </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {LIMITI.map(({ campo, nome, base }) => (
+              <div key={campo} className="space-y-1.5">
+                <Label htmlFor={campo} className="text-xs">{nome}</Label>
+                <Input id={campo} type="number" value={settings?.[campo] ?? base} onChange={(e) => updateMutation.mutate({ [campo]: parseInt(e.target.value) || 0 })} />
+              </div>
+            ))}
           </div>
+          <p className="text-xs text-muted-foreground">Il passaggio a una persona si conta in messaggi. Ogni modifica si salva da sola.</p>
+        </Riquadro>
 
-          {/* Limits — stack su mobile per leggibilità input numerici */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Limit sessioni/giorno</Label>
-              <Input
-                type="number"
-                value={settings?.daily_session_limit ?? 100}
-                onChange={(e) =>
-                  updateMutation.mutate({ daily_session_limit: parseInt(e.target.value) || 0 })
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Limit msg/min</Label>
-              <Input
-                type="number"
-                value={settings?.rate_limit_per_minute ?? 10}
-                onChange={(e) =>
-                  updateMutation.mutate({ rate_limit_per_minute: parseInt(e.target.value) || 0 })
-                }
-              />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Handoff dopo N msg</Label>
-              <Input
-                type="number"
-                value={settings?.auto_handoff_after_messages ?? 8}
-                onChange={(e) =>
-                  updateMutation.mutate({ auto_handoff_after_messages: parseInt(e.target.value) || 0 })
-                }
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Embed snippet */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm">Snippet HTML da incollare nel sito</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <pre className="bg-muted/40 rounded-md p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap break-all">
-            {embedSnippet || "Token non disponibile"}
-          </pre>
-          <Button
-            size="sm"
-            onClick={() => copyToClipboard(embedSnippet, "Snippet")}
-            disabled={!embedSnippet}
-          >
-            <Copy className="h-3 w-3 mr-2" />
-            Copia snippet
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            Incolla questo snippet poco prima del <code>&lt;/body&gt;</code> nelle pagine del tuo sito web.
-          </p>
-        </CardContent>
-      </Card>
-
-      {/* Preview live */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm flex items-center justify-between">
-            <span>Preview live</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowPreview(!showPreview)}
-              disabled={!settings?.enabled || !settings?.public_widget_token}
-            >
-              {showPreview ? <EyeOff className="h-3 w-3 mr-2" /> : <Eye className="h-3 w-3 mr-2" />}
-              {showPreview ? "Nascondi" : "Mostra"} widget
+        <div className="min-w-0 space-y-3">
+          <Riquadro titolo="Codice per il sito" nota="Va incollato poco prima di </body>, in ogni pagina dove vuoi la chat." azioni={
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => copyToClipboard(embedSnippet, "Codice")} disabled={!embedSnippet}>
+              <Copy aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />Copia
             </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!settings?.enabled ? (
-            <Badge variant="outline">Attiva prima il widget per vedere la preview</Badge>
-          ) : !settings.public_widget_token ? (
-            <Badge variant="outline">Token mancante</Badge>
-          ) : showPreview ? (
-            <>
-              <p className="text-xs text-muted-foreground mb-2">
-                ↓ Il widget appare in basso a destra (FAB) — clicca per aprire la chat
-              </p>
-              <PublicChatWidget widgetToken={settings.public_widget_token} />
-            </>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Click "Mostra widget" per vederlo live in fondo a destra.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+          }>
+            <pre className="whitespace-pre-wrap break-all rounded-md bg-muted/40 p-3 font-mono text-xs">{embedSnippet || "Non ancora disponibile."}</pre>
+            <div className="space-y-1.5">
+              <Label htmlFor="chat-codice" className="text-xs">Codice della chat</Label>
+              <div className="flex gap-2">
+                <Input id="chat-codice" value={settings?.public_widget_token ?? ""} readOnly className="min-w-0 text-xs" />
+                <Button size="icon" variant="outline" className="shrink-0" aria-label="Copia il codice della chat" onClick={() => copyToClipboard(settings?.public_widget_token ?? "", "Codice")} disabled={!settings}><Copy className="h-3.5 w-3.5" /></Button>
+                <Button size="icon" variant="outline" className="shrink-0" aria-label="Rigenera il codice della chat" onClick={() => regenerateTokenMutation.mutate()} disabled={regenerateTokenMutation.isPending}><RefreshCw className="h-3.5 w-3.5" /></Button>
+              </div>
+              <p className="text-xs text-orange-700">Se lo rigeneri, la chat sul sito si ferma finché non incolli il codice nuovo.</p>
+            </div>
+          </Riquadro>
+
+          <Riquadro titolo="Prova dal vivo"
+            nota={!settings?.enabled ? "Prima attiva la chat." : !settings.public_widget_token ? "Manca il codice della chat." : showPreview ? "È in basso a destra: toccala per aprirla." : "Compare in basso a destra, come sul sito."}
+            azioni={
+              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setShowPreview(!showPreview)} disabled={!settings?.enabled || !settings?.public_widget_token}>
+                {showPreview ? <EyeOff aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" /> : <Eye aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />}{showPreview ? "Nascondi" : "Mostra"}
+              </Button>
+            } />
+          {showPreview && settings?.enabled && settings.public_widget_token && <PublicChatWidget widgetToken={settings.public_widget_token} />}
+        </div>
+      </div>
+    </>
   );
 }

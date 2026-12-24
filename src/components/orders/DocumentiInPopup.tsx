@@ -1,3 +1,4 @@
+import { TestataAParte } from "@/components/shared/TestataTelefono";
 import { ScadenzeDocumentoConcordate } from "@/components/scadenzario/ScadenzeDocumentoConcordate";
 import { EditorFatturaCommessa } from "./EditorFatturaCommessa";
 import { percorsoDocumentoGenerale, useAspettoOperativo } from "./generali/design/ContestoOperativo";
@@ -85,7 +86,7 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
             {conScadenze && ["documento", "importata"].includes(documento.tipo) && <ScadenzeDocumentoConcordate documentoId={documento.id} />}
             {/* Un documento nuovo riparte dall'inizio: senza chiave teneva lo scorrimento di quello prima. */}
             <div key={documento.id} className="min-h-0 flex-1 overflow-y-auto p-4 max-sm:p-3">
-              <ContestoDocumentoPopup value={dentro}>
+              <TestataAParte><ContestoDocumentoPopup value={dentro}>
                 <ErrorBoundary title={t("Documento non disponibile")}>
                   <Suspense fallback={<div role="status" className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin" aria-label={t("Caricamento")} /></div>}>
                     {documento.tipo === "ddt" && <DDTRicezioneDetail key={documento.id} />}
@@ -95,7 +96,7 @@ export function DocumentiInPopup({ orderId, children, conScadenze = false }: { o
                     {documento.tipo === "importata" && <DettaglioFatturaImportata key={documento.id} />}
                   </Suspense>
                 </ErrorBoundary>
-              </ContestoDocumentoPopup>
+              </ContestoDocumentoPopup></TestataAParte>
             </div>
           </DialogContent>
         </Dialog>

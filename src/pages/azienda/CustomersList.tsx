@@ -1,4 +1,5 @@
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
+import { StatoRiga } from "@/components/shared/ElencoTelefono";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
@@ -1235,7 +1236,7 @@ function CustomersListInner() {
       ) : (
         <Card>
           {/* Mobile card list */}
-          <div className="sm:hidden divide-y">
+          <div className="sm:hidden elenco-telefono divide-y">
             {customers.map((customer) => {
               const initials = formatInitials(customer);
               const fullName = formatDisplayName(customer);
@@ -1256,31 +1257,31 @@ function CustomersListInner() {
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate text-sm font-semibold leading-tight">{fullName}</p>
-                      <p className={cn("truncate text-xs", cleanPhone || cleanEmail ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300")}>
-                        {cleanPhone || cleanEmail || t("Nessun contatto")}
-                        {customer.city ? ` · ${customer.city}` : ""}
-                      </p>
-                    </div>
-                    {severity !== "ok" && (
-                      <span
-                        className={cn(
-                          "shrink-0 text-[11px] font-medium",
-                          severity === "high" ? "text-red-600 dark:text-red-300" : severity === "medium" ? "text-amber-600 dark:text-amber-300" : "text-slate-500 dark:text-muted-foreground",
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="riga-elenco-fila">
+                        <span className="riga-elenco-titolo">{fullName}</span>
+                        {customer.order_count > 0 && (
+                          <span className="riga-elenco-stato inline-flex items-center gap-1" title={`${customer.order_count} ${customer.order_count === 1 ? "commessa" : "commesse"}`}>
+                            <ClipboardList className="h-3 w-3" aria-hidden="true" />
+                            <span className="sr-only">{t("Commesse:")} </span>{customer.order_count}
+                          </span>
                         )}
-                        title={anomalies.map((a) => a.label).join(", ")}
-                      >
-                        {/* In parole (collaudo 23/11/2026): «⚠ 4» da solo non diceva cosa fare. */}
-                        ⚠ {anomalies.length === 1 ? anomalies[0].label : t("{n} da sistemare", { n: anomalies.length })}
                       </span>
-                    )}
-                    {customer.order_count > 0 && (
-                      <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground" title={`${customer.order_count} ${customer.order_count === 1 ? "commessa" : "commesse"}`}>
-                        <ClipboardList className="h-3 w-3" aria-hidden="true" />
-                        <span className="sr-only">{t("Commesse:")} </span>{customer.order_count}
+                      <span className="riga-elenco-fila">
+                        <span className="riga-elenco-nota">
+                          {cleanPhone || cleanEmail || <StatoRiga tono="arancio">{t("Nessun contatto")}</StatoRiga>}
+                          {customer.city ? ` · ${customer.city}` : ""}
+                        </span>
+                        {severity !== "ok" && (
+                          <span className="riga-elenco-stato" title={anomalies.map((a) => a.label).join(", ")}>
+                            {/* In parole (collaudo 23/11/2026): «⚠ 4» da solo non diceva cosa fare. */}
+                            <StatoRiga tono={severity === "high" ? "rosso" : severity === "medium" ? "arancio" : "grigio"}>
+                              {anomalies.length === 1 ? anomalies[0].label : t("{n} da sistemare", { n: anomalies.length })}
+                            </StatoRiga>
+                          </span>
+                        )}
                       </span>
-                    )}
+                    </span>
                   </Link>
                 </div>
               );

@@ -1,33 +1,35 @@
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, Database, Info, RefreshCw } from "lucide-react";
+import { ArrowDownToLine, RefreshCw, Search } from "lucide-react";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda, type ColonnaScheda } from "./Riquadro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCompanyDatabaseFootprint } from "@/hooks/useCompanyDatabaseFootprint";
-import {
-  bytesLabel,
-  consumptionCsv,
-  consumptionRanking,
-  consumptionShareLabel,
-  footprintCoverage,
-  type ConsumptionMetric,
-} from "@/lib/companyConsumption";
+import { bytesLabel, consumptionCsv, consumptionRanking, consumptionShareLabel, footprintCoverage, type ConsumptionMetric } from "@/lib/companyConsumption";
+import { BarraElenco, VisteElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import { euro, type EconomicsReport } from "@/lib/companyEconomics";
-const metrics: { id: ConsumptionMetric; label: string; quality: string }[] = [
+const metrics: { id: ConsumptionMetric; nome: string; quality: string; titolo: string; spiega: string }[] = [
   {
-    id: "cost",
-    label: "Costi registrati",
-    quality: "Registri · possibili stime",
-  },
-  { id: "files", label: "File e backup", quality: "Misurati dai metadati" },
-  {
-    id: "database",
-    label: "Spazio DB stimato",
-    quality: "Stima per numero di record",
+    id: "cost", nome: "Costi registrati", quality: "Dei costi registrati in elenco",
+    titolo: "Costi diretti, con stime segnalate",
+    spiega: "Ordine per importi nei registri, incluse le stime segnalate. Quota comune mostrata a parte: non è consumo misurato. Costi non rilevati esclusi, non considerati gratuiti.",
   },
   {
-    id: "records",
-    label: "Record DB",
-    quality: "Conteggi reali · copertura parziale",
+    id: "files", nome: "File e backup", quality: "Dei file attribuiti in elenco. Traffico download non misurato",
+    titolo: "Spazio file misurato, backup inclusi",
+    spiega: "Somma delle dimensioni nei metadati dei file attribuiti all’azienda. È spazio occupato, non traffico di download né costo di Storage fatturato.",
+  },
+  {
+    id: "database", nome: "Spazio DB stimato", quality: "Nelle tabelle rilevate, aziende in elenco",
+    titolo: "Spazio database attribuito per proporzione",
+    spiega: "Per ogni tabella: dimensione fisica, inclusi indici, moltiplicata per la quota di record dell’azienda. È una stima: le righe possono avere dimensioni diverse. Non modifica la ripartizione dei costi.",
+  },
+  {
+    id: "records", nome: "Record DB", quality: "Nelle tabelle rilevate, aziende in elenco",
+    titolo: "Record contati nelle tabelle analizzate",
+    spiega: "Numero reale di righe con company_id nelle tabelle rilevate, alla data indicata. Non è il numero di query né una misura di CPU.",
   },
 ];
 const number = (v: number | null) =>
@@ -91,372 +93,142 @@ export function CompanyConsumptionRanking({
     a.click();
     URL.revokeObjectURL(url);
   };
+  type Riga = (typeof ranked)[number];
+  const canone = (r: Riga) =>
+    !r.company.plan_name ? "Ambiente interno / piano assente" : r.mrr === null ? "Canone non disponibile" : r.mrr === 0 ? "Non pagante" : "Canone attivo";
+  const qualita = (r: Riga) =>
+    metric === "cost"
+      ? r.value === null ? "Costi non misurati" : r.estimated ? `Include stime per ${r.estimated} ${r.estimated === 1 ? "operazione" : "operazioni"}` : "Nessuna stima segnalata"
+      : r.value === null ? "Nessuna misura" : metric === "database" ? "Stimato" : "Misurato";
+  const mancanti = (r: Riga) => (r.missing ? `${r.missing} ${r.missing === 1 ? "costo non misurato" : "costi non misurati"}` : "—");
+  /** Da dove viene il numero: le tabelle, i file o i registri dell'azienda. */
+  const origine = (r: Riga) => {
+    if (dbMode)
+      return r.tables.filter((t) => t.records > 0).sort((a, b) => b.records - a.records)
+        .map((t) => `${t.name}: ${number(t.records)} record, ${bytesLabel(t.estimatedBytes)} stimati`).join(" · ") || "—";
+    if (metric === "files")
+      return r.storage ? `${number(r.storage.files)} file, di cui backup ${bytesLabel(r.storage.exports_bytes)}` : "Nessuna misura attribuita";
+    return r.rows.map((c) =>
+      `${c.kind.toUpperCase()} ${euro(c.recorded_eur)} (${c.events} operazioni${c.estimated_events ? `, ${c.estimated_events} con costo stimato` : ""}${c.missing_events ? `, ${c.missing_events} costi mancanti` : ""})`,
+    ).join(" · ") || "Nessuna attività nei registri collegati";
+  };
+  const colonne: ColonnaScheda<Riga>[] = [
+    { nome: "Pos.", cella: (r) => r.rank ?? "—", destra: true },
+    { nome: "Azienda", cella: (r) => r.company.name, classe: "max-w-[14rem] truncate font-medium", title: (r) => r.company.name },
+    { nome: "Canone", cella: canone, title: canone, soloComputer: true, classe: "max-w-[7rem] truncate text-muted-foreground" },
+    { nome: descriptor.nome, cella: (r) => formatValue(r.value), destra: true, classe: "font-medium" },
+    { nome: "Quota", cella: (r) => consumptionShareLabel(r.share), destra: true, title: () => descriptor.quality },
+    { nome: "Qualità", cella: qualita, title: qualita, classe: "max-w-[9rem] truncate text-muted-foreground 2xl:max-w-none" },
+    ...(metric === "cost" ? [
+      { nome: "Da verificare", cella: mancanti, title: mancanti, classe: "max-w-[8rem] truncate xl:max-w-none" } satisfies ColonnaScheda<Riga>,
+      { nome: "Quota comune", cella: (r) => euro(r.shared), destra: true, soloComputer: true, title: (r) => `Riparto uniforme 1/${r.denominator}, stimato ed escluso dalla quota` } satisfies ColonnaScheda<Riga>,
+      { nome: "Totale con quota", cella: (r) => euro(r.knownCost), destra: true, soloComputer: true } satisfies ColonnaScheda<Riga>,
+    ] : []),
+    { nome: "Da dove", cella: origine, title: origine, soloComputer: true, classe: "max-w-[7rem] truncate text-muted-foreground" },
+  ];
+
   return (
-    <section
-      id="classifica-consumi"
-      className="economics-card consumption-ranking"
-      aria-labelledby="consumption-heading"
-    >
-      <header>
-        <div>
-          <div className="economics-eyebrow">
-            <Database size={14} /> Confronto della piattaforma
-          </div>
-          <h3 id="consumption-heading">Classifica dei consumi</h3>
-          <p>
-            Chi genera costi e occupa spazio. Ogni classifica usa un indicatore
-            distinto; lo spazio non misura la lentezza delle query.
-          </p>
+    <section id="classifica-consumi" aria-label="Classifica dei consumi" className="space-y-3">
+      <BarraElenco label="Filtri classifica" destra={<>
+        <VisteElenco label="Indicatore della classifica" valore={metric} onCambia={(m) => { setMetric(m); setShowAll(false); }} viste={metrics} className="max-sm:w-full max-sm:overflow-x-auto" />
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={download}><ArrowDownToLine />Esporta</Button>
+      </>}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca azienda nella classifica consumi" placeholder="Cerca nella classifica…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-        <Button variant="outline" onClick={download}>
-          <ArrowDownToLine size={15} /> Esporta classifica
-        </Button>
-      </header>
-      <div
-        className="consumption-metrics"
-        role="group"
-        aria-label="Indicatore della classifica"
-      >
-        {metrics.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            aria-pressed={metric === m.id}
-            onClick={() => {
-              setMetric(m.id);
-              setShowAll(false);
-            }}
-          >
-            <strong>{m.label}</strong>
-            <span>{m.quality}</span>
-          </button>
-        ))}
-      </div>
-      <div className="consumption-explanation" role="note">
-        <Info size={17} />
-        <div>
-          <strong>
-            {metric === "cost"
-              ? "Costi diretti, con stime segnalate"
-              : metric === "files"
-                ? "Spazio file misurato, backup inclusi"
-                : metric === "records"
-                  ? "Record contati nelle tabelle analizzate"
-                  : "Spazio database attribuito per proporzione"}
-          </strong>
-          <p>
-            {metric === "cost"
-              ? "Ordine per importi nei registri, incluse le stime segnalate. Quota comune mostrata a parte: non è consumo misurato. Costi non rilevati esclusi, non considerati gratuiti."
-              : metric === "files"
-                ? "Somma delle dimensioni nei metadati dei file attribuiti all’azienda. È spazio occupato, non traffico di download né costo di Storage fatturato."
-                : metric === "records"
-                  ? "Numero reale di righe con company_id nelle tabelle rilevate, alla data indicata. Non è il numero di query né una misura di CPU."
-                  : "Per ogni tabella: dimensione fisica, inclusi indici, moltiplicata per la quota di record dell’azienda. È una stima: le righe possono avere dimensioni diverse. Non modifica la ripartizione dei costi."}
-          </p>
-          <p className="consumption-query-warning">
-            <strong>Tempi SQL e CPU per azienda: non disponibili.</strong> Con
-            questi dati non si può stabilire chi rallenta il database.
-          </p>
-        </div>
-      </div>
-      <div className="consumption-source">
-        <span>
-          {dbMode
-            ? `Database: ${database.data ? timestamp(database.data.measured_at) : "rilevazione non disponibile"}`
-            : metric === "files"
-              ? `File: ${timestamp(data.storage_measured_at ?? data.measured_at)}`
-              : `Costi: ${timestamp(data.measured_at)} · dal ${timestamp(data.period_start)}`}
-        </span>
-        {dbMode && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={database.isFetching}
-            onClick={() => void database.refetch()}
-          >
-            <RefreshCw size={14} />
-            {database.isFetching ? "Rilevazione…" : "Rileva database"}
+        <span className="text-xs text-muted-foreground" title="Posizioni e quote sull’elenco completo">{filtered.length} di {data.companies.length} aziende</span>
+      </BarraElenco>
+
+      <Riquadro
+        titolo="Classifica dei consumi"
+        nota={dbMode
+          ? `Database: ${database.data ? timestamp(database.data.measured_at) : "rilevazione non disponibile"}`
+          : metric === "files"
+            ? `File: ${timestamp(data.storage_measured_at ?? data.measured_at)}`
+            : `Costi: ${timestamp(data.measured_at)} · dal ${timestamp(data.period_start)}`}
+        destra={dbMode && (
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={database.isFetching} onClick={() => void database.refetch()}>
+            <RefreshCw className={cn(database.isFetching && "animate-spin")} />{database.isFetching ? "Rilevazione…" : "Rileva database"}
           </Button>
         )}
-      </div>
-      {dbMode && database.isLoading ? (
-        <p role="status" className="economics-empty">
-          Rilevazione delle tabelle principali…
-        </p>
-      ) : dbMode &&
-        (database.isError || !database.data || !database.data.tables.length) ? (
-        <div role="alert" className="economics-empty">
-          <strong>Classifica database non disponibile</strong>
-          <p>
-            {database.error instanceof Error
-              ? database.error.message
-              : "Manca una rilevazione valida delle tabelle. Nessun valore viene sostituito con zero."}
-          </p>
-        </div>
-      ) : (
-        <>
-          {dbMode && coverage && database.data && (
-            <div className="consumption-coverage">
-              <strong>
-                Copertura: {database.data.tables.length} di{" "}
-                {database.data.eligible_tables} tabelle con azienda
-              </strong>
-              <span>
-                {bytesLabel(coverage.coveredBytes)} di tabelle analizzate ·{" "}
-                {coverage.databasePercent?.toLocaleString("it-IT", {
-                  maximumFractionDigits: 1,
-                }) ?? "—"}
-                % del database complessivo. Fuori dal confronto: altre tabelle,
-                dati condivisi e spazio di sistema.
-              </span>
-              <span>
-                Non attribuiti o fuori elenco:{" "}
-                {number(coverage.unassignedRecords)} record ·{" "}
-                {bytesLabel(coverage.unassignedBytes)} stimati. Non vengono
-                distribuiti ai clienti.
-              </span>
-            </div>
-          )}
-          {metric === "files" && (
-            <p className="consumption-scope">
-              Non attribuiti o fuori elenco: {bytesLabel(unassignedFiles)} di
-              file, esclusi dalle quote della classifica.
-            </p>
-          )}
-          <div className="economics-filters">
-            <Input
-              aria-label="Cerca azienda nella classifica consumi"
-              placeholder="Cerca nella classifica…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <span>
-              {filtered.length} di {data.companies.length} aziende · posizioni e
-              quote sull’elenco completo
-            </span>
-          </div>
-          <p className="consumption-mobile-hint">
-            Scorri la tabella lateralmente per leggere tutte le colonne.
-          </p>
-          <div
-            className="economics-table-scroll"
-            role="region"
-            aria-label="Tabella classifica consumi"
-            tabIndex={0}
-          >
-            <table>
-              <caption className="sr-only">
-                Classifica consumi: {descriptor.label}
-              </caption>
-              <thead>
-                <tr>
-                  <th>Posizione · Azienda</th>
-                  <th>{descriptor.label}</th>
-                  <th>Quota dell’indicatore</th>
-                  <th>
-                    {metric === "cost"
-                      ? "Quota comune stimata"
-                      : "Qualità e limiti"}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((r) => (
-                  <tr
-                    key={r.company.id}
-                    className={
-                      r.company.id === companyId
-                        ? "economics-selected-row"
-                        : undefined
-                    }
-                  >
-                    <td>
-                      <div className="consumption-company">
-                        <span className="consumption-rank">
-                          {r.rank ?? "—"}
-                        </span>
-                        <div>
-                          <strong>{r.company.name}</strong>
-                          <small>
-                            {!r.company.plan_name
-                              ? "Ambiente interno / piano assente"
-                              : r.mrr === null
-                                ? "Canone non disponibile"
-                                : r.mrr === 0
-                                  ? "Non pagante"
-                                  : "Canone attivo"}
-                            {r.company.id === companyId
-                              ? " · Azienda aperta"
-                              : ""}
-                          </small>
-                        </div>
-                      </div>
-                      <details>
-                        <summary>Origine dei consumi</summary>
-                        {dbMode ? (
-                          r.tables
-                            .filter((t) => t.records > 0)
-                            .sort((a, b) => b.records - a.records)
-                            .map((t) => (
-                              <p key={t.name}>
-                                <code>{t.name}</code>: {number(t.records)}{" "}
-                                record · {bytesLabel(t.estimatedBytes)} stimati
-                              </p>
-                            ))
-                        ) : metric === "files" ? (
-                          <p>
-                            {r.storage
-                              ? `${number(r.storage.files)} file · backup ${bytesLabel(r.storage.exports_bytes)}`
-                              : "Nessuna misura attribuita disponibile."}
-                          </p>
-                        ) : (
-                          <>
-                            <p>
-                              Quota comune e cambio valuta stimati, esclusi
-                              dall’ordinamento. Totale parziale con quota:{" "}
-                              {euro(r.knownCost)}.
-                            </p>
-                            {r.rows.map((c) => (
-                              <p key={c.kind}>
-                                {c.kind.toUpperCase()}: {euro(c.recorded_eur)} ·{" "}
-                                {c.events} operazioni
-                                {c.estimated_events
-                                  ? ` · ${c.estimated_events} con costo stimato`
-                                  : ""}
-                                {c.missing_events
-                                  ? ` · ${c.missing_events} costi mancanti`
-                                  : ""}
-                              </p>
-                            ))}
-                            {!r.rows.length && (
-                              <p>
-                                Nessuna attività nei registri collegati; gli
-                                altri servizi restano da riconciliare.
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </details>
-                    </td>
-                    <td>
-                      <strong>{formatValue(r.value)}</strong>
-                      <small>
-                        {metric === "cost"
-                          ? r.value === null
-                            ? "Costi non misurati"
-                            : r.estimated
-                              ? `Include stime per ${r.estimated} ${r.estimated === 1 ? "operazione" : "operazioni"}`
-                              : "Nessuna stima segnalata nei registri"
-                          : metric === "database"
-                            ? "Stima · non spazio fisico del cliente"
-                            : r.value === null
-                              ? "Nessuna misura"
-                              : "Misurato · perimetro indicato"}
-                      </small>
-                    </td>
-                    <td>
-                      <span>{consumptionShareLabel(r.share)}</span>
-                      <div className="consumption-share" aria-hidden="true">
-                        <i style={{ width: `${r.share ?? 0}%` }} />
-                      </div>
-                      <small>
-                        {metric === "cost"
-                          ? "Dei costi registrati in elenco"
-                          : metric === "files"
-                            ? "Dei file attribuiti in elenco"
-                            : "Nelle tabelle rilevate, aziende in elenco"}
-                      </small>
-                    </td>
-                    <td>
-                      {metric === "cost" ? (
-                        <>
-                          <strong>{euro(r.shared)}</strong>
-                          <small>
-                            Riparto uniforme 1/{r.denominator} · escluso dalla
-                            quota
-                          </small>
-                          <small>
-                            {r.missing
-                              ? `${r.missing} ${r.missing === 1 ? "costo non misurato" : "costi non misurati"}`
-                              : "Copertura servizi parziale"}
-                          </small>
-                        </>
-                      ) : (
-                        <>
-                          <span className="economics-pill">
-                            {r.value === null
-                              ? "Non disponibile"
-                              : metric === "database"
-                                ? "Stimato"
-                                : "Misurato"}
-                          </span>
-                          <small>
-                            {dbMode
-                              ? "Tempi query non disponibili"
-                              : "Traffico download non misurato"}
-                          </small>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!visible.length && (
-              <p className="economics-empty">
-                Nessuna azienda corrisponde alla ricerca.
-              </p>
-            )}
-          </div>
-          {!search.trim() && filtered.length > 8 && (
-            <div className="consumption-more">
-              <Button variant="outline" onClick={() => setShowAll((v) => !v)}>
-                {showAll
-                  ? "Mostra le prime 8"
-                  : `Mostra tutte le ${filtered.length} aziende`}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-      <details className="economics-method">
-        <summary>Fonti, copertura e significato della classifica</summary>
-        <p>
-          Le quote e le posizioni sono calcolate sulle {data.companies.length}{" "}
-          aziende e ambienti della rilevazione economica, inclusi gratuiti e
-          sospesi; la ricerca non cambia il denominatore. Valori uguali hanno la
-          stessa posizione. L’esportazione include tutte le aziende, anche se
-          l’elenco è filtrato.
-        </p>
-        <p>
-          Costi riferiti al ciclo; file e record sono fotografie dello spazio e
-          dei dati esistenti, non consumi del solo ciclo. I tre orari di
-          rilevazione possono differire. Le stime di spazio database non vengono
-          convertite in addebiti né sommate ai costi.
-        </p>
-        {database.data && (
-          <>
+      >
+        <div className="space-y-0.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
+          <p><strong>{descriptor.titolo}</strong> — {descriptor.spiega}</p>
+          <p><strong>Tempi SQL e CPU per azienda: non disponibili.</strong> Con questi dati non si può stabilire chi rallenta il database.</p>
+          {dbMode && coverage && database.data && <>
             <p>
-              Tabelle con company_id UUID analizzate, selezionate tra le 12 più
-              grandi per dimensione fisica. Misura database:{" "}
-              {timestamp(database.data.measured_at)}. I conteggi includono tutte
-              le righe presenti, anche archiviate.
+              <strong>Copertura: {database.data.tables.length} di {database.data.eligible_tables} tabelle con azienda</strong>
+              {" — "}{bytesLabel(coverage.coveredBytes)} di tabelle analizzate · {coverage.databasePercent?.toLocaleString("it-IT", { maximumFractionDigits: 1 }) ?? "—"}% del database complessivo. Fuori dal confronto: altre tabelle, dati condivisi e spazio di sistema.
             </p>
-            {database.data.tables.map((t) => (
-              <p key={t.name}>
-                <code>{t.name}</code> · {bytesLabel(t.total_bytes)} misurati ·{" "}
-                {number(t.companies.reduce((s, c) => s + c.records, 0))} record
-                contati
-              </p>
-            ))}
+            <p>
+              Non attribuiti o fuori elenco: {number(coverage.unassignedRecords)} record · {bytesLabel(coverage.unassignedBytes)} stimati. Non vengono distribuiti ai clienti.
+            </p>
+          </>}
+          {metric === "files" && <p>Non attribuiti o fuori elenco: {bytesLabel(unassignedFiles)} di file, esclusi dalle quote della classifica.</p>}
+        </div>
+
+        {dbMode && database.isLoading ? <SchedaInAttesa /> : dbMode && (database.isError || !database.data || !database.data.tables.length) ? (
+          <AvvisoScheda tono="errore" className="m-3">
+            <strong>Classifica database non disponibile.</strong>{" "}
+            {database.error instanceof Error ? database.error.message : "Manca una rilevazione valida delle tabelle. Nessun valore viene sostituito con zero."}
+          </AvvisoScheda>
+        ) : !visible.length ? (
+          <p className="p-3 text-sm text-muted-foreground">Nessuna azienda corrisponde alla ricerca.</p>
+        ) : (
+          <>
+            <TabellaScheda
+              nome={`Classifica consumi: ${descriptor.nome}`}
+              righe={visible}
+              chiave={(r) => r.company.id}
+              evidenzia={(r) => r.company.id === companyId}
+              colonne={colonne}
+              telefono={(r) => (
+                <>
+                  <p className="flex justify-between gap-2 font-medium"><span className="min-w-0 truncate">{r.rank ?? "—"}. {r.company.name}</span><span className="shrink-0 tabular-nums">{formatValue(r.value)} · {consumptionShareLabel(r.share)}</span></p>
+                  <p className="text-xs text-muted-foreground">{[canone(r), qualita(r), metric === "cost" && r.missing && mancanti(r), metric === "cost" && `quota comune ${euro(r.shared)}`, metric === "cost" && `totale ${euro(r.knownCost)}`].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-muted-foreground">{origine(r)}</p>
+                </>
+              )}
+            />
+            {!search.trim() && filtered.length > 8 && (
+              <div className="border-t p-2 text-center">
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setShowAll((v) => !v)}>
+                  {showAll ? "Mostra le prime 8" : `Mostra tutte le ${filtered.length} aziende`}
+                </Button>
+              </div>
+            )}
           </>
         )}
-        <p>
-          Per attribuire rallentamenti servono tempi delle richieste correlati
-          all’azienda e una misura sul database. La sola durata di una chiamata
-          AI o di una pagina non misura il tempo SQL.
-        </p>
-      </details>
+
+        <details className="border-t px-3 py-2 text-xs text-muted-foreground [&_p]:mt-1.5">
+          <summary className="cursor-pointer font-medium text-foreground">Fonti, copertura e significato della classifica</summary>
+          <p>
+            Le quote e le posizioni sono calcolate sulle {data.companies.length} aziende e ambienti della rilevazione economica, inclusi gratuiti e
+            sospesi; la ricerca non cambia il denominatore. Valori uguali hanno la stessa posizione. L’esportazione include tutte le aziende, anche se
+            l’elenco è filtrato.
+          </p>
+          <p>
+            Costi riferiti al ciclo; file e record sono fotografie dello spazio e dei dati esistenti, non consumi del solo ciclo. I tre orari di
+            rilevazione possono differire. Le stime di spazio database non vengono convertite in addebiti né sommate ai costi.
+          </p>
+          {database.data && (
+            <>
+              <p>
+                Tabelle con company_id UUID analizzate, selezionate tra le 12 più grandi per dimensione fisica. Misura database:{" "}
+                {timestamp(database.data.measured_at)}. I conteggi includono tutte le righe presenti, anche archiviate.
+              </p>
+              {database.data.tables.map((t) => (
+                <p key={t.name}>{t.name} · {bytesLabel(t.total_bytes)} misurati · {number(t.companies.reduce((s, c) => s + c.records, 0))} record contati</p>
+              ))}
+            </>
+          )}
+          <p>
+            Per attribuire rallentamenti servono tempi delle richieste correlati all’azienda e una misura sul database. La sola durata di una chiamata
+            AI o di una pagina non misura il tempo SQL.
+          </p>
+        </details>
+      </Riquadro>
     </section>
   );
 }

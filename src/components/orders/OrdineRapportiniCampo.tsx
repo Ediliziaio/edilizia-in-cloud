@@ -84,20 +84,20 @@ interface Props {
 function StatoBadge({ stato }: { stato: RapportinoStato }) {
   const t = useT();
   const map: Record<RapportinoStato, { label: string; cls: string }> = {
-    bozza:     { label: "Bozza",     cls: "bg-slate-100 text-slate-600 border-slate-300" },
-    inviato:   { label: "Da approvare", cls: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900 dark:bg-orange-950/60 dark:text-orange-300" },
-    approvato: { label: "Approvato", cls: "bg-green-600 text-white border-green-600" },
-    rifiutato: { label: "Rifiutato", cls: "bg-red-100 text-red-600 border-red-300" },
+    bozza:     { label: "Bozza",     cls: "border-transparent bg-muted text-muted-foreground" },
+    inviato:   { label: "Da approvare", cls: "border-transparent bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" },
+    approvato: { label: "Approvato", cls: "border-transparent bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300" },
+    rifiutato: { label: "Rifiutato", cls: "border-transparent bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300" },
   };
   const s = map[stato] ?? map.bozza;
   return (
-    <Badge variant="outline" className={`text-[10px] py-0 ${s.cls}`}>
+    <Badge variant="outline" className={`whitespace-nowrap py-0.5 text-xs font-medium ${s.cls}`}>
       {t(s.label)}
     </Badge>
   );
 }
 
-const BadgeAnnullato = () => { const t = useT(); return <Badge variant="outline" className="text-[10px] py-0 border-slate-300 bg-slate-100 text-slate-600">{t("Annullato")}</Badge>; };
+const BadgeAnnullato = () => { const t = useT(); return <Badge variant="outline" className="border-transparent bg-muted py-0.5 text-xs font-medium text-muted-foreground">{t("Annullato")}</Badge>; };
 
 const ETICHETTA_SEZIONE = "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
 
@@ -304,8 +304,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
   type RigaRapportino = (typeof rapportini)[number];
   const ORDINE_STATO: Record<RapportinoStato, number> = { inviato: 0, bozza: 1, rifiutato: 2, approvato: 3 };
   const tab = useTabellaAScelta<RigaRapportino>("commessa_rapportini", [
-    { chiave: "giorno", titolo: t("Giorno"), prima: true, classe: "w-28 px-3", valore: (r) => r.data_lavoro },
-    { chiave: "chi", titolo: t("Chi"), classe: "w-40", valore: (r) => [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || null },
+    { chiave: "giorno", titolo: t("Giorno"), prima: true, classe: "w-32 px-3", valore: (r) => r.data_lavoro },
+    { chiave: "chi", titolo: t("Chi"), classe: "w-40 sm:w-56", valore: (r) => [r.autore?.first_name, r.autore?.last_name].filter(Boolean).join(" ") || null },
     { chiave: "lavori", titolo: t("Lavori"), valore: (r) => r.descrizione_lavori?.trim() || null },
     { chiave: "ore", titolo: t("Ore"), destra: true, classe: "w-20", valore: (r) => (haPresenze(r) ? orePersoneRapportino(r) : r.ore_lavorate ?? null) },
     { chiave: "avanzamento", titolo: t("Avanzamento"), classe: "w-28 max-lg:hidden", valore: (r) => (r.percentuale_avanzamento == null ? null : Number(r.percentuale_avanzamento)) },
@@ -441,7 +441,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                     rapportino, colonne fisse, così in una schermata ce ne stanno il triplo e si
                     scorre l'elenco invece di leggere schede. Il dettaglio resta il popup. */}
                 <div className="overflow-x-auto rounded-lg border bg-card">
-                <table className="w-full table-fixed border-collapse text-sm">
+                <table className="w-full table-fixed border-collapse text-sm sm:min-w-[54rem]">
                   <caption className="sr-only">{t("Rapportini del cantiere")}</caption>
                   <thead>
                     <tr className="border-b bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">{tab.teste("px-2 py-1.5 font-medium")}</tr>
@@ -508,7 +508,7 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                           {pct == null ? "—" : (
                             <span className="inline-flex items-center gap-1.5" title={t("Avanzamento dichiarato nel rapportino")}>
                               <span className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200">
-                                <span className="block h-full rounded-full bg-orange-500" style={{ width: `${pct}%` }} />
+                                <span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                               </span>
                               <span className="tabular-nums">{t("{pct}%", { pct })}</span>
                             </span>

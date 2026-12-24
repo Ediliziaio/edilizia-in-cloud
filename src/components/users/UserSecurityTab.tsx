@@ -146,7 +146,7 @@ export function UserSecurityTab({ userId, user, isAdmin, isCurrentUser, isTarget
         </CardHeader>
         <CardContent className="space-y-4 max-sm:p-4 max-sm:pt-0">
           {/* Mobile: righe etichetta/valore al posto dei quattro riquadri. */}
-          <dl className="divide-y divide-border text-sm sm:hidden">
+          <dl className="elenco-telefono divide-y divide-border text-sm sm:hidden">
             <div className="flex items-center justify-between gap-2 py-2">
               <dt className={isBlocked || isLocked ? "flex items-center gap-1.5 text-destructive" : "text-muted-foreground"}>
                 {isBlocked || isLocked ? <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}

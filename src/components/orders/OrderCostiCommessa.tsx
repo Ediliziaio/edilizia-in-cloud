@@ -286,7 +286,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, v
     { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
       <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
         onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
-        className="h-7 max-w-40 rounded-lg px-1 text-xs"
+        className="h-7 w-48 rounded-lg px-2 text-xs 2xl:w-56"
         options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
     ) : <Troncato testo={c.fase} className="max-w-[9rem]" /> },
     { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
@@ -413,7 +413,8 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, v
           <TabellaCommessa nome="altri_costi" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={tr("Altri costi")} righe={mostrati} chiave={(c) => c.id}
             barra={<>
               <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={tr("Cerca costo o fase")} />
-              <FiltriPillola etichetta={tr("Altri costi per stato")} attivo={filtro} onScegli={setFiltro} voci={[
+              <FiltriPillola etichetta={tr("Altri costi per stato")} attivo={filtro ?? "tutti"} onScegli={(c) => setFiltro(c === "tutti" ? null : c)} voci={[
+                { chiave: "tutti", etichetta: tr("Tutti"), valore: costi.length, sempre: true },
                 { chiave: "pagare", etichetta: tr("Da pagare"), valore: conta("pagare"), avviso: true },
                 { chiave: "pagati", etichetta: tr("Pagati"), valore: conta("pagati") },
                 { chiave: "ricevuta", etichetta: tr("Senza ricevuta"), valore: conta("ricevuta"), avviso: true },

@@ -6,6 +6,7 @@
  *
  * Accesso: solo super_admin / company_admin (filtrato via RLS).
  */
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Filter, Search } from "lucide-react";
@@ -53,6 +54,7 @@ interface AuditRow {
 }
 
 export default function ActionProposalsAuditLog() {
+  const telefono = useIsMobile();
   const isMobile = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const [eventType, setEventType] = useState<string>("all");
@@ -130,13 +132,13 @@ export default function ActionProposalsAuditLog() {
   };
 
   return (
-    <div className="container mx-auto p-4 space-y-4 max-w-6xl">
-      <div>
+    <div className="container mx-auto p-4 max-md:space-y-3 max-md:p-0 space-y-4 max-w-6xl">
+      {telefono ? <TestataScheda titolo="Audit Log Action Proposals" icona={Filter} /> : <div>
         <h1 className="text-2xl font-bold">Audit Log Action Proposals</h1>
         <p className="text-sm text-muted-foreground">
           Storico completo creazione/modifica/approvazione/esecuzione delle proposte AI.
         </p>
-      </div>
+      </div>}
 
       {/* Filtri */}
       <Card>

@@ -1,7 +1,9 @@
 // MP-FINAL — Lista campagne broadcast.
 
+import { useIsMobile } from "@/hooks/use-mobile";
+import { NuovoInTestata, TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Loader2, Plus, Eye } from "lucide-react";
+import { Loader2, Megaphone, Plus, Eye } from "lucide-react";
 import { AlertTriangle, RefreshCw, Search } from "lucide-react";
 import { useWABroadcasts } from "@/hooks/whatsapp/useWABroadcasts";
 import { useWhatsAppBase } from "./useWhatsAppBase";
@@ -41,6 +43,7 @@ function statusColor(status: string | null): string {
 /** nelHub: dentro la scheda «Broadcast» dell'hub WhatsApp (che c'è solo da 768). */
 export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean }) {
   const t = useT();
+  const telefono = useIsMobile();
   const { base: waBase } = useWhatsAppBase();
   const [statusFilter, setStatusFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -56,6 +59,7 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
     );
   }, [broadcasts, search]);
 
+  const navigate = useNavigate();
   const bottoneNuova = (
     <Button asChild aria-label={t("Nuova campagna broadcast")}>
       <Link to={`${waBase}/broadcast/nuovo`}>
@@ -67,12 +71,11 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
 
   return (
     // Da 768 niente p-6: il margine lo dà già il layout (o l'hub).
-    <div className="space-y-6 p-4 md:p-0">
+    <div className="space-y-6 max-md:space-y-3">
       {/* Nell'hub titolo, frase («template Meta APPROVED») e il secondo titolo
           «Campagne» ripetevano la scheda: resta una riga con ricerca, stato e
           «Nuova campagna». */}
-      {!nelHub && (
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      {!nelHub && (telefono ? <TestataScheda titolo={t("Broadcast WhatsApp")} icona={Megaphone} nuovo={{ etichetta: t("Nuova campagna"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }} /> : <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">{t("Broadcast WhatsApp")}</h1>
             <p className="text-sm text-muted-foreground">
@@ -104,7 +107,7 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
                 <SelectItem value="cancelled">{t("Annullate")}</SelectItem>
               </SelectContent>
             </Select>
-            {nelHub && <div className="sm:ml-auto">{bottoneNuova}</div>}
+            {nelHub && <NuovoInTestata dati={{ etichetta: t("Nuova campagna"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }}><div className="sm:ml-auto">{bottoneNuova}</div></NuovoInTestata>}
           </div>
         </CardHeader>
         <CardContent>

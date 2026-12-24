@@ -3,6 +3,7 @@
 // l'elenco di partenza di ogni tipo acceso, che l'azienda cambia (dove va, se è obbligatorio,
 // se scade), accorcia (toglie quello che non usa) o allunga (voci sue). Ogni modifica si salva
 // subito. Compare solo se l'azienda ha acceso almeno un tipo di commessa generale.
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useState } from "react";
 import { Loader2, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -87,7 +88,7 @@ function Elenco({ modelli, evidenziata }: { modelli: ModelloGenerale[]; evidenzi
         </div>
       ) : (
         <div className="px-4 py-3">
-          <table className="block w-full text-sm md:table">
+          <TabellaASchede className="block w-full text-sm md:table">
             <caption className="sr-only">{t("Documenti richiesti per {tipo}", { tipo: t(DEFINIZIONI_MODELLI[modello].nome) })}</caption>
             <thead className="hidden md:table-header-group">
               <tr className="border-b text-xs text-muted-foreground">
@@ -141,7 +142,7 @@ function Elenco({ modelli, evidenziata }: { modelli: ModelloGenerale[]; evidenzi
                 <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">{t("Nessun documento richiesto: la scheda Documenti mostra solo l'archivio.")}</td></tr>
               )}
             </tbody>
-          </table>
+          </TabellaASchede>
         </div>
       )}
 

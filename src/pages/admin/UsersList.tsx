@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Users } from "lucide-react";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { Badge } from "@/components/ui/badge";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,13 +15,13 @@ import { UserResults } from "@/components/admin/users/UserResults";
 import { UserDialog } from "@/components/admin/users/UserDialog";
 import { UserBulkDialog, type RichiestaInsieme } from "@/components/admin/users/UserBulkDialog";
 import { UserConfirmDialog } from "@/components/admin/users/UserConfirmDialog";
-import { UserViews } from "@/components/admin/users/UserViews";
+import { UserViews, useConteggiUtenti } from "@/components/admin/users/UserViews";
 import { useAzioniUtente } from "@/components/admin/users/useAzioniUtente";
 import { useDirectoryUrl } from "@/components/admin/users/useDirectoryUrl";
 import { useAccountsOverview, useCompanyGroups } from "@/hooks/superadmin/useCompanyGroups";
 import { useAdminUsers } from "@/hooks/superadmin/useAdminUsers";
 import { indirizzoVista } from "@/lib/admin/savedCompanyViews";
-import { PAGE_SIZE } from "@/lib/admin/userDirectory";
+import { PAGE_SIZE, type VistaUtenti } from "@/lib/admin/userDirectory";
 
 function Vuoto({ titolo, testo, azione, onAzione }: { titolo: string; testo?: string; azione?: string; onAzione?: () => void }) {
   return (
@@ -78,6 +78,8 @@ export default function UsersList() {
   const totale = elenco.data?.total ?? 0;
   const filtrato = !!(filtri.q || filtri.azienda || filtri.ruolo || filtri.gruppo);
   const oltre = filtri.pagina > 1 && righe.length === 0;
+  const [visteAperte, setVisteAperte] = useState(false);
+  const conteggi = useConteggiUtenti(filtri.vista, !filtrato && !url.inAttesa, visteAperte);
 
   const conteggio = elenco.error ? "Account non disponibili"
     : caricamento ? "Caricamento utenti…"
@@ -85,44 +87,43 @@ export default function UsersList() {
     : totale === 0 ? "Mostro 0 utenti"
     : `Mostro ${(filtri.pagina - 1) * PAGE_SIZE + 1}–${Math.min(filtri.pagina * PAGE_SIZE, totale)} di ${totale.toLocaleString("it-IT")} ${totale === 1 ? "utente" : "utenti"}`;
 
+  // Un clic mostra quelle persone, un secondo torna a tutte.
+  const apre = (id: VistaUtenti) => ({ attivo: filtri.vista === id, onClick: () => url.cambiaFiltri({ vista: filtri.vista === id ? "tutti" : id }) });
+  const riga = (nome: string, id: VistaUtenti, tono?: "attenzione") => (conteggi[id] == null ? [] : [{ nome, valore: conteggi[id].toLocaleString("it-IT"), tono, ...apre(id) }]);
+
   return (
-    <div className="space-y-3">
-      <AdminHeroHeader
-        icon={Users}
-        title="Utenti"
-        compact
-        numeri={overview.data && !overview.error ? [
-          { nome: "Aziende con account", valore: overview.data.companies.filter((c) => c.id && c.accounts > 0).length.toLocaleString("it-IT") },
-          { nome: "Clienti del portale", valore: overview.data.portal.toLocaleString("it-IT") },
-          { nome: "Senza profilo", valore: overview.data.without_profile.toLocaleString("it-IT"), spiega: "Account creati ma senza una scheda persona: non compaiono nell’elenco" },
-        ] : []}
-        inlineBadge={
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-            {overview.error ? "Riepilogo non disponibile" : !overview.data ? "Caricamento…" : `${overview.data.accounts.toLocaleString("it-IT")} account`}
-          </Badge>
-        }
-      />
+    <PaginaAzienda titolo="Utenti" icona={Users}
+      azioni={overview.data && <AccountsSummary overview={overview.data} onAzienda={(azienda) => url.cambiaFiltri({ azienda, gruppo: "" })} />}>
+      <NumeriPagina titolo="Utenti" icona={Users} errore={!!overview.error} numeri={overview.data ? [
+        { nome: "Account", valore: overview.data.accounts.toLocaleString("it-IT") },
+        ...riga("Attivi", "attivi"),
+        ...riga("Da controllare", "da_controllare", "attenzione"),
+        ...riga("Bloccati", "bloccati", "attenzione"),
+        ...riga("Mai entrati", "mai_entrati", "attenzione"),
+        { nome: "Aziende con account", valore: overview.data.companies.filter((c) => c.id && c.accounts > 0).length.toLocaleString("it-IT") },
+        { nome: "Clienti del portale", valore: overview.data.portal.toLocaleString("it-IT") },
+        { nome: "Senza profilo", valore: overview.data.without_profile.toLocaleString("it-IT"), spiega: "Account creati ma senza una scheda persona: non compaiono nell’elenco" },
+      ] : []} />
 
       <UserFilters filtri={filtri} ricerca={url.bozza} onRicerca={url.setBozza} overview={overview.data}
         groups={groups.data ?? []} onChange={url.cambiaFiltri} onAzzera={url.azzera}
-        viste={<UserViews vista={filtri.vista} conConteggi={!filtrato && !url.inAttesa} onChange={(vista) => url.cambiaFiltri({ vista })}>
+        conteggio={caricamento || elenco.error ? "Risultati in aggiornamento" : `${totale.toLocaleString("it-IT")} ${totale === 1 ? "trovato" : "trovati"}`}
+        viste={<>
+          <UserViews vista={filtri.vista} conteggi={conteggi} onApri={() => setVisteAperte(true)} onChange={(vista) => url.cambiaFiltri({ vista })} />
           {/* Dal telefono si guarda e basta: colonne e viste si preparano dal computer. */}
           <span className="hidden shrink-0 md:inline-flex">
             <VisteSalvate viste={salvate.viste} params={url.scelte} etichetta="Nome della vista utenti" onApri={(v) => url.apriVista(indirizzoVista(v))}
               onSalva={(nome) => salvate.salva(nome, url.scelte)} onElimina={salvate.elimina} />
           </span>
-        </UserViews>}
-        riepilogo={<>
-          <MenuColonne className="hidden shrink-0 md:inline-flex" colonne={COLONNE_UTENTI} scelta={colonne} />
-          {overview.data && <AccountsSummary overview={overview.data} onAzienda={(azienda) => url.cambiaFiltri({ azienda, gruppo: "" })} />}
-        </>} />
+        </>}
+        destra={<MenuColonne className="max-md:hidden" colonne={COLONNE_UTENTI} scelta={colonne} />} />
 
       {(overview.error || groups.error) && (
         <p role="alert" className="text-sm text-destructive">Impossibile caricare il riepilogo o i gruppi. Riprova aggiornando la pagina.</p>
       )}
 
-      {/* Con filtri o errori il numero si vede; altrimenti è già nelle viste e resta per chi ascolta la pagina. */}
-      <span ref={riepilogo} tabIndex={-1} aria-live="polite" className={filtrato ? "block text-xs text-muted-foreground outline-none" : "sr-only"}>{conteggio}</span>
+      {/* Con i filtri il numero si legge sotto la barra, altrimenti nella tendina delle viste: qui è per chi ascolta la pagina. */}
+      <span ref={riepilogo} tabIndex={-1} aria-live="polite" className="sr-only">{conteggio}</span>
 
       {elenco.error ? (
         <div role="alert" className="space-y-2 rounded-lg border p-4 text-sm text-destructive">
@@ -151,6 +152,6 @@ export default function UsersList() {
       <UserDialog userId={filtri.utente} righe={righe} azioni={azioni} onClose={url.chiudiScheda} />
       <UserConfirmDialog {...azioni.finestra} />
       {richiestaInsieme && <UserBulkDialog richiesta={richiestaInsieme} azioni={azioni} onScelti={setScelti} onChiudi={() => setRichiestaInsieme(null)} ripiego={inCima} />}
-    </div>
+    </PaginaAzienda>
   );
 }

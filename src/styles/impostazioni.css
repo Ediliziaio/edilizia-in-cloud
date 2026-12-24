@@ -42,25 +42,6 @@
   border-radius: var(--settings-radius);
   background: hsl(var(--card));
 }
-@media (max-width: 767px) {
-  .settings-workspace [data-ui="tabs-list"]:where(:not(.eic-workspace-tabs)) {
-    flex-wrap: wrap;
-    width: 100%;
-  }
-  .settings-workspace [data-ui="tabs-trigger"]:where(:not(.eic-workspace-tab)) {
-    min-height: 2.5rem;
-    white-space: normal;
-    text-align: center;
-    border: 1px solid hsl(var(--border));
-  }
-  .settings-workspace [data-ui="tabs-trigger"][data-state="active"]:where(:not(.eic-workspace-tab)) {
-    border-color: rgb(var(--brand-orange-200, 254 215 170));
-    background: rgb(var(--brand-orange-50, 255 247 237));
-    color: rgb(var(--brand-orange-700, 194 65 12));
-    box-shadow: none;
-  }
-}
-
 /* hidden deve avere precedenza sui layout flex delle barre condivise. */
 .settings-workspace [hidden] { display: none !important; }
 

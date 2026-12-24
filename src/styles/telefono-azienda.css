@@ -1,0 +1,186 @@
+/* L'area azienda da telefono (24/12/2026): lo stesso schema di computer e tablet, con le misure per il dito.
+   Tutto sta sotto i 768px: qui dentro niente deve cambiare computer e tablet. Le regole del disegno (vetro della
+   barra, tabelle, pannelli) stanno in cornice-azienda.css e fish-agent-pipeline.css e valgono per tutti. */
+@media (max-width: 767.98px) {
+  .eic-azienda {
+    /* Una scala sola per i caratteri: titolo della pagina, titolo di un pannello, testo, note. */
+    --tel-titolo: 1.0625rem; --tel-pannello: 0.9375rem; --tel-testo: 0.875rem; --tel-nota: 0.75rem;
+    /* Quanto è alto ciò che si tocca. */
+    --tel-tocco: 2.5rem;
+  }
+  .eic-azienda #main-content, .eic-azienda [data-app-header] { background: var(--fondo-pagina); }
+
+  /* Sotto i 16px l'iPhone ingrandisce la pagina quando si tocca un campo. L'esempio in grigio resta a 14px. */
+  .eic-azienda :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) { font-size: 1rem; }
+  .eic-azienda :is(input, textarea)::placeholder { font-size: var(--tel-testo); }
+
+  /* ── Testata: icona, titolo, «⋯», azione principale ─────────────────────────────────────────────────────────
+     Alta sempre 40px, anche senza bottoni e col titolo su due righe: passando da una pagina all'altra la barra
+     sotto resta ferma. */
+  .testata-telefono { display: flex; height: var(--tel-tocco); min-width: 0; align-items: center; gap: 0.5rem; }
+  .eic-azienda .testata-telefono > .eic-icona-pagina.eic-workspace-icon:not(.eic-icona-whatsapp) { width: 1.75rem; height: 1.75rem; margin: 0; border-radius: 0; background: none; color: rgb(var(--brand-accent, 249 115 22)); }
+  .eic-azienda .testata-telefono > .eic-icona-pagina.eic-workspace-icon:not(.eic-icona-whatsapp) > svg { width: 1.5rem; height: 1.5rem; stroke-width: 1.75; }
+  .eic-azienda .testata-telefono > .eic-icona-whatsapp.eic-icona-pagina { width: 1.75rem; height: 1.75rem; margin: 0; border-radius: 0.5rem; }
+  .eic-azienda .testata-telefono > .eic-icona-whatsapp.eic-icona-pagina > svg { width: 1.125rem; height: 1.125rem; }
+  #main-content .testata-telefono > h1:not(.sr-only) {
+    display: -webkit-box; flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    color: var(--testo-titolo); font-size: var(--tel-titolo); font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance;
+  }
+  .testata-telefono > h1 > :is(span, div) { vertical-align: middle; }
+  .eic-azienda .testata-telefono-indietro { flex: none; width: 2.25rem; height: var(--tel-tocco); margin-left: -0.5rem; padding: 0; color: rgb(var(--tono-ardesia-600)); }
+  .eic-azienda .testata-telefono-indietro > svg { width: 1.25rem; height: 1.25rem; }
+
+  /* La freccia è una sola: se c'è accanto al titolo, quella vicino al logo si toglie e il logo non si sposta. */
+  .eic-azienda:has(#main-content .testata-telefono-indietro) [data-app-header] > [data-indietro-app] { display: none; }
+  .testata-telefono-sotto { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-top: 0.25rem; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; }
+
+  .menu-telefono { position: relative; flex: none; }
+  .eic-azienda .menu-telefono > button { width: var(--tel-tocco); height: var(--tel-tocco); padding: 0; border-color: var(--filo-leggero); border-radius: 0.75rem; background: hsl(var(--card)); color: var(--testo-titolo); }
+  .menu-telefono > button > svg { width: 1.125rem; height: 1.125rem; }
+  /* Le riduzioni dei pulsanti da telefono (index.css) valgono nel corpo della pagina, non qui. */
+  .eic-azienda .menu-telefono > button, .eic-azienda .posto-principale :is(button, a), .eic-azienda .testata-telefono-indietro { min-height: var(--tel-tocco); }
+  .menu-telefono:has(> button[aria-expanded="true"]) { z-index: 45; }
+  .menu-telefono-voci {
+    position: absolute; top: calc(100% + 0.375rem); right: 0; width: max-content; min-width: 14rem; max-width: min(19rem, calc(100vw - 5rem)); max-height: min(65vh, 30rem);
+    padding: 0.375rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--filo-leggero); border-radius: 0.875rem;
+    background: hsl(var(--popover)); color: hsl(var(--popover-foreground)); box-shadow: 0 16px 40px -12px rgb(var(--brand-navy, 27 63 107) / 0.32);
+  }
+  .menu-telefono-voci:not([hidden]) { animation: menu-telefono 120ms ease-out; }
+  .menu-telefono-voci[hidden] { display: none; }
+  .menu-telefono-gruppo { padding: 0.625rem 0.625rem 0.25rem; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); font-weight: 600; }
+  .menu-telefono-voci .menu-telefono-gruppo:not(:first-child) { margin-top: 0.25rem; border-top: 1px solid var(--filo-leggero); }
+  /* Ogni comando è una riga, da qualunque pagina arrivi e comunque sia fatto il suo bottone. */
+  .eic-azienda .menu-telefono-voci :is(button, a):not([role="checkbox"], [role="switch"], [role="combobox"]) {
+    display: flex; width: 100%; height: auto; min-height: 2.75rem; align-items: center; justify-content: flex-start; gap: 0.75rem; margin: 0; padding: 0.5rem 0.625rem;
+    border: 0; border-radius: 0.625rem; background: none; box-shadow: none; color: hsl(var(--popover-foreground)); font-size: var(--tel-testo); font-weight: 500; line-height: 1.25; text-align: start; white-space: normal;
+  }
+  .eic-azienda .menu-telefono-voci :is(button, a):is(:active, :focus-visible, [aria-pressed="true"]) { background: var(--scelta-fondo); }
+  .menu-telefono-voci :is(button, a):is(:disabled, [aria-disabled="true"]) { opacity: 0.5; }
+  .menu-telefono-voci :is(button, a) > svg { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; color: rgb(var(--tono-ardesia-500)); }
+  .menu-telefono-voci :is(button, a)[data-etichetta]::after { content: attr(data-etichetta); }
+  /* Le etichette che altrove si accorciano o spariscono per lo spazio, qui si leggono intere. */
+  .menu-telefono-voci :is(button, a) > [class*="sr-only"] { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; clip-path: none; white-space: normal; }
+  .menu-telefono-voci :is(button, a) > span[class*=":inline"], .menu-telefono-voci :is(button, a) > span[class*=":hidden"]:only-of-type { display: inline; }
+  .menu-telefono-voci :is(button, a):has(> span[class*=":inline"]) > span[class*=":hidden"] { display: none; }
+  /* Un segno di attesa della pagina non è una voce. */
+  .menu-telefono-voci > svg { display: none; }
+  .eic-azienda .menu-telefono-voci .text-destructive, .menu-telefono-voci .text-destructive > svg { color: hsl(var(--destructive)); }
+  .menu-telefono-voci > div { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .menu-telefono-voci :is(input:not([type="checkbox"]), select, [role="combobox"]) { width: 100%; height: 2.75rem; }
+
+  /* Il «+»: stesso posto, forma e misura in tutte le pagine, qualunque bottone gli passi la pagina. */
+  .posto-principale { flex: none; width: var(--tel-tocco); height: var(--tel-tocco); }
+  .posto-principale:empty { visibility: hidden; }
+  .menu-telefono.hidden + .posto-principale:empty { display: none; }
+  .posto-principale > :not(:last-child) { display: none; }
+  .eic-azienda .posto-principale :is(button, a) {
+    position: relative; display: flex; width: var(--tel-tocco); min-width: 0; height: var(--tel-tocco); align-items: center; justify-content: center; gap: 0; margin: 0; padding: 0; overflow: hidden;
+    border: 0; border-radius: 0.75rem; background: linear-gradient(135deg, rgb(var(--brand-accent-dark, 221 90 12)), rgb(var(--brand-accent, 238 125 20))); color: var(--testo-bottoni);
+    box-shadow: 0 6px 14px -6px rgb(var(--brand-accent, 238 125 20) / 0.55);
+  }
+  .eic-azienda .posto-principale :is(button, a):is(:disabled, [aria-disabled="true"]) { opacity: 0.45; box-shadow: none; }
+  /* Il nome resta per chi ascolta: si vede solo il segno. */
+  #main-content .posto-principale :is(button, a), #main-content .posto-principale :is(button, a) * { font-size: 0; }
+  .posto-principale :is(button, a) > svg { display: none; }
+  .posto-principale .icona-propria > svg { display: block; width: 1.375rem; height: 1.375rem; stroke-width: 2.25; }
+  .posto-principale :is(button, a):not(.icona-propria)::before {
+    --segno-piu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E");
+    content: ""; width: 1.375rem; height: 1.375rem; background: currentColor;
+    -webkit-mask: var(--segno-piu) center / contain no-repeat; mask: var(--segno-piu) center / contain no-repeat;
+  }
+
+  /* ── Barra delle schede: di vetro, a tutta larghezza, sempre su una riga ──────────────────────────────────── */
+  .eic-barra-fissa { top: -0.25rem; }
+  body:has([data-impersonation-banner]) .eic-barra-fissa { top: 2.5rem; }
+  .eic-workspace .eic-barra-fissa::before { inset: -0.5rem 0 100%; }
+  .eic-workspace .eic-workspace-tabs { flex-wrap: nowrap; gap: 0.125rem; overflow: visible; padding: 0.25rem; border-radius: 0.875rem; }
+  .settings-workspace .eic-workspace-tabs[data-ui="tabs-list"] { min-height: 0; padding: 0.25rem; }
+  .eic-workspace .eic-workspace-tabs .eic-workspace-tab, .eic-schede-misura > .eic-workspace-tab {
+    flex: 1 1 auto; height: 2.5rem; min-height: 0; min-width: 0; gap: 0.25rem; padding: 0 0.4rem; border: 0; border-radius: 0.625rem; background: none; font-size: 0.8125rem; white-space: nowrap;
+  }
+  .eic-workspace .eic-workspace-tabs .eic-workspace-tab-marker { border-radius: 0.625rem; }
+  /* Il righello: le stesse schede, invisibili, per sapere quante ne stanno. */
+  .eic-schede-misura { position: absolute; display: flex; visibility: hidden; width: max-content; height: 0; overflow: hidden; pointer-events: none; }
+  .eic-schede-misura > .eic-workspace-tab { flex: none; font-weight: 800; }
+  .eic-workspace .eic-workspace-tabs .eic-scheda-altro { justify-content: center; }
+  /* Commessa: le cinque aree si vedono tutte, quindi il nome è un filo più piccolo. */
+  .commessa-workspace .commessa-main-tabs.eic-workspace-tabs[role="tablist"] { min-height: 0; gap: 0; padding: 0.25rem; border-radius: 0.875rem; }
+  .commessa-workspace .commessa-main-tabs.eic-workspace-tabs [role="tab"] { flex: 1 1 auto; padding: 0 0.25rem; border: 0; font-size: clamp(0.6875rem, 3.2vw, 0.8125rem); }
+
+  /* Le schede fatte senza `WorkspaceTabs` (impostazioni, finestre, schede dentro una scheda): la stessa barra; se non
+     ci stanno tutte, scorre. */
+  .eic-azienda [data-ui="tabs-list"]:not(.eic-workspace-tabs) {
+    display: flex; width: 100%; max-width: 100%; height: auto; min-height: 0; flex-wrap: nowrap; justify-content: flex-start; gap: 0.125rem; margin-bottom: 0; padding: 0.25rem; overflow-x: auto; scrollbar-width: none;
+    border: 1px solid var(--vetro-bordo); border-radius: 0.875rem; background: var(--vetro); box-shadow: none;
+  }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab) {
+    flex: 1 0 auto; height: 2.5rem; min-height: 0; padding: 0 0.625rem; border: 1px solid transparent; border-radius: 0.625rem; background: transparent; box-shadow: none; color: #475569; font-size: 0.8125rem; font-weight: 600; white-space: nowrap;
+  }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"] { border-color: rgb(var(--brand-orange-100, 255 237 213)); background: var(--scelta-fondo); box-shadow: none; color: var(--blu); font-weight: 800; }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"]::after { content: none; }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab) > svg { display: none; }
+  .dark .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab) { color: #b4c0d0; }
+  .dark .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"] { border-color: var(--scelta-bordo); color: #fff; }
+
+  /* ── Elenchi: una riga compatta uguale ovunque ──────────────────────────────────────────────────────────────
+     La classe sta sul contenitore, sia di `ElencoTelefono` sia degli elenchi scritti dalla pagina. */
+  #main-content .elenco-telefono { overflow: hidden; padding: 0; border: 1px solid var(--filo-leggero); border-radius: 0.875rem; background: hsl(var(--card)); box-shadow: var(--ombra-pannello); list-style: none; }
+  #main-content :is([data-ui="card"], .bg-card, section.bg-white) .elenco-telefono { border: 0; border-radius: inherit; box-shadow: none; }
+  #main-content .elenco-telefono > * + * { border-top: 1px solid var(--filo-leggero); }
+  #main-content .elenco-telefono :is(.text-sm, [class~="text-[13px]"], [class~="text-[15px]"]) { font-size: var(--tel-testo); }
+  #main-content .elenco-telefono :is(.text-xs, [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-[12px]"]) { font-size: var(--tel-nota); }
+  .riga-elenco { display: flex; min-height: 3.375rem; min-width: 0; align-items: stretch; }
+  .riga-elenco[data-state="selected"] { background: var(--scelta-fondo); }
+  .riga-elenco-segno { display: flex; flex: none; align-items: center; padding-left: 0.75rem; }
+  .riga-elenco-apri { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.125rem; padding: 0.5rem 0.75rem; text-align: start; }
+  :is(a, button).riga-elenco-apri:active { background: var(--riga-sotto-mano); }
+  .riga-elenco-fila { display: flex; min-width: 0; align-items: baseline; gap: 0.75rem; }
+  .riga-elenco-fila > :first-child { flex: 1 1 0; }
+  .riga-elenco-titolo { display: block; min-width: 0; overflow: hidden; color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .riga-elenco-nota { display: block; min-width: 0; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .riga-elenco-valore { flex: none; color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; text-align: end; white-space: nowrap; }
+  .riga-elenco-stato { flex: none; max-width: 60%; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
+  .riga-elenco-azioni { display: flex; flex: none; align-items: center; padding-right: 0.25rem; }
+
+  /* ── Caratteri: una scala sola ───────────────────────────────────────────────────────────────────────────────
+     Nelle pagine c'erano dodici misure fra 8 e 13px. Da telefono restano 11 (etichette dentro una pillola o una
+     casella piccola), 12 (note), 14 (testo). I documenti in miniatura hanno le loro misure e non si toccano. */
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :is([class~="text-[8px]"], [class~="text-[8.5px]"], [class~="text-[9px]"], [class~="text-[9.5px]"], [class~="text-[10px]"], [class~="text-[10.5px]"], [class~="text-[0.6rem]"], [class~="text-[0.65rem]"]):not(.tabella-libera *) { font-size: 0.6875rem; }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :is([class~="text-[11px]"], [class~="text-[11.5px]"], [class~="text-[12px]"], [class~="text-[12.5px]"]):not(.tabella-libera *) { font-size: var(--tel-nota); }
+
+  /* ── Niente esce dallo schermo ───────────────────────────────────────────────────────────────────────────────
+     Una griglia si allarga quanto la sua voce più larga e una fila che va a capo quanto il suo pezzo più lungo:
+     sotto i 380px bastava una frase o un filtro per spingere fuori tutta la pagina. */
+  :where(.eic-azienda #main-content .grid > *) { min-width: 0; }
+  :where(.eic-azienda #main-content .flex.flex-wrap > *) { max-width: 100%; }
+
+  /* ── Ciò che si tocca ────────────────────────────────────────────────────────────────────────────────────────
+     Pulsanti e filtri restano bassi come li vuole una pagina densa (32px), ma il dito ne trova 40: l'area cresce
+     sopra e sotto, il disegno no. Al massimo 6px per lato, così due righe vicine non si rubano il tocco. Resta
+     fuori chi usa già `after:` per allargarsi su tutta la riga. */
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button, a.inline-flex):where(:not([class*="after:"], .overflow-x-auto > *)) { position: relative; isolation: isolate; }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button, a.inline-flex):where(:not([class*="after:"], .overflow-x-auto > *))::after {
+    content: ""; position: absolute; z-index: -1; top: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); right: 0; bottom: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); left: 0;
+  }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="checkbox"], button[role="radio"])::after { inset: -0.625rem; }
+
+  /* Sotto-sezioni, periodo e filtri della pagina: sotto la barra, sempre nello stesso punto; se non ci stanno scorrono. */
+  .eic-azienda .riga-accanto { flex-wrap: nowrap; gap: 0.5rem; margin-block: -0.25rem; padding-block: 0.25rem; overflow-x: auto; scrollbar-width: none; }
+  .riga-accanto::-webkit-scrollbar { display: none; }
+}
+/* I telefoni piccoli (320 e 360px): un importo in un riquadro largo mezzo schermo ci sta solo un po' più piccolo. */
+@media (max-width: 379.98px) {
+  .eic-azienda #main-content :is(.grid-cols-2, .grid-cols-3) .tabular-nums:is(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl) { font-size: clamp(0.8125rem, 4.1vw, 0.9375rem); letter-spacing: -0.015em; }
+  .eic-azienda #main-content :is([role="group"], [role="tablist"]).inline-flex.max-w-full:not(.flex-wrap) { overflow: auto hidden; scrollbar-width: none; }
+  /* Commessa: il titolo di un riquadro sta su una riga sola, i suoi pulsanti scendono sotto. */
+  .eic-azienda .riquadri-commessa .riquadro-commessa-testa { flex-wrap: wrap; }
+  .eic-azienda .riquadri-commessa .riquadro-commessa-titolo { white-space: nowrap; }
+}
+/* Un comando che la pagina tiene per lo schermo grande non entra nel menu del telefono. */
+/* I pulsanti che la pagina mostra solo da una certa larghezza in su (`hidden xl:inline-flex`) restano fuori dal menu. */
+@media (max-width: 767.98px) { .eic-azienda .menu-telefono-voci .hidden:is(button, a) { display: none; } }
+@media (max-width: 639.98px) { .eic-azienda .menu-telefono-voci .max-sm\:hidden:is(button, a) { display: none; } }
+@media (max-width: 767.98px) { .eic-azienda .menu-telefono-voci :is(.max-md\:hidden, .max-lg\:hidden, .max-xl\:hidden, .max-2xl\:hidden):is(button, a) { display: none !important; } }
+@media (min-width: 768px) { .eic-schede-misura { display: none; } }
+@keyframes menu-telefono { from { opacity: 0; transform: translateY(-0.25rem); } }
+@media (prefers-reduced-motion: reduce) { .menu-telefono-voci:not([hidden]) { animation: none; } }

@@ -1,11 +1,9 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  AlertTriangle, CheckCircle2, ChevronDown, Globe, Inbox, Mail,
-  ShieldCheck, ShieldAlert, Rocket, Pause,
-} from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { AlertTriangle, ChevronDown, ShieldCheck, ShieldAlert, Rocket } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isMissingTableError } from "./_shared";
 import { numero } from "./campagne/campagneFasi";
@@ -150,15 +148,12 @@ function aggrega(righe: Riga[], tettiDominio: Map<string, number>): BrandStato[]
   return [...per.values()].sort((a, b) => b.capacitaOggi - a.capacitaOggi || a.nome.localeCompare(b.nome));
 }
 
-function semaforo(b: BrandStato): { label: string; classe: string; Icona: typeof CheckCircle2 } {
-  if (b.fermo)
-    return { label: "In pausa", classe: "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700", Icona: Pause };
+function semaforo(b: BrandStato): { label: string; classe: string } {
+  if (b.fermo) return { label: "In pausa", classe: "text-muted-foreground" };
   // Una casella guasta non ferma il brand: le altre continuano a spedire.
-  if (b.casellePronte > 0)
-    return { label: "Pronto", classe: "bg-emerald-50 text-emerald-700 border-emerald-200", Icona: CheckCircle2 };
-  if (b.domini > 0 || b.caselle > 0)
-    return { label: "Da completare", classe: "bg-amber-50 text-amber-700 border-amber-200", Icona: AlertTriangle };
-  return { label: "Fermo", classe: "bg-slate-100 text-slate-600 border-slate-200", Icona: Pause };
+  if (b.casellePronte > 0) return { label: "Pronto", classe: "text-emerald-700 dark:text-emerald-400" };
+  if (b.domini > 0 || b.caselle > 0) return { label: "Da completare", classe: "font-medium text-orange-700 dark:text-orange-300" };
+  return { label: "Fermo", classe: "text-muted-foreground" };
 }
 
 export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
@@ -185,7 +180,7 @@ export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
     },
   });
 
-  if (q.isLoading) return <div className="h-52 animate-pulse rounded-xl border border-border bg-card" />;
+  if (q.isLoading) return <div className="h-24 animate-pulse rounded-xl border bg-card" />;
   if (!q.data || q.data.length === 0) return null;
 
   const brands = q.data;
@@ -193,90 +188,65 @@ export function OutreachLaunchReadiness({ companyId }: { companyId: string }) {
   const pronti = brands.filter((b) => semaforo(b).label === "Pronto").length;
 
   return (
-    <Card className="border-border">
-      <CardContent className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <Rocket className="h-4 w-4 text-eic-orange" />
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">Prontezza al lancio</h3>
-              <p className="text-xs text-muted-foreground">
-                Brand e caselle in grado di spedire: {pronti} su {brands.length}
-              </p>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-2xl font-bold tabular-nums text-foreground">{numero(capacitaTotale)}</div>
-            <div className="text-[11px] uppercase tracking-wide text-muted-foreground">email al giorno al massimo</div>
-          </div>
-        </div>
-
-        <ul className="divide-y divide-border">
+    <Riquadro titolo="Prontezza al lancio" icona={Rocket} nota={`Brand e caselle in grado di spedire: ${pronti} su ${brands.length}`} tabella
+      destra={<span className="text-xs text-muted-foreground"><strong className="text-sm tabular-nums text-foreground">{numero(capacitaTotale)}</strong> email al giorno al massimo</span>}>
+      <Table>
+        <TableHeader className="max-md:sr-only">
+          <TableRow>
+            <TableHead>Brand</TableHead>
+            <TableHead>Stato</TableHead>
+            <TableHead className="text-right" title="domini con SPF+DKIM+DMARC / totali">Domini a posto</TableHead>
+            <TableHead className="text-right" title="caselle pronte / totali">Caselle pronte</TableHead>
+            <TableHead className="text-right" title="email al giorno che questo brand può davvero mandare">Email al giorno</TableHead>
+            <TableHead className="text-right">Da risolvere</TableHead>
+            <TableHead><span className="sr-only">Dettaglio</span></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {brands.map((b) => {
             const s = semaforo(b);
             const stop = b.blocchi.filter((x) => x.gravita === "stop").length;
             const isOpen = aperto === b.id;
             return (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  onClick={() => setAperto(isOpen ? null : b.id)}
-                  aria-expanded={isOpen}
-                  className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eic-orange/40"
-                >
-                  <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold", s.classe)}>
-                    <s.Icona className="h-3 w-3" /> {s.label}
-                  </span>
-
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{b.nome}</span>
-
-                  <span className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
-                    <span className="inline-flex items-center gap-1" title="domini con SPF+DKIM+DMARC / totali">
-                      <Globe className="h-3.5 w-3.5" />
-                      <span className="tabular-nums">{b.dominiOk}/{b.domini}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1" title="caselle pronte / totali">
-                      <Inbox className="h-3.5 w-3.5" />
-                      <span className="tabular-nums">{b.casellePronte}/{b.caselle}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 tabular-nums" title="email al giorno che questo brand può davvero mandare">
-                      <Mail className="h-3.5 w-3.5" />{numero(b.capacitaOggi)}
-                    </span>
-                  </span>
-
-                  {stop > 0 && (
-                    <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
-                      {stop} da risolvere
-                    </span>
-                  )}
-                  <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
-                </button>
-
+              <Fragment key={b.id}>
+                <RigaScheda className="cursor-pointer" onClick={() => setAperto(isOpen ? null : b.id)}>
+                  <TableCell className="max-w-72 truncate font-medium max-md:col-span-2" title={b.nome}>{b.nome}</TableCell>
+                  <Dato nome="Stato" className={cn("whitespace-nowrap", s.classe)}>{s.label}</Dato>
+                  <Dato nome="Domini a posto" className="text-right tabular-nums">{b.dominiOk}/{b.domini}</Dato>
+                  <Dato nome="Caselle pronte" className="text-right tabular-nums">{b.casellePronte}/{b.caselle}</Dato>
+                  <Dato nome="Email al giorno" className="text-right tabular-nums">{numero(b.capacitaOggi)}</Dato>
+                  <Dato nome="Da risolvere" className={cn("text-right tabular-nums", stop > 0 && "font-semibold text-red-700 dark:text-red-400")}>{stop || "—"}</Dato>
+                  <TableCell className="!py-1 text-right">
+                    <button type="button" aria-expanded={isOpen} aria-label={`Cosa manca a ${b.nome}`} className="rounded p-1 text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); setAperto(isOpen ? null : b.id); }}>
+                      <ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
+                    </button>
+                  </TableCell>
+                </RigaScheda>
                 {isOpen && (
-                  <div className="border-t border-border bg-muted/20 px-5 py-3">
-                    {b.blocchi.length === 0 ? (
-                      <p className="flex items-center gap-2 text-sm text-emerald-700">
-                        <ShieldCheck className="h-4 w-4" /> Catena completa: brand, dominio e casella a posto.
-                      </p>
-                    ) : (
-                      <ul className="space-y-1.5">
-                        {b.blocchi.map((x, i) => (
-                          <li key={i} className="flex items-start gap-2 text-sm">
-                            {x.gravita === "stop"
-                              ? <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" />
-                              : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />}
-                            <span className={x.gravita === "stop" ? "text-foreground" : "text-muted-foreground"}>{x.testo}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                  <TableRow className="bg-muted/20 hover:bg-muted/20">
+                    <TableCell colSpan={7}>
+                      {b.blocchi.length === 0 ? (
+                        <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400"><ShieldCheck className="h-4 w-4" aria-hidden="true" /> Catena completa: brand, dominio e casella a posto.</p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {b.blocchi.map((x) => (
+                            <li key={x.testo} className="flex items-start gap-2">
+                              {x.gravita === "stop"
+                                ? <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600" aria-hidden="true" />
+                                : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />}
+                              <span className={x.gravita === "stop" ? "" : "text-muted-foreground"}>{x.testo}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </TableCell>
+                  </TableRow>
                 )}
-              </li>
+              </Fragment>
             );
           })}
-        </ul>
-      </CardContent>
-    </Card>
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }

@@ -869,24 +869,24 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
           <Checkbox checked={selectedIds.has(flow.id)} onCheckedChange={() => toggleOne(flow.id)} />
         </TableCell>
         <TableCell className="py-2">
-          <div className={cn("flex min-w-0 items-start gap-2", indented && "pl-6")}>
-            <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <div className="min-w-0">
-              <p className="truncate font-medium" title={flow.name}>{flow.name}</p>
-              {dettaglio && (
-                <p
-                  className={cn(
-                    "flex items-center gap-1 truncate text-xs",
-                    dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
-                  )}
-                  title={dettaglio.testo}
-                >
-                  {dettaglio.problema && <AlertTriangle className="h-3 w-3 shrink-0" />}
-                  <span className="truncate">{dettaglio.testo}</span>
-                </p>
-              )}
-            </div>
+          <div className={cn("flex min-w-0 items-center gap-2", indented && "pl-6")}>
+            <Zap className="h-4 w-4 shrink-0 text-primary" />
+            <p className="max-w-[24rem] truncate font-medium" title={flow.name}>{flow.name}</p>
           </div>
+        </TableCell>
+        <TableCell className="py-2">
+          {dettaglio ? (
+            <p
+              className={cn(
+                "flex max-w-[26rem] items-center gap-1 text-xs",
+                dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
+              )}
+              title={dettaglio.testo}
+            >
+              {dettaglio.problema && <AlertTriangle className="h-3 w-3 shrink-0" />}
+              <span className="truncate">{dettaglio.testo}</span>
+            </p>
+          ) : <span className="text-muted-foreground">—</span>}
         </TableCell>
         <TableCell className="py-2">
           <Badge className={cn("text-xs", badge.className)}>{t(badge.label)}</Badge>
@@ -899,17 +899,17 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         </TableCell>
         <TableCell className="whitespace-nowrap py-2 text-sm">
           {esecuzione && (
-            <>
-              <span className={cn(esecuzione.mai && "text-muted-foreground")} title={esecuzione.titolo}>
-                {esecuzione.testo}
-              </span>
-              {esecuzione.errori > 0 && (
-                <p className="text-xs text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
-                  {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
-                </p>
-              )}
-            </>
+            <span className={cn(esecuzione.mai && "text-muted-foreground")} title={esecuzione.titolo}>
+              {esecuzione.testo}
+            </span>
           )}
+        </TableCell>
+        <TableCell className="whitespace-nowrap py-2 text-xs">
+          {esecuzione && esecuzione.errori > 0 ? (
+            <span className="text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
+              {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
+            </span>
+          ) : <span className="text-muted-foreground">—</span>}
         </TableCell>
         <TableCell
           className="hidden whitespace-nowrap py-2 text-sm text-muted-foreground xl:table-cell"
@@ -1088,19 +1088,19 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       {vista === "list" && (
         <div className="overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            {/* Colonne fisse e il nome prende il resto: a larghezza automatica il
-                nome (troncato, ma lungo) allargava la sua colonna e a 1024 la
-                tabella sbordava di 260px. Sotto 1280 meno margine nelle celle e
-                niente «Modificata». La tabella c'è solo da 768 (sotto, schede). */}
-            <Table className="table-fixed [&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
+            {/* Una riga per automazione (24/12/2026): cosa fa ed errori hanno la loro colonna, nome e descrizione
+                si tagliano a una misura fissa. Se non ci stanno la tabella scorre. Solo da 768 (sotto, schede). */}
+            <Table className="[&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
               <TableHeader>
                 <TableRow className="bg-muted/20">
                   <TableHead className="h-9 w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} /></TableHead>
                   <TableHead className="h-9">{t("Nome")}</TableHead>
+                  <TableHead className="h-9">{t("Cosa fa")}</TableHead>
                   <TableHead className="h-9 w-28">{t("Stato")}</TableHead>
                   <TableHead className="h-9 w-24 text-right">{t("Iscritti")}</TableHead>
                   {/* Su una riga: andando a capo alzava tutta l'intestazione. */}
                   <TableHead className="h-9 w-40 whitespace-nowrap">{t("Ultima esecuzione")}</TableHead>
+                  <TableHead className="h-9 whitespace-nowrap">{t("Errori")}</TableHead>
                   <TableHead className="hidden h-9 w-28 whitespace-nowrap xl:table-cell">{t("Modificata")}</TableHead>
                   <TableHead className="h-9 w-14"></TableHead>
                 </TableRow>
@@ -1123,7 +1123,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                         <TableCell className="py-2" onClick={e => e.stopPropagation()} />
                         {/* Stesse colonne dell'intestazione a ogni larghezza: con le
                             colonne fisse una colonna in più ruba spazio al nome. */}
-                        <TableCell className="py-2" colSpan={4}>
+                        <TableCell className="py-2" colSpan={6}>
                           <div className="flex items-center gap-2">
                             {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                             {isExpanded ? <FolderOpen className="h-4 w-4 text-primary" /> : <Folder className="h-4 w-4 text-primary" />}
@@ -1163,7 +1163,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                 {/* Empty state */}
                 {filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12">
+                    <TableCell colSpan={8} className="text-center py-12">
                       <Zap aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
                       <p className="text-sm text-muted-foreground">{t("Nessuna automazione con questi filtri")}</p>
                     </TableCell>

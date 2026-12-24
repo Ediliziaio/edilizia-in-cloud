@@ -99,9 +99,11 @@ export interface ProntezzaPanelProps {
   azioneDi?: (orderId: string, motivo: MotivoProntezza) => AzioneMotivo | null;
   /** Compact workspace summary; defaults preserve the other consumers. */
   compact?: boolean;
+  /** Con `compact`: un pulsante in fila con gli altri; l'elenco si apre largo quanto la riga che lo contiene. */
+  inLinea?: boolean;
 }
 /** Shared, read-only presentation. Every consumer passes the same batch evaluation. */
-export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, azioneDi, compact = false }: ProntezzaPanelProps) {
+export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, azioneDi, compact = false, inLinea = false }: ProntezzaPanelProps) {
   const identity = `${companyId ?? ""}:${giorno}`;
   const contentId = useId();
   const [disclosure, setDisclosure] = useState({ identity, open: false });
@@ -146,10 +148,10 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
     toVerify ? `${toVerify} da verificare` : null,
     ready ? `${ready} ${ready === 1 ? "pronto verificato" : "pronti verificati"}` : null,
   ].filter(Boolean).join(" · ") : null;
-  return <section ref={sectionRef} aria-label="Prontezza operativa" className={cn("rounded-xl border bg-background", compact ? "relative border-slate-200 bg-slate-50/50" : "overflow-hidden shadow-sm")}>
-    {compact ? <div className="flex min-h-10 items-center justify-between gap-x-2 px-3 py-1 sm:gap-x-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 aria-label="Controlli della giornata" className="text-sm font-medium text-slate-700">Controlli<span className="max-sm:hidden"> della giornata</span></h2>
+  return <section ref={sectionRef} aria-label="Prontezza operativa" className={cn("rounded-xl border bg-background", inLinea ? "min-w-0 rounded-lg bg-card" : compact ? "relative border-slate-200 bg-slate-50/50" : "overflow-hidden shadow-sm")}>
+    {compact ? <div className={cn("flex items-center justify-between", inLinea ? "h-[30px] gap-x-1 pl-2.5" : "min-h-10 gap-x-2 px-3 py-1 sm:gap-x-4")}>
+      <div className={cn("flex min-w-0 items-center", inLinea ? "gap-x-1.5" : "flex-wrap gap-x-3 gap-y-1")}>
+        <h2 aria-label="Controlli della giornata" className={cn("font-medium text-slate-700", inLinea ? "text-xs" : "text-sm")}>Controlli{!inLinea && <span className="max-sm:hidden"> della giornata</span>}</h2>
         {isPending ? <span role={open ? undefined : "status"} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />Verifica in corso…</span>
           : error ? <span role={open ? undefined : "alert"} className="text-xs text-destructive">Controlli non disponibili</span>
             : !scopeConfirmed ? <span className="text-xs text-muted-foreground">Fonti da verificare</span>
@@ -158,7 +160,7 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
       </div>
       <div className="flex items-center gap-1">
         {open && onRefresh && <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={isPending} className="h-8 gap-1.5 text-xs"><RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} aria-hidden="true" />Rivaluta</Button>}
-        <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={contentId} onClick={() => setDisclosure({ identity, open: !open })} className="h-8 gap-1.5 text-xs">{open ? "Chiudi" : "Dettagli"}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" /></Button>
+        <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={contentId} onClick={() => setDisclosure({ identity, open: !open })} className={cn("gap-1.5 text-xs", inLinea ? "h-7 px-1.5" : "h-8")}><span className={cn(inLinea && "sr-only")}>{open ? "Chiudi" : "Dettagli"}</span><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" /></Button>
       </div>
     </div> : <div className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3 sm:px-5">
       <div><h2 className="text-sm font-semibold text-foreground">Prima di partire</h2><p className="mt-1 text-xs text-muted-foreground">Risorse e controlli della commessa per il giorno selezionato.</p></div>

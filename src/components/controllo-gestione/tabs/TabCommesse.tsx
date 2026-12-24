@@ -421,13 +421,22 @@ export function TabCommesse({ anno }: Props) {
                   <tr>
                     <th className="w-2 px-1 py-2"></th>
                     <th className="min-w-[190px] px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Commessa")}</th>
+                    <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Cliente")}</th>
+                    <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Inizio")}</th>
+                    <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Fine")}</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Preventivo")}</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Consuntivo")}</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Manodopera")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("% sui costi")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Ore")}</th>
                     <th className="px-2 py-2 text-left text-xs font-medium text-muted-foreground">{t("Avanz.")}</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Tempo")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine al mese")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Costo del ritardo")}</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground" title={t(TITOLO_CONTRATTO_MENO_COSTI)}>{t("Contratto − costi ora")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">%</th>
                     <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">{t("Margine fine prev.")}</th>
+                    <th className="px-2 py-2 text-right text-xs font-medium text-muted-foreground">%</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -444,10 +453,9 @@ export function TabCommesse({ anno }: Props) {
                       <td className="px-1">
                         <span className={cn("mx-1 block h-2 w-2 rounded-full", SEMAFORO_COLORS[r.semaforo])} />
                       </td>
-                      <td className="max-w-[260px] px-2 py-2">
-                        <div className="flex items-start gap-2">
-                          <div className="min-w-0">
-                            <Link to={`/azienda/ordini/${r.id}`} className="block font-medium hover:text-primary hover:underline">
+                      <td className="px-2 py-2">
+                        <div className="flex max-w-[360px] items-center gap-2">
+                            <Link to={`/azienda/ordini/${r.id}`} title={r.description ?? undefined} className="block min-w-0 truncate font-medium hover:text-primary hover:underline">
                               {r.order_code && (
                                 <span className="mr-1 whitespace-nowrap font-mono text-xs text-muted-foreground">
                                   {r.order_code}
@@ -456,18 +464,15 @@ export function TabCommesse({ anno }: Props) {
                               {r.description}
                             </Link>
                             {r.creation_year !== undefined && r.creation_year < anno && (
-                              <Badge variant="outline" className="mt-0.5 text-[10px] font-normal">
+                              <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
                                 {t("Del {anno}", { anno: r.creation_year })} · {r.work_state === "completed" ? t("rate da incassare") : t("ancora aperta")}
                               </Badge>
                             )}
-                            <p className="text-xs text-muted-foreground">
-                              {r.cliente ?? "—"}
-                              {r.work_start && ` · ${t("dal {data}", { data: dataCorta(r.work_start) })}`}
-                              {r.work_end && ` ${t("al {data}", { data: dataCorta(r.work_end) })}`}
-                            </p>
-                          </div>
                         </div>
                       </td>
+                      <td className="max-w-[220px] truncate px-2 py-2 text-muted-foreground" title={r.cliente ?? undefined}>{r.cliente ?? "—"}</td>
+                      <td className="px-2 py-2 tabular-nums text-muted-foreground">{r.work_start ? dataCorta(r.work_start) : "—"}</td>
+                      <td className="px-2 py-2 tabular-nums text-muted-foreground">{r.work_end ? dataCorta(r.work_end) : "—"}</td>
                       <td className="px-2 py-2 whitespace-nowrap text-right tabular-nums">
                         {formatCurrency(r.preventivo)}
                       </td>
@@ -475,24 +480,16 @@ export function TabCommesse({ anno }: Props) {
                         {formatCurrency(r.consuntivo)}
                       </td>
                       <td className="px-2 py-2 whitespace-nowrap text-right tabular-nums">
-                        {r.costo_manodopera > 0 ? (
-                          <>
-                            {formatCurrency(r.costo_manodopera)}
-                            <span
-                              className={cn(
-                                "ml-1 block text-[10px]",
-                                r.consuntivo > 0 && r.costo_manodopera / r.consuntivo >= 0.4
-                                  ? "font-medium text-amber-600"
-                                  : "text-muted-foreground",
-                              )}
-                            >
-                              {r.consuntivo > 0 && t("{valore} dei costi", { valore: percIt((r.costo_manodopera / r.consuntivo) * 100, 0) })}
-                              {r.ore_manodopera > 0 && ` · ${r.ore_manodopera.toLocaleString(intlCampo())} h`}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
+                        {r.costo_manodopera > 0 ? formatCurrency(r.costo_manodopera) : <span className="text-muted-foreground">—</span>}
+                      </td>
+                      <td className={cn(
+                        "px-2 py-2 text-right tabular-nums",
+                        r.consuntivo > 0 && r.costo_manodopera / r.consuntivo >= 0.4 ? "font-medium text-amber-600" : "text-muted-foreground",
+                      )}>
+                        {r.costo_manodopera > 0 && r.consuntivo > 0 ? percIt((r.costo_manodopera / r.consuntivo) * 100, 0) : "—"}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
+                        {r.ore_manodopera > 0 ? `${r.ore_manodopera.toLocaleString(intlCampo())} h` : "—"}
                       </td>
                       <td className="px-2 py-2">
                         <div className="flex items-center gap-2">
@@ -515,16 +512,12 @@ export function TabCommesse({ anno }: Props) {
                           r.margine > 0 && "text-emerald-700",
                         )}
                       >
-                        {r.dati_economici_completi ? (
-                          <>
-                            {formatCurrency(r.margine)}
-                            <span className="block text-[10px] text-muted-foreground">
-                              ({percIt(r.margine_perc)})
-                            </span>
-                          </>
-                        ) : (
-                          <span className="whitespace-normal text-xs font-medium text-amber-700">{t("Costi da completare")}</span>
+                        {r.dati_economici_completi ? formatCurrency(r.margine) : (
+                          <span className="text-xs font-medium text-amber-700">{t("Costi da completare")}</span>
                         )}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
+                        {r.dati_economici_completi ? percIt(r.margine_perc) : "—"}
                       </td>
                       <td
                         className={cn(
@@ -539,17 +532,15 @@ export function TabCommesse({ anno }: Props) {
                               <AlertTriangle className="mr-1 inline h-3 w-3" />
                             )}
                             {formatCurrency(r.margine_atteso)}
-                            {r.margine_atteso_perc !== null && (
-                              <span className="block text-[10px] text-muted-foreground">
-                                ({percIt(r.margine_atteso_perc)})
-                              </span>
-                            )}
                           </>
                         ) : (
-                          <span className="whitespace-normal text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {r.dati_economici_completi ? t("Sotto il 20%: troppo presto") : "—"}
                           </span>
                         )}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
+                        {r.margine_atteso !== null && r.margine_atteso_perc !== null ? percIt(r.margine_atteso_perc) : "—"}
                       </td>
                     </tr>
                   ))}
@@ -588,6 +579,7 @@ function CellaTempo({
 
   if (mesi === null) {
     return (
+      <>
       <td className="px-2 py-2 text-right">
         <span
           className="text-xs text-muted-foreground"
@@ -596,34 +588,21 @@ function CellaTempo({
           —
         </span>
       </td>
+      <td className="px-2 py-2 text-right text-muted-foreground">—</td>
+      <td className="px-2 py-2 text-right text-muted-foreground">—</td>
+      </>
     );
   }
 
   return (
+    <>
     <td className="px-2 py-2 text-right">
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="inline-flex cursor-default flex-col items-end gap-0.5">
-            <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+            <span className="inline-flex cursor-default items-center gap-1 whitespace-nowrap tabular-nums">
               <Timer className="h-3 w-3 text-muted-foreground" />
               {t("{n} mesi", { n: fmtMesi(mesi) })}
             </span>
-            {alMese !== null ? (
-              <span
-                className={cn(
-                  "text-[11px] tabular-nums",
-                  sottoQuota ? "font-medium text-amber-600" : "text-muted-foreground",
-                )}
-              >
-                {t("{importo}/mese", { importo: formatCurrency(alMese) })}
-              </span>
-            ) : (
-              <span className="text-[10px] text-muted-foreground">{t("appena aperta")}</span>
-            )}
-            {ritardoEur !== null && (
-              <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">{t("ritardo −{ritardoEur}", { ritardoEur: formatCurrency(ritardoEur) })}</span>
-            )}
-          </div>
         </TooltipTrigger>
         <TooltipContent side="left" className="max-w-[260px] space-y-1 text-xs">
           <p>
@@ -655,6 +634,13 @@ function CellaTempo({
         </TooltipContent>
       </Tooltip>
     </td>
+    <td className={cn("px-2 py-2 text-right tabular-nums", sottoQuota ? "font-medium text-amber-600" : "text-muted-foreground")}>
+      {alMese !== null ? formatCurrency(alMese) : t("appena aperta")}
+    </td>
+    <td className={cn("px-2 py-2 text-right tabular-nums", ritardoEur !== null ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+      {ritardoEur !== null ? `−${formatCurrency(ritardoEur)}` : "—"}
+    </td>
+    </>
   );
 }
 

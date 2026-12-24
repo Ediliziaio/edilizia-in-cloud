@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { formatCurrency } from "@/lib/formatters";
 import {
@@ -162,7 +163,7 @@ export function VerificaPartite({ company, anno, debiti, note, apri }: Props) {
   }
   return (
     <>
-      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setOpen(true)}>
         Verifica pagamenti
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

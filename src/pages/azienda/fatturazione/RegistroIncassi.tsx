@@ -56,6 +56,7 @@ import {
   nuovoBonificoForm,
 } from "@/lib/fatturazione/bonificiParlanti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 // La stessa lista di «Segna pagata»: lib/fatturazione/incassi.ts.
 const METODI = METODI_INCASSO;
@@ -296,7 +297,7 @@ export default function RegistroIncassi({
                     <SelectContent>
                       {unpaidInvoices.map((inv) => (
                         <SelectItem key={inv.id} value={inv.id}>
-                          {inv.numero} — {inv.cliente_snapshot?.ragione_sociale}{" "}
+                          {inv.numero} — {nomeCliente(inv.cliente_snapshot as never)}{" "}
                           —{" "}
                           {formatCurrency(
                             inv.totale_da_pagare - inv.importo_pagato,
@@ -454,7 +455,7 @@ export default function RegistroIncassi({
           {/* Mobile: un incasso per riga (importo, metodo e riferimento, data),
               senza tabella a sette colonne e senza cestino. */}
           {!movLoading && (
-            <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+            <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
               {(movimenti ?? []).slice(0, quanteTelefono).map((m) => (
                 <button
                   key={m.id}
@@ -620,7 +621,7 @@ export default function RegistroIncassi({
                 <div className="flex items-center gap-4 max-sm:min-w-0">
                   <div className="max-sm:min-w-0">
                     <p className="font-medium text-sm max-sm:truncate max-sm:text-[13px] max-sm:leading-tight">
-                      {d.cliente_snapshot?.ragione_sociale}
+                      {nomeCliente(d.cliente_snapshot as never)}
                     </p>
                     <p className="text-xs text-muted-foreground max-sm:text-[11px]">
                       N° {d.numero}

@@ -36,9 +36,11 @@ export function EmailLearningDashboard({ days = 30, className }: EmailLearningDa
     );
   }
 
-  const d = data ?? {
+  // Senza un'azienda (il superadmin) o senza email nel periodo la funzione risponde `{}`: i campi mancanti valgono zero.
+  const d: NonNullable<typeof data> = {
     north_star_l1_perc: 0, totale: 0, da_regola: 0, da_haiku: 0,
     da_manuale: 0, da_rivedere: 0, serie: [], mittenti_appresi: 0, blacklist_count: 0,
+    ...data,
   };
 
   const l1 = Number(d.north_star_l1_perc) || 0;

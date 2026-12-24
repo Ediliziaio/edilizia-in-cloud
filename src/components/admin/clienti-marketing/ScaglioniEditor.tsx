@@ -26,7 +26,7 @@ export function ScaglioniEditor({ righe, onChange }: { righe: RigaScaglione[]; o
   return (
     <div className="grid gap-2 rounded-lg border border-dashed p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Scaglioni sul venduto imponibile del mese</div>
+        <div className="text-xs font-semibold">Scaglioni sul venduto imponibile del mese</div>
         <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onChange(righeDaScaglioni(SCAGLIONI_STANDARD))}>
           <Wand2 className="h-3.5 w-3.5" /> Tabella standard
         </Button>
@@ -55,7 +55,7 @@ export function ScaglioniEditor({ righe, onChange }: { righe: RigaScaglione[]; o
           la provvigione è <strong className="text-foreground">{eur(provvigioneAScaglioni(base, validi))}</strong>
           {base > 0 && validi.length > 0 && <> ({aliquotaEffettiva(base, validi).toLocaleString("it-IT")}% effettivo)</>}
         </span>
-        {incomplete > 0 && <span className="text-amber-700 dark:text-amber-400">· {incomplete} {incomplete === 1 ? "riga incompleta non conta" : "righe incomplete non contano"}</span>}
+        {incomplete > 0 && <span className="text-orange-700 dark:text-orange-300">· {incomplete} {incomplete === 1 ? "riga incompleta non conta" : "righe incomplete non contano"}</span>}
       </div>
       <p className="text-[11px] text-muted-foreground">Ogni percentuale vale solo sulla fetta di venduto del suo scaglione: 75.000 € con la tabella standard = 3% di 50.000 + 2,5% di 25.000 = 2.125 €.</p>
     </div>

@@ -219,7 +219,7 @@ export default function ContabilitaGenerale() {
         onCambia: (v) => p.set({ vista: v }),
         fitta: true,
       }}
-      azioni={
+      filtri={
         <Select value={String(p.anno)} onValueChange={(v) => p.set({ anno: v })}>
           <SelectTrigger className="h-8 w-auto gap-2 text-xs" aria-label={t("Esercizio")}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -381,11 +381,11 @@ function PianoDeiConti({ companyId, conti, puoScrivere }: { companyId: string; c
                 <td className="p-2">
                   {c.descrizione}
                   {c.codice_standard ? <span className="ml-2 rounded bg-blue-50 px-1.5 text-xs font-normal text-blue-800" title={t("Lo usano le scritture dai documenti")}>{t("ruolo {codice_standard}", { codice_standard: String(c.codice_standard ?? "") })}</span> : null}
-                  {c.nota ? <p className="text-xs font-normal text-orange-700 dark:text-orange-300">{c.nota}</p> : null}
+                  {c.nota ? <span className="ml-2 text-xs font-normal text-orange-700 dark:text-orange-300">{c.nota}</span> : null}
                 </td>
                 <td className="p-2 text-muted-foreground">{t(NATURE.find((n) => n.value === c.natura)?.label ?? c.natura)}</td>
                 <td className="p-2 text-muted-foreground">{c.sezione_cee ? `${c.sezione_cee === "SPA" ? t("Attivo") : c.sezione_cee === "SPP" ? t("Passivo") : "C.E."} ${c.voce_cee ?? ""}` : ""}</td>
-                <td className="p-2 text-right">{puoScrivere ? <Button size="sm" variant="ghost" onClick={() => setModifica(c)}>{t("Modifica")}</Button> : null}</td>
+                <td className="px-2 py-1 text-right">{puoScrivere ? <Button size="sm" variant="ghost" className="h-7" onClick={() => setModifica(c)}>{t("Modifica")}</Button> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -1275,7 +1275,7 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
       >
         <Label htmlFor="bilancio-al" className="text-xs">{t("Bilancio al")}</Label>
         <Input id="bilancio-al" type="date" className="h-8 w-36 text-xs" min={`${anno}-01-01`} max={`${anno}-12-31`} value={dataBilancio} onChange={e => { if (e.target.value) setFinoAl(e.target.value); }} />
-        <label className="flex h-8 items-center gap-2 text-xs"><Checkbox checked={dettaglioPartitari} onCheckedChange={v => setDettaglioPartitari(v === true)} />{t("Dettaglio clienti e fornitori")}</label>
+        <label className="flex h-8 min-w-0 items-center gap-2 text-xs sm:max-lg:max-w-24 sm:max-lg:leading-tight"><Checkbox checked={dettaglioPartitari} onCheckedChange={v => setDettaglioPartitari(v === true)} />{t("Dettaglio clienti e fornitori")}</label>
       </BarraElenco>
       {!isMobile && (sezioni.attivo.totale > 0 || sezioni.passivo.totale > 0 || mesi.some(m => m.ricavi !== 0 || m.costi !== 0)) && <details className="rounded-xl border bg-card p-3">
         <summary className="cursor-pointer text-sm font-medium">{t("Grafici di bilancio")}</summary><div className="mt-3 space-y-3">
@@ -1749,7 +1749,7 @@ function GraficoIva({ periodi, esiti, credito }: { periodi: Array<{ nome: string
   const registrati = conMovimenti.filter((r) => r.gia_liquidato).length;
   return (
     <section aria-label={t("IVA per periodo")} className="rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
         <StatGrafico etichetta={t("Da versare nell'anno")} valore={euro(daVersare)} nota={t("somma dei periodi")} tono={daVersare > 0 ? "cattivo" : "neutro"} />
         <StatGrafico etichetta={t("A credito")} valore={euro(credito)} nota={t("all'ultimo periodo")} tono={credito > 0 ? "buono" : "neutro"} />
         <StatGrafico etichetta={t("Periodi registrati")} valore={t("{n} su {totale}", { n: registrati, totale: conMovimenti.length })} nota={t("con movimenti IVA")} tono={registrati === conMovimenti.length ? "buono" : "neutro"} />
@@ -1839,7 +1839,7 @@ function IvaContabilita({ companyId, anno, puoScrivere }: { companyId: string; a
     <div className="space-y-3">
       {/* Su tablet, accanto al periodo, le sotto-sezioni non ci stanno: sotto la barra, che così resta ferma. */}
       {stretto ? sezioniIva : <AccantoPagina>{sezioniIva}</AccantoPagina>}
-      {conPeriodo && <ComandiPagina azioni={<FiscalPeriodFilters senzaAnno anno={p.anno} mese={p.mese} trimestre={p.trimestre} tipo={p.tipo} showPeriod onChange={p.set} />} />}
+      {conPeriodo && <ComandiPagina filtri={<FiscalPeriodFilters senzaAnno anno={p.anno} mese={p.mese} trimestre={p.trimestre} tipo={p.tipo} showPeriod onChange={p.set} />} />}
       {vedeFatture && controllo.data
         ? <PercorsoIva stato={controllo.data} anno={anno} oggi={oggi()} onVai={vai} avvisi={<>
           <StatoEsercizio companyId={companyId} anno={anno} />

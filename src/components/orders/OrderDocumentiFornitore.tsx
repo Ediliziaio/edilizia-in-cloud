@@ -43,7 +43,7 @@ import { eNotaDiCredito } from "@/lib/fatturazione/noteDiCredito";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContatoriFiltro } from "./ContatoriFiltro";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { CELLA_VUOTA, RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { useCostiCommessa } from "./OrderCostiCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { useDettagliCosti } from "./dettagliCostiCommessa";
@@ -383,12 +383,8 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
       return link ? <Link to={link} className="font-medium underline-offset-2 hover:underline">{testo}</Link> : <span className="font-medium">{testo}</span>;
     } },
     { titolo: t("Data"), cella: (r) => <span className="whitespace-nowrap">{dataIt(r.data)}</span> },
-    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte || r.ordine ? (
-      <div className="min-w-0">
-        {r.controparte && <span className="commessa-troncato" title={r.controparte}>{r.controparte}</span>}
-        {r.ordine && <span className="block whitespace-nowrap text-xs text-muted-foreground">{r.ordine}</span>}
-      </div>
-    ) : "—" },
+    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ? <span className="commessa-troncato" title={r.controparte}>{r.controparte}</span> : "—" },
+    { titolo: t("Ordine"), soloSePiena: true, cella: (r) => r.ordine ? <span className="whitespace-nowrap">{r.ordine}</span> : CELLA_VUOTA },
     { titolo: t("Provenienza"), cella: (r) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[r.origine].classe}`}>{t(ORIGINE[r.origine].testo)}</span> },
     { titolo: t("Materiali"), cella: (r) => <CellaMateriali materiali={r.materiali} /> },
     // Da quando la bolla nasce col prezzo (09/12/2026), il valore c'è: non mostrarlo
@@ -396,14 +392,13 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
     // Come nelle uscite di magazzino: è il costo d'acquisto, lo vede chi vede i costi o le fatture.
     ...(permessi.canViewCosts || permessi.canViewBilling
       ? [{ titolo: t("Valore"), destra: true, soloComputer: true, cella: (r: RigaBolla) => <CellaValore materiali={r.materiali} /> }] : []),
-    { titolo: t("Stato"), cella: (r) => r.verifica ? (
-      <div className="space-y-0.5">
-        <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
-        {r.motivo && (r.daFare !== "arrivo" ? <p className="text-xs text-muted-foreground">{t(r.motivo)}</p>
-          // Si conferma dalla bolla, riga per riga: il link apre la conferma già proposta.
-          : puoCaricare && r.link && <Link to={percorsoDocumentoGenerale(`${r.link}?conferma=1`, aspetto?.generaleId)} className="block text-xs font-medium text-primary underline-offset-2 hover:underline">{t(r.motivo)}</Link>)}
-      </div>
-    ) : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    { titolo: t("Stato"), cella: (r) => r.verifica
+      ? <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
+      : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    { titolo: t("Da fare"), soloSePiena: true, cella: (r) => !r.verifica || !r.motivo ? CELLA_VUOTA
+      : r.daFare !== "arrivo" ? <span className="text-xs text-muted-foreground">{t(r.motivo)}</span>
+        // Si conferma dalla bolla, riga per riga: il link apre la conferma già proposta.
+        : puoCaricare && r.link ? <Link to={percorsoDocumentoGenerale(`${r.link}?conferma=1`, aspetto?.generaleId)} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t(r.motivo)}</Link> : CELLA_VUOTA },
   ];
   return (
     <>
@@ -413,7 +408,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
       titolo={t("Bolle e DDT")} conteggio={data.length}
       azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
-        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} attivo={filtro} onScegli={setFiltro} voci={[
+        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} tutti={t("Tutte")} totale={data.length} attivo={filtro} onScegli={setFiltro} voci={[
           { chiave: "daConfermare", etichetta: t("Da confermare"), valore: conta("daConfermare") },
           { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
           { chiave: "aPosto", etichetta: t("A posto"), valore: conta("aPosto") },
@@ -982,18 +977,18 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
             : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} righe={visibili} chiave={(f) => f.id}
                 barra={<>
-                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />}
-                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro} onScegli={(c) => {
+                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore").toLowerCase() })} />}
+                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => {
                     if (c === "costi") { onApriCosti?.(); return; }
                     setFiltro(c === "tutte" ? null : c);
                   }} voci={[
+                    { chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true },
                     { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
                     { chiave: "verificate", etichetta: t("Verificate"), valore: conta("verificate") },
                     { chiave: "collegare", etichetta: t("Da collegare"), valore: conta("collegare"), avviso: true },
                     { chiave: "pagare", etichetta: t("Da pagare"), valore: conta("pagare") },
                     { chiave: "pagate", etichetta: t("Pagate"), valore: conta("pagate") },
                     { chiave: "costi", etichetta: t("Costi senza fattura"), valore: costiSenzaFattura },
-                    ...(filtro ? [{ chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true }] : []),
                   ]} />
                 </>}
                 vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{data.length === 0 ? t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.") : t("Nessun risultato")}</p>}

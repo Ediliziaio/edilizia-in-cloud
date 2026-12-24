@@ -11,6 +11,7 @@
  * Permessi: la pagina si apre con «Personalizzazione» in vista. Chi lo ha solo in vista consulta
  * (elenco e anteprima); chi lo ha in modifica attiva, copia, crea, modifica ed elimina.
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -176,10 +177,12 @@ export default function SettingsSopralluoghi() {
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{!isLoading && !isError && riepilogo}</p>
         {puoModificare && (
-          <Button size="sm" onClick={() => setNewDialogOpen(true)} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            {tr("Nuovo modello")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Nuovo modello"), onClick: () => setNewDialogOpen(true) }}>
+            <Button size="sm" onClick={() => setNewDialogOpen(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              {tr("Nuovo modello")}
+            </Button>
+          </NuovoInTestata>
         )}
       </div>
 

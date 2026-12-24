@@ -12,25 +12,24 @@
  *    ritmo vero delle caselle): la data scritta in coda è un minimo, non una
  *    promessa — con 45 email al giorno la coda diceva «tutti entro martedì».
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
-import {
-  Send, MessageSquareReply, Sparkles, AlertTriangle, Timer, Users, Table2, BarChart3, Server, Trophy, CalendarClock,
-  EyeOff,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { MessageSquareReply, Table2, BarChart3, Server, Trophy, CalendarClock } from "lucide-react";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Avviso, Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useCampagnaStatistiche, oggiRoma, type StatisticheCampagna, type CampagnaRiepilogo } from "./useCampagneOutreach";
 import {
-  percentuale, oggettoLeggibile, passoMigliore, etichettaCanale, STATO_CAMPAGNA, numero, giorniLeggibili, followupSchiacciati,
+  percentuale, oggettoLeggibile, passoMigliore, etichettaCanale, STATO_CAMPAGNA, numero, giorniLeggibili, followupSchiacciati, rimbalziAlti,
   type StimaTempi, type RitmoBrand,
 } from "./campagneFasi";
+import { StatoCampagna } from "./CampagnaSelettore";
 import { ordinaCaselle, riassuntoCaselle, casellaARischio, STATO_CASELLA, type OrdineCaselle } from "./statisticheCaselle";
 
 const CASELLE_VISIBILI = 10;
@@ -40,6 +39,9 @@ type Stima = StimaTempi & { brand: RitmoBrand };
 const GIORNI = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const it = numero;
+
+/** «390 · 8,2%», o il solo numero finché non c'è su cosa calcolare la quota. */
+const conQuota = (n: number, su: number) => (su ? `${it(n)} · ${percentuale(n, su)}` : it(n));
 
 function dataCorta(iso: string | null | undefined, conOra = false): string {
   if (!iso) return "—";
@@ -81,14 +83,10 @@ export function CampagnaStatistiche({ companyId, campagna, campagne, stime, onSc
 
   if (q.isLoading) return <Scheletro />;
   if (q.error || !q.data) {
-    return (
-      <Card><CardContent className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
-        <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" /> Non riesco a caricare le statistiche. Riprova tra poco.
-      </CardContent></Card>
-    );
+    return <Avviso ruolo="alert">Non riesco a caricare le statistiche. Riprova tra poco.</Avviso>;
   }
   return (
-    <div className={cn("space-y-6 transition-opacity", q.isFetching && "opacity-80")}>
+    <div className={cn("space-y-3 transition-opacity", q.isFetching && "opacity-80")}>
       <Contenuto s={q.data} campagna={campagna} campagne={campagne} stime={stime} onScegli={onScegli} />
     </div>
   );
@@ -103,30 +101,21 @@ function Contenuto({ s, campagna, campagne, stime, onScegli }: {
 
   return (
     <>
-      {/* ── I numeri che contano ── */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tessera icona={Users} etichetta="Contattati" valore={it(t.contattati)}
-          nota={`su ${it(t.iscritti)} iscritti · ${percentuale(t.contattati, t.iscritti)}`}
-          quota={t.iscritti ? t.contattati / t.iscritti : 0} />
-        <Tessera icona={MessageSquareReply} etichetta="Risposte" valore={it(t.risposte)}
-          nota={`${percentuale(t.risposte, t.contattati)} dei contattati`} />
-        <Tessera icona={Sparkles} etichetta="Interessati" valore={it(t.interessati)}
-          nota={`con le domande · ${percentuale(t.interessati, t.contattati)}`} buono={t.interessati > 0} />
-        <Tessera icona={Send} etichetta="Email inviate" valore={it(m.inviati)}
-          nota={m.programmati ? `${it(m.programmati)} già in coda` : "nessuna in coda"} />
-        <Tessera icona={AlertTriangle} etichetta="Rimbalzi" valore={it(t.rimbalzati)}
-          nota={`${percentuale(t.rimbalzati, m.inviati)} degli invii${t.esclusi ? ` · altri ${it(t.esclusi)} esclusi prima dell'invio` : ""}${t.disiscritti ? ` · ${it(t.disiscritti)} disiscritti` : ""}`}
-          allerta={tassoRimbalzo > 0.03} />
-        <Tessera icona={Timer} etichetta="Tempo di risposta" valore={ore(m.ore_mediane_risposta)}
-          nota="a metà di chi risponde, dalla prima email" />
-      </div>
-      {s.aperture_tracciate ? (
-        <p className="-mt-3 px-0.5 text-[11px] text-muted-foreground">
-          Aperture: {it(m.aperti)} · {percentuale(m.aperti, m.inviati)} delle email inviate.
-        </p>
-      ) : (
-        <p className="-mt-3 inline-flex items-center gap-1.5 px-0.5 text-[11px] text-muted-foreground">
-          <EyeOff className="h-3.5 w-3.5" />
+      <NumeriPagina titolo="Come sta andando" icona={BarChart3} numeri={[
+        { nome: "Contattati", valore: conQuota(t.contattati, t.iscritti), spiega: `Hanno ricevuto almeno un'email, su ${it(t.iscritti)} iscritti` },
+        { nome: "Iscritti", valore: it(t.iscritti) },
+        { nome: "Risposte", valore: conQuota(t.risposte, t.contattati), spiega: "Sui contattati" },
+        { nome: "Interessati", valore: conQuota(t.interessati, t.contattati), spiega: "Con le domande, sui contattati", tono: t.interessati > 0 ? "buono" : undefined },
+        { nome: "Email inviate", valore: it(m.inviati) },
+        { nome: "In coda", valore: it(m.programmati) },
+        { nome: "Rimbalzi", valore: conQuota(t.rimbalzati, m.inviati), spiega: tassoRimbalzo > 0.03 ? "Degli invii: sopra il 3%, controlla la lista" : "Degli invii", tono: tassoRimbalzo > 0.03 ? "attenzione" : undefined },
+        ...(t.esclusi ? [{ nome: "Esclusi prima dell'invio", valore: it(t.esclusi) }] : []),
+        ...(t.disiscritti ? [{ nome: "Disiscritti", valore: it(t.disiscritti) }] : []),
+        ...(s.aperture_tracciate ? [{ nome: "Aperture", valore: conQuota(m.aperti, m.inviati), spiega: "Delle email inviate" }] : []),
+        { nome: "Tempo di risposta", valore: ore(m.ore_mediane_risposta), spiega: "A metà di chi risponde, dalla prima email" },
+      ]} />
+      {!s.aperture_tracciate && (
+        <p className="px-1 text-xs text-muted-foreground">
           Aperture non misurate: {campagna ? "questa campagna manda" : "le campagne mandano"} testo semplice senza pixel di tracciamento, per arrivare in Posta in arrivo.
         </p>
       )}
@@ -135,7 +124,7 @@ function Contenuto({ s, campagna, campagne, stime, onScegli }: {
 
       <RendimentoPassi s={s} ramificata={campagna?.ramificata ?? !campagna} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-3 xl:grid-cols-2">
         <Esiti s={s} />
         <Caselle s={s} />
       </div>
@@ -144,45 +133,6 @@ function Contenuto({ s, campagna, campagne, stime, onScegli }: {
 
       {!campagna && campagne.length > 0 && <Confronto campagne={campagne} onScegli={onScegli} />}
     </>
-  );
-}
-
-function Tessera({ icona: Icona, etichetta, valore, nota, quota, buono, allerta }: {
-  icona: typeof Send; etichetta: string; valore: string; nota: string; quota?: number; buono?: boolean; allerta?: boolean;
-}) {
-  return (
-    <div className={cn("rounded-xl border bg-card p-2.5 shadow-sm sm:p-3", allerta ? "border-amber-300 dark:border-amber-800" : "border-border")}>
-      <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-        <Icona className={cn("h-3.5 w-3.5", allerta && "text-amber-600")} /> {etichetta}
-        {allerta && <span className="sr-only">(sopra il 3%: controlla la lista)</span>}
-      </div>
-      <div className={cn("mt-1 text-xl font-semibold leading-none sm:text-2xl", buono ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>{valore}</div>
-      {quota != null && (
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-primary/15" aria-hidden>
-          <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.max(quota > 0 ? 2 : 0, quota * 100))}%` }} />
-        </div>
-      )}
-      <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{nota}</div>
-    </div>
-  );
-}
-
-function Riquadro({ icona: Icona, titolo, azioni, children, nota }: {
-  icona: typeof Send; titolo: string; azioni?: ReactNode; children: ReactNode; nota?: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
-        <div className="min-w-0">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Icona className="h-4 w-4 text-muted-foreground" /> {titolo}
-          </CardTitle>
-          {nota && <p className="mt-1 text-xs text-muted-foreground">{nota}</p>}
-        </div>
-        {azioni}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
   );
 }
 
@@ -219,8 +169,7 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
   // nessuno in partenza): il riquadro restava alto e bianco.
   if (vuoto && risposteTot === 0) {
     return (
-      <p className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
-        <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+      <p className="rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground">
         Invii giorno per giorno: nessun invio e nessuna risposta nelle ultime due settimane, e niente in partenza nelle prossime due.
       </p>
     );
@@ -230,38 +179,33 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
     <Riquadro
       icona={BarChart3}
       titolo="Invii giorno per giorno"
-      nota={conStima
+      tabella={tabella}
+      piede={conStima
         ? "Le ultime due settimane come sono andate e le prossime due come andranno al ritmo delle caselle: giorni d'invio, tetti e warm-up compresi."
         : "Le ultime due settimane. Nessuna stima: la campagna è ferma o il brand non ha caselle attive."}
-      azioni={
-        <Button variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={() => setTabella((v) => !v)} aria-pressed={tabella}>
+      destra={
+        <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs" onClick={() => setTabella((v) => !v)} aria-pressed={tabella}>
           {tabella ? <BarChart3 className="h-3.5 w-3.5" /> : <Table2 className="h-3.5 w-3.5" />} {tabella ? "Grafico" : "Tabella"}
         </Button>
       }
     >
-      {/* Colori dei grafici: validati per contrasto e daltonismo in chiaro e in scuro. */}
-      <div className="[--serie-invii:#2563eb] [--serie-risposte:#059669] dark:[--serie-invii:#3b82f6]">
+      <div className="[--serie-invii:hsl(var(--primary))] [--serie-risposte:#059669]">
         {tabella ? (
-          <div className="max-h-[320px] overflow-auto">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-card">
-                <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <th className="py-2 pr-3">Giorno</th><th className="px-3 py-2 text-right">Inviate</th>
-                  <th className="px-3 py-2 text-right">Stima</th><th className="py-2 pl-3 text-right">Risposte</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dati.map((d) => (
-                  <tr key={d.giorno} className={cn("border-b border-border/60", d.giorno === oggi && "bg-muted/40 font-medium")}>
-                    <td className="py-1.5 pr-3">{dataCorta(`${d.giorno}T12:00:00`)}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{d.giorno <= oggi ? it(d.inviati) : "—"}</td>
-                    <td className="px-3 py-1.5 text-right tabular-nums">{d.giorno >= oggi && conStima ? it(d.stima) : "—"}</td>
-                    <td className="py-1.5 pl-3 text-right tabular-nums">{d.giorno <= oggi ? it(d.risposte) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table wrapperClassName="max-h-80">
+            <TableHeader>
+              <TableRow><TableHead>Giorno</TableHead><TableHead className="text-right">Inviate</TableHead><TableHead className="text-right">Stima</TableHead><TableHead className="text-right">Risposte</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {dati.map((d) => (
+                <TableRow key={d.giorno} className={cn(d.giorno === oggi && "bg-muted/40 font-medium")}>
+                  <TableCell>{dataCorta(`${d.giorno}T12:00:00`)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.giorno <= oggi ? it(d.inviati) : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.giorno >= oggi && conStima ? it(d.stima) : "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.giorno <= oggi ? it(d.risposte) : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         ) : (
           <>
             <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -298,7 +242,7 @@ function GraficoGiorni({ giorni, stime }: { giorni: StatisticheCampagna["giorni"
             <div className="mt-3 border-t border-border pt-2">
               <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <span className="h-2.5 w-2.5 rounded-sm bg-[var(--serie-risposte)]" /> Risposte
-                <span className="text-muted-foreground/70">· {risposteTot ? `${it(risposteTot)} nelle ultime due settimane` : "nessuna nelle ultime due settimane"}</span>
+                <span className="text-muted-foreground">· {risposteTot ? `${it(risposteTot)} nelle ultime due settimane` : "nessuna nelle ultime due settimane"}</span>
               </div>
               <ResponsiveContainer width="100%" height={64}>
                 <BarChart data={dati} margin={{ top: 4, right: 8, left: 0, bottom: 0 }} barCategoryGap="22%">
@@ -359,78 +303,48 @@ function RigaSuggerimento({ colore, chiaro, valore, etichetta }: { colore: strin
 
 function RendimentoPassi({ s, ramificata }: { s: StatisticheCampagna; ramificata: boolean }) {
   const passi = s.passi;
-  const maxInviati = Math.max(1, ...passi.map((p) => p.inviati));
   const migliore = passoMigliore(passi);
   // Nella panoramica i passi sono di sequenze diverse: il giorno non esiste.
   const conGiorno = passi.some((p) => p.giorno != null);
   if (passi.length === 0) return null;
 
   return (
-    <Riquadro
-      icona={Trophy}
-      titolo="Rendimento per email"
-      nota="Una risposta conta per l'ultima email ricevuta prima di rispondere. «In attesa» = l'hanno ricevuta e aspettano la successiva."
-    >
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <th className="py-2 pr-3">Email</th>
-              {conGiorno && <th className="px-3 py-2">Quando</th>}
-              <th className="px-3 py-2">Inviate</th>
-              <th className="px-3 py-2 text-right">Risposte</th>
-              <th className="px-3 py-2">Tasso di risposta</th>
-              <th className="px-3 py-2 text-right">Interessati</th>
-              <th className="px-3 py-2 text-right">Rimbalzi</th>
-              <th className="py-2 pl-3 text-right">In attesa</th>
-            </tr>
-          </thead>
-          <tbody>
-            {passi.map((p) => {
-              const ogg = oggettoLeggibile(p.oggetto);
-              const tasso = p.inviati ? p.risposte / p.inviati : 0;
-              const nonPartita = p.inviati === 0;
-              return (
-                <tr key={p.passo} className={cn("border-b border-border/60 last:border-0", nonPartita && "text-muted-foreground")}>
-                  <td className="max-w-[320px] py-2.5 pr-3">
-                    <div className="flex items-center gap-1.5 font-medium text-foreground">
-                      {ramificata ? `Messaggio ${p.passo}` : `${etichettaCanale(p.canale)} ${p.passo}`}
-                      {migliore === p.passo && <Badge className="border-transparent bg-emerald-600 text-[10px] text-white hover:bg-emerald-600">fa rispondere di più</Badge>}
-                    </div>
-                    {!ramificata && (
-                      <div className="truncate text-[11px] text-muted-foreground" title={p.oggetto ?? undefined}>
-                        {ogg.testo}{ogg.varianti > 0 && ` · +${ogg.varianti} ${ogg.varianti === 1 ? "variante" : "varianti"}`}
-                      </div>
-                    )}
-                  </td>
-                  {conGiorno && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">{p.giorno != null ? `giorno ${p.giorno}` : "—"}</td>}
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${p.inviati ? Math.max(3, (p.inviati / maxInviati) * 100) : 0}%` }} />
-                      </div>
-                      <span className="tabular-nums">{nonPartita ? "non ancora" : it(p.inviati)}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{it(p.risposte)}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden>
-                        <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, tasso * 100 * 5)}%` }} />
-                      </div>
-                      <span className="tabular-nums">{percentuale(p.risposte, p.inviati)}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{it(p.interessati)}</td>
-                  <td className={cn("px-3 py-2.5 text-right tabular-nums", p.rimbalzi > 0 && "text-amber-700 dark:text-amber-400")}>{it(p.rimbalzi)}</td>
-                  <td className="py-2.5 pl-3 text-right tabular-nums">{it(p.in_attesa)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">La barra del tasso è in scala 0–20%: oltre il 20% è piena.</p>
+    <Riquadro tabella icona={Trophy} titolo="Rendimento per email"
+      piede="Una risposta conta per l'ultima email ricevuta prima di rispondere. «In attesa» = l'hanno ricevuta e aspettano la successiva.">
+      <Table>
+        <TableHeader className="max-md:sr-only">
+          <TableRow>
+            <TableHead>Email</TableHead>{!ramificata && <TableHead>Oggetto</TableHead>}{conGiorno && <TableHead>Quando</TableHead>}
+            <TableHead className="text-right">Inviate</TableHead><TableHead className="text-right">Risposte</TableHead><TableHead className="text-right">Tasso di risposta</TableHead>
+            <TableHead className="text-right">Interessati</TableHead><TableHead className="text-right">Rimbalzi</TableHead><TableHead className="text-right">In attesa</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {passi.map((p) => {
+            const ogg = oggettoLeggibile(p.oggetto);
+            return (
+              <RigaScheda key={p.passo} className={cn(p.inviati === 0 && "text-muted-foreground")}>
+                <TableCell className="font-medium max-md:col-span-2">
+                  {ramificata ? `Messaggio ${p.passo}` : `${etichettaCanale(p.canale)} ${p.passo}`}
+                  {migliore === p.passo && <span className="text-xs text-emerald-700 dark:text-emerald-400"> · fa rispondere di più</span>}
+                </TableCell>
+                {!ramificata && (
+                  <Dato nome="Oggetto" className="max-w-80 truncate max-md:col-span-2" title={p.oggetto ?? undefined}>
+                    {ogg.testo}{ogg.varianti > 0 && ` · +${ogg.varianti} ${ogg.varianti === 1 ? "variante" : "varianti"}`}
+                  </Dato>
+                )}
+                {conGiorno && <Dato nome="Quando">{p.giorno != null ? `giorno ${p.giorno}` : "—"}</Dato>}
+                <Dato nome="Inviate" className="text-right tabular-nums">{p.inviati === 0 ? "non ancora" : it(p.inviati)}</Dato>
+                <Dato nome="Risposte" className="text-right tabular-nums">{it(p.risposte)}</Dato>
+                <Dato nome="Tasso" className="text-right tabular-nums">{percentuale(p.risposte, p.inviati)}</Dato>
+                <Dato nome="Interessati" className="text-right tabular-nums">{it(p.interessati)}</Dato>
+                <Dato nome="Rimbalzi" className={cn("text-right tabular-nums", p.rimbalzi > 0 && "text-orange-700 dark:text-orange-300")}>{it(p.rimbalzi)}</Dato>
+                <Dato nome="In attesa" className="text-right tabular-nums">{it(p.in_attesa)}</Dato>
+              </RigaScheda>
+            );
+          })}
+        </TableBody>
+      </Table>
     </Riquadro>
   );
 }
@@ -439,7 +353,6 @@ function RendimentoPassi({ s, ramificata }: { s: StatisticheCampagna; ramificata
 
 function Esiti({ s }: { s: StatisticheCampagna }) {
   const totale = s.esiti.reduce((a, e) => a + e.contatti, 0);
-  const max = Math.max(1, ...s.esiti.map((e) => e.contatti));
   // Le opportunità non sono un "esito" della risposta (un interessato può
   // ancora non essere diventato opportunità): righe sintetiche in coda alla
   // stessa lista, stesso rendering, percentuale calcolata sullo stesso
@@ -451,35 +364,27 @@ function Esiti({ s }: { s: StatisticheCampagna }) {
     ...(s.totali.opportunita_vinte > 0 ? [{ esito: "vinta", contatti: s.totali.opportunita_vinte }] : []),
   ];
   return (
-    <Riquadro icona={MessageSquareReply} titolo="Com'è andata con chi ha risposto"
-      nota={totale ? `${it(totale)} ${totale === 1 ? "persona ha" : "persone hanno"} risposto; l'AI legge ogni risposta e la classifica.` : undefined}>
-      {totale === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-          Ancora nessuna risposta. Le autorisposte (fuori ufficio, no-reply) non contano.
-        </p>
-      ) : (
-        <ul className="space-y-2.5">
+    <Riquadro tabella icona={MessageSquareReply} titolo="Com'è andata con chi ha risposto"
+      piede={`${it(totale)} ${totale === 1 ? "persona ha" : "persone hanno"} risposto; l'AI legge ogni risposta e la classifica.`}
+      vuoto={totale === 0 && "Ancora nessuna risposta. Le autorisposte (fuori ufficio, no-reply) non contano."}>
+      <Table>
+        <TableHeader><TableRow><TableHead>Esito</TableHead><TableHead className="max-sm:hidden">Cosa vuol dire</TableHead><TableHead className="text-right">Persone</TableHead><TableHead className="text-right">Quota</TableHead></TableRow></TableHeader>
+        <TableBody>
           {righe.map((e) => {
             const info = ESITO[e.esito] ?? { etichetta: e.esito, nota: "" };
             return (
-              <li key={e.esito}>
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="font-medium text-foreground">
-                    {info.etichetta} <span className="text-xs font-normal text-muted-foreground">{info.nota}</span>
-                    {e.esito === "da_classificare" && (
-                      <Link to="/admin/marketing?tab=posta" className="ml-1.5 text-xs font-normal text-primary hover:underline">leggile nella Posta</Link>
-                    )}
-                  </span>
-                  <span className="tabular-nums text-foreground">{it(e.contatti)} <span className="text-xs text-muted-foreground">· {percentuale(e.contatti, totale)}</span></span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <div className="h-full rounded-full bg-[#059669]" style={{ width: `${(e.contatti / max) * 100}%` }} />
-                </div>
-              </li>
+              <TableRow key={e.esito}>
+                <TableCell className="font-medium" title={info.nota}>{info.etichetta}</TableCell>
+                <TableCell className="text-muted-foreground max-sm:hidden">
+                  {info.nota}{e.esito === "da_classificare" && <Link to="/admin/marketing?tab=posta" className="ml-1.5 text-primary hover:underline">leggile nella Posta</Link>}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{it(e.contatti)}</TableCell>
+                <TableCell className="text-right tabular-nums">{percentuale(e.contatti, totale)}</TableCell>
+              </TableRow>
             );
           })}
-        </ul>
-      )}
+        </TableBody>
+      </Table>
     </Riquadro>
   );
 }
@@ -493,76 +398,53 @@ function Caselle({ s }: { s: StatisticheCampagna }) {
   const ordinate = useMemo(() => ordinaCaselle(s.caselle, ordine), [s.caselle, ordine]);
   const visibili = tutte ? ordinate : ordinate.slice(0, CASELLE_VISIBILI);
   const intestazione = (chiave: OrdineCaselle, etichetta: string, titolo: string) => (
-    <th className="px-2 py-1.5 text-right">
+    <TableHead className="text-right">
       <button
         type="button"
         onClick={() => setOrdine(chiave)}
         aria-pressed={ordine === chiave}
         title={titolo}
-        className={cn("uppercase tracking-wide hover:text-foreground", ordine === chiave && "text-foreground underline underline-offset-4")}
+        className={cn("hover:text-foreground", ordine === chiave && "text-foreground underline underline-offset-4")}
       >
         {etichetta}
       </button>
-    </th>
+    </TableHead>
   );
   return (
-    <Riquadro
-      icona={Server}
-      titolo={s.caselle.length ? `Caselle usate · ${it(s.caselle.length)}` : "Caselle usate"}
-      nota={s.caselle.length ? riassuntoCaselle(s.caselle) : "Da quale indirizzo partono le email e come rispondono i destinatari."}
-    >
-      {s.caselle.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground">
-          Nessuna email ancora partita.
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="py-1.5 pr-2">Casella</th>
-                {intestazione("inviati", "Inviate", "Ordina per email inviate")}
-                {conProgrammati && <th className="px-2 py-1.5 text-right">In programma</th>}
-                {intestazione("risposte", "Risposte", "Ordina per tasso di risposta")}
-                {intestazione("rimbalzi", "Rimbalzi", "Ordina per tasso di rimbalzo (da 20 invii in su)")}
-              </tr>
-            </thead>
-            <tbody>
-              {visibili.map((c) => {
-                const rischio = casellaARischio(c);
-                return (
-                  <tr key={c.id} className="border-b border-border/60 last:border-0">
-                    <td className="max-w-[220px] py-1.5 pr-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate font-medium text-foreground" title={c.email}>{c.email}</span>
-                        {c.stato !== "warming" && (
-                          <span className="shrink-0 text-[10px] text-muted-foreground">{STATO_CASELLA[c.stato] ?? c.stato}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{it(c.inviati)}</td>
-                    {conProgrammati && <td className="px-2 py-1.5 text-right tabular-nums">{it(c.programmati)}</td>}
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">
-                      {it(c.risposte)} <span className="text-muted-foreground">· {percentuale(c.risposte, c.inviati)}</span>
-                    </td>
-                    <td className={cn("whitespace-nowrap py-1.5 pl-2 text-right tabular-nums", rischio && "font-semibold text-amber-700 dark:text-amber-400")}>
-                      {it(c.rimbalzi)} <span className={rischio ? "" : "text-muted-foreground"}>· {percentuale(c.rimbalzi, c.inviati)}</span>
-                      {rischio && <AlertTriangle className="ml-1 inline h-3 w-3" aria-label="oltre il 3% degli invii" />}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {ordinate.length > CASELLE_VISIBILI && (
-            <Button size="sm" variant="ghost" className="mt-1 h-7 w-full text-xs" aria-expanded={tutte} onClick={() => setTutte((v) => !v)}>
-              {tutte ? "Mostra le prime 10" : `Mostra tutte (${it(ordinate.length)})`}
-            </Button>
-          )}
-          {!conProgrammati && s.messaggi.programmati > 0 && (
-            <p className="mt-2 text-[11px] text-muted-foreground">Le email in programma si assegnano a una casella solo al momento dell'invio.</p>
-          )}
-        </div>
+    <Riquadro tabella icona={Server} titolo={s.caselle.length ? `Caselle usate · ${it(s.caselle.length)}` : "Caselle usate"}
+      piede={[s.caselle.length ? riassuntoCaselle(s.caselle) : "Da quale indirizzo partono le email e come rispondono i destinatari.",
+        !conProgrammati && s.messaggi.programmati > 0 && "Le email in programma si assegnano a una casella solo al momento dell'invio."].filter(Boolean).join(" ")}
+      vuoto={s.caselle.length === 0 && "Nessuna email ancora partita."}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Casella</TableHead><TableHead>Stato</TableHead>
+            {intestazione("inviati", "Inviate", "Ordina per email inviate")}
+            {conProgrammati && <TableHead className="text-right">In programma</TableHead>}
+            {intestazione("risposte", "Risposte", "Ordina per tasso di risposta")}
+            {intestazione("rimbalzi", "Rimbalzi", "Ordina per tasso di rimbalzo (da 20 invii in su)")}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {visibili.map((c) => {
+            const rischio = casellaARischio(c);
+            return (
+              <TableRow key={c.id}>
+                <TableCell className="max-w-56 truncate font-medium" title={c.email}>{c.email}</TableCell>
+                <TableCell className="text-muted-foreground">{STATO_CASELLA[c.stato] ?? c.stato}</TableCell>
+                <TableCell className="text-right tabular-nums">{it(c.inviati)}</TableCell>
+                {conProgrammati && <TableCell className="text-right tabular-nums">{it(c.programmati)}</TableCell>}
+                <TableCell className="text-right tabular-nums">{it(c.risposte)} · {percentuale(c.risposte, c.inviati)}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", rischio && "font-medium text-orange-700 dark:text-orange-300")} title={rischio ? "Oltre il 3% degli invii" : undefined}>{it(c.rimbalzi)} · {percentuale(c.rimbalzi, c.inviati)}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      {ordinate.length > CASELLE_VISIBILI && (
+        <Button size="sm" variant="ghost" className="h-8 w-full rounded-none border-t text-xs" aria-expanded={tutte} onClick={() => setTutte((v) => !v)}>
+          {tutte ? "Mostra le prime 10" : `Mostra tutte (${it(ordinate.length)})`}
+        </Button>
       )}
     </Riquadro>
   );
@@ -574,20 +456,16 @@ function RitmoETempi({ s, stime, campagna, campagne }: {
   s: StatisticheCampagna; stime: Stima[]; campagna: CampagnaRiepilogo | null; campagne: CampagnaRiepilogo[];
 }) {
   const m = s.messaggi;
-  const fatti: Array<[string, string]> = [
-    ["Primo invio", dataCorta(m.primo_invio, true)],
-    ["Ultimo invio", dataCorta(m.ultimo_invio, true)],
-  ];
   const ferma = campagna && campagna.stato !== "active";
 
   return (
     <Riquadro icona={CalendarClock} titolo="Ritmo e tempi"
-      nota="Quando finiscono gli invii al ritmo vero delle caselle: la data scritta in coda è un minimo, non una promessa.">
-      <div className="space-y-4">
+      piede="Quando finiscono gli invii al ritmo vero delle caselle: la data scritta in coda è un minimo, non una promessa.">
+      <div className="space-y-3 text-[13px]">
         {ferma ? (
-          <p className="text-sm text-muted-foreground">La campagna è {STATO_CAMPAGNA[campagna.stato]?.etichetta.toLowerCase() ?? campagna.stato}: non spedisce, quindi non c'è una stima.</p>
+          <p className="text-muted-foreground">La campagna è {STATO_CAMPAGNA[campagna.stato]?.etichetta.toLowerCase() ?? campagna.stato}: non spedisce, quindi non c'è una stima.</p>
         ) : stime.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nessuna stima: il brand non ha caselle attive o è in pausa.</p>
+          <p className="text-muted-foreground">Nessuna stima: il brand non ha caselle attive o è in pausa.</p>
         ) : stime.map((st) => {
           const b = st.brand;
           const nCaselle = b.caselle.length;
@@ -597,7 +475,7 @@ function RitmoETempi({ s, stime, campagna, campagne }: {
           const passi = campagna?.passi ?? 0;
           return (
             <div key={b.brand_id} className="space-y-3">
-              <p className="text-sm text-foreground">
+              <p>
                 <span className="font-semibold">{b.brand}</span>: fino a <strong>{it(st.capOggi)}</strong> email al giorno oggi,{" "}
                 <strong>{it(st.capRegime)}</strong> a regime · {it(nCaselle)} {nCaselle === 1 ? "casella" : "caselle"}
                 {b.nuovi_al_giorno ? ` · al massimo ${it(b.nuovi_al_giorno)} nuovi contatti per casella al giorno` : ""} · spedisce {giorniLeggibili(b.giorni_invio)} dalle {b.ora_inizio} alle {b.ora_fine}.
@@ -622,30 +500,19 @@ function RitmoETempi({ s, stime, campagna, campagne }: {
                 />
               </div>
               {primi > 0 && followupSchiacciati(b) && (
-                <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span>
+                <Avviso>
                     <strong className="font-semibold">I follow-up restano indietro.</strong> Il tetto giornaliero delle caselle è uguale ai nuovi contatti al giorno:
                     finché ci sono primi contatti da mandare si prendono tutti i posti, e la seconda email arriva settimane dopo invece che al giorno previsto.
                     Alzando il tetto delle caselle (Deliverability) e lasciando uguali i nuovi al giorno, i follow-up partono in tempo.
-                  </span>
-                </p>
+                </Avviso>
               )}
             </div>
           );
         })}
-        <div className="grid grid-cols-2 gap-3 border-t border-border pt-3 md:grid-cols-4">
-          {fatti.map(([k, v]) => (
-            <div key={k}>
-              <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{k}</div>
-              <div className="mt-1 text-sm font-semibold text-foreground">{v}</div>
-            </div>
-          ))}
-          <div className="col-span-2">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Per andare più veloce</div>
-            <div className="mt-1 text-xs text-muted-foreground">Più caselle o un tetto giornaliero più alto (Deliverability → caselle), dopo il riscaldamento.</div>
-          </div>
-        </div>
+        <p className="border-t pt-3 text-muted-foreground">
+          Primo invio <strong className="font-medium text-foreground">{dataCorta(m.primo_invio, true)}</strong> · ultimo invio <strong className="font-medium text-foreground">{dataCorta(m.ultimo_invio, true)}</strong>.
+          {" "}Per andare più veloce: più caselle o un tetto giornaliero più alto (Deliverability → caselle), dopo il riscaldamento.
+        </p>
       </div>
     </Riquadro>
   );
@@ -655,10 +522,10 @@ function Previsione({ titolo, quanti, unita, esito, oltre }: {
   titolo: string; quanti: number; unita: string; esito: { giorni: number; fine: Date } | null; oltre: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-muted/20 p-3">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{titolo}</div>
-      <div className="mt-1 text-sm text-foreground">
-        <strong className="text-base font-semibold">{it(quanti)}</strong> {unita}
+    <div className="rounded-lg border p-3">
+      <div className="text-xs text-muted-foreground">{titolo}</div>
+      <div className="mt-0.5">
+        <strong className="font-semibold tabular-nums">{it(quanti)}</strong> {unita}
       </div>
       <div className="mt-1 text-xs text-muted-foreground">
         {quanti === 0 ? "niente da mandare"
@@ -674,63 +541,42 @@ function Previsione({ titolo, quanti, unita, esito, oltre }: {
 
 function Confronto({ campagne, onScegli }: { campagne: CampagnaRiepilogo[]; onScegli: (id: string) => void }) {
   return (
-    <Riquadro icona={BarChart3} titolo="Confronto tra campagne" nota="Clicca una campagna per vederne il dettaglio.">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              <th className="py-2 pr-3">Campagna</th>
-              <th className="px-3 py-2 text-right">Iscritti</th>
-              <th className="px-3 py-2">Contattati</th>
-              <th className="px-3 py-2 text-right">Risposte</th>
-              <th className="px-3 py-2 text-right">Tasso</th>
-              <th className="px-3 py-2 text-right">Interessati</th>
-              <th className="py-2 pl-3 text-right">Rimbalzi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {campagne.map((c) => {
-              const stato = STATO_CAMPAGNA[c.stato] ?? STATO_CAMPAGNA.draft;
-              return (
-                <tr key={c.sequence_id} className="cursor-pointer border-b border-border/60 last:border-0 hover:bg-muted/30" onClick={() => onScegli(c.sequence_id)}>
-                  <td className="max-w-[320px] py-2.5 pr-3">
-                    <button type="button" className="text-left font-medium text-foreground hover:text-primary" onClick={() => onScegli(c.sequence_id)}>{c.nome}</button>
-                    <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <span className={cn("h-1.5 w-1.5 rounded-full", stato.punto)} aria-hidden /> {stato.etichetta}{c.brand ? ` · ${c.brand}` : ""}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{it(c.iscritti)}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden>
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${c.iscritti ? Math.max(c.contattati ? 3 : 0, (c.contattati / c.iscritti) * 100) : 0}%` }} />
-                      </div>
-                      <span className="tabular-nums">{it(c.contattati)} <span className="text-xs text-muted-foreground">· {percentuale(c.contattati, c.iscritti)}</span></span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{it(c.risposte)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{percentuale(c.risposte, c.contattati)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{it(c.interessati)}</td>
-                  <td className={cn("py-2.5 pl-3 text-right tabular-nums", c.messaggi_inviati >= 20 && c.rimbalzati / c.messaggi_inviati > 0.03 && "text-amber-700 dark:text-amber-400")}>
-                    {it(c.rimbalzati)}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+    <Riquadro tabella icona={BarChart3} titolo="Confronto tra campagne" nota="Clicca una campagna per vederne il dettaglio.">
+      <Table>
+        <TableHeader className="max-md:sr-only">
+          <TableRow>
+            <TableHead>Campagna</TableHead><TableHead>Stato</TableHead><TableHead>Brand</TableHead><TableHead className="text-right">Iscritti</TableHead><TableHead className="text-right">Contattati</TableHead>
+            <TableHead className="text-right">% contattati</TableHead><TableHead className="text-right">Risposte</TableHead><TableHead className="text-right">Tasso</TableHead><TableHead className="text-right">Interessati</TableHead><TableHead className="text-right">Rimbalzi</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {campagne.map((c) => (
+            <RigaScheda key={c.sequence_id} className="cursor-pointer" onClick={() => onScegli(c.sequence_id)}>
+              <TableCell className="max-w-80 truncate max-md:col-span-2" title={c.nome}>
+                <button type="button" className="font-medium hover:text-primary" onClick={() => onScegli(c.sequence_id)}>{c.nome}</button>
+              </TableCell>
+              <Dato nome="Stato"><StatoCampagna stato={c.stato} /></Dato>
+              <Dato nome="Brand">{c.brand ?? "—"}</Dato>
+              <Dato nome="Iscritti" className="text-right tabular-nums">{it(c.iscritti)}</Dato>
+              <Dato nome="Contattati" className="text-right tabular-nums">{it(c.contattati)}</Dato>
+              <Dato nome="% contattati" className="text-right tabular-nums">{percentuale(c.contattati, c.iscritti)}</Dato>
+              <Dato nome="Risposte" className="text-right tabular-nums">{it(c.risposte)}</Dato>
+              <Dato nome="Tasso" className="text-right tabular-nums">{percentuale(c.risposte, c.contattati)}</Dato>
+              <Dato nome="Interessati" className="text-right tabular-nums">{it(c.interessati)}</Dato>
+              <Dato nome="Rimbalzi" className={cn("text-right tabular-nums", rimbalziAlti(c.rimbalzati, c.messaggi_inviati) && "text-orange-700 dark:text-orange-300")}>{it(c.rimbalzati)}</Dato>
+            </RigaScheda>
+          ))}
+        </TableBody>
+      </Table>
     </Riquadro>
   );
 }
 
 function Scheletro() {
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-xl" />)}
-      </div>
-      <Skeleton className="h-[380px] rounded-xl" />
+    <div className="space-y-3">
+      <Skeleton className="h-12 rounded-xl" />
+      <Skeleton className="h-[320px] rounded-xl" />
       <Skeleton className="h-[260px] rounded-xl" />
     </div>
   );

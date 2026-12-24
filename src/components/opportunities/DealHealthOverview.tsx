@@ -115,7 +115,7 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
       {items.map((item) => (
         <div key={item.label} className={`flex flex-col items-center rounded-lg px-1 py-2 ${item.bgClass}`}>
           <span className={`text-lg font-bold leading-tight ${item.valueClass}`}>{item.count}</span>
-          <span className="whitespace-nowrap text-[11px] text-muted-foreground">{item.label}</span>
+          <span className="whitespace-nowrap text-[11px] text-muted-foreground max-[379px]:whitespace-normal max-[379px]:text-center max-[379px]:leading-tight">{item.label}</span>
         </div>
       ))}
     </div>

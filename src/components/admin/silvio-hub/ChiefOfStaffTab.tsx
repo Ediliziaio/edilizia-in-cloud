@@ -1,24 +1,35 @@
-/**
- * ChiefOfStaffTab — strategic briefs + monitor events + growth experiments
- * Estratto da SilvioAdminHub.tsx (refactor monolite → sub-component).
- */
+/** Coordinatore: riepilogo del giorno, segnali sopra soglia, esperimenti di crescita, obiettivi permanenti. */
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { Activity, AlertTriangle, FlaskConical, RefreshCw, TrendingUp } from "lucide-react";
-import { inferAgentsForMetric } from "./shared";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { formatEuro } from "@/lib/formatEuro";
+import { inferAgentsForMetric, RISCHI } from "./shared";
 import type {
   ChiefBrief,
   StrategicObjective,
   MonitorEvent,
   GrowthExperiment,
 } from "./shared";
+
+const STATI_ESPERIMENTO: Record<GrowthExperiment["status"], { nome: string; tono: TonoNumero }> = {
+  suggested: { nome: "Proposto", tono: "attenzione" },
+  approved: { nome: "Approvato", tono: "neutro" },
+  running: { nome: "In corso", tono: "neutro" },
+  completed: { nome: "Concluso", tono: "buono" },
+  rejected: { nome: "Rifiutato", tono: "spento" },
+  archived: { nome: "Archiviato", tono: "spento" },
+};
+const LIVELLI = { low: "Basso", medium: "Medio", high: "Alto" } as const;
+const CADENZE: Record<StrategicObjective["cadence"], string> = { daily: "Ogni giorno", weekly: "Ogni settimana", monthly: "Ogni mese" };
 
 export function ChiefOfStaffTab() {
   const queryClient = useQueryClient();
@@ -94,9 +105,9 @@ export function ChiefOfStaffTab() {
       };
     },
     onSuccess: (data) => {
-      toast.success("Chief of Staff aggiornato", {
+      toast.success("Riepilogo aggiornato", {
         description:
-          data?.next_action ?? "Brief, monitor ed esperimenti aggiornati",
+          data?.next_action ?? "Riepilogo, segnali ed esperimenti aggiornati",
       });
       queryClient.invalidateQueries({ queryKey: ["silvio-chief-briefs"] });
       queryClient.invalidateQueries({
@@ -108,7 +119,7 @@ export function ChiefOfStaffTab() {
       });
     },
     onError: (e) =>
-      toast.error("Errore Chief of Staff", { description: String(e) }),
+      toast.error("Riepilogo non aggiornato", { description: String(e) }),
   });
 
   const updateExperimentMutation = useMutation({
@@ -130,7 +141,7 @@ export function ChiefOfStaffTab() {
       if (error) throw error;
     },
     onSuccess: (_, { status }) => {
-      toast.success(`Esperimento ${status}`);
+      toast.success(`Esperimento: ${STATI_ESPERIMENTO[status].nome.toLowerCase()}`);
       queryClient.invalidateQueries({
         queryKey: ["silvio-growth-experiments"],
       });
@@ -160,10 +171,10 @@ export function ChiefOfStaffTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Monitor aggiornato");
+      toast.success("Segnale aggiornato");
       queryClient.invalidateQueries({ queryKey: ["silvio-monitor-events"] });
     },
-    onError: (e) => toast.error("Errore monitor", { description: String(e) }),
+    onError: (e) => toast.error("Segnale non aggiornato", { description: String(e) }),
   });
 
   const launchChiefMissionMutation = useMutation({
@@ -217,381 +228,136 @@ export function ChiefOfStaffTab() {
     unknown
   >;
 
-  const metricCards = [
-    { label: "MRR", value: `EUR ${Number(metrics.mrr_eur ?? 0).toFixed(0)}` },
-    { label: "Paying", value: String(metrics.companies_paying ?? 0) },
-    { label: "Unpaid", value: String(metrics.companies_unpaid ?? 0) },
-    {
-      label: "AI MTD",
-      value: `EUR ${Number(metrics.ai_cost_mtd_eur ?? 0).toFixed(2)}`,
-    },
-    { label: "Ticket", value: String(metrics.open_tickets_total ?? 0) },
-    { label: "Hot lead", value: String(metrics.hot_leads_returned ?? 0) },
-  ];
+  const numero = (chiave: string) => Number(metrics[chiave] ?? 0);
+  const missione = (input: { title: string; objective: string; selected_agents: string[] }) => (
+    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" title="Avvia una missione degli agenti su questo punto" disabled={launchChiefMissionMutation.isPending} onClick={() => launchChiefMissionMutation.mutate(input)}>Missione</Button>
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] gap-4">
-        <div className="space-y-4 min-w-0">
-          <Card className="border-violet-200">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-violet-500" />
-                  Chief of Staff briefing
-                </CardTitle>
-                <Button
-                  size="sm"
-                  onClick={() => runChiefMutation.mutate()}
-                  disabled={runChiefMutation.isPending}
-                  className="min-h-10 bg-violet-600 hover:bg-violet-700"
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 mr-2 ${runChiefMutation.isPending ? "animate-spin" : ""}`}
-                  />
-                  {runChiefMutation.isPending
-                    ? "Analisi in corso..."
-                    : "Rigenera ora"}
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {briefsQuery.isLoading ? (
-                <Skeleton className="h-40" />
-              ) : !latestBrief ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
-                  Nessun brief P2 ancora generato. Avvia il Chief of Staff per
-                  creare il primo.
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2">
-                    {metricCards.map((metric) => (
-                      <div
-                        key={metric.label}
-                        className="rounded-md border bg-muted/30 p-2"
-                      >
-                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                          {metric.label}
-                        </div>
-                        <div className="text-sm font-semibold">
-                          {metric.value}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant="outline" className="text-[10px]">
-                      {format(new Date(latestBrief.for_date), "dd MMM yyyy", {
-                        locale: it,
-                      })}
-                    </Badge>
-                    {latestBrief.generated_by && (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {latestBrief.generated_by}
-                      </Badge>
-                    )}
-                    <span className="text-[10px] text-muted-foreground">
-                      cost $
-                      {Number(latestBrief.generation_cost_usd ?? 0).toFixed(4)}
-                    </span>
-                  </div>
-                  <div className="rounded-md bg-muted/40 p-3 text-sm whitespace-pre-wrap break-words">
-                    {latestBrief.summary_md}
-                  </div>
-                  {latestBrief.next_action && (
-                    <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-                      <strong>Prossimo passo:</strong> {latestBrief.next_action}
-                    </div>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </Card>
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna etichetta={runChiefMutation.isPending ? "Analisi in corso…" : "Rigenera ora"} inCorso={runChiefMutation.isPending} onClick={() => runChiefMutation.mutate()} />} />
+      {latestBrief && (
+        <NumeriPagina titolo={`Al ${format(new Date(latestBrief.for_date), "d MMMM", { locale: it })}`} numeri={[
+          { nome: "Ricavo mensile", valore: formatEuro(numero("mrr_eur")) },
+          { nome: "Paganti", valore: numero("companies_paying") },
+          { nome: "Non pagano", valore: numero("companies_unpaid"), tono: numero("companies_unpaid") ? "attenzione" : "neutro" },
+          { nome: "AI nel mese", valore: formatEuro(numero("ai_cost_mtd_eur")) },
+          { nome: "Richieste aperte", valore: numero("open_tickets_total") },
+          { nome: "Contatti caldi", valore: numero("hot_leads_returned") },
+        ]} />
+      )}
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
-                Obiettivi permanenti
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {objectivesQuery.isLoading ? (
-                <Skeleton className="h-32" />
-              ) : objectives.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Nessun obiettivo attivo.
-                </p>
-              ) : (
-                objectives.map((objective) => (
-                  <div
-                    key={objective.objective_key}
-                    className="rounded-md border p-3 space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">
-                          {objective.title}
-                        </p>
-                        <p className="text-[11px] text-muted-foreground font-mono">
-                          {objective.objective_key}
-                        </p>
-                      </div>
-                      <Badge variant="outline" className="text-[10px]">
-                        {objective.priority}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {objective.description}
-                    </p>
-                    <div className="flex gap-2 flex-wrap text-[10px] text-muted-foreground">
-                      {objective.owner_agent_key && (
-                        <span>{objective.owner_agent_key}</span>
-                      )}
-                      {objective.target_metric && (
-                        <span>
-                          {objective.target_metric}:{" "}
-                          {objective.current_value ?? "n/d"}
-                        </span>
-                      )}
-                      <span>{objective.cadence}</span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </div>
+      <Riquadro
+        titolo="Riepilogo del giorno"
+        nota={latestBrief && `${format(new Date(latestBrief.for_date), "dd MMM yyyy", { locale: it })}${latestBrief.generated_by ? ` · ${latestBrief.generated_by}` : ""} · costo ${Number(latestBrief.generation_cost_usd ?? 0).toLocaleString("it-IT", { maximumFractionDigits: 4 })} $`}
+      >
+        {briefsQuery.isLoading ? (
+          <Skeleton className="h-24" />
+        ) : !latestBrief ? (
+          <p className="text-sm text-muted-foreground">Nessun riepilogo ancora. Con «Rigenera ora» crei il primo.</p>
+        ) : (
+          <>
+            <div className="whitespace-pre-wrap break-words text-sm">{latestBrief.summary_md}</div>
+            {latestBrief.next_action && <p className="text-sm"><strong>Prossimo passo:</strong> {latestBrief.next_action}</p>}
+          </>
+        )}
+      </Riquadro>
 
-        <div className="space-y-4 min-w-0">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-amber-500" />
-                Monitor aperti
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {monitorEventsQuery.isLoading ? (
-                <Skeleton className="h-28" />
-              ) : monitorEvents.length === 0 ? (
-                <div className="py-8 text-center text-sm text-muted-foreground">
-                  Nessun monitor aperto.
-                </div>
-              ) : (
-                monitorEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    className="rounded-md border p-3 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-sm font-medium">{event.title}</p>
-                      <Badge
-                        variant="outline"
-                        className={`text-[10px] ${
-                          event.severity === "critical" ||
-                          event.severity === "high"
-                            ? "bg-rose-50 text-rose-700 border-rose-200"
-                            : "bg-amber-50 text-amber-700 border-amber-200"
-                        }`}
-                      >
-                        {event.severity}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {event.summary}
-                    </p>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-muted-foreground">
-                        {event.metric_key}: {event.metric_value ?? "n/d"} /
-                        soglia {event.threshold_value ?? "n/d"}
-                      </span>
-                      <div className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-xs"
-                          disabled={updateMonitorMutation.isPending}
-                          onClick={() =>
-                            updateMonitorMutation.mutate({
-                              id: event.id,
-                              status: "acknowledged",
-                            })
-                          }
-                        >
-                          Visto
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-xs text-emerald-700"
-                          disabled={updateMonitorMutation.isPending}
-                          onClick={() =>
-                            updateMonitorMutation.mutate({
-                              id: event.id,
-                              status: "resolved",
-                            })
-                          }
-                        >
-                          Risolto
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          disabled={launchChiefMissionMutation.isPending}
-                          onClick={() =>
-                            launchChiefMissionMutation.mutate({
-                              title: `Monitor: ${event.title}`,
-                              selected_agents: inferAgentsForMetric(
-                                event.metric_key,
-                              ),
-                              objective: [
-                                `Analizza e risolvi questo monitor Chief of Staff: ${event.title}.`,
-                                `Sintesi: ${event.summary}.`,
-                                `Metrica: ${event.metric_key}=${event.metric_value ?? "n/d"}, soglia=${event.threshold_value ?? "n/d"}.`,
-                                "Produci cause probabili, rischi, piano P0/P1/P2 e prossima azione verificabile.",
-                              ].join("\n"),
-                            })
-                          }
-                        >
-                          Missione
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+      <Riquadro titolo="Segnali sopra soglia" pieno>
+        {monitorEventsQuery.isLoading ? <Skeleton className="m-4 h-16" /> : monitorEvents.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessun segnale aperto.</p> : (
+          <ElencoTabella
+            nome="Segnali sopra soglia"
+            righe={monitorEvents}
+            chiave={(e) => e.id}
+            colonne={[
+              { titolo: "Segnale", cella: (e) => e.title },
+              { titolo: "Gravità", cella: (e) => <Stato tono={RISCHI[e.severity].tono}>{RISCHI[e.severity].nome}</Stato>, telefono: "destra" },
+              { titolo: "Valore", numero: true, cella: (e) => e.metric_value?.toLocaleString("it-IT") ?? "—" },
+              { titolo: "Soglia", numero: true, cella: (e) => e.threshold_value?.toLocaleString("it-IT") ?? "—" },
+              { titolo: "Cosa succede", cella: (e) => <TestoLungo testo={e.summary} />, telefono: "intera" },
+              { titolo: "Misura", cella: (e) => e.metric_key, telefono: "no" },
+            ]}
+            comandi={(e) => (
+              <>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={updateMonitorMutation.isPending || e.status === "acknowledged"} onClick={() => updateMonitorMutation.mutate({ id: e.id, status: "acknowledged" })}>{e.status === "acknowledged" ? "Già visto" : "Visto"}</Button>
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={updateMonitorMutation.isPending} onClick={() => updateMonitorMutation.mutate({ id: e.id, status: "resolved" })}>Risolto</Button>
+                {missione({
+                  title: `Monitor: ${e.title}`,
+                  selected_agents: inferAgentsForMetric(e.metric_key),
+                  objective: [
+                    `Analizza e risolvi questo monitor Chief of Staff: ${e.title}.`,
+                    `Sintesi: ${e.summary}.`,
+                    `Metrica: ${e.metric_key}=${e.metric_value ?? "n/d"}, soglia=${e.threshold_value ?? "n/d"}.`,
+                    "Produci cause probabili, rischi, piano P0/P1/P2 e prossima azione verificabile.",
+                  ].join("\n"),
+                })}
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 text-blue-500" />
-                Esperimenti
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {experimentsQuery.isLoading ? (
-                <Skeleton className="h-32" />
-              ) : experiments.length === 0 ? (
-                <div className="py-8 text-center text-sm text-muted-foreground">
-                  Nessun esperimento suggerito.
-                </div>
-              ) : (
-                experiments.map((experiment) => (
-                  <div
-                    key={experiment.id}
-                    className="rounded-md border p-3 space-y-2"
-                  >
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px]">
-                        {experiment.priority}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {experiment.status}
-                      </Badge>
-                      <span className="text-[10px] text-muted-foreground">
-                        impatto {experiment.expected_impact} · effort{" "}
-                        {experiment.effort}
-                      </span>
-                    </div>
-                    <p className="text-sm font-medium">{experiment.title}</p>
-                    <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                      {experiment.hypothesis}
-                    </p>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-muted-foreground">
-                        {experiment.owner_agent_key ?? "owner n/d"} ·{" "}
-                        {experiment.metric_name ?? "metrica n/d"}
-                      </span>
-                      {experiment.status === "suggested" && (
-                        <div className="flex gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-xs text-rose-600"
-                            disabled={updateExperimentMutation.isPending}
-                            onClick={() =>
-                              updateExperimentMutation.mutate({
-                                id: experiment.id,
-                                status: "rejected",
-                              })
-                            }
-                          >
-                            Rifiuta
-                          </Button>
-                          <Button
-                            size="sm"
-                            className="h-7 text-xs bg-blue-600 hover:bg-blue-700"
-                            disabled={updateExperimentMutation.isPending}
-                            onClick={() =>
-                              updateExperimentMutation.mutate({
-                                id: experiment.id,
-                                status: "approved",
-                              })
-                            }
-                          >
-                            Approva
-                          </Button>
-                        </div>
-                      )}
-                      {experiment.status === "approved" && (
-                        <Button
-                          size="sm"
-                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
-                          disabled={updateExperimentMutation.isPending}
-                          onClick={() =>
-                            updateExperimentMutation.mutate({
-                              id: experiment.id,
-                              status: "running",
-                            })
-                          }
-                        >
-                          Avvia
-                        </Button>
-                      )}
-                      {["suggested", "approved", "running"].includes(
-                        experiment.status,
-                      ) && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          disabled={launchChiefMissionMutation.isPending}
-                          onClick={() =>
-                            launchChiefMissionMutation.mutate({
-                              title: `Esperimento: ${experiment.title}`,
-                              selected_agents: inferAgentsForMetric(
-                                experiment.metric_name ??
-                                  experiment.objective_key,
-                              ),
-                              objective: [
-                                `Trasforma questo esperimento Chief of Staff in un piano operativo multi-agente: ${experiment.title}.`,
-                                `Ipotesi: ${experiment.hypothesis}`,
-                                `Obiettivo: ${experiment.objective_key ?? "n/d"}; metrica: ${experiment.metric_name ?? "n/d"}.`,
-                                `Impatto atteso: ${experiment.expected_impact}; effort: ${experiment.effort}; confidenza: ${experiment.confidence ?? "n/d"}.`,
-                                "Produci step eseguibili, owner, metriche di successo e rischi prima dell'esecuzione.",
-                              ].join("\n"),
-                            })
-                          }
-                        >
-                          Missione
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+      <Riquadro titolo="Esperimenti" pieno>
+        {experimentsQuery.isLoading ? <Skeleton className="m-4 h-16" /> : experiments.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessun esperimento suggerito.</p> : (
+          <ElencoTabella
+            nome="Esperimenti di crescita"
+            righe={experiments}
+            chiave={(x) => x.id}
+            colonne={[
+              { titolo: "Esperimento", cella: (x) => x.title },
+              { titolo: "Stato", cella: (x) => <Stato tono={STATI_ESPERIMENTO[x.status].tono}>{STATI_ESPERIMENTO[x.status].nome}</Stato>, telefono: "destra" },
+              { titolo: "Priorità", cella: (x) => x.priority },
+              { titolo: "Impatto", cella: (x) => LIVELLI[x.expected_impact] },
+              { titolo: "Impegno", cella: (x) => LIVELLI[x.effort] },
+              { titolo: "Ipotesi", cella: (x) => <TestoLungo testo={x.hypothesis} className="xl:max-w-64" />, telefono: "intera" },
+              { titolo: "Responsabile", cella: (x) => x.owner_agent_key ?? "—", telefono: "no" },
+              { titolo: "Misura", cella: (x) => x.metric_name ?? "—", telefono: "no" },
+            ]}
+            comandi={(x) => (
+              <>
+                {x.status === "suggested" && (
+                  <>
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-red-700" disabled={updateExperimentMutation.isPending} onClick={() => updateExperimentMutation.mutate({ id: x.id, status: "rejected" })}>Rifiuta</Button>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={updateExperimentMutation.isPending} onClick={() => updateExperimentMutation.mutate({ id: x.id, status: "approved" })}>Approva</Button>
+                  </>
+                )}
+                {x.status === "approved" && <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={updateExperimentMutation.isPending} onClick={() => updateExperimentMutation.mutate({ id: x.id, status: "running" })}>Avvia</Button>}
+                {["suggested", "approved", "running"].includes(x.status) && missione({
+                  title: `Esperimento: ${x.title}`,
+                  selected_agents: inferAgentsForMetric(x.metric_name ?? x.objective_key),
+                  objective: [
+                    `Trasforma questo esperimento Chief of Staff in un piano operativo multi-agente: ${x.title}.`,
+                    `Ipotesi: ${x.hypothesis}`,
+                    `Obiettivo: ${x.objective_key ?? "n/d"}; metrica: ${x.metric_name ?? "n/d"}.`,
+                    `Impatto atteso: ${x.expected_impact}; effort: ${x.effort}; confidenza: ${x.confidence ?? "n/d"}.`,
+                    "Produci step eseguibili, owner, metriche di successo e rischi prima dell'esecuzione.",
+                  ].join("\n"),
+                })}
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
+
+      <Riquadro titolo="Obiettivi permanenti" pieno>
+        {objectivesQuery.isLoading ? <Skeleton className="m-4 h-16" /> : objectives.length === 0 ? <p className="px-4 py-4 text-sm text-muted-foreground">Nessun obiettivo attivo.</p> : (
+          <ElencoTabella
+            nome="Obiettivi permanenti"
+            righe={objectives}
+            chiave={(o) => o.objective_key}
+            colonne={[
+              { titolo: "Obiettivo", cella: (o) => o.title },
+              { titolo: "Priorità", cella: (o) => o.priority, telefono: "destra" },
+              { titolo: "Descrizione", cella: (o) => <TestoLungo testo={o.description} className="md:max-w-72 xl:max-w-xl" />, telefono: "intera" },
+              { titolo: "Frequenza", cella: (o) => CADENZE[o.cadence] ?? o.cadence },
+              { titolo: "Misura", cella: (o) => o.target_metric ?? "—" },
+              { titolo: "Valore", numero: true, cella: (o) => o.current_value?.toLocaleString("it-IT") ?? "—" },
+              { titolo: "Responsabile", cella: (o) => o.owner_agent_key ?? "—", telefono: "no" },
+              { titolo: "Codice", cella: (o) => o.objective_key, telefono: "no" },
+            ]}
+          />
+        )}
+      </Riquadro>
+    </>
   );
 }
-
-// ─── AGENTS TAB ───────────────────────────────────────────────────────────
-

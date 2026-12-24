@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
@@ -121,8 +123,12 @@ const STATUSES = [
   "annullata",
 ];
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_RDO: Record<string, TonoStato> = { inviata: "blu", in_valutazione: "arancio", aggiudicata: "verde", annullata: "rosso" };
+
 export default function SupplierRfqsList() {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   useOperationalViewMemory("rdo", [
@@ -463,7 +469,7 @@ export default function SupplierRfqsList() {
       </OperationalSummary>
       <BarraElenco label={t("Filtri richieste d’offerta")}
         destra={<>
-          {view === "elenco" && <SceltaColonne colonne={tab.scelta} compatto />}
+          {view === "elenco" && !telefono && <SceltaColonne colonne={tab.scelta} compatto />}
           <OperationalViewSwitch
             value={view}
             onChange={(v) => update({ vista: v, ambito: archive.scope })}
@@ -647,6 +653,19 @@ export default function SupplierRfqsList() {
         <>
           {selection.toolbar}
           {selection.confirmation}
+          {telefono ? (
+            <ElencoTelefono etichetta={t("Elenco richieste d’offerta")}>
+              {visible.map((r) => (
+                <RigaElenco key={r.id} href={`/azienda/richieste-offerta/${r.id}`} spenta={r.status === "annullata"}
+                  segno={selection.enabled ? selection.checkbox(r.id, r.rfq_number) : undefined}
+                  titolo={r.titolo}
+                  nota={note(r.rfq_number, r.order_id && r.orders?.order_code)}
+                  altraNota={<><span className={overdue(r) ? "text-allerta-700 dark:text-allerta-300" : undefined}>{overdue(r) ? t("Scaduta") : t("Risposta entro")} {dataIt(r.scadenza_offerte)}</span>{r.data_fabbisogno && ` · ${t("Serve entro")} ${dataIt(r.data_fabbisogno)}`}</>}
+                  valore={<MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />}
+                  stato={<><StatoRiga tono={TONO_RDO[r.status]}>{t(RDO_STATUS_LABELS[r.status] ?? r.status)}</StatoRiga> · {contatori[r.id]?.risposte ?? 0}/{contatori[r.id]?.invitati ?? 0}</>} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <OperationalTable label={t("Elenco richieste d’offerta")}>
             <thead className="border-b bg-muted/50 text-left">
               <tr>
@@ -702,7 +721,7 @@ export default function SupplierRfqsList() {
                     )}
                   >
                     {dataIt(r.scadenza_offerte)}
-                    {overdue(r) && <p className="text-xs">{t("Scaduta")}</p>}
+                    {overdue(r) && <span className="ml-1.5 text-xs">{t("Scaduta")}</span>}
                   </td>
                     ),
                     serve_entro: (
@@ -735,6 +754,7 @@ export default function SupplierRfqsList() {
               ))}
             </tbody>
           </OperationalTable>
+          )}
           <OperationalPagination
             page={page}
             total={filtered.length}

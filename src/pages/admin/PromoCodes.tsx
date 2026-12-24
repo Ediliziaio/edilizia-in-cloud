@@ -1,21 +1,23 @@
-import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { toast } from 'sonner';
-import { Plus, Copy, Loader2, Ticket } from 'lucide-react';
-import { RigaRiepilogo, StatoVuoto } from '@/components/admin/fatturato/AreaUI';
-import { format } from 'date-fns';
-import { it } from 'date-fns/locale';
-import { useSuperAdminPermissions } from '@/hooks/useSuperAdminPermissions';
-import { AccessDenied } from '@/components/admin/AccessDenied';
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { Plus, Copy, Loader2, Ticket } from "lucide-react";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { format } from "date-fns";
+import { it } from "date-fns/locale";
+import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { AccessDenied } from "@/components/admin/AccessDenied";
 
 interface PromoCode {
   id: string;
@@ -102,7 +104,7 @@ export default function PromoCodes() {
   });
 
   // Utilizzabili = attivi, non scaduti, non esauriti. Il resto sta sotto.
-  const adesso = Date.now();
+  const [adesso] = useState(() => Date.now());
   const usabile = (c: PromoCode) =>
     c.is_active &&
     (!c.valid_until || new Date(c.valid_until).getTime() >= adesso) &&
@@ -112,86 +114,90 @@ export default function PromoCodes() {
 
   if (!permissions.billing_write) return <AccessDenied />;
 
+  const sconto = (c: PromoCode) => (c.discount_type === 'percentage' ? `${c.discount_value}%` : `${c.discount_value} €`);
+  const scadenza = (c: PromoCode) => (c.valid_until ? format(new Date(c.valid_until), 'dd/MM/yyyy', { locale: it }) : null);
+  const copia = (c: PromoCode) => (
+    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`Copia codice ${c.code}`}
+      onClick={() => { void navigator.clipboard.writeText(c.code); toast.success('Copiato'); }}>
+      <Copy className="h-3.5 w-3.5" />
+    </Button>
+  );
+  const interruttore = (c: PromoCode) => (
+    <Switch aria-label={c.is_active ? 'Disattiva codice' : 'Attiva codice'} checked={c.is_active} onCheckedChange={(v) => toggleMutation.mutate({ id: c.id, is_active: v })} />
+  );
+  const sezioni = ([['Utilizzabili', gruppi.usabili], ['Spenti, scaduti o esauriti', gruppi.chiusi]] as const).filter(([, lista]) => lista.length > 0);
+
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Titolo e sottotitolo li dà già l'hub Fatturato (unico punto d'accesso): qui solo le azioni. */}
-      <div className="flex justify-end">
-        <Button onClick={() => setOpen(true)} className="flex-1 sm:flex-none">
-          <Plus className="h-4 w-4 mr-2" /> Nuovo codice
-        </Button>
-      </div>
+    <>
+      <ComandiPagina nuovo={{ etichetta: 'Nuovo codice', breve: 'Codice', onClick: () => setOpen(true) }} />
+      <NumeriPagina titolo="Codici promo" icona={Ticket} inAttesa={isLoading} numeri={[
+        { nome: 'Utilizzabili', valore: gruppi.usabili.length },
+        { nome: 'Spenti o scaduti', valore: gruppi.chiusi.length },
+        { nome: 'Utilizzi totali', valore: codes.reduce((t, c) => t + (c.uses_count ?? 0), 0) },
+        { nome: 'In scadenza', valore: inScadenza, dettaglio: 'entro 14 giorni', tono: inScadenza ? 'attenzione' : undefined },
+      ]} />
 
-      <RigaRiepilogo
-        voci={[
-          { etichetta: "Codici utilizzabili", valore: isLoading ? "…" : gruppi.usabili.length, tono: gruppi.usabili.length ? "buono" : "spento" },
-          { etichetta: "Spenti o scaduti", valore: isLoading ? "…" : gruppi.chiusi.length, tono: "spento" },
-          { etichetta: "Utilizzi totali", valore: isLoading ? "…" : codes.reduce((t, c) => t + (c.uses_count ?? 0), 0) },
-          { etichetta: "In scadenza", valore: isLoading ? "…" : inScadenza, dettaglio: "entro 14 giorni", tono: inScadenza ? "attenzione" : "neutro" },
-        ]}
-      />
-
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="py-8"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></div>
-          ) : codes.length === 0 ? (
-            <StatoVuoto
-              icona={Ticket}
-              titolo="Nessun codice promo"
-              testo="Un codice dà uno sconto in percentuale o in euro sull'abbonamento. Puoi limitarne gli utilizzi e la scadenza."
-              azione={<Button size="sm" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-1" /> Crea il primo codice</Button>}
-            />
-          ) : (
-            ([["Utilizzabili", gruppi.usabili], ["Spenti, scaduti o esauriti", gruppi.chiusi]] as const).map(([titolo, lista]) =>
-              lista.length === 0 ? null : (
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        {isLoading ? (
+          <div className="py-8"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>
+        ) : codes.length === 0 ? (
+          <StatoVuoto icona={Ticket} titolo="Nessun codice promo" testo="Un codice dà uno sconto in percentuale o in euro sull'abbonamento. Puoi limitarne gli utilizzi e la scadenza."
+            azione={<Button variant="outline" size="sm" onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Crea il primo codice</Button>} />
+        ) : (
+          <>
+            <div className="md:hidden">
+              {sezioni.map(([titolo, lista]) => (
                 <section key={titolo}>
-                  <h2 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold md:px-4">{titolo} · {lista.length}</h2>
+                  <h2 className="bg-muted/50 px-3 py-1.5 text-xs font-semibold">{titolo} · {lista.length}</h2>
                   <ul className="divide-y">
                     {lista.map((c) => (
-                      <li key={c.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 md:grid-cols-[minmax(0,2fr)_7rem_7rem_8rem_auto] md:px-4 ${titolo === "Utilizzabili" ? "" : "opacity-70"}`}>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <code className="truncate font-mono text-sm font-bold">{c.code}</code>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 shrink-0"
-                              aria-label="Copia codice"
-                              onClick={() => {
-                                void navigator.clipboard.writeText(c.code);
-                                toast.success('Copiato');
-                              }}
-                            >
-                              <Copy className="h-3 w-3" />
-                            </Button>
-                          </div>
+                      <li key={c.id} className="flex items-center gap-2 px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold">{c.code}</p>
                           {c.description && <p className="truncate text-xs text-muted-foreground">{c.description}</p>}
-                          {/* Da telefono sconto, utilizzi e scadenza stanno qui sotto. */}
-                          <p className="text-xs text-muted-foreground md:hidden">
-                            {c.discount_type === 'percentage' ? `${c.discount_value}%` : `€${c.discount_value}`}
-                            {` · ${c.uses_count}${c.max_uses ? `/${c.max_uses}` : ''} usi`}
-                            {c.valid_until ? ` · fino al ${format(new Date(c.valid_until), 'dd/MM/yyyy', { locale: it })}` : ''}
+                          <p className="text-xs text-muted-foreground">
+                            {sconto(c)} · {c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''} usi{c.valid_until ? ` · fino al ${scadenza(c)}` : ''}
                           </p>
                         </div>
-                        <div className="hidden md:block">
-                          <Badge variant="outline">{c.discount_type === 'percentage' ? `${c.discount_value}%` : `€${c.discount_value}`}</Badge>
-                        </div>
-                        <p className="hidden text-sm tabular-nums md:block">{c.uses_count}{c.max_uses ? ` / ${c.max_uses}` : ' / ∞'} usi</p>
-                        <p className="hidden text-sm md:block">{c.valid_until ? format(new Date(c.valid_until), 'dd/MM/yyyy', { locale: it }) : 'senza scadenza'}</p>
-                        <Switch
-                          aria-label={c.is_active ? 'Disattiva codice' : 'Attiva codice'}
-                          checked={c.is_active}
-                          onCheckedChange={(v) => toggleMutation.mutate({ id: c.id, is_active: v })}
-                        />
+                        {copia(c)}{interruttore(c)}
                       </li>
                     ))}
                   </ul>
                 </section>
-              ),
-            )
-          )}
-        </CardContent>
-      </Card>
+              ))}
+            </div>
+            <Table wrapperClassName="hidden md:block">
+              <TableHeader>
+                <TableRow className="whitespace-nowrap">
+                  <TableHead>Codice</TableHead>
+                  <TableHead>Descrizione</TableHead>
+                  <TableHead className="text-right">Sconto</TableHead>
+                  <TableHead className="text-right">Utilizzi</TableHead>
+                  <TableHead className="text-right">Massimo</TableHead>
+                  <TableHead>Scadenza</TableHead>
+                  <TableHead>Attivo</TableHead>
+                </TableRow>
+              </TableHeader>
+              {sezioni.map(([titolo, lista]) => (
+                <TableBody key={titolo}>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={7} className="py-1.5 text-xs font-semibold">{titolo} · {lista.length}</TableCell></TableRow>
+                  {lista.map((c) => (
+                    <TableRow key={c.id} className="whitespace-nowrap">
+                      <TableCell className="py-1.5"><span className="flex items-center gap-1 font-semibold">{c.code}{copia(c)}</span></TableCell>
+                      <TableCell className="max-w-80 truncate text-muted-foreground" title={c.description ?? undefined}>{c.description || '—'}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{sconto(c)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.uses_count}</TableCell>
+                      <TableCell className="text-right tabular-nums">{c.max_uses ?? 'illimitato'}</TableCell>
+                      <TableCell>{scadenza(c) ?? <span className="text-muted-foreground">senza scadenza</span>}</TableCell>
+                      <TableCell>{interruttore(c)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              ))}
+            </Table>
+          </>
+        )}
+      </CardContent></Card>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
@@ -278,6 +284,6 @@ export default function PromoCodes() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

@@ -17,7 +17,6 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -208,19 +207,11 @@ export default function IdentitaThread({ chatId, phone, contactId, nomeVisualizz
   // ── Collegato: mostra chi e', con la via d'uscita verso il CRM ─────────────
   if (contactId && c) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary" className="gap-1">
-          <UserRound className="h-3 w-3" /> {nomeContatto(c)}
-        </Badge>
-        {c.company_name && (
-          <Badge variant="outline" className="gap-1">
-            <Building2 className="h-3 w-3" /> {c.company_name}
-          </Badge>
-        )}
-        {c.optout_whatsapp && <Badge variant="destructive">Ha chiesto di non essere ricontattato</Badge>}
-        {(c.tags ?? []).slice(0, 3).map((t) => (
-          <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>
-        ))}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1 font-medium text-foreground"><UserRound className="h-3 w-3" aria-hidden="true" /> {nomeContatto(c)}</span>
+        {c.company_name && <span className="inline-flex items-center gap-1"><Building2 className="h-3 w-3" aria-hidden="true" /> {c.company_name}</span>}
+        {c.optout_whatsapp && <span className="font-medium text-destructive">Ha chiesto di non essere ricontattato</span>}
+        {(c.tags ?? []).length > 0 && <span>{(c.tags ?? []).slice(0, 3).join(", ")}</span>}
         <Button asChild size="sm" variant="ghost" className="h-7 px-2">
           <Link to={`/admin/marketing/contatti/${c.id}`}>
             Scheda <ExternalLink className="ml-1 h-3 w-3" />
@@ -240,20 +231,20 @@ export default function IdentitaThread({ chatId, phone, contactId, nomeVisualizz
           </span>
         ) : suggerito ? (
           <>
-            <Badge variant="outline" className="gap-1">Forse è {nomeContatto(suggerito)}</Badge>
-            <Button size="sm" variant="secondary" className="h-7" disabled={inCorso}
+            <span className="text-xs">Forse è <span className="font-medium">{nomeContatto(suggerito)}</span></span>
+            <Button size="sm" variant="outline" className="h-7" disabled={inCorso}
               onClick={() => collega.mutate(suggerito.id)}>
               <Link2 className="mr-1 h-3.5 w-3.5" /> Collega
             </Button>
           </>
         ) : (
-          <Badge variant="outline">Sconosciuto</Badge>
+          <span className="text-xs text-muted-foreground">Sconosciuto</span>
         )}
 
         {azienda && (
-          <Badge className="gap-1 bg-sky-600 hover:bg-sky-600">
-            <Building2 className="h-3 w-3" /> Cliente: {azienda.name}
-          </Badge>
+          <span className="inline-flex items-center gap-1 text-xs">
+            <Building2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" /> Cliente: <span className="font-medium">{azienda.name}</span>
+          </span>
         )}
 
         <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setCercaAperta(true)}>

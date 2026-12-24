@@ -28,7 +28,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: s
 } } }));
 beforeEach(() => { m.errore = false; m.filtri = []; m.canEdit = true; });
 afterEach(cleanup);
-const draw = (rendiconti = true, manutenzioni = false) => render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DiarioAssistenzeAzienda rendiconti={rendiconti} manutenzioni={manutenzioni} /></QueryClientProvider></MemoryRouter>);
+// Il periodo è quello della scheda Rapportini, nell'indirizzo: qui «tutti», così le prove non dipendono dal mese in corso.
+const draw = (rendiconti = true, manutenzioni = false, periodo = "rap_periodo=tutti") => render(<MemoryRouter initialEntries={[`/azienda/ordini?${periodo}`]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DiarioAssistenzeAzienda rendiconti={rendiconti} manutenzioni={manutenzioni} /></QueryClientProvider></MemoryRouter>);
 it("rende raggiungibile il rendiconto da elenco generale e scarta ticket non visibili", async () => {
   draw(); expect(await screen.findByText("Riparazione impianto")).toBeVisible();
   expect(screen.getAllByRole("button", { name: "Apri rendiconto" })).toHaveLength(1);
@@ -61,4 +62,19 @@ it("la vista manutenzioni non mescola le assistenze e apre la corretta scheda ra
 it("dall'elenco manutenzioni riapre il rendiconto del suo intervento", async () => {
   draw(true, true); fireEvent.click(await screen.findByRole("button", { name: "Apri rendiconto" }));
   expect(screen.getByText("Rendiconto tm1 modificabile")).toBeVisible();
+});
+it("segue il periodo della scheda e dall'elenco vuoto si torna a tutti i periodi", async () => {
+  draw(false, false, "rap_periodo=personalizzato&rap_da=2026-11-01&rap_a=2026-12-02");
+  expect(await screen.findByText("Nessun documento di assistenza trovato.")).toBeVisible();
+  expect(screen.queryByText("Guarnizione sostituita")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Tutti i periodi" }));
+  expect(await screen.findByText("Guarnizione sostituita")).toBeVisible();
+  expect(screen.getByRole("region", { name: "Rapportini" })).toHaveTextContent(/Rapportini\s*1\s*Assistenze\s*1/);
+});
+it("se è la ricerca a svuotare l'elenco non propone di cambiare periodo", async () => {
+  draw(false, false, "rap_periodo=personalizzato&rap_da=2026-12-01&rap_a=2026-12-31");
+  expect(await screen.findByText("Guarnizione sostituita")).toBeVisible();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "nessuna corrispondenza" } });
+  expect(screen.getByRole("status")).toHaveTextContent("Nessun documento");
+  expect(screen.queryByRole("button", { name: "Tutti i periodi" })).toBeNull();
 });

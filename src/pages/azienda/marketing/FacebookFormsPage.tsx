@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -273,7 +274,7 @@ export default function FacebookFormsPage() {
           ) : (
             // Da telefono ogni modulo è una scheda (la tabella con sei colonne usciva dallo schermo e il numero dei
             // contatti e il pulsante restavano fuori); da 768 px in su è la tabella di sempre.
-            <Table className="block md:table">
+            <TabellaASchede come={Table} className="block md:table">
               <TableHeader className="hidden md:table-header-group">
                 <TableRow>
                   <TableHead>{t("Modulo")}</TableHead>
@@ -349,7 +350,7 @@ export default function FacebookFormsPage() {
                   );
                 })}
               </TableBody>
-            </Table>
+            </TabellaASchede>
           )}
           {leadCountsError && (
             <p className="mt-2 text-xs text-muted-foreground">{t("Non riesco a contare i contatti di ogni modulo: ricarica la pagina tra poco.")}</p>

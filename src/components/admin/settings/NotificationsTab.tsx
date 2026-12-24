@@ -1,12 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import { Button } from "@/components/ui/button";
-import { Bell, Building2, Clock, MessageSquare, CreditCard, Pause, Users, Loader2, Monitor, Mail, Info, AlertTriangle } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Building2, Clock, MessageSquare, CreditCard, Pause, Users, Loader2, Info, AlertTriangle, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
 interface Prefs {
@@ -45,7 +46,7 @@ type EventKey = "new_company" | "trial_expiring" | "new_ticket" | "payment_faile
 
 interface NotifItem {
   key: EventKey;
-  icon: typeof Bell;
+  icon: LucideIcon;
   label: string;
   desc: string;
 }
@@ -67,13 +68,9 @@ const items: NotifItem[] = [
  */
 function AvvisoNonUsate() {
   return (
-    <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-      <Info className="h-4 w-4" />
-      <AlertTitle>Queste preferenze non sono ancora usate dagli avvisi</AlertTitle>
-      <AlertDescription>
-        Le scelte si salvano, ma oggi nessun avviso le legge: accenderle o spegnerle non cambia cosa ricevi.
-      </AlertDescription>
-    </Alert>
+    <AvvisoArancio icona={Info} titolo="Queste preferenze non sono ancora usate dagli avvisi">
+      Le scelte si salvano, ma oggi nessun avviso le legge: accenderle o spegnerle non cambia cosa ricevi.
+    </AvvisoArancio>
   );
 }
 
@@ -118,7 +115,7 @@ export default function NotificationsTab() {
   if (isError) {
     // Un errore non va mostrato come «tutto acceso»: i valori di partenza sembrerebbero quelli salvati.
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <AvvisoNonUsate />
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
@@ -142,65 +139,41 @@ export default function NotificationsTab() {
   }
 
   return (
-    <div className="space-y-4">
-    <AvvisoNonUsate />
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Bell className="h-5 w-5" /> Preferenze Notifiche</CardTitle>
-        <CardDescription>Configura quali notifiche ricevere e su quale canale.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {/* Channel legend */}
-        <div className="flex items-center gap-4 mb-4 pb-4 border-b">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Monitor className="h-3.5 w-3.5" /> In-app
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Mail className="h-3.5 w-3.5" /> Email
-          </div>
-        </div>
-
-        {/* Da lg due colonne: sei righe brevi non devono occupare tutta l'altezza con metà schermo vuota. */}
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {items.map(({ key, icon: Icon, label, desc }) => {
-            const emailKey = `${key}_email` as keyof Prefs;
-            return (
-              <div key={key} className="flex items-center justify-between gap-4 rounded-lg border p-3 sm:p-4">
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="rounded-lg bg-primary/10 p-2 mt-0.5 shrink-0">
-                    <Icon className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="min-w-0">
-                    <Label className="text-sm font-medium">{label}</Label>
-                    <p className="text-xs text-muted-foreground mt-1 max-sm:hidden">{desc}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4 shrink-0">
-                  <div className="flex flex-col items-center gap-1">
-                    <Monitor className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Switch
-                      aria-label={`${label}: nell'app`}
-                      checked={prefs[key]}
-                      onCheckedChange={() => toggle(key)}
-                      disabled={mutation.isPending}
-                    />
-                  </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-                    <Switch
-                      aria-label={`${label}: per email`}
-                      checked={prefs[emailKey]}
-                      onCheckedChange={() => toggle(emailKey)}
-                      disabled={mutation.isPending}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <AvvisoNonUsate />
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="max-sm:pl-3 max-sm:pr-1">Avviso</TableHead>
+                <TableHead className="max-md:hidden">Quando arriva</TableHead>
+                <TableHead className="w-28 text-center max-sm:w-16 max-sm:px-2">In-app</TableHead>
+                <TableHead className="w-28 text-center max-sm:w-16 max-sm:px-2">Email</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map(({ key, icon: Icon, label, desc }) => {
+                const emailKey = `${key}_email` as keyof Prefs;
+                return (
+                  <TableRow key={key}>
+                    <TableCell className="font-medium max-sm:py-3 max-sm:pl-3 max-sm:pr-1">
+                      <span className="flex items-center gap-2"><Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{label}</span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground max-md:hidden">{desc}</TableCell>
+                    <TableCell className="text-center max-sm:px-2">
+                      <Switch aria-label={`${label}: nell'app`} checked={prefs[key]} onCheckedChange={() => toggle(key)} disabled={mutation.isPending} />
+                    </TableCell>
+                    <TableCell className="text-center max-sm:px-2">
+                      <Switch aria-label={`${label}: per email`} checked={prefs[emailKey]} onCheckedChange={() => toggle(emailKey)} disabled={mutation.isPending} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </div>
   );
 }

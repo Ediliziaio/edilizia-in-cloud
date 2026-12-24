@@ -599,12 +599,13 @@ export function DocumentiSicurezza({
       <Button
         variant={soloScadenze ? "scelta" : "outline"}
         size="sm"
-        className={BOTTONE_SECONDARIO}
+        className={`${BOTTONE_SECONDARIO} sm:max-lg:px-2.5`}
+        title={tr("Scaduti o in scadenza")}
         aria-pressed={soloScadenze}
         onClick={() => setSoloScadenze((v) => !v)}
       >
         <CalendarClock className="h-3.5 w-3.5" />
-        {tr("Scaduti o in scadenza")}{daGuardare ? ` (${daGuardare})` : ""}
+        <span className="sm:max-lg:sr-only">{tr("Scaduti o in scadenza")}</span>{daGuardare ? ` (${daGuardare})` : ""}
       </Button>
       {!sola && !workflow && (
         <Button

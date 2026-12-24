@@ -18,7 +18,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Table, TableBody, TableCell, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { FileText, AlertTriangle, RefreshCw, Download, Loader2 } from "lucide-react";
+import { FileText, AlertTriangle, RefreshCw, Download, Loader2 , Files } from "lucide-react";
 import { format } from "date-fns";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
 import { useShipmentDDTPDF } from "@/hooks/useShipmentDDTPDF";
@@ -203,7 +203,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
     <Tabs value={sezione} className="space-y-3">
       <ComandiPagina
         azioni={<>
-          {!permessi.solaLettura && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => setCaricaPiu(true)}>{t("Carica più bolle")}</Button>}
+          {!permessi.solaLettura && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden max-lg:w-8 max-lg:px-0")} title={t("Carica più bolle")} onClick={() => setCaricaPiu(true)}><Files aria-hidden="true" className="lg:hidden" /><span className="max-lg:sr-only">{t("Carica più bolle")}</span></Button>}
           {comandi}
         </>}
         nuovo={nuovo}

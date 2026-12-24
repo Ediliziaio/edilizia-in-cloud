@@ -175,7 +175,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
         )}
 
         {righe.length > 0 && (
-          <table className="fd-voci">
+          <table className="tabella-libera fd-voci">
             <thead>
               <tr>
                 <th className="fd-n">#</th>
@@ -215,7 +215,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
           <div className="fd-colonna fd-sinistra">
             {riepilogo.length > 0 && (
               <div className="fd-riepilogo">
-                <table>
+                <table className="tabella-libera">
                   <thead>
                     <tr><th>Aliquota IVA</th><th className="fd-d">Imponibile</th><th className="fd-d">Imposta</th></tr>
                   </thead>
@@ -242,7 +242,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
                 {addebito?.iban && <div>IBAN di addebito <span className="fd-iban">{ibanLeggibile(addebito.iban)}</span></div>}
                 {addebito?.iban && addebito.bic && <div>BIC di addebito: {addebito.bic}</div>}
                 {scadenze.length > 0 && (
-                  <table className="fd-rate">
+                  <table className="tabella-libera fd-rate">
                     <thead><tr><th>Rata</th><th>Scadenza</th><th className="fd-d">Importo</th></tr></thead>
                     <tbody>
                       {scadenze.map((sc, i) => (
@@ -260,7 +260,7 @@ export function PreviewFattura({ documento, azienda, logoAziendale, marchio, sca
           </div>
           <div className="fd-colonna fd-destra">
             <div className="fd-totali">
-              <table>
+              <table className="tabella-libera">
                 <tbody>
                   {vociTotali(doc).map((v, i) => (
                     <FragmentoTotale key={i} voce={v.voce} importo={v.importo} tipo={v.tipo} />

@@ -30,7 +30,9 @@ export interface DaFare {
 
 export function useDaFareAcquisti(companyId: string) {
   return useQuery({
-    queryKey: ["acquisti-da-fare", companyId],
+    // «riassunto»: la chiave corta è di useAcquistiDaOrdinare, che ci tiene l'elenco dei materiali. Con la stessa
+    // chiave chi passava da qui a «Ordini e Acquisti» trovava la pagina rotta (24/12/2026).
+    queryKey: ["acquisti-da-fare", companyId, "riassunto"],
     enabled: !!companyId,
     staleTime: 60 * 1000,
     queryFn: async (): Promise<DaFare> => {

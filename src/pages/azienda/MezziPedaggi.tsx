@@ -6,9 +6,11 @@
  * volta e vale per tutti i suoi pedaggi. Niente qui crea un costo: la spesa è la fattura Telepass, e i totali dicono
  * come dividerla.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Loader2, Receipt, TriangleAlert, Upload } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Copy, FileText, Fuel, Loader2, Receipt, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -49,6 +51,7 @@ const COLONNE = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-
 
 export default function MezziPedaggi() {
   const t = useT();
+  const telefono = useIsMobile();
   const perms = usePermissions();
   const puoVedere = perms.isAdmin || (perms.canViewMezzi && perms.canViewOrders && perms.canViewCosts);
   const puoModificare = puoVedere && (perms.isAdmin || perms.canEditMezzi) && !perms.solaLettura;
@@ -99,11 +102,13 @@ export default function MezziPedaggi() {
   return (
     <Carburante.Provider value={carburante}>
     <div className="space-y-3">
+      {telefono && <TestataScheda titolo={carburante ? t("Carburante") : t("Pedaggi Telepass")} icona={carburante ? Fuel : Receipt}
+        nuovo={puoModificare ? { etichetta: t("Carica file"), icona: Upload, onClick: () => setCarico(true) } : undefined} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild size="icon" variant="ghost" className="tap-compact -ml-2 size-8">
+        <Button asChild size="icon" variant="ghost" className="tap-compact -ml-2 size-8 max-md:hidden">
           <Link to="/azienda/manodopera?tab=mezzi" aria-label={t("Mezzi e attrezzature")} title={t("Mezzi e attrezzature")}><ArrowLeft className="size-4" /></Link>
         </Button>
-        <h1 className="sr-only">{carburante ? t("Carburante") : t("Pedaggi Telepass")}</h1>
+        {!telefono && <h1 className="sr-only">{carburante ? t("Carburante") : t("Pedaggi Telepass")}</h1>}
         <div role="group" aria-label={t("Cosa vuoi vedere")} className="flex rounded-lg bg-muted p-0.5">
           {([["pedaggio", t("Pedaggi")], ["carburante", t("Carburante")]] as const).map(([x, nome]) => (
             <button key={x} type="button" aria-pressed={tipo === x} onClick={() => mostra(x)}
@@ -135,7 +140,7 @@ export default function MezziPedaggi() {
                 </ul>
               </PopoverContent>
             </Popover>
-            {puoModificare && <Button size="sm" className={cn(BOTTONE_NUOVO, "max-sm:h-9 max-sm:flex-1")} onClick={() => setCarico(true)}><Upload className="size-3.5" />{t("Carica file")}</Button>}
+            {puoModificare && !telefono && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setCarico(true)}><Upload className="size-3.5" />{t("Carica file")}</Button>}
           </div>
         )}
       </div>

@@ -3,14 +3,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import {
-  Card, CardContent, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, SchedaInAttesa } from "./Riquadro";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { StickyNote, Send, Loader2, Search } from "lucide-react";
+import { Send, Loader2, Search } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import { it } from "date-fns/locale";
 import { toast } from "sonner";
@@ -98,114 +96,45 @@ export function CompanyNotes({ companyId }: CompanyNotesProps) {
   }, [notes, search]);
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <StickyNote className="h-4 w-4 text-primary" />
-            Note CRM
-            {notes.length > 0 && (
-              <Badge variant="secondary" className="text-xs ml-1">
-                {notes.length}
-              </Badge>
-            )}
-          </CardTitle>
-          {notes.length > 3 && (
-            <div className="relative w-full sm:w-56">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Cerca nelle note..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8 h-8 text-sm"
-              />
-            </div>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Add note */}
-        <div className="space-y-1">
-          <div className="flex gap-2">
-            <Textarea
-              placeholder="Aggiungi una nota..."
-              value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
-              className="min-h-[60px] resize-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
-              }}
-            />
-            <Button
-              size="icon"
-              onClick={handleSubmit}
-              disabled={!newNote.trim() || addNoteMutation.isPending}
-              className="shrink-0 self-end"
-            >
-              {addNoteMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Send className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-          <p className="text-[10px] text-muted-foreground">
-            Suggerimento: <kbd className="px-1 py-0.5 rounded border bg-muted text-[9px]">⌘/Ctrl + Enter</kbd> per inviare
-          </p>
-        </div>
+    <Riquadro titolo="Note CRM" nota={notes.length || undefined} destra={notes.length > 3 && (
+      <div className="relative w-56">
+        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input aria-label="Cerca nelle note" placeholder="Cerca nelle note..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
+      </div>
+    )}>
+      <div className="flex items-end gap-2 border-b p-3">
+        <Textarea
+          aria-label="Nuova nota"
+          placeholder="Aggiungi una nota... (⌘/Ctrl + Enter per inviare)"
+          value={newNote}
+          onChange={(e) => setNewNote(e.target.value)}
+          className="min-h-[60px] resize-none"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit();
+          }}
+        />
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} aria-label="Aggiungi nota" onClick={handleSubmit} disabled={!newNote.trim() || addNoteMutation.isPending}>
+          {addNoteMutation.isPending ? <Loader2 className="animate-spin" /> : <Send />}<span className="max-sm:hidden">Aggiungi</span>
+        </Button>
+      </div>
 
-        {/* Notes list */}
-        {isLoading ? (
-          <div className="flex justify-center py-4">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-          </div>
-        ) : notes.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">Nessuna nota</p>
-        ) : filteredNotes.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-4">
-            Nessuna nota corrisponde a "{search}"
-          </p>
-        ) : (
-          <div className="space-y-3 max-h-[400px] overflow-y-auto">
-            {filteredNotes.map((note: any) => {
-              const isMine = note.author_id === user?.id;
-              return (
-                <div
-                  key={note.id}
-                  className={
-                    isMine
-                      ? "p-3 rounded-lg border-l-4 border-l-primary bg-primary/5"
-                      : "p-3 rounded-lg border bg-muted/30"
-                  }
-                >
-                  <div className="flex items-center justify-between mb-1 flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-medium">{note.authorName}</span>
-                      {isMine && (
-                        <Badge variant="outline" className="text-[9px] h-3.5 px-1">
-                          tu
-                        </Badge>
-                      )}
-                    </div>
-                    <span
-                      className="text-xs text-muted-foreground"
-                      title={format(new Date(note.created_at), "dd MMMM yyyy, HH:mm", {
-                        locale: it,
-                      })}
-                    >
-                      {formatDistanceToNow(new Date(note.created_at), {
-                        addSuffix: true,
-                        locale: it,
-                      })}
-                    </span>
-                  </div>
-                  <p className="text-sm whitespace-pre-wrap">{note.content}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      {isLoading ? <SchedaInAttesa /> : filteredNotes.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">{notes.length === 0 ? "Nessuna nota" : `Nessuna nota corrisponde a "${search}"`}</p>
+      ) : (
+        <ul className="divide-y text-sm">
+          {filteredNotes.map((note: any) => (
+            <li key={note.id} className="px-3 py-2">
+              <p className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                <span><strong className="font-semibold text-foreground">{note.authorName}</strong>{note.author_id === user?.id && " (tu)"}</span>
+                <span title={format(new Date(note.created_at), "dd MMMM yyyy, HH:mm", { locale: it })}>
+                  {formatDistanceToNow(new Date(note.created_at), { addSuffix: true, locale: it })}
+                </span>
+              </p>
+              <p className="whitespace-pre-wrap">{note.content}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Riquadro>
   );
 }

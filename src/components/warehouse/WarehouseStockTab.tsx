@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import "./WarehouseCompact.css";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, MenuAltre, type VoceAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
@@ -18,7 +18,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
-import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreHorizontal, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock } from "lucide-react";
+import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -116,7 +116,9 @@ interface WarehouseStockTabProps {
   nuovo?: ReactNode;
   /** Inventario | Lotti | Valore, a destra nella barra. */
   sottoViste?: ReactNode;
-  additionalMenuItems?: ReactNode;
+  altreVoci?: VoceAltre[];
+  /** Solo nel menu del computer. */
+  esportazioni?: ReactNode;
   onReorder?: () => void;
   onRegisterArrival?: (item?: StockItem) => void;
   actionRequest?: {
@@ -136,7 +138,7 @@ export default function WarehouseStockTab(props: WarehouseStockTabProps) {
   return <WarehouseStockSession key={`${effectiveCompany?.id}:${user?.id}`} {...props} />;
 }
 
-function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, primaryActions, nuovo, sottoViste, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
+function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, primaryActions, nuovo, sottoViste, altreVoci, esportazioni, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -787,21 +789,19 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           azioni={<>
             {!readOnly && permissions.canEditOrders && <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-2xl:hidden")} onClick={() => setReservation({})}>{t("Prenota")}</Button>}
             {primaryActions ?? (!readOnly && showMovementActions && <Button size="sm" className={BOTTONE_SECONDARIO} variant="outline" onClick={() => setUscitaOpen(true)}>{t("Preleva")}</Button>)}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button ref={toolsTriggerRef} variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni del magazzino")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
-                {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
-                <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
-                {!readOnly && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
-                <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
-                {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
-                {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
-                {!readOnly && <DropdownMenuItem className="max-sm:hidden" onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
-                <DropdownMenuItem className="max-sm:hidden" onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
-                {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
-                {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <MenuAltre etichetta={t("Altre azioni del magazzino")} bottoneRef={toolsTriggerRef} larghezza="max-h-[75vh] w-64 overflow-y-auto" voci={[
+              !readOnly && permissions.canEditOrders && { etichetta: t("Prenota per una commessa"), icona: CalendarClock, onSelect: () => setReservation({}), classe: "2xl:hidden" },
+              ...[
+                !readOnly && { etichetta: t("Aggiungi articolo"), icona: Plus, onSelect: () => { setEditingItem(null); setDialogOpen(true); } },
+                { etichetta: t("Cerca con QR / barcode"), icona: ScanLine, onSelect: () => setQuickScanOpen(true) },
+                hasSerialized && { etichetta: `${t("Seriali azienda")}${serialCount > 0 ? ` (${serialCount})` : ""}`, icona: Barcode, onSelect: () => setSerialsView({ mode: "all" }) },
+                !readOnly && { etichetta: t("Zone e planimetria"), icona: MapPin, onSelect: () => setZonesDialogOpen(true) },
+                !readOnly && { etichetta: t("Importa CSV/XLSX"), icona: Upload, onSelect: () => setImportOpen(true), soloComputer: true },
+                { etichetta: t("Esporta elenco filtrato"), icona: Download, onSelect: () => exportRows(false), disabled: isLoading || isError || filtered.length === 0, soloComputer: true },
+                !readOnly && showMovementActions && { etichetta: t("Ricevi da ordine fornitore"), icona: Package, onSelect: () => setOdaReceiveOpen(true) },
+              ].map((v) => v && { ...v, gruppo: t("Articoli e inventario") }),
+              ...(altreVoci ?? []).map((v) => ({ ...v, gruppo: t("Magazzino") })),
+            ]}>{esportazioni}</MenuAltre>
           </>}
           nuovo={nuovo ?? (!primaryActions && !readOnly && showMovementActions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>)}
         />
@@ -980,7 +980,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </Card>
 
             {/* Mobile: Lista a cards */}
-            <ul className="md:hidden divide-y overflow-hidden rounded-lg border bg-card">
+            <ul className="md:hidden elenco-telefono divide-y overflow-hidden rounded-lg border bg-card">
               {paginatedItems.map((item) => (
                 <StockItemMobileCard
                   key={item.id}

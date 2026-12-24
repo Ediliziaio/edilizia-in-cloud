@@ -246,7 +246,7 @@ export default function AdempimentiFiscali() {
                 <TableHead>{t("Titolo")}</TableHead>
                 <TableHead>{t("Tipo")}</TableHead>
                 <TableHead>{t("Scadenza")}</TableHead>
-                <TableHead className="text-right hidden sm:table-cell">{t("Importo stimato")}</TableHead>
+                <TableHead className="text-right">{t("Importo stimato")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
                 <TableHead className="w-8" />
               </TableRow>
@@ -273,7 +273,7 @@ export default function AdempimentiFiscali() {
                     <TableCell className={cn("text-sm", isScaduto ? "text-red-600 font-medium" : "")}>
                       {new Date(a.scadenza).toLocaleDateString(intlCampo())}
                     </TableCell>
-                    <TableCell className="text-right text-sm hidden sm:table-cell">
+                    <TableCell className="text-right text-sm">
                       {a.importo_stimato != null ? formatCurrency(a.importo_stimato) : "—"}
                     </TableCell>
                     <TableCell>

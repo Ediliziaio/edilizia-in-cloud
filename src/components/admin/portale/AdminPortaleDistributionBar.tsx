@@ -1,33 +1,12 @@
 /**
- * AdminPortaleDistributionBar — UI per concedere/revocare accesso ai corsi
- * Superadmin verso le aziende clienti.
- *
- * Modello: il corso vive UN SOLO posto (PLATFORM_ADMIN). Concediamo access
- * READ-ONLY alle aziende. Niente clonazione. Modifiche al corso si
- * propagano live a tutte le aziende che hanno accesso.
- *
- * Workflow:
- *   1. Crea corso in /admin/portale-formazione (proprietà platform admin).
- *   2. Apri questo dialog → tab "Concedi": seleziona aziende destinatarie.
- *   3. Insert in portal_course_grants → le aziende vedono il corso flaggato
- *      "Piattaforma" nel proprio portale (read-only).
- *   4. Tab "Già concessi": rimuovi/revoca accesso ad aziende.
+ * «Gestisci accessi» del Portale Formazione: a quali aziende si apre un corso della piattaforma.
+ * Il corso resta uno solo (azienda piattaforma) e le aziende lo leggono: niente copie, le modifiche le vedono subito.
  */
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import {
-  Send,
-  Search,
-  CheckCircle2,
-  BookOpen,
-  Building2,
-  Loader2,
-  Users2,
-  XCircle,
-  ShieldCheck,
-} from "lucide-react";
+import { CheckCircle2, Loader2, Send, ShieldCheck, Users2, XCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -38,12 +17,16 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { logAdminAuditAction } from "@/lib/admin/auditLog";
 import {
@@ -69,31 +52,17 @@ interface CompanyLite {
 export function AdminPortaleDistributionBar() {
   const [open, setOpen] = useState(false);
 
+  // Compare quando si sa che ci sono corsi, cioè dopo gli altri comandi: `order-first` lo tiene al suo posto.
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-orange-50/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-md ring-1 ring-blue-700/30">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-              Concedi accesso alle aziende clienti
-            </h2>
-            <p className="text-xs text-slate-500 sm:text-sm">
-              Il corso resta uno solo qui. Le aziende ricevono accesso read-only:
-              modifiche si propagano in tempo reale, niente duplicati.
-            </p>
-          </div>
-        </div>
-        <Button
-          onClick={() => setOpen(true)}
-          className="shrink-0 gap-2 bg-orange-500 hover:bg-orange-600 text-white"
-        >
-          <Send className="h-4 w-4" />
-          Gestisci accessi
-        </Button>
-      </div>
+      <ComandiPagina
+        azioni={
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "order-first")} aria-label="Gestisci accessi" title="Apri un corso alle aziende clienti" onClick={() => setOpen(true)}>
+            <ShieldCheck aria-hidden="true" />
+            <span className="max-sm:sr-only">Gestisci accessi</span>
+          </Button>
+        }
+      />
       <AdminPortaleGrantsDialog open={open} onOpenChange={setOpen} />
     </>
   );
@@ -267,256 +236,99 @@ function AdminPortaleGrantsDialog({ open, onOpenChange }: AdminPortaleGrantsDial
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-orange-500" />
-            Gestisci accessi corso platform
-          </DialogTitle>
+          <DialogTitle>Accessi ai corsi della piattaforma</DialogTitle>
           <DialogDescription>
-            Concedi o revoca accesso read-only ai corsi del portale Superadmin.
-            Le aziende beneficiarie vedono il corso flaggato &quot;Piattaforma&quot; nel
-            loro portale formazione.
+            Il corso resta uno solo: le aziende lo leggono nel loro portale con la scritta «Piattaforma» e vedono subito ogni modifica.
           </DialogDescription>
         </DialogHeader>
 
-        {/* ─── Step 1: scegli corso ─────────────────────────────────── */}
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-            Corso platform
-          </p>
-          {coursesQuery.isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-9 w-full" />
-            </div>
-          ) : (coursesQuery.data ?? []).length === 0 ? (
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
-              <BookOpen className="mx-auto mb-2 h-6 w-6 text-slate-400" />
-              Nessun corso ancora creato. Crea un corso prima di gestirne gli accessi.
-            </div>
-          ) : (
-            <ScrollArea className="max-h-32 rounded-lg border border-slate-200 bg-white">
-              <div className="space-y-1 p-1">
-                {(coursesQuery.data ?? []).map((course) => {
-                  const isSelected = selectedCourseId === course.id;
-                  return (
-                    <button
-                      key={course.id}
-                      type="button"
-                      onClick={() => {
-                        // Reset della selezione aziende al cambio corso: senza,
-                        // le aziende scelte per il corso A restavano selezionate
-                        // e "Concedi accesso" le grantava sul corso B.
-                        if (course.id !== selectedCourseId) setSelectedCompanyIds(new Set());
-                        setSelectedCourseId(course.id);
-                      }}
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-all ${
-                        isSelected ? "bg-orange-50 ring-1 ring-orange-200" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      <BookOpen
-                        className={`h-4 w-4 shrink-0 ${isSelected ? "text-orange-500" : "text-slate-400"}`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-slate-900">
-                          {course.title}
-                        </p>
-                        <div className="mt-0.5 flex items-center gap-2 text-[10px] uppercase tracking-wide text-slate-500">
-                          <span>{course.area}</span>
-                          <span>·</span>
-                          <Badge
-                            variant="outline"
-                            className={
-                              course.status === "pubblicato"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : "border-slate-200 bg-slate-50 text-slate-600"
-                            }
-                          >
-                            {course.status}
-                          </Badge>
-                        </div>
-                      </div>
-                      {isSelected && <CheckCircle2 className="h-4 w-4 shrink-0 text-orange-500" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </ScrollArea>
-          )}
-        </div>
+        {coursesQuery.isLoading ? (
+          <Skeleton className="h-9 w-full" />
+        ) : (coursesQuery.data ?? []).length === 0 ? (
+          <StatoVuoto icona={ShieldCheck} titolo="Nessun corso ancora creato" testo="Crea un corso prima di gestirne gli accessi." />
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="corso-da-aprire">Corso</Label>
+            <Select
+              value={selectedCourseId ?? ""}
+              onValueChange={(id) => {
+                // Al cambio di corso si azzera la scelta delle aziende: senza, «Concedi accesso»
+                // apriva il corso B alle aziende scelte per il corso A.
+                if (id !== selectedCourseId) setSelectedCompanyIds(new Set());
+                setSelectedCourseId(id);
+              }}
+            >
+              <SelectTrigger id="corso-da-aprire"><SelectValue placeholder="Scegli il corso" /></SelectTrigger>
+              <SelectContent>
+                {(coursesQuery.data ?? []).map((course) => (
+                  <SelectItem key={course.id} value={course.id}>
+                    {course.title} <span className="text-muted-foreground">· {course.area} · {course.status}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         {selectedCourseId && (
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "grant" | "current")}>
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="grant" className="gap-2">
-                <Send className="h-4 w-4" />
-                Concedi accesso
-              </TabsTrigger>
-              <TabsTrigger value="current" className="gap-2">
-                <Users2 className="h-4 w-4" />
-                Già autorizzate
-                {grantedCompanies.length > 0 && (
-                  <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-[10px]">
-                    {grantedCompanies.length}
-                  </Badge>
-                )}
-              </TabsTrigger>
+              <TabsTrigger value="grant">Concedi accesso</TabsTrigger>
+              <TabsTrigger value="current">Già autorizzate{grantedCompanies.length > 0 && ` (${grantedCompanies.length})`}</TabsTrigger>
             </TabsList>
 
-            {/* ─── Tab: concedi nuovi accessi ────────────────────── */}
             <TabsContent value="grant" className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Aziende destinatarie
-                  {selectedCompanyIds.size > 0 && (
-                    <span className="ml-2 text-orange-600">({selectedCompanyIds.size} selezionate)</span>
-                  )}
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={toggleAllSelectable}
-                  disabled={selectableCompanies.length === 0}
-                  className="h-6 text-xs"
-                >
-                  {selectedCompanyIds.size === selectableCompanies.length &&
-                  selectableCompanies.length > 0
-                    ? "Deseleziona tutte"
-                    : "Seleziona tutte"}
+              <div className="flex flex-wrap items-center gap-2">
+                <CampoRicerca etichetta="Cerca azienda" placeholder="Cerca azienda…" valore={search} onCambia={setSearch} />
+                <span className="text-xs text-muted-foreground">
+                  {selectedCompanyIds.size === 1 ? "1 selezionata" : `${selectedCompanyIds.size} selezionate`}
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={toggleAllSelectable} disabled={selectableCompanies.length === 0} className="ml-auto h-8 text-xs">
+                  {selectedCompanyIds.size === selectableCompanies.length && selectableCompanies.length > 0 ? "Deseleziona tutte" : "Seleziona tutte"}
                 </Button>
               </div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input
-                  placeholder="Cerca azienda..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="pl-9"
-                />
+              <div className="max-h-64 divide-y overflow-y-auto rounded-md border">
+                {companiesQuery.isLoading ? (
+                  <Skeleton className="m-2 h-16" />
+                ) : filteredCompanies.length === 0 ? (
+                  <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nessuna azienda {search.trim() ? "trovata" : "disponibile"}</p>
+                ) : (
+                  filteredCompanies.map((company) => {
+                    const isAlreadyGranted = alreadyGrantedIds.has(company.id);
+                    return (
+                      <label key={company.id} className={`flex items-center gap-2.5 px-3 py-1.5 text-sm ${isAlreadyGranted ? "text-muted-foreground" : "cursor-pointer hover:bg-muted/50"}`}>
+                        <Checkbox checked={selectedCompanyIds.has(company.id) || isAlreadyGranted} disabled={isAlreadyGranted} onCheckedChange={() => toggleCompany(company.id)} />
+                        <LogoAzienda nome={company.name} logo={company.logo_url} />
+                        <span className="min-w-0 flex-1 truncate">{company.name}</span>
+                        {isAlreadyGranted && <span className="flex shrink-0 items-center gap-1 text-xs"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 text-emerald-600" />Già autorizzata</span>}
+                      </label>
+                    );
+                  })
+                )}
               </div>
-              <ScrollArea className="max-h-56 rounded-lg border border-slate-200 bg-white">
-                <div className="space-y-1 p-1">
-                  {companiesQuery.isLoading ? (
-                    <>
-                      <Skeleton className="h-10 w-full" />
-                      <Skeleton className="h-10 w-full" />
-                    </>
-                  ) : filteredCompanies.length === 0 ? (
-                    <p className="px-3 py-6 text-center text-sm text-slate-500">
-                      Nessuna azienda {search.trim() ? "trovata" : "disponibile"}
-                    </p>
-                  ) : (
-                    filteredCompanies.map((company) => {
-                      const isChecked = selectedCompanyIds.has(company.id);
-                      const isAlreadyGranted = alreadyGrantedIds.has(company.id);
-                      return (
-                        <button
-                          key={company.id}
-                          type="button"
-                          onClick={() => toggleCompany(company.id)}
-                          disabled={isAlreadyGranted}
-                          className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors ${
-                            isAlreadyGranted ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-50"
-                          }`}
-                        >
-                          <Checkbox
-                            checked={isChecked || isAlreadyGranted}
-                            disabled={isAlreadyGranted}
-                            className="pointer-events-none"
-                          />
-                          <Avatar className="h-7 w-7 shrink-0">
-                            {company.logo_url ? (
-                              <AvatarImage src={company.logo_url} alt={company.name} />
-                            ) : null}
-                            <AvatarFallback className="bg-blue-100 text-[10px] font-semibold text-blue-700">
-                              {company.name.charAt(0).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
-                            {company.name}
-                          </span>
-                          {isAlreadyGranted ? (
-                            <Badge
-                              variant="outline"
-                              className="shrink-0 border-emerald-200 bg-emerald-50 text-[10px] text-emerald-700"
-                            >
-                              Già autorizzata
-                            </Badge>
-                          ) : (
-                            <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </ScrollArea>
             </TabsContent>
 
-            {/* ─── Tab: aziende già autorizzate (revoca) ─────────── */}
-            <TabsContent value="current" className="space-y-2">
+            <TabsContent value="current">
               {grantsQuery.isLoading ? (
-                <div className="space-y-2">
-                  <Skeleton className="h-10 w-full" />
-                  <Skeleton className="h-10 w-full" />
-                </div>
+                <Skeleton className="h-16 w-full" />
               ) : grantedCompanies.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-                  <Users2 className="mx-auto mb-2 h-6 w-6 text-slate-400" />
-                  Nessuna azienda ha ancora accesso a questo corso.
-                  <br />
-                  Vai sulla tab &quot;Concedi accesso&quot; per autorizzarne le prime.
-                </div>
+                <StatoVuoto icona={Users2} titolo="Nessuna azienda ha ancora accesso a questo corso" testo="Da «Concedi accesso» autorizzi le prime." />
               ) : (
-                <ScrollArea className="max-h-72 rounded-lg border border-slate-200 bg-white">
-                  <div className="space-y-1 p-1">
-                    {grantedCompanies.map((grant: PortalCourseGrant) => (
-                      <div
-                        key={grant.id}
-                        className="flex items-center gap-3 rounded-md px-3 py-2"
-                      >
-                        <Avatar className="h-8 w-8 shrink-0">
-                          {grant.targetCompanyLogo ? (
-                            <AvatarImage
-                              src={grant.targetCompanyLogo}
-                              alt={grant.targetCompanyName ?? ""}
-                            />
-                          ) : null}
-                          <AvatarFallback className="bg-emerald-100 text-[10px] font-semibold text-emerald-700">
-                            {(grant.targetCompanyName ?? "?").charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-900">
-                            {grant.targetCompanyName ?? grant.targetCompanyId}
-                          </p>
-                          <p className="text-[10px] text-slate-500">
-                            Autorizzata{" "}
-                            {new Date(grant.grantedAt).toLocaleDateString("it-IT", {
-                              day: "2-digit",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </p>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => revokeMutation.mutate(grant.targetCompanyId)}
-                          disabled={revokeMutation.isPending}
-                          className="shrink-0 gap-1 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                        >
-                          {revokeMutation.isPending ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5" />
-                          )}
-                          Revoca
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </ScrollArea>
+                <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
+                  {grantedCompanies.map((grant: PortalCourseGrant) => (
+                    <li key={grant.id} className="flex items-center gap-2.5 px-3 py-1.5 text-sm">
+                      <LogoAzienda nome={grant.targetCompanyName ?? "?"} logo={grant.targetCompanyLogo} />
+                      <span className="min-w-0 flex-1 truncate">{grant.targetCompanyName ?? grant.targetCompanyId}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground max-sm:sr-only">
+                        dal {new Date(grant.grantedAt).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" })}
+                      </span>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => revokeMutation.mutate(grant.targetCompanyId)} disabled={revokeMutation.isPending} className="h-7 shrink-0 gap-1 px-2 text-xs text-destructive hover:text-destructive">
+                        {revokeMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5" />}
+                        Revoca
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
               )}
             </TabsContent>
           </Tabs>
@@ -535,7 +347,7 @@ function AdminPortaleGrantsDialog({ open, onOpenChange }: AdminPortaleGrantsDial
                 selectedCompanyIds.size === 0 ||
                 grantMutation.isPending
               }
-              className="gap-2 bg-orange-500 hover:bg-orange-600 text-white"
+              className="gap-2"
             >
               {grantMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -549,5 +361,14 @@ function AdminPortaleGrantsDialog({ open, onOpenChange }: AdminPortaleGrantsDial
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LogoAzienda({ nome, logo }: { nome: string; logo?: string | null }) {
+  return (
+    <Avatar className="h-6 w-6 shrink-0">
+      {logo ? <AvatarImage src={logo} alt="" /> : null}
+      <AvatarFallback className="bg-muted text-[10px] font-semibold text-muted-foreground">{nome.charAt(0).toUpperCase()}</AvatarFallback>
+    </Avatar>
   );
 }

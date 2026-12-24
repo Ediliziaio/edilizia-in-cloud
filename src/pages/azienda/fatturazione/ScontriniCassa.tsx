@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -133,7 +134,7 @@ function ArchivioCassa({ companyId }: { companyId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      {mobile ? <TestataScheda titolo={t("Scontrini")} icona={ReceiptText} /> : <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link to="/azienda/documenti" className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline">
             <ChevronLeft className="h-4 w-4" />{t("Fatturazione")}
@@ -146,7 +147,7 @@ function ArchivioCassa({ companyId }: { companyId: string }) {
             <Link to={IMPOSTAZIONI_CASSA}><Settings2 className="mr-2 h-4 w-4" />{t("Collegamenti Cassa in Cloud")}</Link>
           </Button>
         )}
-      </div>
+      </div>}
       <div className="flex flex-wrap gap-2" aria-label={t("Viste Cassa in Cloud")}>
         {["scontrini", "chiusure"].map((v) => (
           <Button type="button" key={v} size="sm" variant={(v === "chiusure") === chiusure ? "secondary" : "ghost"}

@@ -14,17 +14,16 @@ import {TICKET_STATI_CHIUSI} from "@/types/tickets";
 import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
-import { useState, useMemo, useCallback, useEffect, useRef, Suspense, type ReactNode } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { matchesOrderPayment } from "@/lib/orders/listPayments";
 import { readAllOrderRows, readOrderRowsById, orderMarginKind, orderMarginGroups, ORDER_FOCUS_LABELS, type OrderFocus, type OrderMarginRow } from "@/lib/orders/listScope";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import "./OrdersList/orders-list.css";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
-import { PILLOLA, PILLOLA_ATTIVA, PILLOLA_SPENTA, RIGA_PILLOLE } from "@/lib/ui/pillole";
-import { CercaConFiltri, PannelloFiltri, SelettoreSezione } from "@/components/mobile/FiltriMobile";
+import { CercaConFiltri, PannelloFiltri } from "@/components/mobile/FiltriMobile";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { leggiCostoPrevistoCommesse } from "@/lib/orders/costoPrevistoCommesse";
@@ -36,7 +35,7 @@ import { useRiepilogoCommesse } from "@/hooks/useRiepilogoCommesse";
 import { RiepilogoCommesseScelta } from "@/components/orders/RiepilogoCommesseScelta";
 import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibili, serieVisibili, usaGenerali, type RiquadroRiepilogo } from "@/lib/orders/riepilogoCommesse";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
-import { Plus, Package, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen } from "lucide-react";
+import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -73,6 +72,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { seguiLuce } from "@/lib/luceVetro";
+import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -83,8 +83,8 @@ import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTab
 import { ElencoColonne, TestaSceltaColonne } from "@/components/tabelle/SceltaColonne";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
 import { PipelineCommesseBoard } from "@/components/orders/PipelineCommesseBoard";
-import { VisteElenco } from "@/components/orders/BarraElenco";
-import { FiltriCommesseCompatti, OrdersFilters } from "@/components/orders/OrdersFilters";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { FiltriCommesseCompatti, OrdersFilters, SceltaStato } from "@/components/orders/OrdersFilters";
 import { OrdersTable } from "@/components/orders/OrdersTable";
 import { CSVImportDialog } from "@/components/shared/CSVImportDialog";
 import { commessaDaRiga } from "@/lib/orders/importaCommesse";
@@ -124,12 +124,19 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "date", etichetta: "Data commessa" },
   { chiave: "description", etichetta: "Descrizione", fissa: true },
   { chiave: "customer", etichetta: "Cliente" },
+  // Accanto al cliente (24/12/2026): in fondo, con le colonne di serie, restava fuori dallo schermo.
+  { chiave: "status", etichetta: "Stato", fissa: true },
   { chiave: "totalIvato", etichetta: "Contratto" },
-  { chiave: "imponibile", etichetta: "Imponibile", spentaDiSerie: true },
+  { chiave: "imponibile", etichetta: "Imponibile" },
   { chiave: "collected", etichetta: "Incassato" },
   { chiave: "due", etichetta: "Da incassare" },
+  { chiave: "next_due", etichetta: "Prossima scadenza" },
   { chiave: "variableCosts", etichetta: "Costi variabili" },
+  { chiave: "expected_costs", etichetta: "Costo previsto" },
+  { chiave: "costs_to_go", etichetta: "Da sostenere" },
   { chiave: "margin", etichetta: "Contratto − costi" },
+  { chiave: "earned", etichetta: "Maturato − costi" },
+  { chiave: "expected_margin", etichetta: "Margine previsto" },
   { chiave: "avanzamento", etichetta: "Avanzamento" },
   { chiave: "deposit", etichetta: "Acconti", spentaDiSerie: true },
   { chiave: "balance", etichetta: "Saldo", spentaDiSerie: true },
@@ -143,8 +150,11 @@ const COLONNE_COMMESSE: ColonnaTabella[] = [
   { chiave: "payment_type", etichetta: "Tipo pagamento", spentaDiSerie: true },
   { chiave: "payments", etichetta: "Pagamenti", spentaDiSerie: true },
   { chiave: "pipeline", etichetta: "Pipeline" },
-  { chiave: "status", etichetta: "Stato", fissa: true },
 ];
+/** Chi può vedere cosa: importi del contratto, costi, margini. */
+const COLONNE_IMPORTI = new Set(["totalIvato", "imponibile", "collected", "due", "next_due", "deposit", "balance", "payments", "avanzamento"]);
+const COLONNE_COSTI = new Set(["variableCosts", "expected_costs", "costs_to_go", "labor"]);
+const COLONNE_MARGINI = new Set(["margin", "earned", "expected_margin"]);
 const VECCHIE_COLONNE_COMMESSE = ["orders-visible-columns-v3", "orders-visible-columns-v2"] as const;
 const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
   if (!Array.isArray(valore) || !valore.every(v => typeof v === "string")) return null;
@@ -156,7 +166,7 @@ const traduciColonneCommesse: TraduciPreferenza = (valore, chiave) => {
   };
 };
 
-function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNode }) {
+function OrdersListInner() {
   const t = useT();
   const { user, effectiveCompany } = useAuth();
   const orderPerms = usePermissions();
@@ -230,7 +240,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const isMobile = useIsMobile();
   const vistaCompatta = useIsMobile(1024);
   const telefonoStretto = useIsMobile(640);
-  const [tabellaSuTablet, setTabellaSuTablet] = useState(false);
   // Da telefono una generale si legge soltanto (piano §3.4): la scelta non si offre.
   const modelliCreabili = isMobile ? [] : modelliGenerali;
   const conBivio = appaltatoreEnabled || modelliCreabili.length > 0 || commessaInterna;
@@ -310,16 +319,18 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const riepilogoRef = useRef<HTMLElement>(null);
   useEffect(() => seguiLuce(riepilogoRef.current), []);
   // Visibile al primo accesso; conserva la scelta esplicita di nasconderlo.
-  const [analisiAperta, setAnalisiAperta] = useState(() => {
-    try { return localStorage.getItem("orders-analisi-aperta") !== "0"; } catch { return true; }
-  });
+  // Su tablet il grafico parte chiuso, sennò la prima commessa finisce in fondo allo schermo (24/12/2026): la
+  // scelta fatta lì ha la sua memoria e non cambia quella del computer.
+  const chiaveAnalisi = vistaCompatta ? "orders-analisi-aperta-tablet" : "orders-analisi-aperta";
+  const [scelteAnalisi, setScelteAnalisi] = useState<Record<string, boolean>>({});
+  const analisiAperta = scelteAnalisi[chiaveAnalisi] ?? (() => {
+    try { const salvata = localStorage.getItem(chiaveAnalisi); return vistaCompatta ? salvata === "1" : salvata !== "0"; } catch { return !vistaCompatta; }
+  })();
   const toggleAnalisi = useCallback(() => {
-    setAnalisiAperta((v) => {
-      const next = !v;
-      try { localStorage.setItem("orders-analisi-aperta", next ? "1" : "0"); } catch { /* private mode */ }
-      return next;
-    });
-  }, []);
+    const next = !analisiAperta;
+    try { localStorage.setItem(chiaveAnalisi, next ? "1" : "0"); } catch { /* private mode */ }
+    setScelteAnalisi((v) => ({ ...v, [chiaveAnalisi]: next }));
+  }, [analisiAperta, chiaveAnalisi]);
   const sidebarFilters = useMemo(() => parseOrderAdvancedFilters(urlFilters.advancedFilters, INITIAL_FILTER_STATE), [urlFilters.advancedFilters]);
   const setSidebarFilters = (value: OrdersFilterState) => setURLParam("advancedFilters", countActiveFilters(value) ? JSON.stringify(value) : "");
 
@@ -838,17 +849,15 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const orders = rawOrders;
 
   // Preferenze personali per azienda, con migrazione delle colonne scelte in precedenza.
-  const AMOUNT_COL_KEYS = new Set(["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"]);
-  const COST_COL_KEYS = new Set(["variableCosts", "labor"]);
   const isColumnAllowed = (key: string) =>
-    (!AMOUNT_COL_KEYS.has(key) || orderPerms.canViewOrderAmounts) &&
-    (!COST_COL_KEYS.has(key) || orderPerms.canViewCosts) &&
-    (key !== "margin" || orderPerms.canViewMargins);
+    (!COLONNE_IMPORTI.has(key) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(key) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(key) || orderPerms.canViewMargins);
   const unaSolaPipeline = !archivioTabella.caricamento && !archivioTabella.errore && archivioTabella.pipeline.length === 0;
   const definizioneColonne = useMemo(() => COLONNE_COMMESSE.filter(c =>
-    (!["totalIvato", "imponibile", "collected", "due", "deposit", "balance", "payments", "avanzamento"].includes(c.chiave) || orderPerms.canViewOrderAmounts) &&
-    (!["variableCosts", "labor"].includes(c.chiave) || orderPerms.canViewCosts) &&
-    (c.chiave !== "margin" || orderPerms.canViewMargins) &&
+    (!COLONNE_IMPORTI.has(c.chiave) || orderPerms.canViewOrderAmounts) &&
+    (!COLONNE_COSTI.has(c.chiave) || orderPerms.canViewCosts) &&
+    (!COLONNE_MARGINI.has(c.chiave) || orderPerms.canViewMargins) &&
     // Con una sola pipeline la colonna direbbe «Principale» su ogni riga.
     (c.chiave !== "pipeline" || !unaSolaPipeline)
   ), [orderPerms.canViewOrderAmounts, orderPerms.canViewCosts, orderPerms.canViewMargins, unaSolaPipeline]);
@@ -1153,7 +1162,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   const { data: costiPrevisti } = useQuery({
     queryKey: ["orders-costo-previsto-v3", effectiveCompany?.id, idPrevisto],
     enabled: !!effectiveCompany?.id && idPrevisto.length > 0 && orderPerms.canViewCosts
-      && ["variableCosts", "margin", "avanzamento"].some((c) => visibleColumns.has(c)),
+      && ["variableCosts", "expected_costs", "costs_to_go", "margin", "earned", "expected_margin", "avanzamento"].some((c) => visibleColumns.has(c)),
     staleTime: 2 * 60 * 1000,
     meta: { silent: true },
     queryFn: () => leggiCostoPrevistoCommesse(idPrevisto),
@@ -1582,13 +1591,13 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
   }, [globalStats, riepilogoPeriodo, selectedMonthLabel, isYearCorrente, currentYear, lastStatusId, supportStatusId, scopeMargins, costiSostenuti, ordersPerMonth, numeriGenerali, kpiFatturazione, quotaIncassata, t]);
 
   const opzioniTabella = viewMode === "table" ? (
-    <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-lg:p-3">
+    <div role="group" aria-label={t("Opzioni tabella commesse")} className="flex shrink-0 flex-wrap items-center gap-1.5 max-md:p-3">
       {/* 25/11/2026: ordinamento e colonne in un bottone solo. I due menu dell'ordinamento stavano nella riga
           dei filtri e la mandavano a capo; restano qui perché ordinano TUTTE le commesse sul server, mentre
           il clic sull'intestazione della tabella riordina solo la pagina mostrata. */}
       <Popover>
         <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs max-lg:min-h-11" title={`${t("Ordina per")} · ${t("Colonne visibili")}`} aria-label={`${t("Ordina per")} · ${t("Colonne visibili")}`}>
+          <Button variant="outline" size="sm" className="h-8 gap-1 px-2 text-xs max-md:min-h-11" title={`${t("Ordina per")} · ${t("Colonne visibili")}`} aria-label={`${t("Ordina per")} · ${t("Colonne visibili")}`}>
             <ArrowUpDown className="h-3.5 w-3.5" />
             <Columns className="h-3.5 w-3.5" />
           </Button>
@@ -1658,22 +1667,37 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
     setSearchParams(next);
     setPage(1);
   };
+  // Le fasi si vedono nella vista Pipeline; nell'elenco lo stato è un filtro come gli altri, senza la fila di
+  // pulsanti sopra l'elenco (scelta dell'utente, 24/12/2026).
+  const pipelineIniziale = mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE;
+  const pipelineScelta = pipelineSelezionata?.id ?? pipelineIniziale;
   const opzioniPipeline = <>
     {mostraPipelinePrincipale(effectiveCompany?.id) && <option value={PIPELINE_PRINCIPALE}>{t("Principale")}</option>}
     {archivioTabella.pipeline.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
     {!mostraPipelinePrincipale(effectiveCompany?.id) && <option value={SENZA_PIPELINE}>{t("Senza pipeline")}</option>}
   </>;
+  const vista = <VisteElenco valore={viewMode} onCambia={v => setViewMode(v as "table" | "pipeline")} label={t("Vista")}
+    viste={[{ id: "table", nome: t("Elenco"), icona: LayoutList, aria: t("Vista tabella") }, { id: "pipeline", nome: t("Pipeline"), icona: Columns3, aria: t("Vista pipeline") }]} />;
+  const risultati = <span role="status" aria-live="polite" title={t("Risultati con i filtri attuali")}>
+    <strong className="tabular-nums text-slate-900">{conteggioFiltri ?? (conteggioNonDisponibile ? "—" : "…")}</strong> {t("risultati")}
+  </span>;
+  const barraTablet = <BarraElenco label={t("Filtri")} destra={<>{opzioniTabella}{vista}</>}>
+    <div className={RICERCA_ELENCO}>
+      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={t("Cerca commesse")} aria-label={t("Cerca commesse")} className="h-8 pl-8 text-xs" />
+    </div>
+    <SceltaStato valore={statusFilter} onScegli={setStatusFilter} statuses={pipelineSelezionata?.fasi ?? statuses} />
+    <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setFiltriCompattiAperti(true)} className="h-8 gap-1.5 px-2.5 text-xs">
+      <SlidersHorizontal className="size-3.5" aria-hidden="true" />{t("Filtri")}{nFiltriCompatti > 0 && <span className="rounded-full bg-primary px-1.5 text-primary-foreground">{nFiltriCompatti}</span>}
+    </Button>
+    <span className="whitespace-nowrap text-xs text-slate-600">{risultati}</span>
+  </BarraElenco>;
   const filtriCommesse = (<OrdersFilters
             altriFiltri={<Button variant="outline" size="sm" onClick={() => setSidebarOpen(true)} aria-label={t("Apri filtri avanzati")} className="h-8 gap-1 px-2 text-xs"><SlidersHorizontal className="size-3.5" />{t("Filtri")}{countActiveFilters(sidebarFilters) > 0 && <span className="rounded-full bg-primary px-1 text-primary-foreground">{countActiveFilters(sidebarFilters)}</span>}</Button>}
             trailingControls={<>
               {opzioniTabella}
-              <VisteElenco valore={viewMode} onCambia={v => setViewMode(v as "table" | "pipeline")} label={t("Vista")}
-                viste={[{ id: "table", nome: t("Elenco"), icona: LayoutList, aria: t("Vista tabella") }, { id: "pipeline", nome: t("Pipeline"), icona: Columns3, aria: t("Vista pipeline") }]} /></>}
-            summary={
-              <span role="status" aria-live="polite" title={t("Risultati con i filtri attuali")}>
-                <strong className="tabular-nums text-slate-900">{conteggioFiltri ?? (conteggioNonDisponibile ? "—" : "…")}</strong> {t("risultati")}
-              </span>
-            }
+              {vista}</>}
+            summary={risultati}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             statusFilter={statusFilter}
@@ -1730,18 +1754,29 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {/* Da telefono la testata è quella della pagina: qui solo i comandi, «+» compreso. */}
+      {isMobile ? (
+        <ComandiPagina
+          altre={canDeleteOrders ? [{ etichetta: t("Cestino"), icona: Trash2, onSelect: () => setTrashOpen(true) }] : undefined}
+          nuovo={{
+            etichetta: t("Nuova commessa"),
+            disabled: isCommercialistaMode || !canCreateOrders || nienteDaCreare,
+            title: isCommercialistaMode ? t("Sola lettura") : !canCreateOrders ? createOrdersBlockedTitle : nienteDaCreare ? t(NIENTE_DA_CREARE) : undefined,
+            onClick: () => (conBivio ? setShowOrderTypeDialog(true) : navigate("/azienda/ordini/nuovo")),
+          }}
+        />
+      ) : (
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 max-lg:gap-2 max-lg:rounded-none max-lg:border-0 max-lg:bg-none max-lg:p-0 max-lg:shadow-none">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {navigazioneCompatta}
-          <div className="icona-solo-computer hidden h-9 w-9 lg:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
+          <div className="icona-solo-computer hidden h-9 w-9 md:flex rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white items-center justify-center shrink-0 shadow-[0_3px_10px_rgba(249,115,22,0.28)]">
             <Package className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{t("Commesse")}</h1>
+            <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 max-md:sr-only">{t("Commesse")}</h1>
           </div>
           {/* La pipeline scelta vale per tutta la pagina: sta accanto al titolo, non fra i filtri. */}
-          <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs max-lg:hidden" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
-            value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)}
+          <UniformSelect aria-label={t("Pipeline commesse")} className="h-8 w-auto max-w-[180px] shrink-0 text-xs max-md:hidden" disabled={archivioTabella.caricamento || !!archivioTabella.errore}
+            value={pipelineScelta}
             onChange={e => cambiaPipeline(e.target.value)}>
             {opzioniPipeline}
           </UniformSelect>
@@ -1750,15 +1785,13 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           {canDeleteOrders && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs max-lg:hidden" onClick={() => setTrashOpen(true)}>{t("Cestino")}</Button>}
           {/* Qui c'era anche il selettore dell'anno: lo stesso della riga dei
               filtri sotto (dove ora ha anche «{anno} + precedenti da gestire»). */}
-          {(!isMobile || !telefonoStretto || canDeleteOrders) && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="size-9 rounded-full lg:size-8 lg:rounded-md" aria-label={t("Altre azioni commesse")}>
+                <Button variant="outline" size="icon" className="size-9 rounded-full md:size-8 md:rounded-md" aria-label={t("Altre azioni commesse")}>
                   <MoreHorizontal aria-hidden="true" className="size-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60 max-lg:[&_[role=menuitem]]:min-h-11">
-                {!isMobile && <>
                   {!isCommercialistaMode && (
                     <DropdownMenuItem onSelect={() => setImportOpen(true)}>
                       <Upload className="mr-2 size-4" /> {t("Importa commesse")}
@@ -1778,28 +1811,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   <DropdownMenuItem onSelect={openCustomerSheetsDialog}>
                     <UsersIcon className="mr-2 size-4" /> {t("PDF schede clienti")}
                   </DropdownMenuItem>
-                </>}
-                {vistaCompatta && <>
-                  {!isMobile && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => setViewMode(viewMode === "table" ? "pipeline" : "table")}>
-                        <Columns3 className="mr-2 size-4" /> {viewMode === "table" ? t("Vista pipeline") : t("Vista elenco")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {viewMode === "table" && (
-                    <DropdownMenuItem className="hidden sm:flex" onSelect={() => setTabellaSuTablet(v => !v)}>
-                      <Columns className="mr-2 size-4" /> {tabellaSuTablet ? t("Mostra elenco compatto") : t("Mostra colonne")}
-                    </DropdownMenuItem>
-                  )}
-                  {canDeleteOrders && (
-                    <DropdownMenuItem onSelect={() => setTrashOpen(true)}>{t("Cestino")}</DropdownMenuItem>
-                  )}
+                {vistaCompatta && canDeleteOrders && <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setTrashOpen(true)}>{t("Cestino")}</DropdownMenuItem>
                 </>}
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
           {isCommercialistaMode ? (
             <Button variant="outline" size="sm" disabled className="h-8 px-2.5 text-xs border-blue-200 bg-blue-50 text-blue-700 disabled:opacity-100">
               <ShieldCheck className="h-3.5 w-3.5 mr-1" />
@@ -1813,38 +1830,39 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               disabled
               title={!canCreateOrders ? createOrdersBlockedTitle : t(NIENTE_DA_CREARE)}
               aria-label={t("Nuova Commessa — {motivo}", { motivo: !canCreateOrders ? createOrdersBlockedTitle : t(NIENTE_DA_CREARE) })}
-              className="h-8 px-3 text-xs font-semibold max-lg:h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0"
+              className="h-8 px-3 text-xs font-semibold md:gap-1 max-md:h-9 max-md:rounded-full max-md:px-3.5 max-md:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0"
             >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-              <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+              <Plus className="h-3.5 w-3.5 max-md:mr-1" />
+              <span className="hidden md:inline">{t("Nuova Commessa")}</span>
+              <span className="max-sm:hidden md:hidden" aria-hidden="true">{t("Nuova")}</span>
             </Button>
           ) : conBivio ? (
             <Button
               onClick={() => setShowOrderTypeDialog(true)}
               aria-label={t("Nuova commessa")}
               size="sm"
-              className="tap-compact h-8 px-3 text-xs font-semibold max-lg:h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-lg:min-h-11"
+              className="tap-compact h-8 px-3 text-xs font-semibold md:gap-1 max-md:h-9 max-md:rounded-full max-md:px-3.5 max-md:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-md:min-h-11"
             >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-              <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+              <Plus className="h-3.5 w-3.5 max-md:mr-1" />
+              <span className="hidden md:inline">{t("Nuova Commessa")}</span>
+              <span className="max-sm:hidden md:hidden" aria-hidden="true">{t("Nuova")}</span>
             </Button>
           ) : (
             <Button
               asChild
               size="sm"
-              className="tap-compact h-8 px-3 text-xs font-semibold max-lg:h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-lg:min-h-11"
+              className="tap-compact h-8 px-3 text-xs font-semibold md:gap-1 max-md:h-9 max-md:rounded-full max-md:px-3.5 max-md:text-sm max-sm:w-9 max-sm:px-0 max-sm:[&_svg]:mr-0 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-500/20 hover:from-orange-600 hover:to-amber-500 hover:shadow-md hover:shadow-orange-500/25 max-md:min-h-11"
             >
               <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")}>
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                <span className="hidden lg:inline">{t("Nuova Commessa")}</span>
-                <span className="max-sm:hidden lg:hidden" aria-hidden="true">{t("Nuova")}</span>
+                <Plus className="h-3.5 w-3.5 max-md:mr-1" />
+                <span className="hidden md:inline">{t("Nuova Commessa")}</span>
+                <span className="max-sm:hidden md:hidden" aria-hidden="true">{t("Nuova")}</span>
               </Link>
             </Button>
           )}
         </div>
       </div>
+      )}
 
       <PlanLimitWarning resourceType="orders" />
 
@@ -1857,16 +1875,24 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         />
       )}
 
-      <CercaConFiltri
-        className="lg:hidden" valore={searchQuery} onCambia={setSearchQuery}
+      {isMobile && <CercaConFiltri
+        valore={searchQuery} onCambia={setSearchQuery}
         segnaposto={t("Cerca commesse")} filtriAttivi={nFiltriCompatti}
         onApriFiltri={() => setFiltriCompattiAperti(true)}
-      />
-      <div className="flex items-center gap-2 lg:hidden"><label htmlFor="pipeline-commesse-mobile" className="text-xs text-muted-foreground">{t("Pipeline")}</label><UniformSelect id="pipeline-commesse-mobile" aria-label={t("Pipeline commesse")} className="h-9 w-auto max-w-[220px] text-xs" disabled={archivioTabella.caricamento || !!archivioTabella.errore} value={pipelineSelezionata?.id ?? (mostraPipelinePrincipale(effectiveCompany?.id) ? PIPELINE_PRINCIPALE : SENZA_PIPELINE)} onChange={e => cambiaPipeline(e.target.value)}>{opzioniPipeline}</UniformSelect></div>
+      />}
+      {isMobile && pipelineScelta !== pipelineIniziale && <div className="flex items-center gap-2"><label htmlFor="pipeline-commesse-mobile" className="text-xs text-muted-foreground">{t("Pipeline")}</label><UniformSelect id="pipeline-commesse-mobile" aria-label={t("Pipeline commesse")} className="h-9 w-auto max-w-[220px] text-xs" disabled={archivioTabella.caricamento || !!archivioTabella.errore} value={pipelineScelta} onChange={e => cambiaPipeline(e.target.value)}>{opzioniPipeline}</UniformSelect></div>}
       <PannelloFiltri aperto={filtriCompattiAperti} onAperto={setFiltriCompattiAperti}
         attivi={nFiltriCompatti + Number(!!searchQuery)} onAzzera={clearAllFilters}
         risultati={conteggioFiltri ?? undefined}>
         <FiltriCommesseCompatti
+          pipeline={isMobile && archivioTabella.pipeline.length > 0 && !archivioTabella.errore ? {
+            valore: pipelineScelta, onScegli: cambiaPipeline,
+            scelte: [
+              ...(pipelineIniziale === PIPELINE_PRINCIPALE ? [{ value: PIPELINE_PRINCIPALE, label: t("Principale") }] : []),
+              ...archivioTabella.pipeline.map(p => ({ value: p.id, label: p.nome })),
+              ...(pipelineIniziale === SENZA_PIPELINE ? [{ value: SENZA_PIPELINE, label: t("Senza pipeline") }] : []),
+            ],
+          } : undefined}
           statusFilter={statusFilter} onStatusFilterChange={setStatusFilter} statuses={pipelineSelezionata?.fasi ?? statuses}
           yearFilter={yearFilter} onYearFilterChange={handleYearChange} availableYears={availableYears}
           paymentFilter={paymentFilter} onPaymentFilterChange={setPaymentFilter}
@@ -1877,37 +1903,19 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           onHideCompletedChange={value => { setHideCompleted(value); if (value) setStatusFilter("all"); }}
           altriAttivi={nAltriFiltri}
           onAvanzati={() => { setFiltriCompattiAperti(false); setSidebarOpen(true); }}>
-          {!telefonoStretto && opzioniTabella}
+          {isMobile && !telefonoStretto && opzioniTabella}
         </FiltriCommesseCompatti>
       </PannelloFiltri>
 
-      {/* Telefono e tablet: le commesse attive e lo stato a un tocco (per il titolare, 23/11/2026). Al posto
-          di «Solo aperte» + «Riepilogo»: «Attive» nasconde le completate, ogni stato filtra solo quello, il
-          riepilogo resta sempre aperto. */}
-      {(pipelineSelezionata?.fasi ?? statuses).length > 0 && <div role="group" aria-label={t("Stato delle commesse")} className={cn(RIGA_PILLOLE, "-mx-1 px-1 lg:hidden")}>
-        <button type="button" aria-pressed={statusFilter === "all" && hideCompleted} onClick={() => setURLParams({ hideCompleted: true, statusFilter: "all" })}
-          className={cn(PILLOLA, statusFilter === "all" && hideCompleted ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>{t("Attive")}</button>
-        <button type="button" aria-pressed={statusFilter === "all" && !hideCompleted} onClick={() => setURLParams({ hideCompleted: false, statusFilter: "all" })}
-          className={cn(PILLOLA, statusFilter === "all" && !hideCompleted ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>{t("Tutte")}</button>
-        {(pipelineSelezionata?.fasi ?? statuses).map((st: { id: string; name: string; color?: string | null }) => (
-          <button key={st.id} type="button" aria-pressed={statusFilter === st.id}
-            onClick={() => setURLParams(statusFilter === st.id ? { hideCompleted: false, statusFilter: "all" } : { hideCompleted: false, statusFilter: st.id })}
-            className={cn(PILLOLA, statusFilter === st.id ? PILLOLA_ATTIVA : PILLOLA_SPENTA)}>
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: st.color ?? "#94a3b8" }} aria-hidden="true" />{st.name}
-          </button>
-        ))}
-      </div>}
       <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} ref={riepilogoRef} className="eic-workspace">
         {riepilogoVisibile && <div className={`grid gap-3 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
           {/* Due pannelli staccati, riepilogo e grafico, col filo di luce delle pagine «vetro» (scelta dell'utente, 23/12/2026). */}
-          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3 lg:p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_8px_18px_rgba(249,115,22,0.28)]">
-                  <Target className="h-4 w-4 sm:h-5 sm:w-5" />
-                </div>
+                <Target aria-hidden="true" className="size-5 shrink-0 text-orange-500" />
                 <div className="min-w-0">
-                  <h2 id="titolo-riepilogo-commesse" className="text-base font-bold text-foreground">
+                  <h2 id="titolo-riepilogo-commesse" className="titolo-pannello text-base font-bold text-foreground">
                     {t("Riepilogo commesse · {periodo}", { periodo: selectedMonthLabel ?? (isYearCorrente ? currentYear : selectedYear ?? t("Tutti gli anni")) })}
                   </h2>
                 </div>
@@ -1915,12 +1923,12 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
               <div className="flex shrink-0 items-center gap-1.5">
               {orderPerms.canEditSettingsOrders && !isMobile && effectiveCompany?.id && <button type="button" onClick={() => setSceltaRiepilogoAperta(true)}
                 title={t("Scegli i riquadri e il grafico per tutta l'azienda")}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <Settings2 className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{t("Personalizza")}</span>
               </button>}
               {orderPerms.canViewOrderAmounts && !isMobile && <button type="button" onClick={toggleAnalisi}
                 title={analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")} aria-expanded={analisiAperta} aria-controls="orders-annual-chart"
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-3 py-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-2 text-xs text-muted-foreground hover:bg-orange-50 dark:hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-300">
                 <PieChart className="h-3.5 w-3.5" /><span className={analisiAperta ? "xl:sr-only" : ""}>{analisiAperta ? t("Nascondi andamento") : t("Mostra andamento")}</span>
                 <ChevronDown className={`h-3.5 w-3.5 ${analisiAperta ? "rotate-180" : ""}`} />
               </button>}
@@ -1930,16 +1938,16 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
             {orderPerms.canViewMargins && !riquadriRiepilogo.includes("costi") && <OrdersMarginSummary average={margineMedio} completed={margineConseguito}
               loading={isEconomicStatsLoading || scopeMarginsPending} error={scopeMarginsError || isGlobalStatsError || isStatusesError} />}
             {(isGlobalStatsError || isStatusesError) && <div role="alert" className="mt-3 rounded-lg border border-amber-300 dark:border-amber-500/40 p-3 text-sm text-amber-700 dark:text-amber-300">{t("Riepilogo non disponibile.")} <button type="button" className="underline" onClick={()=>{void retryStatuses();void queryClient.invalidateQueries({queryKey:["orders-global-stats"]});}}>{t("Riprova")}</button></div>}
-            {!isGlobalStatsError && !isStatusesError && <div className={`mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
+            {!isGlobalStatsError && !isStatusesError && <div className={`numeri-riepilogo mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:max-lg:grid-cols-4 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
                 const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
                 const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
                   : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
-                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "green" as const, didascalia: t("incassato"),
+                const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "arancio" as const, didascalia: t("incassato"),
                     spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.
-                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "amber" as const,
+                  : id === "costi" && incidenzaVariabili != null ? { value: incidenzaVariabili, label: t("Costi sul totale acquisito"), color: "blu" as const,
                     spiegazione: t("Su 100 € acquisiti (senza IVA) {n} se ne vanno in costi diretti a fine lavori: materiali, ditte, persone. Per i cantieri aperti conta il costo previsto. Calcolato su {commesse} commesse.", { n: String(Math.round(incidenzaVariabili)), commesse: String(margineAFine?.count ?? 0) }) } : undefined;
                 const aliquoteMancanti = riepilogoPeriodo?.vat.missing ?? 0;
                 const euro0 = (n: number | null | undefined) => n == null ? "—" : n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -1971,7 +1979,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
                   info={info}>
                   {id === "incassato" && <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da incassare")}</span><strong className="font-bold tabular-nums text-foreground">{isEconomicStatsLoading ? "…" : valoriRiepilogo.da_incassare.valore}</strong></div>}
                   {id === "costi" && <>
-                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="font-bold tabular-nums text-foreground">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</strong></div>}
+                    {fissiSulFatturato != null && <div className="mb-0.5 flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground" title={t("Dal Controllo di Gestione: costi fissi dell'anno (affitti, personale d'ufficio, ammortamenti…) divisi per il fatturato senza IVA.")}><span>{t("Costi fissi")}</span><strong className="whitespace-nowrap font-bold tabular-nums text-foreground"><span className="solo-larga">{t("il {n}% del fatturato", { n: String(Math.round(fissiSulFatturato)) })}</span><span className="solo-stretta">{Math.round(fissiSulFatturato)}%</span></strong></div>}
                     {orderPerms.canViewOrderPayables && <>
                     <div className="flex flex-wrap justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground"><span>{t("Da pagare")}</span><strong className="font-bold tabular-nums text-foreground">{costiDaPagare.isError ? "—" : costiDaPagare.isPending ? "…" : (costiDaPagare.data ?? 0).toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0 })}</strong></div>
                     {costiDaPagare.isError && <button type="button" onClick={() => void costiDaPagare.refetch()} className="mt-1 text-xs text-amber-700 dark:text-amber-300 underline">{t("Costi da pagare non disponibili · Riprova")}</button>}
@@ -1986,7 +1994,7 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           </div>
 
           {analisiAperta && orderPerms.canViewOrderAmounts && !isMobile && (
-          <aside id="orders-annual-chart" className="flex min-w-0 rounded-xl border bg-card p-3">
+          <aside id="orders-annual-chart" className="flex min-w-0 rounded-xl border bg-card p-3 lg:p-4">
             {isStatusesError || isGlobalStatsError ? <div role="alert" className="p-4 text-sm text-amber-800">{t("Andamento non disponibile.")} <Button variant="outline" size="sm" onClick={() => {
               if (isStatusesError) void retryStatuses();
               else if (errorePerimetro) void ricaricaPerimetro();
@@ -2032,8 +2040,8 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
         onExpectedDateRangeChange={setExpectedDateRange}
       />
 
-      <div className="space-y-2">
-          <div className="max-lg:hidden">{filtriCommesse}</div>
+      <div className="space-y-2 md:space-y-3">
+          {vistaCompatta ? !isMobile && barraTablet : filtriCommesse}
 
           {viewMode === "pipeline" && pipelineRefreshError && !archivioTabella.errore && (
             <div role="alert" className="text-sm text-amber-800">
@@ -2137,7 +2145,6 @@ function OrdersListInner({ navigazioneCompatta }: { navigazioneCompatta: ReactNo
           ) : (
             <div className="space-y-4 max-sm:space-y-0">
               <OrdersTable
-                tabellaSuTablet={tabellaSuTablet}
                 mostraImporti={orderPerms.canViewOrderAmounts}
                 riferimentiPipeline={riferimentiPipeline}
                 pipelineFallback={archivioTabella.errore ? t("Non disponibile") : archivioTabella.caricamento ? "…" : mostraPipelinePrincipale(effectiveCompany?.id) ? t("Principale") : t("Senza pipeline")}
@@ -2273,14 +2280,14 @@ export default function OrdersList() {
     { id: "rapportini", label: tr("Rapportini"), icon: NotebookPen, show: permissions.canViewOrders },
     { id: "sopralluoghi", label: tr("Sopralluoghi"), icon: MapIcon, show: surveysEnabled },
     // Prima degli ordini perche' e' il passo prima: si chiede il prezzo, poi si ordina.
-    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders && !isMobile },
+    { id: "offerte", label: tr("Richieste d'offerta"), shortLabel: tr("Offerte"), icon: FileQuestion, show: permissions.canViewOrders },
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
     { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
     { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders },
-    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts && !isMobile },
+    { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
-    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts && !isMobile },
+    { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts },
   ].filter((t) => t.show);
   const activeTab = (requestedTab === "programmazione" && permissions.canViewOrders) || tabs.some((tab) => tab.id === requestedTab)
     ? requestedTab : (soloAcquisti ? "acquisto" : "ordini");
@@ -2305,25 +2312,10 @@ export default function OrdersList() {
     }
   }, [activeTab, navigate, requestedTab, setSearchParams]);
 
-  const navigazioneCompatta = (
-    <SelettoreSezione nome={tr("Sezioni commesse")} valore={activeTab} sezioni={tabs} onScegli={handleTabChange} className="flex-1 lg:hidden"
-      // Le altre sezioni (rapportini, sopralluoghi, acquisti, DDT) mettono qui «⋯» e «+» (useSlotAzioniSezione).
-      azione={activeTab !== "ordini" ? <div id="slot-azioni-sezione" className="flex items-center gap-1.5 empty:hidden" /> : undefined} />
-  );
-
-  return (
-    <div className="space-y-3 overflow-x-clip">
-      {/* ─── Tab navigation ─────────────────────────────────────────── */}
-      {activeTab !== "ordini" && activeTab !== "programmazione" && navigazioneCompatta}
-      <Tabs value={activeTab} onValueChange={handleTabChange} className={activeTab === "programmazione" ? "hidden" : "eic-workspace hidden lg:contents"}>
-        <div className="eic-barra-fissa eic-barra-piena">
-          <WorkspaceTabs items={tabs} selected={activeTab} label={tr("Sezioni commesse")} />
-        </div>
-      </Tabs>
-
+  const pannelli = <>
       {activeTab === "ordini" && (
         <ErrorBoundary title={tr("Errore nella lista commesse")}>
-          <OrdersListInner navigazioneCompatta={navigazioneCompatta} />
+          <OrdersListInner />
         </ErrorBoundary>
       )}
 
@@ -2388,7 +2380,30 @@ export default function OrdersList() {
         <MarginalitaCantieri />
       )}
       </Suspense>
+  </>;
 
+  // Programmazione ha la sua testata e la sua barra.
+  if (isMobile && activeTab !== "programmazione") {
+    const aperta = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+    return (
+      <PaginaAzienda titolo={aperta?.label ?? tr("Commesse")} icona={aperta?.icon ?? ClipboardList}
+        schede={{ label: tr("Sezioni commesse"), voci: tabs, scelta: activeTab, onCambia: handleTabChange }}>
+        {pannelli}
+      </PaginaAzienda>
+    );
+  }
+
+  return (
+    <div className="space-y-3 overflow-x-clip">
+      {/* ─── Tab navigation ─────────────────────────────────────────── */}
+      {/* `hidden` come attributo: con la sola classe lasciava 12px vuoti sopra il titolo di Programmazione. */}
+      <Tabs value={activeTab} onValueChange={handleTabChange} hidden={activeTab === "programmazione"} className={activeTab === "programmazione" ? "hidden" : "eic-workspace contents"}>
+        <div className="eic-barra-fissa eic-barra-piena">
+          <WorkspaceTabs items={tabs} selected={activeTab} label={tr("Sezioni commesse")} />
+        </div>
+      </Tabs>
+
+      {pannelli}
     </div>
   );
 }

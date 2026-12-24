@@ -444,7 +444,7 @@ it.each(["","?vista=elenco","?vista=agenda"])("mostra l'agenda personale al prim
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
   render(<MemoryRouter initialEntries={["/azienda/attivita"+query]}><QueryClientProvider client={client}><TabAttivita/></QueryClientProvider></MemoryRouter>);
   const nav=within(screen.getByRole("navigation",{name:"Attività"}));
-  expect(nav.getAllByRole("button")[0]).toHaveTextContent("Agenda personale");
+  expect(nav.getAllByRole("button")[0]).toHaveAccessibleName("Agenda personale");
   expect(nav.getAllByRole("button")[0]).toHaveAttribute("aria-pressed","true");
   expect(nav.queryByText("Elenco")).toBeNull();
   expect(nav.queryByText("Squadra")).toBeNull();
@@ -489,9 +489,9 @@ it.each([false,true])("mostra l'ambito team solo con il permesso dedicato (%s)",
   } else expect(teamButton).toBeNull();
   expect(nav.queryByRole("button",{name:"Bacheca"})).toBeNull();
   // Il primo è quello accanto all'elenco (schermo largo): la scelta resta per la prossima volta.
-  const calendar = nav.getAllByRole("button",{name:"Calendario"})[0];
+  const calendar = screen.getAllByRole("button",{name:"Calendario"})[0];
   expect(calendar).toHaveAttribute("aria-expanded","true");
-  expect(screen.getByRole("separator",{name:"Larghezza calendario"})).toHaveAttribute("aria-valuenow","34");
+  expect(screen.getByRole("separator",{name:"Larghezza calendario"})).toHaveAttribute("aria-valuenow","30");
   fireEvent.click(calendar);
   expect(calendar).toHaveAttribute("aria-expanded","false");
   expect(screen.queryByRole("separator",{name:"Larghezza calendario"})).toBeNull();
@@ -629,7 +629,7 @@ it("ricorda la larghezza e il pannello chiuso passando da Attività a Opportunit
   }
   render(<MemoryRouter initialEntries={["/attivita"]}><QueryClientProvider client={client}><Navigation /></QueryClientProvider></MemoryRouter>);
   // Il primo è quello dello schermo largo, il secondo apre il calendario sopra l'elenco.
-  const toggle = () => within(screen.getByRole("navigation",{name:"Attività"})).getAllByRole("button",{name:"Calendario"})[0];
+  const toggle = () => screen.getAllByRole("button",{name:"Calendario"})[0];
   const divisorio = () => screen.getByRole("separator",{name:"Larghezza calendario"});
   const visit = () => {
     fireEvent.click(screen.getByText("Vai alle opportunità"));
@@ -637,10 +637,10 @@ it("ricorda la larghezza e il pannello chiuso passando da Attività a Opportunit
   };
   for (let passo = 0; passo < 10; passo++) fireEvent.keyDown(divisorio(), {key:"ArrowLeft"});
   visit();
-  expect(divisorio()).toHaveAttribute("aria-valuenow","44");
+  expect(divisorio()).toHaveAttribute("aria-valuenow","40");
   fireEvent.click(toggle());
   visit();
   expect(toggle()).toHaveAttribute("aria-expanded","false");
   fireEvent.click(toggle());
-  expect(divisorio()).toHaveAttribute("aria-valuenow","44");
+  expect(divisorio()).toHaveAttribute("aria-valuenow","40");
 });

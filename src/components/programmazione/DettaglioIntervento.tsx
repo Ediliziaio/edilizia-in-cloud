@@ -138,16 +138,16 @@ export function DettaglioIntervento({
         </div>
 
         {manca.length > 0 && (
-          <div className="rounded-lg bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+          <div className="rounded-lg bg-orange-50 px-3 py-2 ring-1 ring-orange-200">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-900">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Cosa manca
             </p>
             <ul className="mt-1 space-y-0.5">
-              {manca.map((m) => <li key={m} className="text-[11px] text-amber-900">· {m}</li>)}
+              {manca.map((m) => <li key={m} className="text-[11px] text-orange-900">· {m}</li>)}
               {capoProposto && (
                 <li className="pt-0.5">
                   <button type="button" onClick={() => onCambia({ capoId: capoProposto })}
-                    className="rounded bg-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-300">
+                    className="rounded bg-orange-200 px-1.5 py-0.5 text-[11px] font-semibold text-orange-900 hover:bg-orange-300">
                     Metti {personaDi.get(capoProposto)?.nome ?? "lui"} come capo
                   </button>
                 </li>
@@ -175,7 +175,7 @@ export function DettaglioIntervento({
             {i.punto
               ? <p className="text-[10px] text-emerald-700">Posizione trovata: va sulla mappa dei giri e prende il meteo di lì.</p>
               : indirizzo
-                ? <p className="text-[10px] text-amber-700">Scegli un suggerimento per avere la posizione esatta sulla mappa.</p>
+                ? <p className="text-[10px] text-orange-700">Scegli un suggerimento per avere la posizione esatta sulla mappa.</p>
                 : commessa?.indirizzo
                   ? <p className="text-[10px] text-slate-400">Dalla commessa: {commessa.indirizzo}</p>
                   : null}
@@ -187,7 +187,7 @@ export function DettaglioIntervento({
                 <button key={etichetta} type="button" aria-pressed={!i.inizio && (i.momento ?? null) === m}
                   onClick={() => onCambia({ inizio: null, fine: null, momento: m })}
                   className={cn("rounded px-1 py-1 text-[11px] leading-tight",
-                    !i.inizio && (i.momento ?? null) === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
+                    !i.inizio && (i.momento ?? null) === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
                   {etichetta}
                 </button>
               ))}
@@ -269,7 +269,7 @@ export function DettaglioIntervento({
                         {p.fuoriElenco ? p.mansione : [squadraDellaPersona.get(id)?.nome, p.ruolo === "altro" ? "ufficio" : p.ruolo, p.haApp ? null : "senza app"].filter(Boolean).join(" · ")}
                       </span>
                     </span>
-                    {p.fuoriElenco && <span className="shrink-0 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900">{p.fuoriElenco}</span>}
+                    {p.fuoriElenco && <span className="shrink-0 rounded bg-orange-100 px-1 text-[10px] font-medium text-orange-900">{p.fuoriElenco}</span>}
                     {assenti.has(id) && <span className="shrink-0 rounded bg-rose-100 px-1 text-[10px] font-medium text-rose-700">{p.assenza ?? "assente"}</span>}
                     {senzaDocumenti.has(id) && <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-label="Documenti scaduti" />}
                     {p.consuntivo?.rapportino && <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Rapportino arrivato" />}
@@ -290,7 +290,7 @@ export function DettaglioIntervento({
                 <li key={id} className="flex items-center gap-2 rounded-md bg-violet-50 px-2 py-1 text-xs text-violet-900">
                   <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{esternoDi.get(id)?.nome ?? "Subappaltatore"}</span>
-                  {esternoDi.get(id)?.fuoriElenco && <span className="shrink-0 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-900">{esternoDi.get(id)!.fuoriElenco}</span>}
+                  {esternoDi.get(id)?.fuoriElenco && <span className="shrink-0 rounded bg-orange-100 px-1 text-[10px] font-medium text-orange-900">{esternoDi.get(id)!.fuoriElenco}</span>}
                   {esternoDi.get(id)?.telefono && <a href={`tel:${esternoDi.get(id)!.telefono!.replace(/\s/g, "")}`} className="shrink-0 underline">{esternoDi.get(id)!.telefono}</a>}
                   <button type="button" onClick={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== id) })}
                     className="shrink-0 rounded p-1 hover:text-rose-600" title="Togli"><X className="h-3.5 w-3.5" /></button>
@@ -306,10 +306,10 @@ export function DettaglioIntervento({
           ) : (
             <ul className="flex flex-wrap gap-1">
               {i.mezzi.map((id) => (
-                <li key={id} className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[11px] text-amber-900 ring-1 ring-amber-200">
+                <li key={id} className="inline-flex items-center gap-1 rounded-md bg-orange-50 px-1.5 py-0.5 text-[11px] text-orange-900 ring-1 ring-orange-200">
                   <Truck className="h-3 w-3" aria-hidden="true" />
                   {mezzoDi.get(id)?.nome ?? "Mezzo"}
-                  {mezzoDi.get(id)?.targa && <span className="text-amber-700/70">{mezzoDi.get(id)!.targa}</span>}
+                  {mezzoDi.get(id)?.targa && <span className="text-orange-700/70">{mezzoDi.get(id)!.targa}</span>}
                   {mezzoDi.get(id)?.fuoriElenco && <span className="font-medium">· {mezzoDi.get(id)!.fuoriElenco}</span>}
                   <button type="button" onClick={() => onTogliRisorsa({ tipo: "mezzo", id })} className="rounded p-0.5 hover:text-rose-600" title="Togli">
                     <X className="h-3 w-3" />
@@ -344,8 +344,8 @@ export function DettaglioIntervento({
           <Sezione titolo="Merce in arrivo">
             <ul className="space-y-0.5">
               {merce.map((m) => (
-                <li key={m.id} className="flex items-center gap-1.5 rounded-md bg-amber-50/70 px-2 py-1 text-[11px] text-slate-700">
-                  <Package className="h-3 w-3 shrink-0 text-amber-700" aria-hidden="true" />
+                <li key={m.id} className="flex items-center gap-1.5 rounded-md bg-orange-50/70 px-2 py-1 text-[11px] text-slate-700">
+                  <Package className="h-3 w-3 shrink-0 text-orange-700" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{m.fornitore ?? "Fornitore"} · {m.numero}</span>
                   <span className="shrink-0 text-slate-500">{m.magazzino ? `in magazzino ${m.magazzino}` : "in cantiere"}</span>
                 </li>

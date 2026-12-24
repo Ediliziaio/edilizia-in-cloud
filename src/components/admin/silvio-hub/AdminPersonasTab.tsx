@@ -1,30 +1,21 @@
 /**
- * AdminPersonasTab — CRUD editor per le 21 personas C-suite admin
- *
- * Tabella: silvio_admin_personas (Beatrice, Marco, Sofia, Tommaso, ...).
- *
- * Permette di editare:
- * - display_name, short_label, emoji, motto
- * - mission, system_prompt_addendum
- * - scope_topics[], forbidden_topics[], example_questions[]
- * - handoff_to[], panel_partners[], debate_opponent
- * - enabled, sort_order, recommended_model
- *
- * Le memorie associate (silvio_persona_memory) si gestiscono nel tab Memory.
+ * Gli assistenti che Silvio chiama in causa nella chat interna (tabella silvio_admin_personas): elenco e scheda di
+ * modifica. Le loro memorie stanno nella scheda «Memoria Admin».
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
 import { toast } from "sonner";
-import { Pencil, Save, X, Users, AlertTriangle } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
 interface AdminPersona {
@@ -92,7 +83,7 @@ export function AdminPersonasTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Persona aggiornata");
+      toast.success("Assistente aggiornato");
       queryClient.invalidateQueries({ queryKey: ["silvio-admin-personas"] });
       setEditingKey(null);
       setDraft({});
@@ -133,308 +124,91 @@ export function AdminPersonasTab() {
     saveMutation.mutate({ persona_key: editingKey, ...draft });
   }
 
+  // Un campo per riga o separato da virgole; si pulisce alla scrittura.
   const arrayFromText = (text: string): string[] =>
     text
       .split(/[\n,]/)
       .map((s) => s.trim())
       .filter(Boolean);
 
-  if (personasQuery.isLoading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-32 w-full" />
-      </div>
-    );
-  }
+  if (personasQuery.isLoading) return <Skeleton className="h-64 w-full" />;
 
   const personas = personasQuery.data ?? [];
+  const attive = personas.filter((p) => p.enabled).length;
+  type CampoTesto = "display_name" | "short_label" | "emoji" | "motto" | "mission" | "system_prompt_addendum" | "debate_opponent" | "recommended_model";
+  type CampoElenco = "scope_topics" | "forbidden_topics" | "example_questions" | "handoff_to" | "panel_partners";
+  const testo = (campo: CampoTesto) => ({ id: `persona-${campo}`, value: draft[campo] ?? "", onChange: (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [campo]: e.target.value })) });
+  const elenco = (campo: CampoElenco, separatore: string) => ({ id: `persona-${campo}`, value: (draft[campo] ?? []).join(separatore), onChange: (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [campo]: arrayFromText(e.target.value) })) });
 
   return (
-    <div className="space-y-3">
-      <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-900/10 p-3 text-xs text-amber-800 dark:text-amber-200 flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-        <div>
-          <strong>Personas C-suite Admin</strong> — usate da Silvio nel chat
-          /admin/silvio (Beatrice CFO, Marco CMO, Sofia COO, ecc.). Sono diverse
-          dalle <strong>Personas Cliente</strong> (gestite in <a href="/admin/ai-config?tab=personas" className="underline font-medium">AI Config → Personas</a>) che
-          servono ai clienti loggati. Le memorie associate (fatti/regole/preferenze)
-          si gestiscono nel tab Memoria di questa pagina.
-        </div>
-      </div>
+    <>
+      <p className="px-1 text-xs text-muted-foreground">{personas.length} assistenti, {attive} attivi.</p>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          <ElencoTabella
+            nome="Assistenti del team"
+            righe={personas}
+            chiave={(p) => p.persona_key}
+            classeRiga={(p) => !p.enabled && "text-muted-foreground"}
+            colonne={[
+              { titolo: "Nome", cella: (p) => p.display_name },
+              { titolo: "Ruolo", cella: (p) => p.short_label || "—", telefono: "destra" },
+              { titolo: "Cosa fa", cella: (p) => <TestoLungo testo={p.mission} />, telefono: "intera" },
+              { titolo: "Argomenti", cella: (p) => <TestoLungo testo={p.scope_topics?.join(", ")} className="md:max-w-72" />, telefono: "no" },
+              { titolo: "Motto", cella: (p) => <TestoLungo testo={p.motto} className="md:max-w-56" />, telefono: "no" },
+              { titolo: "Codice", cella: (p) => p.persona_key, telefono: "no" },
+            ]}
+            comandi={(p) => (
+              <>
+                <Switch checked={p.enabled} aria-label={`${p.display_name} attivo`} onCheckedChange={(c) => toggleEnabledMutation.mutate({ key: p.persona_key, enabled: c })} />
+                <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Modifica ${p.display_name}`} onClick={() => startEdit(p)}><Pencil className="h-3.5 w-3.5" /></Button>
+              </>
+            )}
+          />
+        </CardContent>
+      </Card>
 
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-muted-foreground">
-          {personas.length} personas registrate ({personas.filter((p) => p.enabled).length} attive)
-        </span>
-      </div>
-
-      <div className="space-y-2">
-        {personas.map((p) => {
-          const isEditing = editingKey === p.persona_key;
-          if (!isEditing) {
-            return (
-              <Card key={p.persona_key} className={!p.enabled ? "opacity-50" : ""}>
-                <CardContent className="p-3">
-                  <div className="flex items-start gap-3">
-                    <span className="text-2xl shrink-0 mt-0.5">{p.emoji ?? "🤖"}</span>
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold">{p.display_name}</span>
-                        <Badge variant="outline" className="text-[10px] font-mono">
-                          {p.persona_key}
-                        </Badge>
-                        {p.short_label ? (
-                          <Badge variant="secondary" className="text-[10px]">
-                            {p.short_label}
-                          </Badge>
-                        ) : null}
-                        {!p.enabled ? (
-                          <Badge variant="outline" className="text-[10px] text-rose-600">
-                            disabled
-                          </Badge>
-                        ) : null}
-                      </div>
-                      {p.motto ? (
-                        <p className="text-xs italic text-muted-foreground">"{p.motto}"</p>
-                      ) : null}
-                      {p.mission ? (
-                        <p className="text-xs">{p.mission}</p>
-                      ) : null}
-                      {p.scope_topics && p.scope_topics.length > 0 ? (
-                        <div className="text-[10px] text-muted-foreground">
-                          <strong>Scope:</strong> {p.scope_topics.slice(0, 6).join(", ")}
-                          {p.scope_topics.length > 6 ? ` +${p.scope_topics.length - 6}` : ""}
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Switch
-                        checked={p.enabled}
-                        onCheckedChange={(c) =>
-                          toggleEnabledMutation.mutate({ key: p.persona_key, enabled: c })
-                        }
-                      />
-                      <Button size="icon" variant="ghost" onClick={() => startEdit(p)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          }
-
-          // Edit mode
-          return (
-            <Card key={p.persona_key} className="border-primary">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <Users className="h-4 w-4" />
-                  Modifica: {p.display_name}{" "}
-                  <Badge variant="outline" className="text-[10px] font-mono">
-                    {p.persona_key}
-                  </Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <Label className="text-xs">Display Name</Label>
-                    <Input
-                      value={draft.display_name ?? ""}
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, display_name: e.target.value }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Short Label</Label>
-                    <Input
-                      value={draft.short_label ?? ""}
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, short_label: e.target.value }))
-                      }
-                      placeholder="es. CFO, CMO, COO..."
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Emoji</Label>
-                    <Input
-                      value={draft.emoji ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, emoji: e.target.value }))}
-                      maxLength={4}
-                      className="text-center"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="text-xs">Motto (1 riga)</Label>
-                  <Input
-                    value={draft.motto ?? ""}
-                    onChange={(e) => setDraft((d) => ({ ...d, motto: e.target.value }))}
-                    placeholder="Es. 'Cassa prima di tutto'"
-                  />
-                </div>
-
-                <div>
-                  <Label className="text-xs">Mission</Label>
-                  <Textarea
-                    value={draft.mission ?? ""}
-                    onChange={(e) => setDraft((d) => ({ ...d, mission: e.target.value }))}
-                    rows={2}
-                    placeholder="Cosa fa questa persona quando Silvio la attiva..."
-                  />
-                </div>
-
-                <div>
-                  <Label className="text-xs">System Prompt Addendum</Label>
-                  <Textarea
-                    value={draft.system_prompt_addendum ?? ""}
-                    onChange={(e) =>
-                      setDraft((d) => ({ ...d, system_prompt_addendum: e.target.value }))
-                    }
-                    rows={6}
-                    className="font-mono text-xs"
-                    placeholder="Linee guida specifiche aggiunte al system prompt quando questa persona è attiva..."
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-xs">Scope Topics (uno per riga)</Label>
-                    <Textarea
-                      value={(draft.scope_topics ?? []).join("\n")}
-                      onChange={(e) =>
-                        setDraft((d) => ({
-                          ...d,
-                          scope_topics: arrayFromText(e.target.value),
-                        }))
-                      }
-                      rows={4}
-                      className="text-xs"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Forbidden Topics</Label>
-                    <Textarea
-                      value={(draft.forbidden_topics ?? []).join("\n")}
-                      onChange={(e) =>
-                        setDraft((d) => ({
-                          ...d,
-                          forbidden_topics: arrayFromText(e.target.value),
-                        }))
-                      }
-                      rows={4}
-                      className="text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="text-xs">Example Questions (uno per riga)</Label>
-                  <Textarea
-                    value={(draft.example_questions ?? []).join("\n")}
-                    onChange={(e) =>
-                      setDraft((d) => ({
-                        ...d,
-                        example_questions: arrayFromText(e.target.value),
-                      }))
-                    }
-                    rows={3}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <Label className="text-xs">Handoff To (persona_keys)</Label>
-                    <Input
-                      value={(draft.handoff_to ?? []).join(",")}
-                      onChange={(e) =>
-                        setDraft((d) => ({
-                          ...d,
-                          handoff_to: arrayFromText(e.target.value),
-                        }))
-                      }
-                      placeholder="marco,sofia"
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Panel Partners</Label>
-                    <Input
-                      value={(draft.panel_partners ?? []).join(",")}
-                      onChange={(e) =>
-                        setDraft((d) => ({
-                          ...d,
-                          panel_partners: arrayFromText(e.target.value),
-                        }))
-                      }
-                      placeholder="beatrice,marco"
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Debate Opponent</Label>
-                    <Input
-                      value={draft.debate_opponent ?? ""}
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, debate_opponent: e.target.value }))
-                      }
-                      placeholder="es. tommaso"
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <div>
-                    <Label className="text-xs">Recommended Model</Label>
-                    <Input
-                      value={draft.recommended_model ?? ""}
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, recommended_model: e.target.value }))
-                      }
-                      placeholder="anthropic/claude-3-5-sonnet"
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-xs">Sort Order</Label>
-                    <Input
-                      type="number"
-                      value={draft.sort_order ?? 0}
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, sort_order: parseInt(e.target.value) || 0 }))
-                      }
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 pt-5">
-                    <Switch
-                      checked={draft.enabled ?? true}
-                      onCheckedChange={(c) => setDraft((d) => ({ ...d, enabled: c }))}
-                    />
-                    <Label className="text-xs">Attiva</Label>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2 border-t">
-                  <Button variant="ghost" size="sm" onClick={cancelEdit}>
-                    <X className="h-3 w-3 mr-1" />
-                    Annulla
-                  </Button>
-                  <Button size="sm" onClick={saveEdit} disabled={saveMutation.isPending}>
-                    <Save className="h-3 w-3 mr-1" />
-                    Salva
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-    </div>
+      <Dialog open={!!editingKey} onOpenChange={(o) => !o && cancelEdit()}>
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto" aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>Modifica: {personas.find((p) => p.persona_key === editingKey)?.display_name} <span className="text-xs font-normal text-muted-foreground">{editingKey}</span></DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Campo per="display_name" nome="Nome"><Input {...testo("display_name")} /></Campo>
+              <Campo per="short_label" nome="Ruolo"><Input {...testo("short_label")} placeholder="es. CFO, CMO, COO..." /></Campo>
+              <Campo per="emoji" nome="Simbolo"><Input {...testo("emoji")} maxLength={4} /></Campo>
+            </div>
+            <Campo per="motto" nome="Motto (una riga)"><Input {...testo("motto")} placeholder="Es. 'Cassa prima di tutto'" /></Campo>
+            <Campo per="mission" nome="Cosa fa"><Textarea {...testo("mission")} rows={2} placeholder="Cosa fa questo assistente quando Silvio lo attiva..." /></Campo>
+            <Campo per="system_prompt_addendum" nome="Istruzioni aggiuntive"><Textarea {...testo("system_prompt_addendum")} rows={6} className="text-xs" placeholder="Linee guida aggiunte alle istruzioni di base quando questo assistente è attivo..." /></Campo>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Campo per="scope_topics" nome="Argomenti (uno per riga)"><Textarea {...elenco("scope_topics", "\n")} rows={4} className="text-xs" /></Campo>
+              <Campo per="forbidden_topics" nome="Argomenti vietati"><Textarea {...elenco("forbidden_topics", "\n")} rows={4} className="text-xs" /></Campo>
+            </div>
+            <Campo per="example_questions" nome="Domande di esempio (una per riga)"><Textarea {...elenco("example_questions", "\n")} rows={3} className="text-xs" /></Campo>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Campo per="handoff_to" nome="Passa la parola a (codici)"><Input {...elenco("handoff_to", ",")} placeholder="marco,sofia" className="text-xs" /></Campo>
+              <Campo per="panel_partners" nome="Lavora insieme a"><Input {...elenco("panel_partners", ",")} placeholder="beatrice,marco" className="text-xs" /></Campo>
+              <Campo per="debate_opponent" nome="Si confronta con"><Input {...testo("debate_opponent")} placeholder="es. tommaso" className="text-xs" /></Campo>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Campo per="recommended_model" nome="Modello consigliato"><Input {...testo("recommended_model")} placeholder="anthropic/claude-3-5-sonnet" className="text-xs" /></Campo>
+              <Campo per="sort_order" nome="Ordine"><Input id="persona-sort_order" type="number" value={draft.sort_order ?? 0} onChange={(e) => setDraft((d) => ({ ...d, sort_order: parseInt(e.target.value) || 0 }))} /></Campo>
+              <div className="flex items-center gap-2 sm:pt-5">
+                <Switch id="persona-attiva" checked={draft.enabled ?? true} onCheckedChange={(c) => setDraft((d) => ({ ...d, enabled: c }))} />
+                <Label htmlFor="persona-attiva" className="text-xs">Attivo</Label>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={cancelEdit}>Annulla</Button>
+            <Button size="sm" onClick={saveEdit} disabled={saveMutation.isPending}>Salva</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
+}
+
+function Campo({ per, nome, children }: { per: string; nome: string; children: ReactNode }) {
+  return <div className="space-y-1"><Label htmlFor={`persona-${per}`} className="text-xs">{nome}</Label>{children}</div>;
 }

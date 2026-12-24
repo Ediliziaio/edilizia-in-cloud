@@ -8,11 +8,14 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart3 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCohortData, toCohortMatrix } from "@/hooks/superadmin/useCohortData";
-import { RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { cn } from "@/lib/utils";
 import type { CohortMatrixEntry, CohortRow } from "@/hooks/superadmin/useCohortData";
 
 // ─── Costanti ────────────────────────────────────────────
@@ -30,10 +33,10 @@ interface CellStyle {
 /** Restituisce le classi Tailwind per il colore di sfondo in base alla retention */
 function retentionCellStyle(retention: number): CellStyle {
   if (retention >= 80) return { bg: "bg-green-800", text: "text-white" };
-  if (retention >= 60) return { bg: "bg-green-500", text: "text-white" };
-  if (retention >= 40) return { bg: "bg-yellow-400", text: "text-gray-900" };
-  if (retention >= 20) return { bg: "bg-orange-400", text: "text-white" };
-  return { bg: "bg-red-500", text: "text-white" };
+  if (retention >= 60) return { bg: "bg-green-600", text: "text-white" };
+  if (retention >= 40) return { bg: "bg-orange-200", text: "text-orange-950" };
+  if (retention >= 20) return { bg: "bg-orange-600", text: "text-white" };
+  return { bg: "bg-red-600", text: "text-white" };
 }
 
 // ─── Tooltip personalizzato per il grafico churn ─────────
@@ -63,14 +66,7 @@ interface CohortMatrixProps {
 }
 
 function CohortMatrix({ matrix }: CohortMatrixProps) {
-  if (matrix.length === 0) {
-    return (
-      <div className="py-12 text-center">
-        <BarChart3 className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-        <p className="text-sm text-muted-foreground">Nessun dato cohort disponibile</p>
-      </div>
-    );
-  }
+  if (matrix.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato cohort disponibile" /></CardContent></Card>;
 
   // Calcola il massimo periodo presente nei dati (fino a MAX_PERIODS)
   const maxPeriod = Math.min(
@@ -81,90 +77,49 @@ function CohortMatrix({ matrix }: CohortMatrixProps) {
   const periodHeaders = Array.from({ length: maxPeriod + 1 }, (_, i) => i);
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs border-collapse">
-        <thead>
-          <tr>
-            {/* Intestazione colonna cohort */}
-            <th className="text-left p-2 font-semibold whitespace-nowrap border-b bg-muted/40 sticky left-0 z-10">
-              Cohort
-            </th>
-            <th className="text-center p-2 font-semibold whitespace-nowrap border-b bg-muted/40">
-              Aziende
-            </th>
-            {periodHeaders.map((m) => (
-              <th
-                key={m}
-                className="text-center p-2 font-semibold whitespace-nowrap border-b bg-muted/40 min-w-[52px]"
-              >
-                Mese {m}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {matrix.map((cohort) => {
-            // Indicizza i periodi per lookup rapido
-            const periodMap = new Map(
-              cohort.periods.map((p) => [p.period, p])
-            );
-
-            return (
-              <tr key={cohort.cohortMonth} className="hover:bg-muted/20 transition-colors">
-                {/* Etichetta cohort */}
-                <td className="p-2 font-medium whitespace-nowrap border-b sticky left-0 bg-background z-10">
-                  {cohort.cohortMonth}
-                </td>
-                {/* Totale aziende */}
-                <td className="p-2 text-center border-b font-medium">
-                  {cohort.totalUsers}
-                </td>
-                {/* Celle retention */}
-                {periodHeaders.map((m) => {
-                  const period = periodMap.get(m);
-                  if (!period) {
+    <>
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="whitespace-nowrap">
+              <TableHead className="sticky left-0 z-10">Cohort</TableHead>
+              <TableHead className="text-right">Aziende</TableHead>
+              {periodHeaders.map((m) => <TableHead key={m} className="text-center">Mese {m}</TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {matrix.map((cohort) => {
+              // Indicizza i periodi per lookup rapido
+              const periodMap = new Map(cohort.periods.map((p) => [p.period, p]));
+              return (
+                <TableRow key={cohort.cohortMonth} className="whitespace-nowrap">
+                  <TableCell className="sticky left-0 z-10 font-medium">{cohort.cohortMonth}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{cohort.totalUsers}</TableCell>
+                  {periodHeaders.map((m) => {
+                    const period = periodMap.get(m);
+                    if (!period) return <TableCell key={m} className="text-center text-muted-foreground">—</TableCell>;
+                    const { bg, text } = retentionCellStyle(period.retention);
                     return (
-                      <td
-                        key={m}
-                        className="p-2 text-center border-b bg-muted text-muted-foreground"
-                      >
-                        —
-                      </td>
+                      <TableCell key={m} className="px-1 py-1 text-center" title={`${period.active} aziende attive`}>
+                        <span className={cn("block rounded px-2 py-1 text-xs font-semibold tabular-nums", bg, text)}>{period.retention}%</span>
+                      </TableCell>
                     );
-                  }
-                  const style = retentionCellStyle(period.retention);
-                  return (
-                    <td
-                      key={m}
-                      className={`p-2 text-center border-b font-semibold rounded-sm ${style.bg} ${style.text}`}
-                      title={`${period.active} aziende attive`}
-                    >
-                      {period.retention}%
-                    </td>
-                  );
-                })}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                  })}
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </CardContent></Card>
 
-      {/* Legenda colori */}
-      <div className="mt-4 flex flex-wrap gap-2 text-xs">
-        <span className="text-muted-foreground font-medium">Legenda:</span>
-        {[
-          { label: "≥ 80%", ...retentionCellStyle(80) },
-          { label: "60–79%", ...retentionCellStyle(65) },
-          { label: "40–59%", ...retentionCellStyle(45) },
-          { label: "20–39%", ...retentionCellStyle(25) },
-          { label: "< 20%", ...retentionCellStyle(10) },
-        ].map(({ label, bg, text }) => (
-          <span key={label} className={`px-2 py-0.5 rounded font-semibold ${bg} ${text}`}>
-            {label}
-          </span>
-        ))}
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-muted-foreground">Aziende rimaste:</span>
+        {([["≥ 80%", 80], ["60–79%", 65], ["40–59%", 45], ["20–39%", 25], ["< 20%", 10]] as const).map(([nome, valore]) => {
+          const { bg, text } = retentionCellStyle(valore);
+          return <span key={nome} className={cn("rounded px-2 py-0.5 font-semibold", bg, text)}>{nome}</span>;
+        })}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -203,20 +158,11 @@ interface ChurnChartProps {
 function ChurnLineChart({ rows }: ChurnChartProps) {
   const chartData = buildChurnData(rows);
 
-  if (chartData.length === 0) {
-    return (
-      <div className="py-12 text-center">
-        <BarChart3 className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-        <p className="text-sm text-muted-foreground">Nessun dato disponibile per il grafico churn</p>
-      </div>
-    );
-  }
+  if (chartData.length === 0) return <Card><CardContent className="p-0"><StatoVuoto icona={BarChart3} titolo="Nessun dato disponibile per il grafico churn" /></CardContent></Card>;
 
   return (
-    <div>
-      <p className="text-xs text-muted-foreground mb-4">
-        Retention media tra tutte le cohort per mese di attività
-      </p>
+    <Card><CardContent className="p-3">
+      <h2 className="mb-3 text-sm font-semibold">Retention media tra tutte le cohort per mese di attività</h2>
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={chartData} margin={{ top: 5, right: 16, left: -8, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
@@ -250,29 +196,16 @@ function ChurnLineChart({ rows }: ChurnChartProps) {
           />
         </LineChart>
       </ResponsiveContainer>
-    </div>
-  );
-}
-
-// ─── Skeleton loader ──────────────────────────────────────
-
-function CohortSkeleton() {
-  return (
-    <div className="space-y-3">
-      <Skeleton className="h-8 w-48" />
-      <div className="grid grid-cols-6 gap-1">
-        {Array.from({ length: 42 }).map((_, i) => (
-          <Skeleton key={i} className="h-8" />
-        ))}
-      </div>
-    </div>
+    </CardContent></Card>
   );
 }
 
 // ─── Componente principale CohortChart ───────────────────
 
-/** Visualizzazione cohort con due tab: matrice retention e grafico churn mensile */
-export function CohortChart() {
+export type VistaCohort = "matrice" | "churn";
+
+/** I numeri delle cohort e, sotto, la vista scelta in testata: chi resta mese per mese, oppure l'andamento medio. */
+export function CohortChart({ vista }: { vista: VistaCohort }) {
   const { data: rows, isLoading, isError } = useCohortData();
   const matrix = toCohortMatrix(rows ?? []);
   // Riepilogo: quante cohort, quante aziende acquisite e quante ne restano
@@ -281,57 +214,23 @@ export function CohortChart() {
   const retentionAl = (mese: number) => churn.find((p) => p.period === mese)?.retention ?? null;
   const acquisite = (rows ?? []).filter((r) => r.period_number === 0).reduce((t, r) => t + (r.total_users || 0), 0);
   const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
-  const tono = (v: number | null) => (v == null ? "spento" as const : v >= 60 ? "buono" as const : v >= 40 ? "attenzione" as const : "critico" as const);
+  const tono = (v: number | null) => (v == null ? undefined : v >= 60 ? "buono" as const : v >= 40 ? "attenzione" as const : "critico" as const);
 
+  if (isError) return (
+    <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm font-medium text-destructive">
+      Impossibile caricare i dati cohort. Riprova più tardi.
+    </p>
+  );
   return (
-    <div className="space-y-4">
-      {/* Il titolo lo dà la pagina: qui subito i numeri. */}
-      {!isError && (
-        <RigaRiepilogo
-          colonne={5}
-          voci={[
-            { etichetta: "Cohort", valore: isLoading ? "…" : matrix.length, dettaglio: "mesi di arrivo" },
-            { etichetta: "Aziende acquisite", valore: isLoading ? "…" : acquisite, dettaglio: "in tutte le cohort" },
-            { etichetta: "Restano dopo 1 mese", valore: isLoading ? "…" : pct(retentionAl(1)), tono: tono(retentionAl(1)) },
-            { etichetta: "Dopo 3 mesi", valore: isLoading ? "…" : pct(retentionAl(3)), tono: tono(retentionAl(3)) },
-            { etichetta: "Dopo 6 mesi", valore: isLoading ? "…" : pct(retentionAl(6)), tono: tono(retentionAl(6)) },
-          ]}
-        />
-      )}
-
-      {/* Stato errore */}
-      {isError && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-          <p className="text-sm text-destructive font-medium">
-            Impossibile caricare i dati cohort. Riprova più tardi.
-          </p>
-        </div>
-      )}
-
-      <Tabs defaultValue="matrice">
-        <TabsList>
-          <TabsTrigger value="matrice">Chi resta, per mese</TabsTrigger>
-          <TabsTrigger value="churn">Andamento medio</TabsTrigger>
-        </TabsList>
-
-        {/* Tab 1: Heatmap */}
-        <TabsContent value="matrice" className="mt-4">
-          {isLoading ? (
-            <CohortSkeleton />
-          ) : (
-            <CohortMatrix matrix={matrix} />
-          )}
-        </TabsContent>
-
-        {/* Tab 2: LineChart churn */}
-        <TabsContent value="churn" className="mt-4">
-          {isLoading ? (
-            <Skeleton className="h-72 w-full" />
-          ) : (
-            <ChurnLineChart rows={rows ?? []} />
-          )}
-        </TabsContent>
-      </Tabs>
-    </div>
+    <>
+      <NumeriPagina titolo="Cohort" inAttesa={isLoading} numeri={[
+        { nome: "Mesi di arrivo", valore: matrix.length },
+        { nome: "Aziende acquisite", valore: acquisite, spiega: "In tutte le cohort" },
+        { nome: "Restano dopo 1 mese", valore: pct(retentionAl(1)), tono: tono(retentionAl(1)) },
+        { nome: "Dopo 3 mesi", valore: pct(retentionAl(3)), tono: tono(retentionAl(3)) },
+        { nome: "Dopo 6 mesi", valore: pct(retentionAl(6)), tono: tono(retentionAl(6)) },
+      ]} />
+      {isLoading ? <Skeleton className="h-72 w-full rounded-xl" /> : vista === "matrice" ? <CohortMatrix matrix={matrix} /> : <ChurnLineChart rows={rows ?? []} />}
+    </>
   );
 }

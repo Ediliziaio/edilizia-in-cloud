@@ -329,7 +329,7 @@ export function DashboardSelectorBar({
         <Button
           variant="outline"
           size="sm"
-          className="h-9 gap-2 font-normal shrink-0"
+          className="h-8 shrink-0 gap-1.5 px-2.5 font-normal max-sm:gap-1 max-sm:px-2"
           aria-label={t("Seleziona dashboard")}
         >
           <LayoutGrid className="h-4 w-4 text-muted-foreground" />

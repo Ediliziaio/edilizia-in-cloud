@@ -2,6 +2,7 @@
  * La stessa veste per le viste di «Materiali e acquisti»: riquadro con titolo e azioni, numeri in cima, tabella.
  * Da telefono la tabella diventa una scheda per riga: stesso DOM, così niente è scritto due volte.
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -98,9 +99,10 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
     (r, k) => valoreDi.get(k)!(r));
   return (
     <div>
-      <div className={cn("mb-1.5 flex justify-end", barra ? "commessa-barra" : "max-sm:hidden")}>
-        {barra}
-        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
+      {/* «Colonne» sta sempre in alto a destra: se i filtri non ci stanno, vanno a capo loro. */}
+      <div className={cn("commessa-barra commessa-barra-a-scelta", !barra && "max-sm:hidden")}>
+        <div className="commessa-barra-comandi">{barra}</div>
+        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} compatto /></div>
       </div>
       {vuoto != null && !righe.length ? vuoto : <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
         testa={(c) => <TestaOrdinabile chiave={chiaveDi(c)} etichetta={c.intestazione ?? c.titolo} destra={c.destra}
@@ -131,7 +133,7 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   const aspetto = useAspettoOperativo();
   return (
     <div className={cn("commessa-table-wrap sm:overflow-x-auto", aspetto && "generale-operativo-table")}>
-      <table aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
+      <TabellaASchede aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
         <thead className="max-sm:hidden">
           <tr className="border-b">
             {colonne.map(c => testa ? <Fragment key={c.chiave ?? c.titolo}>{testa(c)}</Fragment> : (
@@ -143,7 +145,7 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
           {righe.map(r => (
             <tr key={chiave(r)}
               // Da telefono la scheda comincia sempre dal titolo, anche se in tabella la prima colonna è un'altra.
-              className={cn("hover:bg-muted/40 max-sm:flex max-sm:flex-col max-sm:py-2", onRiga && "cursor-pointer")}
+              className={cn("hover:bg-muted/40 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:py-2 max-[355px]:grid-cols-1", onRiga && "cursor-pointer")}
               onClick={onRiga ? (e) => {
                 const bersaglio = e.target;
                 // I menu e le finestre aperti da un comando della riga stanno fuori dalla riga, ma il loro
@@ -160,10 +162,10 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
                   className={cn("px-2 py-2.5 align-top sm:first:pl-2",
                     c.destra && "text-right tabular-nums",
                     c.principale
-                      ? "max-sm:order-first max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
+                      ? "max-sm:order-first max-sm:col-span-full max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
                       : "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
                     // Dopo la regola sopra: cn() tiene l'ultima classe in conflitto (max-sm:flex / max-sm:hidden).
-                    c.senzaEtichetta && "max-sm:justify-end max-sm:before:hidden",
+                    c.senzaEtichetta && "max-sm:col-start-2 max-sm:justify-end max-sm:before:hidden max-[355px]:col-start-1",
                     (c.soloComputer || vuota) && "max-sm:hidden")}>
                   {valore}
                 </td>
@@ -172,7 +174,7 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
             </tr>
           ))}
         </tbody>
-      </table>
+      </TabellaASchede>
     </div>
   );
 }

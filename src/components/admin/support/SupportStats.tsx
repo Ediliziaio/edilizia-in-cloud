@@ -1,3 +1,4 @@
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { formatSupportHours, isSupportActive } from "./supportInbox";
 
 interface SupportStatsProps {
@@ -26,25 +27,17 @@ export function SupportStats({ conversations, messages, observedAt }: SupportSta
     previousByCompany.set(message.company_id, message);
   }
 
-  const counters = [
-    { label: "Attivi", value: active.length },
-    { label: "Da rispondere", value: waiting.length },
-    { label: "Oltre SLA (4 ore)", value: waiting.filter((conversation) => conversation.agingHours > 4).length },
-    { label: "Attesa media", value: waiting.length ? formatSupportHours(totalWaitingHours / waiting.length) : "—" },
-    { label: "Attesa più lunga", value: waiting.length ? formatSupportHours(oldest) : "—" },
-    { label: "Quota con risposta", value: active.length ? Math.round((active.length - waiting.length) / active.length * 100) + "%" : "—" },
-    { label: "Tempo medio di risposta", value: responseCount ? formatSupportHours(totalResponseHours / responseCount) : "—" },
-    { label: "Risolti negli ultimi 7 giorni", value: resolved.length },
-  ];
-
+  const oltre = waiting.filter((conversation) => conversation.agingHours > 4).length;
   return (
-    <dl className="grid grid-cols-2 gap-x-5 gap-y-4 bg-muted/40 p-4 sm:grid-cols-4">
-      {counters.map(({ label, value }) => (
-        <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="mt-1 text-base font-semibold tabular-nums">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <NumeriPagina titolo="Statistiche" numeri={[
+      { nome: "Attivi", valore: active.length },
+      { nome: "Da rispondere", valore: waiting.length },
+      { nome: "Oltre 4 ore", valore: oltre, tono: oltre > 0 ? "attenzione" : "neutro" },
+      { nome: "Attesa media", valore: waiting.length ? formatSupportHours(totalWaitingHours / waiting.length) : "—" },
+      { nome: "Attesa più lunga", valore: waiting.length ? formatSupportHours(oldest) : "—" },
+      { nome: "Quota con risposta", valore: active.length ? Math.round((active.length - waiting.length) / active.length * 100) + "%" : "—" },
+      { nome: "Tempo di risposta", valore: responseCount ? formatSupportHours(totalResponseHours / responseCount) : "—", spiega: "In media, tra il messaggio del cliente e la nostra risposta" },
+      { nome: "Risolti in 7 giorni", valore: resolved.length },
+    ]} />
   );
 }

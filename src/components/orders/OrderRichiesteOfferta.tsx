@@ -85,7 +85,7 @@ export function OrderRichiesteOfferta({ orderId, orderCode, commesse }: {
         titolo={t("Richieste d’offerta")} conteggio={dellaCommessa.length}
         azioni={puoCreare ? <Button size="sm" onClick={() => setNuova(true)}><Plus className="h-4 w-4" />{commesse ? t("Nuova richiesta sulla generale") : t("Nuova richiesta")}</Button> : undefined}
         numeri={dellaCommessa.length > 0 ? (
-          <ContatoriFiltro etichetta={t("Richieste per stato")} attivo={filtro} onScegli={setFiltro} voci={[
+          <ContatoriFiltro etichetta={t("Richieste per stato")} tutti={t("Tutte")} totale={dellaCommessa.length} attivo={filtro} onScegli={setFiltro} voci={[
             { chiave: "aperte", etichetta: t("Aperte"), valore: conta("aperte") },
             { chiave: "attesa", etichetta: t("In attesa di risposta"), valore: conta("attesa"), avviso: true },
             { chiave: "offerte", etichetta: t("Con offerte"), valore: conta("offerte") },

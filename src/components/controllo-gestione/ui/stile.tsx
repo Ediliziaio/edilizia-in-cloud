@@ -103,7 +103,7 @@ export function StrisciaNumeri({ children, className, fuori }: { children: React
 }
 
 /** Contenitore di una tabella dentro un riquadro. */
-export const TABELLA = "overflow-x-auto rounded-lg border";
+export const TABELLA = "overflow-x-auto rounded-xl border bg-card";
 
 /** Subtotale importante di una tabella: fondo appena più scuro, niente colore. */
 export const RIGA_FORTE = "bg-muted/60 font-semibold";

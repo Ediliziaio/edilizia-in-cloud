@@ -1,22 +1,15 @@
-/**
- * KbQualityTab — Lista chunks problematici dalla view v_kb_quality_alerts.
- *
- * Tipi alert:
- *   - expired:           valid_until passato
- *   - stale_unverified:  mai verificato o >180gg
- *   - orphaned:          0 hits da >30gg
- *   - too_short:         <100 char
- *   - too_long:          >8000 char
- *   - low_similarity:    avg retrieval similarity <0.40
- */
-
+/** I brani della base di conoscenza con un problema (`v_kb_quality_alerts`): scaduti, mai verificati, mai usati… */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertTriangle, Clock, FileWarning, Hash, TrendingDown, Trash2 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 interface QualityAlert {
   id: string;
@@ -35,24 +28,20 @@ interface QualityAlert {
   avg_retrieval_similarity: number | null;
 }
 
-const ALERT_CFG: Record<string, { label: string; icon: LucideIcon; description: string }> = {
-  expired:           { label: "Scaduto",          icon: AlertTriangle, description: "valid_until già passato — l'LLM potrebbe rispondere info obsolete" },
-  stale_unverified:  { label: "Da verificare",    icon: Clock,         description: "Mai verificato o non rivisto da >180 giorni" },
-  orphaned:          { label: "Orfano",           icon: Trash2,        description: "Mai usato (0 hits) da >30 giorni — potenzialmente da rimuovere" },
-  too_short:         { label: "Troppo corto",     icon: FileWarning,   description: "<100 caratteri — embedding poco informativo" },
-  too_long:          { label: "Troppo lungo",     icon: FileWarning,   description: ">8000 caratteri — splittare in chunks" },
-  low_similarity:    { label: "Bassa qualità",    icon: TrendingDown,  description: "Retrieval similarity media <0.40 — riformula o rimuovi" },
+const PROBLEMI: Record<string, { nome: string; perche: string }> = {
+  expired:          { nome: "Scaduto",       perche: "La data di validità è passata: l'AI potrebbe dire cose vecchie" },
+  stale_unverified: { nome: "Da verificare", perche: "Mai verificato, o non rivisto da più di 180 giorni" },
+  orphaned:         { nome: "Mai usato",     perche: "Nessuno lo trova da più di 30 giorni: forse si può togliere" },
+  too_short:        { nome: "Troppo corto",  perche: "Meno di 100 caratteri: l'AI fatica a trovarlo" },
+  too_long:         { nome: "Troppo lungo",  perche: "Più di 8.000 caratteri: meglio dividerlo" },
+  low_similarity:   { nome: "Poco preciso",  perche: "Somiglia poco alle domande per cui viene trovato: va riscritto o tolto" },
 };
 
-const SEVERITY_COLOR: Record<QualityAlert["severity"], string> = {
-  critical: "border-rose-300 text-rose-700 bg-rose-50",
-  warning:  "border-amber-300 text-amber-700 bg-amber-50",
-  info:     "border-blue-300 text-blue-700 bg-blue-50",
-  ok:       "border-emerald-300 text-emerald-700 bg-emerald-50",
-};
+const TONI: Record<QualityAlert["severity"], TonoNumero> = { critical: "critico", warning: "attenzione", info: "neutro", ok: "buono" };
 
 export function KbQualityTab() {
-  const { data: alerts, isLoading } = useQuery({
+  const [tipo, setTipo] = useState("all");
+  const { data: alerts, isLoading, error } = useQuery({
     queryKey: ["admin-kb-quality"],
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -72,7 +61,6 @@ export function KbQualityTab() {
     },
   });
 
-  // Aggregazione per tipo
   const byType = (alerts ?? []).reduce<Record<string, number>>((acc, a) => {
     acc[a.alert_type] = (acc[a.alert_type] ?? 0) + 1;
     return acc;
@@ -82,118 +70,53 @@ export function KbQualityTab() {
   const warning = alerts?.filter((a) => a.severity === "warning").length ?? 0;
   const info = alerts?.filter((a) => a.severity === "info").length ?? 0;
 
+  const visti = (alerts ?? []).filter((a) => tipo === "all" || a.alert_type === tipo);
+  const quanti = alerts?.length ?? 0;
+
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-lg font-semibold">Quality Alerts</h3>
-        <p className="text-xs text-muted-foreground">
-          Chunks della KB con problemi: scaduti, non verificati, orfani, troppo corti/lunghi, bassa retrieval quality.
-        </p>
-      </div>
-
-      {/* Summary */}
-      {alerts && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-          <Card>
-            <CardContent className="p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Totali</p>
-              <p className="text-2xl font-bold mt-0.5">{alerts.length}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Critici</p>
-              <p className={`text-2xl font-bold mt-0.5 ${critical > 0 ? "text-rose-600" : "text-muted-foreground"}`}>
-                {critical}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Warning</p>
-              <p className={`text-2xl font-bold mt-0.5 ${warning > 0 ? "text-amber-600" : "text-muted-foreground"}`}>
-                {warning}
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-3">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Info</p>
-              <p className="text-2xl font-bold mt-0.5 text-muted-foreground">{info}</p>
-            </CardContent>
-          </Card>
-        </div>
+    <>
+      {error && <Avviso critico>Non riesco a leggere i problemi: {(error as Error).message}</Avviso>}
+      <NumeriPagina inAttesa={isLoading} numeri={[
+        { nome: "Da sistemare", valore: quanti, spiega: quanti === 500 ? "Mostrati i primi 500" : undefined },
+        { nome: "Gravi", valore: critical, tono: critical > 0 ? "critico" : "neutro" },
+        { nome: "Da guardare", valore: warning, tono: warning > 0 ? "attenzione" : "neutro" },
+        { nome: "Minori", valore: info },
+      ]} />
+      {quanti > 0 && (
+        <BarraElenco label="Filtra i problemi" destra={<p className="flex h-8 items-center text-xs text-muted-foreground">{visti.length} brani</p>}>
+          <Select value={tipo} onValueChange={setTipo}>
+            <SelectTrigger aria-label="Problema" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tutti i problemi</SelectItem>
+              {Object.entries(byType).map(([t, n]) => <SelectItem key={t} value={t}>{PROBLEMI[t]?.nome ?? t} ({n})</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </BarraElenco>
       )}
-
-      {/* Breakdown per tipo */}
-      {Object.keys(byType).length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(byType).map(([type, count]) => {
-            const cfg = ALERT_CFG[type];
-            if (!cfg) return null;
-            const Icon = cfg.icon;
-            return (
-              <Badge key={type} variant="outline" className="text-xs py-1.5 px-2">
-                <Icon className="h-3 w-3 mr-1.5" />
-                {cfg.label}: <strong className="ml-1">{count}</strong>
-              </Badge>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Lista alert */}
-      {isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-          <Skeleton className="h-16" />
-        </div>
-      ) : !alerts || alerts.length === 0 ? (
-        <Card>
-          <CardContent className="p-6 text-center">
-            <p className="text-sm text-emerald-600 font-medium">✓ Nessun alert qualità</p>
-            <p className="text-xs text-muted-foreground mt-1">
-              Tutti i chunks della KB sono in buono stato.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-1.5">
-          {alerts.map((a) => {
-            const cfg = ALERT_CFG[a.alert_type];
-            const Icon = cfg?.icon ?? Hash;
-            return (
-              <Card key={a.id}>
-                <CardContent className="p-3 flex items-start gap-3">
-                  <Badge variant="outline" className={`shrink-0 mt-0.5 ${SEVERITY_COLOR[a.severity]}`}>
-                    <Icon className="h-3 w-3 mr-1" />
-                    {cfg?.label ?? a.alert_type}
-                  </Badge>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{a.title || "(senza titolo)"}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {cfg?.description}
-                    </p>
-                    <div className="flex flex-wrap gap-2 mt-1.5 text-[10px] text-muted-foreground">
-                      <span className="font-mono">chunk:{a.chunk_id}</span>
-                      {a.category_path && <span>📂 {a.category_path}</span>}
-                      <span>{a.estimated_tokens.toLocaleString("it-IT")} tokens</span>
-                      <span>{a.hits_count ?? 0} hits</span>
-                      {a.avg_retrieval_similarity !== null && (
-                        <span>sim media {(a.avg_retrieval_similarity * 100).toFixed(0)}%</span>
-                      )}
-                      {a.valid_until && (
-                        <span>scade: {new Date(a.valid_until).toLocaleDateString("it-IT")}</span>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? <Skeleton className="m-4 h-48" /> : visti.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{error ? "Elenco non disponibile." : "Nessun problema: tutti i brani sono in buono stato."}</p>
+          ) : (
+            <ElencoTabella
+              nome="Brani da sistemare"
+              righe={visti}
+              chiave={(a) => `${a.id}-${a.alert_type}`}
+              colonne={[
+                { titolo: "Documento", cella: (a) => a.title || "(senza titolo)", classe: "max-w-80 truncate", suggerimento: (a) => a.title },
+                { titolo: "Problema", cella: (a) => <Stato tono={TONI[a.severity]} title={PROBLEMI[a.alert_type]?.perche}>{PROBLEMI[a.alert_type]?.nome ?? a.alert_type}</Stato>, telefono: "destra" },
+                { titolo: "Perché", cella: (a) => PROBLEMI[a.alert_type]?.perche ?? "—", telefono: "intera", classe: "max-w-72 truncate xl:max-w-md", suggerimento: (a) => PROBLEMI[a.alert_type]?.perche },
+                { titolo: "Categoria", cella: (a) => a.category_path ?? "—" },
+                { titolo: "Token", numero: true, cella: (a) => a.estimated_tokens.toLocaleString("it-IT") },
+                { titolo: "Usi", numero: true, cella: (a) => a.hits_count ?? 0 },
+                { titolo: "Somiglianza", numero: true, cella: (a) => a.avg_retrieval_similarity !== null ? `${(a.avg_retrieval_similarity * 100).toFixed(0)}%` : "—" },
+                { titolo: "Scade", cella: (a) => a.valid_until ? new Date(a.valid_until).toLocaleDateString("it-IT") : "—" },
+                { titolo: "Codice", cella: (a) => a.chunk_id, classe: "max-w-40 truncate text-xs text-muted-foreground", suggerimento: (a) => a.chunk_id, telefono: "no" },
+              ]}
+            />
+          )}
+        </CardContent>
+      </Card>
+    </>
   );
 }

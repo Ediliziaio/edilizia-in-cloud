@@ -20,7 +20,7 @@ interface HistoryRow {
 function getScoreConfig(score: number | null | undefined, health: string | undefined) {
   if (score == null) return { color: "text-muted-foreground", bg: "bg-muted/50", stroke: "stroke-muted-foreground/30", label: "N/D" };
   if (health === "healthy") return { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500/10", stroke: "stroke-emerald-500", label: "In salute" };
-  if (health === "at_risk") return { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500/10", stroke: "stroke-amber-500", label: "A Rischio" };
+  if (health === "at_risk") return { color: "text-orange-600 dark:text-orange-400", bg: "bg-orange-500/10", stroke: "stroke-orange-500", label: "A Rischio" };
   if (health === "critical") return { color: "text-destructive", bg: "bg-destructive/10", stroke: "stroke-destructive", label: "Critico" };
   return { color: "text-muted-foreground", bg: "bg-muted/50", stroke: "stroke-muted-foreground/30", label: "N/D" };
 }

@@ -275,7 +275,7 @@ export const OpportunityListView = memo(function OpportunityListView({
           </p>
         ) : (
           <>
-          <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card">
+          <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card">
             {mobileOpportunities.map((opp: any) => {
               const contact = opp.marketing_contacts;
               const fullName = contact

@@ -5,9 +5,11 @@
  * URL: signed URL 1 anno di scadenza.
  */
 import { useState, useRef, useCallback } from "react";
-import { Upload, Trash2, ImageIcon, Loader2, CheckCircle2 } from "lucide-react";
+import { Upload, Trash2, ImageIcon, Loader2 } from "lucide-react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
+import { Riquadro } from "./Riquadro";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/utils/logger";
@@ -220,89 +222,37 @@ export function CompanyLogoUploader({ company, onLogoUpdated }: CompanyLogoUploa
   const currentLogo = company.logo_url;
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm flex items-center gap-2">
-          <ImageIcon className="h-4 w-4 text-primary" />
-          Logo Aziendale
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Anteprima */}
-        <div className="flex items-center gap-4">
-          <div className="h-20 w-20 flex-shrink-0 rounded-lg border border-border bg-muted flex items-center justify-center overflow-hidden">
-            {currentLogo ? (
-              <img loading="lazy"
-                src={currentLogo}
-                alt={company.name}
-                className="h-full w-full object-contain p-1"
-              />
-            ) : (
-              <ImageIcon className="h-8 w-8 text-muted-foreground" />
-            )}
+    <Riquadro titolo="Logo Aziendale" nota={currentLogo ? undefined : "Nessun logo caricato"}>
+      <div className="space-y-2 p-3">
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted">
+            {currentLogo ? <img loading="lazy" src={currentLogo} alt={company.name} className="h-full w-full object-contain p-1" /> : <ImageIcon className="h-6 w-6 text-muted-foreground" />}
           </div>
-
-          <div className="flex-1 min-w-0">
-            {currentLogo ? (
-              <p className="text-xs text-green-600 flex items-center gap-1 mb-2">
-                <CheckCircle2 className="h-3 w-3" /> Logo presente
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground mb-2">Nessun logo caricato</p>
-            )}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isUploading || isRemoving}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {isUploading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Upload className="h-3.5 w-3.5" />
-                )}
-                {isUploading ? "Caricamento..." : currentLogo ? "Cambia" : "Carica"}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isUploading || isRemoving} onClick={() => fileInputRef.current?.click()}>
+              {isUploading ? <Loader2 className="animate-spin" /> : <Upload />}
+              {isUploading ? "Caricamento..." : currentLogo ? "Cambia" : "Carica"}
+            </Button>
+            {currentLogo && (
+              <Button type="button" variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} text-destructive hover:text-destructive`} disabled={isUploading || isRemoving} onClick={handleRemove}>
+                {isRemoving ? <Loader2 className="animate-spin" /> : <Trash2 />}Rimuovi
               </Button>
-              {currentLogo && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isUploading || isRemoving}
-                  onClick={handleRemove}
-                  className="text-destructive hover:text-destructive"
-                >
-                  {isRemoving ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-3.5 w-3.5" />
-                  )}
-                  Rimuovi
-                </Button>
-              )}
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Drop Zone */}
         <div
           onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={[
-            "border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors",
-            isDragOver
-              ? "border-primary bg-primary/5 text-primary"
-              : "border-muted-foreground/25 hover:border-primary/50 text-muted-foreground",
-          ].join(" ")}
+          className={cn(
+            "cursor-pointer rounded-lg border border-dashed p-2 text-center text-xs text-muted-foreground transition-colors",
+            isDragOver ? "border-orange-400 bg-orange-50 dark:bg-orange-950/40" : "hover:border-orange-300",
+          )}
         >
-          <Upload className="h-5 w-5 mx-auto mb-1" />
-          <p className="text-xs font-medium">Trascina qui o clicca per selezionare</p>
-          <p className="text-xs mt-0.5">PNG · JPG · WEBP · GIF — max 10 MB</p>
-          <p className="text-xs text-primary/70 mt-0.5">Ridimensionato automaticamente a 400×400 WebP</p>
+          <p className="font-medium">Trascina qui o clicca per selezionare</p>
+          <p>PNG · JPG · WEBP · GIF — max 10 MB, ridimensionato automaticamente a 400×400 WebP</p>
         </div>
 
         <input
@@ -312,7 +262,7 @@ export function CompanyLogoUploader({ company, onLogoUpdated }: CompanyLogoUploa
           onChange={handleFileChange}
           className="hidden"
         />
-      </CardContent>
-    </Card>
+      </div>
+    </Riquadro>
   );
 }

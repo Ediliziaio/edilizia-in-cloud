@@ -39,7 +39,7 @@ const ROLE_COLORS: Record<AppRole, string> = {
   company_admin: "bg-blue-100 text-blue-800",
   company_staff: "bg-purple-100 text-purple-800",
   customer: "bg-green-100 text-green-800",
-  employee: "bg-amber-100 text-amber-800",
+  employee: "bg-orange-100 text-orange-800",
   subcontractor: "bg-orange-100 text-orange-800",
   salesperson: "bg-cyan-100 text-cyan-800",
   call_center: "bg-indigo-100 text-indigo-800",
@@ -48,7 +48,7 @@ const ROLE_COLORS: Record<AppRole, string> = {
   platform_manager: "bg-violet-100 text-violet-800",
   platform_sales: "bg-emerald-100 text-emerald-800",
   platform_support: "bg-sky-100 text-sky-800",
-  platform_marketing: "bg-amber-100 text-amber-800",
+  platform_marketing: "bg-orange-100 text-orange-800",
   platform_implementation: "bg-rose-100 text-rose-800",
   platform_callcenter: "bg-teal-100 text-teal-800",
   multi_company_user: "bg-teal-100 text-teal-800",
@@ -338,7 +338,7 @@ export function QuickLoginPopover() {
                           </div>
                           <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                           {user.company_name && (
-                            <p className="text-xs text-muted-foreground/70 truncate">
+                            <p className="text-xs text-muted-foreground truncate">
                               {user.company_name}
                             </p>
                           )}

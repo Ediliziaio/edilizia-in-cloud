@@ -245,10 +245,10 @@ export function PurchaseOrderItemRow({
               }} />
           </details></>
         ) : (
-          <span className="block whitespace-pre-line px-2 py-1">{item.description}</span>
+          <span className="block whitespace-pre-line px-2 py-1 sm:whitespace-pre">{item.description}</span>
         )}
         {item.misure_testo && (
-          <span className="block whitespace-pre-line px-2 pb-1 text-xs text-slate-600">{item.misure_testo}</span>
+          <span className="block whitespace-pre-line px-2 pb-1 text-xs text-slate-600 sm:whitespace-pre">{item.misure_testo}</span>
         )}
         {riepilogoDestinazioni && (
           <span className="block px-2 pb-1 text-xs text-muted-foreground">{riepilogoDestinazioni}</span>

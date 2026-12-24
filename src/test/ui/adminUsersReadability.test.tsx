@@ -51,7 +51,7 @@ describe("Leggibilità della pagina Utenti", () => {
   });
   it("tiene il riepilogo in un pannello a richiesta", () => {
     mostra();
-    expect(screen.getByText("224 account")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Utenti", level: 2 }).closest("section")).toHaveTextContent(/Account\s*224/);
     expect(screen.queryByLabelText("Riepilogo account")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Riepilogo" }));
     expect(screen.getByLabelText("Riepilogo account")).toHaveTextContent("224 account totali");

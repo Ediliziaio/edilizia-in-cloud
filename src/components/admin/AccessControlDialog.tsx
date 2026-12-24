@@ -159,12 +159,12 @@ export function AccessControlDialog({
             {isLoading ? (
               <span className="flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Verifica stato…</span>
             ) : !hasAccount ? (
-              <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-amber-700"><AlertCircle className="h-3 w-3" /> Nessun account ancora</Badge>
+              <Badge variant="outline" className="gap-1 border-orange-300 bg-orange-50 text-orange-700"><AlertCircle className="h-3 w-3" /> Nessun account ancora</Badge>
             ) : (
               <>
                 {status?.email_confirmed
                   ? <Badge variant="outline" className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700"><ShieldCheck className="h-3 w-3" /> Email confermata</Badge>
-                  : <Badge variant="outline" className="gap-1 border-amber-300 bg-amber-50 text-amber-700"><ShieldAlert className="h-3 w-3" /> Email da confermare</Badge>}
+                  : <Badge variant="outline" className="gap-1 border-orange-300 bg-orange-50 text-orange-700"><ShieldAlert className="h-3 w-3" /> Email da confermare</Badge>}
                 {banned && <Badge variant="outline" className="gap-1 border-red-300 bg-red-50 text-red-700"><ShieldAlert className="h-3 w-3" /> Bloccato</Badge>}
                 {status?.last_sign_in_at && (
                   <span className="text-muted-foreground">Ultimo accesso {new Date(status.last_sign_in_at).toLocaleDateString("it-IT")}</span>

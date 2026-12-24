@@ -1,5 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import "./TabellaDocumentiCantiere.css";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { ArrowUpRight, Download, Loader2 } from "lucide-react";
@@ -50,6 +52,8 @@ const STATI: Record<string, { label: string; classe: string }> = {
   },
 };
 
+const TONO: Record<string, TonoStato> = { inviato: "arancio", approvato: "verde", rifiutato: "rosso", bozza: "grigio", firmata: "blu" };
+
 const statoDocumento = (d: DocumentoCantiere) =>
   STATI[d.tipo === "giornale" ? statoGiornale(d.riga) : statoDi(d.riga)];
 const cantiereDi = (d: DocumentoCantiere) =>
@@ -95,6 +99,7 @@ export function TabellaDocumentiCantiere({
   /* La colonna «Tipo» distingue rapportino e pagina di giornale. Dove arrivano solo rapportini
      — l'elenco di Commesse → Rapportini, dal 30/11/2026 — direbbe sempre la stessa parola:
      si toglie, invece di sprecare larghezza in una tabella già fitta. */
+  const telefono = useIsMobile();
   const conTipo = righe.some((d) => d.tipo === "giornale");
   const [pagina, setPagina] = useState(0);
   const pagine = Math.max(1, Math.ceil(righe.length / 50));
@@ -106,30 +111,70 @@ export function TabellaDocumentiCantiere({
     { chiave: "stato", titolo: t("Stato"), valore: (d) => t(statoDocumento(d).label), classe: "w-[6.5rem] px-3 py-2 font-medium" },
     ...(conTipo ? [{ chiave: "tipo", titolo: t("Tipo"), valore: (d: DocumentoCantiere) => d.tipo, classe: "w-32 px-3 py-2 font-medium" }] : []),
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (d) => commessaInColonna(d.riga.order), classe: "w-40 px-3 py-2 font-medium" },
-    { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-[8.25rem] px-3 py-2 font-medium" },
+    { chiave: "cliente", titolo: t("Cliente"), valore: (d) => clienteCommessa(d.riga.order) || null, classe: "w-48 px-3 py-2 font-medium" },
     { chiave: "descrizione_commessa", titolo: t("Descrizione commessa"), spenta: true, valore: (d) => d.riga.order?.description?.trim() || null, classe: "w-44 px-3 py-2 font-medium" },
     { chiave: "indirizzo", titolo: t("Indirizzo"), spenta: true, valore: (d) => (d.riga.order as RapportinoRiga["order"])?.work_address?.trim() || null, classe: "w-40 px-3 py-2 font-medium" },
     { chiave: "lavori", titolo: t("Lavori eseguiti"), valore: (d) => descrizioneDi(d), classe: "px-3 py-2 font-medium" },
-    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-[8.25rem] px-3 py-2 font-medium" },
+    { chiave: "persone", titolo: t("Persone / presenze"), valore: (d) => (d.tipo === "giornale" ? d.riga.personale_presente ?? null : personeDi(d.riga).length), classe: "w-60 px-3 py-2 font-medium" },
     { chiave: "ore", titolo: t("Ore"), destra: true, valore: (d) => (d.tipo === "giornale" ? null : oreDi(d.riga)), classe: "w-16 px-3 py-2 font-medium" },
     { chiave: "foto", titolo: t("Foto"), destra: true, valore: (d) => fotoDi(d) || null, classe: "w-14 px-3 py-2 font-medium" },
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, classe: cn(azioniRiga ? "w-[7.25rem]" : "w-20", "px-3 py-2 font-medium") },
   ]);
   const ordinate = tab.ordina(righe);
+  const vistaTelefono = () => (
+    <>
+      {selezione && selezione.quanti > 0 && (
+        <label className="flex min-h-10 items-center gap-3 border-b px-3 text-xs text-muted-foreground">
+          <Checkbox aria-label={t("Seleziona tutti i rapportini da approvare")} checked={selezione.tuttiScelti ? true : selezione.alcuniScelti ? "indeterminate" : false} onCheckedChange={() => selezione.onTutti()} />
+          {t("Seleziona tutti i rapportini da approvare")}
+        </label>
+      )}
+      <ElencoTelefono etichetta={t("Elenco rapportini")}>
+        {ordinate.slice(attuale * 50, (attuale + 1) * 50).map((d) => {
+          const giornale = d.tipo === "giornale";
+          const stato = giornale ? statoGiornale(d.riga) : statoDi(d.riga);
+          const presenti = giornale
+            ? d.riga.personale_presente != null && t("{n} presenze", { n: d.riga.personale_presente })
+            : personeDi(d.riga).map((p) => p.nome).join(", ");
+          const scelta = selezione && !giornale && selezione.selezionabile(d.riga);
+          const foto = fotoDi(d);
+          return (
+            <RigaElenco
+              key={d.chiave}
+              segno={scelta && (
+                <Checkbox aria-label={t("Seleziona il rapportino: {cantiere}, {data}", { cantiere: cantiereDi(d), data: d.data })}
+                  checked={selezione.scelti.has(d.riga.id)} onCheckedChange={() => selezione.onAlterna(d.riga.id)} />
+              )}
+              scelta={!!scelta && selezione.scelti.has(d.riga.id)}
+              titolo={commessaInColonna(d.riga.order) || (giornale ? nomeCantiereGiornale(d.riga) : nomeCantiere(d.riga))}
+              nota={note(format(parseISO(d.data), "dd/MM/yyyy"), giornale && t("Giornale lavori"), clienteCommessa(d.riga.order))}
+              altraNota={note(presenti, descrizioneDi(d) || t("Nessuna descrizione"), foto > 0 && t("{n} foto", { n: foto }))}
+              valore={giornale ? null : `${oreDi(d.riga).toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} h`}
+              stato={<StatoRiga tono={TONO[stato]}>{t(STATI[stato].label)}</StatoRiga>}
+              etichetta={t(giornale ? "Apri giornale lavori: {cantiere}, {data}" : "Apri rapportino: {cantiere}, {data}", { cantiere: cantiereDi(d), data: d.data })}
+              {...(giornale ? { href: linkGiornale(d.riga) } : { onApri: () => onApri(d.riga.id) })}
+            />
+          );
+        })}
+      </ElencoTelefono>
+    </>
+  );
   return (
     <>
+      {telefono ? vistaTelefono() : <>
       <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
       <div className="documenti-cantiere overflow-x-auto">
         <table
           aria-label={t("Elenco rapportini")}
           className="w-full table-fixed border-collapse text-sm"
           // «Lavori eseguiti» prende lo spazio che resta: ogni colonna accesa allarga la tabella, o sparirebbe.
-          style={{ minWidth: 1010 + (tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) }}
+          // Una riga sola per rapportino (24/12/2026): se lo schermo è stretto la tabella scorre, non va a capo.
+          style={{ "--colonne-accese": `${(tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) + (conTipo ? 90 : 0)}px` } as CSSProperties}
         >
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
             <tr>
               {selezione && (
-                <th scope="col" className="w-10 px-3 py-2">
+                <th scope="col" data-colonna="scelta" className="w-10 px-3 py-2">
                   <Checkbox
                     aria-label={t("Seleziona tutti i rapportini da approvare")}
                     disabled={selezione.quanti === 0}
@@ -151,10 +196,10 @@ export function TabellaDocumentiCantiere({
               const cantiere = cantiereDi(d);
               const commessa = d.riga.order as RapportinoRiga["order"];
               const interoCantiere = [...new Set([commessaInColonna(commessa), clienteCommessa(commessa), commessa?.description?.trim()])].filter(Boolean).join(" · ");
-              const vistaCantiere = <span className="line-clamp-2 break-words">{commessaInColonna(commessa)}</span>;
+              const vistaCantiere = <span className="block truncate">{commessaInColonna(commessa)}</span>;
               const testoBreve = (voce: string, testo: string | null | undefined) => (
-                <td data-voce={voce} className={cn("break-words px-3 py-2 text-slate-600", !testo && "vuota")} title={testo || undefined}>
-                  <span className="whitespace-normal line-clamp-2">{testo || "—"}</span>
+                <td data-voce={voce} className={cn("px-3 text-slate-600", !testo && "vuota")} title={testo || undefined}>
+                  <span className="testo-documento block truncate">{testo || "—"}</span>
                 </td>
               );
               const descrizione = descrizioneDi(d) || t("Nessuna descrizione");
@@ -217,7 +262,7 @@ export function TabellaDocumentiCantiere({
                       <td data-voce="cantiere" className="min-w-0 px-3">
                         {d.tipo === "giornale" ? (
                           <Link
-                            className="block whitespace-normal py-2 font-medium text-slate-900 hover:underline"
+                            className="block py-2 font-medium text-slate-900 hover:underline"
                             title={interoCantiere}
                             aria-label={etichetta}
                             to={linkGiornale(d.riga)}
@@ -227,7 +272,7 @@ export function TabellaDocumentiCantiere({
                         ) : (
                           <button
                             type="button"
-                            className="block w-full whitespace-normal py-2 text-left font-medium text-slate-900 hover:underline"
+                            className="block w-full py-2 text-left font-medium text-slate-900 hover:underline"
                             title={interoCantiere}
                             aria-label={etichetta}
                             onClick={(e) => {
@@ -244,13 +289,13 @@ export function TabellaDocumentiCantiere({
                     descrizione_commessa: testoBreve("descrizione_commessa", commessa?.description?.trim()),
                     indirizzo: testoBreve("indirizzo", commessa?.work_address?.trim()),
                     lavori: (
-                      <td data-voce="lavori" className="break-words px-3 py-2 text-slate-700">
-                        <span className="whitespace-normal line-clamp-2" title={descrizione}>{descrizione}</span>
+                      <td data-voce="lavori" className="px-3 text-slate-700">
+                        <span className="testo-documento block truncate" title={descrizione}>{descrizione}</span>
                       </td>
                     ),
                     persone: (
-                      <td data-voce="persone" className="break-words px-3 py-2 text-xs text-slate-600" title={persone}>
-                        <span className="whitespace-normal line-clamp-2">{persone}</span>
+                      <td data-voce="persone" className="px-3 text-xs text-slate-600" title={persone}>
+                        <span className="testo-documento block truncate">{persone}</span>
                       </td>
                     ),
                     ore: (
@@ -318,6 +363,7 @@ export function TabellaDocumentiCantiere({
           </tbody>
         </table>
       </div>
+      </>}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-xs text-slate-500">
         <span>
           {t("{da}–{a} di {totale} documenti", { da: attuale * 50 + 1, a: Math.min((attuale + 1) * 50, righe.length), totale: righe.length })}

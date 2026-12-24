@@ -207,7 +207,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
           onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
       </BarraElenco>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
-      <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
+      <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (
           <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">
             {search.trim()
@@ -301,10 +301,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               paged.map((apt, idx) => (
                 <TableRow
                   key={apt.id}
-                  className={cn(
-                    "cursor-pointer transition-colors",
-                    idx % 2 === 1 ? "bg-muted/30 hover:bg-muted/60" : "hover:bg-muted/40"
-                  )}
+                  className="cursor-pointer transition-colors hover:bg-muted/40"
                   onClick={() => onClickAppointment(apt)}
                 >
                   <TableCell className="text-muted-foreground text-xs">
@@ -330,11 +327,12 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Select
                       disabled={readOnly}
-                      value={apt.status}
+                      // Uno stato che non è fra i nostri (importato da fuori) lascia scritto «Stato», non un riquadro vuoto.
+                      value={MARKETING_APPOINTMENT_STATUS_OPTIONS.some((o) => o.value === apt.status) ? apt.status : ""}
                       onValueChange={(v) => handleStatusChange(apt.id, v)}
                     >
-                      <SelectTrigger className="h-7 text-xs w-32">
-                        <SelectValue />
+                      <SelectTrigger className="h-7 text-xs w-32" aria-label={tr("Stato")}>
+                        <SelectValue placeholder={tr("Stato")} />
                       </SelectTrigger>
                       <SelectContent>
                         {MARKETING_APPOINTMENT_STATUS_OPTIONS.map((option) => (

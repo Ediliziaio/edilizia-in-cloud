@@ -4,15 +4,15 @@ import { assessment } from "@/lib/customer-os/csQuality";
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Clock, Users, Loader2 } from 'lucide-react';
+import { AlertTriangle, Clock, Loader2 } from 'lucide-react';
 import { useSuperAdminPermissions } from '@/hooks/useSuperAdminPermissions';
 import { AccessDenied } from '@/components/admin/AccessDenied';
-import { CustomerSuccessSectionHeader } from '@/components/admin/support/CustomerSuccessSection';
+import { NumeriPagina } from '@/components/admin/NumeriPagina';
+import { ElencoTabella } from '@/components/admin/ai-shared/ElencoTabella';
+import { Avviso, Riquadro, Stato } from '@/components/admin/ai-shared/Pezzi';
 import { queryKeys } from '@/lib/queryKeys';
+import { cn } from '@/lib/utils';
 
 interface CSData {
   portfolio: { id: string; name: string; status: string }[];
@@ -137,142 +137,64 @@ export default function AdminCSDashboard() {
 
   if (isError || !data) {
     return (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm">
-        Impossibile caricare gli indicatori.
-        <Button size="sm" variant="outline" onClick={() => void refetch()}>Riprova</Button>
-      </div>
+      <Avviso critico azioni={<Button size="sm" variant="outline" onClick={() => void refetch()}>Riprova</Button>}>Impossibile caricare gli indicatori.</Avviso>
     );
   }
 
-  const kpis = [
-    { label: 'Aziende attive', value: data.activeCompanies, icon: Users, color: 'text-primary' },
-    { label: 'Aziende in prova', value: data.trialCompanies, icon: Clock, color: 'text-amber-600' },
-    {
-      label: 'Da verificare · attive e in prova',
-      value: data.atRisk || (data.missing ? "—" : 0),
-      icon: AlertTriangle,
-      color: (data?.atRisk ?? 0) > 0 ? 'text-destructive' : 'text-muted-foreground',
-    },
-  ];
+  const vecchi = (data.healthAgeHours ?? 0) > 24;
+  const accesso = (id: string) => Date.parse(access.data?.[id] ?? "") || 0;
 
   return (
-    <div className="space-y-3">
-      <CustomerSuccessSectionHeader title="Indicatori" description="Controlla la coda di assistenza e l’andamento delle aziende." />
+    <>
+      <NumeriPagina titolo="Indicatori" destra={(
+        <span className="text-xs text-muted-foreground">
+          {data.lastCalculatedAt ? <>Punteggi del {new Date(data.lastCalculatedAt + 'T12:00:00').toLocaleDateString('it-IT')}{vecchi && <Stato tono="attenzione"> · dati da aggiornare</Stato>}</> : "Nessun punteggio disponibile"}
+        </span>
+      )} numeri={[
+        ...(permissions.can_manage_tickets ? [
+          { nome: "Da gestire", valore: ticketStats.data?.active ?? "—", spiega: "Ticket aperti · Apri ticket", to: "/admin/cs" },
+          { nome: "Da rispondere", valore: ticketStats.data?.waiting ?? "—", spiega: "Ticket in attesa di una nostra risposta · Apri ticket", to: "/admin/cs" },
+          { nome: "Oltre 4 ore", valore: ticketStats.data?.overdue ?? "—", spiega: "In attesa da oltre 4 ore · Apri ticket", tono: "attenzione" as const, to: "/admin/cs" },
+        ] : []),
+        { nome: "Attive", valore: data.activeCompanies, spiega: "Aziende attive" },
+        { nome: "In prova", valore: data.trialCompanies, spiega: "Aziende in prova" },
+        { nome: "Da verificare", valore: data.atRisk || (data.missing ? "—" : 0), spiega: "Tra le aziende attive e in prova", tono: data.atRisk ? "attenzione" : "neutro" },
+        { nome: "Senza segnali", valore: data.healthRate !== null ? data.healthRate + '%' : '—', spiega: `Senza segnali di rischio su ${data.measured} profili valutabili` },
+      ]} />
 
-      {permissions.can_manage_tickets && (
-        <Card>
-          <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
-            <CardTitle className="text-base">Coda di assistenza</CardTitle>
-            <Button asChild size="sm" variant="outline"><Link to="/admin/cs">Apri ticket</Link></Button>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            {ticketStats.isError ? (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                Indicatori dei ticket non disponibili.
-                <Button size="sm" variant="outline" onClick={() => void ticketStats.refetch()}>Riprova</Button>
-              </div>
-            ) : (
-              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
-                {[
-                  ["Da gestire", ticketStats.data?.active],
-                  ["Da rispondere", ticketStats.data?.waiting],
-                  ["In attesa da oltre 4 ore", ticketStats.data?.overdue],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border bg-muted/30 px-3 py-2.5">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{value ?? '—'}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </CardContent>
-        </Card>
+      {permissions.can_manage_tickets && ticketStats.isError && (
+        <Avviso critico azioni={<Button size="sm" variant="outline" onClick={() => void ticketStats.refetch()}>Riprova</Button>}>Indicatori dei ticket non disponibili.</Avviso>
+      )}
+      {data.missing > 0 && (
+        <Avviso>{data.missing} aziende con dati di utilizzo insufficienti o non aggiornati. Punteggio sospeso per questi profili. Restano visibili i segnali su abbonamenti e assistenza.</Avviso>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {kpis.map((k) => (
-          <Card key={k.label}>
-            <CardContent className="flex items-center gap-3 p-3">
-              <div className="bg-muted rounded-lg p-2.5">
-                <k.icon className={`h-5 w-5 ${k.color}`} />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{k.label}</p>
-                <p className={`text-2xl font-bold ${k.color}`}>{k.value}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <div className={cn("grid items-start gap-3", data.atRiskList.length > 0 && permissions.super_admin && "xl:grid-cols-2")}>
+        {data.atRiskList.length > 0 && (
+          <Riquadro pieno icona={AlertTriangle} titolo={`Aziende da verificare (${data.atRiskList.length})`}>
+            <ElencoTabella nome="Aziende da verificare" righe={data.atRiskList} chiave={(c) => c.company_id} colonne={[
+              { titolo: "Azienda", cella: (c) => <Link to={`/admin/aziende/${c.company_id}`} className="hover:underline">{c.name}</Link>, classe: "max-w-64 truncate", suggerimento: (c) => c.name },
+              { titolo: "Motivo", cella: (c) => <Stato tono="attenzione">{c.reason}</Stato>, telefono: "intera" },
+              { titolo: "Punteggio", numero: true, cella: (c) => c.score ?? "—" },
+            ]} />
+          </Riquadro>
+        )}
 
-      {permissions.super_admin && <details className="rounded-lg border bg-card p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Ultima attività · {data.portfolio.length} aziende attive o in prova</summary>
-        {access.isError ? <Button variant="outline" onClick={() => void access.refetch()}>Accessi non disponibili · Riprova</Button>
-          : !access.data ? <p>Caricamento…</p> : <>
-            <p className="my-2 text-xs text-muted-foreground">Ultima sessione o autenticazione registrata. Le demo sono escluse. Gli accessi da soli non determinano il rischio.</p>
-            <div className="max-h-80 overflow-auto">
-              {[...data.portfolio].sort((a,b) => (Date.parse(access.data[a.id] ?? "") || 0) - (Date.parse(access.data[b.id] ?? "") || 0)).map(c => {
-                const last = access.data[c.id];
-                return <Link key={c.id} to={"/admin/aziende/" + c.id} className="flex items-center justify-between gap-3 border-t py-2 hover:bg-muted">
-                  <span className="truncate">{c.name} · {c.status === "trial" ? "In prova" : "Attiva"}</span>
-                  <span className="shrink-0">{last ? new Date(last).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "Nessun dato"}</span>
-                </Link>;
-              })}
-            </div>
-          </>}
-      </details>}
-      <div className="grid items-start gap-3 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">Clienti monitorati</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Senza segnali di rischio su {data.measured} profili valutabili</span>
-              <span className="font-bold">{data.healthRate !== null ? data.healthRate + '%' : '—'}</span>
-            </div>
-            {data.missing > 0 && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{data.missing} aziende con dati di utilizzo insufficienti o non aggiornati. Punteggio sospeso per questi profili. Restano visibili i segnali su abbonamenti e assistenza.</p>}
-            {data.healthRate !== null && <Progress value={data.healthRate} className="h-2" />}
-            {(data?.atRisk ?? 0) > 0 && (
-              <Badge variant="destructive" className="gap-1">
-                <AlertTriangle className="h-3 w-3" /> {data?.atRisk} a rischio — azione richiesta
-              </Badge>
-            )}
-            {/* Freschezza: se il cron compute-health-scores non gira, i numeri
-                sopra sono stantii — prima non c'era alcun indicatore. */}
-            {data?.lastCalculatedAt ? (
-              <p className={`text-[11px] ${(data.healthAgeHours ?? 0) > 24 ? 'text-amber-600 dark:text-amber-400 font-medium' : 'text-muted-foreground'}`}>
-                Ultimo calcolo: {new Date(data.lastCalculatedAt + 'T12:00:00').toLocaleDateString('it-IT')}
-                {(data.healthAgeHours ?? 0) > 24 ? ' · dati da aggiornare' : ''}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">Nessun punteggio disponibile.</p>
-            )}
-          </CardContent>
-        </Card>
-
-      {data.atRiskList.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-destructive" /> Aziende da verificare ({data.atRiskList.length})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
-            {data.atRiskList.map((c) => (
-              <Link key={c.company_id} to={`/admin/aziende/${c.company_id}`}
-                className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm hover:bg-muted/50 transition-colors">
-                <span className="truncate font-medium">{c.name}</span>
-                <span className="flex items-center gap-2 shrink-0">
-                  <Badge variant="outline">{c.reason}</Badge>
-                  {c.score !== null && <span className="text-xs text-muted-foreground">punteggio {c.score}</span>}
-                </span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-      )}
+        {permissions.super_admin && (
+          <Riquadro pieno icona={Clock} titolo={`Ultima attività (${data.portfolio.length})`} nota="Ultima sessione o autenticazione registrata, dalla più lontana. Le demo sono escluse. Gli accessi da soli non determinano il rischio."
+            azioni={access.isError && <Button size="sm" variant="outline" onClick={() => void access.refetch()}>Accessi non disponibili · Riprova</Button>}>
+            {access.data ? (
+              <div className="max-h-[32rem] overflow-y-auto">
+                <ElencoTabella nome="Ultima attività" righe={[...data.portfolio].sort((a, b) => accesso(a.id) - accesso(b.id))} chiave={(c) => c.id} colonne={[
+                  { titolo: "Azienda", cella: (c) => <Link to={`/admin/aziende/${c.id}`} className="hover:underline">{c.name}</Link>, classe: "max-w-64 truncate", suggerimento: (c) => c.name },
+                  { titolo: "Stato", telefono: "destra", cella: (c) => c.status === "trial" ? <Stato tono="attenzione">In prova</Stato> : <Stato tono="buono">Attiva</Stato> },
+                  { titolo: "Ultimo accesso", numero: true, cella: (c) => accesso(c.id) ? new Date(accesso(c.id)).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "Nessun dato" },
+                ]} />
+              </div>
+            ) : !access.isError && <p className="px-3 py-3 text-xs text-muted-foreground sm:px-4">Caricamento…</p>}
+          </Riquadro>
+        )}
       </div>
-    </div>
+    </>
   );
 }

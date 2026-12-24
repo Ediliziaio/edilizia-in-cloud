@@ -1,15 +1,11 @@
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Gauge } from "lucide-react";
+import { AvvisoScheda } from "./AvvisoScheda";
 import { CompanyFeatureOverridesCard } from "./CompanyFeatureOverridesCard";
 import { CompanyOverrideAuditLogCard } from "./CompanyOverrideAuditLogCard";
 import { useIncludedWhitelabel } from "@/hooks/useIncludedWhitelabel";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import type { Company } from "@/types/auth";
 
 interface Props {
@@ -30,12 +26,12 @@ interface Props {
   company?: Company | null;
   onNavigateToTab?: (tab: string) => void;
 }
-const limit = (value: number | undefined) =>
-  value == null
-    ? "Non specificato"
-    : value === -1
-      ? "Illimitati"
-      : value.toLocaleString("it-IT");
+/** «12 di 50»: il limite del piano sta accanto a quanto se ne usa. */
+const conLimite = (n: number | undefined, max: number | undefined) =>
+  `${n ?? "—"} ${max == null ? "(limite non specificato)" : max === -1 ? "(illimitati)" : `di ${max.toLocaleString("it-IT")}`}`;
+const spazio = (mb: number | undefined) =>
+  mb == null ? "Non specificato" : mb === -1 ? "Illimitato" : `${(mb / 1024).toLocaleString("it-IT", { maximumFractionDigits: 1 })} GB`;
+
 export function CompanySaaSTab({
   currentPlan,
   stats,
@@ -47,75 +43,21 @@ export function CompanySaaSTab({
   const included = useIncludedWhitelabel(company?.subscription_plan_id);
   if (!companyId) return null;
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Account con accesso</p>
-            <p className="mt-1 text-2xl font-semibold">{totalUsers}</p>
-            <p className="text-sm text-muted-foreground">
-              Limite piano: {limit(currentPlan?.max_users)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">Ordini e commesse</p>
-            <p className="mt-1 text-2xl font-semibold">
-              {stats ? stats.ordersCount : "—"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Limite piano: {limit(currentPlan?.max_orders)}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-sm text-muted-foreground">
-              Spazio incluso nel piano
-            </p>
-            <p className="mt-1 text-2xl font-semibold">
-              {currentPlan?.max_storage_mb === -1
-                ? "Illimitato"
-                : currentPlan?.max_storage_mb != null
-                  ? `${(currentPlan.max_storage_mb / 1024).toLocaleString("it-IT", { maximumFractionDigits: 1 })} GB`
-                  : "Non specificato"}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Capacità disponibile, non spazio utilizzato
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">White label</CardTitle>
-          <CardDescription>
-            Logo, colori e dominio hanno una gestione dedicata.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-3">
-          <Badge
-            variant={company?.white_label_enabled ? "default" : "secondary"}
-          >
-            {included.isLoading
-              ? "Verifica del piano…"
-              : included.isError
-                ? "Inclusione nel piano non verificabile"
-                : included.isIncluded
-              ? `Incluso nel piano ${included.planName}`
-              : company?.white_label_enabled
-                ? "Attivo per concessione manuale"
-                : "Non attivo"}
-          </Badge>
-          <Button
-            variant="outline"
-            onClick={() => onNavigateToTab?.("whitelabel")}
-          >
-            Gestisci marchio e dominio
-          </Button>
-        </CardContent>
-      </Card>
+    <div className="space-y-3">
+      <NumeriPagina titolo="Limiti del piano" icona={Gauge} numeri={[
+        { nome: "Account con accesso", valore: conLimite(totalUsers, currentPlan?.max_users) },
+        { nome: "Ordini e commesse", valore: conLimite(stats?.ordersCount, currentPlan?.max_orders) },
+        { nome: "Spazio incluso nel piano", valore: spazio(currentPlan?.max_storage_mb), spiega: "Capacità disponibile, non spazio utilizzato" },
+      ]} />
+      <AvvisoScheda azione={
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onNavigateToTab?.("whitelabel")}>Gestisci marchio e dominio</Button>
+      }>
+        <strong>White label:</strong>{" "}
+        {included.isLoading ? "Verifica del piano…"
+          : included.isError ? "Inclusione nel piano non verificabile"
+          : included.isIncluded ? `Incluso nel piano ${included.planName}`
+          : company?.white_label_enabled ? "Attivo per concessione manuale" : "Non attivo"}
+      </AvvisoScheda>
       <CompanyFeatureOverridesCard
         companyId={companyId}
         companyName={company?.name ?? "Azienda"}

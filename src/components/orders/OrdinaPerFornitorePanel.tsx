@@ -246,7 +246,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
         <TestataSezione livello="h3" icona={<Package />} titolo={t("Acquisti per fornitore")}
           sotto={<>{t(nArticoli === 1 ? "{n} articolo pronto" : "{n} articoli pronti", { n: nArticoli })} · {t(pronti.length === 1 ? "{n} fornitore" : "{n} fornitori", { n: pronti.length })}{canViewCosts && <> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(totale) })}</span></>}</>}
           azioni={gruppi.length > 1 && canEditOrders && canViewCosts && !gruppi.some(([sid]) => blockedSuppliers.has(sid)) && (
-          <Button size="sm" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
+          <Button size="sm" variant="outline" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
             {creatingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
             {t("Prepara tutte le bozze ({n})", { n: gruppi.length })}
           </Button>

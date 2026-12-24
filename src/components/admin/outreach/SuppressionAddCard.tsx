@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -59,13 +60,9 @@ export function SuppressionAddCard({ companyId }: { companyId: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
+    <Riquadro titolo="Blocca indirizzi" icona={ShieldBan} nota="non partono più, nemmeno se già in una sequenza">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1 space-y-1">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-            <ShieldBan className="h-4 w-4 text-amber-500" /> Blocca indirizzi
-            <span className="text-xs font-normal text-muted-foreground">— non partono più, nemmeno se già in una sequenza</span>
-          </p>
           <Textarea
             value={raw}
             onChange={(e) => setRaw(e.target.value)}
@@ -78,12 +75,12 @@ export function SuppressionAddCard({ companyId }: { companyId: string }) {
             <p className="text-xs text-muted-foreground">
               {validi.length} {validi.length === 1 ? "indirizzo" : "indirizzi"}
               {scartati.length > 0 && (
-                <span className="text-amber-600" title={scartati.slice(0, 20).join("\n")}> · {scartati.length} non sono email e verranno ignorati</span>
+                <span className="text-orange-600" title={scartati.slice(0, 20).join("\n")}> · {scartati.length} non sono email e verranno ignorati</span>
               )}
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2 lg:pt-6">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={reason} onValueChange={(v) => setReason(v as "manual" | "legal")}>
             <SelectTrigger className="h-8 w-[150px] text-xs" aria-label="Motivo"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -98,12 +95,12 @@ export function SuppressionAddCard({ companyId }: { companyId: string }) {
               <SelectItem value="ovunque">Outreach e tutte le aziende</SelectItem>
             </SelectContent>
           </Select>
-          <Button size="sm" onClick={add} disabled={busy || !validi.length} className="h-8 gap-1.5">
+          <Button size="sm" variant="outline" onClick={add} disabled={busy || !validi.length} className="h-8 gap-1.5">
             <Plus className="h-3.5 w-3.5" />
             {busy ? "Blocco…" : validi.length ? `Blocca ${validi.length}` : "Blocca"}
           </Button>
         </div>
       </div>
-    </div>
+    </Riquadro>
   );
 }

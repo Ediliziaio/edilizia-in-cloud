@@ -1,9 +1,13 @@
 import { CollegamentiImpostazioni } from "@/components/impostazioni/CollegamentiImpostazioni";
 import { Suspense } from "react";
 import "@/styles/impostazioni.css";
-import { Outlet, useLocation, Link } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
-import { ArrowLeft } from "lucide-react";
+import { Settings } from "lucide-react";
+import { TestataConSezioni } from "@/components/orders/TestataScheda";
+import { Tabs } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { impostazioneNelPiano, nomiRequisito } from "@/lib/impostazioni/pianoImpostazioni";
@@ -30,6 +34,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function SettingsLayout() {
   const { pathname } = useLocation();
   const t = useT();
+  const naviga = useNavigate();
+  const telefono = useIsMobile();
   const permissions = usePermissions();
   const { stato: piano } = useStatoPiano();
   // Pagine raggruppate (Listino, Modelli preventivi e contratti, Firma e condizioni): titolo
@@ -49,34 +55,54 @@ export function SettingsLayout() {
   // v8.6.71 — Sull'hub (/azienda/impostazioni senza sub-segmento) non mostriamo
   // il back arrow (è la pagina root). Su tutte le sotto-pagine sì.
   const isHubRoot = pathname === "/azienda/impostazioni" || pathname === "/azienda/impostazioni/";
-  // La scheda di un utente ha già il suo titolo (il nome) con la freccia che
-  // torna alla lista: su telefono la testata «Utenti» sopra era un doppione,
-  // con una seconda freccia che portava altrove (all'elenco impostazioni).
+  // La scheda di un utente ha già il suo titolo (il nome) con la freccia che torna alla lista.
   const haTestataPropria = pathname.startsWith("/azienda/impostazioni/utenti/");
+
+  const contenuto = nelPiano ? (
+    <Suspense key={pathname} fallback={<p role="status" aria-busy="true">{t("Caricamento della sezione…")}</p>}>
+      <Outlet />
+      <CollegamentiImpostazioni sezione={sezione} />
+    </Suspense>
+  ) : (
+    <NonNelPiano
+      titolo={t(title)}
+      serve={nomiRequisito(pathname)}
+      puoCambiarePiano={permissions.isAdmin && !isIOSNativePlatform}
+    />
+  );
+
+  const apriScheda = (sezione: string) => {
+    const scheda = schede.find((s) => s.sezione === sezione);
+    if (scheda) naviga(scheda.to);
+  };
+  // Da telefono la testata di tutte le altre pagine (24/12/2026): freccia, titolo, «⋯» e «+» sempre negli stessi punti,
+  // e le schede del gruppo nella barra di vetro. I pannelli mandano su il loro «Nuovo…» con `NuovoInTestata`.
+  // Su telefono «Modelli preventivi e contratti» non ha le sue schede: quelle pagine si usano da tablet o computer.
+  if (telefono) return (
+    <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
+      {haTestataPropria ? contenuto : (
+        <TestataConSezioni pagina titolo={t(title)} icona={Settings}
+          indietro={isHubRoot ? undefined : { etichetta: t("Torna a tutte le impostazioni"), onClick: () => naviga("/azienda/impostazioni") }}>
+          {schede.length > 1 && gruppo?.id !== "modelli" && (
+            <Tabs value={schedaAttiva?.sezione} onValueChange={apriScheda} className="eic-barra-fissa">
+              <WorkspaceTabs label={t("Schede di {titolo}", { titolo: t(title) })} selected={schedaAttiva?.sezione ?? ""} onCambia={apriScheda}
+                items={schede.map((s) => ({ id: s.sezione, label: t(s.etichetta) }))} />
+            </Tabs>
+          )}
+          <div className="settings-content min-w-0 flex-1">{contenuto}</div>
+        </TestataConSezioni>
+      )}
+    </div>
+  );
 
   return (
     <div className="settings-workspace flex min-w-0 flex-col min-h-full">
-      {/* Header contestuale — titolo + descrizione derivati dall'URL corrente.
-          Mobile: senza riquadro e senza margini propri (<main> ha già p-3). */}
-      <div className={cn("border-b bg-background px-4 py-3 md:px-4 md:py-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-2 max-sm:pt-0", haTestataPropria && "max-sm:hidden")}>
+      {/* Header contestuale — titolo + descrizione derivati dall'URL corrente. */}
+      <div className="border-b bg-background px-4 py-2.5">
         <div className="flex items-start gap-3">
-          {/* v8.6.71 — Back arrow mobile: porta all'hub griglia impostazioni.
-              Nascosto su desktop (sidebar laterale è la navigazione primaria)
-              e sulla root impostazioni (sarebbe self-link). */}
-          {!isHubRoot && (
-            <Link
-              to="/azienda/impostazioni"
-              aria-label={t("Torna a tutte le impostazioni")}
-              className="tap-compact md:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border bg-background hover:bg-muted transition-colors -ml-1 max-sm:ml-0 max-sm:h-8 max-sm:w-8 max-sm:border-0"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          )}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-1 min-w-0">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight break-words max-sm:text-lg">{t(title)}</h1>
-              {/* Descrizione nascosta su mobile: su 375px occupava fino a 3 righe
-                  prima del contenuto in ogni sotto-pagina impostazioni. */}
+              <h1 className="text-xl font-semibold tracking-tight break-words">{t(title)}</h1>
               {/* 25/11/2026: anche da computer la frase resta solo per i lettori di schermo, come nelle
                   testate di tutte le altre pagine. */}
               <p className="sr-only">{t(description)}</p>
@@ -90,7 +116,7 @@ export function SettingsLayout() {
         {schede.length > 1 && (
           <nav
             aria-label={t("Schede di {titolo}", { titolo: t(title) })}
-            className={cn("mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1 max-sm:mt-1 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0", gruppo?.id === "modelli" && "max-md:hidden")}
+            className="mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1"
           >
             {schede.map((scheda) => {
               const attiva = scheda === schedaAttiva;
@@ -100,10 +126,10 @@ export function SettingsLayout() {
                   to={scheda.to}
                   aria-current={attiva ? "page" : undefined}
                   className={cn(
-                    "whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors max-sm:rounded-full",
+                    "whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
                     attiva
                       ? "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
-                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground max-sm:border-border",
+                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
                   )}
                 >
                   {t(scheda.etichetta)}
@@ -115,19 +141,8 @@ export function SettingsLayout() {
       </div>
 
       {/* Contenuto della pagina figlia — larghezza piena */}
-      <div className="settings-content min-w-0 flex-1 px-4 py-3 md:px-4 md:py-3 max-sm:px-0 max-sm:py-2">
-        {nelPiano ? (
-          <Suspense key={pathname} fallback={<p role="status" aria-busy="true">{t("Caricamento della sezione…")}</p>}>
-            <Outlet />
-            <CollegamentiImpostazioni sezione={sezione} />
-          </Suspense>
-        ) : (
-          <NonNelPiano
-            titolo={t(title)}
-            serve={nomiRequisito(pathname)}
-            puoCambiarePiano={permissions.isAdmin && !isIOSNativePlatform}
-          />
-        )}
+      <div className="settings-content min-w-0 flex-1 px-4 py-3">
+        {contenuto}
       </div>
     </div>
   );

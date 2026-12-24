@@ -1,9 +1,25 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { pdfDocumentoBlob } from "@/lib/fatturazione/generatePDF";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+
+/** Il foglio di riserva è largo 210mm: su tablet e telefono si rimpicciolisce quanto serve, altrimenti il lato destro resta tagliato. */
+function FoglioAdattato({ children }: { children: ReactNode }) {
+  const posto = useRef<HTMLDivElement>(null);
+  const [scala, setScala] = useState(1);
+  useLayoutEffect(() => {
+    const el = posto.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const misura = () => { if (el.clientWidth) setScala(Math.min(1, el.clientWidth / 800)); };
+    misura();
+    const osserva = new ResizeObserver(misura);
+    osserva.observe(el);
+    return () => osserva.disconnect();
+  }, []);
+  return <div ref={posto} className="w-full overflow-hidden"><div style={{ zoom: scala }}>{children}</div></div>;
+}
 
 /**
  * L'anteprima della scheda documento mostra il PDF VERO (30/11/2026).
@@ -56,8 +72,8 @@ export function AnteprimaPdfDocumento({
   if (errore) {
     return (
       <div className="w-full">
-        {riserva}
-        <p className="mt-2 text-center text-xs text-amber-600">
+        <FoglioAdattato>{riserva}</FoglioAdattato>
+        <p className="mt-2 text-center text-xs text-orange-700 dark:text-orange-300">
           {t("Anteprima del PDF non disponibile ({errore}): qui sotto il disegno del documento.", { errore })}
         </p>
       </div>

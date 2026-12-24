@@ -12,7 +12,7 @@ const TINTE = {
   cielo: { testata: "border-t-sky-500 bg-sky-50 dark:bg-sky-950/40", numero: "bg-sky-200 text-sky-950" },
   blu: { testata: "border-t-blue-500 bg-blue-50 dark:bg-blue-950/40", numero: "bg-blue-200 text-blue-950" },
   verde: { testata: "border-t-emerald-500 bg-emerald-50 dark:bg-emerald-950/40", numero: "bg-emerald-200 text-emerald-950" },
-  ambra: { testata: "border-t-amber-500 bg-amber-50 dark:bg-amber-950/40", numero: "bg-amber-200 text-amber-950" },
+  ambra: { testata: "border-t-orange-500 bg-orange-50 dark:bg-orange-950/40", numero: "bg-orange-200 text-orange-950" },
   rosso: { testata: "border-t-red-500 bg-red-50 dark:bg-red-950/40", numero: "bg-red-200 text-red-950" },
   viola: { testata: "border-t-violet-500 bg-violet-50 dark:bg-violet-950/40", numero: "bg-violet-200 text-violet-950" },
   grigio: { testata: "border-t-slate-400 bg-slate-50 dark:bg-slate-900", numero: "bg-slate-200 text-slate-900" },

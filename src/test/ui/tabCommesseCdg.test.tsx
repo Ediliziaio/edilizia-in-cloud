@@ -43,7 +43,7 @@ describe("scheda Commesse del Controllo di gestione", () => {
 
   it("percentuali con la virgola, righe che aprono la commessa, pregresso segnalato", () => {
     render(<MemoryRouter><TabCommesse anno={2026} /></MemoryRouter>);
-    expect(screen.getAllByText("(18,6%)").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("18,6%").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: /C1/ })[0]).toHaveAttribute("href", "/azienda/ordini/job");
     expect(screen.getByText(/Del 2023 · rate da incassare/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\d\.\d%/);

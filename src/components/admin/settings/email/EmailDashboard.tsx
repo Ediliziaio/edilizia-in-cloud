@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { BarChart3, Mail, TrendingUp, Users, MousePointerClick, AlertTriangle, Calendar, DollarSign, Percent, RefreshCw, Send, Zap } from "lucide-react";
+import { AlertTriangle, BarChart3, Mail, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { formatEur } from "@/modules/ai-agents/lib/creditCalculator";
@@ -218,209 +222,124 @@ export function EmailDashboard() {
   const margin = totalRevenue - totalProviderCost;
   const marginPercent = totalRevenue > 0 ? ((margin / totalRevenue) * 100).toFixed(1) : "0";
 
-  const kpis = [
-    { label: "Email Inviate", value: s.total_sent.toLocaleString(), icon: Mail, color: "text-blue-600" },
-    { label: "Consegnate", value: s.total_delivered.toLocaleString(), icon: Mail, color: "text-green-600" },
-    { label: "Tasso Apertura", value: `${openRate}%`, icon: TrendingUp, color: "text-amber-600" },
-    { label: "Tasso Click", value: `${clickRate}%`, icon: MousePointerClick, color: "text-purple-600" },
-    { label: "Bounce Rate", value: `${bounceRate}%`, icon: AlertTriangle, color: "text-red-600" },
-    { label: "Aziende Attive", value: s.active_companies.toLocaleString(), icon: Users, color: "text-primary" },
-  ];
+  const errore = (testo: string, riprova: () => void) => (
+    <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
+      <AlertTriangle className="h-4 w-4" />
+      <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+        <span>{testo}</span>
+        <Button variant="outline" size="sm" onClick={riprova} className="h-7 gap-1 text-xs">
+          <RefreshCw className="h-3 w-3" /> Riprova
+        </Button>
+      </AlertDescription>
+    </Alert>
+  );
 
-  const financialKpis = [
-    { label: "Ricavi Lordi", value: formatEur(totalRevenue), icon: DollarSign, color: "text-green-600", description: "Crediti spesi dai clienti" },
-    { label: "Costo Provider", value: formatEur(totalProviderCost), icon: BarChart3, color: "text-red-600", description: `${formatEur(costPerEmail)}/email × ${s.total_sent.toLocaleString()}` },
-    { label: "Margine Netto", value: formatEur(margin), icon: TrendingUp, color: margin >= 0 ? "text-green-700" : "text-red-600", description: `${marginPercent}% del ricavo` },
-    { label: "Margine %", value: `${marginPercent}%`, icon: Percent, color: margin >= 0 ? "text-green-700" : "text-red-600", description: "Ricavi - Costi Provider" },
-  ];
+  const periodo = (
+    <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+      <SelectTrigger aria-label="Periodo" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+      <SelectContent>{PERIODS.map((p) => <SelectItem key={p.key} value={p.key}>{p.label}</SelectItem>)}</SelectContent>
+    </Select>
+  );
 
   return (
-    <div className="space-y-6">
-      {/* Period Selector */}
-      <div className="flex items-center gap-2">
-        <Calendar className="h-4 w-4 text-muted-foreground" />
-        <span className="text-sm text-muted-foreground mr-2">Periodo:</span>
-        {PERIODS.map((p) => (
-          <Button
-            key={p.key}
-            variant={period === p.key ? "default" : "outline"}
-            size="sm"
-            onClick={() => setPeriod(p.key)}
-            className="text-xs"
-          >
-            {p.label}
-          </Button>
-        ))}
-      </div>
-
-      {/* KPI Grid — su errore RPC non mostrare 0 come dati veri */}
+    <div className="space-y-3">
+      {/* Se la lettura fallisce non si mostrano gli zeri come se fossero dati veri. */}
       {statsError ? (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
-            <span>Errore caricamento statistiche email: {formatError(statsErrorObj)}</span>
-            <Button variant="outline" size="sm" onClick={() => refetchStats()} className="h-7 gap-1 text-xs">
-              <RefreshCw className="h-3 w-3" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <>
+          <NumeriPagina titolo="Email" icona={Mail} numeri={[]} destra={periodo} />
+          {errore(`Errore caricamento statistiche email: ${formatError(statsErrorObj)}`, () => void refetchStats())}
+        </>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          {kpis.map((kpi) => (
-            <Card key={kpi.label}>
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <kpi.icon className={`h-4 w-4 ${kpi.color}`} />
-                  <span className="text-xs text-muted-foreground">{kpi.label}</span>
-                </div>
-                <p className="text-2xl font-bold">{kpi.value}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <>
+          <NumeriPagina titolo="Email" icona={Mail} destra={periodo} numeri={[
+            { nome: "Inviate", valore: s.total_sent.toLocaleString("it-IT") },
+            { nome: "Consegnate", valore: s.total_delivered.toLocaleString("it-IT") },
+            { nome: "Tasso apertura", valore: `${openRate}%` },
+            { nome: "Tasso click", valore: `${clickRate}%` },
+            { nome: "Bounce rate", valore: `${bounceRate}%` },
+            { nome: "Aziende attive", valore: s.active_companies.toLocaleString("it-IT") },
+          ]} />
+          <NumeriPagina titolo="Conti" icona={BarChart3} numeri={[
+            { nome: "Ricavi lordi", valore: formatEur(totalRevenue), spiega: "Crediti spesi dai clienti" },
+            { nome: "Costo provider", valore: formatEur(totalProviderCost), dettaglio: `${formatEur(costPerEmail)}/email × ${s.total_sent.toLocaleString("it-IT")}` },
+            { nome: "Margine netto", valore: formatEur(margin), spiega: "Ricavi - Costi provider", dettaglio: `${marginPercent}% del ricavo`, tono: margin < 0 ? "critico" : undefined },
+          ]} />
+        </>
       )}
 
-      {/* Stream breakdown — real volumes from email_delivery_log */}
-      {breakdownError && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
-            <span>Errore caricamento volumi per stream.</span>
-            <Button variant="outline" size="sm" onClick={() => refetchBreakdown()} className="h-7 gap-1 text-xs">
-              <RefreshCw className="h-3 w-3" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
+      {breakdownError && errore("Errore caricamento volumi per stream.", () => void refetchBreakdown())}
       {streamBreakdown && (
-        <div>
-          <div className="flex items-center gap-2 mb-3">
-            <h3 className="text-sm font-semibold text-muted-foreground">📬 Volumi reali per stream (email_delivery_log)</h3>
+        <Card className="overflow-hidden">
+          <CardHeader className="flex-row flex-wrap items-center gap-x-3 gap-y-1 space-y-0 p-3">
+            <CardTitle className="text-sm font-semibold">Volumi reali per stream (email_delivery_log)</CardTitle>
             {streamBreakdown.truncated && (
-              <Badge variant="secondary" className="text-xs" title="Il periodo contiene più di 50.000 righe: ricavi e costi sono calcolati su un campione parziale. I conteggi restano esatti.">
+              <span className="text-xs text-orange-700 dark:text-orange-300" title="Il periodo contiene più di 50.000 righe: ricavi e costi sono calcolati su un campione parziale. I conteggi restano esatti.">
                 Ricavi su dati parziali
-              </Badge>
+              </span>
             )}
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center gap-2">
-                  <Send className="h-4 w-4 text-blue-600" />
-                  <CardTitle className="text-sm">
-                    Marketing — {PROVIDER_LABELS[streamProviders?.marketing ?? "elastic_email"] ?? (streamProviders?.marketing ?? "Elastic Email")}
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="grid grid-cols-3 gap-2 sm:gap-3">
-                <div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">Inviate</p>
-                  <p className="text-base sm:text-xl font-bold">{streamBreakdown.mktg.sent.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">Fallite</p>
-                  <p className="text-base sm:text-xl font-bold text-red-600">{streamBreakdown.mktg.failed.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] sm:text-xs text-muted-foreground">Ricavi</p>
-                  <p className="text-base sm:text-xl font-bold text-green-700">{formatEur(streamBreakdown.mktg.revenue)}</p>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-600" />
-                  <CardTitle className="text-sm">
-                    Servizio e accessi
-                  </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Inviate</p>
-                  <p className="text-xl font-bold">{streamBreakdown.trans.sent.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Fallite</p>
-                  <p className="text-xl font-bold text-red-600">{streamBreakdown.trans.failed.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Ricavi</p>
-                  <p className="text-xl font-bold text-green-700">{formatEur(streamBreakdown.trans.revenue)}</p>
-                </div>
-                <div title="Email transazionali entro quota di piano — ricavo 0 ma costo provider a carico piattaforma">
-                  <p className="text-xs text-muted-foreground">Non fatturate</p>
-                  <p className="text-xl font-bold text-amber-600">{streamBreakdown.trans.unbilled.toLocaleString()}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="whitespace-nowrap">
+                  <TableHead>Stream</TableHead>
+                  <TableHead className="text-right">Inviate</TableHead>
+                  <TableHead className="text-right">Fallite</TableHead>
+                  <TableHead className="text-right">Ricavi</TableHead>
+                  <TableHead className="text-right" title="Email transazionali entro quota di piano: ricavo 0 ma costo provider a carico piattaforma">Non fatturate</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow className="whitespace-nowrap">
+                  <TableCell className="font-medium">Marketing — {PROVIDER_LABELS[streamProviders?.marketing ?? "elastic_email"] ?? (streamProviders?.marketing ?? "Elastic Email")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{streamBreakdown.mktg.sent.toLocaleString("it-IT")}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", streamBreakdown.mktg.failed > 0 && "font-medium text-destructive")}>{streamBreakdown.mktg.failed.toLocaleString("it-IT")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(streamBreakdown.mktg.revenue)}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">—</TableCell>
+                </TableRow>
+                <TableRow className="whitespace-nowrap">
+                  <TableCell className="font-medium">Servizio e accessi</TableCell>
+                  <TableCell className="text-right tabular-nums">{streamBreakdown.trans.sent.toLocaleString("it-IT")}</TableCell>
+                  <TableCell className={cn("text-right tabular-nums", streamBreakdown.trans.failed > 0 && "font-medium text-destructive")}>{streamBreakdown.trans.failed.toLocaleString("it-IT")}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatEur(streamBreakdown.trans.revenue)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{streamBreakdown.trans.unbilled.toLocaleString("it-IT")}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
 
-      {/* Financial KPIs — derivano dalla RPC stats: nascosti su errore */}
-      {!statsError && (
-      <div>
-        <h3 className="text-sm font-semibold text-muted-foreground mb-3">📊 KPI Finanziari</h3>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {financialKpis.map((kpi) => (
-            <Card key={kpi.label} className="border-dashed">
-              <CardContent className="pt-4 pb-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <kpi.icon className={`h-4 w-4 ${kpi.color}`} />
-                  <span className="text-xs text-muted-foreground">{kpi.label}</span>
-                </div>
-                <p className={`text-2xl font-bold ${kpi.color}`}>{kpi.value}</p>
-                <p className="text-xs text-muted-foreground mt-1">{kpi.description}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </div>
-      )}
-
-      {/* Top 10 Companies */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Top 10 Aziende per Spesa Email</CardTitle>
-          <CardDescription>Classifica aziende con maggiore utilizzo crediti email</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Card className="overflow-hidden">
+        <CardHeader className="p-3"><CardTitle className="text-sm font-semibold">Top 10 aziende per spesa email</CardTitle></CardHeader>
+        <CardContent className="p-0">
           {topLoading ? (
-            <Skeleton className="h-[200px]" />
+            <Skeleton className="m-3 h-[200px]" />
           ) : topError ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
-                <span>Errore caricamento classifica aziende.</span>
-                <Button variant="outline" size="sm" onClick={() => refetchTop()} className="h-7 gap-1 text-xs">
-                  <RefreshCw className="h-3 w-3" /> Riprova
-                </Button>
-              </AlertDescription>
-            </Alert>
+            <div className="p-3 pt-0">{errore("Errore caricamento classifica aziende.", () => void refetchTop())}</div>
           ) : !topCompanies?.length ? (
-            <p className="text-sm text-muted-foreground">Nessun dato disponibile</p>
+            <p className="px-3 pb-3 text-sm text-muted-foreground">Nessun dato disponibile</p>
           ) : (
-            <div className="space-y-2">
-              {topCompanies.map((c, i) => (
-                <div key={c.company_id} className="flex items-center justify-between py-2 border-b last:border-0">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-muted-foreground w-6">#{i + 1}</span>
-                    <span className="text-sm font-medium">{c.company_name}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <p className="text-sm font-semibold">{formatEur(c.total_spent)}</p>
-                      <p className="text-xs text-muted-foreground">spesi</p>
-                    </div>
-                    <Badge variant={c.balance > 0 ? "default" : "destructive"} className="text-xs">
-                      {formatEur(c.balance)} saldo
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-12">#</TableHead>
+                  <TableHead>Azienda</TableHead>
+                  <TableHead className="text-right">Spesi</TableHead>
+                  <TableHead className="text-right">Saldo</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {topCompanies.map((c, i) => (
+                  <TableRow key={c.company_id} className="whitespace-nowrap">
+                    <TableCell className="tabular-nums text-muted-foreground">{i + 1}</TableCell>
+                    <TableCell className="max-w-80 truncate font-medium" title={c.company_name}>{c.company_name}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{formatEur(c.total_spent)}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", c.balance <= 0 && "font-medium text-destructive")}>{formatEur(c.balance)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
         </CardContent>
       </Card>

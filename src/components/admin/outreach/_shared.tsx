@@ -83,8 +83,8 @@ export const OUTREACH_MIGRATION_FILE = "supabase/migrations/20270815000000_outre
 /** Stato "funzione pronta, attivala con la migrazione". Mostrato finché le tabelle non esistono. */
 export function MigrationGate({ title, unlocks }: { title: string; unlocks: string[] }) {
   return (
-    <Card className="border-dashed border-orange-300 bg-orange-50/30">
-      <CardContent className="space-y-3 p-5">
+    <Card className="border-orange-200">
+      <CardContent className="space-y-3 p-4">
         <div className="flex items-center gap-2 text-orange-700">
           <Database className="h-5 w-5" />
           <span className="font-semibold">{title}</span>
@@ -104,7 +104,7 @@ export function MigrationGate({ title, unlocks }: { title: string; unlocks: stri
           </ul>
         </div>
         <p className="text-[11px] text-muted-foreground">Migrazione: <code>{OUTREACH_MIGRATION_FILE}</code></p>
-        <p className="text-[11px] text-muted-foreground">📖 Guida passo-passo (domini, SES, caselle, risposte, cron): <code>docs/outreach-setup-ses.md</code></p>
+        <p className="text-[11px] text-muted-foreground">Guida passo-passo (domini, SES, caselle, risposte, cron): <code>docs/outreach-setup-ses.md</code></p>
       </CardContent>
     </Card>
   );

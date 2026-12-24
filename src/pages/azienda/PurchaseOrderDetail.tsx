@@ -1,3 +1,4 @@
+import type { DatiNuovo } from "@/components/shared/TestataTelefono";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { OdaScontoFinale } from "@/components/orders/OdaScontoFinale";
 import { ConversazioniDocumentoDialog } from "@/components/conversazioni/ConversazioniDocumentoDialog";
@@ -46,8 +47,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   ArrowLeft, Loader2, Plus, Send, CheckCircle2, Package, XCircle, ExternalLink, FileCheck, ShieldCheck, Paperclip,
   AlertTriangle, ScanLine, ClipboardList, CalendarClock,
-  PackageCheck, Pencil, FileDown, Mail, Eye, MoreHorizontal, ArrowLeftRight,
-} from "lucide-react";
+  PackageCheck, Pencil, FileDown, Mail, Eye, MoreHorizontal, ArrowLeftRight, Check } from "lucide-react";
 import {
   QuotePageHeader,
   QuoteCard,
@@ -448,6 +448,13 @@ function ContenutoPurchaseOrderDetail() {
   const mostraAzioneDdt = !ddtOrdine.isLoading && (ddtOrdine.isError || ddtList.length > 0 || (puoRegistrareDDT && order.status !== "annullato"));
   const apriSezione = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
   const rdo = richiestaOrigine ? `/azienda/richieste-offerta/${richiestaOrigine.id}` : null;
+  // Da telefono il passo che tocca adesso è il bottone in fondo alla testata; tutto il resto sta nel «⋯».
+  const primoStato = order.status === "bozza" ? statiPrincipali[0] : undefined;
+  const principaleTelefono: DatiNuovo | undefined = isEditable ? undefined
+    : order.status === "bozza" && origine === "email" && !senzaPrezzi ? { etichetta: t("Invia ordine"), icona: Send, disabled: documentBusy, onClick: () => openSend("pdf") }
+    : attendeConferma ? { etichetta: t("Registra conferma fornitore"), icona: Check, disabled: updateStatus.isPending || documentBusy, onClick: () => void registraConferma() }
+    : arrivoPossibile ? { etichetta: t("Arrivata merce"), icona: PackageCheck, onClick: () => setArrivoOpen((a) => !a) }
+    : primoStato ? { etichetta: infoOrigine.azione, icona: Check, disabled: updateStatus.isPending, onClick: () => void handleStatusChange(primoStato) } : undefined;
   const mostraContabilita = permissions.canViewCosts && order.status !== "bozza" && order.status !== "annullato";
 
   return (
@@ -456,6 +463,7 @@ function ContenutoPurchaseOrderDetail() {
         compatta
         pagina
         azioniInRiga={isEditable}
+        principale={principaleTelefono}
         leading={!inPopup && !aspettoGenerale ? (
           <Button variant="ghost" size="sm" onClick={() => navigate("/azienda/ordini?tab=acquisto")} aria-label={t("Torna alla lista Ordini d'Acquisto")}>
             <ArrowLeft className="h-4 w-4" />
@@ -494,15 +502,15 @@ function ContenutoPurchaseOrderDetail() {
         actions={
           <>
             {isEditable ? <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={documentBusy} onClick={()=>navigate(`/azienda/ordini-acquisto/${order.id}`)}><ArrowLeft aria-hidden="true"/>{t("Torna all’ordine")}</Button> : <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={()=>setConversazioniOpen(true)}>{t("Conversazioni")}</Button>}
-            {order.status === "bozza" && origine === "email" && !senzaPrezzi && !isEditable && <Button size="sm" className={BOTTONE_SECONDARIO} disabled={documentBusy} onClick={()=>openSend("pdf")}>{t("Invia ordine")}</Button>}
+            {order.status === "bozza" && origine === "email" && !senzaPrezzi && !isEditable && <Button size="sm" className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} disabled={documentBusy} onClick={()=>openSend("pdf")}>{t("Invia ordine")}</Button>}
             {attendeConferma && !isEditable && (
-              <Button size="sm" className={BOTTONE_SECONDARIO} disabled={updateStatus.isPending || documentBusy}
+              <Button size="sm" className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} disabled={updateStatus.isPending || documentBusy}
                 onClick={() => void registraConferma()}>
                 {STATUS_ICONS.confermato} {t("Registra conferma fornitore")}
               </Button>
             )}
             {arrivoPossibile && !attendeConferma && !isEditable && (
-              <Button size="sm" variant={attendeConferma ? "outline" : "default"} className={BOTTONE_SECONDARIO} aria-expanded={arrivoOpen} onClick={() => setArrivoOpen((a) => !a)}>
+              <Button size="sm" variant={attendeConferma ? "outline" : "default"} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} aria-expanded={arrivoOpen} onClick={() => setArrivoOpen((a) => !a)}>
                 <PackageCheck aria-hidden="true" />
                 {t("Arrivata merce")}
               </Button>

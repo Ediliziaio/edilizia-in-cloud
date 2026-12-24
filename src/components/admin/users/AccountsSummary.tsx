@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BarChart3 } from "lucide-react";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SENZA_AZIENDA } from "@/lib/admin/userDirectory";
@@ -17,8 +18,8 @@ export function AccountsSummary({ overview, onAzienda }: { overview: AccountsOve
   return (
     <Sheet open={aperto} onOpenChange={setAperto}>
       <SheetTrigger asChild>
-        <Button type="button" variant="outline" className="h-9 shrink-0 px-2.5" aria-label="Riepilogo" title="Riepilogo degli account">
-          <BarChart3 aria-hidden="true" className="h-4 w-4" />
+        <Button type="button" variant="outline" className={BOTTONE_SECONDARIO} title="Riepilogo degli account">
+          <BarChart3 aria-hidden="true" />Riepilogo
         </Button>
       </SheetTrigger>
       <SheetContent className="w-full sm:max-w-lg">

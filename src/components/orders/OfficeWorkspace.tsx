@@ -468,7 +468,7 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
   const detail = rows.find((r) => r.id === selected);
   const rapida = editable && (
     <form
-      className={cn("flex h-9 min-w-0 items-center gap-1 rounded-lg border bg-card pe-1 ps-2.5 focus-within:ring-2 focus-within:ring-ring", inFinestra ? "max-lg:order-last max-lg:w-full lg:flex-1" : "flex-1 max-sm:basis-full sm:min-w-72")}
+      className={cn("flex h-8 min-w-0 items-center gap-1 rounded-lg border bg-card pe-1 ps-2.5 focus-within:ring-2 focus-within:ring-ring", inFinestra ? "max-lg:order-last max-lg:w-full lg:flex-1" : "flex-1 max-sm:basis-full sm:min-w-72")}
       onSubmit={(e) => {
         e.preventDefault();
         if (intent.title) prepare(quick);
@@ -508,13 +508,13 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
   const azioni = (
     <>
       {editable && (
-        <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:w-9 max-sm:p-0" aria-label={t("Applica modello")} title={t("Applica modello")} onClick={() => setApplyTemplate(true)}>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5 max-sm:w-9 max-sm:p-0" aria-label={t("Applica modello")} title={t("Applica modello")} onClick={() => setApplyTemplate(true)}>
           <ClipboardList aria-hidden className="size-4" />
           <span className="max-sm:hidden">{t("Applica modello")}</span>
         </Button>
       )}
       {editable && permissions.canEditSettingsOrders && (
-        <Button variant="outline" size="sm" className="h-9 gap-1.5 max-sm:hidden" onClick={() => setConfig(true)}>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5 max-sm:hidden" onClick={() => setConfig(true)}>
           <Settings2 aria-hidden className="size-4" />
           {t("Modello aziendale")}
         </Button>
@@ -522,7 +522,7 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
       {editable && (
         <Button
           size="sm"
-          className="h-9 gap-1.5 max-sm:flex-1"
+          className="h-8 gap-1.5 max-sm:flex-1"
           onClick={() => {
             setDraft(emptyDraft());
             setCreating(true);
@@ -541,13 +541,13 @@ export function OfficeWorkspace({ orderId, inFinestra }: {
       onScegli={setFilter}
       voci={(
         [
+          ["tutte", "Tutte", 0],
           ["aperte", "Aperte", 0],
           ["pronte", "Da fare adesso", counts.ready],
           ["scadute", "Scadute", counts.late],
           ["bloccate", "In attesa", counts.blocked],
           ["senza-responsabile", "Da assegnare", counts.unassigned],
           ["completate", "Completate", counts.done],
-          ["tutte", "Tutte", 0],
         ] as const
       )
         // Un filtro che non troverebbe niente non si mostra, tranne quello in uso.
