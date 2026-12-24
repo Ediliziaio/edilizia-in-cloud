@@ -1,5 +1,5 @@
 import "./TabellaDocumentiCantiere.css";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { ArrowUpRight, Download, Loader2 } from "lucide-react";
@@ -124,12 +124,13 @@ export function TabellaDocumentiCantiere({
           aria-label={t("Elenco rapportini")}
           className="w-full table-fixed border-collapse text-sm"
           // «Lavori eseguiti» prende lo spazio che resta: ogni colonna accesa allarga la tabella, o sparirebbe.
-          style={{ minWidth: 1010 + (tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) }}
+          // Nello schermo medio la misura di partenza la abbassa il CSS: le colonne restano, si stringono.
+          style={{ "--colonne-accese": `${(tab.vede("descrizione_commessa") ? 180 : 0) + (tab.vede("indirizzo") ? 160 : 0) + (conTipo ? 90 : 0)}px` } as CSSProperties}
         >
           <thead className="border-b bg-slate-50 text-xs text-slate-500">
             <tr>
               {selezione && (
-                <th scope="col" className="w-10 px-3 py-2">
+                <th scope="col" data-colonna="scelta" className="w-10 px-3 py-2">
                   <Checkbox
                     aria-label={t("Seleziona tutti i rapportini da approvare")}
                     disabled={selezione.quanti === 0}
