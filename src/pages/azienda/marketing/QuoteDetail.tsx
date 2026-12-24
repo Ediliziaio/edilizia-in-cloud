@@ -368,7 +368,7 @@ export default function QuoteDetail() {
           cliente va accanto a numero e stato (il sottotitolo lì è nascosto). */}
       <QuotePageHeader compatta
         className="testata-pagina"
-        azioniInRiga={quote.status !== "accettata"}
+        azioniInRiga={quote.status !== "accettata" && !puoMandare && !modificaEInvia}
         numero={quote.quote_number}
         title={quote.title || t("Preventivo")}
         subtitle={quote.client_name || undefined}
