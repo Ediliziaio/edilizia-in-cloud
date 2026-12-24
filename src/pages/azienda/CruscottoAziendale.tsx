@@ -39,7 +39,7 @@ import { intervalloInParole, usePeriodoCruscotti } from "@/lib/cruscotto/periodo
 import { soldiInArrivo, usciteEntro } from "@/lib/cruscotto/soldiInArrivo";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { incassiScaduti, scadutoPerEtaDaIncassi } from "@/lib/finance/incassiScaduti";
-import { safeNumber } from "@/lib/numberUtils";
+import { importoVisibile, safeNumber } from "@/lib/numberUtils";
 import { queryKeys } from "@/lib/queryKeys";
 import { numeriInCima } from "@/pages/azienda/ComeStiamoAndando";
 
@@ -94,11 +94,11 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
     queryFn: async () => {
       const { data, error: errore } = await supabase.rpc("cruscotto_trend_12m" as never, { p_company_id: effectiveCompanyId } as never);
       if (errore) throw errore;
-      return (data ?? []) as unknown as Array<{ mese_key: string; incassato: number }>;
+      return (data ?? []) as unknown as Array<{ mese_key: string; incassato: number | null }>;
     },
   });
   const mesi = useMemo<MeseAndamento[]>(() => {
-    const incassi = new Map((andamento.data ?? []).map((r) => [r.mese_key, safeNumber(r.incassato)]));
+    const incassi = new Map((andamento.data ?? []).map((r) => [r.mese_key, importoVisibile(r.incassato)]));
     const oggi = new Date();
     return Array.from({ length: 12 }, (_, indice) => {
       // dal primo del mese: a fine mese (29-31) setMonth saltava un mese e ne ripeteva un altro
@@ -108,7 +108,7 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
         key,
         mese: `${primo.toLocaleDateString(intlCampo(), { month: "short" }).replace(".", "")} '${String(primo.getFullYear()).slice(-2)}`,
         acquisito: vendutoMesi?.get(key) ?? 0,
-        incassato: incassi.get(key) ?? 0,
+        incassato: incassi.has(key) ? incassi.get(key) : 0,
       };
     });
   }, [andamento.data, vendutoMesi]);
@@ -126,6 +126,8 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
   // sole rate delle commesse (un numero vero, ma parziale): il riquadro scrive cosa non è stato
   // letto, sopra c'è un avviso, e lo scaduto per età scrive «dato non disponibile».
   const previsionaleNonLetto = previsionale.isError && !previsionale.data;
+  // Senza il permesso sugli importi le rate arrivano senza cifra (24/12/2026): si contano, ma il totale non è zero, manca.
+  const importiNascosti = previsionaleNonLetto ? cruscotto.operations.overdueAmount === null : !!previsionale.data?.importiNascosti;
   const colonneSoldi = useMemo(() => (previsionale.data ? soldiInArrivo(previsionale.data) : null), [previsionale.data]);
   const scaduto = {
     totale: previsionaleNonLetto ? cruscotto.operations.overdueAmount : scadutoTesoreria?.totale ?? 0,
@@ -133,6 +135,7 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
     caricando: previsionale.isLoading,
     fontiMancanti: previsionaleNonLetto ? [tr("scadenze e fatture del Previsionale")] : previsionale.data?.issues ?? [],
     url: previsionaleUrl,
+    ...(importiNascosti ? { totale: null, quanti: cruscotto.operations.overduePayments, fontiMancanti: [] } : {}),
   };
 
   // ── Margini: una lettura per il numero, l'elenco e gli avvisi ─────────
@@ -144,8 +147,8 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
   const attenzioni = useMemo(() => attenzioniEconomiche({
     scaduto: {
       totale: scaduto.totale, quanti: scaduto.quanti,
-      oltre90: previsionaleNonLetto ? 0 : scadutoTesoreria?.fasce[3]?.importo ?? 0,
-      ritardoMedio: previsionaleNonLetto ? null : scadutoTesoreria?.ritardoMedio ?? null,
+      oltre90: previsionaleNonLetto || importiNascosti ? 0 : scadutoTesoreria?.fasce[3]?.importo ?? 0,
+      ritardoMedio: previsionaleNonLetto || importiNascosti ? null : scadutoTesoreria?.ritardoMedio ?? null,
       url: previsionaleUrl ?? (perms.canViewTesoreria ? "/azienda/tesoreria" : "/azienda/ordini"),
     },
     uscite: showFinanza ? {
@@ -155,7 +158,7 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
     } : { scadute: 0, entroSetteGiorni: 0, url: "" },
     margini: { soglia, sottoSoglia: margine.margini?.sottoSoglia ?? [], senzaCosti: margine.margini?.senzaCosti ?? 0 },
     fatture: { bozze: fatturazione?.fatture_in_bozza ?? 0, proforma: fatturazione?.proforma_aperti ?? 0 },
-  }, tr), [scaduto.totale, scaduto.quanti, previsionaleNonLetto, scadutoTesoreria, previsionaleUrl, perms.canViewTesoreria, perms.canViewScadenzario, showFinanza, colonneSoldi, previsionale.data, soglia, margine.margini, fatturazione, tr]);
+  }, tr), [scaduto.totale, scaduto.quanti, previsionaleNonLetto, importiNascosti, scadutoTesoreria, previsionaleUrl, perms.canViewTesoreria, perms.canViewScadenzario, showFinanza, colonneSoldi, previsionale.data, soglia, margine.margini, fatturazione, tr]);
 
   // ── Azienda appena aperta: la guida al posto di una pagina di zeri ────
   const hasOrders = workOrders.length > 0 || finance.revenueThisMonth > 0;
@@ -234,8 +237,8 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
               <MarginalitaWidget margini={margine.margini} attesa={isLoading || margine.caricando} errore={!!margine.errore} onRiprova={() => { void margine.riprova(); }} />
             </SectionErrorBoundary>
           ),
-          // Niente di scaduto: il riquadro non c'è, e chi dispone la pagina lo sa prima di lasciargli il posto.
-          scaduto: showFinanza && (previsionale.isLoading || previsionaleNonLetto || scaduto.quanti > 0) && (
+          // Niente di scaduto, o importi che chi guarda non vede: il riquadro non c'è, e chi dispone la pagina lo sa prima di lasciargli il posto.
+          scaduto: showFinanza && !importiNascosti && (previsionale.isLoading || previsionaleNonLetto || scaduto.quanti > 0) && (
             <ScadutoPerEtaWidget
               scaduto={scadutoTesoreria ?? { fasce: [], totale: 0, rate: 0, ritardoMedio: null }}
               isLoading={previsionale.isLoading}

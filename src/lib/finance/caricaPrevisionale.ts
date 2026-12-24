@@ -86,9 +86,27 @@ export interface ForecastDataset {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   issues: string[];
+  /** Chi legge non ha il permesso sugli importi: le rate delle commesse mancano, e i totali delle entrate non si mostrano. */
+  importiNascosti?: boolean;
   warnings: string[];
   updatedAt: string;
 }
+
+/**
+ * Le fonti con gli importi delle commesse. A chi non ha «Importi di vendita» il database manda
+ * le righe con l'importo vuoto (24/12/2026): contarle zero direbbe che non c'è niente da incassare.
+ */
+const IMPORTI_COMMESSE: Partial<Record<keyof ForecastSources, { colonna: string; fonte: string }>> = {
+  rateDaIncassare: { colonna: "amount", fonte: "Rate da incassare" },
+  incassiRate: { colonna: "importo", fonte: "Incassi delle rate" },
+  installments: { colonna: "amount", fonte: "Rate delle commesse" },
+};
+type Fonti = Pick<ForecastDataset, "issues" | "importiNascosti">;
+/** Le fonti da rileggere: quelle vuote per permesso non tornano con un altro tentativo. */
+export const fontiNonLette = (d: Fonti): string[] =>
+  d.issues.filter((fonte) => !(d.importiNascosti && Object.values(IMPORTI_COMMESSE).some((i) => i.fonte === fonte)));
+/** Tutto quello che chi legge può vedere è stato letto: rileggere darebbe la stessa cosa. */
+export const letturaCompleta = (d: Fonti): boolean => fontiNonLette(d).length === 0;
 
 export async function loadOpeningBalance(
   client: ReadClient, companyId: string, today: string, banks: BankRow[],
@@ -136,6 +154,7 @@ export async function loadForecastDataset(
     throw new Error("Seleziona un’azienda per vedere il previsionale.");
   const s = emptyForecastSources();
   const issues: string[] = [];
+  let importiNascosti = false;
   // Solo il browser autenticato usa i blocchi. Le funzioni di servizio
   // conservano il percorso originario. null significa oltre soglia, [] è definitivo.
   function leggi<T>(fonte: string, build: () => ReadQuery): Promise<T[]> {
@@ -478,6 +497,12 @@ export async function loadForecastDataset(
     ...sources.map(async (source) => {
       try {
         const rows = await leggi(source.key, source.build);
+        const colonna = IMPORTI_COMMESSE[source.key]?.colonna;
+        if (colonna && rows.some((r) => (r as Record<string, unknown>)[colonna] == null)) {
+          importiNascosti = true;
+          issues.push(source.label);
+          return;
+        }
         Object.assign(s, {
           [source.key]: source.key === "invoices" ? (rows as InvoiceRow[]).map(fatturaCanonicaForecast) : rows,
         });
@@ -588,6 +613,7 @@ export async function loadForecastDataset(
     ...ledger,
     ...(lettureUniche ? { loans: s.loans ?? [] } : {}),
     issues: issues.sort(),
+    ...(importiNascosti ? { importiNascosti } : {}),
     updatedAt: new Date().toISOString(),
   };
 }

@@ -99,7 +99,7 @@ export function TreasuryDueSummary({ company }: { company: string }) {
               {c.label}
             </p>
             <p className={`mt-2 text-lg font-semibold tabular-nums ${c.tone}`}>
-              {c.value === undefined ? t("Non disponibile") : money(c.value)}
+              {c.value === undefined ? t("Non disponibile") : c.value === null ? <span title={t("Importi non visibili con i tuoi permessi")}>—</span> : money(c.value)}
             </p>
           </div>
         ))}

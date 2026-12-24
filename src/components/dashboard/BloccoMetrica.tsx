@@ -11,7 +11,7 @@ import { TrendTooltip } from "@/components/charts/TrendTooltip";
 import { AnelloParti, useTinteStabili } from "@/components/dashboard/AnelloParti";
 import { Attesa, BarreConfronto, DatoNonLetto, NumeroChiave, Pannello, Vuoto, type TonoCifra } from "@/components/dashboard/PezziCruscotti";
 import { ComeSiCalcola } from "@/components/dashboardBuilder/widgets/SpiegazioneMetrica";
-import { formatValue } from "@/components/dashboardBuilder/formatValue";
+import { formatValue, importiNascosti } from "@/components/dashboardBuilder/formatValue";
 import { fmt } from "@/components/marketing/dashboard/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -238,6 +238,7 @@ function Corpo({ widget, esito }: Props) {
   if (inArrivo(esito)) return nelTempo ? <Skeleton className="h-[200px] w-full flex-1 rounded-lg" /> : <Attesa righe={4} />;
   if (esito?.status !== "ok") return <NonLetto />;
   const righe = esito.breakdown ?? [];
+  if (importiNascosti(righe)) return <Vuoto>{t("Importi non visibili con i tuoi permessi")}</Vuoto>;
   if (nelTempo) return <NelTempo widget={widget} punti={cfg.breakdown === "month" ? mesiPieni(righe) : righe.map((r) => ({ key: r.key, nome: r.label, valore: Number(r.value) || 0 }))} />;
   if (!cfg.breakdown || cfg.breakdown === "none") {
     return <p className="flex flex-1 items-center text-2xl font-extrabold tabular-nums text-foreground">{scrivi(widget, esito.value, (g) => t("{n} g", { n: g }))}</p>;

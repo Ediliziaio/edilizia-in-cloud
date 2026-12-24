@@ -82,7 +82,9 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
   });
   const daFonte = scadenzaDaFonte(s);
   const entrata = s.direction === "entrata";
-  const residuo = Math.max(0, Math.round((s.amount - s.paid_amount) * 100) / 100);
+  // Rata di commessa che chi guarda non può vedere in euro: aperta, con «—» al posto delle cifre.
+  const riservata = s.amount === null;
+  const residuo = riservata ? 0 : Math.max(0, Math.round((s.amount - s.paid_amount) * 100) / 100);
   const stato = statoConEffetti(s, effetti);
   const coperto = copertoRiga(effetti, residuo);
   const badgeEffetti = testoBadgeEffetti(effetti);
@@ -170,7 +172,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
     // Incassato e residuo stanno nella barra qui sopra: non si ripetono.
     [entrata ? "Incassata il" : "Pagata il", s.paid_date ? formatDateIt(s.paid_date) : "—"],
   ];
-  const aperta = s.status !== "pagata" && s.status !== "annullata" && residuo > 0;
+  const aperta = s.status !== "pagata" && s.status !== "annullata" && (riservata || residuo > 0);
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
@@ -187,7 +189,7 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className={`text-2xl font-semibold tabular-nums ${entrata ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}>
-                  {saldoNonDisponibile ? "—" : <>{entrata ? "+" : "−"}{formatCurrency(s.amount)}</>}
+                  {saldoNonDisponibile || riservata ? "—" : <>{entrata ? "+" : "−"}{formatCurrency(s.amount)}</>}
                 </p>
                 {!pianoNcDaVerificare && <p className={`text-sm ${tempo.tono === "cattivo" ? "font-medium text-destructive" : tempo.tono === "attenzione" ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{tempo.testo}</p>}
               </div>
@@ -196,7 +198,8 @@ export function ScadenzaDettaglio({ scadenza: originale, onClose, onMarkPaid, on
                 <Badge variant="outline" role={saldoNonDisponibile ? "status" : undefined} className={saldoNonDisponibile ? "border-amber-300 text-amber-800" : CLASSE_TONO[stato.tono]}>{saldoNonDisponibile ? tr("Da verificare") : tr(stato.label)}</Badge>
               </div>
             </div>
-            {!saldoNonDisponibile && s.status !== "annullata" && (
+            {riservata && <p className="text-xs text-muted-foreground">{tr("Importi non visibili con i tuoi permessi")}</p>}
+            {!saldoNonDisponibile && !riservata && s.status !== "annullata" && (
               <div>
                 <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={entrata ? tr("Quanto è incassato") : tr("Quanto è pagato")}>
                   <div className={`h-full rounded-full ${entrata ? "bg-emerald-500" : "bg-rose-500"}`} style={{ width: `${pct}%` }} />

@@ -9,17 +9,20 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useForecastLedger } from "@/hooks/useForecastLedger";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
+import { fontiNonLette } from "@/lib/finance/caricaPrevisionale";
 import { incassiPerSettimana, type GruppoIncassi } from "@/lib/finance/incassiSettimanali";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const euro = (cents: number) => formatCurrency(cents / 100);
 
-function Gruppo({ titolo, gruppo, sotto, tono, aperto }: {
+function Gruppo({ titolo, gruppo, sotto, tono, aperto, riservato }: {
   titolo: string;
   gruppo: GruppoIncassi;
   sotto?: string;
   tono?: "rosso" | "attenua";
   aperto?: boolean;
+  /** Mancano le rate delle commesse, che chi guarda non può vedere: il totale non si scrive. */
+  riservato?: boolean;
 }) {
   const t = useT();
   const vuoto = gruppo.righe.length === 0;
@@ -33,7 +36,7 @@ function Gruppo({ titolo, gruppo, sotto, tono, aperto }: {
         {!vuoto && <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />}
         <span className={`font-medium ${tono === "rosso" ? "text-rose-700 dark:text-rose-400" : ""}`}>{titolo}</span>
         {!vuoto && <span className="text-xs text-muted-foreground">{t(gruppo.righe.length === 1 ? "{n} incasso" : "{n} incassi", { n: gruppo.righe.length })}</span>}
-        <span className={`ml-auto font-semibold tabular-nums ${tono === "rosso" ? "text-rose-700 dark:text-rose-400" : tono === "attenua" || vuoto ? "text-muted-foreground" : ""}`}>{euro(gruppo.cents)}</span>
+        <span className={`ml-auto font-semibold tabular-nums ${tono === "rosso" ? "text-rose-700 dark:text-rose-400" : tono === "attenua" || vuoto ? "text-muted-foreground" : ""}`}>{riservato ? "—" : euro(gruppo.cents)}</span>
         {dettaglio && <span className="w-full text-xs text-muted-foreground">{dettaglio}</span>}
       </summary>
       {!vuoto && (
@@ -52,11 +55,11 @@ function Gruppo({ titolo, gruppo, sotto, tono, aperto }: {
   );
 }
 
-function Numero({ titolo, cents, rosso }: { titolo: string; cents: number; rosso?: boolean }) {
+function Numero({ titolo, cents, rosso }: { titolo: string; cents: number | null; rosso?: boolean }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2.5">
       <p className="text-xs text-muted-foreground">{titolo}</p>
-      <p className={`mt-0.5 text-lg font-bold tabular-nums ${rosso ? "text-rose-700 dark:text-rose-400" : ""}`}>{euro(cents)}</p>
+      <p className={`mt-0.5 text-lg font-bold tabular-nums ${rosso ? "text-rose-700 dark:text-rose-400" : ""}`}>{cents === null ? "—" : euro(cents)}</p>
     </div>
   );
 }
@@ -86,7 +89,9 @@ export function IncassiPerSettimanaVista({ cerca = "" }: { cerca?: string }) {
 
   const [corrente, ...prossime] = dati.settimane;
   // Solo se una fonte non si è caricata: le note normali della previsione qui non dicono niente.
-  const mancanti = query.data?.issues ?? [];
+  const mancanti = query.data ? fontiNonLette(query.data) : [];
+  // Senza il permesso sugli importi le rate delle commesse non arrivano: i totali non sono piccoli, mancano.
+  const riservato = !!query.data?.importiNascosti;
   return (
     <div className="space-y-3">
       {mancanti.length > 0 && (
@@ -95,18 +100,19 @@ export function IncassiPerSettimanaVista({ cerca = "" }: { cerca?: string }) {
           {tr("Non si sono caricati: {elenco}. I totali potrebbero essere incompleti.", { elenco: mancanti.join(", ") })}
         </p>
       )}
+      {riservato && <p role="status" className="text-sm text-muted-foreground">{tr("Importi non visibili con i tuoi permessi")}: {tr("rate delle commesse")}</p>}
       {/* Gli stessi numeri dell'elenco: fatture, rate e scadenze, di tutti gli anni. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-        <Numero titolo={tr("Scaduto da incassare")} cents={dati.scaduto.cents} rosso={dati.scaduto.cents > 0} />
-        <Numero titolo={tr("Questa settimana")} cents={corrente.cents} />
-        <div className="max-sm:col-span-2"><Numero titolo={tr("Prossimi 30 giorni")} cents={dati.prossimi30Cents} /></div>
+        <Numero titolo={tr("Scaduto da incassare")} cents={riservato ? null : dati.scaduto.cents} rosso={!riservato && dati.scaduto.cents > 0} />
+        <Numero titolo={tr("Questa settimana")} cents={riservato ? null : corrente.cents} />
+        <div className="max-sm:col-span-2"><Numero titolo={tr("Prossimi 30 giorni")} cents={riservato ? null : dati.prossimi30Cents} /></div>
       </div>
-      {dati.scaduto.righe.length > 0 && <Gruppo titolo={tr("Scaduto, ancora da incassare")} gruppo={dati.scaduto} tono="rosso" />}
-      <Gruppo titolo={tr("Questa settimana · fino al {fine}", { fine: formatDateShort(corrente.fine) })} gruppo={corrente} aperto />
-      {prossime.map((s) => <Gruppo key={s.inizio} titolo={`${formatDateShort(s.inizio)} – ${formatDateShort(s.fine)}`} gruppo={s} />)}
-      {dati.piuAvanti.righe.length > 0 && <Gruppo titolo={tr("Più avanti")} gruppo={dati.piuAvanti} />}
+      {dati.scaduto.righe.length > 0 && <Gruppo titolo={tr("Scaduto, ancora da incassare")} gruppo={dati.scaduto} tono="rosso" riservato={riservato} />}
+      <Gruppo titolo={tr("Questa settimana · fino al {fine}", { fine: formatDateShort(corrente.fine) })} gruppo={corrente} aperto riservato={riservato} />
+      {prossime.map((s) => <Gruppo key={s.inizio} titolo={`${formatDateShort(s.inizio)} – ${formatDateShort(s.fine)}`} gruppo={s} riservato={riservato} />)}
+      {dati.piuAvanti.righe.length > 0 && <Gruppo titolo={tr("Più avanti")} gruppo={dati.piuAvanti} riservato={riservato} />}
       {dati.senzaData.righe.length > 0 && (
-        <Gruppo titolo={tr("Senza data")} gruppo={dati.senzaData} tono="attenua" sotto={tr("Rate legate a un evento non ancora accaduto, rate senza data e parti di commessa senza una rata pianificata.")} />
+        <Gruppo titolo={tr("Senza data")} gruppo={dati.senzaData} tono="attenua" riservato={riservato} sotto={tr("Rate legate a un evento non ancora accaduto, rate senza data e parti di commessa senza una rata pianificata.")} />
       )}
       {dati.daControllare.righe.length > 0 && (
         <Gruppo titolo={tr("Da controllare, fuori dai totali")} gruppo={dati.daControllare} tono="attenua" sotto={tr("Potrebbero essere già comprese nelle rate della stessa commessa: collegale alla rata.")} />

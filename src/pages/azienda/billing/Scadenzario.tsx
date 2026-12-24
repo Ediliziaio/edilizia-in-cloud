@@ -66,6 +66,7 @@ import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/
 import { ModificaScadenzaDialog } from "@/components/scadenzario/ModificaScadenzaDialog";
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { formatCurrency } from "@/lib/formatters";
+import { importoVisibile } from "@/lib/numberUtils";
 import { CampiAltriFiltriScadenzario, FiltriScadenzario, FiltriScadenzarioAttivi, importoDaTesto, nFiltriSoloElenco, type AltriFiltriScadenzario, type ValoriFiltriScadenzario } from "@/components/scadenzario/FiltriScadenzario";
 import { SceltaEntitaInline, type OpzioneEntita } from "@/components/scadenzario/SceltaEntitaScadenzario";
 import { InviiEmailFatture } from "@/components/fatturazione/StoricoEmailDocumento";
@@ -434,7 +435,7 @@ function ScadenzarioContenuto() {
   // I nomi dei mesi restano qui: dal database arrivano dodici coppie di numeri,
   // da gennaio a dicembre, già sommate.
   const mesiScadenze = useMemo(
-    () => mesiDalServer?.map((m, i) => ({ month: MESI_BREVI[i], entrate: Number(m.entrate), uscite: Number(m.uscite) })),
+    () => mesiDalServer?.map((m, i) => ({ month: MESI_BREVI[i], entrate: importoVisibile(m.entrate), uscite: Number(m.uscite) })),
     [mesiDalServer],
   );
   // Il mese scelto nel grafico è il filtro «Personalizzato» di quel mese esatto.
@@ -657,7 +658,7 @@ function ScadenzarioContenuto() {
 
       {/* I dodici mesi con entrate e uscite (22/12/2026), poi una riga di numeri: prima erano quattro
           riquadri, due pillole e una fascia gialla, e l'elenco cominciava a metà schermo. */}
-      <StrisciaMesi anno={annoStriscia} mesi={mesiDalServer?.map((m) => ({ entrate: Number(m.entrate), uscite: Number(m.uscite) }))} inErrore={isSummaryError || (!!summary && !mesiDalServer)}
+      <StrisciaMesi anno={annoStriscia} mesi={mesiDalServer?.map((m) => ({ entrate: importoVisibile(m.entrate), uscite: Number(m.uscite) }))} inErrore={isSummaryError || (!!summary && !mesiDalServer)}
         meseScelto={meseStriscia?.anno === annoStriscia ? meseStriscia.mese : null} annoScelto={annoInteroScelto} senzaData={nSenzaData} conFiltri={nAltriFiltri > 0 || !!searchServer}
         onMese={(m) => { if (!inArretrato && meseStriscia?.mese === m) apriPeriodo("", annoStriscia); else apriPeriodo(presetMese(annoStriscia, m), annoStriscia); }}
         onAnno={() => apriPeriodo("", annoStriscia)}
