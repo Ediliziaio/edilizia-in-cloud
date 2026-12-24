@@ -46813,6 +46813,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} days on the schedule",
   "Leggi e firma": "Read and sign",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "The link to sign has not been generated yet: ask the contractor for it.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "The link to sign is no longer valid: ask the contractor to send it to you again.",
+  "Annullata dall'impresa": "Cancelled by the contractor",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "It will be applied to new air conditioning quotes.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "Air Conditioning module not published on the database yet",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "Customise the pages and check the original PDF before saving the template.",

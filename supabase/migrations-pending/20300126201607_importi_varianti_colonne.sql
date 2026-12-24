@@ -28,8 +28,8 @@ do $colonne$
 declare t record; cols text;
 begin
  for t in select * from (values
-   -- Importo, prezzi delle voci scritti nel testo, link che apre il documento col prezzo.
-   ('ordini_variazione', array['impatto_economico', 'descrizione', 'firma_token']),
+   -- Importo, prezzi delle voci scritti nel testo, link che apre il documento col prezzo; e le note interne, che il cliente non deve ricevere.
+   ('ordini_variazione', array['impatto_economico', 'descrizione', 'firma_token', 'note_interne']),
    -- La bozza: prezzi, costi interni e note riservate; nel contesto, il valore del contratto.
    ('order_variation_workspaces', array['content', 'context']),
    -- Il documento preparato: importo e testo coi prezzi; nel contesto, il valore del contratto.

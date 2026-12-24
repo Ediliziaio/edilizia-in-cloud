@@ -46906,6 +46906,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} ditë mbi afatet",
   "Leggi e firma": "Lexo dhe nënshkruaj",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "Linku për nënshkrim nuk është krijuar ende: kërkoja firmës.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "Linku për nënshkrim nuk vlen më: kërkoji firmës të ta dërgojë përsëri.",
+  "Annullata dall'impresa": "E anuluar nga firma",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "Do të zbatohet te preventivat e rinj për klimatizimin.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "Moduli Klimatizim nuk është publikuar ende në bazën e të dhënave",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "Personalizo faqet dhe kontrollo PDF-në origjinale para se ta ruash modelin.",

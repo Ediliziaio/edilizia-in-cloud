@@ -9,7 +9,7 @@
 -- Lo schema è quello delle fasi (20290327110000), NON una regola restrittiva sulle righe:
 --   * la vista `ordini_variazione_visibili` è security_invoker: stesse righe della tabella, stesse regole. Chi vede la
 --     commessa continua a vedere numero, titolo, stato, giorni e date di ogni variante;
---   * le tre colonne protette passano da una funzione che guarda il permesso: importo e link vuoti, e nella
+--   * le colonne protette passano da una funzione che guarda il permesso: importo e link vuoti, e nella
 --     descrizione gli importi in euro diventano «—» (il testo dei lavori resta);
 --   * il browser legge dalla vista senza cambiare le chiamate: lo fa il client, che riscrive le letture
 --     (lib/orders/protectedVariationRequests.ts). Le scritture restano sulla tabella.
@@ -24,7 +24,8 @@
 -- pagina li legge dal database. Li dà solo la funzione `variante-commessa`, che toglie prezzi e costi a chi non può
 -- vederli.
 --
--- Il cliente della commessa vede gli importi delle sue varianti, come prima; il link di firma non passa da qui.
+-- Il cliente della commessa vede gli importi delle sue varianti, come prima; il link di firma non passa da qui. Le note
+-- interne no: sono dell'azienda. Quali varianti riceve lo decide `varianti_portale_cliente`.
 -- Si può rilanciare: ogni passo riconosce il lavoro già fatto.
 set local lock_timeout = '3s';
 set local statement_timeout = '60s';
@@ -74,6 +75,17 @@ as $f$
   where v.id = p_id and private.variante_importi_visibili(v.company_id)
 $f$;
 
+-- Le note interne sono di chi lavora nell'azienda (stessa condizione di `company_access_odv`): il cliente della commessa legge
+-- le sue varianti dalla stessa vista, e non le riceve.
+create or replace function private.variante_note_interne(p_id uuid)
+returns text language sql stable security definer set search_path = ''
+as $f$
+ select v.note_interne from public.ordini_variazione v
+  where v.id = p_id
+    and (coalesce(auth.role(), '') not in ('authenticated', 'anon')
+      or (v.company_id = public.get_my_company_id() and not public.utente_e_cliente_esterno()))
+$f$;
+
 -- Il costo previsto di un lavoro extra sta nella bozza: lo legge chi vede i costi, o chi ha importi e margini, da cui si
 -- ricava. È la stessa regola di `variation_workspace_read`.
 create or replace function private.variante_costo_previsto(p_id uuid)
@@ -89,15 +101,15 @@ as $f$
 $f$;
 
 revoke all on function private.variante_importi_visibili(uuid), private.testo_senza_importi(text), private.variante_importo(uuid),
-  private.variante_descrizione(uuid), private.variante_token_firma(uuid), private.variante_costo_previsto(uuid) from public, anon;
+  private.variante_descrizione(uuid), private.variante_token_firma(uuid), private.variante_note_interne(uuid), private.variante_costo_previsto(uuid) from public, anon;
 grant execute on function private.variante_importi_visibili(uuid), private.testo_senza_importi(text), private.variante_importo(uuid),
-  private.variante_descrizione(uuid), private.variante_token_firma(uuid), private.variante_costo_previsto(uuid) to authenticated, service_role;
+  private.variante_descrizione(uuid), private.variante_token_firma(uuid), private.variante_note_interne(uuid), private.variante_costo_previsto(uuid) to authenticated, service_role;
 
 -- ── 2. La vista: stesse colonne nello stesso ordine; le protette passano dalla funzione ──────────────────────
 -- Una colonna nuova della tabella arriva al browser rilanciando questo blocco e quello dei permessi (`importi_varianti_colonne`).
 do $viste$
 declare
- protette constant jsonb := '{"impatto_economico":"private.variante_importo","descrizione":"private.variante_descrizione","firma_token":"private.variante_token_firma"}';
+ protette constant jsonb := '{"impatto_economico":"private.variante_importo","descrizione":"private.variante_descrizione","firma_token":"private.variante_token_firma","note_interne":"private.variante_note_interne"}';
  cols text;
 begin
  select string_agg(case when protette ? a.attname
@@ -110,7 +122,7 @@ begin
  revoke all on public.ordini_variazione_visibili from public, anon;
  grant select on public.ordini_variazione_visibili to authenticated, service_role;
  comment on view public.ordini_variazione_visibili is
-  'Lettura del browser: stesse righe di ordini_variazione (security_invoker); importo, prezzi nella descrizione e link di firma solo a chi ha «Venduto e importi».';
+  'Lettura del browser: stesse righe di ordini_variazione (security_invoker); importo, prezzi nella descrizione e link di firma solo a chi ha «Venduto e importi»; note interne solo a chi lavora nell''azienda.';
 end $viste$;
 
 -- ── 3. Il totale delle varianti approvate ────────────────────────────────────────────────────────────────────

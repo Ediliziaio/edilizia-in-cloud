@@ -46813,6 +46813,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} يوم على المواعيد",
   "Leggi e firma": "اقرا وامضِ",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "رابط الإمضاء لسه ماتعملش: اطلبه من الشركة.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "رابط الإمضاء مابقاش صالح: اطلب من الشركة تبعته لك تاني.",
+  "Annullata dall'impresa": "لغتها الشركة",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "هيتطبق على عروض أسعار التكييف الجديدة.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "موديول التكييف لسه مش منشور على الداتابيز",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "خصّص الصفحات واتأكد من الـPDF الأصلي قبل ما تحفظ القالب.",

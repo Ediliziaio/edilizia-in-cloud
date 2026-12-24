@@ -24,6 +24,7 @@ interface TimelineCantiereProp {
 }
 
 import { variationStatusLabel } from '@/lib/orders/contractValue';
+import { VARIANTI_DECISE } from '@/lib/orders/statiVariante';
 
 type EventType = 'stato' | 'lavori' | 'sal' | 'variante' | 'rapportino';
 
@@ -228,15 +229,15 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
     enabled: !!orderId,
   });
 
-  // 4. Fetch varianti (non in proposta)
+  // 4. Fetch varianti: al cliente quelle già decise, all'ufficio anche le bozze. Quelle da firmare hanno il loro riquadro.
   const { data: varianti = [], isLoading: loadingVarianti } = useQuery({
-    queryKey: ['timeline-varianti', orderId],
+    queryKey: ['timeline-varianti', orderId, adminView],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('ordini_variazione')
         .select('id, titolo, impatto_economico, status, firmato_il, richiesto_il')
         .eq('order_id', orderId)
-        .not('status', 'in', '("proposta","in_attesa")')
+        .in('status', adminView ? ['bozza', ...VARIANTI_DECISE] : VARIANTI_DECISE)
         .order('created_at', { ascending: false });
       if (error) throw error;
       return data ?? [];

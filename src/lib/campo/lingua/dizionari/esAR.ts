@@ -9306,6 +9306,7 @@ const dizionario: Dizionario = {
   "Ricavi − costi": "Ingresos − costos",
   "Leggi e firma": "Leé y firmá",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "El link para firmar todavía no se ha generado: pedíselo a la empresa.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "El link para firmar ya no es válido: pedile a la empresa que te lo vuelva a mandar.",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "Personalizá las páginas y comprobá el PDF original antes de guardar la plantilla.",
   "Lascia un campo vuoto per usarli in automatico; compila solo per sovrascriverli nei preventivi climatizzazione.": "Dejá un campo vacío para usarlos automáticamente; completalo solo para sobrescribirlos en los presupuestos de climatización.",
   "Carica una foto (PNG/JPG max 8 MB) o scegli dalla galleria stock.": "Subí una foto (PNG/JPG máx. 8 MB) o elegí una de la galería de stock.",

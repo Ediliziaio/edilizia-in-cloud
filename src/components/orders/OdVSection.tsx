@@ -21,6 +21,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { type VariationContext } from "./VariationEditor";
 import type { VariationDraft } from "@/lib/orders/variationDraft";
 import { variationEventDate } from "@/lib/orders/pendingVariationDocument";
+import { linkFirmaAttivo } from "@/lib/orders/statiVariante";
 import { dettagliImpresa } from "@/lib/orders/variationDocumentContext";
 import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/functions/_shared/datiSocietari";
 import { useCompanyAnagraficaForTemplate } from "@/hooks/useCompanyAnagraficaForTemplate";
@@ -60,12 +61,6 @@ const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
 const VUOTO = <span data-vuoto className="text-muted-foreground">—</span>;
 /** L'importo c'è ma chi guarda non lo può vedere: il trattino resta anche sul telefono. */
 const NASCOSTO = <span className="text-muted-foreground">—</span>;
-
-/** Il link di firma si può ancora usare: non revocato e non scaduto (30 giorni se la scadenza non è scritta). */
-function linkAttivo(odv: WorkflowVariation): boolean {
-  const scadenza = odv.link_expires_at ? Date.parse(odv.link_expires_at) : Date.parse(odv.created_at ?? "") + 30 * 86400000;
-  return odv.status === "in_attesa" && !!odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
-}
 
 export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa, vista }: OdVSectionProps) {
   const t = useT();
@@ -192,7 +187,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       // La data sta nella pillola: scritta sotto ripeteva «Approvata» e alzava la riga.
       const chiusa = quando && (odv.status === "approvato" || odv.status === "rifiutato");
       return <div><StatoPill tono={cfg.tono}>{chiusa ? `${t(cfg.label)} ${quando}` : t(cfg.label)}</StatoPill>
-        {odv.status === "in_attesa" && odv.firma_token && !linkAttivo(odv) && <p className="mt-0.5 text-xs text-orange-800 dark:text-orange-300">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
+        {odv.status === "in_attesa" && odv.firma_token && !linkFirmaAttivo(odv) && <p className="mt-0.5 text-xs text-orange-800 dark:text-orange-300">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
         {quando && !chiusa && <p className="mt-0.5 text-xs text-muted-foreground">{t("Elaborato")} {quando}</p>}</div>;
     } },
     // Che fine ha fatto in cantiere: prima stava ammucchiato sotto lo stato (22/12/2026).
@@ -215,7 +210,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     } },
     // Un comando in vista, quello del momento; il resto nel menu (22/12/2026: prima erano fino a sei in fila).
     { titolo: t("Azioni"), intestazione: <span className="sr-only">{t("Azioni")}</span>, destra: true, senzaEtichetta: true, cella: odv => {
-      const conLink = permissions.canEditOrders && linkAttivo(odv);
+      const conLink = permissions.canEditOrders && linkFirmaAttivo(odv);
       return (
         <div className="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
           {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && odv.impatto_economico !== null && <PendingVariationPdf compatto variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}

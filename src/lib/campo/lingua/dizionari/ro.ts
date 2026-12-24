@@ -46906,6 +46906,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} zile la termene",
   "Leggi e firma": "Citește și semnează",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "Linkul pentru semnare nu a fost încă generat: cere-l firmei.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "Linkul pentru semnare nu mai este valabil: cere firmei să ți-l trimită din nou.",
+  "Annullata dall'impresa": "Anulată de firmă",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "Se va aplica ofertelor noi pentru climatizare.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "Modulul Climatizare nu este încă publicat în baza de date",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "Personalizează paginile și verifică PDF-ul original înainte să salvezi modelul.",

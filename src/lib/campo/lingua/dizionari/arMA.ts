@@ -46813,6 +46813,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} أيام على الآجال",
   "Leggi e firma": "قرا وسيني",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "الرابط ديال السينياتور مازال ماتصنعش: طلبو من الشركة.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "الرابط ديال السينياتور ما بقاش صالح: طلب من الشركة تعاود تصيفطو ليك.",
+  "Annullata dall'impresa": "لغاتها الشركة",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "غادي يتطبق على الدوفيات الجديدة ديال الكليماتيزاسيون.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "موديل الكليماتيزاسيون مازال ماتنشرش فالباز دونيه",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "خصّص الصفحات وتحقق من PDF الأصلي قبل ما تسجل الموديل.",

@@ -46813,6 +46813,8 @@ const dizionario: Dizionario = {
   "{giorni} giorni sui tempi": "{giorni} Tage auf die Bauzeit",
   "Leggi e firma": "Lesen und unterschreiben",
   "Il link per firmare non è ancora stato generato: chiedilo all'impresa.": "Der Link zum Unterschreiben wurde noch nicht erzeugt: frag beim Unternehmen nach.",
+  "Il link per firmare non è più valido: chiedi all'impresa di rimandartelo.": "Der Link zum Unterschreiben ist nicht mehr gültig: lass ihn dir vom Unternehmen noch einmal schicken.",
+  "Annullata dall'impresa": "Vom Unternehmen storniert",
   "Verrà applicato ai nuovi preventivi climatizzazione.": "Wird auf neue Klima-Angebote angewendet.",
   "Modulo Climatizzazione non ancora pubblicato sul database": "Modul Klimatisierung noch nicht in der Datenbank veröffentlicht",
   "Personalizza le pagine e verifica il PDF originale prima di salvare il modello.": "Pass die Seiten an und prüf das Original-PDF, bevor du die Vorlage speicherst.",
