@@ -111,6 +111,21 @@ più piccola.
   interessata (anche solo un commento) oppure lanciato a mano il workflow con
   l'elenco delle funzioni. Il 05/10/2026 è successo con 44 foto nuove:
   `generate-*-render` ripubblicate toccando il commento che precede il collector.
+- **I file di codice cambiano nome solo se cambia il loro contenuto** (dal 24/12/2026). Dopo la
+  compilazione `scripts/pezzi-stabili.mjs` toglie da ogni file i nomi degli altri e li mette in una
+  import map (`mappa-*.js`), usata solo da `dist/index.html`. Prima, una riga cambiata rinominava
+  2.100 file su 3.300 e chi apriva una commessa dopo un aggiornamento ne riscaricava 325; ora 2.
+  - In `index.html` non aggiungere altri `<script type="module">` né `modulepreload`: caricati prima
+    della mappa la fanno ignorare. La build si ferma se ne trova uno.
+  - Un file che contiene un valore diverso a ogni compilazione (una data, un numero a caso) si
+    riscarica ogni volta: oggi è solo `CampoLayout`.
+  - Non togliere `minifyInternalExports: false`: senza, un'icona in più rinomina 800 file.
+  - I file di `/assets-cb3/` restano nel browser **un anno** (`public/_headers`), perché a parità di nome il
+    contenuto è identico. Regge solo insieme a `public/assets-cb3/404.html`: senza quella pagina un file che
+    manca risponde 200 con la pagina dell'app, e chi l'ha chiesto se la tiene un anno. Se la cartella cambia
+    nome vanno spostate tutte e due; la build si ferma se la pagina manca.
+  - Mai un `404.html` nella cartella principale di `public/`: Cloudflare Pages smetterebbe di rispondere
+    con l'app a tutte le sue pagine.
 - Le pagine admin sono lazy-loaded: dopo un deploy, l'hash del bundle principale
   può non cambiare anche se le pagine sono cambiate. Per verificare che una
   modifica sia online, guardare il chunk giusto (es. `adminRoutes-*.js`), non
