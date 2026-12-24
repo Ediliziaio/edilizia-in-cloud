@@ -66,7 +66,7 @@ Riprovato sullo stesso preventivo OFF-2026-008: «offerta valida **30** giorni»
 `src/test/logic/validitaPreventivoStampata.test.ts` (5 test), che controlla anche che il bundle
 porti la correzione fino al server.
 
-### 2. Ogni riga del preventivo appare due volte
+### 2. Ogni riga del preventivo appare due volte — ☑ **corretto il 30/11**
 
 Nel documento il titolo della riga è `name` e sotto, in grigio, `description`. Quando i due
 campi contengono la stessa stringa — come fanno i preventivi creati dal bot WhatsApp e da
@@ -77,11 +77,15 @@ Demolizione pavimenti e rivestimenti bagno      mq   23   19,00 €   437,00 €
 Demolizione pavimenti e rivestimenti bagno
 ```
 
-Succede per 22 delle 30 righe di OFF-2026-008. In produzione sono 84 righe su 2.273, su 4
-preventivi: poche, ma tutte in documenti che vanno al cliente. Rimedio: non stampare la
-descrizione estesa quando, ripulita, coincide col nome della riga.
+Succede per 22 delle 30 righe di OFF-2026-008. In produzione sono 84 righe su 2.246, su 4
+preventivi: poche, ma tutte in documenti che vanno al cliente.
 
-### 3. «presso .» — l'indirizzo che non c'è resta come buco nel contratto
+**Corretto il 30/11/2026.** `adattatoreEdile.ts` non stampa la descrizione estesa quando,
+ripulita da spazi, maiuscole e punto finale, coincide col nome della riga; l'ambiente e la marca
+restano. Vale per tutti i documenti che passano da `costruisciDatiEdile`, non solo per il
+classico. Riprovato su OFF-2026-008: le 30 righe stanno ora in una pagina sola (erano due).
+
+### 3. «presso .» — l'indirizzo che non c'è resta come buco nel contratto — ☑ **corretto il 30/11**
 
 Articolo 1 delle condizioni contrattuali, stampato così com'è quando il cliente non ha indirizzo:
 
@@ -89,16 +93,28 @@ Articolo 1 delle condizioni contrattuali, stampato così com'è quando il client
 > descritti nel preventivo OFF-2026-008 del 28/09/2026 per Lorenzo Bassi (di seguito «il
 > Committente»), **presso .**
 
-Il preventivo firmato è il contratto: il luogo dei lavori lasciato vuoto va detto («presso il
-luogo indicato dal Committente»), oppure la frase va chiusa senza quel «presso» monco.
+Il preventivo firmato è il contratto: un buco così non ci va. In produzione sono **117
+preventivi su 1.105** senza né cantiere né indirizzo del cliente.
 
-### 4. Due date diverse per lo stesso documento
+**Corretto il 30/11/2026.** Un segnaposto senza valore lascia ora un marcatore, e
+`senzaFrammentoVuoto` (`_shared/punteggiatura.ts`) porta via con esso la preposizione rimasta
+sola: la frase si chiude in «…(di seguito «il Committente»).». Con l'indirizzo il testo resta
+quello di sempre. Vale per ogni segnaposto vuoto, non solo per il cantiere.
+
+### 4. Due date diverse per lo stesso documento — ☑ **corretto il 30/11**
 
 La copertina e la testata di ogni pagina portano **30 novembre 2026**, cioè il giorno in cui il
 PDF è stato generato; l'articolo 1 delle condizioni dice «preventivo OFF-2026-008 **del
 28/09/2026**», la data vera. Due date nello stesso foglio, su un documento che diventa
 contratto. La data del documento dovrebbe essere una sola — quella del preventivo — con la data
 di stampa semmai relegata al piè.
+
+**Corretto il 30/11/2026.** `DocEdileDati` porta ora `dataDocumento`, la data del preventivo
+scritta per esteso: la usano copertina, testata di ogni pagina e riquadro di accettazione. Il
+giorno della generazione resta solo nel piè, dove è un dato tecnico. **Questo cambia l'aspetto di
+tutti i preventivi già esistenti**: 1.105 su 1.105 non sono stati creati oggi, quindi ogni
+ristampa o nuovo invio di un preventivo vecchio porterà la sua data vera invece di quella del
+giorno. I documenti già firmati non cambiano: la firma congela i byte.
 
 ### 5. ODV: lo spazio prima di «=» sparisce dopo il simbolo €
 
@@ -111,11 +127,11 @@ Estetico, non sostanziale, ma si vede.
 
 1. ~~**La validità del preventivo** (difetto 1).~~ **Fatta il 30/11**, col test di guardia e il
    bundle rigenerato.
-2. **Le righe doppie** (difetto 2) e **«presso .»** (difetto 3): entrambi piccoli, entrambi
-   visibili al cliente, entrambi nello stesso file di adattamento.
-3. **Le due date** (difetto 4): decisione prima che codice — quale data è *la* data del
-   preventivo.
-4. **Lo spazio dopo €** (difetto 5): quando si tocca quel renderer per altro.
+2. ~~**Le righe doppie** (difetto 2), **«presso .»** (difetto 3) e **le due date** (difetto 4).~~
+   **Fatti il 30/11**, con `src/test/logic/preventivoTreDifetti.test.ts` (12 prove) e i due
+   bundle rigenerati — `_shared/preventivoRenderer.mjs` e `bgn-genera-pdf/_render.mjs`, che
+   dipende dallo stesso documento.
+3. **Lo spazio dopo €** (difetto 5): quando si tocca quel renderer per altro.
 
 ## Quello che questo giro non ha potuto controllare
 

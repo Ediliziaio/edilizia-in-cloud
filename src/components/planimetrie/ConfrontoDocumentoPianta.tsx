@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, List, RotateCcw } from "lucide-react";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
@@ -16,6 +16,7 @@ import { RispostaSigla } from "./RispostaSigla";
 import { daPlanimetria } from "./editor/adattatore";
 import { impostaZoneFoto } from "@/lib/planimetrie/zoneFotoDocumento";
 import { StatoVerificaDocumento } from "./ControlloPrimaDellUso";
+import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface SorgenteDocumentoPianta { file: Blob; nome: string; foglio?: ZonaFotoDocumento }
@@ -72,22 +73,30 @@ export function ConfrontoDocumentoPianta({ documento, verificaIniziale, livelloI
     if (prossima) { setAttivaId(prossima.id); setSuScala(false); onSeleziona?.(prossima, d); }
   };
   // Ogni domanda parte dall'inizio; se lo schermo è basso si scorre quanto basta a vedere la risposta, mai oltre il titolo.
+  // Se titolo e risposta insieme non ci stanno, lo spazio che manca lo cede la foto: fino a 48 px, gliene restano almeno 80.
+  const pannello = useRef<HTMLElement>(null);
   const zona = useRef<HTMLDivElement>(null);
   const conImmagine = !!sorgente || !!foto.data;
   useLayoutEffect(() => {
     const area = zona.current;
     if (!area) return;
     area.scrollTop = 0;
+    pannello.current?.style.removeProperty("--foto-cede");
     const risposta = area.querySelector("[data-risposta]"), scheda = risposta?.closest("section");
     if (!risposta || !scheda) return;
-    const bordo = area.getBoundingClientRect(), manca = risposta.getBoundingClientRect().bottom + 8 - bordo.bottom;
-    if (manca > 0) area.scrollTop = Math.min(manca, scheda.getBoundingClientRect().top - bordo.top);
+    const bordo = area.getBoundingClientRect(), manca = risposta.getBoundingClientRect().bottom + 8 - bordo.bottom, titolo = scheda.getBoundingClientRect().top - bordo.top;
+    if (manca > titolo) pannello.current?.style.setProperty("--foto-cede", `${Math.min(48, Math.ceil(manca - titolo))}px`);
+    if (manca > 0) area.scrollTop = Math.min(manca, titolo);
   }, [attiva?.id, mostraScala, conImmagine]);
-  return <aside aria-label={t("Confronto foto e pianta")} className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-b bg-slate-50 lg:w-[330px] lg:border-b-0 lg:border-r xl:w-[360px]">
+  // Sotto i 1024 px foto e domande stanno sopra il disegno: all'apertura la pagina si sposta quanto basta a vederle (sul telefono, anche fuori da dietro al menu in fondo).
+  // Poi non si muove più da sola: chi tocca un oggetto sul disegno resta lì (senza overflow-anchor il browser rincorrerebbe la scheda che cambia).
+  const sopraIlDisegno = useSottoLarghezza(1024);
+  useEffect(() => { if (sopraIlDisegno) pannello.current?.scrollIntoView?.({ block: "nearest" }); }, [sopraIlDisegno, conImmagine]);
+  return <aside ref={pannello} aria-label={t("Confronto foto e pianta")} className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-b bg-slate-50 [overflow-anchor:none] scroll-mb-4 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] lg:w-[330px] lg:border-b-0 lg:border-r xl:w-[360px]">
     {sorgente || foto.data ? <FotoDocumentoVerifica file={sorgente?.file} url={foto.data} verifiche={verifiche} attiva={mostraScala ? undefined : attiva} pianta={piantaFoto} grandeAperta={fotoGrande} onGrande={setFotoGrande}
       fotoRaddrizzata={nomeFoto?.endsWith("-raddrizzato.png")} onSeleziona={seleziona}
       onZone={(id, zone) => { if (!solaLettura) onAggiorna(impostaZoneFoto(documento, id, zone)); }} solaLettura={solaLettura} /> : conFoto && <div className="border-b p-3"><h3 className="text-sm font-semibold">{t("Documento originale")}</h3><p className="mt-2 text-xs text-muted-foreground">{foto.isLoading ? t("Carico la foto di riferimento…") : foto.error ? t("Foto non disponibile: riprova riaprendo il progetto.") : t("La foto originale non è allegata a questa versione. Confronta le quote con il documento in tuo possesso.")}</p></div>}
-    <div ref={zona} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2 max-lg:max-h-64">
+    <div ref={zona} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2 max-lg:max-h-[calc(16rem+var(--foto-cede,0px))]">
       <div className="flex flex-wrap items-center gap-1 text-xs">
         <h3 className={quante > 1 ? "sr-only" : "text-sm font-semibold"}>{t("Verifica una voce alla volta")}</h3>
         {quante > 1 && <>
@@ -165,7 +174,7 @@ function VoceVerifica({ verifica: v, documento, onAggiorna, onConferma, onSelezi
         {lette.map((n) => attuale === null ? <Button type="button" size="sm" key={n} aria-pressed={nota === t("Misura giusta: {n} cm", { n: num(n) })} variant={nota === t("Misura giusta: {n} cm", { n: num(n) }) ? "secondary" : "outline"} disabled={solaLettura} className="h-8 px-2 text-xs" onClick={() => setNota(t("Misura giusta: {n} cm", { n: num(n) }))}>{num(n)} cm</Button> : <Button type="button" size="sm" aria-pressed={valore === String(n).replace(".", ",")} variant={valore === String(n).replace(".", ",") ? "secondary" : "outline"} disabled={solaLettura} className="h-7 px-2 text-xs" key={n} onClick={() => setValore(String(n).replace(".", ","))}>{num(n)} cm</Button>)}
       </div>}
       {!v.sigla && <div data-risposta className="flex flex-wrap items-center gap-1">
-        {conMisura && <Input aria-label={t("Quota verificata in cm: {descrizione}", { descrizione: String(v.descrizione ?? "") })} value={valore} onChange={(e) => setValore(e.target.value)} inputMode="decimal" placeholder={t("Misura verificata (cm)")} disabled={solaLettura} className="h-8 w-0 min-w-28 flex-1 px-2 text-xs" />}
+        {conMisura && <Input aria-label={t("Quota verificata in cm: {descrizione}", { descrizione: String(v.descrizione ?? "") })} value={valore} onChange={(e) => setValore(e.target.value)} inputMode="decimal" placeholder={t("Misura verificata (cm)")} disabled={solaLettura} className="h-8 w-0 min-w-24 flex-1 px-2 text-xs" />}
         {conNota && <Input aria-label={t("Nota di verifica: {descrizione}", { descrizione: String(v.descrizione ?? "") })} value={nota} onChange={(e) => setNota(e.target.value)} maxLength={1000} placeholder={t("Cosa hai verificato o corretto?")} disabled={solaLettura} className="h-8 w-0 min-w-28 flex-1 px-2 text-xs" />}
         {!solaLettura && <Button type="button" size="sm" className="h-8 text-xs" onClick={conferma}>{conMisura ? t("Usa questa misura") : t("Conferma")}</Button>}
       </div>}

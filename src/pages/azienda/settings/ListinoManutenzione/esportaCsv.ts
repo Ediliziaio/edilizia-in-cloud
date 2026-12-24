@@ -6,7 +6,7 @@ import Papa from "papaparse";
 import { neutralizeCsvFormula } from "@/lib/csvExport";
 import type { SchedaManutenzione } from "../SettingsTariffe/schede";
 import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "./types";
-import { UNITA_LABEL, categoriaBadge } from "./constants";
+import { IVA_MANUTENZIONE_PCT, UNITA_LABEL, categoriaBadge } from "./constants";
 
 const testo = (v: string | null | undefined) => neutralizeCsvFormula(v ?? "");
 const numero = (n: number | null | undefined, decimali = 2) =>
@@ -41,7 +41,7 @@ export function csvManutenzione(
     fields: ["Impianto", "Intervento", "Unità", "Prezzo", "IVA %", "Prezzo con IVA", "Valido dal", "Valido al", "Note", "Stato"],
     data: dati.listino.map((l) => {
       const prezzo = Number(l.prezzo_base) || 0;
-      const iva = l.iva_percentuale ?? 22;
+      const iva = l.iva_percentuale ?? IVA_MANUTENZIONE_PCT;
       return [
         testo(l.tipo_impianto?.nome ?? impianto.get(l.tipo_impianto_id)),
         testo(l.tipo_intervento?.nome ?? intervento.get(l.tipo_intervento_id)),

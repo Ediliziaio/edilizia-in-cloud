@@ -5,6 +5,8 @@ import ts from "typescript";
 import { FREE_PLAN_ID } from "../../../shared/freemium";
 import * as freePlan from "../../../supabase/functions/_shared/freePlan";
 import * as distyra from "../../../supabase/functions/_shared/distyra";
+import * as arricchimento from "../../../supabase/functions/_shared/distyraArricchimento";
+import * as riemessi from "../../../supabase/functions/_shared/distyraRiemessi";
 import { SaltTestDatabase } from "../helpers/saltedgeDatabase";
 
 const company = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa", user = "cccccccc-cccc-4ccc-cccc-cccccccccccc";
@@ -14,6 +16,12 @@ let handler: (req: Request) => Promise<Response>;
 let directEnabled=false;
 let denied = false;
 const fetcher = vi.fn<typeof fetch>();
+const notifica = vi.fn(async (_db: unknown, _o: { oggetto: string; dedupeKey: string }) => true);
+// Vale sia in attesa del deploy sia dopo lo spostamento nella cartella delle migrazioni applicate.
+const migrazioneArricchimento = async () => {
+  const nome = "20300126090000_distyra_arricchimento_una_volta.sql";
+  return await readFile(`supabase/migrations/${nome}`, "utf8").catch(() => readFile(`supabase/migrations-pending/${nome}`, "utf8"));
+};
 beforeAll(async () => {
   await db.setup();
   await db.pg.exec(`alter table bank_connections add column auth_state text, add column if not exists created_at timestamptz default now(), add column if not exists requisition_link text;
@@ -23,6 +31,8 @@ beforeAll(async () => {
    create table bank_sync_logs(id uuid primary key default gen_random_uuid(),company_id uuid,connection_id uuid,sync_type text,status text default 'running',accounts_synced integer default 0,transactions_fetched integer default 0,error_message text,started_at timestamptz default now(),completed_at timestamptz,triggered_by uuid);`);
   await db.pg.exec(await readFile("supabase/migrations/20290902090000_distyra_finestra_completa.sql", "utf8"));
   await db.pg.exec(await readFile("supabase/migrations/20291214123000_distyra_rinnovo.sql", "utf8"));
+  await db.pg.exec(await migrazioneArricchimento());
+  await db.pg.exec("alter table bank_transactions add column if not exists reconciliation_status text not null default 'pending'");
   const source = ts.transpileModule(await readFile("supabase/functions/bank-distyra/index.ts", "utf8"), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   vm.runInNewContext(source, { exports: {}, Response, Request, URL, URLSearchParams, Date, Error, crypto, console, fetch: (...args: Parameters<typeof fetch>) => fetcher(...args),
     Deno: { serve: (h: typeof handler) => { handler = h; }, env: { get: (key:string) => directEnabled && key==="DISTYRA_DIRECT_RENEWAL" ? "v1" : "synthetic-only" } },
@@ -32,6 +42,9 @@ beforeAll(async () => {
       if (p.endsWith("/cronAuth.ts")) return {cronSecretValido:(r:Request)=>r.headers.get("x-cron-secret")==="synthetic-only"};
       if (p.endsWith("/freePlan.ts")) return freePlan;
       if (p.endsWith("/distyra.ts")) return distyra;
+      if (p.endsWith("/distyraArricchimento.ts")) return arricchimento;
+      if (p.endsWith("/distyraRiemessi.ts")) return riemessi;
+      if (p.endsWith("/notificaInterna.ts")) return { notificaInterna: notifica };
       if (p.endsWith("/headers.ts")) return { getCorsHeaders: () => ({}), jsonResponse: (v: unknown, s: number) => Response.json(v, { status: s }), errorResponse: (e: string, s: number) => Response.json({ error: e }, { status: s }) };
       if (p.endsWith("/auth.ts")) return { requireAuth: async () => ({ userId: user, supabaseAdmin: db }), requireCompanyAccess: async (_db: unknown, _user: string, id: string) => { if (id !== company) throw new Response(null, { status: 403 }); } };
       if (p.endsWith("/permessoAzienda.ts")) return { verificaPermessoAzienda: async () => { if (denied) throw new Error("Non autorizzato"); } };
@@ -40,8 +53,8 @@ beforeAll(async () => {
   });
 }, 30000);
 beforeEach(async () => {
-  db.failTable = ""; denied = false; directEnabled=false; fetcher.mockReset();
-  await db.pg.exec(`delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_logs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
+  db.failTable = ""; denied = false; directEnabled=false; fetcher.mockReset(); notifica.mockClear();
+  await db.pg.exec(`delete from distyra_arricchimenti;delete from bank_saltedge_locks;delete from bank_account_choices;delete from bank_transactions;delete from bank_sync_runs;delete from bank_sync_logs;delete from bank_sync_settings;delete from bank_accounts; delete from bank_connections;
     insert into bank_connections(id,company_id,provider_slug,institution_id,institution_name,status,auth_state,created_by)
       values('${conn}','${company}','distyra','ignoto','Banca da scegliere','pending','rif','${user}');`);
 });
@@ -140,8 +153,8 @@ describe("Sincronizzazione programmata: gestore reale con Postgres",()=>{
   await prepare();await db.pg.exec("delete from bank_sync_settings");
   fetcher.mockImplementation(async url=>String(url).endsWith("/accounts")?Response.json({accounts:[]}):Response.json({complete:true,transactions:[]}));
   expect((await scheduled()).status).toBe(200);
-  // Il giro automatico non arricchisce mai i movimenti: è quello che consuma la quota mensile.
-  expect(fetcher.mock.calls.some(([u])=>String(u).includes("enrich"))).toBe(false);
+  // Senza `enrich=false` decide l'impostazione del portale, e ogni riga riletta consuma la quota.
+  expect(fetcher.mock.calls.map(([u])=>String(u)).filter(u=>u.includes("/transactions?")).every(u=>u.includes("enrich=false"))).toBe(true);
   fetcher.mockClear();
   await db.pg.exec(`update bank_sync_runs set status='queued';insert into bank_sync_settings values('${company}',false)`);
   expect((await scheduled()).status).toBe(500);expect(fetcher).not.toHaveBeenCalled();
@@ -162,15 +175,16 @@ describe("Ripresa delle pagine bancarie", () => {
       values('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee','${company}','${conn}','a1',true);`);
   }
   const movimento = (id: string) => ({ id,account_id:"a1",amount:50,credit_debit:"CRDT",status:"BOOK",booking_date:"2026-11-19" });
-  it("invia solo il token alle pagine successive e salva tutto lo storico", async () => {
+  it("alle pagine successive invia il token ed enrich=false, e salva tutto lo storico", async () => {
     await preparaConto();
     fetcher.mockImplementation(async url => {
       const q = new URL(String(url)).searchParams;
       if (!q.has("continuation")) {
-        expect(Object.fromEntries(q)).toEqual({ history:"all",resumable:"true",enrich:"true" });
+        expect(Object.fromEntries(q)).toEqual({ history:"all",resumable:"true",enrich:"false" });
         return Response.json({ complete:false,continuation:"token-ripresa",transactions:[movimento("prima")] });
       }
-      if (q.size !== 1) return Response.json({error:"invalid_continuation"},{status:400});
+      expect(q.get("enrich")).toBe("false");
+      if (q.size !== 2) return Response.json({error:"invalid_continuation"},{status:400});
       expect(q.get("continuation")).toBe("token-ripresa");
       return Response.json({ complete:true,transactions:[movimento("seconda")] });
     });
@@ -424,5 +438,188 @@ describe("Rinnovo Distyra",()=>{
   it("non avvia un rinnovo su un tentativo in attesa",async()=>{
     expect((await request({action:"renew"})).status).toBe(409);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+/** Una Distyra finta che addebita come la documentazione: ogni riga restituita arricchita e ogni voce di /v1/enrich/batch. */
+class BancaFinta {
+  righe: Record<string, unknown>[] = [];
+  /** L'impostazione del portale: vale quando `enrich` manca. */
+  automatico = true;
+  addebiti = 0;
+  finestre: string[] = [];
+  lotti: { chiave: string; corpo: string }[] = [];
+  risposte = new Map<string, unknown>();
+  perdiRisposta = false;
+  rispondi = async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const u = new URL(String(url));
+    if (u.pathname === "/v1/enrich/batch") {
+      const chiave = String((init?.headers as Record<string, string>)["Idempotency-Key"]), corpo = String(init?.body);
+      this.lotti.push({ chiave, corpo });
+      if (!this.risposte.has(chiave)) {
+        const voci = JSON.parse(corpo).items as { descriptor: string }[];
+        this.addebiti += voci.length;
+        this.risposte.set(chiave, { results: voci.map(v => v.descriptor === "GUASTO" ? { error: "item_failed" } : { merchant: { name: v.descriptor }, resolution: { retryable: false } }) });
+      }
+      if (this.perdiRisposta) { this.perdiRisposta = false; throw new TypeError("connessione chiusa"); }
+      return Response.json(this.risposte.get(chiave));
+    }
+    if (!u.pathname.endsWith("/transactions")) return Response.json({ accounts: [] });
+    const q = u.searchParams, da = q.get("date_from") ?? "";
+    this.finestre.push(da || String(q.get("history")));
+    const righe = this.righe.filter(r => String(r.booking_date) >= da);
+    const arricchite = q.get("enrich") === "true" || (!q.has("enrich") && this.automatico);
+    if (arricchite) this.addebiti += righe.length;
+    return Response.json({ complete: true, transactions: arricchite ? righe.map(r => ({ ...r, enrichment: { merchant: {} } })) : righe });
+  };
+}
+
+describe("Ogni movimento si arricchisce una volta sola", () => {
+  const giorno = (delta: number) => new Date(Date.now() + delta * 86400000).toISOString().slice(0, 10);
+  const mov = (id: string, extra: Record<string, unknown> = {}) => ({ id, id_source: "entry_reference", entry_reference: id, account_id: "a1", amount: 50,
+    credit_debit: "DBIT", currency: "EUR", status: "BOOK", booking_date: giorno(-2), descriptor: `ESERCENTE ${id}`, counterparty_name: `ESERCENTE ${id}`, ...extra });
+  let banca: BancaFinta;
+  beforeEach(async () => {
+    banca = new BancaFinta();
+    fetcher.mockImplementation(banca.rispondi);
+    await db.pg.exec(`update bank_connections set status='linked',provider_connection_id='remote';
+      insert into bank_accounts(id,company_id,connection_id,external_account_id,is_active) values
+        ('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee','${company}','${conn}','a1',true),
+        ('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeee2','${company}','${conn}','a2',true),
+        ('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeee3','${company}','${conn}','escluso',false);`);
+  });
+  const sync = async () => { const r = await request({ action: "sync" }); return { stato: r.status, ...(await r.json()) }; };
+  const uno = async <T,>(sql: string) => (await db.pg.query<T>(sql)).rows[0];
+  const conta = async (sql: string) => Number((await uno<{ n: number }>(`select count(*)::int n from ${sql}`)).n);
+
+  it("due sincronizzazioni di fila senza movimenti nuovi: la seconda ne arricchisce 0", async () => {
+    banca.righe = [mov("1"), mov("2"), mov("3", { account_id: "a2", booking_date: giorno(-40) }), mov("4", { account_id: "escluso" })];
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 3, arricchiti: 3 });
+    expect(banca.addebiti).toBe(3);
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 0, arricchiti: 0 });
+    expect(banca.addebiti).toBe(3);
+    expect(banca.lotti).toHaveLength(1);
+    expect((await db.pg.query("select movimenti_scaricati s,movimenti_nuovi n,movimenti_arricchiti a from bank_sync_logs order by started_at")).rows)
+      .toEqual([{ s: 4, n: 3, a: 3 }, { s: 3, n: 0, a: 0 }]);
+    // La rilettura non cancella l'arricchimento già ottenuto.
+    expect(await conta("bank_transactions where metadata->'enrichment' is not null")).toBe(3);
+    // Il terzo giro arricchisce soltanto quello arrivato nel frattempo.
+    banca.righe.push(mov("5", { booking_date: giorno(0) }));
+    expect(await sync()).toMatchObject({ nuovi: 1, arricchiti: 1 });
+    expect(banca.addebiti).toBe(4);
+  });
+  it("un conto fermo non trattiene indietro la banca: si riparte dall'ultima lettura riuscita", async () => {
+    banca.righe = [mov("vivo"), mov("fermo", { account_id: "a2", booking_date: giorno(-60) })];
+    await sync(); await sync();
+    expect(banca.finestre).toEqual(["all", giorno(-7)]);
+  });
+  it("un primo scarico senza nessuna riga non chiude lo storico", async () => {
+    await sync(); banca.righe = [mov("1")]; await sync();
+    expect(banca.finestre).toEqual(["all", "all"]);
+  });
+  it("i movimenti più vecchi di 90 giorni si salvano senza arricchirli", async () => {
+    banca.righe = [mov("1"), mov("vecchio", { booking_date: giorno(-200) })];
+    expect(await sync()).toMatchObject({ nuovi: 2, arricchiti: 1 });
+  });
+  it("da in attesa a contabilizzato resta la stessa riga, con la sua riconciliazione", async () => {
+    banca.righe = [mov("attesa", { status: "PDNG", booking_date: giorno(-2) })];
+    expect(await sync()).toMatchObject({ nuovi: 1, arricchiti: 0 });
+    await db.pg.exec("update bank_transactions set reconciliation_status='suggestion'");
+    const prima = await uno<{ id: string }>("select id from bank_transactions");
+    banca.righe = [mov("definitivo", { booking_date: giorno(-1), descriptor: "NEGOZIO", counterparty_name: "NEGOZIO" })];
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 0, arricchiti: 1 });
+    expect((await db.pg.query("select id,status,reconciliation_status r,external_transaction_id like '%:definitivo' rif from bank_transactions")).rows)
+      .toEqual([{ id: prima.id, status: "booked", r: "suggestion", rif: true }]);
+    expect(await sync()).toMatchObject({ nuovi: 0, arricchiti: 0 });
+  });
+  it("due movimenti reali identici restano due, anche quando arrivano in giorni diversi", async () => {
+    const gemello = { descriptor: "COMMISSIONE", counterparty_name: "COMMISSIONE" };
+    banca.righe = [mov("g1", gemello)];
+    await sync();
+    banca.righe.push(mov("g2", gemello));
+    expect(await sync()).toMatchObject({ nuovi: 1 });
+    expect(await conta("bank_transactions")).toBe(2);
+  });
+  it("un riferimento corretto dalla banca aggiorna la riga; un altro esercente con lo stesso importo no", async () => {
+    banca.righe = [mov("r1", { counterparty_name: "BAR" })];
+    await sync();
+    banca.righe = [mov("r1-bis", { counterparty_name: "BAR" })];
+    expect(await sync()).toMatchObject({ nuovi: 0, arricchiti: 0 });
+    expect(await conta("bank_transactions")).toBe(1);
+    banca.righe = [mov("r2", { counterparty_name: "FERRAMENTA" })];
+    expect(await sync()).toMatchObject({ nuovi: 1 });
+    expect(await conta("bank_transactions")).toBe(2);
+  });
+  it("due sincronizzazioni insieme: una lavora, l'altra si ferma, e il blocco si libera", async () => {
+    banca.righe = [mov("1")];
+    const esiti = await Promise.all([sync(), sync()]);
+    expect(esiti.map(e => e.stato).sort()).toEqual([200, 409]);
+    expect(esiti.find(e => e.stato === 409)).toMatchObject({ code: "aggiornamento_in_corso" });
+    expect(banca.addebiti).toBe(1);
+    expect(await conta("bank_saltedge_locks")).toBe(0);
+    expect((await sync()).stato).toBe(200);
+  });
+  it("una lettura troncata salva le righe ma non avanza e libera il blocco", async () => {
+    await db.pg.exec(`update bank_accounts set distyra_completa_al='${giorno(-3)}'`);
+    fetcher.mockImplementation(async () => Response.json({ complete: true, truncated: true, transactions: [mov("1")] }));
+    expect((await sync()).stato).toBe(502);
+    expect(await conta("bank_transactions")).toBe(1);
+    expect(await conta(`bank_accounts where distyra_completa_al<>'${giorno(-3)}'`)).toBe(0);
+    expect((await uno<{ last_sync_at: null }>("select last_sync_at from bank_connections")).last_sync_at).toBeNull();
+    expect(await conta("bank_saltedge_locks")).toBe(0);
+  });
+  it("una risposta persa si riprende con la stessa chiave e non si paga due volte", async () => {
+    banca.righe = [mov("1"), mov("2")]; banca.perdiRisposta = true;
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 2, arricchiti: 0 });
+    expect(await sync()).toMatchObject({ arricchiti: 2 });
+    expect(banca.lotti).toHaveLength(2);
+    expect(banca.lotti[1]).toEqual(banca.lotti[0]);
+    expect(banca.addebiti).toBe(2);
+    expect(await uno("select distyra_consumo_mese() n")).toEqual({ n: 2 });
+  });
+  it("una voce fallita conta, e si riprova una volta sola dopo un giorno", async () => {
+    banca.righe = [mov("1", { descriptor: "GUASTO" })];
+    await sync(); await sync();
+    expect(banca.addebiti).toBe(1);
+    for (let i = 0; i < 2; i++) {
+      await db.pg.exec("update distyra_arricchimenti set created_at=created_at-interval '25 hours'");
+      await sync();
+    }
+    expect(banca.addebiti).toBe(2);
+  });
+  it("avvisa al 70% e a quota finita si ferma prima di toccare il saldo", async () => {
+    banca.righe = [mov("1"), mov("2"), mov("3")];
+    await db.pg.exec("insert into distyra_arricchimenti(stato,conteggiati) values('rettifica',6996)");
+    await sync();
+    expect(notifica).not.toHaveBeenCalled();
+    await db.pg.exec("update distyra_arricchimenti set conteggiati=6997 where stato='rettifica'");
+    await sync();
+    expect(notifica.mock.calls[0][1]).toMatchObject({ oggetto: expect.stringContaining("70%"), dedupeKey: `distyra-quota-${giorno(0).slice(0, 7)}-70` });
+    await db.pg.exec("update distyra_arricchimenti set conteggiati=9996 where stato='rettifica'");
+    banca.righe.push(mov("4"), mov("5"));
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 2, arricchiti: 1 });
+    expect(banca.addebiti).toBe(4);
+    expect(notifica.mock.calls.at(-1)?.[1].dedupeKey).toMatch(/-100$/);
+  });
+  it("un rifiuto per credito non consuma, non è un tentativo e i movimenti arrivano lo stesso", async () => {
+    banca.righe = [mov("1")];
+    fetcher.mockImplementation(async (u, i) => String(u).includes("/enrich/") ? Response.json({ error: "insufficient_credit" }, { status: 402 }) : banca.rispondi(u, i));
+    expect(await sync()).toMatchObject({ stato: 200, nuovi: 1, arricchiti: 0 });
+    expect(await uno("select distyra_consumo_mese() n")).toEqual({ n: 0 });
+    fetcher.mockImplementation(banca.rispondi);
+    expect(await sync()).toMatchObject({ arricchiti: 1 });
+  });
+  it("il registro dei consumi è chiuso agli utenti e un'azienda non può chiudere il lotto di un'altra", async () => {
+    banca.righe = [mov("1")]; banca.perdiRisposta = true;
+    await sync();
+    const altra = await db.rpc("distyra_arricchimento_chiudi", { p_company: "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb", p_id: banca.lotti[0].chiave, p_stato: "rifiutato" });
+    expect(altra.data).toBe(0);
+    expect(await conta("distyra_arricchimenti where stato='inviato'")).toBe(1);
+    for (const ruolo of ["anon", "authenticated"]) {
+      expect(await uno(`select has_table_privilege('${ruolo}','distyra_arricchimenti','select') t,
+        has_function_privilege('${ruolo}','distyra_arricchimento_prepara(uuid,uuid,uuid,date,integer,integer)','execute') p,
+        has_function_privilege('${ruolo}','distyra_arricchimento_chiudi(uuid,uuid,text,jsonb,text)','execute') c,
+        has_function_privilege('${ruolo}','distyra_consumo_mese()','execute') m`)).toEqual({ t: false, p: false, c: false, m: false });
+    }
   });
 });

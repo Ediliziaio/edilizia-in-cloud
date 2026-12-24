@@ -12,12 +12,21 @@ import { Button } from "@/components/ui/button";
 import {
   spostaGiorno,
   copiaGiornata,
+  giornoBreve,
   type Giornata,
 } from "@/lib/programmazione/giornata";
 import {
   etichettaProblema,
   type AnteprimaGiornate,
+  type NomeDi,
+  type ProblemaGiornate,
 } from "@/lib/programmazione/salvataggi";
+import {
+  togliImpedimenti,
+  ultimaPreparata,
+  type FuoriDallaCopia,
+} from "@/lib/programmazione/copie";
+import { ElencoFuori } from "./ChiRestaFuori";
 
 interface Props {
   ambito: string;
@@ -27,10 +36,13 @@ interface Props {
   leggi: (giorno: string) => Promise<Giornata | null>;
   verifica: (g: Giornata[]) => Promise<AnteprimaGiornate>;
   applica: (g: Giornata) => void;
+  nomeDi?: NomeDi;
   chiudi: () => void;
 }
 export default function ImportaGiornata(p: Props) {
-  const [fonte, scegli] = useState(spostaGiorno(p.attuale.giorno, -1));
+  // Finché non si sceglie una data: l'ultima giornata preparata (di lunedì il giorno prima è domenica).
+  const [scelta, scegli] = useState<string | null>(null);
+  const nomeDi: NomeDi = (id) => p.nomeDi?.(id);
   const [scelte, seleziona] = useState({
     persone: true,
     mezzi: true,
@@ -40,19 +52,24 @@ export default function ImportaGiornata(p: Props) {
   const [piano, mostra] = useState<{
     g: Giornata;
     firma: string;
-    esito: AnteprimaGiornate;
+    avvisi: ProblemaGiornate[];
+    fuori: FuoriDallaCopia[];
+    restano: ProblemaGiornate[];
   }>();
   const [errore, segnala] = useState("");
   const [attesa, attendi] = useState(false);
   const firma = JSON.stringify([p.versione, p.attuale.interventi]);
   const q = useQuery({
-    queryKey: ["programmazione", "importa", p.ambito, fonte],
-    enabled: !!fonte && fonte !== p.attuale.giorno,
-    queryFn: () => p.leggi(fonte),
+    queryKey: ["programmazione", "importa", p.ambito, p.attuale.giorno, scelta],
+    enabled: scelta !== "" && scelta !== p.attuale.giorno,
+    queryFn: () =>
+      scelta ? p.leggi(scelta) : ultimaPreparata(p.leggi, p.attuale.giorno),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const fonte =
+    scelta ?? q.data?.giorno ?? spostaGiorno(p.attuale.giorno, -1);
   const righe =
     q.data?.interventi.filter(
       (i) =>
@@ -95,7 +112,31 @@ export default function ImportaGiornata(p: Props) {
       };
       const esito = await p.verifica([g]);
       if (esito.versioni[g.giorno] !== p.versione) throw Error();
-      mostra({ g, firma, esito });
+      // Ciò che il server non accetterebbe resta fuori dalla copia, e si dice; le schede che ci sono già non si toccano.
+      const resto = togliImpedimenti(
+        [g],
+        { [g.giorno]: p.attuale },
+        esito.problemi,
+      );
+      const assenti = !scelte.persone
+        ? []
+        : scelteValide.flatMap((i) =>
+            i.persone
+              .filter((id) => p.assenti.has(id))
+              .map((personaId): FuoriDallaCopia => ({
+                giorno: g.giorno,
+                titolo: i.titolo,
+                motivo: "assenza",
+                personaId,
+              })),
+          );
+      mostra({
+        g: resto.giornate[0] ?? { ...g, interventi: p.attuale.interventi },
+        firma,
+        avvisi: esito.problemi.filter((x) => !x.bloccante),
+        fuori: [...assenti, ...resto.fuori],
+        restano: resto.restano,
+      });
     } catch {
       segnala(
         "Impossibile verificare la giornata. Ricarica prima di riprovare.",
@@ -114,7 +155,7 @@ export default function ImportaGiornata(p: Props) {
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            Importa nella giornata del {p.attuale.giorno}
+            Importa nella giornata di {giornoBreve(p.attuale.giorno)}
           </DialogTitle>
           <DialogDescription>
             Le schede presenti restano al loro posto. Assenti, appuntamenti
@@ -191,11 +232,16 @@ export default function ImportaGiornata(p: Props) {
                 {i.note}
               </p>
             ))}
-            {piano.esito.problemi.map((x, k) => (
+            <ElencoFuori fuori={piano.fuori} nomeDi={nomeDi} />
+            {[...piano.restano, ...piano.avvisi].map((x, k) => (
               <p role="alert" key={k}>
-                {etichettaProblema(x)}
+                {etichettaProblema(x, nomeDi)}
               </p>
             ))}
+            {piano.g.interventi.length === p.attuale.interventi.length &&
+              !piano.restano.length && (
+                <p role="alert">Non resta niente da aggiungere.</p>
+              )}
             {firma !== piano.firma && (
               <p role="alert">La giornata è cambiata. Ripeti il controllo.</p>
             )}
@@ -206,7 +252,8 @@ export default function ImportaGiornata(p: Props) {
               <Button
                 disabled={
                   firma !== piano.firma ||
-                  piano.esito.problemi.some((x) => x.bloccante)
+                  !!piano.restano.length ||
+                  piano.g.interventi.length === p.attuale.interventi.length
                 }
                 onClick={() => {
                   p.applica(piano.g);

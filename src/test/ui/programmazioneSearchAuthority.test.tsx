@@ -2,36 +2,47 @@ import {act,cleanup,renderHook,waitFor} from '@testing-library/react';
 import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {useCercaCommesse} from '@/hooks/useProgrammazioneGiornata';
-const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'company-a'},role:'admin',viewAsUserId:null as string|null,viewAsRole:null as string | null},permissions:{canViewCustomers:true,canViewOrders:true,isLoading:false,loadError:null as string|null},today:'2026-12-05',calls:[] as {table:string;signal?:AbortSignal;company?:string;range?:[number,number]}[],failure:false,failureTable:'',recordQuery:false,urls:[] as string[],rows:[{id:'order-a',order_code:'RISERVATO-A',client_name:null as string | null,client_company:null as string | null,description:'Cantiere autorizzato',cliente:null as string | null}],hold:null as Promise<void>|null}));
+const m=vi.hoisted(()=>({auth:{user:{id:'actor-a'},effectiveCompany:{id:'company-a'},role:'admin',viewAsUserId:null as string|null,viewAsRole:null as string | null},permissions:{canViewCustomers:true,canViewOrders:true,isLoading:false,loadError:null as string|null},today:'2026-12-05',calls:[] as {table:string;signal?:AbortSignal;company?:string;range?:[number,number]}[],failure:false,failureTable:'',recordQuery:false,urls:[] as string[],fasi:[] as {azienda?:string;scheda?:string}[],elencoFasi:[] as {id:string;position:number;is_support_phase:boolean}[],rows:[{id:'order-a',order_code:'RISERVATO-A',client_name:null as string | null,client_company:null as string | null,description:'Cantiere autorizzato',cliente:null as string | null}],hold:null as Promise<void>|null}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>m.auth}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>m.permissions}));
 vi.mock('@/hooks/useOperai',async()=>({...await vi.importActual<typeof import('@/hooks/useOperai')>('@/hooks/useOperai'),oggiRoma:()=>m.today}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=>m.auth.effectiveCompany.id}));
 vi.mock('@/integrations/supabase/client',async()=>{
  const {createClient}=await import('@supabase/supabase-js');
- const actual=createClient('http://127.0.0.1:8086/__os360','public-test-anon-key',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:async(input)=>{
-  m.urls.push(input instanceof Request?input.url:String(input));
+ const actual=createClient('http://127.0.0.1:8086/__os360','public-test-anon-key',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:async(input,init)=>{
+  const url=input instanceof Request?input.url:String(input);
+  if(new URL(url).pathname.endsWith('/order_statuses')){m.fasi.push({azienda:new URL(url).searchParams.get('company_id')?.replace('eq.',''),scheda:new Headers(init?.headers).get('x-azienda-scheda')??undefined});return new Response(JSON.stringify(m.elencoFasi),{status:200,headers:{'Content-Type':'application/json'}});}
+  m.urls.push(url);
   return new Response(JSON.stringify(m.rows),{status:200,headers:{'Content-Type':'application/json'}});
  }}});
- return {supabase:{from:(table:string)=>{if(m.recordQuery)return actual.from(table);let signal:AbortSignal|undefined,company:string|undefined,range:[number,number]|undefined;const b={select:()=>b,eq:()=>b,is:()=>b,neq:()=>b,order:()=>b,limit:()=>b,gte:()=>b,range:(a:number,z:number)=>{range=[a,z];return b;},or:()=>b,setHeader:(_k:string,v:string)=>{company=v;return b;},abortSignal:(s:AbortSignal)=>{signal=s;return b;},then:async(ok:(v:unknown)=>unknown)=>{m.calls.push({table,signal,company,range});if(m.hold)await m.hold;return ok({data:table==='orders'?(range?m.rows.slice(range[0],range[1]+1):m.rows):[],error:m.failure||m.failureTable===table?{message:'Offline'}:null});}};return b;}}};
+ return {supabase:{from:(table:string)=>{if(m.recordQuery)return actual.from(table);let signal:AbortSignal|undefined,company:string|undefined,range:[number,number]|undefined,azienda:string|undefined;const b={select:()=>b,eq:(k:string,v:string)=>{if(k==='company_id')azienda=v;return b;},is:()=>b,neq:()=>b,order:()=>b,limit:()=>b,gte:()=>b,range:(a:number,z:number)=>{range=[a,z];return b;},or:()=>b,setHeader:(_k:string,v:string)=>{company=v;return b;},abortSignal:(s:AbortSignal)=>{signal=s;return b;},then:async(ok:(v:unknown)=>unknown)=>{if(table==='order_statuses'){m.fasi.push({azienda,scheda:company});return ok({data:m.elencoFasi,error:m.failureTable===table?{message:'Offline'}:null});}m.calls.push({table,signal,company,range});if(m.hold)await m.hold;return ok({data:table==='orders'?(range?m.rows.slice(range[0],range[1]+1):m.rows):[],error:m.failure||m.failureTable===table?{message:'Offline'}:null});}};return b;}}};
 });
 let client:QueryClient;
 function wrapper({children}:{children:React.ReactNode}){return <QueryClientProvider client={client}>{children}</QueryClientProvider>;}
-beforeEach(()=>{client=new QueryClient({defaultOptions:{queries:{retry:false}}});m.auth.user.id='actor-a';m.auth.viewAsUserId=null;m.auth.effectiveCompany.id='company-a';m.permissions.canViewOrders=true;m.permissions.isLoading=false;m.permissions.loadError=null;m.calls=[];m.today='2026-12-05';m.rows=[{id:'order-a',order_code:'RISERVATO-A',client_name:null,client_company:null,description:'Cantiere autorizzato',cliente:null}];m.failure=false;m.failureTable='';m.recordQuery=false;m.urls=[];m.permissions.canViewCustomers=true;m.hold=null;});
+beforeEach(()=>{client=new QueryClient({defaultOptions:{queries:{retry:false}}});m.auth.user.id='actor-a';m.auth.viewAsUserId=null;m.auth.effectiveCompany.id='company-a';m.permissions.canViewOrders=true;m.permissions.isLoading=false;m.permissions.loadError=null;m.calls=[];m.today='2026-12-05';m.rows=[{id:'order-a',order_code:'RISERVATO-A',client_name:null,client_company:null,description:'Cantiere autorizzato',cliente:null}];m.failure=false;m.failureTable='';m.recordQuery=false;m.urls=[];m.fasi=[];m.elencoFasi=[];m.permissions.canViewCustomers=true;m.hold=null;});
 afterEach(()=>{cleanup();client.clear();vi.restoreAllMocks();});
 it('non legge cantieri mentre il selettore è chiuso',async()=>{renderHook(()=>useCercaCommesse('',{enabled:false}),{wrapper});await act(async()=>{});expect(m.calls).toHaveLength(0);});
-it('la ricerca reale usa header azienda e AbortSignal',async()=>{const{result}=renderHook(()=>useCercaCommesse('copertura'),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));expect(m.calls.every(c=>c.company==='company-a'&&c.signal instanceof AbortSignal)).toBe(true);});
+it('la ricerca reale usa header azienda e AbortSignal',async()=>{const{result}=renderHook(()=>useCercaCommesse('copertura'),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));expect(m.calls.every(c=>c.company==='company-a'&&c.signal instanceof AbortSignal)).toBe(true);expect(m.fasi).toEqual([{azienda:'company-a',scheda:'company-a'}]);});
 it('il cambio view-as non riusa i nomi della precedente autorità',async()=>{const{result,rerender}=renderHook(()=>useCercaCommesse(''),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));m.auth.viewAsUserId='actor-b';rerender();expect(result.current.data).toBeUndefined();await waitFor(()=>expect(result.current.isFetching).toBe(false));expect(m.calls.filter(c=>c.table==='orders')).toHaveLength(2);});
 it('revoca dei permessi nasconde risultati già letti',async()=>{const{result,rerender}=renderHook(()=>useCercaCommesse(''),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));m.permissions.canViewOrders=false;rerender();expect(result.current.data).toBeUndefined();expect(m.calls).toHaveLength(1);});
 it('un errore di rinnovo non recupera il vecchio risultato',async()=>{const{result}=renderHook(()=>useCercaCommesse(''),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));m.failure=true;await act(async()=>{await result.current.refetch();});await waitFor(()=>expect(result.current.isError).toBe(true));expect(result.current.data).toBeUndefined();expect(result.current.error).toBeTruthy();});
 it('una risposta tardiva resta nascosta dopo revoca e cambio attore',async()=>{let resolve!:()=>void;m.hold=new Promise<void>(r=>resolve=r);const{result,rerender}=renderHook(()=>useCercaCommesse(''),{wrapper});await waitFor(()=>expect(m.calls).toHaveLength(1));m.auth.user.id='actor-b';m.permissions.canViewOrders=false;rerender();await act(async()=>resolve());expect(result.current.data).toBeUndefined();expect(result.current.hasNext).toBe(false);});
 
 it('un errore nella query con filtro cliente non diventa una pagina completa vuota',async()=>{m.failureTable='orders';const{result}=renderHook(()=>useCercaCommesse('cliente'),{wrapper});await waitFor(()=>expect(result.current.isError).toBe(true));expect(result.current.data).toBeUndefined();expect(result.current.hasNext).toBe(false);expect(m.calls.map(c=>c.table)).toEqual(['orders']);});
+it('se le fasi non rispondono la ricerca lo dice, non mostra lavori finiti come aperti',async()=>{m.failureTable='order_statuses';const{result}=renderHook(()=>useCercaCommesse(''),{wrapper});await waitFor(()=>expect(result.current.isError).toBe(true));expect(result.current.data).toBeUndefined();expect(m.calls).toHaveLength(0);});
 it('senza accesso ai clienti cerca solo nei campi delle commesse autorizzate',async()=>{m.permissions.canViewCustomers=false;const{result}=renderHook(()=>useCercaCommesse('OS360'),{wrapper});await waitFor(()=>expect(result.current.data).toHaveLength(1));expect(m.calls.map(c=>c.table)).toEqual(['orders']);});
 
 
-it.each(['','OS360'])('contratto URL reale conserva stati null e compone ricerca e visibilità: %s',async term=>{
- m.recordQuery=true;m.permissions.canViewCustomers=false;
+// Il lavoro è aperto secondo la fase della commessa; il vecchio stato resta un veto. Scritto alla lettera: è il contratto con il server.
+const FINITI='completato,chiuso,annullato,completed,cancelled,canceled,completata,chiusa,annullata,cancellato,cancellata,archiviato,archiviata';
+const aperti=(fase:string)=>`and(or(status.is.null,status.not.in.(${FINITI})),or(and(current_status_id.is.null,or(fulfillment_status.is.null,fulfillment_status.neq.completed)),${fase}))`;
+it.each([
+ ['',[],'current_status_id.not.is.null'],
+ ['OS360',[],'current_status_id.not.is.null'],
+ ['',[{id:'f1',position:1,is_support_phase:false},{id:'f2',position:2,is_support_phase:false},{id:'f3',position:3,is_support_phase:true}],'current_status_id.not.in.(f3,f2)'],
+ ['OS360',[{id:'f1',position:1,is_support_phase:false},{id:'f2',position:2,is_support_phase:false}],'current_status_id.not.in.(f2)'],
+] as const)('contratto URL reale conserva stati null e compone ricerca e visibilità: «%s», fasi %j',async(term,fasi,fase)=>{
+ m.recordQuery=true;m.permissions.canViewCustomers=false;m.elencoFasi=[...fasi];
  const {result}=renderHook(()=>useCercaCommesse(term),{wrapper});
  await waitFor(()=>expect(result.current.data).toHaveLength(1));
  const orderUrls=m.urls.map(raw=>new URL(raw)).filter(url=>url.pathname.endsWith('/orders'));
@@ -42,12 +53,9 @@ it.each(['','OS360'])('contratto URL reale conserva stati null e compone ricerca
  expect(params.has('status')).toBe(false);
  expect(params.getAll('or')).toHaveLength(1);
  const predicate=params.get('or')!;
- expect(predicate).toContain('status.is.null');
- expect(predicate).toContain('status.not.in.(completato,chiuso,annullato,completed,cancelled)');
- if(term){
-  expect(predicate).toMatch(/^\(and\(or\(status\.is\.null,status\.not\.in\.\(completato,chiuso,annullato,completed,cancelled\)\),or\(/);
-  expect(predicate).toContain('order_code.ilike.%OS360%');
- }else expect(predicate).toBe('(status.is.null,status.not.in.(completato,chiuso,annullato,completed,cancelled))');
+ if(term)expect(predicate).toBe(`(and(${aperti(fase)},or(${['order_code','client_name','client_company','work_address','indirizzo_lavori','description'].map(c=>`${c}.ilike.%OS360%`).join(',')})))`);
+ else expect(predicate).toBe(`(${aperti(fase)})`);
+ expect(m.fasi).toEqual([{azienda:'company-a',scheda:'company-a'}]);
  expect(m.urls.some(raw=>new URL(raw).pathname.endsWith('/profiles'))).toBe(false);
 });
 

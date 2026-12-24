@@ -1,4 +1,5 @@
 import { quotaAllocata } from "@/lib/orders/quoteCostoCommessa";
+import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,18 +67,15 @@ export function MarginiUscita({companyId, costo}: {companyId:string; costo: {
   const margini = useQuery({
     queryKey: ["uscite-senza-fattura", companyId, "margini", ids],
     enabled: !!ids.length,
-    queryFn: async () => {
-      const {data,error} = await supabase.from("v_ordine_marginalita").select("id,order_code,margine")
-        .eq("company_id",companyId).in("id",ids);
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => leggiEconomiaAzienda<{id:string; order_code:string|null; margine:number|null}>(companyId,
+      {ids, colonne: "id, order_code, margine"}),
   });
   if (!ids.length) return null;
   return <ul>{ids.map(id => {
     const commessa = margini.data?.find(m => m.id === id);
     const quota = costo.allocations?.length ? quotaAllocata(costo,id) : costo.amount;
     return <li key={id}>{commessa?.order_code || t("Commessa")} · {t("Costo diretto")} {formatCurrency(quota)}
-      {" · "}{t("Margine")} {commessa?.margine != null ? formatCurrency(commessa.margine) : "—"}</li>;
+      {" · "}{t("Margine")} {margini.isError ? <button className="underline" onClick={() => void margini.refetch()}>{t("Riprova")}</button>
+        : commessa?.margine != null ? formatCurrency(commessa.margine) : "—"}</li>;
   })}</ul>;
 }

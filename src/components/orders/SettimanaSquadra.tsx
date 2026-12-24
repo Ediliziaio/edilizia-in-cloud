@@ -70,7 +70,7 @@ export function SettimanaSquadra({dati,data,piano,nomi,lavorativo,completata}:Pr
       </div>}
       {bozza && <div role="status">
         <p>{date.length} {date.length===1?"giorno":"giorni"} · {date.reduce((tot,g)=>tot+membri(g).length,0)} presenze. I turni esistenti restano invariati.</p>
-        {bozza.problemi.map((p,i)=><p key={i} className={p.bloccante?"text-destructive":"text-amber-800"}>{etichettaProblema(p)}</p>)}
+        {bozza.problemi.map((p,i)=><p key={i} className={p.bloccante?"text-destructive":"text-amber-800"}>{etichettaProblema(p,id=>nomi[piano.persone.indexOf(id)])}</p>)}
       </div>}
       {errore && <p role="alert">{errore}</p>}
       <Button type="button" size="sm" disabled={!date.length||date.some(g=>!validi.includes(g)||!membri(g).length)||bozza?.problemi.some(p=>p.bloccante)}

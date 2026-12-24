@@ -84,6 +84,26 @@ const stringa = (v: unknown): string | null => (typeof v === "string" && v.trim(
 /** Ambiente e materiale davanti al dettaglio (l'altezza della riga del PDF la misura `altezzaTesto`, che conta anche gli a capo). */
 const conEtichetta = (etichetta: string, base: string | null | undefined): string | null =>
   etichetta ? (base ? `${etichetta} — ${base}` : etichetta) : (base ?? null);
+/**
+ * La data del documento, per esteso. È quella del preventivo (`created_at`): copertina, testata e
+ * riquadro di accettazione portavano invece il giorno della stampa, così lo stesso foglio diceva due
+ * date diverse — l'Art. 1 delle condizioni «preventivo … del 28/09/2026» e la copertina «30 novembre
+ * 2026». Il giorno della generazione resta nel piè, dove è un dato tecnico.
+ */
+export const dataPerEsteso = (iso: unknown): string | null => {
+  const t = typeof iso === "string" ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : null;
+};
+/**
+ * La descrizione estesa che ripete il nome della riga non si stampa due volte. I preventivi scritti
+ * dal bot WhatsApp e da Silvio salvano `name` e `description` uguali, e il documento stampava la voce
+ * e subito sotto, in grigio, la stessa frase (22 righe su 30 di OFF-2026-008).
+ */
+const stessoTesto = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  const n = (v: string | null | undefined) => (v ?? "").replace(/\s+/g, " ").replace(/[.;:,\s]+$/, "").trim().toLowerCase();
+  const x = n(a);
+  return x.length > 0 && x === n(b);
+};
 const numero = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const unoDi = <T extends string>(v: unknown, ammessi: readonly T[], ripiego: T): T =>
   typeof v === "string" && (ammessi as readonly string[]).includes(v) ? (v as T) : ripiego;
@@ -519,9 +539,10 @@ export function costruisciDatiEdile(input: {
         // Una stima accettata porta anche ipotesi ed esclusioni: accorciarle
         // trasformerebbe il perimetro economico del documento. Le normali
         // schede prodotto mantengono invece la sintesi già prevista.
+        // L'ambiente e la marca restano anche quando la descrizione estesa è il nome ripetuto.
         dettaglio: conEtichetta(
           [stringa(v.ambiente), [stringa(v.marca), stringa(v.modello)].filter(Boolean).join(" ") || null].filter(Boolean).join(" · "),
-          v.descrizione_scritta === true
+          stessoTesto(v.descrizione_estesa, v.descrizione) ? null : v.descrizione_scritta === true
             ? testoScritto(v.descrizione_estesa)
             : /^Stima (?:AI )?indicativa, non prezzario verificato\./.test(v.fonte ?? "")
               ? testoDelListino(v.descrizione_estesa)
@@ -550,6 +571,7 @@ export function costruisciDatiEdile(input: {
     vistaStudio:leggiVista(modulo.chiave,t.pdf_blocchi),
     modulo: modelTitle ? { ...modulo, etichetta: modelTitle } : modulo,
     codice: p.code,
+    dataDocumento: dataPerEsteso(p.created_at),
     // Un'azienda si intesta con la ragione sociale; il saluto resta per nome a chi la rappresenta.
     cliente: (intestatoAdEnte(tipoCliente(p.cliente_tipo)) && stringa(p.cliente_ragione_sociale)) || [p.cliente_nome, p.cliente_cognome].filter(Boolean).join(" ").trim() || "Gentile Cliente",
     datiFiscaliCliente: rigaDatiFiscali({ tipo: tipoCliente(p.cliente_tipo),

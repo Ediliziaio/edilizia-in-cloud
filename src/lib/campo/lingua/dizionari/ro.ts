@@ -50737,6 +50737,7 @@ const dizionario: Dizionario = {
   "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.": "Fără dată, în afara planului: intrări {in} · ieșiri {out}. Sume prezentate separat, necompensate.",
   "Stime nel piano: entrate {in} · uscite {out}.": "Estimări în plan: intrări {in} · ieșiri {out}.",
   "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.": "Istoric insuficient: întârzierea reală nu este disponibilă. Graficul folosește planul la termen, nu o întârziere măsurată de zero zile.",
+  "Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».": "Achizițiile încă fără factură nu sunt incluse în ieșiri: pentru a le vedea este nevoie de permisiunea «Costuri» sau «Achiziții».",
   "Disponibilità oggi": "Disponibilitate azi",
   "Banca · al {data}": "Bancă · la {data}",
   "Prima Nota · saldo fino a oggi": "Registrul de casă · sold până azi",

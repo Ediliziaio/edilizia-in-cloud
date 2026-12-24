@@ -17,19 +17,21 @@ globalThis.ResizeObserver ??= class {
 const state = vi.hoisted(() => ({
   rpc: [] as { fn: string; args: Record<string, unknown> }[],
   upsert: [] as Record<string, unknown>[],
-  admin: true,
+  puoScrivere: true,
   impostazioni: null as Record<string, unknown> | null,
 }));
 
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "company-a" }));
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ isAdmin: state.admin, isLoading: false, solaLettura: false }),
+  usePermissions: () => ({ isAdmin: true, isLoading: false, solaLettura: false }),
 }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { codice_fiscale: "09876543210" }, isLoading: false }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args: Record<string, unknown>) => {
+      // Chi può registrare lo dice il database (dal 22/12/2026), non il ruolo letto dalla pagina.
+      if (fn === "contabilita_puo_scrivere") return Promise.resolve({ data: state.puoScrivere, error: null });
       state.rpc.push({ fn, args });
       return Promise.resolve({ data: { aggiornate: 1, saltate: 0 }, error: null });
     },
@@ -69,7 +71,7 @@ const doc = (id: string, origine: FiscalDocument["ricezione_origine"], extra: Pa
 beforeEach(() => {
   state.rpc = [];
   state.upsert = [];
-  state.admin = true;
+  state.puoScrivere = true;
   state.impostazioni = null;
 });
 afterEach(cleanup);
@@ -102,11 +104,11 @@ describe("data di ricezione degli acquisti", () => {
     });
   });
 
-  it("senza permesso di modifica mostra i conti ma non l'azione", () => {
-    state.admin = false;
+  it("senza permesso di modifica mostra i conti ma non l'azione", async () => {
+    state.puoScrivere = false;
     wrap(<RicezioneAcquisti company="company-a" acquisti={[doc("c", "da_verificare")]} />);
     expect(screen.getByText(/Data di ricezione degli acquisti/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Dichiara data di ricezione" })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Dichiara data di ricezione" })).not.toBeInTheDocument());
   });
 
   it("la riga del registro dice da dove viene la data, e la presunta non è un errore", () => {

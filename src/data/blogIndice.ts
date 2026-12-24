@@ -49,6 +49,28 @@ export const blogIndice: BlogPostScheda[] = [
     }
   },
   {
+    "id": "eic-20261224-acconto-lavori-incassi-materiali",
+    "slug": "acconto-lavori-edili-incassi-prima-ordine-materiali",
+    "title": "Acconto nei lavori edili: come organizzare gli incassi prima di ordinare i materiali",
+    "excerpt": "Prima di scegliere una percentuale di acconto, allinea pagamenti ai fornitori, incassi attesi e riserva di liquidità. Due calendari ipotetici per capire dove manca la cassa.",
+    "category": "Finanza",
+    "tags": [
+      "guida generale",
+      "acconto lavori edili",
+      "gestione incassi cantiere",
+      "ordini materiali",
+      "piano di cassa"
+    ],
+    "publishedAt": "2026-12-24",
+    "readTime": 12,
+    "author": {
+      "name": "Florin Andriciuc",
+      "role": "Fondatore di Edilizia in Cloud",
+      "avatar": FLO_AVATAR
+    },
+    "coverImage": "/blog/covers/acconto-lavori-edili-incassi-prima-ordine-materiali.jpg"
+  },
+  {
     "id": "eic-20261223-scadenzario-fornitori-parziale",
     "slug": "scadenzario-fornitori-pagamento-parziale-verifica-rata",
     "title": "Scadenzario fornitori nel gestionale: come verificare un pagamento parziale",

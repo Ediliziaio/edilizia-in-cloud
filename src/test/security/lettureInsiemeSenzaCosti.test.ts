@@ -8,16 +8,22 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const DIR = join(__dirname, "../../..", "supabase/migrations");
-const files = readdirSync(DIR).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort();
+const FUNZIONI = ["scheda_commessa", "elenco_commesse_dettagli", "magazzino_righe", "previsionale_letture_uniche", "magazzino_riepilogo"];
+// Le migrazioni sono migliaia: si leggono una volta sola, e si tengono quelle che nominano una delle funzioni.
+let testi: string[] = [];
+beforeAll(() => {
+  testi = readdirSync(DIR).filter((f) => /^\d{14}_.+\.sql$/.test(f)).sort()
+    .map((f) => readFileSync(join(DIR, f), "utf8")).filter((sql) => FUNZIONI.some((nome) => sql.includes(nome)));
+}, 60_000);
 
 function ultimaDefinizione(nome: string): string {
+  expect(FUNZIONI).toContain(nome);
   const inizio = new RegExp(`create\\s+(or\\s+replace\\s+)?function\\s+(public\\.)?${nome}\\s*\\(`, "gi");
   let corpo = "";
-  for (const f of files) {
-    const sql = readFileSync(join(DIR, f), "utf8");
+  for (const sql of testi) {
     if (!sql.includes(nome)) continue;
     for (const m of sql.matchAll(inizio)) {
       const resto = sql.slice(m.index);
@@ -52,6 +58,16 @@ describe("Letture d'insieme senza costi", () => {
     const corpo = ultimaDefinizione("magazzino_righe");
     expect(corpo).toMatch(/case when \(select public\.utente_senza_costi_ufficio\(\)\) then null else oi\.purchase_price end/);
     expect(corpo.match(/purchase_price|\bstandard_cost|costo_stimato|deposit_amount|balance_amount|prezzo_prima_ordine|preparazione_prezzo|oi\.\*/g)).toEqual(["purchase_price"]);
+  });
+
+  it("il Previsionale dà prezzo, acconto e saldo di un materiale solo a chi vede i costi", () => {
+    const corpo = ultimaDefinizione("previsionale_letture_uniche");
+    expect(corpo).toContain("vede_costi := coalesce((private.office_diritti_commessa_visibile(p_company_id)->>'costs')::boolean, false);");
+    for (const campo of ["purchase_price", "deposit_amount", "balance_amount"]) {
+      expect(corpo).toContain(`case when vede_costi then i.${campo} end as ${campo}`);
+      // Una volta sola: un secondo giro senza condizione rimetterebbe il prezzo.
+      expect(corpo.match(new RegExp(`\\bi\\.${campo}\\b`, "g"))).toHaveLength(1);
+    }
   });
 
   it("il riepilogo di magazzino azzera i due valori", () => {

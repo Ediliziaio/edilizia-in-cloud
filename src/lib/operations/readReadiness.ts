@@ -14,7 +14,8 @@ export interface SnapshotProgrammaOperativo { companyId:string; giorno:string; v
 export interface EsitoProntezzaOperativa { evaluatedAt:string; byOrder:Record<string,ProntezzaCommessa>; programmaConfermato:SnapshotProgrammaOperativo|null; orderIdsConfermati:string[]; ordiniConfermati:Record<string,{codice:string|null;descrizione:string|null;punto?:{lat:number;lng:number}|null;indirizzo?:string|null}> }
 export interface PermessiProntezza { programma: boolean; risorse: boolean; mezzi: boolean; materiali: boolean }
 const uuid = z.string().regex(UUID_OPERATIVO);
-const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/).nullable();
+/** «24:00» è la fine di un turno che passa la mezzanotte: il server la salva così. */
+const time = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?|24:00(?::00)?)$/).nullable();
 const intervento = z.object({ id:uuid, tipo:z.enum(["commessa","sopralluogo","manutenzione","commissione","altro"]), orderId:uuid.nullable(), persone:z.array(uuid).max(500), mezzi:z.array(uuid).max(100), capoId:uuid.nullable(), inizio:time, fine:time,
   titolo:z.string(), codice:z.string().nullable(), indirizzo:z.string().nullable(), faseId:uuid.nullable(), note:z.string().nullable(), esterni:z.array(uuid).optional(), servono:z.number().int().positive().nullable().optional(), richiede:z.array(z.string()).optional(),punto:z.object({lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180)}).nullable().optional() });
 const programma = z.object({ esiste:z.boolean(),stato:z.enum(["bozza","pubblicata"]),versione:z.number().int().nonnegative(),modificata_dopo:z.boolean(),completa:z.boolean().optional(),interventi:z.array(intervento).max(1000) });

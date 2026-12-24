@@ -6,7 +6,9 @@ import {Button} from "@/components/ui/button";
 import {Dialog,DialogContent,DialogTitle,DialogDescription,DialogFooter} from "@/components/ui/dialog";
 import {avvisi,nuovoId,spostaGiorno,type Giornata} from "@/lib/programmazione/giornata";
 import {dataCivileValida} from "@/lib/programmazione/assegnazioni";
-import {etichettaProblema,type AnteprimaGiornate,type OpzioniSalvaGiornate} from "@/lib/programmazione/salvataggi";
+import {etichettaProblema,fermaIlSalvataggio,type AnteprimaGiornate,type NomeDi,type OpzioniSalvaGiornate} from "@/lib/programmazione/salvataggi";
+import {togliImpedimenti,type FuoriDallaCopia} from "@/lib/programmazione/copie";
+import {ElencoFuori} from "./ChiRestaFuori";
 
 export function SpostaLavori(p:{
   g:Giornata; versione:number; verso:string; iniziali:string[];
@@ -16,8 +18,10 @@ export function SpostaLavori(p:{
   meteoData?:(i:Intervento,data:string)=>string;
   verifica:(giorni:Giornata[])=>Promise<AnteprimaGiornate>;
   salva:(giorni:Giornata[],o:OpzioniSalvaGiornate)=>Promise<unknown>;
+  nomeDi?:NomeDi;
   chiudi:(dest?:string)=>void;
 }){
+ const nomeDi:NomeDi=id=>p.nomeDi?.(id);
  const [notte,turno]=useState(!!p.nuova);
  const [da,dalle]=useState(p.nuova?.inizio??"22:00");
  const [a,alle]=useState(p.nuova?.fine??"06:00");
@@ -26,7 +30,7 @@ export function SpostaLavori(p:{
  const [data,cambia]=useState(p.verso);
  const [errore,segnala]=useState("");
  const [attesa,attendi]=useState(false);
- const [bozza,mostra]=useState<{giorni:Giornata[];opzioni:OpzioniSalvaGiornate;avvisi:string[]}>();
+ const [bozza,mostra]=useState<{giorni:Giornata[];opzioni:OpzioniSalvaGiornate;avvisi:string[];fuori:FuoriDallaCopia[]}>();
  const validi=elenco.filter(i=>ids.includes(i.id));
  const valida=dataCivileValida(data)&&data!==p.g.giorno&&!!validi.length&&(!notte||(!!da&&!!a&&a<da&&a!=="00:00"&&validi.length===1));
  async function procedi(){
@@ -46,12 +50,16 @@ export function SpostaLavori(p:{
        {...p.g,interventi:p.g.interventi.filter(i=>!ids.includes(i.id))},
        {...arrivo,giorno:data,parziale:base.versioni[data]===0||arrivo.parziale,interventi:[...arrivo.interventi,...validi.map(i=>({...i,id:nuovoId()}))]}
      ];
-     if(avvisi(giorni[1],new Set()).some(a=>a.tipo==="doppio_mezzo"))throw Error("Un mezzo è già impegnato nella fascia scelta. Cambia giorno o mezzo.");
+     // Solo se riguarda ciò che si sposta, e se gli orari lo dicono davvero: un doppio che lì c'era già non dipende da qui.
+     const cerano=new Set(arrivo.interventi.map(i=>i.id));
+     if(avvisi(giorni[1],new Set()).some(a=>a.tipo==="doppio_mezzo"&&!a.presunto&&a.interventi.some(id=>!cerano.has(id))))throw Error("Un mezzo è già impegnato nella fascia scelta. Cambia giorno o mezzo.");
      const esito=await p.verifica(giorni);
      if(esito.versioni[data]!==base.versioni[data]||esito.versioni[p.g.giorno]!==p.versione)throw Error("Una giornata è cambiata. Ricarica prima di spostare.");
-     const blocchi=esito.problemi.filter(x=>x.bloccante);
-     if(blocchi.length)throw Error(blocchi.map(etichettaProblema).join(" · "));
-     mostra({giorni,opzioni:{versioni:esito.versioni,richiesta:crypto.randomUUID()},avvisi:esito.problemi.map(etichettaProblema)});
+     // Chi quel giorno è assente resta a casa e il lavoro si sposta lo stesso: si dice qui sotto, prima di confermare.
+     // Un turno a cavallo della mezzanotte è uno solo: se qualcuno manca in una delle due date, decide chi programma.
+     const resto=notte?{giornate:giorni,fuori:[],restano:esito.problemi.filter(fermaIlSalvataggio)}:togliImpedimenti(giorni,{[p.g.giorno]:p.g,[data]:arrivo},esito.problemi,{soloAssenti:true});
+     if(resto.restano.length)throw Error([...new Set(resto.restano.map(x=>etichettaProblema(x,nomeDi)))].join(" · "));
+     mostra({giorni:resto.giornate,opzioni:{versioni:esito.versioni,richiesta:crypto.randomUUID()},avvisi:esito.problemi.filter(x=>!x.bloccante).map(x=>etichettaProblema(x,nomeDi)),fuori:resto.fuori});
    }catch(e){segnala((e as Error).message||"Controlla la connessione e riprova.");}
    finally{attendi(false);}
  }
@@ -77,13 +85,14 @@ export function SpostaLavori(p:{
        </div>}
        {bozza?validi.map(i=><div key={i.id} className="rounded-lg border p-3 text-sm">
          <strong>{i.titolo}</strong>
-         <p className="mt-1 break-words text-slate-600">{p.risorse(i)||"Nessuna risorsa assegnata"}</p>
+         <p className="mt-1 break-words text-slate-600">{p.risorse({...i,persone:i.persone.filter(id=>!bozza.fuori.some(f=>f.personaId===id))})||"Nessuna risorsa assegnata"}</p>
          {!notte&&i.inizio&&<p>{i.inizio} {i.fine?"– "+i.fine:""}</p>}
        </div>):elenco.map(i=><label key={i.id} className="flex items-center gap-3 rounded-lg border p-3 text-sm has-[:checked]:border-orange-300 has-[:checked]:bg-orange-50">
          <input type={notte?"radio":"checkbox"} name="schede" className="accent-orange-600" checked={ids.includes(i.id)} onChange={e=>{seleziona(notte?[i.id]:e.target.checked?[...ids,i.id]:ids.filter(k=>k!==i.id));segnala("")}}/>
          <span className="min-w-0 break-words"><b>{i.titolo}</b>{p.previsioni?.has(i.id)&&<span className="ml-2 text-orange-800">{p.previsioni.get(i.id)}</span>}<br/>{notte?(p.nuova?"Nuova scheda":"Sostituisci fascia "+(i.inizio||"giornaliera")+(i.fine?" – "+i.fine:"")):(i.inizio||"Giornata")+(i.fine?" – "+i.fine:"")} · Persone {i.persone.length} · Mezzi {i.mezzi.length}</span>
        </label>)}
      </fieldset>
+     {bozza&&!!bozza.fuori.length&&<div className="space-y-1 text-sm"><p className="font-medium">Chi non si sposta</p><ElencoFuori fuori={bozza.fuori} nomeDi={nomeDi}/></div>}
      {bozza&&<div className="rounded-lg bg-slate-50 p-3 text-sm">
        {bozza.giorni.map(g=><p key={g.giorno}>{g.giorno.split("-").reverse().join("/")} · Lavori in bozza <strong>{g.interventi.length}</strong></p>)}
        {bozza.avvisi.map((a,k)=><p key={k} className="text-orange-800">{a}</p>)}

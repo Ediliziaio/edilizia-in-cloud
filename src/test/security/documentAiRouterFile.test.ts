@@ -143,7 +143,7 @@ describe("Classificatore reale: file e isolamento prima dell'AI", () => {
 
 
 describe("Permessi degli endpoint documentali diretti", () => {
-  it.each(["utente_sola_lettura", "utente_bloccato", "e_solo_campo"])("nega %s prima del provider e delle scritture", async permesso => {
+  it.each(["utente_sola_lettura", "utente_bloccato", "e_solo_campo", "utente_e_cliente_esterno"])("nega %s prima del provider e delle scritture", async permesso => {
     stato.authRpc.mockImplementation(async (name: string) => ({data: name === permesso, error: null}));
     const result = await chiama();
     expect(result.status).toBe(403);

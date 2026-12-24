@@ -464,7 +464,9 @@ export function AppointmentDialog({
   // così l'admin (anche se lui non ha Google) può creare un appointment
   // per un posatore connesso. La edge function risolve il push verso il
   // Google del posatore via assigned_to.
-  const { hasAnyCompanyGoogleConnection, pushEvent: gcalPush, updateEvent: gcalUpdate, deleteEvent: gcalDelete } = useGoogleCalendarSync();
+  // 24/12/2026: la finestra legge quando si apre. Finché la risposta manca si prova lo stesso: è l'invio ad aspettarla.
+  const { hasAnyCompanyGoogleConnection: aziendaCollegata, collegamentoInLettura, pushEvent: gcalPush, updateEvent: gcalUpdate, deleteEvent: gcalDelete } = useGoogleCalendarSync();
+  const hasAnyCompanyGoogleConnection = aziendaCollegata || !!collegamentoInLettura;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");

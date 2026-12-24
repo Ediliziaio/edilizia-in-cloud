@@ -16,10 +16,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
+import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
+import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import type { FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
+import { oggiRoma } from "@/hooks/useOperai";
+import { etichettaAnche } from "@/lib/programmazione/copie";
 import {
-  ABILITAZIONI, capoMancante, esitoSera, giornoDelCantiere, testoGiornoCantiere,
+  ABILITAZIONI, cantiereInCorso, capoMancante, esitoSera, giornoDellaCommessa, orarioSbagliato, testoGiornoCantiere,
   type Avviso, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno,
   type MezzoGiorno, type PersonaGiorno, type SquadraGiorno,
 } from "@/lib/programmazione/giornata";
@@ -35,7 +39,7 @@ function Sezione({ titolo, children }: { titolo: string; children: React.ReactNo
 
 export function DettaglioIntervento({
   aperto, onChiudi, i, giorno, commessa, fasi, meteo, personaDi, mezzoDi, esternoDi, squadraDellaPersona,
-  squadre, assenti, senzaDocumenti, visti, merce, avvisi, capoCommessa, fineLavori,
+  squadre, assenti, senzaDocumenti, visti, merce, avvisi, capoCommessa, fineLavori, prossimo,
   onCambia, onTogliRisorsa, onTogli, onDuplica, onFisso, onSalvaSquadra,
 }: {
   aperto: boolean;
@@ -57,6 +61,8 @@ export function DettaglioIntervento({
   avvisi: Avviso[];
   capoCommessa: string | null;
   fineLavori: string | null;
+  /** Il prossimo giorno di lavoro, dove porta «Anche domani». */
+  prossimo?: string;
   onCambia: (patch: Partial<Intervento>) => void;
   onTogliRisorsa: (r: { tipo: "persona" | "mezzo"; id: string }) => void;
   onTogli: () => void;
@@ -65,14 +71,15 @@ export function DettaglioIntervento({
   onSalvaSquadra: () => void;
 }) {
   const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
-  const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
+  const g = giornoDellaCommessa(giorno, cantiereInCorso(i, commessa));
   const capoProposto = capoMancante(i, capoCommessa, squadre);
   const miei = avvisi.filter((a) => "interventoId" in a ? a.interventoId === i.id : a.interventi.includes(i.id));
   const mancaAbilitazione = miei.filter((a) => a.tipo === "abilitazione").map((a) => (a as { manca: string }).manca);
   const nome = (id: string) => { const p = personaDi.get(id); return p ? `${p.nome} ${p.cognome}`.trim() : "?"; };
 
+  const orario = orarioSbagliato(i);
   const ore = (() => {
-    if (!i.inizio || !i.fine || i.persone.length === 0) return null;
+    if (orario || !i.inizio || !i.fine || i.persone.length === 0) return null;
     const m = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
     return ((m(i.fine) - m(i.inizio)) / 60) * i.persone.length;
   })();
@@ -83,7 +90,8 @@ export function DettaglioIntervento({
   if (i.servono && i.persone.length < i.servono) manca.push(`Mancano ${i.servono - i.persone.length} persone su ${i.servono}`);
   if (!i.capoId && i.persone.length > 1) manca.push("Nessun capocantiere");
   if (!i.indirizzo && !commessa?.indirizzo) manca.push("Manca l'indirizzo: chi esce non sa dove andare");
-  if (!i.inizio && !i.momento) manca.push("Nessun orario: vale per tutta la giornata");
+  if (orario) manca.push("Orario da correggere");
+  else if (!i.inizio && !i.momento) manca.push("Nessun orario: vale per tutta la giornata");
   if (i.tipo === "commessa" && aperte.length > 0 && !i.faseId) manca.push("Nessuna lavorazione scelta");
   if (i.mezzi.length === 0) manca.push("Nessun mezzo assegnato");
   for (const k of mancaAbilitazione) manca.push(`Nessuno ha l'abilitazione «${ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k}»`);
@@ -193,6 +201,11 @@ export function DettaglioIntervento({
               {i.fine==="24:00"&&<span className="text-xs">+1 giorno</span>}
               {ore != null && <span className="shrink-0 text-[10px] tabular-nums text-slate-400">{Math.round(ore * 10) / 10} h</span>}
             </div>
+            {orario && (
+              <p role="alert" className="text-[11px] text-rose-700">
+                {orario === "fine_prima" ? "La fine viene prima dell'inizio. Se il turno passa la mezzanotte, qui metti 00:00 e il resto nel giorno dopo." : "Manca l'ora di inizio."}
+              </p>
+            )}
             {meteo && (
               <p className="flex items-center gap-1 text-xs text-slate-600">
                 <IconaMeteo codice={meteo.code} /> {weatherCodeToLabel(meteo.code)} · {Math.round(meteo.minTemp)}–{Math.round(meteo.maxTemp)}°C
@@ -253,18 +266,19 @@ export function DettaglioIntervento({
                         {capo && <Crown className="ml-1 inline h-3 w-3 text-orange-500" aria-label="Capocantiere" />}
                       </span>
                       <span className="block truncate text-[10px] text-slate-400">
-                        {[squadraDellaPersona.get(id)?.nome, p.ruolo === "altro" ? "ufficio" : p.ruolo, p.haApp ? null : "senza app"].filter(Boolean).join(" · ")}
+                        {p.fuoriElenco ? p.mansione : [squadraDellaPersona.get(id)?.nome, p.ruolo === "altro" ? "ufficio" : p.ruolo, p.haApp ? null : "senza app"].filter(Boolean).join(" · ")}
                       </span>
                     </span>
+                    {p.fuoriElenco && <span className="shrink-0 rounded bg-orange-100 px-1 text-[10px] font-medium text-orange-900">{p.fuoriElenco}</span>}
                     {assenti.has(id) && <span className="shrink-0 rounded bg-rose-100 px-1 text-[10px] font-medium text-rose-700">{p.assenza ?? "assente"}</span>}
                     {senzaDocumenti.has(id) && <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" aria-label="Documenti scaduti" />}
                     {p.consuntivo?.rapportino && <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Rapportino arrivato" />}
                     {visti[id] && !p.consuntivo && <span className="shrink-0 text-[10px] text-sky-600">ha visto</span>}
                     {esito && <span className={cn("h-2 w-2 shrink-0 rounded-full", TONO_SERA[esito].classe)} title={TONO_SERA[esito].testo} />}
-                    <button type="button" onClick={() => onCambia({ capoId: capo ? null : id })}
+                    {!p.fuoriElenco && <button type="button" onClick={() => onCambia({ capoId: capo ? null : id })}
                       className="shrink-0 rounded p-1 text-slate-400 hover:bg-white hover:text-orange-600" title={capo ? "Togli capocantiere" : "Fai capocantiere"}>
                       <Crown className="h-3.5 w-3.5" />
-                    </button>
+                    </button>}
                     <button type="button" onClick={() => onTogliRisorsa({ tipo: "persona", id })}
                       className="shrink-0 rounded p-1 text-slate-400 hover:bg-white hover:text-rose-600" title="Togli dall'intervento">
                       <X className="h-3.5 w-3.5" />
@@ -276,6 +290,7 @@ export function DettaglioIntervento({
                 <li key={id} className="flex items-center gap-2 rounded-md bg-violet-50 px-2 py-1 text-xs text-violet-900">
                   <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 flex-1 truncate">{esternoDi.get(id)?.nome ?? "Subappaltatore"}</span>
+                  {esternoDi.get(id)?.fuoriElenco && <span className="shrink-0 rounded bg-orange-100 px-1 text-[10px] font-medium text-orange-900">{esternoDi.get(id)!.fuoriElenco}</span>}
                   {esternoDi.get(id)?.telefono && <a href={`tel:${esternoDi.get(id)!.telefono!.replace(/\s/g, "")}`} className="shrink-0 underline">{esternoDi.get(id)!.telefono}</a>}
                   <button type="button" onClick={() => onCambia({ esterni: (i.esterni ?? []).filter((x) => x !== id) })}
                     className="shrink-0 rounded p-1 hover:text-rose-600" title="Togli"><X className="h-3.5 w-3.5" /></button>
@@ -295,6 +310,7 @@ export function DettaglioIntervento({
                   <Truck className="h-3 w-3" aria-hidden="true" />
                   {mezzoDi.get(id)?.nome ?? "Mezzo"}
                   {mezzoDi.get(id)?.targa && <span className="text-orange-700/70">{mezzoDi.get(id)!.targa}</span>}
+                  {mezzoDi.get(id)?.fuoriElenco && <span className="font-medium">· {mezzoDi.get(id)!.fuoriElenco}</span>}
                   <button type="button" onClick={() => onTogliRisorsa({ tipo: "mezzo", id })} className="rounded p-0.5 hover:text-rose-600" title="Togli">
                     <X className="h-3 w-3" />
                   </button>
@@ -341,12 +357,13 @@ export function DettaglioIntervento({
         <Sezione titolo="Cosa sapere">
           <Textarea rows={3} value={i.note ?? ""} onChange={(e) => onCambia({ note: e.target.value || null })}
             placeholder="Chiavi dal portiere, scala B, chiamare prima…" className="resize-none text-xs" aria-label="Note dell'intervento" />
+          <ContatoreTesto testo={i.note ?? ""} max={MAX_NOTA} />
           <p className="text-[10px] text-slate-400">Le note le legge chi esce, nell'app di cantiere.</p>
         </Sezione>
 
         <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
           <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={onDuplica}><Copy className="h-3.5 w-3.5" /> Un altro qui</Button>
-          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso(1)}><CalendarRange className="h-3.5 w-3.5" /> Anche domani</Button>
+          <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso(1)}><CalendarRange className="h-3.5 w-3.5" /> {etichettaAnche(prossimo, oggiRoma())}</Button>
           {fineLavori && fineLavori > giorno && (
             <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" onClick={() => onFisso("fine")}>
               <CalendarRange className="h-3.5 w-3.5" /> Fino al {fineLavori.slice(8, 10)}/{fineLavori.slice(5, 7)}

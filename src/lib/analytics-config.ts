@@ -18,6 +18,7 @@ export const SITE_ANALYTICS_CONFIG = {
     "/autore/florin-andriciuc",
     "/prezzi",
     "/formazione",
+    "/firma-elettronica-avanzata",
     "/casi-studio",
     "/glossario-edilizia",
     "/software-gestionale-edilizia",

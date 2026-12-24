@@ -7,6 +7,7 @@ import {describe, expect, it, vi} from "vitest";
 import * as formati from "../../../shared/documenti/formati";
 import {BUCKET_ANALISI_DOCUMENTI, valutaFile} from "../../../supabase/functions/_shared/storageAmmesso";
 import {richiedeRevisioneSegmenti} from "../../../shared/documenti/segmentazione";
+import {propostaSenzaImporti} from "../../../shared/documenti/proposteOrdine";
 import {tipoFileDdt} from "../../../supabase/functions/_shared/tipoFileDdt";
 
 const azienda = "d2000000-0000-4000-a000-000000000002", utente = "1dbe6ceb-6b04-4d43-a617-8a709cb22f07";
@@ -34,7 +35,7 @@ function banco(files: Record<string, {size: number; arrayBuffer: () => Promise<A
   };
   vm.runInNewContext(code, {
     Deno: {env: {get: () => "test-config"}}, createClient: () => ({from: db.from, rpc: async () => ({data: false, error: null as null})}),
-    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, crypto: webcrypto, Response, console,
+    ...formati, BUCKET_ANALISI_DOCUMENTI, valutaFile, tipoFileDdt, richiedeRevisioneSegmenti, propostaSenzaImporti, crypto: webcrypto, Response, console,
     serve: (fn: typeof handler) => { handler = fn; },
     getCorsHeaders: () => ({}),
     requireAuth: async () => ({userId: utente, supabaseAdmin: db}), requireCompanyAccess: async (): Promise<void> => {}, gateAiPayment: async (): Promise<null> => null,

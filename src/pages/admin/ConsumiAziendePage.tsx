@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
-import { Activity, HardDrive } from "lucide-react";
+import { Activity, HardDrive, Landmark } from "lucide-react";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { MonitorSpazio } from "@/components/admin/MonitorSpazio";
 import { Avvisi } from "@/components/admin/consumi/Avvisi";
+import { ConsumoBanche } from "@/components/admin/consumi/ConsumoBanche";
 import { DettaglioAzienda } from "@/components/admin/consumi/DettaglioAzienda";
 import { chiaveAndamento, GraficoAndamento } from "@/components/admin/consumi/GraficoAndamento";
 import {
-  avvisi, chiaveSpazio, conta, costo, costoPrima, creditoFinito, disponibile, resta, tornaAllaRicerca, eCliente, euro, filtraOrdina, momento, ordini, periodi, problemi, rigaInterna, schemaRiepilogo, somme,
+  avvisi, chiaveBanche, chiaveSpazio, conta, costo, costoPrima, creditoFinito, disponibile, resta, tornaAllaRicerca, eCliente, euro, filtraOrdina, momento, ordini, periodi, problemi, rigaInterna, schemaRiepilogo, somme,
   type Azienda, type Credito, type Ordine, type Riepilogo,
 } from "@/components/admin/consumi/dati";
 import { Cerca, ElencoSalute, Filtro, FineElenco, Vuoto } from "@/components/admin/platform-health/HealthLists";
@@ -23,6 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 const sezioni = [
   { id: "attivita", label: "Attività", icon: Activity },
   { id: "spazio", label: "Spazio e backup", icon: HardDrive },
+  { id: "banche", label: "Banche", icon: Landmark },
 ] as const;
 const chiaveConsumi = "admin-consumi-riepilogo";
 const pagina = 30;
@@ -30,7 +32,7 @@ const pagina = 30;
 export default function ConsumiAziendePage() {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const vista = params.get("vista") === "spazio" ? "spazio" : "attivita";
+  const vista = sezioni.find((s) => s.id === params.get("vista"))?.id ?? "attivita";
   const giorni = [1, 7].includes(Number(params.get("giorni"))) ? Number(params.get("giorni")) as 1 | 7 : 30;
   const ordine = (Object.keys(ordini) as Ordine[]).find((o) => o === params.get("ordine")) ?? "costo";
   const cerca = params.get("cerca") ?? "";
@@ -45,8 +47,9 @@ export default function ConsumiAziendePage() {
       return schemaRiepilogo.parse(data);
     },
   });
-  const spazioInLettura = useIsFetching({ queryKey: chiaveSpazio }) > 0;
-  const inLettura = vista === "spazio" ? spazioInLettura : query.isFetching;
+  const chiaveVista = vista === "banche" ? chiaveBanche : chiaveSpazio;
+  const vistaInLettura = useIsFetching({ queryKey: chiaveVista }) > 0;
+  const inLettura = vista === "attivita" ? query.isFetching : vistaInLettura;
 
   const aggiorna = () => Promise.all([query.refetch(), queryClient.invalidateQueries({ queryKey: [chiaveAndamento] }), queryClient.invalidateQueries({ queryKey: ["admin-consumi-dettaglio"] })]);
 
@@ -64,11 +67,11 @@ export default function ConsumiAziendePage() {
 
   return (
     <PaginaAzienda titolo="Consumi per azienda" icona={Activity}
-      azioni={<BottoneAggiorna inCorso={inLettura} onClick={() => void (vista === "spazio" ? queryClient.refetchQueries({ queryKey: chiaveSpazio }) : aggiorna())} />}
-      schede={{ label: "Sezioni consumi", voci: sezioni, scelta: vista, onCambia: (v) => scrivi({ vista: v === "spazio" ? v : "", cerca: "", modulo: "", mostra: "" }) }}>
+      azioni={<BottoneAggiorna inCorso={inLettura} onClick={() => void (vista === "attivita" ? aggiorna() : queryClient.refetchQueries({ queryKey: chiaveVista }))} />}
+      schede={{ label: "Sezioni consumi", voci: sezioni, scelta: vista, onCambia: (v) => scrivi({ vista: v === "attivita" ? "" : v, cerca: "", modulo: "", mostra: "" }) }}>
       <TabsContent value={vista} className="mt-0 space-y-3">
         {vista === "attivita" && <NumeriPagina titolo="Consumi" inAttesa={query.isPending} numeri={numeri(query.data)} />}
-        {vista === "spazio" ? <MonitorSpazio cerca={cerca} modulo={params.get("modulo") ?? ""} quasiPiene={params.get("mostra") === "piene"} scrivi={scrivi} /> : <>
+        {vista === "spazio" ? <MonitorSpazio cerca={cerca} modulo={params.get("modulo") ?? ""} quasiPiene={params.get("mostra") === "piene"} scrivi={scrivi} /> : vista === "banche" ? <ConsumoBanche cerca={cerca} scrivi={scrivi} /> : <>
           {query.isError && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
             <span>{query.data ? "Aggiornamento non riuscito. Sono visibili gli ultimi dati letti." : "Impossibile caricare i consumi."}</span>
             <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>Riprova</Button>

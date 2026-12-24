@@ -11,8 +11,19 @@ type Riga = Record<string, unknown>;
 /** Un database finto: tabelle in memoria, filtri eq/is, ordine e limit ignorati (si prende la prima riga). */
 function finto(tabelle: Record<string, Riga[]>) {
   const chiamate: Array<{ tabella: string; filtri: Record<string, unknown> }> = [];
+  const ambito: Array<Record<string, unknown>> = [];
   return {
     chiamate,
+    ambito,
+    /** Dal 02/12/2026 i record commerciali li riconsegna il database, dopo aver controllato chi li può usare. */
+    async rpc(nome: string, args: Record<string, unknown>) {
+      if (nome !== "commercial_automation_record") throw new Error(`Funzione inattesa: ${nome}`);
+      ambito.push(args);
+      const tabella = { order: "orders" }[args.p_type as string];
+      if (!tabella) throw new Error(`Tipo inatteso: ${String(args.p_type)}`);
+      const riga = (tabelle[tabella] ?? []).find((r) => r.id === args.p_id && r.company_id === args.p_company_id);
+      return { data: riga ?? null, error: null as unknown };
+    },
     from(tabella: string) {
       const filtri: Record<string, unknown> = {};
       const q: any = {
@@ -86,6 +97,7 @@ describe("oggetti legati a una commessa o a un ticket", () => {
     });
     const r = await resolveAutomationRecord(db, "giornale_lavori", "o1", AZ, { entity_type: "order" });
     expect(r).toMatchObject({ id: "g1", condizioni_meteo: "sereno" });
+    expect(db.ambito).toEqual([{ p_company_id: AZ, p_queue_id: null, p_type: "order", p_id: "o1" }]);
     expect(db.chiamate.every((c) => c.filtri.company_id === AZ || c.tabella === "orders" && c.filtri.company_id === AZ)).toBe(true);
   });
 

@@ -89,7 +89,7 @@ function embedDelSelect(select: string, from: string, file: string, note: Set<st
 
 function tuttiGliEmbed(note: Set<string>): Embed[] {
   const out: Embed[] = [];
-  for (const f of fileSorgente(join(ROOT, "src"))) {
+  for (const f of [...fileSorgente(join(ROOT, "src")), ...fileSorgente(join(ROOT, "supabase/functions"))]) {
     const s = readFileSync(f, "utf8");
     // Non attraversare un altro .from(): un select con costante non appartiene alla query successiva.
     const re = /\.from\(\s*["'`](\w+)["'`](?:\s+as\s+\w+)?\s*\)((?:(?!\.from\()[\s\S]){0,400}?)\.select\(\s*(["'`])([\s\S]*?)\3/g;

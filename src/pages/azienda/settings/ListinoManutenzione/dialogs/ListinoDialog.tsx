@@ -18,7 +18,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
-import { UNITA_OPTIONS, IVA_OPTIONS, UNITA_LABEL } from "../constants";
+import { UNITA_OPTIONS, IVA_MANUTENZIONE_PCT, IVA_OPTIONS, UNITA_LABEL } from "../constants";
 import type { ListinoPrezzo, TipoImpianto, TipoIntervento } from "../types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -43,7 +43,7 @@ export function ListinoDialog({
   const [impiantoId, setImpiantoId] = useState(editing?.tipo_impianto_id ?? incrocio?.impiantoId ?? "");
   const [interventoId, setInterventoId] = useState(editing?.tipo_intervento_id ?? incrocio?.interventoId ?? "");
   const [prezzo, setPrezzo] = useState(String(editing?.prezzo_base ?? ""));
-  const [iva, setIva] = useState(String(editing?.iva_percentuale ?? "22"));
+  const [iva, setIva] = useState(String(editing?.iva_percentuale ?? IVA_MANUTENZIONE_PCT));
   const [unita, setUnita] = useState(editing?.unita ?? "intervento");
   const [attivo, setAttivo] = useState(editing?.attivo ?? true);
   const [note, setNote] = useState(editing?.note ?? "");

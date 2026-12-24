@@ -18,7 +18,8 @@
  * `.html` è un contenitore di soli file statici: esce dal routing. Una che
  * contiene anche un solo `.html` è una rotta del sito prerenderizzata
  * (`blog/`, `funzionalita/`, `per/`, le città…) e deve continuare a passare dal
- * middleware, che per i bot serve l'HTML statico con i segnali SEO.
+ * middleware, che per i bot serve l'HTML statico con i segnali SEO. Non conta
+ * `404.html`: non è una pagina del sito, è la risposta per i file che mancano.
  *
  * PERCHÉ GENERATO E NON SCRITTO A MANO. Il nome della cartella degli asset
  * cambia a ogni giro di cache-bust (assets-v2 → v3 → v4 → cb1 → cb2 → cb3, vedi
@@ -35,8 +36,10 @@
  * ATTENZIONE, EFFETTO COLLATERALE NOTO. Per i path esclusi non gira più la
  * guardia anti cache-poisoning del middleware (quella che trasforma in 404
  * no-store l'HTML servito per un URL di asset durante una race di deploy).
- * Resta la protezione lato browser: `public/_headers` tiene `assets-cb3/*` a
- * `max-age=0, must-revalidate` proprio per questo.
+ * Per la cartella del codice la sostituisce la sua `404.html`: Cloudflare Pages
+ * usa la più vicina al file che manca e risponde 404 `no-store`, senza Function.
+ * Su questo si regge la durata di un anno che `public/_headers` dà a quei file:
+ * perciò, se la pagina non c'è, la build si ferma qui.
  */
 
 import { readdirSync, statSync, writeFileSync, readFileSync, existsSync } from "node:fs";
@@ -57,16 +60,31 @@ const SEMPRE_DAL_MIDDLEWARE = new Set(["/robots.txt", "/index.html"]);
 /** Cloudflare accetta al massimo 100 voci fra include ed exclude. */
 export const MAX_VOCI = 100;
 
-function contieneHtml(dir) {
+/** La risposta di Pages per i file che mancano in quella cartella: non è una pagina del sito. */
+const PAGINA_404 = "404.html";
+
+export function contieneHtml(dir) {
   for (const voce of readdirSync(dir)) {
     const completo = join(dir, voce);
     if (statSync(completo).isDirectory()) {
       if (contieneHtml(completo)) return true;
-    } else if (voce.endsWith(".html")) {
+    } else if (voce.endsWith(".html") && voce !== PAGINA_404) {
       return true;
     }
   }
   return false;
+}
+
+/**
+ * Le cartelle del codice, quelle che `index.html` carica, rimaste senza la loro
+ * `404.html`: lì un file che manca, per esempio durante una messa online,
+ * risponderebbe 200 con la pagina dell'app, e il browser se la terrebbe un anno
+ * al posto del file. Il nome si legge da `index.html` perché cambia a ogni giro
+ * di cache-bust: chi rinomina la cartella deve spostare anche la pagina.
+ */
+export function cartelleSenza404(html, ha404) {
+  const nomi = [...html.matchAll(/(?:src|href)=["']\/(assets-[\w-]+)\//g)].map((m) => m[1]);
+  return [...new Set(nomi)].filter((nome) => !ha404(nome));
 }
 
 /**
@@ -151,6 +169,17 @@ function main() {
       `[routes] trovate solo ${rottePrerenderizzate} cartelle con html: il prerender non è passato.\n` +
         "         Questo script va lanciato DOPO scripts/prerender.mjs, altrimenti\n" +
         "         escluderebbe dal middleware le rotte del sito.",
+    );
+    process.exit(1);
+  }
+
+  const [scoperta] = cartelleSenza404(readFileSync(join(dist, "index.html"), "utf-8"), (nome) =>
+    existsSync(join(dist, nome, PAGINA_404)),
+  );
+  if (scoperta) {
+    console.error(
+      `[routes] manca public/${scoperta}/${PAGINA_404}: un file di codice che non c'è risponderebbe\n` +
+        "         con la pagina dell'app, e i browser se la terrebbero al suo posto (vedi public/_headers).",
     );
     process.exit(1);
   }

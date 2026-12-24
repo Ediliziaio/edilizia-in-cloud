@@ -20,6 +20,7 @@ import { chiedeDocumento, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } f
 import type { RichiestaTipo } from "@/types/hr";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,8 @@ const STATO_CONFIG: Record<string, { label: string; icon: any; color: string; ba
 
 export default function CampoFerie() {
   const tr = useT();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
+  const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   // Profilo HR: la lista dell'ufficio joina hr_profili via profilo_id — senza,
@@ -62,17 +64,18 @@ export default function CampoFerie() {
 
   // Le mie richieste
   const { data: richieste = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ["campo-mie-richieste", user?.id, hrProfilo?.id ?? null],
+    queryKey: ["campo-mie-richieste", user?.id, companyId, hrProfilo?.id ?? null],
     queryFn: async () => {
       // Anche quelle inserite dall'ufficio per questa persona: hanno la scheda ma non l'utente.
-      const base = supabase.from("hr_richieste").select("*");
+      // Solo dell'azienda aperta: chi lavora per due aziende le vedeva mescolate.
+      const base = supabase.from("hr_richieste").select("*").eq("company_id", companyId!);
       const { data, error } = await (hrProfilo?.id ? base.or(`user_id.eq.${user!.id},profilo_id.eq.${hrProfilo.id}`) : base.eq("user_id", user!.id))
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
       return data ?? [];
     },
-    enabled: !!user?.id && !caricaProfilo,
+    enabled: !!user?.id && !!companyId && !caricaProfilo,
   });
 
   // Invia nuova richiesta
@@ -85,11 +88,10 @@ export default function CampoFerie() {
 
       // Come in ufficio: controllo delle sovrapposizioni all'invio;
       // calendario e saldo effettivi vengono verificati all'approvazione.
-      const companyIdCampo = (profile as any)?.company_id as string | undefined;
-      if (hrProfilo?.id && companyIdCampo) {
+      if (hrProfilo?.id && companyId) {
         // Saldo e calendario effettivi vengono verificati atomicamente all’approvazione.
         await assertNoOverlappingRequest({
-          companyId: companyIdCampo,
+          companyId,
           profiloId: hrProfilo.id,
           tipo,
           dataInizio,
@@ -102,7 +104,7 @@ export default function CampoFerie() {
       const { error } = await supabase.from("hr_richieste").insert({
         id,
         user_id: user!.id,
-        company_id: (profile as any)?.company_id,
+        company_id: companyId!,
         profilo_id: hrProfilo?.id ?? null,
         tipo,
         data_inizio: dataInizio,
