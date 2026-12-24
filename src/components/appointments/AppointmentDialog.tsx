@@ -1176,7 +1176,7 @@ export function AppointmentDialog({
                 onChange={(value) => setAssignedTo(value === "none" ? "" : value)}
               />
               {REQUIRES_TECHNICIAN.has(appointmentType) && !assignedTo && (
-                <p className="flex items-center gap-1 text-xs text-amber-700">
+                <p className="flex items-center gap-1 text-xs text-allerta-700">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   {tr("Questo tipo richiede un tecnico")}
                 </p>
@@ -1247,7 +1247,7 @@ export function AppointmentDialog({
           </div>
 
           {conflitti.length > 0 && (
-            <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <p className="flex items-start gap-1.5 rounded-md bg-allerta-50 px-2.5 py-1.5 text-xs text-allerta-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{tr("{persona} ha già: {elenco}.", { persona: String(persona ?? ""), elenco: conflitti.map((c) => `${toTimeValue(c.appointment_time)} ${c.title}`).join(", ") })}</span>
             </p>
@@ -1364,7 +1364,7 @@ export function AppointmentDialog({
               </div>
 
               {assigneeTeamWarning && (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <div className="mt-3 rounded-md border border-allerta-200 bg-allerta-50 px-3 py-2 text-sm text-allerta-900">
                   <div className="flex gap-2">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>

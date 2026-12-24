@@ -12,7 +12,7 @@ export function FatturaClienteIntervento({ companyId, documentoId }: { companyId
     return data;
   } });
   if (query.isLoading) return <p role="status" className="text-xs text-muted-foreground">Caricamento fattura…</p>;
-  if (query.isError || !query.data) return <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-500/30 dark:bg-amber-500/10">Non riesco a verificare la fattura collegata. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></div>;
+  if (query.isError || !query.data) return <div role="alert" className="rounded-lg border border-allerta-200 bg-allerta-50 p-3 text-sm dark:border-allerta-500/30 dark:bg-allerta-500/10">Non riesco a verificare la fattura collegata. <button type="button" className="underline" onClick={() => void query.refetch()}>Riprova</button></div>;
   const f = query.data;
   const euro = (n: number | null) => n == null ? 'Da verificare' : Number(n).toLocaleString(intlCampo(), { style: 'currency', currency: 'EUR' });
   const stati: Record<string, string> = { bozza: 'Bozza', emessa: 'Emessa', pagata: 'Pagata', parzialmente_pagata: 'Parzialmente pagata', annullata: 'Annullata', stornata: 'Stornata' };

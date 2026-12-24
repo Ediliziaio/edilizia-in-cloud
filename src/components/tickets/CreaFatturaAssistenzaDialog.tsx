@@ -196,7 +196,7 @@ export function CreaFatturaAssistenzaDialog({
                 {anag.partita_iva ? t(" · P.IVA {partita_iva}", { partita_iva: String(anag.partita_iva ?? "") }) : ""}
               </span>
             ) : (
-              <span className="text-xs text-amber-600">{t("Anagrafica da scegliere nell'editor")}</span>
+              <span className="text-xs text-allerta-600">{t("Anagrafica da scegliere nell'editor")}</span>
             )}
           </div>
         </div>
