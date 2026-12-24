@@ -203,7 +203,7 @@ describe("silvio-commessa, modo allega: chi legge i documenti copiati", () => {
     const chiamate: string[][] = [], vero = runtime.utente.client;
     Object.defineProperty(runtime.utente, "client", { value: { ...vero, rpc: async (_n: string, args: { p_allegati: { nome: string; ambito: string }[] }) => {
       chiamate.push(args.p_allegati.map((x) => `${x.nome}: ${x.ambito}`));
-      return args.p_allegati.some((x) => x.ambito === "riservato") ? { data: null, error: { message: "Solo chi vede i costi." } } : { data: 1, error: null };
+      return args.p_allegati.some((x) => x.ambito === "riservato") ? { data: null as number | null, error: { message: "Solo chi vede i costi." } } : { data: 1, error: null };
     } } });
     const r = await chiama({ modo: "allega", company_id: AZIENDA, bozza_id: BOZZA, documenti: nomi.map((nome, indice) => ({ documento: { tipo: "allegato_email", email_id: EMAIL, indice }, nome, tipo: indice === 0 ? "contratto" : null })) });
     expect(chiamate).toEqual([["scan1.pdf: vendita", "foto.jpg: operativo"], ["business plan.pdf: riservato"]]);

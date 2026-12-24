@@ -50,7 +50,7 @@ const uno = async <T>(q: string): Promise<T> => (await pg.query<T>(q)).rows[0];
 const allegato = (ambito?: string, nome = "x.pdf") => ({ path: `orders/${COMMESSA}/${nome}`, nome, dimensione: 1, ...(ambito ? { ambito } : {}) });
 const allega = (persona: Persona, elenco: unknown[], funzione = "public.commessa_bozza_allega") =>
   come(persona, `select ${funzione}($1, $2)`, [PERSONE[persona].bozza, JSON.stringify(elenco)])
-    .then(() => null, (e: { code: string; message: string }) => e);
+    .then((): null => null, (e: { code: string; message: string }) => e);
 const ambiti = async () => (await pg.query<{ a: string }>("select access_scope a from public.order_attachments order by file_name")).rows.map((r) => r.a);
 const chiLegge = async () => {
   const chi: Persona[] = [];
