@@ -43,6 +43,7 @@ export const ordini = { costo: "Costo", credito: "Credito basso", resta: "Resta 
 export type Ordine = keyof typeof ordini;
 
 export const chiaveSpazio = ["admin-monitoraggio-spazio"];
+export const chiaveBanche = ["admin-consumo-distyra"];
 export const nomeInterno = "Uso interno e senza azienda";
 
 /** L’azienda della piattaforma siamo noi: quello che scala non è di un cliente. */

@@ -291,3 +291,38 @@ it("il costo comprende render ed email, ma non cambia quanto resta dell'AI", asy
   fireEvent.click(screen.getByRole("button", { name: "Dettagli: Alfa" }));
   expect(screen.getByText("Costo render, stima").parentElement).toHaveTextContent("6,00");
 });
+
+const distyra = (extra = {}) => ({ quota: 10000, usati: 8093, prima: 8081, azzera: "2027-01-01T00:00:00+00:00", banche: [
+  { id: "1", company_id: "a", azienda: "Alfa", banca: "Banca Uno", collegata: true, ultima: "2026-12-24T17:01:00Z", errore: null, usati: 12, giri: 2, falliti: 1, scaricati: 90, nuovi: 12, ultimi: [
+    { id: "g1", quando: "2026-12-24T17:00:00Z", automatico: true, stato: "success", scaricati: 90, nuovi: 12, arricchiti: 12, errore: null },
+    { id: "g2", quando: "2026-12-23T17:00:00Z", automatico: false, stato: "error", scaricati: null, nuovi: null, arricchiti: null, errore: "La banca non risponde" },
+  ] },
+  { id: "2", company_id: "b", azienda: "Beta", banca: "Banca Due", collegata: false, ultima: null, errore: null, usati: 0, giri: 0, falliti: 0, scaricati: null, nuovi: null, ultimi: [] },
+], ...extra });
+
+it("mostra la quota Distyra e il consumo di ogni banca, senza leggere le altre schede", async () => {
+  apri({ admin_consumo_distyra: distyra() }, "/admin/consumi?vista=banche");
+  const quota = await screen.findByRole("region", { name: "Quota Distyra" });
+  expect(quota).toHaveTextContent("8.093 su 10.000 gratuiti · 80%");
+  expect(quota).toHaveTextContent("Ne restano 1.907. Si azzera il 1 gennaio. 8.081 sono stati letti nel portale");
+  expect(within(quota).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "80");
+  const t = await tabella("Banche collegate");
+  expect(celle(t, "Alfa").slice(0, 6)).toEqual(["Banca Uno", "12", "90", "12", "2", "1"]);
+  expect(celle(t, "Beta").slice(0, 3)).toEqual(["Banca Due (scollegata)", "0", "—"]);
+  fireEvent.click(screen.getByRole("button", { name: "Dettagli: Alfa, Banca Uno" }));
+  expect(screen.getByText("90 scaricati · 12 nuovi · 12 arricchiti")).toBeInTheDocument();
+  expect(screen.getByText("La banca non risponde")).toBeInTheDocument();
+  scegli("Cerca azienda", "due");
+  expect(nomi(t)).toEqual(["Beta"]);
+  expect(screen.getByTestId("url")).toHaveTextContent("?vista=banche&cerca=due");
+  expect(rpc.mock.calls.every(([nome]) => nome === "admin_consumo_distyra")).toBe(true);
+});
+
+it("a quota finita lo dice, e un errore non diventa zero consumo", async () => {
+  apri({ admin_consumo_distyra: distyra({ usati: 10000, prima: 0, banche: [] }) }, "/admin/consumi?vista=banche");
+  expect(await screen.findByRole("region", { name: "Quota Distyra" })).toHaveTextContent("Quota finita");
+  expect(screen.getByText("Nessuna banca collegata.")).toBeInTheDocument();
+  cleanup();
+  apri({}, "/admin/consumi?vista=banche");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Impossibile leggere il consumo Distyra.");
+});
