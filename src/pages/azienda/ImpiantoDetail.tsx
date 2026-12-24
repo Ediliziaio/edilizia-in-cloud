@@ -1,3 +1,6 @@
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { usePermissions } from "@/hooks/usePermissions";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -68,6 +71,7 @@ export default function ImpiantoDetail() {
  */
 export function SchedaManutenzione({ id, macro = null }: { id: string | undefined; macro?: { id: string; nome: string; clienteId: string | null } | null }) {
   const t = useT();
+  const telefono = useIsMobile();
   const { search } = useLocation();
   const permissions = usePermissions();
   const navigate = useNavigate();
@@ -484,16 +488,42 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
     {caricaInterventi ? <Skeleton className="h-12" /> : erroreInterventi ? <p role="alert">{t("Non riesco a caricare gli interventi.")} <Button variant="link" onClick={() => void ricaricaInterventi()}>{t("Riprova")}</Button></p> : interventiImpianto.length ? <div className="flex flex-wrap gap-2">{interventiImpianto.map((iv: any) => <Button key={iv.id} variant="outline" onClick={() => apriIntervento(iv.id, sezione, vista)}>{iv.subject}</Button>)}</div> : <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><span>{t("Nessun intervento registrato.")}</span><Button size="sm" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>{t("Nuovo intervento")}</Button></div>}
   </div>;
 
+  const aree = [
+    { id: "panoramica", label: t("Panoramica"), icon: LayoutDashboard },
+    { id: "lavoro", label: t("Lavoro"), icon: Wrench },
+    { id: "materiali", label: t("Materiali"), icon: Package },
+    ...(permissions.canViewCosts ? [{ id: "costi", label: t("Costi"), icon: Receipt }, { id: "economia", label: t("Economia"), icon: Wallet }] : []),
+  ];
+  // Da telefono numeri e stato stanno nella prima scheda: nelle altre il contenuto comincia subito sotto la barra.
+  const inCima = !telefono || scheda === "panoramica";
+
   return (
     // Niente p-6 né colonna da 896px: il margine lo dà il layout e la scheda
     // tecnica sta su tre colonne da 1024 (sul telefono era già p-0).
-    <div className="space-y-6 max-sm:space-y-3">
+    <div className={cn("space-y-6 max-md:space-y-3", telefono && "eic-workspace")}>
+      {telefono && <>
+        <TestataScheda titolo={<span className="capitalize">{impianto.tipo_impianto?.replace("_", " ")} {impianto.marca && `— ${impianto.marca}`}</span>} icona={Wrench}
+          indietro={{ etichetta: macro ? t("Torna a {nome}", { nome: macro.nome }) : t("Torna alle manutenzioni"), onClick: () => navigate(macro ? `/azienda/ordini/${macro.id}` : "/azienda/manutenzione") }}
+          nuovo={{ etichetta: t("Nuovo intervento"), disabled: permissions.solaLettura || permissions.canEditTickets === false, onClick: () => setNuovoInterventoOpen(true) }}
+          altre={[
+            { etichetta: t("Modifica manutenzione"), icona: Pencil, disabled: permissions.solaLettura, onSelect: apriModificaImpianto },
+            { etichetta: t("Segna la visita fatta"), icona: ClipboardCheck, disabled: permissions.solaLettura || errorePiani || piani.length === 0, onSelect: () => segnaVisita(piani[0]?.id ?? null) },
+            ...((impianto.customer as { phone?: string | null } | null)?.phone ? [{ etichetta: t("WhatsApp"), icona: MessageCircle, onSelect: () => setContattoCanale("whatsapp") }] : []),
+            ...((impianto.customer as { email?: string | null } | null)?.email ? [{ etichetta: t("Email"), icona: Mail, onSelect: () => setContattoCanale("email") }] : []),
+            { etichetta: t("Storico interventi"), icona: History, href: `/azienda/impianti/${id}/storico` },
+            ...(permissions.canViewOrders ? [{ etichetta: t("Programmazione"), icona: Calendar, href: "/azienda/ordini?tab=programmazione" }] : []),
+            { etichetta: impianto.attivo === false ? t("Ripristina manutenzione") : t("Archivia manutenzione"), icona: impianto.attivo === false ? ArchiveRestore : Archive, disabled: permissions.solaLettura, onSelect: () => setArchiviaOpen(true) },
+          ]} />
+        <Tabs value={scheda} onValueChange={vaiAScheda} className="contents"><div className="eic-barra-fissa !mt-3"><WorkspaceTabs label={t("Aree della manutenzione")} selected={scheda} onCambia={vaiAScheda} items={aree} /></div></Tabs>
+      </>}
       {/* ── Testata: in cima c'è tutto quello che serve a capire di che
           manutenzione si parla, senza scorrere di un dito (26/11/2026). Prima
           qui c'erano solo il tipo e il nome del cliente: stato, prossima
           visita, incaricato e canone erano sparsi in fondo alla pagina. ── */}
       <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
-        <div className="flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2">
+        {telefono ? <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {impianto.codice && <span className="font-mono font-semibold">{impianto.codice}</span>}<span dir="auto">{clienteNome}</span>{macro && <Link to={`/azienda/ordini/${macro.id}`} className="underline underline-offset-2">{macro.nome}</Link>}
+        </p> : <div className="flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2">
           <Button aria-label={macro ? t("Torna a {nome}", { nome: macro.nome }) : t("Torna alle manutenzioni")} variant="ghost" size="sm" onClick={() => navigate(macro ? `/azienda/ordini/${macro.id}` : "/azienda/manutenzione")} className={cn("-ml-2", !macro && "max-sm:hidden")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -521,7 +551,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
             <Pencil className="h-4 w-4" /> <span className="max-sm:hidden">{t("Modifica")}</span>
           </Button>
         </div>
-        </div>
+        </div>}
 
         {/* La riga che risponde alle quattro domande di sempre. */}
         <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-2.5 text-sm max-sm:mt-2 max-sm:gap-x-3 max-sm:pt-2 max-sm:text-xs">
@@ -554,7 +584,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         </Alert>
       )}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label={t("Azioni rapide")}>
+      {telefono ? null : <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm" aria-label={t("Azioni rapide")}>
         <Button size="sm" className="gap-2" disabled={permissions.solaLettura || permissions.canEditTickets === false} onClick={() => setNuovoInterventoOpen(true)}>
           <Plus className="h-4 w-4" /> {t("Nuovo intervento")}
         </Button>
@@ -568,9 +598,9 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
           <History className="h-4 w-4" /> {t("Storico interventi")}
         </Button>
         {permissions.canViewOrders && <Button size="sm" variant="outline" className="gap-2" onClick={() => navigate("/azienda/ordini?tab=programmazione")}><Calendar className="h-4 w-4" /> {t("Programmazione")}</Button>}
-      </div>
+      </div>}
 
-      {permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="eic-riepilogo p-4 max-sm:p-3 sm:p-5">
+      {inCima && permissions.canViewCosts && <section aria-label={t("La manutenzione in numeri")} className="eic-riepilogo p-4 max-sm:p-3 sm:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{t("La manutenzione in numeri")}</h2><span className="text-xs text-muted-foreground max-sm:hidden">{t("Valori degli interventi, parziali e da verificare")}</span></div>
         <div className="mt-3 grid gap-2 max-sm:mt-2 max-sm:gap-1 sm:grid-cols-3">
           <button type="button" onClick={() => vaiAScheda("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10 max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-2 max-sm:px-2.5 max-sm:py-1.5"><span className="block text-xs uppercase text-muted-foreground">{t("Canone contrattuale")}</span><strong className="mt-1 block text-[color:var(--blu)] max-sm:mt-0 max-sm:shrink-0">{comune && !contratto ? t("Compreso") : contratto?.importo_canone != null ? eur(Number(contratto.importo_canone)) : t("Da definire")}</strong><span className="text-xs text-muted-foreground max-sm:hidden">{comune && !contratto ? t("Nel contratto della commessa") : contratto ? t("{valore} · non equivale all'incassato", { valore: t(FATTURAZIONE[contratto.tipo_fatturazione ?? "annuale"]?.nome ?? "ogni anno") }) : t("Nessun contratto collegato")}</span></button>
@@ -579,11 +609,11 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
         </div>
       </section>}
 
-      <section aria-label={t("Stato della manutenzione")} className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-white/5">
+      {inCima && <section aria-label={t("Stato della manutenzione")} className="grid grid-cols-3 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/15 dark:bg-white/5">
         <button type="button" onClick={() => vaiAVistaLavoro("interventi", true)} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Interventi aperti")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi ? t("Caricamento…") : erroreInterventi ? t("Non disponibili") : String(interventiImpianto.filter((iv) => !["risolto", "chiuso", "annullato"].includes(iv.status ?? "")).length)}</strong></button>
         <button type="button" onClick={() => vaiAScheda("lavoro")} className="border-r p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Prossima visita")}</span><strong className="mt-1 block max-sm:text-sm">{caricamentoPiani ? t("Caricamento…") : errorePiani ? t("Non disponibile") : pianoPrincipale?.prossima_scadenza ? format(new Date(pianoPrincipale.prossima_scadenza), "dd MMM yyyy", { locale: dateFnsCampo() }) : t("Da programmare")}</strong></button>
         <button type="button" onClick={() => vaiAVistaLavoro("attivita", true)} className="p-3 text-left max-sm:p-2 hover:bg-orange-50/60 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase text-slate-500 max-sm:text-[11px] max-sm:normal-case">{t("Attività da fare")}</span><strong className="mt-1 block max-sm:text-sm">{caricaInterventi || (idsInterventi.length > 0 && caricaAttivita) ? t("Caricamento…") : erroreInterventi || (idsInterventi.length > 0 && erroreAttivita) ? t("Non disponibili") : String(attivitaInterventi.filter((task) => task.status !== "completata").length)}</strong></button>
-      </section>
+      </section>}
 
       {/* ── Quattro schede, come la commessa (26/11/2026) ──────────────────
           Prima era un rotolo unico: per sapere se il cliente aveva pagato
@@ -591,18 +621,13 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
           arrivava dopo tre schermate. Ogni scheda risponde a una domanda
           sola: che cos'è · che cosa si fa · che cosa si consuma · quanto vale. */}
       <Tabs value={scheda} onValueChange={vaiAScheda} className="space-y-4 max-sm:space-y-3">
-        <TabsList aria-label={t("Aree della manutenzione")} className={listaAreeOperative}>
-          {[
-            { value: "panoramica", label: t("Panoramica"), icon: LayoutDashboard },
-            { value: "lavoro", label: t("Lavoro"), icon: Wrench },
-            { value: "materiali", label: t("Materiali"), icon: Package },
-            ...(permissions.canViewCosts ? [{ value: "costi", label: t("Costi"), icon: Receipt }, { value: "economia", label: t("Economia"), icon: Wallet }] : []),
-          ].map((sc) => {
+        {telefono ? null : <TabsList aria-label={t("Aree della manutenzione")} className={listaAreeOperative}>
+          {aree.map((sc) => {
             const Icona = sc.icon;
             return (
               <TabsTrigger
-                key={sc.value}
-                value={sc.value}
+                key={sc.id}
+                value={sc.id}
                 className={cn(areaOperativa, "text-slate-500 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-800 data-[state=active]:shadow-sm")}
               >
                 <Icona className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -610,7 +635,7 @@ export function SchedaManutenzione({ id, macro = null }: { id: string | undefine
               </TabsTrigger>
             );
           })}
-        </TabsList>
+        </TabsList>}
 
         {/* ── Panoramica: che cos'è, di chi è, quando si torna ── */}
         <TabsContent value="panoramica" className="mt-0">

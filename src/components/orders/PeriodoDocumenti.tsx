@@ -43,7 +43,7 @@ export function PeriodoDocumenti({ periodo, mese, nomeMese, meseCorrente, sposta
       )}
       <OfficeSelect label={t("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
         options={[{ value: "tutti", label: t("Tutti i periodi") }, { value: "ultimi30", label: t("Ultimi 30 giorni") }, { value: "mese", label: t("Mese") }, { value: "anno", label: t("Quest’anno") }, { value: "personalizzato", label: t("Periodo personalizzato") }]}
-        className="h-8 w-auto text-xs max-sm:flex-1" />
+        className="h-8 w-auto text-xs max-sm:min-w-[5.5rem] max-sm:flex-1" />
     </>
   );
 }

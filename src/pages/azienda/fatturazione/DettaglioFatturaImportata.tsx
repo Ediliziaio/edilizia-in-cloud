@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { proiezioneSaldoDocumento, importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
@@ -108,6 +110,7 @@ function documentoPerAnteprima(riga: DocumentoFiscale, f: FatturaImportata): Doc
 
 export default function DettaglioFatturaImportata() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id: idIndirizzo } = useParams();
   const id = useIdDocumento(idIndirizzo);
   const navigate = useNavigaDocumento();
@@ -199,27 +202,7 @@ export default function DettaglioFatturaImportata() {
     }
   };
 
-  return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto max-sm:space-y-3 max-sm:p-0">
-      {/* Titolo e ritorno ai documenti, come nel dettaglio nativo. */}
-      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-        <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
-        </Button>
-        <div className="sm:text-right">
-          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
-            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
-            <StatoSaldoDocumento documento={doc} />
-          </div>
-          <p className="text-sm text-muted-foreground max-sm:text-xs">
-            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
-            {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
-          </p>
-        </div>
-      </div>
-
-      {/* Le azioni: solo quelle che non creano né modificano il documento. */}
-      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2 max-sm:gap-1.5 max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs">
+  const azioniDocumento = <>
         <AzioniInvioImportata
           nomeAzienda={effectiveCompany?.name}
           senzaRighe={(f.invoice_lines ?? []).length === 0}
@@ -273,7 +256,31 @@ export default function DettaglioFatturaImportata() {
             </AlertDialogContent>
           </AlertDialog>
         )}
-      </div>
+  </>;
+
+  return (
+    <div className="space-y-6 p-6 max-w-7xl mx-auto max-md:space-y-3 max-md:p-0">
+      {/* Titolo e ritorno ai documenti, come nel dettaglio nativo. */}
+      {telefono ? <TestataScheda titolo={t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })} icona={FileCode} azioni={azioniDocumento}
+        sotto={<><StatoSaldoDocumento documento={doc} /><span dir="auto">{nomeCliente(doc.cliente_snapshot as never)}</span><span>{formatDateShort(doc.data_emissione)}</span>
+          {doc.data_scadenza && <span>{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}</>} /> : <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+        <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
+          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
+        </Button>
+        <div className="sm:text-right">
+          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
+            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
+            <StatoSaldoDocumento documento={doc} />
+          </div>
+          <p className="text-sm text-muted-foreground max-sm:text-xs">
+            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
+            {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
+          </p>
+        </div>
+      </div>}
+
+      {/* Le azioni: solo quelle che non creano né modificano il documento. */}
+      {!telefono && <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2">{azioniDocumento}</div>}
 
       {/* Mobile: al posto dell'anteprima A4 le righe e i due numeri che contano. */}
       <div className="space-y-2 sm:hidden">

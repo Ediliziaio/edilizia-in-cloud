@@ -970,7 +970,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
           {telefono && <>
             <Tabs value={sezioneMobile} onValueChange={(v) => setSezioneMobile(v as typeof sezioneMobile)}>
-              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni del contatto")}
+              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni della scheda")}
                 items={[{ id: "attivita", label: tr("Attività") }, { id: "dati", label: tr("Dati") }, { id: "collegati", label: tr("Collegati") }]} />
             </Tabs>
             <p className="truncate text-xs text-muted-foreground">{[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}</p>

@@ -23,7 +23,7 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
   if (compatto) {
     const percento = !loading && ring && Number.isFinite(ring.value) ? ring.value.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) : null;
     return <section data-riquadro={id} aria-label={title} aria-busy={loading || undefined} className="min-w-0 rounded-lg border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/5 px-2.5 py-1">
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5 max-[379px]:max-w-full max-[379px]:flex-wrap max-[379px]:gap-y-0">
         <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-orange-700 dark:text-orange-300" />
         <h3 className="min-w-0 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">{title}</h3>
         {percento !== null && ring && <span role="img" aria-label={`${ring.label}: ${percento}%`} className={`ml-auto shrink-0 rounded px-1.5 text-[11px] font-semibold tabular-nums ${ring.color === "green" ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300"}`}>{percento}%</span>}

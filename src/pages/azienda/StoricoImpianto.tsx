@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiPagine, ricostruisciStorico, type VoceStorico as RapportinoStorico } from "@/lib/manutenzione/storico";
@@ -236,6 +238,7 @@ function TimelineItem({
 
 export default function StoricoImpianto() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { effectiveCompany, user, viewAsUserId, role } = useAuth();
   const perm = usePermissions();
   const modifica = perm.canEditTickets && !perm.solaLettura;
@@ -359,9 +362,10 @@ export default function StoricoImpianto() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-6 space-y-6 max-w-3xl max-md:space-y-3 max-md:p-0">
       {/* Header */}
-      <div className="flex items-start gap-3">
+      {telefono ? <TestataScheda titolo={tr("Storico Interventi")} icona={Wrench} sotto={[impianto.marca, impianto.modello].filter(Boolean).join(" ") || impianto.tipo_impianto || tr("Manutenzione")}
+        indietro={{ etichetta: tr("Torna indietro"), onClick: () => navigate(`/azienda/manutenzione/impianto/${impiantoId}`) }} nuovo={{ etichetta: tr("Nuovo intervento"), disabled: !modifica, onClick: handleNuovoIntervento }} /> : <div className="flex items-start gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -384,7 +388,7 @@ export default function StoricoImpianto() {
           <Plus className="h-4 w-4" />
           {tr("Nuovo intervento")}
         </Button>
-      </div>
+      </div>}
 
       {/* Impianto header card */}
       <Card>

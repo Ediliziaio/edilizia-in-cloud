@@ -199,44 +199,12 @@ export default function MezzoDetail() {
             </>}
   </>;
 
-  return (
-    <div className="space-y-3 sm:space-y-4">
-      {telefono && <TestataScheda titolo={mezzo.nome} azioni={azioniMezzo} sotto={<>{targaEStato}<span>{sottotitolo}</span>{caricatoSu}</>}
-        nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setModificaAperta(true) } : undefined} />}
-      {/* Mobile no: la freccia indietro è già nella barra in alto. */}
-      {!schedaCommessa && <Link to={elenco} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{attrezzo ? t("Attrezzature") : t("Mezzi")}
-      </Link>}
-
-      {daQr && (
-        <div className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 max-sm:flex-wrap max-sm:gap-2 dark:border-orange-500/30 dark:bg-orange-500/10">
-          <ScanLine className="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-300" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm text-orange-950 dark:text-orange-200">
-            <span className="font-semibold">{t("Letto dal QR.")}</span>{" "}
-            {aQuantita ? t("Segna qui sotto i montaggi e i rientri.") : t("Risulta {dove}.", { dove: String(dove ?? "") })}
-          </p>
-          {puoSpostare && !inMagazzino && (
-            <Button
-              size="sm"
-              className="shrink-0 gap-1.5 max-sm:flex-1"
-              disabled={azione.isPending}
-              onClick={() => azione.mutate({ mezzoId: mezzo.id, azione: "magazzino" }, { onSuccess: () => refetch() })}
-            >
-              {azione.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Warehouse className="h-4 w-4" />}
-              {t("È in magazzino")}
-            </Button>
-          )}
-          {puoSpostare && (
-            <Button size="sm" variant="outline" className="shrink-0 bg-white dark:bg-card" onClick={() => setModificaAperta(true)}>{t("Sposta…")}</Button>
-          )}
-          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={chiudiBannerQr} aria-label={t("Chiudi")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
-
+  // Da telefono sta sotto la barra delle schede: la barra è allo stesso posto in tutte le pagine.
+  const riepilogo = (
       <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 p-3 shadow-sm sm:p-5 dark:border-border">
-        {!telefono && (
+        {telefono ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{targaEStato}<span>{sottotitolo}</span>{caricatoSu}</div>
+        ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3 max-sm:flex-1 max-sm:basis-0 max-sm:gap-2.5">
             {fotoCopertina ? (
@@ -391,10 +359,49 @@ export default function MezzoDetail() {
           </ul>
         )}
       </div>
+  );
+
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      {telefono && <TestataScheda titolo={mezzo.nome} azioni={azioniMezzo}
+        nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setModificaAperta(true) } : undefined} />}
+      {/* Mobile no: la freccia indietro è già nella barra in alto. */}
+      {!schedaCommessa && <Link to={elenco} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{attrezzo ? t("Attrezzature") : t("Mezzi")}
+      </Link>}
+
+      {daQr && (
+        <div className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 max-sm:flex-wrap max-sm:gap-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <ScanLine className="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-300" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-orange-950 dark:text-orange-200">
+            <span className="font-semibold">{t("Letto dal QR.")}</span>{" "}
+            {aQuantita ? t("Segna qui sotto i montaggi e i rientri.") : t("Risulta {dove}.", { dove: String(dove ?? "") })}
+          </p>
+          {puoSpostare && !inMagazzino && (
+            <Button
+              size="sm"
+              className="shrink-0 gap-1.5 max-sm:flex-1"
+              disabled={azione.isPending}
+              onClick={() => azione.mutate({ mezzoId: mezzo.id, azione: "magazzino" }, { onSuccess: () => refetch() })}
+            >
+              {azione.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Warehouse className="h-4 w-4" />}
+              {t("È in magazzino")}
+            </Button>
+          )}
+          {puoSpostare && (
+            <Button size="sm" variant="outline" className="shrink-0 bg-white dark:bg-card" onClick={() => setModificaAperta(true)}>{t("Sposta…")}</Button>
+          )}
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={chiudiBannerQr} aria-label={t("Chiudi")}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {!telefono && riepilogo}
 
       <Tabs value={schedaAperta} onValueChange={setTabScelto} className="eic-workspace">
         {/* La stessa barra delle altre pagine; documenti e manutenzioni restano raggiungibili anche da telefono. */}
-        <div className="eic-barra-fitta">
+        <div className={telefono ? "eic-barra-fissa" : "eic-barra-fitta"}>
         <WorkspaceTabs label={t("Sezioni della scheda")} selected={schedaAperta} items={[
           ...(aQuantita ? [{ id: "montaggi", label: t("Montaggi") }] : []),
           { id: "scadenze", label: attrezzo ? t("Documenti") : t("Scadenze") },
@@ -402,11 +409,12 @@ export default function MezzoDetail() {
           { id: "manutenzioni", label: attrezzo ? t("Manutenzioni") : t("Tagliandi") },
           ...(perms.canViewCosts ? [{ id: "fatture", label: t("Fatture") }] : []),
           { id: "foto", label: t("Foto") },
-          ...(!aQuantita && !telefono ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
-          ...(!telefono ? [{ id: "storico", label: t("Assegnazioni e QR") }] : []),
+          ...(!aQuantita ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
+          { id: "storico", label: t("Assegnazioni e QR") },
           { id: "segnalazioni", label: t("Segnalazioni"), badge: aperte > 0 ? aperte : undefined },
         ]} onCambia={setTabScelto} />
         </div>
+        {telefono && <div className="mt-3">{riepilogo}</div>}
         {aQuantita && (
           <TabsContent value="montaggi" className="mt-3">
             <MezzoMontaggiSection

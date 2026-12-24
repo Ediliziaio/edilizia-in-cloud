@@ -4,6 +4,8 @@
  * 1 placca, 18 m di cavo, 15 m di corrugato. Le proposte dell'AI arrivano
  * spente: le approva chi valida i materiali.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -55,6 +57,7 @@ const vuota = (): Scomp => ({
 
 export default function ScomposizioniVoce() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? "";
   const { canEditOrders, canValidateBom, canViewCosts } = usePermissions();
@@ -169,8 +172,10 @@ export default function ScomposizioniVoce() {
     modifica && setModifica({ ...modifica, componenti: modifica.componenti.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 p-3 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="mx-auto max-w-5xl space-y-4 p-3 max-md:space-y-3 max-md:p-0 sm:p-6">
+      {telefono ? <TestataScheda titolo={tr("Scomposizioni in materiali")} icona={BookOpen}
+        altre={puoScrivere ? [{ etichetta: tr("Aggiungi la libreria standard"), icona: BookOpen, onSelect: () => setLibreria(true) }] : []}
+        nuovo={puoScrivere ? { etichetta: tr("Nuova scomposizione"), onClick: () => setModifica(vuota()) } : undefined} /> : <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <button type="button" onClick={() => navigate(-1)} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:underline"><ArrowLeft className="h-3 w-3" /> {tr("Indietro")}</button>
           <h1 className="text-xl font-semibold">{tr("Scomposizioni in materiali")}</h1>
@@ -182,7 +187,7 @@ export default function ScomposizioniVoce() {
             <Button onClick={() => setModifica(vuota())}><Plus className="mr-1.5 h-4 w-4" /> {tr("Nuova scomposizione")}</Button>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-md border bg-white p-0.5 text-sm">

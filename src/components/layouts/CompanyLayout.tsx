@@ -1,4 +1,5 @@
 import { IndietroApp } from "@/components/shared/TestataTelefono";
+import { haPaginaPrima, paginaSopra } from "@/lib/ui/indietro";
 import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
@@ -1664,7 +1665,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
 
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
-  const tornaIndietro = useCallback(() => navigate(-1), [navigate]);
+  // Aperta da una notifica o da un link non ha una pagina prima: si sale alla scheda o all'elenco, non fuori dall'app.
+  const tornaIndietro = useCallback(() => {
+    if (haPaginaPrima()) navigate(-1);
+    else navigate(paginaSopra(location.pathname, pageUrl), { replace: true });
+  }, [navigate, location.pathname, pageUrl]);
 
   // Update document title
   useEffect(() => {
@@ -1786,7 +1791,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
             {/* Mobile: back arrow on sub-pages (no hamburger — bottom nav "App" replaces sidebar) */}
             {isSubPage && (
-              <Button data-indietro-app variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
+              <Button data-indietro-app variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={tornaIndietro} aria-label={t("Torna indietro")}>
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Button>
             )}

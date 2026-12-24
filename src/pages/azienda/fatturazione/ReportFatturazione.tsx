@@ -8,7 +8,9 @@ import { escapeCsvCell } from "@/lib/csvExport";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Download } from "lucide-react";
+import { BarChart3, Loader2, Download } from "lucide-react";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { format, parseISO, subMonths } from "date-fns";
 import { toast } from "sonner";
@@ -35,6 +37,7 @@ function useAllDocumentiForReport() {
 
 export default function ReportFatturazione() {
   const t = useT();
+  const telefono = useIsMobile();
   const { data: docs = [], isLoading, isError, refetch } = useAllDocumentiForReport();
   const registrate = useMemo(() => docs.filter(documentoNelRegistro), [docs]);
   const importate = registrate.filter(d => d.origine === "importata").length;
@@ -121,19 +124,22 @@ export default function ReportFatturazione() {
   }
   if (isError) return <div className="space-y-4 p-6"><div role="alert">{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div><VerificaCollisioniFatture /></div>;
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("Report Fatturazione")}</h1>
-          <p className="text-muted-foreground">{t("{n} documenti emessi, di cui {importate} importati. Bozze escluse e note di credito sottratte.", { n: registrate.length, importate: String(importate ?? "") })}</p>
-        </div>
-        <div className="flex gap-2">
+  const conteggio = t("{n} documenti emessi, di cui {importate} importati. Bozze escluse e note di credito sottratte.", { n: registrate.length, importate: String(importate ?? "") });
+  const esporta = (
           <Button variant="outline" size="sm" onClick={handleExportCSV}>
             <Download className="h-4 w-4 mr-1" /> {t("Registro IVA CSV")}
           </Button>
+  );
+
+  return (
+    <div className="space-y-6 max-md:space-y-3">
+      {telefono ? <><TestataScheda titolo={t("Report Fatturazione")} icona={BarChart3} azioni={esporta} /><p className="text-xs text-muted-foreground">{conteggio}</p></> : <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Report Fatturazione")}</h1>
+          <p className="text-muted-foreground">{conteggio}</p>
         </div>
-      </div>
+        <div className="flex gap-2">{esporta}</div>
+      </div>}
       <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">{t("Fatturato al netto dell’IVA. Gli incassi registrati sono raggruppati per mese di emissione della fattura, non per data del pagamento.")}{importate > 0 && ` ${t("L’XML non certifica gli incassi: lo storico dei pagamenti importati va verificato separatamente.")}`}</p>
 
       {/* Fatturato mensile */}

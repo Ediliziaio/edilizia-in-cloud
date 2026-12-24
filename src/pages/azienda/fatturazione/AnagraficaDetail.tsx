@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -46,6 +48,7 @@ function getInitials(name?: string | null): string {
 
 export default function AnagraficaDetail() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams();
   const navigate = useNavigate();
   const { data: rawData, isLoading } = useAnagraficaNative(id);
@@ -83,9 +86,12 @@ export default function AnagraficaDetail() {
   const saldoAperto = fatturato - pagato;
 
   return (
-    <div className="space-y-6 p-6 max-w-5xl mx-auto">
+    <div className="space-y-6 p-6 max-md:space-y-3 max-md:p-0 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex items-center gap-4">
+      {telefono ? <TestataScheda titolo={displayName} icona={FileText}
+        sotto={<><span className="font-mono">{anagrafica.partita_iva ?? "—"}</span><span>{etichettaTipoCliente(anagrafica.tipo_cliente)}</span><span>{anagrafica.attivo ? t("Attivo") : t("Inattivo")}</span></>}
+        altre={puoModificare ? [{ etichetta: t("Modifica"), icona: Pencil, onSelect: () => setModifica(true) }] : []}
+        nuovo={{ etichetta: t("Nuova fattura"), onClick: () => navigate("/azienda/documenti/nuovo?tipo=fattura") }} /> : <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" aria-label={t("Torna indietro")} className="hidden md:inline-flex" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -112,7 +118,7 @@ export default function AnagraficaDetail() {
         <Button size="sm" onClick={() => navigate(`/azienda/documenti/nuovo?tipo=fattura`)}>
           <FileText className="h-4 w-4 mr-1" /> {t("Nuova fattura")}
         </Button>
-      </div>
+      </div>}
 
       {/* KPI */}
       <DatiFiscaliClienteDialog

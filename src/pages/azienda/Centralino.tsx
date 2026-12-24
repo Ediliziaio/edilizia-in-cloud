@@ -124,7 +124,7 @@ export default function Centralino() {
   }
 
   return (
-    <div className="eic-workspace centralino space-y-2 sm:space-y-3">
+    <div className="eic-workspace centralino space-y-3">
       {isMobile ? (
         <TestataScheda titolo={t("Centralino")} icona={Phone} />
       ) : (

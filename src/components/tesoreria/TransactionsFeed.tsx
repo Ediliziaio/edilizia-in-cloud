@@ -949,7 +949,7 @@ function ScopedFeed({
                   nota={note(formatDateIt(m.booking_date), bankCausale(m))}
                   altraNota={note(m.account_name, vociPagina.data?.[m.id] ? undefined : m.category)}
                   valore={<span className={m.amount >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{money(m.amount, "—", m.currency)}</span>}
-                  stato={m.status !== "booked" ? tr("In attesa in banca") : tr(bankState(m).label)} />
+                  stato={m.status !== "booked" ? tr("In attesa") : tr(bankState(m).label)} />
               ))}
             </ElencoTelefono>
           ) : (

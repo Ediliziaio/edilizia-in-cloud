@@ -376,8 +376,8 @@ export function WorkLogsAdminTab() {
                     <TableHead>{t("Ore")}</TableHead>
                     <TableHead>{t("Costo")}</TableHead>
                     <TableHead>{t("Tipo")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("Ordine")}</TableHead>
-                    <TableHead className="hidden lg:table-cell">{t("Note")}</TableHead>
+                    <TableHead>{t("Ordine")}</TableHead>
+                    <TableHead className="md:max-lg:hidden">{t("Note")}</TableHead>
                     <TableHead>{t("Stato")}</TableHead>
                     <TableHead className="text-right">{t("Azioni")}</TableHead>
                   </TableRow>
@@ -406,7 +406,7 @@ export function WorkLogsAdminTab() {
                             {ACTIVITY_LABELS[log.activity_type] ? t(ACTIVITY_LABELS[log.activity_type]) : log.activity_type}
                           </Badge>
                         </TableCell>
-                        <TableCell className="hidden md:table-cell">
+                        <TableCell>
                           {log.order ? (
                             <span className="text-sm">
                               {log.order.order_code || log.order.description.substring(0, 20)}
@@ -415,7 +415,7 @@ export function WorkLogsAdminTab() {
                             <span className="text-muted-foreground">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="hidden lg:table-cell max-w-[150px]">
+                        <TableCell className="md:max-lg:hidden max-w-[150px]">
                           <span className="text-sm text-muted-foreground line-clamp-1">
                             {log.description || "—"}
                           </span>

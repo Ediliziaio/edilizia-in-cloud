@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 
 const permessi = vi.hoisted(() => ({ valore: {} as Record<string, boolean> }));
@@ -57,6 +57,9 @@ function apri(indirizzo: string) {
   );
 }
 const nomiSchede = () => screen.queryAllByRole("tab").map((s) => s.textContent);
+
+// Il pop-up si carica al clic: a computer carico il primo caricamento supera il secondo di attesa delle prove.
+beforeAll(async () => { await import("@/components/dashboard/NuovaDashboard"); }, 60_000);
 
 describe("la cornice comune delle quattro dashboard", () => {
   beforeEach(() => {

@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -191,13 +192,7 @@ export function RenderUnifiedGallery({
       + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
     return (
       <div className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="min-w-0 truncate text-lg font-bold">{t("Galleria {moduleName}", { moduleName: String(moduleName ?? "") })}</h1>
-          <Button size="sm" className="h-9 shrink-0 gap-1.5" onClick={() => navigate(newPath)}>
-            <Plus className="h-4 w-4" />
-            {t("Nuovo")}
-          </Button>
-        </div>
+        <TestataScheda titolo={t("Galleria {moduleName}", { moduleName: String(moduleName ?? "") })} icona={GalleryHorizontalEnd} nuovo={{ etichetta: t("Nuovo render"), onClick: () => navigate(newPath) }} />
 
         {items.length > 0 && (
           <>

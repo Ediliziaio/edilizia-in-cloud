@@ -185,9 +185,9 @@ export default function SettingsCondizioni() {
   }
 
   return (
-    <div className="space-y-4 p-3 sm:p-4">
+    <div className="space-y-4 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5" role="tablist" aria-label={t("Contratti e condizioni")}>
+        <div className="flex rounded-lg border p-0.5 max-sm:w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none]" role="tablist" aria-label={t("Contratti e condizioni")}>
           {([
             ["modelli", t("Modelli ({n})", { n: attivi.length })],
             ["clausole", t("Clausole ({n})", { n: archivio.clausole.length })],
@@ -195,7 +195,7 @@ export default function SettingsCondizioni() {
             ...(puoVedereFea ? [["firma-elettronica", t("Firma elettronica")] as const] : []),
           ] as ReadonlyArray<readonly [SchedaCondizioni, string]>).map(([id, nome]) => (
             <button key={id} type="button" role="tab" aria-selected={scheda === id} onClick={() => setScheda(id)}
-              className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-10 max-sm:shrink-0 max-sm:whitespace-nowrap",
                 scheda === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:text-foreground")}>
               {nome}
             </button>

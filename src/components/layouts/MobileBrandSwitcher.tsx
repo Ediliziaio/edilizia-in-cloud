@@ -62,7 +62,7 @@ export function MobileBrandSwitcher() {
       <img
         src={ediliziaLogoSmall}
         alt="EdiliziaInCloud"
-        className="h-8 w-auto block select-none pointer-events-none"
+        className="h-8 w-auto max-w-full object-contain object-left block select-none pointer-events-none"
         loading="eager"
       />
       <span dir="auto" className="block text-left font-semibold text-[11px] truncate w-full text-foreground leading-none mt-1">

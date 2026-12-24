@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -130,6 +132,7 @@ function StepIndicator({ current }: { current: Step }) {
 
 export default function ChiusuraIntervento() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, effectiveCompany } = useAuth();
@@ -356,9 +359,9 @@ export default function ChiusuraIntervento() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-2xl">
+    <div className="p-6 space-y-6 max-w-2xl max-md:space-y-3 max-md:p-0">
       {/* Header */}
-      <div className="flex items-start gap-3">
+      {telefono ? <TestataScheda titolo={t("Chiusura Intervento")} icona={ClipboardList} indietro={{ etichetta: t("Indietro"), onClick: goBack }} sotto={ticket.subject} /> : <div className="flex items-start gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -371,7 +374,7 @@ export default function ChiusuraIntervento() {
           <h1 className="text-xl font-bold text-foreground">{t("Chiusura Intervento")}</h1>
           <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{ticket.subject}</p>
         </div>
-      </div>
+      </div>}
 
       {/* Step indicator */}
       <div className="overflow-x-auto">

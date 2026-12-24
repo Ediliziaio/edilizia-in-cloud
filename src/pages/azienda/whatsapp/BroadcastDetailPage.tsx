@@ -1,5 +1,7 @@
 // MP-FINAL — Dettaglio broadcast con progress + recipients.
 
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +25,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { AlertTriangle, Loader2, RefreshCw, XCircle } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, Send, XCircle } from "lucide-react";
 import {
   useCancelBroadcast,
   useWABroadcast,
@@ -49,6 +51,7 @@ function statusColor(status: string | null): string {
 
 export default function BroadcastDetailPage() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const { data: bc, isLoading, isError, error, refetch, isFetching } = useWABroadcast(id);
   const { data: recipients, isError: recipientsError } = useWABroadcastRecipients(id);
@@ -90,14 +93,15 @@ export default function BroadcastDetailPage() {
   const progressPct = total > 0 ? Math.round((sent / total) * 100) : 0;
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6 max-md:space-y-3 md:p-6">
+      {telefono && <TestataScheda titolo={bc.nome ?? t("Campagna")} icona={Send} sotto={<>{t("Template")} <code>{bc.template_name}</code></>} />}
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <div>
+        {!telefono && <div>
           <h1 className="text-2xl font-semibold">{bc.nome ?? t("Campagna")}</h1>
           <p className="text-sm text-muted-foreground">
             {t("Template")} <code>{bc.template_name}</code>
           </p>
-        </div>
+        </div>}
         <div className="flex items-center gap-3">
           <Badge className={statusColor(bc.status)}>{bc.status}</Badge>
           {bc.status === "scheduled" && (
@@ -130,25 +134,25 @@ export default function BroadcastDetailPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">{t("Destinatari")}</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold">{total}</p></CardContent>
+          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Destinatari")}</CardTitle></CardHeader>
+          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl">{total}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">{t("Inviati")}</CardTitle></CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-green-600">{sent}</p>
+          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Inviati")}</CardTitle></CardHeader>
+          <CardContent className="max-md:p-3 max-md:pt-1">
+            <p className="text-3xl font-bold max-md:text-2xl text-green-600">{sent}</p>
             <p className="text-xs text-muted-foreground">{progressPct}%</p>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">{t("Falliti")}</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold text-red-600">{failed}</p></CardContent>
+          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Falliti")}</CardTitle></CardHeader>
+          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl text-red-600">{failed}</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm">{t("Risposte")}</CardTitle></CardHeader>
-          <CardContent><p className="text-3xl font-bold">{bc.replied_count ?? 0}</p></CardContent>
+          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Risposte")}</CardTitle></CardHeader>
+          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl">{bc.replied_count ?? 0}</p></CardContent>
         </Card>
       </div>
 

@@ -94,6 +94,7 @@
   body:has([data-impersonation-banner]) .eic-barra-fissa { top: 2.5rem; }
   .eic-workspace .eic-barra-fissa::before { inset: -0.5rem 0 100%; }
   .eic-workspace .eic-workspace-tabs { flex-wrap: nowrap; gap: 0.125rem; overflow: visible; padding: 0.25rem; border-radius: 0.875rem; }
+  .settings-workspace .eic-workspace-tabs[data-ui="tabs-list"] { min-height: 0; padding: 0.25rem; }
   .eic-workspace .eic-workspace-tabs .eic-workspace-tab, .eic-schede-misura > .eic-workspace-tab {
     flex: 1 1 auto; height: 2.5rem; min-height: 0; min-width: 0; gap: 0.25rem; padding: 0 0.4rem; border: 0; border-radius: 0.625rem; background: none; font-size: 0.8125rem; white-space: nowrap;
   }
@@ -131,17 +132,14 @@
   .riga-elenco { display: flex; min-height: 3.375rem; min-width: 0; align-items: stretch; }
   .riga-elenco[data-state="selected"] { background: var(--scelta-fondo); }
   .riga-elenco-segno { display: flex; flex: none; align-items: center; padding-left: 0.75rem; }
-  .riga-elenco-apri { display: grid; flex: 1 1 0; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: center; column-gap: 0.75rem; padding: 0.5rem 0.75rem; text-align: start; }
+  .riga-elenco-apri { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0.125rem; padding: 0.5rem 0.75rem; text-align: start; }
   :is(a, button).riga-elenco-apri:active { background: var(--riga-sotto-mano); }
-  .riga-elenco-testo { display: block; min-width: 0; }
-  /* La seconda nota passa sotto a tutto: accanto all'importo resterebbe metà riga. */
-  .riga-elenco-altra { grid-column: 1 / -1; }
-  .riga-elenco-titolo { display: block; overflow: hidden; color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-  .riga-elenco-nota { display: block; overflow: hidden; margin-top: 0.125rem; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-  .riga-elenco-destra { display: flex; max-width: 11rem; flex-direction: column; align-items: flex-end; text-align: end; }
-  .riga-elenco-valore { color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; white-space: nowrap; }
-  .riga-elenco-stato { margin-top: 0.125rem; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; white-space: nowrap; }
-  .riga-elenco-destra > .riga-elenco-stato:only-child { margin-top: 0; }
+  .riga-elenco-fila { display: flex; min-width: 0; align-items: baseline; gap: 0.75rem; }
+  .riga-elenco-fila > :first-child { flex: 1 1 0; }
+  .riga-elenco-titolo { display: block; min-width: 0; overflow: hidden; color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+  .riga-elenco-nota { display: block; min-width: 0; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+  .riga-elenco-valore { flex: none; color: var(--testo-titolo); font-size: var(--tel-testo); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; text-align: end; white-space: nowrap; }
+  .riga-elenco-stato { flex: none; max-width: 60%; overflow: hidden; color: hsl(var(--muted-foreground)); font-size: var(--tel-nota); line-height: 1.35; text-align: end; text-overflow: ellipsis; white-space: nowrap; }
   .riga-elenco-azioni { display: flex; flex: none; align-items: center; padding-right: 0.25rem; }
 
   /* ── Caratteri: una scala sola ───────────────────────────────────────────────────────────────────────────────
@@ -150,11 +148,37 @@
   :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :is([class~="text-[8px]"], [class~="text-[8.5px]"], [class~="text-[9px]"], [class~="text-[9.5px]"], [class~="text-[10px]"], [class~="text-[10.5px]"], [class~="text-[0.6rem]"], [class~="text-[0.65rem]"]):not(.tabella-libera *) { font-size: 0.6875rem; }
   :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :is([class~="text-[11px]"], [class~="text-[11.5px]"], [class~="text-[12px]"], [class~="text-[12.5px]"]):not(.tabella-libera *) { font-size: var(--tel-nota); }
 
+  /* ── Niente esce dallo schermo ───────────────────────────────────────────────────────────────────────────────
+     Una griglia si allarga quanto la sua voce più larga e una fila che va a capo quanto il suo pezzo più lungo:
+     sotto i 380px bastava una frase o un filtro per spingere fuori tutta la pagina. */
+  :where(.eic-azienda #main-content .grid > *) { min-width: 0; }
+  :where(.eic-azienda #main-content .flex.flex-wrap > *) { max-width: 100%; }
+
+  /* ── Ciò che si tocca ────────────────────────────────────────────────────────────────────────────────────────
+     Pulsanti e filtri restano bassi come li vuole una pagina densa (32px), ma il dito ne trova 40: l'area cresce
+     sopra e sotto, il disegno no. Al massimo 6px per lato, così due righe vicine non si rubano il tocco. Resta
+     fuori chi usa già `after:` per allargarsi su tutta la riga. */
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button, a.inline-flex):where(:not([class*="after:"], .overflow-x-auto > *)) { position: relative; isolation: isolate; }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button, a.inline-flex):where(:not([class*="after:"], .overflow-x-auto > *))::after {
+    content: ""; position: absolute; z-index: -1; top: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); right: 0; bottom: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); left: 0;
+  }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="checkbox"], button[role="radio"])::after { inset: -0.625rem; }
+
   /* Sotto-sezioni, periodo e filtri della pagina: sotto la barra, sempre nello stesso punto; se non ci stanno scorrono. */
-  .eic-azienda .riga-accanto { flex-wrap: nowrap; gap: 0.5rem; overflow-x: auto; scrollbar-width: none; }
+  .eic-azienda .riga-accanto { flex-wrap: nowrap; gap: 0.5rem; margin-block: -0.25rem; padding-block: 0.25rem; overflow-x: auto; scrollbar-width: none; }
   .riga-accanto::-webkit-scrollbar { display: none; }
 }
+/* I telefoni piccoli (320 e 360px): un importo in un riquadro largo mezzo schermo ci sta solo un po' più piccolo. */
+@media (max-width: 379.98px) {
+  .eic-azienda #main-content :is(.grid-cols-2, .grid-cols-3) .tabular-nums:is(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl) { font-size: clamp(0.8125rem, 4.1vw, 0.9375rem); letter-spacing: -0.015em; }
+  .eic-azienda #main-content :is([role="group"], [role="tablist"]).inline-flex.max-w-full:not(.flex-wrap) { overflow: auto hidden; scrollbar-width: none; }
+  /* Commessa: il titolo di un riquadro sta su una riga sola, i suoi pulsanti scendono sotto. */
+  .eic-azienda .riquadri-commessa .riquadro-commessa-testa { flex-wrap: wrap; }
+  .eic-azienda .riquadri-commessa .riquadro-commessa-titolo { white-space: nowrap; }
+}
 /* Un comando che la pagina tiene per lo schermo grande non entra nel menu del telefono. */
+/* I pulsanti che la pagina mostra solo da una certa larghezza in su (`hidden xl:inline-flex`) restano fuori dal menu. */
+@media (max-width: 767.98px) { .eic-azienda .menu-telefono-voci .hidden:is(button, a) { display: none; } }
 @media (max-width: 639.98px) { .eic-azienda .menu-telefono-voci .max-sm\:hidden:is(button, a) { display: none; } }
 @media (max-width: 767.98px) { .eic-azienda .menu-telefono-voci :is(.max-md\:hidden, .max-lg\:hidden, .max-xl\:hidden, .max-2xl\:hidden):is(button, a) { display: none !important; } }
 @media (min-width: 768px) { .eic-schede-misura { display: none; } }

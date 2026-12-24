@@ -1,3 +1,4 @@
+import { haPaginaPrima } from "@/lib/ui/indietro";
 import { ConfrontoCampioni } from "@/components/render/ConfrontoCampioni";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { QualitaRender } from "@/components/render/QualitaRender";
@@ -1124,7 +1125,7 @@ export default function RenderNewV2() {
         </div>
       ) : telefono ? (
         <div className="mb-3 space-y-2">
-          <TestataScheda titolo={t("Render Infissi")} indietro={{ etichetta: t("Indietro"), onClick: () => navigate(-1) }} sotto={<span>{t(STEP_LABELS[step - 1])} · {step}/{STEP_LABELS.length}</span>} />
+          <TestataScheda titolo={t("Render Infissi")} indietro={{ etichetta: t("Indietro"), onClick: () => haPaginaPrima() ? navigate(-1) : navigate("/azienda/render", { replace: true }) }} sotto={<span>{t(STEP_LABELS[step - 1])} · {step}/{STEP_LABELS.length}</span>} />
           <Progress value={progressValue} className="h-1 bg-slate-200" />
         </div>
       ) : (

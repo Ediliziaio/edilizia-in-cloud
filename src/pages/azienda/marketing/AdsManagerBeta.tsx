@@ -57,7 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -2072,16 +2072,17 @@ export default function AdsManagerBeta() {
 
 function ListHeader({ onCreate }: { onCreate: () => void }) {
   const t = useT();
+  // Telefono: solo la testata comune, senza fascia; le campagne si creano dal computer o dal tablet.
+  if (useIsMobile()) return <div className="pb-3"><TestataScheda titolo={t("Pubblicità")} icona={Megaphone} /></div>;
   return (
-    // Telefono: solo il titolo, senza fascia né spiegazione; le campagne si creano dal computer o dal tablet.
-    <div className="border-b bg-white max-sm:border-0 max-sm:bg-transparent">
-      <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between max-sm:px-0 max-sm:pb-3 max-sm:pt-0">
+    <div className="border-b bg-white">
+      <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         {/* Titolo a 24px come nelle altre pagine (era 30) e senza le due
             righe di spiegazione sotto. */}
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-slate-950 max-sm:text-lg">{t("Pubblicità")}</h1>
+          <h1 className="text-xl font-bold tracking-tight text-slate-950">{t("Pubblicità")}</h1>
         </div>
-        <Button onClick={onCreate} size="sm" className={cn(BOTTONE_NUOVO, "shrink-0 max-sm:hidden")}>
+        <Button onClick={onCreate} size="sm" className={cn(BOTTONE_NUOVO, "shrink-0")}>
           <Plus />
           {t("Nuova campagna")}
         </Button>

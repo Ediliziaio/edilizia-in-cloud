@@ -780,7 +780,7 @@ export default function SettingsSuppliers() {
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", telefono && "eic-workspace")}>
       {!puoModificare && <AvvisoSolaLetturaImpostazioni permesso={t("Fornitori")} />}
       {/* «manual»: con quella automatica Radix chiede il cambio due volte (pressione e fuoco) e la conferma si ripete. */}
       <Tabs value={tab} onValueChange={cambiaScheda} activationMode="manual">
@@ -799,10 +799,10 @@ export default function SettingsSuppliers() {
             selected={tab}
             items={SCHEDE.map((s) => ({ ...s, label: t(s.label) }))}
             onCambia={cambiaScheda}
-            className="min-w-0 flex-nowrap md:w-auto max-[1359px]:[&_svg]:hidden"
+            className="min-w-0 md:w-auto md:flex-nowrap md:max-[1359px]:[&_svg]:hidden"
           />
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="max-md:hidden">{menuEsporta}</div>
+          <div className="flex shrink-0 items-center gap-2 max-md:hidden">
+            <div>{menuEsporta}</div>
             {puoModificare && (
               <NuovoInTestata dati={{ etichetta: t("Nuovo fornitore"), onClick: nuovoFornitore, disabled: suppliersExportIsLoading || suppliersExportIsError }}>
                 <Button

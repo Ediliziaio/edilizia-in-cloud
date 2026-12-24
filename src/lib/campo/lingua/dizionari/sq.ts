@@ -81092,5 +81092,6 @@ const dizionario: Dizionario = {
   "Dopo struttura %": "Pas shpenzimeve të përgjithshme %",
   "Protocollo": "Nr. protokolli",
   "Ordini e fatture": "Porosi dhe fatura",
+  "Crea per questo committente": "Krijo për këtë porositës",
 };
 export default dizionario;

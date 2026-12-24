@@ -7,7 +7,11 @@
  *
  * Raggiunta da /azienda/email/ai (link nella sidebar email).
  */
-import { Link } from "react-router-dom";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Brain, Filter, Inbox, Sun, ShieldCheck, Send, Bot, Activity } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmailLearningDashboard } from "@/components/email-ai/EmailLearningDashboard";
@@ -22,9 +26,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { backPath?: string } = {}) {
   const t = useT();
+  const telefono = useIsMobile();
+  const navigate = useNavigate();
+  const [scheda, setScheda] = useState("giornata");
   return (
-    <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
-      <div className="mb-4 flex items-center gap-3">
+    <div className={telefono ? "eic-workspace space-y-3" : "mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6"}>
+      {telefono ? <TestataScheda titolo={t("AI della casella email")} icona={Brain} indietro={{ etichetta: t("Torna alla casella"), onClick: () => navigate(backPath) }} /> : <div className="mb-4 flex items-center gap-3">
         <Link
           to={backPath}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 text-blue-700 transition-colors hover:bg-blue-50"
@@ -38,10 +45,11 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
             {t("Apprendimento, metriche e regole di instradamento automatico.")}
           </p>
         </div>
-      </div>
+      </div>}
 
-      <Tabs defaultValue="giornata" className="w-full">
-        <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
+      <Tabs value={scheda} onValueChange={setScheda} className="w-full space-y-3 md:space-y-0">
+        {telefono ? <div className="eic-barra-fissa"><WorkspaceTabs label={t("AI della casella email")} selected={scheda} onCambia={setScheda} items={[{ id: "giornata", label: t("Giornata") }, { id: "silvio", label: "Silvio" }, { id: "sequenze", label: t("Sequenze") }, { id: "apprendimento", label: t("Apprendimento") }, { id: "regole", label: t("Regole") }, { id: "bonifica", label: t("Bonifica") }, { id: "recapito", label: t("Recapito") }, { id: "sistema", label: t("Sistema") }]} /></div>
+        : <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
           <TabsTrigger value="giornata" className="gap-1.5">
             <Sun className="h-4 w-4" /> {t("Giornata")}
           </TabsTrigger>
@@ -66,7 +74,7 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email" }: { b
           <TabsTrigger value="sistema" className="gap-1.5">
             <Activity className="h-4 w-4" /> {t("Sistema")}
           </TabsTrigger>
-        </TabsList>
+        </TabsList>}
 
         <TabsContent value="giornata" className="mt-0">
           <DigestCard />

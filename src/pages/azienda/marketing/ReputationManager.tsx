@@ -1646,16 +1646,16 @@ export default function ReputationManager() {
                 <CardTitle className="text-base max-sm:text-sm">{tr("Recensioni pubblicate")}</CardTitle>
                 <CardDescription className="max-sm:hidden">{tr("Vista unica da Google, Facebook e moduli proprietari.")}</CardDescription>
               </div>
-              <div className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:gap-1.5">
-                <Button variant={reviewFilter === "tutte" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("tutte")} aria-pressed={reviewFilter === "tutte"}>
+              <div className="flex flex-wrap gap-2 min-[380px]:max-sm:flex-nowrap max-sm:gap-1.5">
+                <Button variant={reviewFilter === "tutte" ? "scelta" : "outline"} size="sm" className="max-sm:flex-auto max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("tutte")} aria-pressed={reviewFilter === "tutte"}>
                   <Filter className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Tutte")}
                 </Button>
-                <Button variant={reviewFilter === "da_rispondere" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("da_rispondere")} aria-pressed={reviewFilter === "da_rispondere"}>
+                <Button variant={reviewFilter === "da_rispondere" ? "scelta" : "outline"} size="sm" className="max-sm:flex-auto max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("da_rispondere")} aria-pressed={reviewFilter === "da_rispondere"}>
                   <Reply className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Da rispondere")}
                 </Button>
-                <Button variant={reviewFilter === "critiche" ? "scelta" : "outline"} size="sm" className="max-sm:flex-1 max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("critiche")} aria-pressed={reviewFilter === "critiche"}>
+                <Button variant={reviewFilter === "critiche" ? "scelta" : "outline"} size="sm" className="max-sm:flex-auto max-sm:px-1 max-sm:text-[13px]" onClick={() => setReviewFilter("critiche")} aria-pressed={reviewFilter === "critiche"}>
                   <AlertTriangle className="mr-1.5 h-3.5 w-3.5 max-sm:hidden" />
                   {tr("Critiche")}
                 </Button>

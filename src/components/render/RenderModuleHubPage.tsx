@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Link, useNavigate } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, Plus } from "lucide-react";
@@ -53,6 +55,7 @@ export function RenderModuleHubPage({
   qualityCards,
 }: RenderModuleHubConfig) {
   const t = useT();
+  const telefono = useIsMobile();
   const newButtonLabel = newButtonLabelProp ?? t("Nuovo render");
   const { effectiveCompany } = useAuth();
   const navigate = useNavigate();
@@ -60,14 +63,14 @@ export function RenderModuleHubPage({
   const history = useRenderHistory(companyId, moduleId);
   const start = newPath ? () => navigate(newPath) : undefined;
   return (
-    <div className="space-y-5 sm:space-y-7">
-      <Button asChild variant="ghost" size="sm" className="-ml-3">
+    <div className="space-y-5 max-md:space-y-3 sm:space-y-7">
+      {telefono ? null : <Button asChild variant="ghost" size="sm" className="-ml-3">
         <Link to="/azienda/render">
           <ArrowLeft className="mr-2 h-4 w-4" />
           {t("Tutti i render")}
         </Link>
-      </Button>
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      </Button>}
+      {telefono ? <TestataScheda titolo={moduleName} icona={Icon} azioni={<RenderCreditsWidget />} nuovo={start ? { etichetta: newButtonLabel, onClick: start } : undefined} /> : <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span
             className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:flex ${iconBgClassName}`}
@@ -90,7 +93,7 @@ export function RenderModuleHubPage({
             </Button>
           )}
         </div>
-      </header>
+      </header>}
       <RenderArchivePanel
         key={`${companyId}:${moduleId}`}
         title={t("Archivio {moduleName}", { moduleName: moduleName.toLowerCase() })}

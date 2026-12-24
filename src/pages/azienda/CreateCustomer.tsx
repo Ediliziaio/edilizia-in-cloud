@@ -1,3 +1,4 @@
+import { haPaginaPrima } from "@/lib/ui/indietro";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -412,7 +413,7 @@ export default function CreateCustomer() {
     navigate("/azienda/clienti");
   };
 
-  const tornaIndietro = () => { if (!pendingRef.current && !createdRef.current) navigate(-1); };
+  const tornaIndietro = () => { if (!pendingRef.current && !createdRef.current) { if (haPaginaPrima()) navigate(-1); else navigate("/azienda/clienti", { replace: true }); } };
 
   return (
     <div className="space-y-6 max-md:space-y-3">

@@ -81112,5 +81112,6 @@ const dizionario: Dizionario = {
   "Dopo struttura %": "După cheltuieli generale %",
   "Protocollo": "Nr. protocol",
   "Ordini e fatture": "Comenzi și facturi",
+  "Crea per questo committente": "Creează pentru acest beneficiar",
 };
 export default dizionario;

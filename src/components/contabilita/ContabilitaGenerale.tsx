@@ -1749,7 +1749,7 @@ function GraficoIva({ periodi, esiti, credito }: { periodi: Array<{ nome: string
   const registrati = conMovimenti.filter((r) => r.gia_liquidato).length;
   return (
     <section aria-label={t("IVA per periodo")} className="rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
         <StatGrafico etichetta={t("Da versare nell'anno")} valore={euro(daVersare)} nota={t("somma dei periodi")} tono={daVersare > 0 ? "cattivo" : "neutro"} />
         <StatGrafico etichetta={t("A credito")} valore={euro(credito)} nota={t("all'ultimo periodo")} tono={credito > 0 ? "buono" : "neutro"} />
         <StatGrafico etichetta={t("Periodi registrati")} valore={t("{n} su {totale}", { n: registrati, totale: conMovimenti.length })} nota={t("con movimenti IVA")} tono={registrati === conMovimenti.length ? "buono" : "neutro"} />

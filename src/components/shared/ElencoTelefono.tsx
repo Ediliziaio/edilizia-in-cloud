@@ -56,15 +56,16 @@ export function RigaElenco({ segno, titolo, nota, altraNota, valore, stato, onAp
   className?: string;
 }) {
   const corpo = <>
-    <span className="riga-elenco-testo">
+    {/* Due righe indipendenti: uno stato lungo non toglie posto al nome, né un importo grande alla nota. */}
+    <span className="riga-elenco-fila">
       <span className="riga-elenco-titolo">{titolo}</span>
-      {nota && <span className="riga-elenco-nota">{nota}</span>}
-    </span>
-    {(valore != null || stato) && <span className="riga-elenco-destra">
       {valore != null && <span className="riga-elenco-valore">{valore}</span>}
+    </span>
+    {(nota || stato) && <span className="riga-elenco-fila">
+      <span className="riga-elenco-nota">{nota}</span>
       {stato && <span className="riga-elenco-stato">{stato}</span>}
     </span>}
-    {altraNota && <span className="riga-elenco-nota riga-elenco-altra">{altraNota}</span>}
+    {altraNota && <span className="riga-elenco-nota">{altraNota}</span>}
   </>;
   return (
     <Fuori className={cn("riga-elenco", spenta && "opacity-60", className)} data-state={scelta ? "selected" : undefined}>

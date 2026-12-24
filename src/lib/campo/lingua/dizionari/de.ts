@@ -80829,5 +80829,6 @@ const dizionario: Dizionario = {
   "Dopo struttura %": "Nach Gemeinkosten %",
   "Protocollo": "Protokollnummer",
   "Ordini e fatture": "Bestellungen und Rechnungen",
+  "Crea per questo committente": "Für diesen Auftraggeber anlegen",
 };
 export default dizionario;

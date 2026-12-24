@@ -264,7 +264,7 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
         <Vuoto titolo={t("Nessuna spesa nel periodo")} guida={t("Il grafico si riempie con gli ordini d'acquisto e le fatture ricevute.")} />
       ) : (
         <>
-          <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+          <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
             <StatGrafico etichetta={t("Mese più caro")} valore={formatCurrencyCompact(caro.questo)} nota={caro.lungo} />
             <StatGrafico etichetta={t("Totale")} valore={formatCurrencyCompact(totale)} nota={serie === "ordinato" ? t("ordinato nel periodo") : t("fatturato nel periodo")} />
             <StatGrafico
