@@ -11,10 +11,12 @@ const m = vi.hoisted(() => ({
   ordine: [] as string[],
   rpc: vi.fn(),
   upload: vi.fn(),
+  cercati: [] as unknown[],
 }));
 vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "utente" }, effectiveCompany: { id: "societa" } }),
 }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, isLoading: false, canViewCosts: true, canViewOrderAmounts: true }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: m.rpc,
@@ -24,6 +26,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       const q = {
         select: () => q,
         eq: () => q,
+        in: (_colonna: string, valori: string[]) => { m.cercati.push(valori); return q; },
+        limit: () => q,
         order: () => q,
         range: () => q,
         maybeSingle: () => Promise.resolve({ data: null, error: null }),
@@ -51,6 +55,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 beforeEach(() => {
   m.voci = [];
   m.ordine = [];
+  m.cercati = [];
   m.rpc.mockReset();
   m.upload.mockReset().mockImplementation(async () => {
     m.ordine.push("originale");
@@ -109,7 +114,9 @@ it("archivia l'originale prima delle voci e rifiuta un secondo caricamento dello
     await result.current.mutateAsync(richiesta);
   });
   expect(m.ordine).toEqual(["originale", "order_attachments", "generale_piano_voci"]);
-  expect(m.upload.mock.calls[0][0]).toBe(`generale/business-plan/versione/${hash}.xlsx`);
+  expect(m.upload.mock.calls[0][0]).toBe(`orders/generale/business-plan/versione/${hash}.xlsx`);
+  // Un originale archiviato col percorso di prima non si carica una seconda volta.
+  expect(m.cercati).toEqual([[`orders/generale/business-plan/versione/${hash}.xlsx`, `generale/business-plan/versione/${hash}.xlsx`]]);
   expect(m.voci[0].nota).toContain(DA_STIMARE);
   await act(async () => {
     const errore = await result.current.mutateAsync(richiesta).catch(e => e);

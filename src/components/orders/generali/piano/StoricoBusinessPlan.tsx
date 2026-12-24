@@ -22,7 +22,8 @@ export function StoricoBusinessPlan({ generaleId, versioneId }: { generaleId: st
           .from("order_attachments")
           .select("id,file_name,file_url,created_at")
           .eq("order_id", generaleId)
-          .like("file_url", `${generaleId}/business-plan/%`)
+          // «orders/<commessa>/…», e senza «orders/» gli originali archiviati fino al 24/12/2026.
+          .like("file_url", `%${generaleId}/business-plan/%`)
           .order("id")
           .range(a, b),
       ),
