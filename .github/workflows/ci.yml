@@ -1140,6 +1140,7 @@ jobs:
           src/test/ui/contractPreparation.test.tsx
           src/test/ui/contractOfficePeople.test.tsx
           src/test/ui/contractInterventions.test.tsx
+          src/test/ui/commessaLettureQuandoServono.test.tsx
           src/test/ui/contractCosts.test.tsx
           src/test/ui/contractCostsQueries.test.tsx
           src/test/ui/linkedTasksLoading.test.tsx

@@ -38,7 +38,8 @@ const funzioneMancante = (e: { code?: string } | null): boolean => !!e && ["PGRS
 const CHIAVE_CLAUSOLE = (azienda: string | undefined) => ["condizioni-clausole", azienda] as const;
 const CHIAVE_MODELLI = (azienda: string | undefined) => ["condizioni-modelli", azienda] as const;
 
-export function useCondizioniArchivio() {
+/** `abilitato`: chi lo mostra solo dentro una finestra lo chiede quando la finestra serve. */
+export function useCondizioniArchivio(abilitato = true) {
   const { effectiveCompany } = useAuth();
   const azienda = effectiveCompany?.id;
   const qc = useQueryClient();
@@ -56,7 +57,7 @@ export function useCondizioniArchivio() {
 
   const clausole = useQuery({
     queryKey: CHIAVE_CLAUSOLE(azienda),
-    enabled: !!azienda,
+    enabled: !!azienda && abilitato,
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<{ disponibile: boolean; righe: ClausolaArchivio[] }> => {
@@ -71,7 +72,7 @@ export function useCondizioniArchivio() {
 
   const modelli = useQuery({
     queryKey: CHIAVE_MODELLI(azienda),
-    enabled: !!azienda,
+    enabled: !!azienda && abilitato,
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<{ disponibile: boolean; righe: ModelloCondizioni[] }> => {

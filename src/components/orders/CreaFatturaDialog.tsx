@@ -346,7 +346,7 @@ export function CreaFatturaDialog({
   const pianoRateAffidabile = statoRate === "pronto" && pianoRateVerifica.isSuccess && pianoRateVerifica.data === false && !pianoRateVerifica.isFetching && !pianoRateVerifica.isPlaceholderData;
   // 0 è un'aliquota vera (reverse charge, esente): non diventa 22.
   const defaultVat = Number.isFinite(vatRate) && vatRate >= 0 ? vatRate : 22;
-  const { data: aziendaFiscale } = useAnagraficaAzienda();
+  const { data: aziendaFiscale, isLoading: aziendaInLettura } = useAnagraficaAzienda();
 
   // Il contratto IVA inclusa: la base delle percentuali (le rate sono IVA inclusa). Il valore della commessa
   // arriva senza IVA: prima si divideva una rata con IVA per un contratto senza, e la percentuale usciva gonfiata.
@@ -795,6 +795,9 @@ export function CreaFatturaDialog({
 
   // ── Tipo di fattura e clausole ──────────────────────────────
   const condizioniAzienda = useCondizioniDocumento("fattura");
+  // Dal 24/12/2026 la finestra legge quando si apre, non più con la pagina: senza IBAN, regime e condizioni
+  // dell'azienda la fattura uscirebbe diversa, quindi finché non sono arrivati non si crea.
+  const datiAziendaInArrivo = !!aziendaInLettura || !!condizioniAzienda.caricamento;
   const profiloSuggerito = profiloDaCliente(
     matchedAnagrafica?.tipo_cliente,
     matchedAnagrafica?.ragione_sociale || customerName,
@@ -1049,7 +1052,7 @@ export function CreaFatturaDialog({
     pagato: false,
   }];
   const avvisiPagamento: string[] = [];
-  if (bonifico && !iban) avvisiPagamento.push(tr("Manca l'IBAN dell'azienda: senza, il cliente non sa dove pagare."));
+  if (bonifico && !iban && !aziendaInLettura) avvisiPagamento.push(tr("Manca l'IBAN dell'azienda: senza, il cliente non sa dove pagare."));
   if (metodo === "MP01" && totali.totale_da_pagare >= LIMITE_CONTANTI) {
     avvisiPagamento.push(tr("In contanti si può pagare solo sotto i 5.000 € (art. 49 D.Lgs. 231/2007): scegli un altro metodo."));
   }
@@ -1128,7 +1131,7 @@ export function CreaFatturaDialog({
       toast.error(tr("Il piano rate è da verificare: gli importi non coincidono con le fatture collegate oppure non è stato possibile verificarli."));
       return;
     }
-    if (customerId && (anagraficaPending || anagraficaError)) {
+    if (datiAziendaInArrivo || (customerId && (anagraficaPending || anagraficaError))) {
       toast.error(tr("Attendi la verifica dell’anagrafica o riprova il caricamento."));
       return;
     }
@@ -2211,7 +2214,7 @@ export function CreaFatturaDialog({
               </Button>
             ) : <Button
               onClick={() => { void handleCreaFattura(); }}
-              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || (!!customerId && (anagraficaPending || anagraficaError))}
+              disabled={(salvataggio || createMutation.isPending) || salNonLetti || documentiErrore || documentiLoading || !companyId || !pianoRateAffidabile || previewRighe.length === 0 || datiAziendaInArrivo || (!!customerId && (anagraficaPending || anagraficaError))}
             >
               {(salvataggio || createMutation.isPending) ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

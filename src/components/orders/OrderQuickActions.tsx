@@ -74,6 +74,8 @@ interface Props {
   onOpenFiles?: () => void;
   /** Apre il popup "Note interne" collaborative (thread + chat team di commessa). */
   onOpenNotes?: () => void;
+  /** Il puntatore o la tastiera è sull'azione: chi vuole ne prepara la finestra prima del clic. */
+  anticipa?: Partial<Record<"files" | "notes" | "invoice", () => void>>;
   /** Apre il popup "Firma digitale" (invio/gestione firma cliente). */
   onOpenFirma?: () => void;
   /** Da telefono «Modifica» sta nel menu: dal computer è un bottone in testata. */
@@ -113,6 +115,8 @@ type QuickAction = {
   /** Motivo dell'indisponibilità o suggerimento (title/tooltip). */
   hint?: string;
   rimedio?: Rimedio;
+  /** Da chiamare quando ci si arriva sopra, prima del clic. */
+  anticipa?: () => void;
   /** Spinner al posto dell'icona (azioni async). */
   busy?: boolean;
   /** Tinta d'accento: "warning" per il sollecito, "danger" per l'eliminazione. */
@@ -123,7 +127,7 @@ export function OrderQuickActions({
   orderId, orderCode, companyId, customer, senzaCliente = false, workAddress, workCity, workProvince, canSharePdf = true, getPdfBlob, paymentDue, onOpenOps, onOpenFiles, onOpenNotes, onOpenFirma, sollecitoRef,
   onCreateTask, onApplyPlaybook, applyingPlaybook = false, playbookLabel,
   onCreateInvoice, invoiceDisabled = false, invoiceHint, contattaRimedio, invoiceRimedio, inline = false, inTestata = false,
-  onModifica, onOpenRegistro, onScaricaPdf, scaricaPdfBusy = false, onDuplica, onElimina, onAffidaDitte,
+  onModifica, onOpenRegistro, onScaricaPdf, scaricaPdfBusy = false, onDuplica, onElimina, onAffidaDitte, anticipa,
 }: Props) {
   const t = useT();
   const { user } = useAuth();
@@ -232,12 +236,12 @@ export function OrderQuickActions({
     // Gestisci commessa
     ...(onAffidaDitte ? [{ id: "affida", label: t("Offerta e contratto subappalto"), icon: HardHat, iconClass: "text-orange-700", onClick: onAffidaDitte, group: "gestisci" as const, hint: t("Voci alle ditte, prezzi e contratto di subappalto in un passaggio") }] : []),
     ...(isMobile && onModifica ? [{ id: "modifica", label: t("Modifica commessa"), icon: Pencil, iconClass: "text-blue-950", onClick: onModifica, group: "gestisci" as const }] : []),
-    ...(onOpenFiles ? [{ id: "files", label: t("Documenti"), icon: FolderOpen, iconClass: "text-amber-600", onClick: onOpenFiles, group: "gestisci" as const, hint: t("Tutti i file: PDF, fatture, allegati commessa e schede articoli") }] : []),
+    ...(onOpenFiles ? [{ id: "files", label: t("Documenti"), icon: FolderOpen, iconClass: "text-amber-600", onClick: onOpenFiles, anticipa: anticipa?.files, group: "gestisci" as const, hint: t("Tutti i file: PDF, fatture, allegati commessa e schede articoli") }] : []),
     ...(onOpenFirma ? [{ id: "firma", label: t("Firma"), icon: PenLine, iconClass: "text-blue-600", onClick: onOpenFirma, group: "gestisci" as const, hint: t("Firma digitale: invia il documento al cliente e gestisci la firma") }] : []),
-    ...(onOpenNotes ? [{ id: "notes", label: t("Note interne"), icon: StickyNote, iconClass: "text-violet-600", onClick: onOpenNotes, group: "gestisci" as const, hint: t("Note interne e chat di team sulla commessa (@menziona i colleghi)") }] : []),
+    ...(onOpenNotes ? [{ id: "notes", label: t("Note interne"), icon: StickyNote, iconClass: "text-violet-600", onClick: onOpenNotes, anticipa: anticipa?.notes, group: "gestisci" as const, hint: t("Note interne e chat di team sulla commessa (@menziona i colleghi)") }] : []),
     ...(onOpenOps ? [{ id: "ops", label: t("Responsabile"), icon: UserCog, iconClass: "text-primary", onClick: onOpenOps, group: "gestisci" as const, hint: t("Assegna chi segue questa commessa") }] : []),
     { id: "appt", label: t("Appuntamento"), icon: CalendarPlus, iconClass: "text-indigo-600", onClick: () => setApptOpen(true), group: "gestisci", hint: t("Fissa un appuntamento/sopralluogo/posa per questa commessa") },
-    ...(onCreateInvoice ? [{ id: "invoice", label: t("Crea fattura"), icon: Receipt, iconClass: "text-orange-700", onClick: onCreateInvoice, group: "gestisci" as const, disabled: invoiceDisabled, hint: invoiceHint ?? t("Prepara una fattura collegata alla commessa"), rimedio: invoiceRimedio }] : []),
+    ...(onCreateInvoice ? [{ id: "invoice", label: t("Crea fattura"), icon: Receipt, iconClass: "text-orange-700", onClick: onCreateInvoice, anticipa: anticipa?.invoice, group: "gestisci" as const, disabled: invoiceDisabled, hint: invoiceHint ?? t("Prepara una fattura collegata alla commessa"), rimedio: invoiceRimedio }] : []),
     ...(onOpenRegistro ? [{ id: "registro", label: t("Registro attività"), icon: BookOpen, iconClass: "text-orange-600", onClick: onOpenRegistro, group: "gestisci" as const, hint: t("Chi ha fatto cosa su questa commessa") }] : []),
     // Niente export su telefono.
     ...(!isMobile && onScaricaPdf ? [{ id: "scarica", label: t("Scarica PDF"), icon: FileDown, iconClass: "text-blue-950", onClick: onScaricaPdf, group: "gestisci" as const, disabled: scaricaPdfBusy, busy: scaricaPdfBusy }] : []),
@@ -267,6 +271,7 @@ export function OrderQuickActions({
         aria-label={a.label}
         aria-description={a.disabled ? [a.hint, rimedio?.label].filter(Boolean).join(" · ") : undefined}
         onSelect={rimedio?.onClick ?? a.onClick}
+        onFocus={a.disabled ? undefined : a.anticipa}
         className={cn("min-h-11 gap-2.5 cursor-pointer", a.tone === "warning" && "text-amber-700 focus:text-amber-700", a.tone === "danger" && "text-red-600 focus:text-red-700")}
       >
         {a.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className={cn("h-4 w-4", a.iconClass)} />}
@@ -281,7 +286,7 @@ export function OrderQuickActions({
         {primaryActions.map(a => {
           const Icon = a.icon;
           // Nella testata mobile sono icone: una sola azione principale per riga.
-          if (inline) return <Button key={a.id} variant="outline" size="icon" onClick={a.onClick} disabled={a.disabled}
+          if (inline) return <Button key={a.id} variant="outline" size="icon" onClick={a.onClick} onPointerEnter={a.anticipa} onFocus={a.anticipa} disabled={a.disabled}
             title={a.label} aria-label={a.label}
             className={cn("size-11 shrink-0 border-slate-300 bg-white hover:bg-blue-50", a.id === "task" ? "text-orange-700" : "text-blue-950")}>
             <Icon className="h-4 w-4" aria-hidden="true" />
@@ -289,7 +294,7 @@ export function OrderQuickActions({
           // Spenta: il pulsante resta grigio ma si tocca, e dice perché e dove si sistema. Un suggerimento
           // al solo passaggio del mouse non lo legge chi usa il tablet o la tastiera.
           const spenta = !!a.disabled && !a.busy && !!a.hint;
-          const pulsante = <Button variant="outline" onClick={spenta ? undefined : a.onClick} disabled={a.disabled && !spenta} aria-label={a.label}
+          const pulsante = <Button variant="outline" onClick={spenta ? undefined : a.onClick} onPointerEnter={spenta ? undefined : a.anticipa} onFocus={spenta ? undefined : a.anticipa} disabled={a.disabled && !spenta} aria-label={a.label}
             aria-description={spenta ? a.hint : undefined}
             className={cn("h-11 min-h-11 w-full min-w-0 gap-1.5 whitespace-nowrap rounded-lg border-slate-300 px-2 text-xs font-semibold md:h-8 md:min-h-8 md:flex-none md:gap-1.5 md:px-2.5 md:py-0 md:text-xs md:[&_svg]:h-3.5 md:[&_svg]:w-3.5",
               a.id === "task" ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40 hover:bg-orange-100 hover:text-orange-800" : spenta ? "bg-white text-slate-500 hover:bg-white hover:text-slate-700" : "bg-white text-blue-950 hover:bg-blue-50")}>

@@ -21,8 +21,10 @@ export function ContractInterventions({orderId}:{orderId:string}) {
  const {effectiveCompany}=useAuth();const companyId=effectiveCompany?.id;
  const {canEditOrders}=usePermissions();const qc=useQueryClient();const navigate=useNavigate();
  const link=useOrderContractLink(orderId); const profile=useContractWorkflowProfile();
- const {modelli}=useModelliFasi();
  const [open,setOpen]=useState(false);
+ // I modelli servono solo nella finestra «Nuovo intervento»: si leggono quando si arriva sul pulsante.
+ const [inArrivo,setInArrivo]=useState(false);
+ const {modelli}=useModelliFasi(open||inArrivo);
  const [reference,setReference]=useState("");const [description,setDescription]=useState("");const [place,setPlace]=useState("");
  const [start,setStart]=useState("");const [end,setEnd]=useState("");const [template,setTemplate]=useState("");
  const creationId=useRef<string|null>(null);
@@ -42,7 +44,7 @@ export function ContractInterventions({orderId}:{orderId:string}) {
  if(link.data.workflow_kind!=="contratto")return profile.data==="manutenzione_stradale_su_ordine"&&canEditOrders?<details className="rounded border p-3 text-sm"><summary className="cursor-pointer">{t("Questo lavoro raccoglie più interventi?")}</summary><p className="my-2">{t("Usa questa organizzazione solo per un contratto generale. I singoli lavori mantengono il loro flusso.")}</p><Button variant="outline" disabled={activate.isPending} onClick={()=>activate.mutate()}>{t("Organizza come contratto con interventi")}</Button></details>:null;
  return <Card aria-label={t("Interventi del contratto")}><CardHeader><CardTitle>{t("Contratto · interventi su ordine")}</CardTitle></CardHeader><CardContent className="space-y-4 text-sm"><p>{t("Il contratto raccoglie gli interventi effettivamente ordinati. Ogni intervento ha luogo, date e lavorazioni propri. Gli adempimenti d’ufficio restano separati.")}</p>
  {q.isError?<p role="alert">{t("Non riesco a caricare gli interventi. Riprova.")}</p>:q.isLoading?<p>{t("Caricamento interventi…")}</p>:!q.data?.length?<p>{t("Nessun intervento ordinato inserito.")}</p>:<ul className="space-y-3">{q.data.map(i=><li key={i.id} className="rounded border p-3"><Link className="font-medium underline" to={`/azienda/ordini/${i.id}?tab=cantiere`}>{i.intervention_reference} · {i.description}</Link><p>{i.work_address} · {i.work_start_date??t("Inizio da confermare")} → {i.work_end_date??t("Fine da confermare")}</p><p>{t("Avanzamento lavorazioni: {perc}%",{perc:i.percentuale_avanzamento??0})}</p></li>)}</ul>}
- {canEditOrders&&<Button onClick={()=>{creationId.current=null;setReference("");setDescription("");setPlace("");setStart("");setEnd("");setTemplate("");setOpen(true);}}>{t("Nuovo intervento da ordine")}</Button>}
+ {canEditOrders&&<Button onPointerEnter={()=>setInArrivo(true)} onFocus={()=>setInArrivo(true)} onClick={()=>{creationId.current=null;setReference("");setDescription("");setPlace("");setStart("");setEnd("");setTemplate("");setOpen(true);}}>{t("Nuovo intervento da ordine")}</Button>}
  <Dialog open={open} onOpenChange={v=>{if(!create.isPending)setOpen(v);}}><DialogContent><DialogHeader><DialogTitle>{t("Intervento del contratto")}</DialogTitle><DialogDescription>{t("Inserisci un ordine effettivo. Date e standard si confermano per questo intervento; nessun importo o pagamento viene copiato.")}</DialogDescription></DialogHeader><div className="space-y-3">
  <label className="block text-sm">{t("Riferimento ordine / PED *")}<Input value={reference} maxLength={160} onChange={e=>setReference(e.target.value)} /></label>
  <label className="block text-sm">{t("Descrizione intervento *")}<Input value={description} maxLength={500} onChange={e=>setDescription(e.target.value)} /></label>
