@@ -11,7 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import EditorPlanimetria from "@/components/planimetrie/editor/EditorPlanimetria";
 import { aPlanimetria } from "@/components/planimetrie/editor/adattatore";
 import { piantaEsempio } from "@/components/planimetrie/editor/esempio";
-import { bagnoConSigla } from "../fixtures/bagnoDaVerificare";
+import { bagnoConSigla, bagnoDaVerificare } from "../fixtures/bagnoDaVerificare";
 import trilocale from "../../../shared/planimetrie/esempi/trilocale.json";
 import { controlloPrimaDellUso } from "../../../shared/planimetrie/verificaDocumento.ts";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
@@ -215,4 +215,27 @@ it.each([["da computer", false], ["sul telefono", true]])("%s: il riquadro con u
   fireEvent.click(screen.getAllByRole("button", { name: /^Annulla/ })[0]);
   expect(riquadro()).toHaveTextContent("D.?");
   expect(oggetti()).toBe(1);
+});
+
+it("sotto i 1024 px la scheda delle verifiche non si stringe mai: il pannello dell'oggetto non copre la domanda e il disegno ha il suo posto", () => {
+  schermo.telefono = true;
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><EditorPlanimetria piantaIniziale={bagnoDaVerificare()} /></MemoryRouter></QueryClientProvider>);
+  const scheda = container.querySelector<HTMLElement>(".rounded-xl.shadow-sm")!;
+  const posto = () => container.querySelector("svg[data-tipo=sfondo]")!.closest('[class*="[contain:size]"]');
+  const libera = ["max-lg:!h-auto", "max-lg:!flex-[1_0_auto]"];
+  // a verifiche chiuse l'editor riempie lo spazio che ha
+  for (const c of libera) expect(scheda).not.toHaveClass(c);
+  expect(posto()).toBeNull();
+  apri("Foto e verifiche");
+  expect(screen.queryByRole("button", { name: "Chiudi" })).not.toBeInTheDocument();
+  expect(scheda).toHaveClass(...libera);
+  expect(posto()).toHaveClass("max-lg:min-h-[280px]", "max-lg:[contain:size]");
+  // la domanda sceglie il suo oggetto e sotto si apre il pannello, alto fino al 42% dello schermo: con un'altezza fissa finiva sopra la risposta
+  apri("Voce successiva");
+  expect(screen.getByRole("button", { name: "Chiudi" }).closest(".overflow-y-auto")).toHaveClass("max-h-[42vh]");
+  expect(scheda).toHaveClass(...libera);
+  expect(scheda.className).not.toMatch(/max-lg:!?min-h-/);
+  apri("Chiudi");
+  expect(scheda).toHaveClass(...libera);
+  expect(screen.getByRole("complementary", { name: "Confronto foto e pianta" })).toBeInTheDocument();
 });
