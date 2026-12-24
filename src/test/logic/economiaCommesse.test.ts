@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const trasporto = vi.hoisted(() => ({ fetch: vi.fn<typeof fetch>() }));
@@ -9,7 +10,7 @@ vi.mock("@/integrations/supabase/client", async () => {
   }) };
 });
 
-import { COLONNE_MARGINI_COMMESSE, leggiEconomiaCommesse } from "@/lib/economiaCommesse";
+import { COLONNE_MARGINI_COMMESSE, leggiEconomiaAzienda, leggiEconomiaCommesse } from "@/lib/economiaCommesse";
 
 describe("Lettura dei margini per commessa", () => {
   beforeEach(() => {
@@ -54,4 +55,57 @@ describe("Lettura dei margini per commessa", () => {
     await expect(leggiEconomiaCommesse(ids)).rejects.toMatchObject({ code: "57014" });
     expect(trasporto.fetch).toHaveBeenCalledTimes(2);
   });
+});
+
+describe("Lettura dei margini di tutta un'azienda", () => {
+  const richieste = () => trasporto.fetch.mock.calls.map(([input, init]) => {
+    const url = new URL(String(input));
+    return { percorso: url.pathname, corpo: JSON.parse(String(init?.body)) as unknown, parametri: Object.fromEntries(url.searchParams), prefer: new Headers(init?.headers).get("prefer") ?? "" };
+  });
+
+  beforeEach(() => { trasporto.fetch.mockReset(); });
+
+  it("la scelta delle commesse la fa il database, e non le conta una seconda volta", async () => {
+    trasporto.fetch.mockImplementation(async () => Response.json([{ id: "o1" }]));
+    await leggiEconomiaAzienda("azienda", { interne: false, ultime: 1000, colonne: "id, margine, created_at" });
+    await leggiEconomiaAzienda("azienda", { dal: new Date("2025-12-24T00:00:00Z"), colonne: "consuntivo" });
+    await leggiEconomiaAzienda("azienda", { ids: ["o1", "o1", "o2"] });
+    // Un elenco vuoto resta un elenco vuoto: nessuna commessa, non tutte.
+    await leggiEconomiaAzienda("azienda", { ids: [] });
+    await leggiEconomiaAzienda("azienda", { ultime: 5, colonne: "margine" });
+    const [cantieri, costi, uscita, nessuna, ultime] = richieste();
+    expect(cantieri).toMatchObject({ corpo: { p_company_id: "azienda", p_interne: false }, parametri: { select: "id,margine,created_at", order: "created_at.desc", limit: "1000" } });
+    expect(costi).toMatchObject({ corpo: { p_company_id: "azienda", p_dal: "2025-12-24T00:00:00.000Z" }, parametri: { select: "id,consuntivo", order: "id.asc" } });
+    expect(uscita.corpo).toEqual({ p_company_id: "azienda", p_ids: ["o1", "o2"] });
+    expect(nessuna.corpo).toEqual({ p_company_id: "azienda", p_ids: [] });
+    expect(ultime.parametri).toMatchObject({ select: "created_at,margine", order: "created_at.desc", limit: "5" });
+    for (const { percorso, prefer, parametri } of richieste()) {
+      expect(percorso).toBe("/rest/v1/rpc/economia_commesse_azienda");
+      expect(prefer).not.toContain("count");
+      // Da una funzione PostgREST restituisce le sole colonne chieste: ordinare per un'altra dà 42703, e la pagina resta senza dati.
+      if (parametri.select !== "*") expect(parametri.select.split(",")).toContain(parametri.order.split(".")[0]);
+    }
+  });
+
+  it("oltre le mille commesse legge anche le altre", async () => {
+    trasporto.fetch.mockImplementation(async (input) => {
+      const da = Number(new URL(String(input)).searchParams.get("offset") ?? 0);
+      return Response.json(Array.from({ length: da ? 5 : 1000 }, (_, i) => ({ id: `o${da + i}` })));
+    });
+    const righe = await leggiEconomiaAzienda<{ id: string }>("azienda");
+    expect(new Set(righe.map((r) => r.id)).size).toBe(1005);
+    expect(trasporto.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([["le ultime", { ultime: 1000 }], ["tutte", {}]])("una lettura non riuscita è un errore, non un elenco vuoto: %s", async (_, scelta) => {
+    trasporto.fetch.mockImplementation(async () => Response.json({ code: "57014", message: "statement timeout" }, { status: 500 }));
+    await expect(leggiEconomiaAzienda("azienda", scelta)).rejects.toMatchObject({ code: "57014" });
+  });
+
+  it("nessuna schermata legge la vista che passa dalle commesse di tutte le aziende", () => {
+    const chiLaLegge = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && !/^test\/|\/dizionari\//.test(f) && /\bfrom\(\s*["'`]v_ordine_marginalita["'`]/.test(readFileSync(`src/${f}`, "utf8")));
+    // Il dossier ne legge una sola, per id: è un'altra strada.
+    expect(chiLaLegge).toEqual(["lib/orders/dossierEconomico.ts"]);
+  }, 60_000);
 });

@@ -1426,6 +1426,8 @@ jobs:
         run: >-
           bunx vitest run --maxWorkers=2
           src/test/ui/marginalitaCantieri.test.tsx
+          src/test/ui/marginiNonLetti.test.tsx
+          src/test/logic/economiaCommesse.test.ts
           src/test/ui/companyStructureAudit.test.tsx
           src/test/ui/companyStructureConditionalAssignments.test.tsx
           src/test/ui/marginalitaCommesseEnabled.test.tsx

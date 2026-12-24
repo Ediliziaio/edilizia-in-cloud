@@ -1,14 +1,16 @@
 import { useId, useState, type ReactNode } from "react";
 import { COLORI_GRAFICO, TESTO_ASSE, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
-import { Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, Target } from "lucide-react";
+import { AlertTriangle, Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, Target } from "lucide-react";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
@@ -74,7 +76,11 @@ interface CostsStatsCardsProps {
   categoryDistribution?: { name: string; value: number }[];
   availableYears?: number[];
   fixedCostsTrend?: { month: string; pctFixed: number }[];
+  /** Manca finché il margine delle commesse non è stato letto. */
   breakEvenData?: BreakEvenData;
+  /** Quella lettura non è riuscita: al posto del pareggio si dice, col modo di riprovare. */
+  breakEvenNonLetto?: boolean;
+  onRiprovaBreakEven?: () => void;
   /** Costi senza scadenza: fuori da OGNI totale di periodo, dichiarati qui. */
   senzaScadenza?: { count: number; totale: number };
 }
@@ -86,7 +92,7 @@ const PIE_COLORS = [
   "hsl(45 93% 47%)", "hsl(270 67% 58%)", "hsl(200 70% 50%)", "hsl(var(--muted-foreground))",
 ];
 
-export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
+export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, breakEvenNonLetto = false, onRiprovaBreakEven, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
   const t = useT();
   const idDist = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
@@ -387,6 +393,17 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
       )}
 
       {/* Break-even Card */}
+      {!breakEvenData && (breakEvenNonLetto ? (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span><strong>{t("Break-even mensile")}</strong> · {t("Margine dei cantieri non disponibile in questo momento.")}</span>
+            <Button variant="outline" size="sm" onClick={onRiprovaBreakEven}>{t("Riprova")}</Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Skeleton className="h-64 w-full rounded-xl" />
+      ))}
       {breakEvenData && (
         <Card className={cn(
           "border-2",

@@ -164095,6 +164095,21 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      economia_commesse_azienda: {
+        Args: {
+          p_company_id: string
+          p_dal?: string
+          p_ids?: string[]
+          p_interne?: boolean
+        }
+        Returns: unknown[]
+        SetofOptions: {
+          from: "*"
+          to: "office_order_economics_base"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       effetti_autorizza: {
         Args: { p_company: string; p_incasso?: boolean }
         Returns: undefined
