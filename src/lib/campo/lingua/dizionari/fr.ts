@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "Ce que vous saisissez",
   "Solo trasporti": "Transports uniquement",
   "Scrivi rendiconto": "Rédiger un décompte",
+  "Scrivi report": "Rédiger un rapport",
   "Scrivi rendiconto trasporti": "Rédiger un décompte de transports",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Choisissez l’affaire : vérifiez d’abord ce qui serait créé, puis décidez.",
   "Assistenze": "Interventions",

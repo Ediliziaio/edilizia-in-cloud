@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "Ce înregistrezi",
   "Solo trasporti": "Doar transporturi",
   "Scrivi rendiconto": "Scrie o situație de lucrări",
+  "Scrivi report": "Scrie un raport",
   "Scrivi rendiconto trasporti": "Scrie o situație de transporturi",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Alege lucrarea: mai întâi vezi ce s-ar crea, apoi decizi.",
   "Assistenze": "Intervenții",

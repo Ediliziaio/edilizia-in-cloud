@@ -19,7 +19,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, ClipboardList, Download, FileDown, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
+import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, Download, FileDown, FileText, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
 import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiPeriodoDialog";
 import { TestataConSezioni, TestataScheda } from "@/components/orders/TestataScheda";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
@@ -37,6 +37,7 @@ import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AttesaDocumenti, DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { ApprovaRapportinoPopup, useDecisioneRapportino } from "@/components/orders/DecisioneRapportino";
 import { PulsantePdfRapportino } from "@/components/orders/PulsantePdfRapportino";
@@ -187,11 +188,11 @@ export default function RapportiniCommesse() {
             }, { replace: true })} />
         )}
       </>}>
-      {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
+      {origine !== "commesse" ? <Suspense fallback={<AttesaDocumenti />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
       : sezione === "rendiconti" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
       ) : (
         <Pagina key={chiave} companyId={effectiveCompany?.id} />
       )}
@@ -205,6 +206,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   const { canViewCosts, canEditOrders } = usePermissions();
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
+  const [pdfAperto, setPdfAperto] = useState(false);
   const [postoColonne, setPostoColonne] = useState<HTMLElement | null>(null);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
@@ -341,6 +343,7 @@ function Pagina({ companyId }: { companyId?: string }) {
   };
 
   const conNumeri = !!intervallo && !isError && !isLoading;
+  const perPdf = filtrate.filter((r) => ["inviato", "approvato"].includes(statoDi(r)));
 
   return (
     <div className="space-y-3">
@@ -349,12 +352,16 @@ function Pagina({ companyId }: { companyId?: string }) {
       <TestataScheda
         titolo={t("Rapportini")}
         nuovo={canEditOrders ? <ScriviRapportiniScegliCommessa /> : undefined}
-        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
+        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [
+          ...(perPdf.length ? [{ gruppo: t("Esporta"), etichetta: `${t("Rapportini")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
+          { gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
+        ] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
-          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
-          {/* Da telefono un comando solo per i PDF, quello del periodo. */}
-          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" righe={filtrate.filter(r => ["inviato", "approvato"].includes(statoDi(r))).map(r => ({
+          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" breve className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
+          {/* Da telefono un comando solo per i PDF, quello del periodo. Da computer i PDF scelti stanno nel menu «⋯»: in
+              fila mandavano a capo la testata e tutta la scheda partiva 42px più in basso delle altre (24/12/2026). */}
+          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" aperto={pdfAperto} onAperto={setPdfAperto} righe={perPdf.map(r => ({
             id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
             pdf_url: (r as RapportinoCompleto).pdf_url,
           }))} />}
@@ -488,15 +495,14 @@ function Pagina({ companyId }: { companyId?: string }) {
       ) : isLoading ? (
         <div aria-label={t("Caricamento rapportini")}><Skeleton className="h-64 w-full rounded-xl" /></div>
       ) : righe.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <ClipboardList className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-          <p className="mt-2 text-sm font-medium text-slate-700">{periodo === "mese"
+        <DocumentiVuoti icona={NotebookPen} tuttiIPeriodi={periodo === "tutti" ? null : () => imposta({ rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null, rap_giorno: null })}
+          mesePrima={periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null}>
+          {periodo === "mese"
             ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
             : periodo === "tutti"
               ? t("Nessun rapportino registrato")
-              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}</p>
-          {periodo === "mese" && <Button variant="outline" size="sm" className="mt-3" onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>{t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() })}</Button>}
-        </div>
+              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}
+        </DocumentiVuoti>
       ) : (
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}

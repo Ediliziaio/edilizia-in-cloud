@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "شنو غادي تسجل",
   "Solo trasporti": "غير النقل",
   "Scrivi rendiconto": "كتب كشف الأشغال",
+  "Scrivi report": "كتب رابور",
   "Scrivi rendiconto trasporti": "كتب كشف النقل",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "ختار الورش: شوف الأول شنو غادي يتزاد، ومن بعد قرر.",
   "Assistenze": "طلبات الصيانة",

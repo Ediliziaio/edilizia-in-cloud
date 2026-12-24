@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "What you are recording",
   "Solo trasporti": "Transport only",
   "Scrivi rendiconto": "Write a work statement",
+  "Scrivi report": "Write a report",
   "Scrivi rendiconto trasporti": "Write a transport statement",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Choose the job: first review what would be created, then decide.",
   "Assistenze": "Service requests",

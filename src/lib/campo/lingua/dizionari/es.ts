@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "Qué vas a registrar",
   "Solo trasporti": "Solo transportes",
   "Scrivi rendiconto": "Redactar parte valorado",
+  "Scrivi report": "Redactar informe",
   "Scrivi rendiconto trasporti": "Redactar parte valorado de transportes",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Elige la obra: revisa primero lo que se crearía y después decide.",
   "Assistenze": "Asistencias",

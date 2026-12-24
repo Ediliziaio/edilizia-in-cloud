@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "Çfarë po regjistron",
   "Solo trasporti": "Vetëm transporte",
   "Scrivi rendiconto": "Shkruaj një pasqyrë punimesh",
+  "Scrivi report": "Shkruaj një raport",
   "Scrivi rendiconto trasporti": "Shkruaj një pasqyrë transportesh",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Zgjidh porosinë: shiko fillimisht çfarë do të krijohet, pastaj vendos.",
   "Assistenze": "Ndërhyrje",

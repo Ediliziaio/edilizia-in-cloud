@@ -286,6 +286,15 @@ describe("Commesse → Rapportini", () => {
     await waitFor(() => expect(stato.toastErrore).toHaveBeenCalledWith("PDF non generato"));
   });
 
+  // I due pulsanti PDF in fila mandavano a capo la testata: l'elenco partiva 42px più in basso delle altre schede (24/12/2026).
+  it("il PDF di più rapportini sta nel menu «⋯», non in fila nella testata", async () => {
+    apri("?tab=rapportini");
+    expect(screen.queryByRole("button", { name: /Rapportini · PDF/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Rapportini · PDF \(\d+\)$/ }));
+    expect(await screen.findByRole("dialog", { name: "Rapportini · PDF" })).toBeInTheDocument();
+  });
+
   it("esporta quello che vedi, e il costo solo a chi può vederlo", async () => {
     stato.canViewCosts = false;
     apri("?tab=rapportini&rap_cantiere=o1");

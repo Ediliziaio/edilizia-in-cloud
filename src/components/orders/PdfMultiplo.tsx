@@ -11,10 +11,18 @@ import { unisciDocumenti } from "@/lib/orders/pdfMultiplo";
 import type { RendicontoGiornaliero } from "@/lib/rendiconti/rendicontiGiornalieri";
 type Riga = { rendiconto?: RendicontoGiornaliero & {committente_id?:string|null}; id: string; label: string; pdf_url?: string | null };
 
-export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"; righe: Riga[] }) {
+export function PdfMultiplo({ tipo, righe, aperto, onAperto }: {
+  tipo: "rapportini" | "rendiconti";
+  righe: Riga[];
+  /** Con `onAperto` il pulsante non c'è: la finestra si apre da fuori (menu «⋯» della testata). */
+  aperto?: boolean;
+  onAperto?: (v: boolean) => void;
+}) {
   const t = useT();
   const { effectiveCompany } = useAuth();
-  const [open, apri] = useState(false);
+  const [apertoQui, apriQui] = useState(false);
+  const open = onAperto ? !!aperto : apertoQui;
+  const apri = onAperto ?? apriQui;
   const [ids, scegli] = useState<string[]>([]);
   const [passo, avanzamento] = useState(0);
   const [errore, segnala] = useState("");
@@ -124,7 +132,7 @@ export function PdfMultiplo({ tipo, righe }: { tipo: "rapportini" | "rendiconti"
     } finally { avanzamento(0); }
   };
   return <Dialog open={open} onOpenChange={v => { if (!passo) apri(v); }}>
-    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => apri(true)}>{nome} · PDF ({righe.length})</Button>
+    {!onAperto && <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => apri(true)}>{nome} · PDF ({righe.length})</Button>}
     <DialogContent className="max-w-xl">
       <DialogTitle>{nome} · PDF</DialogTitle>
       <DialogDescription>{scelte.length}/{visibili.length}</DialogDescription>

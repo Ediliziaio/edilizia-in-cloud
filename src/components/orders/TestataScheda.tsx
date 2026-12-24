@@ -84,11 +84,13 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, children }: 
     <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
   </>;
   return <>
-    <div className="testata-pagina flex flex-wrap items-center gap-x-2.5 gap-y-2">
+    {/* `testata-sezioni`: i comandi si accorciano quando la riga è stretta (cornice-azienda.css), così non vanno
+        mai a capo e la pagina sotto resta alla stessa altezza in tutte le sezioni (24/12/2026). */}
+    <div className="testata-pagina testata-sezioni"><div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
       <TitoloScheda titolo={titolo} icona={icona} soloComputer />
       {sezioni}
       <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden max-sm:ml-0 max-sm:w-full max-sm:justify-start" />
-    </div>
+    </div></div>
     <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
   </>;
 }

@@ -65,6 +65,26 @@
   .eic-azienda .testata-pagina [data-ui="button"]:is(.from-orange-500, .bg-primary) { padding-inline: 1rem; font-size: 0.8125rem; }
 }
 
+/* Testata con le sezioni (Rapportini | Rendiconti | Giornale): sempre su una riga. Dove è stretta si accorciano i
+   comandi, un passo alla volta; conta la larghezza della testata, non dello schermo (il menu può essere chiuso). */
+.testata-sezioni { container: testata / inline-size; }
+.testo-breve, .testo-minimo { display: none; }
+@container testata (max-width: 1239px) {
+  .testata-sezioni .testo-documento { display: none; }
+  .testata-sezioni .comando-icona { margin-right: 0; }
+  .testata-sezioni .comando-freccia { margin-left: 0.25rem; }
+}
+@container testata (max-width: 1079px) {
+  .testata-sezioni .testo-lungo { display: none; }
+  .testata-sezioni .testo-breve { display: inline; }
+}
+@media (min-width: 1024px) {
+  @container testata (max-width: 969px) {
+    .testata-sezioni :is(.testo-breve, .testo-intero, .comando-freccia) { display: none; }
+    .testata-sezioni .testo-minimo { display: inline; }
+  }
+}
+
 /* ── Pannelli: bianchi, angoli morbidi, un'ombra appena accennata che li stacca dallo sfondo ────────────────
    L'ombra passa da --tw-shadow: gli anelli `ring-*` (focus, scelta) restano. */
 @media (min-width: 640px) {

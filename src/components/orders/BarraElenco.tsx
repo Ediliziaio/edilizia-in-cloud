@@ -71,7 +71,7 @@ export function VisteElenco<T extends string>({ valore, onCambia, viste, label, 
             {...(comeSchede ? { role: "tab", "aria-selected": scelta } : { "aria-pressed": scelta })}
             onClick={() => onCambia(id)}
             className={cn(
-              "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-orange-500",
               // Telefono: con l'icona basta quella (il nome resta per i lettori di schermo).
               Icona && "max-sm:h-8 max-sm:px-2",
               scelta

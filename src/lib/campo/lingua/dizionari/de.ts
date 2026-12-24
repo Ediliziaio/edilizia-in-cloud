@@ -518,6 +518,7 @@ const dizionario: Dizionario = {
   "Che cosa scrivi": "Was du erfasst",
   "Solo trasporti": "Nur Transporte",
   "Scrivi rendiconto": "Leistungsaufstellung schreiben",
+  "Scrivi report": "Bericht schreiben",
   "Scrivi rendiconto trasporti": "Transportaufstellung schreiben",
   "Scegli la commessa: prima ti dico cosa verrebbe creato, poi decidi.": "Wähle den Auftrag: Prüfe zuerst, was erstellt würde, und entscheide dann.",
   "Assistenze": "Serviceeinsätze",
