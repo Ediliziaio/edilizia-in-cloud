@@ -1093,6 +1093,7 @@ jobs:
           bunx vitest run --maxWorkers=2
           src/test/logic/silvioCommessa*.test.ts
           src/test/ui/silvioCommessa*.test.tsx
+          src/test/security/ambitoDocumentiServer.test.ts
 
       - name: Run report periods and automatic economy document regressions
         if: matrix.group == 'economics'

@@ -193,6 +193,25 @@ describe("silvio-commessa, documenti letti dove stanno", () => {
   });
 });
 
+describe("silvio-commessa, modo allega: chi legge i documenti copiati", () => {
+  it("ogni allegato arriva alla RPC col suo ambito; un «riservato» rifiutato non trascina gli altri", async () => {
+    const BOZZA = "0e000000-0000-4000-a000-000000000001";
+    const nomi = ["scan1.pdf", "business plan.pdf", "foto.jpg"];
+    runtime.utente.righe("commessa_bozze").push({ id: BOZZA, company_id: AZIENDA, order_id: COMMESSA, stato: "creata" });
+    runtime.utente.righe("email_inbox").push({ id: EMAIL, company_id: AZIENDA, attachments: nomi.map((n, i) => ({ filename: n, storage_path: `${AZIENDA}/m1/${i}` })) });
+    nomi.forEach((_, i) => runtime.db.file.set(`email-attachments/${AZIENDA}/m1/${i}`, { bytes: new Uint8Array([1]), contentType: null }));
+    const chiamate: string[][] = [], vero = runtime.utente.client;
+    Object.defineProperty(runtime.utente, "client", { value: { ...vero, rpc: async (_n: string, args: { p_allegati: { nome: string; ambito: string }[] }) => {
+      chiamate.push(args.p_allegati.map((x) => `${x.nome}: ${x.ambito}`));
+      return args.p_allegati.some((x) => x.ambito === "riservato") ? { data: null, error: { message: "Solo chi vede i costi." } } : { data: 1, error: null };
+    } } });
+    const r = await chiama({ modo: "allega", company_id: AZIENDA, bozza_id: BOZZA, documenti: nomi.map((nome, indice) => ({ documento: { tipo: "allegato_email", email_id: EMAIL, indice }, nome, tipo: indice === 0 ? "contratto" : null })) });
+    expect(chiamate).toEqual([["scan1.pdf: vendita", "foto.jpg: operativo"], ["business plan.pdf: riservato"]]);
+    expect(r.data).toEqual({ ok: true, allegati: 2, non_riusciti: [{ nome: "business plan.pdf", motivo: "Solo chi vede i costi." }] });
+    expect([...runtime.db.file.keys()].filter((k) => k.startsWith("order-attachments/"))).toHaveLength(2);
+  });
+});
+
 describe("silvio-commessa, revisione dell'1/11: chi entra e da dove", () => {
   const rispostaLettura = { content: JSON.stringify({ aree: {} }) };
 
