@@ -8,7 +8,6 @@
  *  - useAccountantInbox: inviti pending + richieste aperte
  */
 
-import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -184,45 +183,6 @@ export function useAccountantCompanyAccess(companyId: string | undefined) {
 
 // ─── useAccountantNotifications ────────────────────────────────────────────
 
-/**
- * Realtime sulle notifiche: va montato UNA volta sola (AccountantLayout).
- * Prima stava dentro useAccountantNotifications, chiamato anche da Dashboard
- * e Inbox: supabase.channel(nome) restituisce il canale già esistente e il
- * secondo .on() dopo subscribe() lanciava «cannot add postgres_changes
- * callbacks … after subscribe()» → il cruscotto e la inbox andavano in
- * errore critico per tutti.
- */
-export function useAccountantNotificationsRealtime() {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  const queryClient = useQueryClient();
-
-  // Subscribe real-time: INSERT/UPDATE su accountant_notifications per
-  // questo user → invalida cache → badge sidebar si aggiorna live.
-  // Polling 60s mantenuto come fallback se WS è giù.
-  useEffect(() => {
-    if (!userId) return;
-    const channel = supabase
-      .channel(`accountant-notifications-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "accountant_notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => {
-          queryClient.invalidateQueries({ queryKey: accountantKeys.notifications(userId) });
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [userId, queryClient]);
-}
-
 export function useAccountantNotifications() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -231,7 +191,7 @@ export function useAccountantNotifications() {
     queryKey: accountantKeys.notifications(userId),
     enabled: !!userId,
     staleTime: 15_000,
-    refetchInterval: 60_000, // fallback polling se WS è giù
+    refetchInterval: 60_000, // la tabella non è pubblicata in tempo reale: si rilegge a intervalli
     queryFn: async (): Promise<AccountantNotificationRow[]> => {
       if (!userId) return [];
       const { data, error } = await supabase

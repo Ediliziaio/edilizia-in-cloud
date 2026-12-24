@@ -38,14 +38,13 @@ export function useBrainGraphLive(opzioni: {
       refresh: () => qc.invalidateQueries({ queryKey: memorie }, { cancelRefetch: false }),
     });
     codaRef.current = coda;
-    const table = isAdmin ? "silvio_persona_memory" : "ai_persona_memory";
-    const canale = supabase
-      .channel(isAdmin ? "brain-graph-rt-admin" : `brain-graph-rt-${companyId}`)
+    // La memoria di piattaforma (quella che vede l'amministrazione) non è pubblicata in tempo reale:
+    // lì il grafo si rilegge a fine popolamento, con `riprendi`.
+    const canale = isAdmin ? null : supabase
+      .channel(`brain-graph-rt-${companyId}`)
       .on(
         "postgres_changes",
-        isAdmin
-          ? { event: "*", schema: "public", table }
-          : { event: "*", schema: "public", table, filter: `company_id=eq.${companyId}` },
+        { event: "*", schema: "public", table: "ai_persona_memory", filter: `company_id=eq.${companyId}` },
         () => {
           onEventoRef.current?.();
           coda.request();
@@ -55,7 +54,7 @@ export function useBrainGraphLive(opzioni: {
     return () => {
       coda.dispose();
       if (codaRef.current === coda) codaRef.current = null;
-      void supabase.removeChannel(canale);
+      if (canale) void supabase.removeChannel(canale);
     };
   }, [companyId, isAdmin, qc]);
 

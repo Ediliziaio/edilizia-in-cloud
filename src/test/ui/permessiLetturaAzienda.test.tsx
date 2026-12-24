@@ -72,21 +72,15 @@ it("distingue un errore durante il cambio azienda, una rilettura riuscita e una 
   }
 });
 
-it("condivide il canale dei permessi finché resta un lettore della stessa azienda", async () => {
-  await Promise.resolve();
+it("non apre canali per i permessi, che non sono pubblicati in tempo reale: si rileggono ogni 30 secondi", () => {
   fixture.aperto.mockClear();
-  fixture.chiuso.mockClear();
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const a = renderHook(usePermissions, { wrapper });
-  const b = renderHook(usePermissions, { wrapper });
-  expect(fixture.aperto).toHaveBeenCalledTimes(1);
-  a.unmount();
-  await Promise.resolve();
-  expect(fixture.chiuso).not.toHaveBeenCalled();
-  b.unmount();
-  await Promise.resolve();
-  expect(fixture.chiuso).toHaveBeenCalledTimes(1);
+  const lettore = renderHook(usePermissions, { wrapper });
+  expect(fixture.aperto).not.toHaveBeenCalled();
+  const letture = client.getQueryCache().findAll({ queryKey: ["staff-permissions", "utente"] });
+  expect(letture.flatMap(q => q.observers.map(o => o.options.refetchInterval))).toContain(30_000);
+  lettore.unmount();
   client.clear();
 });
 

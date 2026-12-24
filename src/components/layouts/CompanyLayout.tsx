@@ -122,7 +122,6 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PWAInstallBanner } from "@/components/ui/PWAInstallBanner";
 import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudit";
-import { useAccountantRevocationWatch } from "@/hooks/accountant/useAccountantRevocationWatch";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementMode";
 import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
@@ -1528,10 +1527,6 @@ function useCompanyLayoutTenantSetup(){
     isCommercialistaMode ? commercialistaCompanyId : null,
     location.pathname,
   );
-
-  // Real-time: se l'azienda revoca/sospende l'accesso mentre il
-  // commercialista è dentro, esce immediatamente con toast informativo.
-  useAccountantRevocationWatch(commercialistaCompanyId, isCommercialistaMode);
 
   // Guard URL non-permessi in commercialistaMode: se l'utente digita
   // direttamente /azienda/marketing o /azienda/impostazioni (non in

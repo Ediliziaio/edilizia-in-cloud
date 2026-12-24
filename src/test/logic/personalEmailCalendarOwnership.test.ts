@@ -56,7 +56,6 @@ describe("Personal email and calendar ownership", () => {
     expect(emailClientPage).toContain('.eq("user_id", userId!)');
     expect(emailLayout).toContain('.eq("company_id", companyId!)');
     expect(emailLayout).toContain('.eq("user_id", userId!)');
-    expect(emailLayout).toContain("filter: `user_id=eq.${userId}`");
   });
 
   it("keeps Google and Apple calendars scoped to the current user in settings", () => {

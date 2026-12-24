@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { QueryClient, MutationObserver } from "@tanstack/query-core";
-import { sameSurveyJson, mergeSurveyAreaEdit } from "@/lib/surveys/autosave";
+import { sameSurveyJson, mergeSurveyAreaEdit, unisciIntestazione } from "@/lib/surveys/autosave";
 describe("Autosalvataggio sopralluoghi", () => {
+  it("prende dal server ciò che non sto modificando e tiene ciò che ho cambiato", () => {
+    const vista = { piano: "1", scala: "A", tolto: "x" };
+    const mia = { piano: "2", scala: "A" };
+    const server = { piano: "1", scala: "B", tolto: "x", nuovo: true };
+    expect(unisciIntestazione(mia, vista, server)).toEqual({ piano: "2", scala: "B", tolto: undefined, nuovo: true });
+  });
+  it("non crea un oggetto nuovo se dal server non arriva niente di diverso", () => {
+    const mia = { piano: "2" };
+    expect(unisciIntestazione(mia, { piano: "1" }, { piano: "1" })).toBe(mia);
+  });
   it("non considera diversi gli stessi dati JSONB restituiti con ordine chiavi diverso", () => {
     expect(
       sameSurveyJson(

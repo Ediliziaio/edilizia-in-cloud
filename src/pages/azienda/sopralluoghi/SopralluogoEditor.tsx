@@ -12,7 +12,7 @@
  */
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { sameSurveyJson, mergeSurveyAreaEdit } from "@/lib/surveys/autosave";
+import { sameSurveyJson, mergeSurveyAreaEdit, unisciIntestazione } from "@/lib/surveys/autosave";
 import { copySurveyValues } from "@/lib/surveys/copyElement";
 import { useParams, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query";
@@ -169,14 +169,19 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
     },
   });
 
-  // Sync state da server al primo load
+  // L'ultima versione del server con cui i campi sono allineati: distingue ciò che ho cambiato io
+  // da ciò che ha cambiato un collega.
+  const vista = useRef<{ id: string; header: Record<string, unknown>; notes: string } | null>(null);
   useEffect(() => {
-    if (detail) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- One-time hydration from the loaded server record; never reset an active draft on refetch.
-      setHeaderData(detail.survey.header_data ?? {});
-      setGeneralNotes(detail.survey.notes ?? "");
-    }
-  }, [detail?.survey.id]);  // eslint-disable-line react-hooks/exhaustive-deps
+    if (!detail) return;
+    const header = detail.survey.header_data ?? {};
+    const notes = detail.survey.notes ?? "";
+    const prima = vista.current?.id === detail.survey.id ? vista.current : null;
+    vista.current = { id: detail.survey.id, header, notes };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Server updates reach only the fields this user has not changed.
+    setHeaderData((mia) => (prima ? unisciIntestazione(mia, prima.header, header) : header));
+    setGeneralNotes((mie) => (prima && mie !== prima.notes ? mie : notes));
+  }, [detail]);
 
   // Avvisa l'utente se prova a chiudere la tab/scheda mentre c'è del salvataggio
   // in corso O modifiche locali non ancora propagate (header debounced)
@@ -205,7 +210,12 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
       if (!headerChanged && !notesChanged) return;
       setAutoSaveStatus("saving");
       try {
-        await updateSurvey(id, { header_data: headerData, notes: generalNotes });
+        // Solo il campo cambiato: l'altro può averlo appena scritto un collega.
+        await updateSurvey(id, {
+          ...(headerChanged && { header_data: headerData }),
+          ...(notesChanged && { notes: generalNotes }),
+        });
+        if (vista.current?.id === id) vista.current = { id, header: headerData, notes: generalNotes };
         setAutoSaveStatus("saved");
         qc.invalidateQueries({ queryKey: ["sopralluogo", id] });
       } catch {

@@ -1,4 +1,3 @@
-import { shareSubscription } from "@/lib/realtime/shareSubscription";
 import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
@@ -721,7 +720,6 @@ function usePermessiGrezzi(): Permissions {
     multiCompanyAccesses, selectedMultiCompanyId,
     effectiveCompany,
   } = useAuth();
-  const queryClient = useQueryClient();
   const effectiveCompanyId = effectiveCompany?.id ?? selectedMultiCompanyId ?? impersonatedCompanyId ?? null;
 
   // Per il commercialista: access_mode della delega (accountant_company_access), che decide se
@@ -830,54 +828,9 @@ function usePermessiGrezzi(): Permissions {
     staleTime: 60 * 1000,
   });
 
-  // Item 10: Realtime invalidation — if an admin updates this user's permissions,
-  // invalidate the cache so the new permissions take effect without a page reload.
-  // Esteso a multi_company_user: anche loro hanno una riga staff_permissions.
-  useEffect(() => {
-    if (!needsStaffPermsFetch || !user?.id) return;
-
-    if (!effectiveCompanyId) return;
-    // Un canale per utente, azienda e cache. Il suffisso evita riuso durante la chiusura.
-    return shareSubscription(queryClient, `staff-permissions:${user.id}:${effectiveCompanyId}`, () => {
-      const channelUid =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `${user.id}-${Math.round(Math.random() * 1e9)}`;
-
-      const invalidate = () => {
-        queryClient.invalidateQueries({ queryKey: ["staff-permissions", user.id, effectiveCompanyId] });
-      };
-
-      // La realtime invalidation è best-effort: un suo errore NON deve mai
-      // crashare l'area azienda. Wrap difensivo in try/catch.
-      let channel: ReturnType<typeof supabase.channel> | null = null;
-      try {
-        const filter = `user_id=eq.${user.id}`;
-        channel = supabase
-          .channel(`staff-permissions-${channelUid}`)
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .on("postgres_changes", { event: "INSERT", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .on("postgres_changes", { event: "DELETE", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .subscribe();
-      } catch (e) {
-        logger.error("staff-permissions realtime subscribe failed (non-bloccante):", e);
-      }
-
-      return () => {
-        if (channel) {
-          try {
-            supabase.removeChannel(channel);
-          } catch {
-            /* canale già rimosso — silenzioso */
-          }
-        }
-      };
-    });
-  }, [user?.id, effectiveCompanyId, needsStaffPermsFetch, queryClient]);
-
   // Solo se non c'è niente di già letto (18/12/2026): la rilettura ogni 30 secondi che fallisce per un attimo
   // di rete sostituiva tutta la pagina con «Permessi non verificati», e si portava via i pop-up aperti.
-  // Con permessi già letti si resta su quelli; i cambi veri arrivano dal canale in tempo reale e dalla
+  // Con permessi già letti si resta su quelli; i cambi veri arrivano dalla
   // rilettura successiva, e il database controlla comunque ogni scrittura.
   const permissionsLoadError = permissionsIsError && !permissions
     ? (permissionsError instanceof Error ? permissionsError.message : "Errore nella verifica permessi")

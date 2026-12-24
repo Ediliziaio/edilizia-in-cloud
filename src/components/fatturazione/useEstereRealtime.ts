@@ -32,7 +32,9 @@ export function useEstereRealtime(company:string){
    };
    let recupero:ReturnType<typeof setTimeout>|undefined;
    const channel=supabase.channel("estere-"+company+"-"+crypto.randomUUID());
-   for(const table of ["documenti_fiscali","fatture_ricevute","company_costs","note_credito_storni"])
+   // Solo tabelle pubblicate: una che non lo è fa rifiutare tutto il canale (note_credito_storni non
+   // lo è; le sue modifiche passano comunque da finanza_revisioni).
+   for(const table of ["documenti_fiscali","fatture_ricevute","company_costs"])
      channel.on("postgres_changes",{event:"*",schema:"public",table,filter:"company_id=eq."+company},refresh);
    channel.subscribe(status=>{
      if(!active)return;
