@@ -317,6 +317,7 @@ export function ForecastWorkspace({
 }) {
   const tr = useT();
   const { scenarios: puoVedereScenari, exportMovements } = useForecastReportsAuthorization();
+  const schedeVisibili = TABS.filter(([id]) => id !== "scenari" || puoVedereScenari);
   const data = useMemo(() => conRigheNascoste(letto), [letto]);
   const telefono = useIsMobile(640);
   const schermoStretto = useIsMobile(1024);
@@ -2067,7 +2068,7 @@ export function ForecastWorkspace({
       <Tabs value={f.tab} onValueChange={scegliScheda} className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <TabsList className="h-auto max-w-full justify-start overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {TABS.map(([value, label]) => <TabsTrigger key={value} value={value} className="text-xs">{tr(label)}</TabsTrigger>)}
+            {schedeVisibili.map(([value, label]) => <TabsTrigger key={value} value={value} className="text-xs">{tr(label)}</TabsTrigger>)}
           </TabsList>
           <ComandiPagina azioni={comandi} />
         </div>
@@ -2082,7 +2083,7 @@ export function ForecastWorkspace({
         icona={TrendingUp}
         schede={{
           label: tr("Previsionale di cassa"),
-          voci: TABS.filter(([id]) => id !== "scenari" || puoVedereScenari).map(([id, label, icon]) => ({ id, label: tr(label), icon })),
+          voci: schedeVisibili.map(([id, label, icon]) => ({ id, label: tr(label), icon })),
           scelta: f.tab,
           onCambia: scegliScheda,
           fitta: true,

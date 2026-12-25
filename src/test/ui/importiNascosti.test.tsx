@@ -1,3 +1,4 @@
+import * as autorizzazioni from "@/hooks/useForecastReportsAuthorization";
 /** Chi non ha «Importi di vendita» vede «—» e il motivo: mai zero, mai un totale a metà (24/12/2026). */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
@@ -23,7 +24,7 @@ import { numeriInCima } from "@/pages/azienda/ComeStiamoAndando";
 import { forecastFixture } from "@/test/fixtures/forecastDataset";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false, canViewForecast: true }) }));
 const previsione = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/hooks/useForecastLedger", () => ({ useForecastLedger: () => ({ data: previsione.data, isPending: false, isError: false }) }));
 vi.mock("@tanstack/react-query", async (vera) => ({ ...(await vera<object>()), useQueryClient: () => ({ refetchQueries: vi.fn() }) }));
@@ -100,6 +101,21 @@ describe("Previsionale di cassa", () => {
     expect(screen.getByText("Entrate:").closest("span")).toHaveTextContent("Entrate: —");
     expect(screen.getByText("Uscite:").closest("span")).toHaveTextContent(/12\.000,00/);
     senzaZeri();
+  });
+
+  it("una revoca degli scenari vale anche per il collegamento diretto con importi nascosti", () => {
+    const permessi = vi.spyOn(autorizzazioni, "useForecastReportsAuthorization").mockReturnValue({
+      forecast: true, scenarios: false, reports: false, reportDetail: false, reportExport: false, exportMovements: false,
+    });
+    try {
+      apri("/?scheda=scenari");
+    } finally {
+      permessi.mockRestore();
+    }
+    expect(screen.getByRole("tab", { name: /Panoramica/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("rowheader", { name: /^Incassi puntuali/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Scenari/ })).toBeNull();
+    expect(screen.queryByText("Confronta scenari")).toBeNull();
   });
 
   it("scenari e settimane: saldi e fabbisogno «—», non «Non disponibile»", () => {
