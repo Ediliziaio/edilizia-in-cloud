@@ -13529,7 +13529,6 @@ const dizionario: Dizionario = {
   "Inseriscila nel profilo": "Agregala en el perfil",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribí para encontrar los demás.",
   "Puoi tenere al massimo {n} preferiti": "Podés tener como máximo {n} favoritos",
-  "Tocca le app da tenere in cima": "Tocá las apps que querés tener arriba",
   "Quale scheda compili?": "¿Qué ficha completás?",
   "Vostro": "Suyo",
   "Portami da {nome}": "Llevame a {nome}",

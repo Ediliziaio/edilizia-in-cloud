@@ -81269,7 +81269,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "Keep open",
   "Chiudi da solo": "Close automatically",
   "Puoi tenere al massimo {n} preferiti": "You can keep up to {n} favourites",
-  "Tocca le app da tenere in cima": "Tap the apps to keep at the top",
   "Un lavoro, un cantiere: va bene quasi sempre.": "One job, one site: right almost every time.",
   "Solo manodopera per un'altra impresa.": "Labour only, for another company.",
   "Un lavoro per la tua azienda: capannone, showroom.": "A job for your own company: warehouse, showroom.",

@@ -81551,7 +81551,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "Ține deschis",
   "Chiudi da solo": "Închide automat",
   "Puoi tenere al massimo {n} preferiti": "Poți păstra cel mult {n} favorite",
-  "Tocca le app da tenere in cima": "Atinge aplicațiile de ținut sus",
   "Un lavoro, un cantiere: va bene quasi sempre.": "O lucrare, un șantier: potrivit aproape mereu.",
   "Solo manodopera per un'altra impresa.": "Doar manoperă pentru altă firmă.",
   "Un lavoro per la tua azienda: capannone, showroom.": "O lucrare pentru firma ta: hală, showroom.",

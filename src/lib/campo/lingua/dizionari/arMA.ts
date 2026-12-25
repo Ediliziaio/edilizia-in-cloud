@@ -81269,7 +81269,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "خليه مفتوح",
   "Chiudi da solo": "سدّو بوحدو",
   "Puoi tenere al massimo {n} preferiti": "تقدر تخلّي {n} مفضلين على الأكثر",
-  "Tocca le app da tenere in cima": "برك على التطبيقات اللي بغيتي يبقاو الفوق",
   "Un lavoro, un cantiere: va bene quasi sempre.": "خدمة وحدة وشانطي واحد: مناسبة تقريبا ديما.",
   "Solo manodopera per un'altra impresa.": "غير اليد العاملة لشركة أخرى.",
   "Un lavoro per la tua azienda: capannone, showroom.": "خدمة للشركة ديالك: هنكار ولا معرض.",

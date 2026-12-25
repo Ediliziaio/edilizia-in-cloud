@@ -5,13 +5,13 @@
  *
  * v8.6.69 (2026-05-26) — UX upgrade:
  *   1) Colori per categoria (CRUSCOTTO blu, CANTIERI orange, FINANZA verde, etc.)
- *   2) «Preferiti» e «Aperti di recente» in cima, gli stessi del menu laterale (useMenuPersonale)
+ *   2) «Aperti di recente» in cima, gli stessi del menu laterale (useMenuPersonale). I preferiti stanno solo sul computer
  *   3) Badge notifiche su icone (chat/email/attività non letti)
  *   4) Layout compatto: meno padding verticale → +30% info a colpo d'occhio
  */
 import { useMemo, useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, ChevronRight, X, Search, Star, Settings as SettingsIcon } from "lucide-react";
+import { ChevronRight, X, Search, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { macroAreas, type NavItem } from "@/lib/sidebarConfig";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -21,7 +21,7 @@ import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
 import { useVociTelefono } from "@/hooks/useVociTelefono";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, siPuoPreferire, useMenuPersonale, useNomiSchede } from "@/hooks/useMenuPersonale";
+import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, useMenuPersonale, useNomiSchede } from "@/hooks/useMenuPersonale";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -224,9 +224,6 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
   const { notifications } = useNotifications(open);
   const location = useLocation();
   const [search, setSearch] = useState("");
-  /** Si stanno scegliendo i preferiti: toccare un riquadro mette o toglie la stella invece di aprirlo.
-   *  Intanto le righe in cima restano com'erano all'inizio: se crescessero, il resto scapperebbe da sotto il dito. */
-  const [scelta, setScelta] = useState<{ preferiti: string[]; recenti: string[] } | null>(null);
 
   const areeVisibili = useMemo(() => {
     return macroAreas
@@ -271,14 +268,13 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
 
   const conSilvio = areeVisibili.some((a) => a.items.some((i) => i.url === SILVIO));
   const vociVisibili = useMemo(() => areeVisibili.flatMap((a) => a.items), [areeVisibili]);
-  const menu = useMenuPersonale(vociVisibili, !permissions.isLoading && !gatingLoading, RECENTI_SUL_TELEFONO);
-  const nomeDi = useNomiSchede([...new Set([...menu.preferiti, ...menu.recenti, ...(scelta?.preferiti ?? [])])], open);
+  const menu = useMenuPersonale(vociVisibili, !permissions.isLoading && !gatingLoading, RECENTI_SUL_TELEFONO, false);
+  const nomeDi = useNomiSchede(menu.recenti, open);
   const areaDi = (url: string) => areeVisibili.find((a) => a.items.some((i) => i.url === url))?.id ?? null;
 
   const chiudi = useCallback(() => {
     onOpenChange(false);
     setSearch("");
-    setScelta(null);
   }, [onOpenChange]);
 
   /**
@@ -298,8 +294,6 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
       (item.url === "/azienda/cruscotto" && location.pathname.startsWith("/azienda/cruscotto"));
     const tone = (areaId && AREA_TONES[areaId]) || DEFAULT_TONE;
     const badge = scheda ? 0 : badgeForUrl(item.url, notifications);
-    const conStella = areaId !== "area_impostazioni" && siPuoPreferire(item.url);
-    const preferito = menu.ePreferito(k);
 
     const contenuto = (
       <>
@@ -317,15 +311,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
               )}
             />
           </div>
-          {scelta && conStella && (
-            <span className={cn(
-              "absolute -end-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full border bg-background shadow-sm",
-              preferito ? "border-orange-300 text-orange-500" : "border-border text-muted-foreground",
-            )}>
-              <Star className={cn("h-3.5 w-3.5", preferito && "fill-current")} />
-            </span>
-          )}
-          {!scelta && badge > 0 && (
+          {badge > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white rounded-full flex items-center justify-center text-[9px] font-bold leading-none ring-2 ring-background">
               {badge > 9 ? "9+" : badge}
             </span>
@@ -344,19 +330,10 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
       </>
     );
     const classe = "flex flex-col items-center gap-1 min-w-0 rounded-xl py-1 active:scale-95 transition-transform";
-    if (scelta) {
-      return (
-        <button key={k} type="button" disabled={!conStella} aria-pressed={conStella ? preferito : undefined}
-          aria-label={conStella ? t("Aggiungi {nome} ai preferiti", { nome }) : nome}
-          onClick={() => menu.alterna(k)} className={cn(classe, "disabled:opacity-40")}>
-          {contenuto}
-        </button>
-      );
-    }
     return <Link key={k} to={itemUrl} onClick={chiudi} className={classe}>{contenuto}</Link>;
   };
 
-  /** «Preferiti» o «Aperti di recente»: non durante la ricerca, e senza la riga se non c'è niente. */
+  /** «Aperti di recente»: non durante la ricerca, e senza la riga se non c'è niente. */
   const renderPersonali = (titolo: string, voci: string[]) => {
     if (gatingLoading || search.trim()) return null;
     const riquadri = voci.map((k) => {
@@ -388,21 +365,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="flex items-center justify-between px-3 sm:px-5 pt-3 sm:pt-5 pb-2">
-            {scelta
-              ? <p role="status" className="min-w-0 text-[13px] font-medium leading-tight text-foreground">{t("Tocca le app da tenere in cima")}</p>
-              : <h2 className="text-lg font-bold text-foreground">{t("Altro")}</h2>}
-            <button
-              type="button"
-              aria-pressed={!!scelta}
-              onClick={() => setScelta(scelta ? null : { preferiti: menu.preferiti, recenti: menu.recenti })}
-              className={cn(
-                "ms-auto me-1 flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors",
-                scelta ? "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200" : "text-muted-foreground hover:bg-muted",
-              )}
-            >
-              {scelta ? <Check className="h-4 w-4" /> : <Star className="h-4 w-4" />}
-              {scelta ? t("Fatto") : t("Preferiti")}
-            </button>
+            <h2 className="text-lg font-bold text-foreground">{t("Altro")}</h2>
             <button
               onClick={chiudi}
               className="w-10 h-10 -mr-1 rounded-full flex items-center justify-center hover:bg-muted active:bg-muted/70 transition-colors"
@@ -428,7 +391,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
           </div>
 
           {/* Silvio sta qui dal 25/12/2026: non più in mezzo alla barra in basso, dove serve il «+». */}
-          {conSilvio && !scelta && !search.trim() && (
+          {conSilvio && !search.trim() && (
             <Link to="/azienda/silvio-ai" onClick={chiudi} className="mx-3 mb-2 flex min-h-12 items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50/60 px-3 text-foreground active:bg-orange-100 sm:mx-5 dark:border-orange-500/30 dark:bg-orange-500/10">
               <span className="flex h-11 w-9 shrink-0 items-end overflow-hidden"><SilvioVivo altezza={46} /></span>
               <span className="min-w-0 flex-1 text-sm font-semibold">{t("Chiedi a Silvio")}</span>
@@ -456,8 +419,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
               </div>
             )}
 
-            {renderPersonali(t("Preferiti"), (scelta ?? menu).preferiti)}
-            {renderPersonali(t("Aperti di recente"), (scelta ?? menu).recenti)}
+            {renderPersonali(t("Aperti di recente"), menu.recenti)}
 
             {!gatingLoading && filteredAreas.map((area) => {
               const tone = AREA_TONES[area.id] || DEFAULT_TONE;

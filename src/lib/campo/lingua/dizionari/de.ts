@@ -81269,7 +81269,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "Offen halten",
   "Chiudi da solo": "Automatisch schließen",
   "Puoi tenere al massimo {n} preferiti": "Du kannst höchstens {n} Favoriten haben",
-  "Tocca le app da tenere in cima": "Tippe auf die Apps, die oben bleiben sollen",
   "Un lavoro, un cantiere: va bene quasi sempre.": "Ein Auftrag, eine Baustelle: passt fast immer.",
   "Solo manodopera per un'altra impresa.": "Nur Arbeitsleistung für eine andere Firma.",
   "Un lavoro per la tua azienda: capannone, showroom.": "Ein Auftrag für Ihre eigene Firma: Halle, Showroom.",

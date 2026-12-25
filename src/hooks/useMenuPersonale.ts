@@ -67,8 +67,10 @@ export interface MenuPersonale {
 /**
  * `voci`: le pagine che l'utente può aprire adesso, già filtrate da chi monta il menu (permessi, piano, azienda).
  * `pronto`: permessi e piano sono arrivati; prima non si mostra e non si segna niente.
+ * `conPreferiti`: falso sul telefono, dove i preferiti non si vedono (solo sul computer): lì un preferito aperto da poco
+ * resta fra i recenti, altrimenti sparirebbe.
  */
-export function useMenuPersonale(voci: NavItem[], pronto: boolean, quantiRecenti?: number): MenuPersonale {
+export function useMenuPersonale(voci: NavItem[], pronto: boolean, quantiRecenti?: number, conPreferiti = true): MenuPersonale {
   const t = useT();
   const { chiave, salvato } = useMenuSalvato();
   const { pathname, search } = useLocation();
@@ -77,8 +79,8 @@ export function useMenuPersonale(voci: NavItem[], pronto: boolean, quantiRecenti
 
   const preferiti = useMemo(() => salvato.preferiti.filter((k) => voce(k)), [salvato, voce]);
   const recenti = useMemo(
-    () => recentiInVista(salvato.recenti, (k) => !!voce(k) && !salvato.preferiti.includes(k), quantiRecenti),
-    [salvato, voce, quantiRecenti],
+    () => recentiInVista(salvato.recenti, (k) => !!voce(k) && !(conPreferiti && salvato.preferiti.includes(k)), quantiRecenti),
+    [salvato, voce, quantiRecenti, conPreferiti],
   );
   const scheda = schedaDaIndirizzo(pathname)?.k;
   const pagina = useMemo(() => paginaDelMenu(pathname, search, [...perIndirizzo.keys()]), [pathname, search, perIndirizzo]);

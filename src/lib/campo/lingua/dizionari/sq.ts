@@ -81531,7 +81531,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "Mbaje hapur",
   "Chiudi da solo": "Mbylle vetë",
   "Puoi tenere al massimo {n} preferiti": "Mund të mbash deri në {n} të preferuara",
-  "Tocca le app da tenere in cima": "Prek aplikacionet që do të mbash lart",
   "Un lavoro, un cantiere: va bene quasi sempre.": "Një punë, një kantier: e duhura pothuajse gjithmonë.",
   "Solo manodopera per un'altra impresa.": "Vetëm krah pune për një firmë tjetër.",
   "Un lavoro per la tua azienda: capannone, showroom.": "Një punë për firmën tënde: hangar, showroom.",

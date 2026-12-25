@@ -81269,7 +81269,6 @@ const dizionario: Dizionario = {
   "Tieni aperto": "Mantener abierto",
   "Chiudi da solo": "Cerrar automáticamente",
   "Puoi tenere al massimo {n} preferiti": "Puedes tener como máximo {n} favoritos",
-  "Tocca le app da tenere in cima": "Toca las apps que quieres tener arriba",
   "Un lavoro, un cantiere: va bene quasi sempre.": "Un trabajo, una obra: sirve casi siempre.",
   "Solo manodopera per un'altra impresa.": "Solo mano de obra para otra empresa.",
   "Un lavoro per la tua azienda: capannone, showroom.": "Un trabajo para tu empresa: nave, showroom.",
