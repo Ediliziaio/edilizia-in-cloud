@@ -852,7 +852,8 @@ export default function ProgrammazioneGiornata() {
             {vistaDellaGiornata && <>
             <details className="relative">
             <summary aria-label="Strumenti" className="flex h-8 cursor-pointer list-none items-center justify-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-xs font-medium hover:bg-muted max-sm:w-8 max-sm:px-0 [&::-webkit-details-marker]:hidden"><Wrench className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:hidden">Strumenti</span></summary>
-            <div className="absolute top-full z-30 right-0 mt-2 flex w-72 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+            {/* 40: si apre sopra la barra delle viste, che resta ferma a 35 (.eic-barra-fissa). */}
+            <div className="absolute top-full z-40 right-0 mt-2 flex w-72 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
             {strumenti}
             </div></details>
             <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className={cn(BOTTONE_SECONDARIO, "max-sm:w-8 max-sm:px-0")} disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle aria-hidden="true" /><span className="max-sm:hidden"><span className="max-lg:hidden">Riepilogo e messaggio</span><span className="lg:hidden">Messaggio</span></span></Button>
