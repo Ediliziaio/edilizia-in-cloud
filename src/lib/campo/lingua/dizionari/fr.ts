@@ -82041,5 +82041,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 poste modifié",
   "{n} voci modificate": "{n} postes modifiés",
   "Ripeti la modifica annullata": "Rétablir la modification annulée",
+  "Riepilogo della verifica": "Résumé de la vérification",
+  "Con una fonte": "Avec une source",
+  "Costo e margine": "Coût et marge",
+  "{letture} letture, nessun costo AI": "{letture} lectures, aucun coût d’IA",
+  "Quantità e prezzi ci sono tutti": "Toutes les quantités et tous les prix sont là",
 };
 export default dizionario;

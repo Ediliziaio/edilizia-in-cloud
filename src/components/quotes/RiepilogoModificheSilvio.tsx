@@ -40,7 +40,7 @@ export function RiepilogoModificheSilvio({ open, inline, applying, disabled, onB
   const t = useT();
   const titolo = useRef<HTMLHeadingElement>(null);
   return <Dialog open={open} onOpenChange={aperto => { if (!aperto && !applying) onBack(); }}>
-    <DialogContent struttura="scorrevole" ampiezza="spazio" className="silvio-riepilogo" overlayClassName="bg-slate-900/30"
+    <DialogContent struttura="scorrevole" ampiezza="spazio" className="silvio-riepilogo foglio-bianco" overlayClassName="bg-slate-900/30"
       onOpenAutoFocus={event => { event.preventDefault(); titolo.current?.focus({ preventScroll: true }); }}>
       <DialogHeader>
         <div>

@@ -82041,5 +82041,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "بند واحد تبدل",
   "{n} voci modificate": "{n} بنود تبدلو",
   "Ripeti la modifica annullata": "رجع التعديل اللي تلغا",
+  "Riepilogo della verifica": "ملخص المراجعة",
+  "Con una fonte": "عندها مصدر",
+  "Costo e margine": "التكلفة والهامش",
+  "{letture} letture, nessun costo AI": "{letture} قراءة، بلا تكلفة ذكاء اصطناعي",
+  "Quantità e prezzi ci sono tutti": "كل الكميات والأثمنة موجودة",
 };
 export default dizionario;

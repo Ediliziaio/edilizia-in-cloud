@@ -82041,5 +82041,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 item changed",
   "{n} voci modificate": "{n} items changed",
   "Ripeti la modifica annullata": "Redo the undone change",
+  "Riepilogo della verifica": "Check summary",
+  "Con una fonte": "With a source",
+  "Costo e margine": "Cost and margin",
+  "{letture} letture, nessun costo AI": "{letture} lookups, no AI cost",
+  "Quantità e prezzi ci sono tutti": "All quantities and prices are there",
 };
 export default dizionario;

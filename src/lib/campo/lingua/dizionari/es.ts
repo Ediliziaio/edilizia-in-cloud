@@ -82041,5 +82041,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 partida modificada",
   "{n} voci modificate": "{n} partidas modificadas",
   "Ripeti la modifica annullata": "Rehacer el cambio deshecho",
+  "Riepilogo della verifica": "Resumen de la verificación",
+  "Con una fonte": "Con una fuente",
+  "Costo e margine": "Coste y margen",
+  "{letture} letture, nessun costo AI": "{letture} lecturas, sin coste de IA",
+  "Quantità e prezzi ci sono tutti": "Están todas las cantidades y los precios",
 };
 export default dizionario;

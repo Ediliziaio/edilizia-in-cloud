@@ -82303,5 +82303,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 zë u ndryshua",
   "{n} voci modificate": "{n} zëra u ndryshuan",
   "Ripeti la modifica annullata": "Ribëj ndryshimin e anuluar",
+  "Riepilogo della verifica": "Përmbledhja e verifikimit",
+  "Con una fonte": "Me një burim",
+  "Costo e margine": "Kosto dhe marzhi",
+  "{letture} letture, nessun costo AI": "{letture} lexime, pa kosto AI",
+  "Quantità e prezzi ci sono tutti": "Të gjitha sasitë dhe çmimet janë aty",
 };
 export default dizionario;

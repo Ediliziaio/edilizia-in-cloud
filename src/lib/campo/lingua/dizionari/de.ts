@@ -82041,5 +82041,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 Position geändert",
   "{n} voci modificate": "{n} Positionen geändert",
   "Ripeti la modifica annullata": "Rückgängig gemachte Änderung wiederholen",
+  "Riepilogo della verifica": "Übersicht der Prüfung",
+  "Con una fonte": "Mit einer Quelle",
+  "Costo e margine": "Kosten und Marge",
+  "{letture} letture, nessun costo AI": "{letture} Abfragen, keine KI-Kosten",
+  "Quantità e prezzi ci sono tutti": "Alle Mengen und Preise sind vorhanden",
 };
 export default dizionario;

@@ -82323,5 +82323,10 @@ const dizionario: Dizionario = {
   "1 voce modificata": "1 poziție modificată",
   "{n} voci modificate": "{n} poziții modificate",
   "Ripeti la modifica annullata": "Refă modificarea anulată",
+  "Riepilogo della verifica": "Rezumatul verificării",
+  "Con una fonte": "Cu o sursă",
+  "Costo e margine": "Cost și marjă",
+  "{letture} letture, nessun costo AI": "{letture} citiri, niciun cost AI",
+  "Quantità e prezzi ci sono tutti": "Toate cantitățile și prețurile sunt completate",
 };
 export default dizionario;

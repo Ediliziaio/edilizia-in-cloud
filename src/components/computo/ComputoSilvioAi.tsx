@@ -23,6 +23,18 @@ export const MAX_VOCI_SILVIO = 100;
 const MAX_NOME_CAPITOLO = 300;
 const AnalisiCostiSilvio = lazy(() => import("./AnalisiCostiSilvio"));
 
+/**
+ * La riga con cui la chat legge una voce. La quantità di una voce misurata sta nelle righe di misura, non nel campo «quantità»:
+ * senza dirlo la chat la dava «da definire», mostrava «—» al posto dell'importo e, applicando un prezzo, la toglieva dal totale.
+ * Una detrazione resta «da completare»: la chat non ha il segno meno, e senza segno finirebbe sommata.
+ */
+function rigaPerChat(v: VoceEditor, ordine: number, companyId: string, draftId: string): NativeComputoRow {
+  const riga = rigaDaVoce(v, ordine, companyId, draftId);
+  if (v.misure.length && riga.quantita !== null && !v.progressione_dati && riga.progressione_dati)
+    return { ...riga, progressione_dati: { ...riga.progressione_dati, quantita: { stato: "confermato" } } };
+  return riga;
+}
+
 const cifra = (n: number) => (Number.isFinite(n) ? n.toLocaleString(intlCampo(), { useGrouping: false, maximumFractionDigits: 6 }) : "");
 
 
@@ -95,7 +107,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
 }) {
   const t = useT();
   const titolo = bozza.titolo.trim() || "Preventivo con computo";
-  const righeCorrenti = useMemo(() => bozza.voci.map((v, i) => rigaDaVoce(v, i, companyId, draftId)), [bozza.voci, companyId, draftId]);
+  const righeCorrenti = useMemo(() => bozza.voci.map((v, i) => rigaPerChat(v, i, companyId, draftId)), [bozza.voci, companyId, draftId]);
   const [seme] = useState(() => {
     try {
       const base = cloneWizardDraft(righeCorrenti);

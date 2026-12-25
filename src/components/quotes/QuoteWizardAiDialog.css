@@ -594,3 +594,31 @@ button.quote-computo-totale-avviso:hover { background: #ffedd5; }
   .quote-wizard-ai-computo .quote-computo-chat-actions button { min-height: 44px; }
   .quote-wizard-ai-computo .quote-computo-totale [data-forte] dd { font-size: 19px; }
 }
+
+/* Finestra del computo (25/12/2026): più lavorazioni in vista, campi che si accendono solo quando servono. */
+@media (min-width: 621px) {
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-cme-nome > button { min-height: 0; padding-block: 5px; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-line-heading strong { -webkit-line-clamp: 1; line-height: 1.35; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-line-source { margin-top: 0; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-line > td { padding-block: 3px; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-line > td > input:not(:hover, :focus) { border-color: transparent; background: transparent; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-line > td > input:placeholder-shown { border-color: #f0b27a; background: #fff7ed; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-lines-table th:nth-child(3) { text-align: right; padding-right: 14px; }
+  .quote-wizard-ai-dialog.silvio-nel-computo .quote-computo-lines-table th:nth-child(5) { padding-right: 14px; }
+}
+/* «Riparti da un preventivo»: un elenco, non riquadri dentro un riquadro. */
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] { font-size: 13px; line-height: 1.4; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] > div:first-child > button { font-size: 13px; font-weight: 600; color: #1b468c; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] input:not([type=checkbox]) { min-height: 36px; border-radius: 9px; font-size: 14px; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] button[aria-pressed] { margin: 0; padding: 7px 6px; border: 0; border-top: 1px solid #e9eef5; border-radius: 0; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] button[aria-pressed]:first-child { border-top: 0; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] button[aria-pressed]:is(:hover, [aria-pressed=true]) { background: #eef4fd; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] button[aria-pressed] strong { font-size: 13px; }
+.quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] button[aria-pressed] small { color: #536784; font-size: 12px; }
+@media (max-width: 767px) { .quote-wizard-ai-dialog.silvio-nel-computo [aria-label="Riutilizza vecchi preventivi"] input:not([type=checkbox]) { font-size: 16px; } }
+/* La finestra è disegnata solo chiara: nel tema scuro i colori comuni tornano chiari qui dentro, se no il testo sparisce sul bianco. */
+.dark :is(.silvio-nel-computo, .silvio-riepilogo) {
+  color-scheme: light;
+  --background: 0 0% 100%; --foreground: 0 0% 10%; --card: 0 0% 100%; --card-foreground: 0 0% 10%; --popover: 0 0% 100%; --popover-foreground: 0 0% 10%;
+  --muted: 216 20% 96%; --muted-foreground: 215 16% 47%; --accent: 214 50% 96%; --accent-foreground: 214 52% 25%; --border: 0 0% 86%; --input: 0 0% 84%;
+}

@@ -12,6 +12,7 @@ import { coordinaVerifica, descriviCandidato, memoriaVuota, MAX_VOCI_VERIFICA, t
 import type { DbLettura } from "@/lib/preventivi/coordinatore/agenti";
 import { FASCIA_MARGINE_ABITUALE, margineValido, type VoceRichiesta } from "@/lib/preventivi/coordinatore/tipi";
 import { numeroEditor } from "@/lib/computo/editorNativo";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Label } from "@/components/ui/label";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -130,7 +131,7 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
   };
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="flex max-h-[90dvh] max-w-3xl flex-col gap-3 max-sm:p-3">
+    <DialogContent className="flex max-h-[90dvh] max-w-5xl flex-col gap-3 max-sm:p-3">
       <DialogHeader>
         <DialogTitle>{t("Verifica prezzi e fonti")}</DialogTitle>
         <DialogDescription>
@@ -140,7 +141,7 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
         </DialogDescription>
       </DialogHeader>
       {voci.length > MAX_VOCI_VERIFICA && <p role="alert" className="text-sm text-destructive">{t("La verifica lavora fino a {max} voci: questo preventivo ne ha {n}.", { max: MAX_VOCI_VERIFICA, n: voci.length })}</p>}
-      {vediCosti && <div className="flex flex-wrap items-end gap-x-3 gap-y-1 rounded-md border bg-muted/30 px-2.5 py-2">
+      {vediCosti && <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
         <div className="space-y-1">
           <Label htmlFor="margine-obiettivo" className="text-xs">{t("Margine obiettivo %")}</Label>
           <Input id="margine-obiettivo" className="h-8 w-24" inputMode="decimal" maxLength={6} value={margine}
@@ -156,13 +157,16 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
       {inCorso && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Leggo listini e storico…")}</p>}
       {errore && <p role="alert" className="text-sm text-destructive">{t(errore)}</p>}
       {esito && !inCorso && <>
-        <p className="text-xs text-muted-foreground" data-testid="riepilogo-verifica">
-          {t("{voci} voci · {conFonte} con una fonte{percentuale} · {proposte} proposte · {domande} da completare · {avvisi} da guardare · {letture} letture, nessun costo AI", {
-            voci: esito.misure.vociTotali, conFonte: esito.misure.conFonte,
-            percentuale: esito.misure.percentualeConFonte !== null ? ` (${String(esito.misure.percentualeConFonte).replace(".", ",")}%)` : "",
-            proposte: proposte.length, domande: domande.length, avvisi: avvisi.length, letture: esito.misure.letture,
-          })}
-        </p>
+        <div data-testid="riepilogo-verifica">
+          <FasciaNumeri label={t("Riepilogo della verifica")}>
+            <Dato nome={t("Voci")} valore={esito.misure.vociTotali} />
+            <Dato nome={t("Con una fonte")} valore={esito.misure.conFonte} extra={esito.misure.percentualeConFonte !== null ? `${String(esito.misure.percentualeConFonte).replace(".", ",")}%` : undefined} />
+            <Dato nome={t("Proposte")} valore={proposte.length} />
+            <Dato nome={t("Da completare")} valore={domande.length} tono="fare" />
+            <Dato nome={t("Da guardare")} valore={avvisi.length} tono="fare" />
+          </FasciaNumeri>
+          <span className="sr-only">{t("{letture} letture, nessun costo AI", { letture: esito.misure.letture })}</span>
+        </div>
         {costiAnalisi?.attesa && <p role="status" className="text-xs text-muted-foreground">{t("Carico i costi per verificare il margine…")}</p>}
         {costiAnalisi?.errore && <p role="alert" className="text-xs text-allerta-800">{t("Costi non disponibili: il margine non è calcolabile. Riapri la verifica per riprovare.")}</p>}
         {economiaMostrata && (costiAnalisi || economiaMostrata.vociConCosto > 0) && <p className="text-sm" data-testid="economia-verifica">
@@ -176,11 +180,11 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
           {domande.length > 0 && <section aria-label={t("Da completare")} className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold"><HelpCircle className="h-4 w-4 text-blue-700" />{t("Da completare ({n})", { n: domande.length })}</h3>
-            <ul className="space-y-1.5">{domande.map((d, i) => {
+            <ul className="divide-y rounded-lg border bg-card">{domande.map((d, i) => {
               const v = d.voceId ? perId.get(d.voceId) : undefined;
               const originale = d.voceId ? voci.find(x => x.id === d.voceId) : undefined;
               const campo = d.codice === "quantita_mancante" && originale && !originale.misure.length ? "quantita" as const : d.codice === "prezzo_senza_fonte" ? "prezzi" as const : null;
-              return <li key={`${d.codice}-${d.voceId}-${i}`} className="flex flex-wrap items-center gap-2 rounded-md border bg-white px-2.5 py-1.5 text-sm">
+              return <li key={`${d.codice}-${d.voceId}-${i}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1">{d.testo}</span>
                 {campo && v && <Input className="h-8 w-28" inputMode="decimal" maxLength={20} placeholder={campo === "quantita" ? v.unita || t("quantità") : t("€ per unità")}
                   aria-label={(campo === "quantita" ? t("Quantità di {voce}", { voce: titolo(v) }) : t("Prezzo di {voce}", { voce: titolo(v) }))} value={risposte[campo][v.id] ?? ""}
@@ -191,37 +195,49 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
           </section>}
           {proposte.length > 0 && <section aria-label={t("Proposte")} className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold"><CheckCircle2 className="h-4 w-4 text-emerald-700" />{t("Proposte ({n})", { n: proposte.length })}</h3>
-            <ul className="space-y-1.5">{proposte.map(e => {
+            <div className="overflow-x-auto rounded-lg border bg-card">
+            <table role="table" className="verifica-proposte w-full text-left text-sm md:min-w-[760px]">
+              <thead role="rowgroup" className="bg-muted/60 text-xs text-muted-foreground max-md:sr-only"><tr role="row">
+                <th className="w-9 py-2 pl-3"><span className="sr-only">{t("Scegli")}</span></th>
+                <th className="px-2 py-2 font-medium">{t("Lavorazione")}</th>
+                <th className="w-28 px-2 py-2 text-right font-medium">{t("Prezzo ora")}</th>
+                <th className="w-32 px-2 py-2 text-right font-medium">{t("Prezzo proposto")}</th>
+                <th className="w-24 px-2 py-2 text-right font-medium">{t("Differenza")}</th>
+                {vediCosti && <th className="w-32 px-2 py-2 pr-3 text-right font-medium">{t("Costo e margine")}</th>}
+              </tr></thead>
+              <tbody role="rowgroup" className="divide-y max-md:block">{proposte.map(e => {
               const v = perId.get(e.voceId); const p = e.proposta!;
               if (!v) return null;
               const margineVoce = vediCosti ? costiAnalisi ? economiaEffettiva?.margini.get(e.voceId) ?? null : e.marginePct : null;
               const altre = e.candidati.filter(c => c.id !== e.vendita?.id && c.id !== e.costo?.id);
-              return <li key={e.voceId} className="rounded-md border bg-white px-2.5 py-1.5 text-sm">
-                <label className="flex cursor-pointer items-start gap-2">
-                  <Checkbox className="mt-0.5" checked={accettate.has(e.voceId)} onCheckedChange={si => cambia(e.voceId, si === true)} aria-label={t("Applica la proposta per {voce}", { voce: titolo(v) })} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{titolo(v)}</span>
-                    {p.prezzo !== undefined && <span className="block">
-                      {t("Prezzo:")} {v.prezzo === null ? t("nessuno") : <s className="text-muted-foreground">{euro.format(v.prezzo)}</s>} → <strong>{euro.format(p.prezzo)}</strong>{v.unita ? ` / ${v.unita}` : ""}
-                      {p.suManuale && <span className="ml-2 rounded bg-allerta-100 px-1.5 py-0.5 text-xs text-allerta-900">{t("sostituisce un prezzo scritto a mano")}</span>}
-                    </span>}
-                    {p.costo !== undefined && <span className="block text-muted-foreground">{t("Costo stimato:")} {euro.format(p.costo)}{e.costo ? ` · ${e.costo.etichetta}` : ""}</span>}
-                    <span className="block text-xs text-muted-foreground">
-                      {p.regola ? t("Calcolato: {regola}. Non viene da un listino: confermalo.", { regola: p.regola }) : e.vendita ? t("Fonte: {fonte}", { fonte: `${descriviCandidato(e.vendita)}${e.vendita.condizioni ? ` · ${e.vendita.condizioni}` : ""}` }) : p.fonte}
-                      {margineVoce !== null ? ` ${t("· margine {valore}%", { valore: margineVoce.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}` : ""}
-                    </span>
+              const scarto = p.prezzo !== undefined && v.prezzo ? (p.prezzo / v.prezzo - 1) * 100 : null;
+              return <tr role="row" key={e.voceId} data-scelta={accettate.has(e.voceId) || undefined} className="align-top data-[scelta]:bg-primary/[0.03] max-md:grid max-md:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] max-md:py-1.5">
+                <td role="cell" className="py-2.5 pl-3"><Checkbox className="max-md:h-5 max-md:w-5" checked={accettate.has(e.voceId)} onCheckedChange={si => cambia(e.voceId, si === true)} aria-label={t("Applica la proposta per {voce}", { voce: titolo(v) })} /></td>
+                <td role="cell" className="px-2 py-2 max-md:col-span-3">
+                  <span className="block font-medium">{titolo(v)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {p.regola ? t("Calcolato: {regola}. Non viene da un listino: confermalo.", { regola: p.regola }) : e.vendita ? t("Fonte: {fonte}", { fonte: `${descriviCandidato(e.vendita)}${e.vendita.condizioni ? ` · ${e.vendita.condizioni}` : ""}` }) : p.fonte}
+                    {p.costo !== undefined && e.costo ? ` · ${t("Costo stimato:")} ${e.costo.etichetta}` : ""}
                   </span>
-                </label>
-                {altre.length > 0 && <details className="ml-6 mt-1 text-xs text-muted-foreground">
-                  <summary className="cursor-pointer">{t("Altre fonti trovate ({n})", { n: altre.length })}</summary>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4">{altre.map(c => <li key={c.id}>{c.natura === "costo" ? `${t("Costo ·")} ` : ""}{descriviCandidato(c)}{c.condizioni ? ` · ${c.condizioni}` : ""}{c.selezionabile ? "" : ` ${t("· solo per confronto")}`}</li>)}</ul>
-                </details>}
-              </li>;
-            })}</ul>
+                  {p.suManuale && <span className="block text-xs font-medium text-allerta-800">{t("sostituisce un prezzo scritto a mano")}</span>}
+                  {altre.length > 0 && <details className="mt-0.5 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">{t("Altre fonti trovate ({n})", { n: altre.length })}</summary>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">{altre.map(c => <li key={c.id}>{c.natura === "costo" ? `${t("Costo ·")} ` : ""}{descriviCandidato(c)}{c.condizioni ? ` · ${c.condizioni}` : ""}{c.selezionabile ? "" : ` ${t("· solo per confronto")}`}</li>)}</ul>
+                  </details>}
+                </td>
+                <td role="cell" className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground max-md:col-start-2 max-md:py-0.5 max-md:text-left"><span className="block text-[11px] md:hidden" aria-hidden>{t("Prezzo ora")}</span>{v.prezzo === null ? t("nessuno") : euro.format(v.prezzo)}</td>
+                <td role="cell" className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums max-md:py-0.5 max-md:text-left"><span className="block text-[11px] font-normal text-muted-foreground md:hidden" aria-hidden>{t("Prezzo proposto")}</span>{p.prezzo === undefined ? "—" : <>{euro.format(p.prezzo)}{v.unita ? <span className="ml-1 text-xs font-normal text-muted-foreground">/ {v.unita}</span> : null}</>}</td>
+                <td role="cell" className="whitespace-nowrap px-2 py-2 text-right tabular-nums max-md:py-0.5 max-md:text-left"><span className="block text-[11px] text-muted-foreground md:hidden" aria-hidden>{t("Differenza")}</span>{scarto === null ? "—" : `${scarto > 0 ? "+" : ""}${scarto.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</td>
+                {vediCosti && <td role="cell" className="whitespace-nowrap px-2 py-2 pr-3 text-right tabular-nums max-md:col-span-3 max-md:col-start-2 max-md:py-0.5 max-md:text-left">
+                  {p.costo !== undefined ? euro.format(p.costo) : margineVoce === null ? "—" : null}
+                  {margineVoce !== null && <span className="block text-xs text-muted-foreground max-md:ml-2 max-md:inline">{t("margine {valore}%", { valore: margineVoce.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</span>}
+                </td>}
+              </tr>;
+            })}</tbody></table></div>
           </section>}
           {avvisi.length > 0 && <section aria-label={t("Da guardare")} className="space-y-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-allerta-600" />{t("Da guardare ({n})", { n: avvisi.length })}</h3>
-            <ul className="list-disc space-y-1 pl-5 text-sm">{avvisi.map((a, i) => <li key={`${a.codice}-${a.voceId}-${i}`}>{a.testo}</li>)}</ul>
+            <ul className="divide-y rounded-lg border bg-card text-sm">{avvisi.map((a, i) => <li key={`${a.codice}-${a.voceId}-${i}`} className="px-3 py-2">{a.testo}</li>)}</ul>
           </section>}
           {!domande.length && !proposte.length && !avvisi.length && <p className="text-sm">{t("Niente da proporre: ogni prezzo ha la sua fonte e i controlli non segnalano nulla.")}</p>}
           <p className="text-xs text-muted-foreground">{t("Sono controlli su ciò che è scritto: non dicono se manca una lavorazione che nessuno ha indicato.")}</p>
