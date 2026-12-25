@@ -56,6 +56,7 @@ import { format } from "date-fns";
 import { annualComparisonPeriod, comparableOrderMonths, orderChartMonthFilter, orderCreatedMonth } from "@/lib/orders/monthlyChart";
 import { OrdersMarginSummary } from "@/components/orders/OrdersMarginSummary";
 import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
+import { StrisciaRiepilogo, numeriStriscia } from "@/components/orders/telefono/StrisciaRiepilogo";
 import { directMarginSummary, groupedSummaryCards, margineCantieriAFine } from "@/lib/orders/summaryIndicators";
 import { useOrdersPayables } from "@/hooks/useOrdersPayables";
 const OrdersMonthlyChart = lazy(() => import("@/components/orders/OrdersMonthlyChart"));
@@ -317,6 +318,8 @@ function OrdersListInner() {
   // Il riepilogo blu è sempre aperto, anche da telefono (decisione del founder, 23/11/2026):
   // prima da telefono stava dietro un bottone «Riepilogo» chiuso.
   const riepilogoVisibile = true;
+  // Telefono: il riepilogo parte chiuso in una riga, così le commesse cominciano subito sotto la ricerca.
+  const [riepilogoAperto, setRiepilogoAperto] = useState(false);
   const riepilogoRef = useRef<HTMLElement>(null);
   useEffect(() => seguiLuce(riepilogoRef.current), []);
   // Visibile al primo accesso; conserva la scelta esplicita di nasconderlo.
@@ -1540,6 +1543,11 @@ function OrdersListInner() {
   const lordoIncassato = riepilogoPeriodo?.gross.collected;
   const lordoResiduo = riepilogoPeriodo?.gross.pending;
   const quotaIncassata = lordoIncassato != null && lordoResiduo != null && lordoIncassato + lordoResiduo > 0 ? Math.max(0, lordoIncassato) / (Math.max(0, lordoIncassato) + Math.max(0, lordoResiduo)) * 100 : null;
+  const attesaRiquadro = (id: RiquadroRiepilogo) => {
+    const voce = CATALOGO_RIQUADRI.find((c) => c.id === id);
+    return voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
+      : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
+  };
   const valoriRiepilogo = useMemo(() => {
     const euro = (n: number) => n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
     const periodo = selectedMonthLabel ?? (isYearCorrente ? String(currentYear) : t("del periodo"));
@@ -1909,7 +1917,10 @@ function OrdersListInner() {
       </PannelloFiltri>
 
       <section id="riepilogo-commesse" aria-labelledby="titolo-riepilogo-commesse" hidden={!riepilogoVisibile} ref={riepilogoRef} className="eic-workspace">
-        {riepilogoVisibile && <div className={`grid gap-3 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
+        {isMobile && <StrisciaRiepilogo aperto={riepilogoAperto} onCambia={() => setRiepilogoAperto((a) => !a)} errore={isGlobalStatsError || isStatusesError}
+          voci={numeriStriscia(riquadriRiepilogo).map((id) => ({ id, nome: valoriRiepilogo[id].titolo, inAttesa: attesaRiquadro(id),
+            valore: id === "da_incassare" && riepilogoPeriodo?.gross.pending == null ? "—" : valoriRiepilogo[id].valore }))} />}
+        {riepilogoVisibile && (!isMobile || riepilogoAperto) && <div className={`grid gap-3 max-md:mt-2 ${analisiAperta && orderPerms.canViewOrderAmounts && !isMobile ? "xl:grid-cols-2" : ""}`}>
           {/* Due pannelli staccati, riepilogo e grafico, col filo di luce delle pagine «vetro» (scelta dell'utente, 23/12/2026). */}
           <div className="flex min-w-0 flex-col rounded-xl border bg-card p-3 lg:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1942,9 +1953,7 @@ function OrdersListInner() {
             {!isGlobalStatsError && !isStatusesError && <div className={`numeri-riepilogo mt-2.5 grid flex-1 grid-cols-1 gap-2 min-[360px]:grid-cols-2 md:max-lg:grid-cols-4 ${analisiAperta ? "" : "xl:grid-cols-4"}`}>
               {riquadriRiepilogo.map((id) => {
                 const v = valoriRiepilogo[id];
-                const voce = CATALOGO_RIQUADRI.find(c => c.id === id);
-                const inAttesa = voce?.gruppo !== "commesse" ? numeriGeneraliPending : id === "fatturato" ? !elencoInizializzato || billingLoading
-                  : isEconomicStatsLoading || ((voce?.permesso === "costi" || voce?.permesso === "margini") && scopeMarginsPending);
+                const inAttesa = attesaRiquadro(id);
                 const ring = id === "incassato" && quotaIncassata != null ? { value: quotaIncassata, label: t("Incassato sul totale acquisito"), color: "arancio" as const, didascalia: t("incassato"),
                     spiegazione: t("Su 100 € acquisiti (IVA inclusa) ne hai già incassati {n}.", { n: String(Math.round(quotaIncassata)) }) }
                   // Costi: quanto del venduto se ne va in costi diretti, sulle stesse commesse con cui si calcola il margine.

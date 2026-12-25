@@ -7,9 +7,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatTreasuryCurrency as money } from "@/lib/treasury";
 import type { MeseScadenze, ScadenzarioSummary } from "@/hooks/useScadenzario";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export function TreasuryDueSummary({ company }: { company: string }) {
   const t = useT();
+  // «periodo=all» lo Scadenzario non lo conosce e apre il mese in corso: la cifra è di tutta l'azienda, l'elenco no.
+  // Corretto dal telefono (25/12/2026); da computer il rimando è ancora quello di prima.
+  const isMobile = useIsMobile();
   // La stessa lettura dello Scadenzario: la vecchia get_scadenzario_summary non divide gli scaduti
   // fra incassi e pagamenti, e qui i due riquadri dicevano sempre «Non disponibile» (24/12/2026).
   const q = useQuery({
@@ -50,14 +54,14 @@ export function TreasuryDueSummary({ company }: { company: string }) {
     );
   const s = q.data;
   const voce = (nome: string, v: number | null | undefined, vista: string, tono?: "fare" | "urgente") => (
-    <Dato nome={nome} tono={tono} to={`/azienda/scadenzario?vista=${vista}&periodo=all`}
+    <Dato nome={nome} tono={tono} to={`/azienda/scadenzario?vista=${vista}&periodo=${isMobile ? "anno&anno=all" : "all"}`}
       valore={v === undefined ? t("Non disponibile") : v === null ? "—" : formatEuroRiquadro(v)}
       spiega={v === null ? t("Importi non visibili con i tuoi permessi") : v === undefined ? undefined : money(v)} />
   );
   return (
     <FasciaNumeri label={t("Scadenze e impegni")} titolo={t("Scadenze")} icona={CalendarClock}
       nota={t("Tutta l’azienda · importi ancora aperti in scadenzario, separati dai saldi bancari.")}
-      destra={<Link to="/azienda/scadenzario" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">{t("Apri scadenzario")}<ArrowRight className="h-3 w-3" /></Link>}>
+      destra={<Link to="/azienda/scadenzario" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline max-md:min-h-11 max-md:text-sm">{t("Apri scadenzario")}<ArrowRight className="h-3 w-3" /></Link>}>
       {voce(t("Da incassare"), s.entrate_previste, "da_incassare")}
       {voce(t("Incassi scaduti"), s.scadute_entrata_amount, "scadute", "fare")}
       {voce(t("Da pagare"), s.uscite_previste, "da_pagare")}

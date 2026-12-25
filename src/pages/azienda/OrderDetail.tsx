@@ -187,6 +187,7 @@ import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDi
 import { OrderQuickActions } from "@/components/orders/OrderQuickActions";
 import { OrderOperationalPanel } from "@/components/orders/OrderOperationalPanel";
 import { OrderFilesDialog } from "@/components/orders/OrderFilesDialog";
+import { AzioniSubito } from "@/components/orders/telefono/AzioniSubito";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useVertical } from "@/hooks/useVertical";
@@ -1794,6 +1795,8 @@ function OrderDetailInner() {
         >
           <OrderDetailNavigation selected={activeTab} operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
           {isMobile && <DatiCommessaTelefono orderCode={order.order_code || "—"} nomeCliente={nomeCliente} referente={referente} orderType={order.order_type} dataCreazione={order.created_at} />}
+          {isMobile && activeTab === "panoramica" && <AzioniSubito senzaCliente={interna} telefono={order.customer?.phone || order.client_phone}
+            indirizzo={order.indirizzo_lavori || order.work_address} onDocumenti={() => setFilesOpen(true)} onPreparaDocumenti={() => inAnticipo("documenti")} />}
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}

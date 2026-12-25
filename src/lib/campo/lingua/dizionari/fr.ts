@@ -82515,5 +82515,7 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "{giorno} aussi",
   "Per {n} giorni, fino a {giorno}": "Pendant {n} jours, jusqu'au {giorno}",
   "Fino a fine lavori, {giorno}": "Jusqu'à la fin des travaux, {giorno}",
+  "Il telefono del cliente non è inserito.": "Le téléphone du client n'est pas renseigné.",
+  "L'indirizzo del cantiere non è inserito.": "L'adresse du chantier n'est pas renseignée.",
 };
 export default dizionario;

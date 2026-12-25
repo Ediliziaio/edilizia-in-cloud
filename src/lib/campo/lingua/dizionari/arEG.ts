@@ -82515,5 +82515,7 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "{giorno} كمان",
   "Per {n} giorni, fino a {giorno}": "لمدة {n} أيام، لحد {giorno}",
   "Fino a fine lavori, {giorno}": "لحد نهاية الشغل، {giorno}",
+  "Il telefono del cliente non è inserito.": "رقم تليفون العميل مش مكتوب.",
+  "L'indirizzo del cantiere non è inserito.": "عنوان الموقع مش مكتوب.",
 };
 export default dizionario;

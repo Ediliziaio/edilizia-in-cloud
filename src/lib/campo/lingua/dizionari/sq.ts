@@ -82777,5 +82777,7 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "Edhe {giorno}",
   "Per {n} giorni, fino a {giorno}": "Për {n} ditë, deri {giorno}",
   "Fino a fine lavori, {giorno}": "Deri në fund të punimeve, {giorno}",
+  "Il telefono del cliente non è inserito.": "Telefoni i klientit nuk është vendosur.",
+  "L'indirizzo del cantiere non è inserito.": "Adresa e kantierit nuk është vendosur.",
 };
 export default dizionario;

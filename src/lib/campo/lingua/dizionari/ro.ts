@@ -82797,5 +82797,7 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "Și {giorno}",
   "Per {n} giorni, fino a {giorno}": "Timp de {n} zile, până {giorno}",
   "Fino a fine lavori, {giorno}": "Până la finalul lucrărilor, {giorno}",
+  "Il telefono del cliente non è inserito.": "Telefonul clientului nu este introdus.",
+  "L'indirizzo del cantiere non è inserito.": "Adresa șantierului nu este introdusă.",
 };
 export default dizionario;

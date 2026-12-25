@@ -42,6 +42,7 @@ export function ScegliPeriodo({ preset, anno, annoVista, dal, al, onPeriodo, onD
   const mese = leggiMese(preset);
   const oggi = new Date();
   const etichetta = etichettaFissa ?? (mese ? nomeMese(mese.anno, mese.mese)
+    : preset === "oggi" ? t("Oggi")
     : preset === "settimana" ? t("Questa settimana")
     : preset === "30gg" ? t("Prossimi 30 gg")
     : preset === "custom" ? (dal && al ? `${dataIt(dal)} – ${dataIt(al)}` : dal ? t("Dal {dal} in poi", { dal: dataIt(dal) }) : al ? t("Fino al {al}", { al: dataIt(al) }) : t("Scegli le date"))
