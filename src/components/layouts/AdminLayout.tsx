@@ -46,6 +46,7 @@ import {
 } from "lucide-react";
 // L'aspetto comune con l'area azienda: colori, schede, tabelle, menu, versione scura.
 import "@/styles/area-azienda.css";
+import "@/styles/telefono-azienda.css";
 import "@/styles/cornice-azienda.css";
 import "@/styles/area-azienda-scuro.css";
 import { LARGHEZZA_MENU, VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA, VOCE_MENU_CONTEGGIO } from "@/components/layouts/stileMenu";
