@@ -13527,5 +13527,6 @@ const dizionario: Dizionario = {
   "{importo} all'ora in meno del costo ufficiale ({qualifica}).": "{importo} por hora menos que el costo oficial ({qualifica}).",
   "Per confrontarti col costo ufficiale della manodopera manca la provincia dell'azienda.": "Para comparar con el costo oficial de la mano de obra falta la provincia de la empresa.",
   "Inseriscila nel profilo": "Agregala en el perfil",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribí para encontrar los demás.",
 };
 export default dizionario;

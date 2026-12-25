@@ -80871,5 +80871,6 @@ const dizionario: Dizionario = {
   "Tariffe da ricaricare": "لازم إعادة تحميل الأسعار",
   "Turni salvati in bozza. Pubblica da Programmazione.": "الورديات اتحفظت كمسودة. انشر من البرمجة.",
   "senza persone": "من غير أشخاص",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "بتظهر الأحدث بس: اكتب عشان تلاقي الباقي.",
 };
 export default dizionario;

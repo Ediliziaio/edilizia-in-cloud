@@ -136,7 +136,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
 
   return <>
     <Dialog open={open} onOpenChange={(v) => { if (!continua.isPending) onOpenChange(v); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto max-sm:top-[50%] max-sm:w-[calc(100%-1.5rem)] max-sm:rounded-lg sm:max-w-xl max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=radio])]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto max-sm:top-[50%] max-sm:w-[calc(100%-1.5rem)] max-sm:rounded-lg sm:max-w-2xl max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 max-sm:[&_input:not([type=radio])]:h-11" onInteractOutside={(e) => { if (continua.isPending) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (continua.isPending) e.preventDefault(); }}>
         <DialogHeader className="text-left"><DialogTitle>{titolo}</DialogTitle><DialogDescription className="sr-only">{t("Scegli un lavoro esistente oppure parti da cliente e lavorazione.")}</DialogDescription></DialogHeader>
         <fieldset disabled={bloccato} className="min-w-0 space-y-4">
           {children}
@@ -152,7 +152,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
             })}
           </div>
           {!rendiconto && (contesto === "assistenza" || contesto === "manutenzione") && <p className="text-sm text-muted-foreground">{t("Aprirai il modulo dell’intervento, con firma del tecnico e scelta dello stato finale.")}</p>}
-          {contesto === "commessa" ? <div className="space-y-1.5"><Label>{t("Commessa")}</Label><CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>
+          {contesto === "commessa" ? <div className="space-y-1.5"><Label>{t("Commessa")}</Label><CommessaCombobox obbligatoria conDettagli value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>
             : contesto === "assistenza" ? <div className="space-y-1.5"><Label>{t("Assistenza")}</Label><AssistenzaCombobox value={assistenza} onChange={setAssistenza} />{trasporti && <p role="alert" className="text-sm">{t("Per un’assistenza scegli Lavori.")}</p>}</div>
             : contesto === "manutenzione" ? <div className="space-y-3">
               <div className="space-y-1.5"><Label>{t("Manutenzione")}</Label><ManutenzioneCombobox value={manutenzione} onChange={(v) => { setManutenzione(v); setIntervento(null); if (v.attivo === false) setNuovoIntervento(false); }} /></div>

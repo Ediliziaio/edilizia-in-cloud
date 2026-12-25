@@ -388,9 +388,6 @@ export function OrderSelectCombobox({
 
           <CommandList
             className="max-h-[320px] overscroll-contain"
-            onWheel={(e) => {
-              e.currentTarget.scrollTop += e.deltaY;
-            }}
           >
             {isError ? (
               <div role="alert" className="space-y-2 p-3 text-sm">

@@ -85,7 +85,7 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   const scelta = (
     <div className="space-y-1.5">
       <Label>{t("Commessa")}</Label>
-      <CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} className="w-full" />
+      <CommessaCombobox obbligatoria conDettagli value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} className="w-full" />
     </div>
   );
 

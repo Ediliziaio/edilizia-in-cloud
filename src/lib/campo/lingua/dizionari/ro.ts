@@ -81154,5 +81154,6 @@ const dizionario: Dizionario = {
   "Tariffe da ricaricare": "Tarife de reîncărcat",
   "Turni salvati in bozza. Pubblica da Programmazione.": "Ture salvate ca schiță. Publică din Programare.",
   "senza persone": "fără persoane",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Vezi doar cele mai recente: scrie ca să le găsești pe celelalte.",
 };
 export default dizionario;

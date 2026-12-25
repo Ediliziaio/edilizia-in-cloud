@@ -81134,5 +81134,6 @@ const dizionario: Dizionario = {
   "Tariffe da ricaricare": "Tarifat duhen ringarkuar",
   "Turni salvati in bozza. Pubblica da Programmazione.": "Turnet u ruajtën si draft. Publiko nga Planifikimi.",
   "senza persone": "pa persona",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Shfaqen vetëm më të fundit: shkruaj për të gjetur të tjerat.",
 };
 export default dizionario;

@@ -80871,5 +80871,6 @@ const dizionario: Dizionario = {
   "Tariffe da ricaricare": "Tarife neu laden",
   "Turni salvati in bozza. Pubblica da Programmazione.": "Schichten als Entwurf gespeichert. In der Planung veröffentlichen.",
   "senza persone": "ohne Personen",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Nur die neuesten werden angezeigt: Tippe, um die anderen zu finden.",
 };
 export default dizionario;

@@ -165,9 +165,6 @@ export function AnagraficaSelectCombobox({ companyId, value, onChange, disabled,
           </div>
           <CommandList
             className="max-h-[360px] overscroll-contain"
-            onWheel={(e) => {
-              e.currentTarget.scrollTop += e.deltaY;
-            }}
           >
             {isLoading ? (
               <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">

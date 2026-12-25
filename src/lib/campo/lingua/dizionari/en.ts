@@ -80871,5 +80871,6 @@ const dizionario: Dizionario = {
   "Tariffe da ricaricare": "Rates to reload",
   "Turni salvati in bozza. Pubblica da Programmazione.": "Shifts saved as a draft. Publish from Scheduling.",
   "senza persone": "no people",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Only the most recent are shown: type to find the others.",
 };
 export default dizionario;

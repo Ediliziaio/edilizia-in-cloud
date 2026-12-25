@@ -7,7 +7,7 @@
  * (scorte di magazzino, attrezzatura) e' un caso legittimo, non un errore.
  */
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { BadgeGenerale, RigaAppartenenza } from "@/components/orders/generali/BadgeGerarchia";
 import { COLONNE_GERARCHIA, conGenerali, eGenerale, raggruppaPerGenerale, type RigaGerarchia } from "@/lib/orders/generali/gerarchiaScelta";
+import { PillolaStato } from "@/components/orders/PillolaStato";
+import { useDebounce } from "@/hooks/useDebounce";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface CommessaScelta extends RigaGerarchia {
@@ -35,7 +37,16 @@ export interface CommessaScelta extends RigaGerarchia {
   description: string | null;
   client_name: string | null;
   work_address: string | null;
+  current_status_id?: string | null;
 }
+
+const MASSIMO = 20;
+const COLONNE = `id, order_code, description, client_name, work_address, current_status_id, ${COLONNE_GERARCHIA}`;
+
+/** Cliente in evidenza; per una generale, che nasce senza cliente, il suo nome. */
+const titoloCommessa = (c: CommessaScelta) => (eGenerale(c) ? c.description || c.client_name : c.client_name || c.description)?.trim() || null;
+const dettagliCommessa = (c: CommessaScelta, titolo: string | null) =>
+  [...new Set([c.description, c.client_name, c.work_address].map(t => t?.trim()).filter(t => t && t !== titolo))].join(" · ");
 
 interface Props {
   onSelection?: (commessa: CommessaScelta | null) => void;
@@ -45,6 +56,10 @@ interface Props {
   disabled?: boolean;
   /** Etichetta della scelta "nessuna commessa". */
   nessunaLabel?: string;
+  /** La commessa va scelta: niente riga «nessuna commessa» in cima all'elenco. */
+  obbligatoria?: boolean;
+  /** Sotto il campo, i dati della commessa scelta: stato, commessa generale, lavoro e cantiere. */
+  conDettagli?: boolean;
   className?: string;
 }
 
@@ -55,6 +70,13 @@ async function leggiGenerali(ids: string[]) {
   return data ?? [];
 }
 
+/** Le commesse dentro alle generali in elenco. */
+async function leggiFiglie(companyId: string, generali: string[]) {
+  const { data, error } = await supabase.from("orders").select(COLONNE).eq("company_id", companyId).in("commessa_generale_id", generali).is("deleted_at", null).order("order_code").limit(100);
+  if (error) throw error;
+  return (data ?? []) as unknown as CommessaScelta[];
+}
+
 export function CommessaCombobox({
   value,
   onChange,
@@ -62,6 +84,8 @@ export function CommessaCombobox({
   ariaLabel,
   disabled,
   nessunaLabel: nessunaLabelProp,
+  obbligatoria,
+  conDettagli,
   className,
 }: Props) {
   const tr = useT();
@@ -69,25 +93,26 @@ export function CommessaCombobox({
   const { effectiveCompany } = useAuth();
   const [open, setOpen] = useState(false);
   const [ricerca, setRicerca] = useState("");
+  const cercata = useDebounce(ricerca.trim(), 250);
+  const qc = useQueryClient();
 
   const {
-    data: commesse = [],
+    data: elenco,
     isFetching,
     isError,
   } = useQuery({
-    queryKey: ["commessa-combobox", effectiveCompany?.id, ricerca],
+    queryKey: ["commessa-combobox", effectiveCompany?.id, cercata],
     queryFn: async () => {
       let q = supabase
         .from("orders")
-        .select(`id, order_code, description, client_name, work_address, ${COLONNE_GERARCHIA}`)
+        .select(COLONNE)
         .eq("company_id", effectiveCompany!.id)
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
-        .limit(20);
+        .limit(MASSIMO);
       // Virgole e parentesi sono sintassi di .or() in PostgREST: lasciate nel
       // testo di ricerca spaccano la query intera ("Manzoni, lotto 2" → 400).
-      const t = ricerca
-        .trim()
+      const t = cercata
         .replace(/[,()%_*\\"]/g, " ")
         .trim();
       if (t)
@@ -96,11 +121,42 @@ export function CommessaCombobox({
         );
       const { data, error } = await q;
       if (error) throw error;
-      return conGenerali((data ?? []) as unknown as CommessaScelta[], leggiGenerali);
+      const trovate = (data ?? []) as unknown as CommessaScelta[];
+      // Una generale arriva con tutte le sue commesse, anche quelle fuori dalle ultime venti.
+      const generali = trovate.filter(eGenerale).map(c => c.id);
+      const figlie = generali.length ? await leggiFiglie(effectiveCompany!.id, generali) : [];
+      const presenti = new Set(trovate.map(c => c.id));
+      const righe = await conGenerali([...trovate, ...figlie.filter(c => !presenti.has(c.id))], leggiGenerali);
+      return { righe, altre: trovate.length === MASSIMO };
     },
     enabled: !!effectiveCompany?.id && open,
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
+
+  const commesse = elenco?.righe ?? [];
+  const inRicerca = isFetching || cercata !== ricerca.trim();
+
+  // Stessa chiave e stesse colonne dell'elenco Commesse: di solito è già in memoria.
+  const { data: stati = [] } = useQuery({
+    queryKey: ["order-statuses", effectiveCompany?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("order_statuses")
+        .select("id, name, color, position, is_support_phase")
+        .eq("company_id", effectiveCompany!.id)
+        .order("position");
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!effectiveCompany?.id && (open || (!!conDettagli && !!value)),
+    staleTime: 10 * 60 * 1000,
+  });
+  const statoDi = (c: CommessaScelta) => c.current_status_id ? stati.find(s => s.id === c.current_status_id) : undefined;
+  const pillola = (c: CommessaScelta) => {
+    const s = statoDi(c);
+    return s?.name ? <PillolaStato colore={s.color ?? "#64748b"} className="max-w-[9rem] shrink-0">{s.name}</PillolaStato> : null;
+  };
 
   // La commessa selezionata potrebbe non essere fra le 20 in lista: si carica
   // da sola per mostrare il codice giusto sul bottone.
@@ -109,7 +165,7 @@ export function CommessaCombobox({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("orders")
-        .select(`id, order_code, description, client_name, work_address, ${COLONNE_GERARCHIA}`)
+        .select(COLONNE)
         .eq("id", value!)
         .eq("company_id", effectiveCompany!.id)
         .is("deleted_at", null)
@@ -128,7 +184,15 @@ export function CommessaCombobox({
       : tr("Commessa collegata")
     : nessunaLabel;
 
-  return (
+  const scegli = (c: CommessaScelta) => {
+    qc.setQueryData(["commessa-combobox-selezionata", effectiveCompany?.id, c.id], c);
+    onChange(c.id);
+    onSelection?.(c);
+    setOpen(false);
+  };
+  const righe = raggruppaPerGenerale(commesse);
+
+  const campo = (
     <Popover open={open} onOpenChange={next => { setOpen(next); if (next) setRicerca(""); }}>
       <PopoverTrigger asChild>
         <Button
@@ -149,7 +213,7 @@ export function CommessaCombobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[--radix-popover-trigger-width] p-0"
+        className="w-[--radix-popover-trigger-width] min-w-[min(20rem,calc(100vw-1.5rem))] p-0"
         align="start"
       >
         <Command shouldFilter={false}>
@@ -158,14 +222,14 @@ export function CommessaCombobox({
             value={ricerca}
             onValueChange={setRicerca}
           />
-          <CommandList>
+          <CommandList className="max-h-[min(24rem,calc(var(--radix-popover-content-available-height)-3.5rem))] overscroll-contain">
             {commesse.length === 0 && (
               <p role="status" className="px-3 py-3 text-sm text-muted-foreground">
-                {isFetching ? tr("Ricerca in corso…") : isError ? tr("Ricerca non disponibile. Riapri il menu per riprovare.") : tr("Nessuna commessa trovata.")}
+                {inRicerca ? tr("Ricerca in corso…") : isError ? tr("Ricerca non disponibile. Riapri il menu per riprovare.") : tr("Nessuna commessa trovata.")}
               </p>
             )}
             <CommandGroup>
-              {!ricerca.trim() && <CommandItem
+              {!obbligatoria && !ricerca.trim() && <CommandItem
                 value="__nessuna__"
                 onSelect={() => {
                   onChange(null);
@@ -182,32 +246,33 @@ export function CommessaCombobox({
                   )}
                 />
               </CommandItem>}
-              {raggruppaPerGenerale(commesse).map(({ riga: c, annidata }) => {
-                const titolo = (eGenerale(c) ? c.description || c.client_name : c.client_name || c.description)?.trim() || tr("Commessa");
-                const dettagli = [...new Set([c.description, c.client_name, c.work_address].map(t => t?.trim()).filter(t => t && t !== titolo))].join(" · ");
+              {righe.map(({ riga: c, annidata }) => {
+                const titolo = titoloCommessa(c);
+                const dettagli = dettagliCommessa(c, titolo);
+                const dentro = eGenerale(c) ? commesse.filter(f => f.commessa_generale_id === c.id).length : 0;
                 return (
                 <CommandItem
                   key={c.id}
-                  className={cn("grid grid-cols-[7rem_minmax(0,1fr)_1rem] gap-2 rounded-md", annidata && "border-l-2 border-indigo-200")}
+                  className={cn("flex items-start gap-2 rounded-md", annidata && "ml-3 rounded-l-none border-l-2 border-indigo-200 dark:border-indigo-400/40")}
                   value={c.id}
-                  onSelect={() => {
-                    onChange(c.id);
-                    onSelection?.(c);
-                    setOpen(false);
-                  }}
+                  onSelect={() => scegli(c)}
                 >
-                  <span className="flex min-w-0 flex-col items-start gap-0.5">
-                    <span title={c.order_code ?? undefined} className="max-w-full truncate font-mono text-xs text-primary">{c.order_code ?? "—"}</span>
-                    <BadgeGenerale riga={c} />
-                  </span>
-                  <span className="min-w-0 text-slate-600">
-                    <span title={titolo} className="block truncate font-medium text-foreground">{titolo}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span title={titolo ?? undefined} className="min-w-0 flex-1 truncate font-medium text-foreground">{titolo ?? tr("Commessa")}</span>
+                      <BadgeGenerale riga={c} />
+                      {pillola(c)}
+                    </span>
+                    <span className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
+                      <span className="shrink-0 font-mono text-primary">{c.order_code ?? "—"}</span>
+                      {dentro > 0 && <span className="shrink-0">{dentro === 1 ? tr("1 commessa") : tr("{n} commesse", { n: dentro })}</span>}
+                      {dettagli && <span title={dettagli} className="min-w-0 truncate">{dettagli}</span>}
+                    </span>
                     <RigaAppartenenza riga={c} nascondi={annidata} />
-                    {dettagli && <span title={dettagli} className="block truncate text-xs text-muted-foreground">{dettagli}</span>}
                   </span>
                   <Check
                     className={cn(
-                      "ml-auto h-4 w-4",
+                      "mt-0.5 h-4 w-4 shrink-0",
                       value === c.id ? "opacity-100" : "opacity-0",
                     )}
                   />
@@ -215,9 +280,29 @@ export function CommessaCombobox({
                 );
               })}
             </CommandGroup>
+            {elenco?.altre && <p className="border-t px-3 py-2 text-xs text-muted-foreground">{tr("Vedi solo le più recenti: scrivi per trovare le altre.")}</p>}
           </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
+  );
+
+  if (!conDettagli) return campo;
+  const dettagli = selezionata ? dettagliCommessa(selezionata, titoloCommessa(selezionata)) : "";
+  return (
+    <div className="min-w-0 space-y-2">
+      {campo}
+      {value && selezionata && (
+        <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-white/15 dark:bg-white/5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="min-w-0 flex-1 truncate font-medium" title={titoloCommessa(selezionata) ?? undefined}>{titoloCommessa(selezionata) ?? tr("Commessa")}</span>
+            <BadgeGenerale riga={selezionata} />
+            {pillola(selezionata)}
+          </div>
+          <RigaAppartenenza riga={selezionata} />
+          {dettagli && <p className="text-xs text-muted-foreground">{dettagli}</p>}
+        </div>
+      )}
+    </div>
   );
 }

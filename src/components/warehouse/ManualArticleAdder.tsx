@@ -411,9 +411,6 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
                     la navigazione frecce. Scrolliamo programmaticamente. */}
                 <CommandList
                   className="!max-h-[280px] overscroll-contain"
-                  onWheel={(e) => {
-                    e.currentTarget.scrollTop += e.deltaY;
-                  }}
                 >
                   {isLoading ? (
                     <div className="flex items-center justify-center py-6 text-xs text-muted-foreground">
