@@ -25,6 +25,9 @@ import type {
   PhotoPlacementDocument,
 } from "@/lib/surveys/photoPlacement";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PhotoChecklist } from "@/components/surveys/engine/PhotoChecklist";
+import { FreePhotoUpload } from "@/components/surveys/engine/FreePhotoUpload";
 
 export type SurveyPhotoState = { pending: number; busy: boolean };
 type QueuedPhoto = {
@@ -81,7 +84,10 @@ function QueuedPhotoPreview({
   ) : null;
 }
 
-/** Photos have a separate, explicit upload; cancelling field edits never deletes uploaded media. */
+/**
+ * Photos have a separate, explicit upload; cancelling field edits never deletes uploaded media.
+ * Da telefono niente coda da caricare a mano: la foto resta sul telefono e parte da sola, come nella scheda dell'ambiente.
+ */
 export function SurveyElementPhotos({
   surveyId,
   companyId,
@@ -93,6 +99,7 @@ export function SurveyElementPhotos({
   placementKind = "split",
   onStateChange,
   onAdded,
+  onDeleted,
 }: {
   surveyId: string;
   companyId: string;
@@ -104,8 +111,10 @@ export function SurveyElementPhotos({
   placementKind?: PhotoComponentKind;
   onStateChange: (state: SurveyPhotoState) => void;
   onAdded: (media: SurveyMediaRow) => void;
+  onDeleted?: (id: string) => void;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
   const [queue, setQueue] = useState<QueuedPhoto[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<string | null>(null),
@@ -202,8 +211,14 @@ export function SurveyElementPhotos({
   return (
     <section
       aria-label={t("Foto dell’elemento")}
-      className="space-y-3 rounded-2xl border bg-white p-4"
+      className="space-y-3 rounded-2xl border bg-white p-4 max-md:border-0 max-md:pt-0"
     >
+      {telefono ? (
+        <fieldset disabled={disabled} className="space-y-4">
+          {checklist.length > 0 && <PhotoChecklist items={checklist} surveyId={surveyId} companyId={companyId} areaId={element.area_id} elementId={element.id} media={media.filter((m) => m.element_id === element.id)} onMediaAdded={onAdded} onMediaDeleted={onDeleted} />}
+          <FreePhotoUpload surveyId={surveyId} companyId={companyId} areaId={element.area_id} elementId={element.id} media={media.filter((m) => m.element_id === element.id)} onMediaAdded={onAdded} onMediaDeleted={onDeleted} label={t("Altre foto")} />
+        </fieldset>
+      ) : <>
       <div>
         <h3 className="font-semibold">{t("Foto dell’elemento")}</h3>
         <p className="mt-1 text-xs text-slate-500">
@@ -260,6 +275,7 @@ export function SurveyElementPhotos({
           e.target.value = "";
         }}
       />
+      </>}
       {queue.length > 0 && (
         <div className="space-y-3 rounded-xl bg-slate-50 p-3">
           <p className="text-xs text-orange-900">
@@ -401,14 +417,14 @@ export function SurveyElementPhotos({
           {notice}
         </p>
       )}
-      <SurveyMediaGallery
+      {(!telefono || media.some((m) => m.element_id === element.id && ["annotated_photo", "sketch"].includes(m.type))) && <SurveyMediaGallery
         media={media.filter(
           (m) =>
             m.element_id === element.id &&
-            ["photo", "annotated_photo", "sketch"].includes(m.type),
+            (telefono ? ["annotated_photo", "sketch"] : ["photo", "annotated_photo", "sketch"]).includes(m.type),
         )}
         emptyText={t("Nessuna foto per questo elemento.")}
-      />
+      />}
       {allowPlacement &&
         media
           .filter(

@@ -150,4 +150,17 @@ describe("Caricamento foto dalla scheda: verifiche prima dello storage", () => {
     );
     expect(m.upload).not.toHaveBeenCalled();
   });
+
+  it("rimandare una foto dopo una risposta persa non ne crea una seconda", async () => {
+    m.element = { id: "foto-1", area_id: "area1" };
+    await expect(uploadMedia("survey1", file(), { type: "photo", id: "foto-1" })).resolves.toMatchObject({ id: "foto-1" });
+    expect(m.upload).not.toHaveBeenCalled();
+    expect(m.insert).not.toHaveBeenCalled();
+  });
+  it("se il file era già arrivato registra la riga con lo stesso id", async () => {
+    m.element = null;
+    m.upload.mockResolvedValue({ data: null, error: { message: "The resource already exists" } });
+    await uploadMedia("survey1", file(), { type: "photo", id: "foto-1" });
+    expect(m.insert).toHaveBeenCalledWith(expect.objectContaining({ id: "foto-1", storage_path: "company1/survey1/photos/foto-1.jpg" }));
+  });
 });

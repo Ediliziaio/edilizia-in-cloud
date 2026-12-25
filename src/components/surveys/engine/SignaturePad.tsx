@@ -151,7 +151,7 @@ export function SignaturePad({ surveyId, signerName, onConfirm, onCancel }: Sign
             disabled={uploading}
             onChange={(e) => setName(e.target.value)}
             placeholder={t("Es. Mario Rossi")}
-            className="mt-1 w-full h-9 rounded-md border px-2.5 text-sm"
+            className="mt-1 w-full h-9 rounded-md border px-2.5 text-sm max-md:h-11 max-md:text-base"
           />
         </label>
       </div>

@@ -131,6 +131,8 @@ export function SurveyCreateForm({
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [modelSearch, setModelSearch] = useState("");
   const [submitError, setSubmitError] = useState("");
+  /** Telefono: la scheda del settore è già scelta, l'elenco si apre solo per cambiarla. */
+  const [cambiaScheda, setCambiaScheda] = useState(false);
   const creating = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const [notes, setNotes] = useState("");
@@ -729,7 +731,7 @@ export function SurveyCreateForm({
           {tr("Apri un’azienda per continuare.")}
         </p>
       )}
-      <nav
+      {!telefono && <nav
         aria-label={tr("Passaggi nuovo sopralluogo")}
         className={cn("grid gap-1 rounded-xl border bg-card p-1",commessa ? "grid-cols-2" : "grid-cols-3")}
       >
@@ -766,7 +768,7 @@ export function SurveyCreateForm({
             </span>
           </button>
         ) : null)}
-      </nav>
+      </nav>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
           <div className="px-1">
@@ -776,8 +778,9 @@ export function SurveyCreateForm({
               className="text-lg font-semibold outline-none"
             >
               {stepNames[step - 1]}
+              {telefono && <span className="ms-2 text-[13px] font-normal tabular-nums text-muted-foreground">{commessa || giaCollegato ? (step === 3 ? 2 : 1) : step}/{commessa || giaCollegato ? 2 : 3}</span>}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{stepHelp[step - 1]}</p>
+            <p className="mt-1 max-md:hidden text-sm text-muted-foreground">{stepHelp[step - 1]}</p>
           </div>
           <fieldset disabled={createMutation.isPending} className="min-w-0">
             {step === 1 && (
@@ -821,6 +824,13 @@ export function SurveyCreateForm({
                 className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
               >
                 <h3 className="font-semibold">{tr("Quale scheda compili?")}</h3>
+                {telefono && selectedModel && !cambiaScheda ? (
+                  <button type="button" aria-label={tr("Cambia scheda: {nome}", { nome: selectedModel.name })} onClick={() => setCambiaScheda(true)}
+                    className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-blue-500 bg-blue-50/60 px-3 py-2 text-left ring-1 ring-blue-500 dark:bg-blue-500/15">
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold">{selectedModel.name}</span>
+                    <span className="shrink-0 text-[13px] font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">{tr("Cambia")}</span>
+                  </button>
+                ) : <>
                 <div className="relative">
                   <Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                   <Input
@@ -879,7 +889,7 @@ export function SurveyCreateForm({
                             aria-checked={scelto}
                             key={t.id}
                             title={t.description || undefined}
-                            onClick={() => setSelectedTemplate(t.id)}
+                            onClick={() => { setSelectedTemplate(t.id); setCambiaScheda(false); }}
                             className={cn(
                               "flex min-h-14 min-w-0 items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors motion-reduce:transition-none",
                               scelto
@@ -916,6 +926,7 @@ export function SurveyCreateForm({
                     )}
                   </>
                 )}
+                </>}
               </section>
               </div>
             )}
@@ -957,15 +968,15 @@ export function SurveyCreateForm({
                       key={m.key}
                       onClick={() => cambiaModalita(m.key)}
                       className={cn(
-                        "rounded-xl border p-3 text-left",
+                        "rounded-xl border p-3 text-left max-md:flex max-md:min-h-14 max-md:items-center max-md:gap-3",
                         linkMode === m.key
                           ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
                           : "border-border hover:bg-muted/40",
                       )}
                     >
-                      <m.icon className="mb-2 h-4 w-4 text-muted-foreground" />
+                      <m.icon className="mb-2 h-4 w-4 text-muted-foreground max-md:mb-0 max-md:shrink-0" />
                       <p className="text-sm font-medium">{m.label}</p>
-                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground max-md:hidden">
                         {m.description}
                       </p>
                     </button>
@@ -1373,7 +1384,7 @@ export function SurveyCreateForm({
             </p>
           )}
         </div>
-        <aside
+        {!telefono && <aside
           aria-label={tr("Riepilogo nuovo sopralluogo")}
           className={cn(
             "min-w-0 rounded-2xl border bg-muted/30 p-4 lg:sticky lg:top-4 lg:block",
@@ -1381,10 +1392,10 @@ export function SurveyCreateForm({
           )}
         >
           {summary}
-        </aside>
+        </aside>}
       </div>
-      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur-sm md:pe-24">
-        <div className="min-w-0">
+      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur-sm max-md:-mx-3 max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:bg-[var(--fondo-pagina,hsl(var(--background)))] max-md:shadow-[0_3rem_0_0_var(--fondo-pagina,hsl(var(--background))),0_6rem_0_0_var(--fondo-pagina,hsl(var(--background)))] md:pe-24">
+        {!telefono && <div className="min-w-0">
           {step > 1 ? (
             <Button
               type="button"
@@ -1401,12 +1412,12 @@ export function SurveyCreateForm({
               {selectedModel?.name || tr("Scegli il modello")}
             </span>
           )}
-        </div>
+        </div>}
         {step < 3 ? (
           <Button
             type="button"
             disabled={!canNext1 || createMutation.isPending}
-            className="min-h-11 rounded-xl gap-2 px-5"
+            className="min-h-11 rounded-xl gap-2 px-5 max-md:min-h-12 max-md:w-full max-md:text-base"
             onClick={() => go(step === 1 && giaCollegato ? 3 : step + 1)}
           >
             {tr("Continua")}
@@ -1416,7 +1427,7 @@ export function SurveyCreateForm({
           <Button
             type="button"
             disabled={!canSubmit || createMutation.isPending}
-            className="min-h-11 rounded-xl gap-2 px-4"
+            className="min-h-11 rounded-xl gap-2 px-4 max-md:min-h-12 max-md:w-full max-md:text-base"
             onClick={submit}
           >
             {createMutation.isPending ? (

@@ -13538,5 +13538,10 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: controlla la misura.": "{valore} {unita} son {metri} metros: revisá la medida.",
   "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
   "Crea la tua azienda gratis": "Creá tu empresa gratis",
+  "Costa 1 credito, ne hai {n}": "Cuesta 1 crédito, tenés {n}",
+  "Modifiche non ancora salvate: non chiudere l’app": "Cambios aún sin guardar: no cierres la app",
+  "Riprendi e salva": "Retomar y guardar",
+  "Sei senza linea. Misure e foto restano su questo telefono: le foto partono da sole, le misure le salvi quando torna la linea.": "Estás sin conexión. Las medidas y las fotos quedan en este teléfono: las fotos se envían solas, las medidas las guardás cuando vuelva la conexión.",
+  "Per aggiungere serve la linea. Foto, note e misure si possono scrivere lo stesso.": "Para agregar hace falta conexión. Fotos, notas y medidas se pueden escribir igual.",
 };
 export default dizionario;

@@ -1,6 +1,8 @@
 /**
  * AreaCard — UN'area (stanza/falda/facciata) con campi area + lista elementi
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useState } from "react";
 import type {
   AreaDefinition,
@@ -40,6 +42,8 @@ export interface AreaCardProps {
   onElementOpen: (id: string) => void;
   onElementDuplicate: (id: string) => void;
   onElementDelete: (id: string) => void;
+  /** Telefono: c'è una bozza di misure non ancora salvata per questo elemento. */
+  conBozza?: (elementId: string) => boolean;
   onMediaAdded?: (m: SurveyMediaRow) => void;
   onMediaDeleted?: (id: string) => void;
 }
@@ -57,11 +61,14 @@ export function AreaCard({
   onElementOpen,
   onElementDuplicate,
   onElementDelete,
+  conBozza,
   onMediaAdded,
   onMediaDeleted,
 }: AreaCardProps) {
   const [expanded, setExpanded] = useState(true);
   const tr = useT();
+  const telefono = useIsMobile(), inLinea = useOnlineStatus();
+  const fermo = telefono && !inLinea;
   const elementTypes = availableSurveyTypes(originalElementTypes);
   const areaMedia = media.filter((m) => m.area_id === area.id && !m.element_id);
   const elementCount = elements.length;
@@ -172,6 +179,7 @@ export function AreaCard({
                       index={idx}
                       surveyId={surveyId}
                       media={media}
+                      daSalvare={conBozza?.(el.id)}
                       onOpen={() => onElementOpen(el.id)}
                       onDuplicate={() => onElementDuplicate(el.id)}
                       onDelete={() => onElementDelete(el.id)}
@@ -187,6 +195,7 @@ export function AreaCard({
           {elementTypes.length === 1 ? (
             <Button
               variant="outline"
+              disabled={fermo}
               onClick={() => onElementAdd(elementTypes[0].key)}
               className={cn(
                 "w-full gap-2 border-dashed border-2",
@@ -201,6 +210,7 @@ export function AreaCard({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
+                  disabled={fermo}
                   className="min-h-11 w-full gap-2 border-dashed border-2 border-border hover:bg-muted/50"
                 >
                   <Plus className="h-4 w-4" />

@@ -66,13 +66,13 @@ export function SurveyElementEditDialog({
           if (!open) close();
         }}
       >
-        <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col overflow-clip rounded-2xl p-0">
-          <DialogHeader className="shrink-0 border-b p-4 pr-12">
+        <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-6xl flex-col overflow-clip rounded-2xl p-0 max-md:h-[100dvh] max-md:max-h-none max-md:w-screen max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-[env(safe-area-inset-top)]">
+          <DialogHeader className="shrink-0 border-b p-4 pr-12 max-md:text-left">
             <DialogTitle>
               {element.element_label ||
                 (typeLabel ? t(typeLabel) : t("Scheda elemento"))}
             </DialogTitle>
-            <DialogDescription>
+            <DialogDescription className="max-md:sr-only">
               {t(
                 "Misure, disegno e dettagli. Le modifiche entrano nel rilievo soltanto con Salva.",
               )}

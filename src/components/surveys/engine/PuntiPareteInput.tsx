@@ -13,7 +13,7 @@ import {
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 
-const CAMPO = "h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm";
+const CAMPO = "h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm max-md:h-11 max-md:text-base";
 
 export function PuntiPareteInput({ field, value, onChange }: {
   field: FieldDefinition;
@@ -55,7 +55,7 @@ export function PuntiPareteInput({ field, value, onChange }: {
                     type="button"
                     aria-label={t("Togli {punto}", { punto: nome })}
                     onClick={() => onChange(punti.filter((_, j) => j !== i))}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50"
+                    className="flex h-10 w-10 shrink-0 max-md:h-11 max-md:w-11 items-center justify-center rounded-md text-rose-600 hover:bg-rose-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -105,7 +105,7 @@ export function PuntiPareteInput({ field, value, onChange }: {
             key={o.value}
             type="button"
             onClick={() => onChange([...punti, nuovoPuntoParete(o.value)])}
-            className="flex min-h-10 items-center gap-1 rounded-full border border-dashed border-orange-300 px-3 text-xs font-medium hover:bg-orange-50"
+            className="flex min-h-10 max-md:min-h-11 items-center gap-1 rounded-full border border-dashed border-orange-300 px-3 text-xs font-medium hover:bg-orange-50"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             {t(o.label)}
