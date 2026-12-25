@@ -59,6 +59,11 @@ export function linkRigaQuotes(
   return `/azienda/marketing/preventivi/${q.id}`;
 }
 
+/** Una riga di `quotes` può essere la copia di firma di un progetto (`modulo:<tipo>:<id>`): l'id di quel progetto. */
+export function progettoDiFirma(source: string | null | undefined): string | null {
+  return /^modulo:[a-z_]+:([0-9a-f-]{36})$/i.exec(source ?? "")?.[1] ?? null;
+}
+
 /** Percorso della pagina che apre quel preventivo, per tipo. */
 const PERCORSO: Record<TipoPreventivo, (id: string) => string> = {
   classico: (id) => `/azienda/marketing/preventivi/${id}`,

@@ -81048,5 +81048,15 @@ const dizionario: Dizionario = {
   "Il margine compare quando prezzi e costi ci sono tutti.": "The margin appears once all prices and costs are in.",
   "Margine su tutto il computo, costi compresi quelli del passo Economia": "Margin on the whole estimate, including the costs from the Economics step",
   "Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.": "For any job: write the items with quantities and prices, even without a price list.",
+  "Nuova revisione creata": "New revision created",
+  "Cliente del preventivo": "Quote customer",
+  "Invia PDF per email": "Send PDF by email",
+  "Invia PDF (email mancante)": "Send PDF (email missing)",
+  "Il cliente non viene avvisato.": "The customer is not notified.",
+  "Sposto…": "Moving…",
+  "Rifiutato dal cliente il {data}": "Declined by the customer on {data}",
+  "Voci e totale": "Items and total",
+  "Versioni salvate": "Saved versions",
+  "Può essere nel cestino o in un'area che non vedi.": "It may be in the bin or in an area you cannot see.",
 };
 export default dizionario;

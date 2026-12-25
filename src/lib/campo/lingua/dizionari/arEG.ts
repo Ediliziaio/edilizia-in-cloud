@@ -81048,5 +81048,15 @@ const dizionario: Dizionario = {
   "Il margine compare quando prezzi e costi ci sono tutti.": "الهامش بيظهر لما كل الأسعار والتكاليف تتكتب.",
   "Margine su tutto il computo, costi compresi quelli del passo Economia": "الهامش على الحساب كله، شامل تكاليف خطوة الاقتصاد",
   "Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.": "لأي شغل: اكتب البنود بالكميات والأسعار، حتى من غير قايمة أسعار.",
+  "Nuova revisione creata": "اتعملت مراجعة جديدة",
+  "Cliente del preventivo": "عميل عرض السعر",
+  "Invia PDF per email": "ابعت PDF بالإيميل",
+  "Invia PDF (email mancante)": "ابعت PDF (الإيميل ناقص)",
+  "Il cliente non viene avvisato.": "العميل مش بيوصله إشعار.",
+  "Sposto…": "بنقل…",
+  "Rifiutato dal cliente il {data}": "العميل رفضه يوم {data}",
+  "Voci e totale": "البنود والإجمالي",
+  "Versioni salvate": "النسخ المحفوظة",
+  "Può essere nel cestino o in un'area che non vedi.": "ممكن يكون في سلة المهملات أو في قسم مش ظاهر لك.",
 };
 export default dizionario;

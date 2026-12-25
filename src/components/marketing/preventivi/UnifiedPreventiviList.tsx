@@ -4,7 +4,8 @@ import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichies
 import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { leggiPagine } from "@/lib/preventivi/hubAnalisi";
 import { AnteprimaHub } from "./AnteprimaHub";
-import { linkFotovoltaico } from "@/lib/preventivi/linkPreventivo";
+import { preventivoModificabile } from "@/lib/quoteStatus";
+import { linkFotovoltaico, progettoDiFirma } from "@/lib/preventivi/linkPreventivo";
 import { SilvioPreventivi } from "./SilvioPreventivi";
 /**
  * UnifiedPreventiviList — vista unica "Preventivi" cross-modulo.
@@ -28,8 +29,8 @@ import { SilvioPreventivi } from "./SilvioPreventivi";
  */
 import { rigaDatiFiscali, TIPI_CLIENTE, tipoCliente, type TipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
-import { lazy, Suspense, useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { lazy, Suspense, useMemo, useRef, useState, useEffect } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { neutralizeXlsxCell } from "@/lib/csvExport";
@@ -103,7 +104,7 @@ import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, KpiMobili, PannelloFiltr
 import { eRigaDiModulo } from "@/lib/moduli/quoteBridge";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
-import { preventiviConvertitiInModulo } from "@/lib/moduli/preventiviConvertiti";
+import { preventiviConvertitiInModulo, progettoNatoDa } from "@/lib/moduli/preventiviConvertiti";
 import { elencaComputiPreventivo } from "@/lib/computo/editorNativo";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -800,7 +801,7 @@ export function UnifiedPreventiviList() {
         totale: q.total != null ? Number(q.total) : null,
         data: q.updated_at ?? q.created_at,
         // Una bozza si apre per lavorarci, come quelle dei moduli: «modifica» la porta nel preventivatore nuovo.
-        href: `/azienda/marketing/preventivi/${q.id}${canEditPreventivi && mapClassicoStato(q.status) === "bozza" ? "/modifica" : ""}`,
+        href: `/azienda/marketing/preventivi/${q.id}${canEditPreventivi && preventivoModificabile(q.status) ? "/modifica" : ""}`,
       });
     }
     for (const s of serramentiData) {
@@ -1265,6 +1266,56 @@ export function UnifiedPreventiviList() {
   // Con le firme in arrivo, un fotovoltaico inviato mostrerebbe per un attimo lo stato sbagliato.
   const isLoading = (fotovoltaicoEnabled && loadingFirmeFv) || loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
 
+  // `?apri=<id>` (link da notifiche, commesse, opportunità, creazione): il popup di quel preventivo. Un preventivo
+  // appena nato può mancare dalla copia in memoria: prima di dire che non c'è, l'elenco si rilegge una volta.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { state: statoNavigazione } = useLocation();
+  const daAprire = searchParams.get("apri");
+  const [riletto, setRiletto] = useState<string | null>(null);
+  const giaAperto = useRef<string | null>(null);
+  const [invioPer, setInvioPer] = useState<string | null>(null);
+  useEffect(() => {
+    if (!daAprire) giaAperto.current = null;
+    // Una volta sola per link: se l'elenco si ridisegna prima che l'indirizzo sia pulito, non si riapre.
+    if (!daAprire || !companyId || giaAperto.current === daAprire) return;
+    const togli = (nuovo?: string) => setSearchParams((prima) => {
+      const p = new URLSearchParams(prima);
+      if (nuovo) p.set("apri", nuovo); else p.delete("apri");
+      return p;
+    }, { replace: true });
+    const riga = allRows.find((r) => r.id === daAprire);
+    if (riga) {
+      giaAperto.current = daAprire;
+      if ((statoNavigazione as { apriInvioFirma?: boolean } | null)?.apriInvioFirma) setInvioPer(riga.id);
+      mostra(riga);
+      togli();
+      return;
+    }
+    if (isLoading || erroreElenco) return;
+    let attivo = true;
+    void (async () => {
+      const { data: riga, error } = await supabase.from("quotes").select("source, deleted_at").eq("id", daAprire).eq("company_id", companyId).maybeSingle();
+      if (!attivo) return;
+      // La copia di firma di un preventivo fatto col preventivatore: nell'elenco c'è lui, non la copia.
+      const vero = progettoDiFirma(riga?.source);
+      if (vero && vero !== daAprire) { togli(vero); return; }
+      if (riletto !== daAprire && !riga?.deleted_at) {
+        await queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("unified-prev") });
+        if (attivo) setRiletto(daAprire);
+        return;
+      }
+      const progetto = riga && !riga.deleted_at ? await progettoNatoDa(daAprire, companyId).catch((): null => null) : null;
+      if (!attivo) return;
+      if (progetto) { togli(progetto); return; }
+      if (riga?.deleted_at) toast.info(tr("Preventivo nel cestino"), { description: tr("Apri il Cestino dalla lista Preventivi per ripristinarlo.") });
+      else if (error) toast.error(tr("Non riesco ad aprire il preventivo"));
+      else toast.error(tr("Preventivo non trovato"), { description: tr("Può essere nel cestino o in un'area che non vedi.") });
+      togli();
+    })();
+    return () => { attivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daAprire, companyId, allRows, isLoading, erroreElenco, riletto]);
+
   const tabCounts = {
     all: allRows.length,
     bozza: kpi.bozzeCount,
@@ -1586,8 +1637,8 @@ export function UnifiedPreventiviList() {
                         return <TableCell key={col.chiave} className={cn("whitespace-nowrap", col.chiave === "totale" && "text-right font-medium tabular-nums")} title={col.chiave === "aggiornato" ? formatDateSafe(r.data) : undefined}>{values[col.chiave]}</TableCell>;
                       })}
                       <TableCell className="sticky right-0 bg-card" onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => navigate(r.href)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => window.open(r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => mostra(r)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => window.open(r.tipo === "classico" ? `/azienda/marketing/preventivi/${r.id}` : r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
                         {nCorrelati > 1 && <DropdownMenuItem onClick={() => setClienteCorrelato(r)}>{tr("Altri preventivi con questo nome")}</DropdownMenuItem>}
                         {sapDuplicare(r) && <DropdownMenuItem disabled={inDuplicazione === r.id} onClick={() => void duplica(r)}><Copy className="mr-2 size-3.5" />{tr("Duplica")}</DropdownMenuItem>}
                         {puoEliminare && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onClick={() => setDaCestinare(r)}><Trash2 className="mr-2 size-3.5" />{r.tipo === "computo" ? tr("Elimina") : tr("Sposta nel cestino")}</DropdownMenuItem></>}
@@ -1681,7 +1732,7 @@ export function UnifiedPreventiviList() {
             <DialogDescription>{tr("Documenti con lo stesso nominativo. Verifica il cliente: nomi uguali possono riferirsi a persone diverse. Ogni preventivo resta indipendente.")}</DialogDescription>
           </DialogHeader>
           <div className="max-h-[55vh] divide-y overflow-y-auto">
-            {correlatiCliente.map(r => <button key={`${r.tipo}:${r.id}`} type="button" onClick={() => navigate(r.href)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/40">
+            {correlatiCliente.map(r => <button key={`${r.tipo}:${r.id}`} type="button" onClick={() => { setClienteCorrelato(null); mostra(r); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/40">
               <span className="min-w-0 flex-1"><span className="block font-medium">{r.numero} · {tr(TIPO_LABEL[r.tipo].label)}</span><span className="block truncate text-xs text-muted-foreground">{r.titolo || tr("Oggetto non indicato")} · {formatDateSafe(r.data)}</span></span>
               <Badge variant="outline" className={targaStato(r).className}>{tr(targaStato(r).label)}</Badge>
               <span className="whitespace-nowrap text-sm font-medium">{r.totale != null ? formatCurrency(r.totale) : "—"}</span><ChevronRight className="size-4 shrink-0" />
@@ -1717,7 +1768,7 @@ export function UnifiedPreventiviList() {
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}

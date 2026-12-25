@@ -81048,5 +81048,15 @@ const dizionario: Dizionario = {
   "Il margine compare quando prezzi e costi ci sono tutti.": "La marge apparaît quand tous les prix et coûts sont saisis.",
   "Margine su tutto il computo, costi compresi quelli del passo Economia": "Marge sur tout le métré, coûts de l’étape Économie compris",
   "Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.": "Pour tous les travaux : saisissez les postes avec quantités et prix, même sans tarif.",
+  "Nuova revisione creata": "Nouvelle révision créée",
+  "Cliente del preventivo": "Client du devis",
+  "Invia PDF per email": "Envoyer le PDF par e-mail",
+  "Invia PDF (email mancante)": "Envoyer le PDF (e-mail manquant)",
+  "Il cliente non viene avvisato.": "Le client n’est pas averti.",
+  "Sposto…": "Déplacement…",
+  "Rifiutato dal cliente il {data}": "Refusé par le client le {data}",
+  "Voci e totale": "Postes et total",
+  "Versioni salvate": "Versions enregistrées",
+  "Può essere nel cestino o in un'area che non vedi.": "Il est peut-être dans la corbeille ou dans une zone que vous ne voyez pas.",
 };
 export default dizionario;

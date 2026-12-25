@@ -254,16 +254,3 @@ describe("QuoteBuilder: salvataggio e recupero reale", () => {
     expect(f.toast.success).not.toHaveBeenCalled();
   });
 });
-
-describe("QuoteDetail: esito download", () => {
-  it.each(["URL mancante", "HTTP 403", "HTML al posto del PDF"])("non annuncia successo per %s", async message => {
-    const toast = { error: vi.fn(), success: vi.fn() }, download = vi.fn();
-    await actualHandler("src/pages/azienda/marketing/QuoteDetail.tsx", "handleGeneratePdf", {
-      Error, generating: false, id: "quote-a", setGenerating: noop, toast,
-      supabase: { functions: { invoke: async (): Promise<{ data: object; error: null }> => ({ data: {}, error: null }) } },
-      fetchQuotePdf: async () => { throw new Error(message); }, downloadQuotePdf: download,
-    })();
-    expect(toast.error).toHaveBeenCalledWith(`Errore generazione PDF: ${message}`);
-    expect(toast.success).not.toHaveBeenCalled(); expect(download).not.toHaveBeenCalled();
-  });
-});

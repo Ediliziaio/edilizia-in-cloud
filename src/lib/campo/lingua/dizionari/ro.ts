@@ -81330,5 +81330,15 @@ const dizionario: Dizionario = {
   "Il margine compare quando prezzi e costi ci sono tutti.": "Marja apare când sunt trecute toate prețurile și costurile.",
   "Margine su tutto il computo, costi compresi quelli del passo Economia": "Marja pe întregul deviz, inclusiv costurile din pasul Economie",
   "Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.": "Pentru orice lucrare: scrie articolele cu cantități și prețuri, chiar și fără listă de prețuri.",
+  "Nuova revisione creata": "Revizie nouă creată",
+  "Cliente del preventivo": "Clientul ofertei",
+  "Invia PDF per email": "Trimite PDF-ul pe email",
+  "Invia PDF (email mancante)": "Trimite PDF (lipsește emailul)",
+  "Il cliente non viene avvisato.": "Clientul nu este anunțat.",
+  "Sposto…": "Se mută…",
+  "Rifiutato dal cliente il {data}": "Refuzat de client la {data}",
+  "Voci e totale": "Articole și total",
+  "Versioni salvate": "Versiuni salvate",
+  "Può essere nel cestino o in un'area che non vedi.": "Poate fi în coș sau într-o zonă pe care nu o vezi.",
 };
 export default dizionario;

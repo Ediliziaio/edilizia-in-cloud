@@ -1,5 +1,5 @@
 /**
- * Dettaglio preventivo accettato (06/10/2026): una commessa sola per preventivo.
+ * Popup del preventivo accettato (06/10/2026; dal 25/12/2026 sta nel popup, la pagina non c'è più): una commessa sola per preventivo.
  *
  * «Converti in Cantiere» (edge function) rifiuta un preventivo che ha già la commessa, ma la strada «Crea commessa
  * (rivedi)» (Nuova commessa con ?quote_id) non controlla niente e non cambia lo stato del preventivo, che resta
@@ -11,6 +11,7 @@
  * «rivedi» si rivedevano i due pulsanti. Le prove usano un client con lo staleTime VERO dell'app (5 minuti): con lo
  * staleTime di prova (0) ogni apertura rilegge comunque e il buco non si vede.
  */
+import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -33,15 +34,11 @@ vi.mock("@/hooks/useSignatureActions", () => ({
   useSignatureActions: () => ({ sendForSignature: { mutateAsync: vi.fn(), isPending: false }, openWhatsApp: vi.fn(), copySignatureLink: vi.fn() }),
 }));
 vi.mock("@/components/marketing/preventivi/SendSignatureDialog", () => ({ SendSignatureDialog: (): null => null }));
-vi.mock("@/components/marketing/preventivi/QuoteSignatureStatusCard", () => ({ QuoteSignatureStatusCard: (): null => null }));
-vi.mock("@/components/marketing/preventivi/VersioniPreventivo", () => ({ VersioniPreventivo: (): null => null }));
-vi.mock("@/components/orders/BloccaPrezzoCard", () => ({ BloccaPrezzoCard: (): null => null }));
 vi.mock("@/integrations/supabase/client", () => {
   const costruttore = (tabella: string) => {
     const risposta = () => {
       if (tabella === "quotes") return { data: finto.quote, error: null as null };
       if (tabella === "orders") return { data: finto.commessa, error: null as null };
-      if (tabella === "quote_versions") return { data: null as null, count: 0, error: null as null };
       return { data: [] as unknown[], error: null as null };
     };
     const b: Record<string, unknown> = {};
@@ -63,7 +60,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { toast } from "sonner";
-import QuoteDetail from "@/pages/azienda/marketing/QuoteDetail";
+import { AzioniPreventivoClassico } from "@/components/marketing/preventivi/AzioniPreventivoClassico";
 import { queryKeys } from "@/lib/queryKeys";
 
 afterEach(() => cleanup());
@@ -88,7 +85,7 @@ function pagina(client: QueryClient = clientComeApp()) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/azienda/marketing/preventivi/q1"]}>
         <Routes>
-          <Route path="/azienda/marketing/preventivi/:id" element={<QuoteDetail />} />
+          <Route path="/azienda/marketing/preventivi/:id" element={<AzioniPreventivoClassico id="q1" statoElenco={String(finto.quote.status)} possoUscire={() => true} chiudi={() => undefined} />} />
           <Route path="/azienda/ordini/:ordineId" element={<div>PAGINA DELLA COMMESSA</div>} />
         </Routes>
       </MemoryRouter>
@@ -108,12 +105,12 @@ async function confermaCommessa() {
   await waitFor(() => expect(finto.invoke).toHaveBeenCalledTimes(1));
 }
 
-describe("dettaglio preventivo accettato: una commessa sola", () => {
+describe("popup del preventivo accettato: una commessa sola", () => {
   it("senza commessa si offrono le due strade, e righe non copiate si dicono (non «successo»)", async () => {
     finto.invoke.mockResolvedValue({ data: { success: true, order_id: "o1", avviso: "Righe non copiate: boom" }, error: null });
     pagina();
     const converti = await screen.findByRole("button", { name: "Crea commessa" });
-    expect(screen.getByRole("button", { name: /Crea commessa \(rivedi\)/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Crea commessa" })).toBeTruthy();
     await waitFor(() => expect(converti).toBeEnabled()); // finito il controllo «c'è già una commessa?»
     fireEvent.click(converti);
     await confermaCommessa();
@@ -127,42 +124,42 @@ describe("dettaglio preventivo accettato: una commessa sola", () => {
     pagina();
     await screen.findByRole("button", { name: /Vai alla commessa/ });
     expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Crea commessa \(rivedi\)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
   });
 
   it("la commessa nata mentre la pagina era chiusa («rivedi», un collega): riaprendola entro 5 minuti i pulsanti non tornano", async () => {
     const client = clientComeApp();
     const prima = pagina(client);
-    await screen.findByRole("button", { name: /Crea commessa \(rivedi\)/ }); // ancora nessuna commessa: le due strade
+    await screen.findByRole("button", { name: "Crea commessa" }); // ancora nessuna commessa: le due strade
     prima.unmount();
     // «Crea commessa (rivedi)» scrive il legame sulla commessa e non cambia lo stato del preventivo (resta «accettata»)
     finto.commessa = { id: "o9", order_code: "OC-2026-0009" };
     pagina(client); // stessa cache dell'app, ancora «fresca» (5 minuti)
     await screen.findByRole("button", { name: /Vai alla commessa/ });
     expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Crea commessa \(rivedi\)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
   });
 
   it("mentre si controlla se la commessa c'è già (copia vecchia in cache) le due strade sono spente", async () => {
     const client = clientComeApp();
     const prima = pagina(client);
-    await screen.findByRole("button", { name: /Crea commessa \(rivedi\)/ });
+    await screen.findByRole("button", { name: "Crea commessa" });
     prima.unmount();
     let rilascia!: () => void;
     finto.attesaOrdini = new Promise<void>((ok) => { rilascia = ok; });
     pagina(client);
-    const rivedi = await screen.findByRole("button", { name: /Crea commessa \(rivedi\)/ });
+    const rivedi = await screen.findByRole("button", { name: "Crea commessa" });
     expect(rivedi).toBeDisabled();
     expect(screen.getByRole("button", { name: "Crea commessa" })).toBeDisabled();
     finto.commessa = { id: "o9", order_code: "OC-2026-0009" };
     rilascia();
     await screen.findByRole("button", { name: /Vai alla commessa/ });
-    expect(screen.queryByRole("button", { name: /Crea commessa \(rivedi\)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
   });
 
   it("senza commessa, finito il controllo le due strade si accendono", async () => {
     pagina();
-    const rivedi = await screen.findByRole("button", { name: /Crea commessa \(rivedi\)/ });
+    const rivedi = await screen.findByRole("button", { name: "Crea commessa" });
     await waitFor(() => expect(rivedi).toBeEnabled());
     expect(screen.getByRole("button", { name: "Crea commessa" })).toBeEnabled();
   });
@@ -183,8 +180,8 @@ describe("dettaglio preventivo accettato: una commessa sola", () => {
   it("un preventivo ancora in bozza non offre nessuna delle due strade (com'era)", async () => {
     finto.quote = { ...finto.quote, status: "bozza" };
     pagina();
-    await screen.findByText("PRV-2026-0001");
+    await screen.findByRole("button", { name: "Invia per firma" });
     expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Crea commessa \(rivedi\)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Crea commessa" })).toBeNull();
   });
 });

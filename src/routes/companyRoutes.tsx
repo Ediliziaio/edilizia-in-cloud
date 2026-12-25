@@ -517,7 +517,7 @@ const Preventivi = lazy(() => import("@/pages/azienda/marketing/Preventivi"));
 
 const ComputoPreventivo = lazy(() => import("@/pages/azienda/marketing/ComputoPreventivo"));
 const QuoteAiSimulationPage = import.meta.env.DEV ? lazy(() => import("@/pages/azienda/marketing/QuoteAiSimulationPage")) : null;
-const QuoteDetail = lazy(() => import("@/pages/azienda/marketing/QuoteDetail"));
+const ApriPreventivo = lazy(() => import("./company/ApriPreventivo"));
 const QuoteMargini = lazy(() => import("@/pages/azienda/marketing/QuoteMargini"));
 // AnalisiPreventivi now rendered as tab inside Preventivi — lazy import removed
 // QuoteApprovals now rendered as tab inside Preventivi — deep-link /approvazioni redirect sotto
@@ -1293,7 +1293,7 @@ export default function CompanyRoutesContainer() {
         <Route path="marketing/preventivi/classico/nuovo" element={withCompanyPermission("canEditPreventivi", <NuovoPreventivoUnificato />)} />
         {ComputoPreventivo && <Route path="marketing/preventivi/computo" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ComputoPreventivo /></FeatureRoute>)} />}
         {QuoteAiSimulationPage && <Route path="marketing/preventivi/simulazione-ai" element={withCompanyPermission("canEditPreventivi", <QuoteAiSimulationPage />)} />}
-        <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><QuoteDetail /></FeatureRoute>)} />
+        <Route path="marketing/preventivi/:id" element={withCompanyPermission("canViewPreventivi", <FeatureRoute featureKey="preventivi_crm"><ApriPreventivo /></FeatureRoute>)} />
         <Route path="marketing/preventivi/:id/modifica" element={withCompanyPermission("canEditPreventivi", <FeatureRoute featureKey="preventivi_crm"><ModificaPreventivoStorico /></FeatureRoute>)} />
         {/* Il Simulatore contratti è stato tolto il 25/11/2026 (9 simulazioni in tutto, tutte bozze, nessuna trasformata in
             preventivo): i vecchi link portano alle Opportunità. */}

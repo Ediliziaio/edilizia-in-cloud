@@ -81310,5 +81310,15 @@ const dizionario: Dizionario = {
   "Il margine compare quando prezzi e costi ci sono tutti.": "Marzhi shfaqet kur të jenë vendosur të gjitha çmimet dhe kostot.",
   "Margine su tutto il computo, costi compresi quelli del passo Economia": "Marzhi mbi të gjithë preventivin, përfshirë kostot e hapit Ekonomia",
   "Per qualsiasi lavoro: scrivi le voci con quantità e prezzi, anche senza listino.": "Për çdo punë: shkruaj zërat me sasi dhe çmime, edhe pa listë çmimesh.",
+  "Nuova revisione creata": "U krijua rishikimi i ri",
+  "Cliente del preventivo": "Klienti i preventivit",
+  "Invia PDF per email": "Dërgo PDF-në me email",
+  "Invia PDF (email mancante)": "Dërgo PDF (mungon emaili)",
+  "Il cliente non viene avvisato.": "Klienti nuk njoftohet.",
+  "Sposto…": "Po zhvendoset…",
+  "Rifiutato dal cliente il {data}": "Refuzuar nga klienti më {data}",
+  "Voci e totale": "Zërat dhe totali",
+  "Versioni salvate": "Versionet e ruajtura",
+  "Può essere nel cestino o in un'area che non vedi.": "Mund të jetë në kosh ose në një zonë që nuk e sheh.",
 };
 export default dizionario;
