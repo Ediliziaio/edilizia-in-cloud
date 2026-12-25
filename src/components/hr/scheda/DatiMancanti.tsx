@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import type { datiMancanti } from "@/lib/personale/datiMancanti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function DatiMancanti({ mancanti, onVai }: { mancanti: ReturnType<typeof datiMancanti>; onVai: (scheda: string, campo: string) => void }) {
+export function DatiMancanti({ mancanti, onVai, onTutti }: { mancanti: ReturnType<typeof datiMancanti>; onVai: (scheda: string, campo: string) => void; onTutti?: () => void }) {
   const t = useT();
   if (!mancanti.length) return null;
   const quanti = mancanti.length === 1 ? t("Manca 1 dato") : t("Mancano {n} dati", { n: String(mancanti.length) });
@@ -16,9 +16,10 @@ export function DatiMancanti({ mancanti, onVai }: { mancanti: ReturnType<typeof 
           {t(d.etichetta)}
         </button>
       ))}
-      <Button type="button" variant="link" size="sm" className="h-9 p-0 text-xs text-orange-900 sm:hidden" onClick={() => onVai(mancanti[0].scheda, mancanti[0].campo)}>
-        {t("{quanti}: inizia da {nome}", { quanti, nome: t(mancanti[0].etichetta) })}
+      <Button type="button" variant="link" size="sm" className="h-9 p-0 text-xs text-orange-900 sm:hidden" onClick={() => onTutti ? onTutti() : onVai(mancanti[0].scheda, mancanti[0].campo)}>
+        {onTutti ? `${quanti}: ${t("Compila tutti")}` : t("{quanti}: inizia da {nome}", { quanti, nome: t(mancanti[0].etichetta) })}
       </Button>
+      {onTutti && <Button type="button" variant="outline" size="sm" className="ml-auto h-7 border-orange-300 bg-white px-2.5 text-xs text-orange-900 hover:bg-orange-100 hover:text-orange-900 max-sm:hidden" onClick={onTutti}>{t("Compila tutti")}</Button>}
     </div>
   );
 }

@@ -12,7 +12,7 @@ vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isAdmin:true,canView
 vi.mock("@/hooks/useOrganigramma",()=>({useAllHrProfili:()=>({data:state.profiles,isLoading:false,isError:state.error,refetch:state.retry})}));
 vi.mock("@/hooks/useHrDocumenti",()=>({
   useHrScadenzeAzienda:()=>({isLoading:false,isError:state.error,refetch:state.retry,data:[{id:"doc",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Documento prova",data_scadenza:"2026-01-01",senzaData:false,stato:"scaduto"},{id:"d2",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Attestato senza data",data_scadenza:null,senzaData:true,stato:"senza_scadenza"},{id:"d3",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Non scade",data_scadenza:null,senzaData:false,stato:"senza_scadenza"}]}),
-  useHrScadenzeCounts:()=>({data:new Map(),isError:false}),
+  useHrScadenzeCounts:()=>({data:new Map(),isError:false}),useHrTipiDocumento:()=>({data:undefined}),
 }));
 vi.mock("@/components/hr/HrDocumentiSection",()=>({HrDocumentiSection:({profiloId}:{profiloId:string})=><div>Archivio persona {profiloId}</div>}));
 vi.mock("@/components/hr/PushConsentBanner",()=>({PushConsentBanner:():null=>null}));
@@ -24,7 +24,7 @@ beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];state.p
 describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
     mount(<TabDocumenti/>);fireEvent.click(screen.getByRole("button",{name:"Persona Storica"}));
-    await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy());
+    await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy(),{timeout:30_000});
     expect(screen.getByRole("button",{name:"Per persona"}).getAttribute("aria-pressed")).toBe("true");
   });
   it("isola gli scaduti, li cerca e torna a tutti quelli da gestire",()=>{

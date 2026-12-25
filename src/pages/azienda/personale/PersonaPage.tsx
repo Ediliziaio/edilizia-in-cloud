@@ -6,12 +6,15 @@
  * Quello che si vede dipende da chi guarda, con le regole che c'erano già: cedolini a chi vede la fatturazione, costo a
  * chi vede i costi, squadra e cantieri a chi vede gli operai; dati privati, saldi e assenze a chi può modificare le schede.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Banknote, Briefcase, CalendarHeart, IdCard, Mail, Pencil, Phone, Smartphone, UserRoundSearch, Users } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Banknote, Briefcase, CalendarHeart, ChevronLeft, ChevronRight, FileDown, IdCard, Mail, MessageCircle, Pencil, Phone, Smartphone, UserRoundSearch, Users } from "lucide-react";
 import { AvatarPersona } from "@/components/hr/AvatarPersona";
 import { HrProfiloSheet } from "@/components/hr/HrProfiloSheet";
 import { HrQueryError } from "@/components/hr/HrQueryError";
+import { CaricaDocumentiDialog, CompilaMancantiDialog, compilabiliInsieme } from "@/components/hr/scheda/AzioniPersona";
+import { StoriaPersona } from "@/components/hr/scheda/StoriaPersona";
 import { DatiMancanti } from "@/components/hr/scheda/DatiMancanti";
 import { PresenzePersona, SaldiPersona, TabellaPagamenti } from "@/components/hr/scheda/RiepiloghiPersona";
 import { AccessoAppInScheda, useStatiAppOperai } from "@/components/manodopera/AccessoAppOperaio";
@@ -30,11 +33,13 @@ import { useCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useHrAssenze, useRichiesteAssenzaPersona } from "@/hooks/useHrAssenze";
-import { useHrDocumenti } from "@/hooks/useHrDocumenti";
+import { getHrFileUrl, useHrDocumenti } from "@/hooks/useHrDocumenti";
 import { useHrSedi } from "@/hooks/useHrSedi";
-import { useSchedaOperaio } from "@/hooks/useOperai";
+import { chiaviOperai, oggiRoma, useSchedaOperaio, type GiornoOperaio } from "@/hooks/useOperai";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useRichieste } from "@/hooks/useRichieste";
+import { apriDocumentoDopoAttesa } from "@/lib/campo/apriDocumento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { accessoPiattaforma, ETICHETTA_ACCESSO } from "@/lib/hr/accessoPiattaforma";
@@ -42,15 +47,22 @@ import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
 import { unisciAssenze } from "@/lib/personale/assenzeUnite";
 import { statoBreve } from "@/lib/personale/attesiOggi";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
+import { documentiMancanti } from "@/lib/personale/documentiRichiesti";
 import { statiDocumenti } from "@/lib/personale/statiDocumenti";
 import { cn } from "@/lib/utils";
 import type { HrProfilo } from "@/types/hr";
-import { tipoAssenzaLabel } from "@/types/hrDocumenti";
+import { categoriaLabel, tipoAssenzaLabel, type HrDocumentoCategoria } from "@/types/hrDocumenti";
+import { toast } from "sonner";
+import { numeroWhatsAppOperativo } from "../../../../supabase/functions/_shared/telefonoE164";
+
+const NuovaRichiestaDialog = lazy(() => import("@/components/personale/richieste/NuovaRichiestaDialog").then((x) => ({ default: x.NuovaRichiestaDialog })));
+const RegistraPresenzaDialog = lazy(() => import("@/components/personale/RegistraPresenzaDialog").then((x) => ({ default: x.RegistraPresenzaDialog })));
 
 const ELENCO = "/azienda/personale?tab=profili";
 const paginaDi = (id: string) => `/azienda/personale/persone/${id}`;
 const nomeDi = (p: HrProfilo) => `${p.nome ?? ""} ${p.cognome ?? ""}`.trim();
 const LINK = "text-xs font-medium text-orange-700 hover:underline";
+type Finestra = "compila" | "assenza" | { carica: HrDocumentoCategoria | null } | { giorno: GiornoOperaio } | null;
 type Voce = { scheda: string; campo?: string };
 
 export default function PersonaPage() {
@@ -83,7 +95,7 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
   const t = useT();
   const telefono = useIsMobile();
   const navigate = useNavigate();
-  const daElenco = !!(useLocation().state as { daElenco?: boolean } | null)?.daElenco;
+  const { daElenco = false, fila: filaElenco } = (useLocation().state ?? {}) as { daElenco?: boolean; fila?: string[] };
   const permessi = usePermissions();
   const companyId = useEffectiveCompanyId();
   const pronti = !permessi.isLoading;
@@ -102,9 +114,31 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
   const s = cantiere.data;
 
   const [voce, setVoce] = useState<Voce | null>(null);
+  const [finestra, setFinestra] = useState<Finestra>(null);
+  const chiudi = () => setFinestra(null);
+  const qc = useQueryClient();
+  const richieste = useRichieste().data;
+  const { data: documenti } = useHrDocumenti(puoModificare ? p.id : null);
+  const { data: sedi } = useHrSedi();
+  const senza = puoModificare ? documentiMancanti(p, documenti && new Set(documenti.map((d) => d.categoria)), richiesti) : [];
+  const [stampa, setStampa] = useState(false);
+  const scaricaScheda = async () => {
+    if (stampa || !documenti) return;
+    setStampa(true);
+    try {
+      const { scaricaSchedaPersona } = await import("@/lib/personale/scaricaSchedaPersona");
+      await scaricaSchedaPersona(p, documenti, sedi?.find((x) => x.id === p.sede_id)?.nome, senza.map((d) => d.etichetta));
+    } catch { toast.error(t("Scheda non creata. Riprova.")); } finally { setStampa(false); }
+  };
   const [linkAperto, setLinkAperto] = useState(false);
   const mancanti = puoModificare ? datiMancanti(p, richiesti) : [];
   const numero = p.telefono || (puoModificare ? p.telefono_privato : null);
+  const wa = numeroWhatsAppOperativo(numero);
+  const insieme = compilabiliInsieme(mancanti);
+  // Dall'elenco si scorre quello che c'era, con i suoi filtri; aprendo il link diretto, tutti in ordine di cognome.
+  const fila = useMemo(() => filaElenco?.includes(p.id) ? filaElenco.flatMap((x) => tutti.find((y) => y.id === x) ?? []) : tutti.filter((x) => x.attivo || x.id === p.id).sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it")), [tutti, p.id, filaElenco]);
+  const posto = fila.findIndex((x) => x.id === p.id);
+  const vaiA = (altro: HrProfilo) => navigate(paginaDi(altro.id), { replace: true, state: { daElenco, fila: filaElenco } });
   const indietro = () => (daElenco ? navigate(-1) : navigate(ELENCO));
 
   const chiE = <>
@@ -122,6 +156,8 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
     <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
       {numero && <a href={`tel:${numero.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 text-slate-700 hover:text-orange-700">
         <Phone className="h-4 w-4 text-slate-400" aria-hidden="true" />{numero}</a>}
+      {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-slate-700 hover:text-orange-700">
+        <MessageCircle className="h-4 w-4 text-slate-400" aria-hidden="true" />WhatsApp</a>}
       {p.email && <a href={`mailto:${p.email}`} className="inline-flex min-w-0 items-center gap-1.5 text-slate-700 hover:text-orange-700">
         <Mail className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><span className="truncate">{p.email}</span></a>}
     </div>
@@ -130,15 +166,24 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
     <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setLinkAperto(true)}><Smartphone className="h-4 w-4" aria-hidden="true" />{t("Dagli l'app")}</Button>
   );
 
+  const schedaPdf = puoModificare && <Button size="sm" variant="outline" className="gap-1.5" disabled={stampa || !documenti} onClick={() => void scaricaScheda()}><FileDown className="h-4 w-4" aria-hidden="true" />{stampa ? t("Preparazione…") : t("Scheda PDF")}</Button>;
+
   return (
     <div className="space-y-3">
       {telefono ? (
-        <TestataScheda titolo={nomeDi(p)} indietro={{ etichetta: t("Persone"), onClick: indietro }} azioni={daiApp || undefined} sotto={<>{chiE}{contatti}</>}
+        <TestataScheda titolo={nomeDi(p)} indietro={{ etichetta: t("Persone"), onClick: indietro }} azioni={daiApp || schedaPdf ? <>{daiApp}{schedaPdf}</> : undefined} sotto={<>{chiE}{contatti}</>}
           nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setVoce({ scheda: "anagrafica" }) } : undefined} />
       ) : <>
-        <button type="button" onClick={indietro} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Persone")}
-        </button>
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={indietro} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Persone")}
+          </button>
+          {fila.length > 1 && <div className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" disabled={posto <= 0} aria-label={t("Persona precedente")} title={posto > 0 ? nomeDi(fila[posto - 1]) : undefined} onClick={() => vaiA(fila[posto - 1])}><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
+            {t("{n} di {tot}", { n: String(posto + 1), tot: String(fila.length) })}
+            <Button type="button" size="icon" variant="ghost" className="h-7 w-7" disabled={posto >= fila.length - 1} aria-label={t("Persona successiva")} title={posto < fila.length - 1 ? nomeDi(fila[posto + 1]) : undefined} onClick={() => vaiA(fila[posto + 1])}><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
+          </div>}
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <AvatarPersona nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} foto={p.foto_url} className="h-14 w-14 text-lg" />
@@ -150,19 +195,21 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {daiApp}
+            {schedaPdf}
             {puoModificare && <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setVoce({ scheda: "anagrafica" })}><Pencil className="h-4 w-4" aria-hidden="true" />{t("Modifica")}</Button>}
           </div>
         </div>
       </>}
 
-      {mancanti.length > 0 && <div className="overflow-hidden rounded-xl border border-orange-200 [&>div]:border-b-0"><DatiMancanti mancanti={mancanti} onVai={(scheda, campo) => setVoce({ scheda, campo })} /></div>}
+      {mancanti.length > 0 && <div className="overflow-hidden rounded-xl border border-orange-200 [&>div]:border-b-0"><DatiMancanti mancanti={mancanti} onVai={(scheda, campo) => setVoce({ scheda, campo })} onTutti={insieme.length ? () => setFinestra("compila") : undefined} /></div>}
+      {puoModificare && <DaSistemare p={p} senza={senza} onCarica={(carica) => setFinestra({ carica })} onDocumenti={() => setVoce({ scheda: "documenti" })} onContratto={() => setVoce({ scheda: "contratto" })} />}
       {s && <SquadraOperaio s={s} modificabile={s.puo_modificare && !permessi.solaLettura && !!p.attivo && !!p.lavora_in_cantiere} />}
 
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-3">
-          {vedeOperai ? <CalendarioPresenze profiloId={p.id} />
+          {vedeOperai ? <CalendarioPresenze profiloId={p.id} onCorreggi={puoModificare ? (giorno) => setFinestra({ giorno }) : undefined} />
             : <div className="rounded-xl border bg-white p-3 shadow-sm"><PresenzePersona persona={p} /></div>}
-          {puoModificare && <FerieAssenze p={p} onApri={() => setVoce({ scheda: "assenze" })} />}
+          {puoModificare && <FerieAssenze p={p} onApri={() => setVoce({ scheda: "assenze" })} onNuova={p.attivo ? () => setFinestra("assenza") : undefined} />}
           {vedePaghe && <Riquadro titolo={t("Cedolini e pagamenti")} icona={Banknote}
             destra={puoModificare && <button type="button" className={LINK} onClick={() => setVoce({ scheda: "pagamenti" })}>{t("Vedi tutti")}</button>}>
             <TabellaPagamenti persona={p} massimo={6} />
@@ -176,15 +223,24 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
               {p.employee_id && <PeriodiOperaio companyId={p.company_id} employeeId={p.employee_id} linkCommesse={vedeCommesse}
                 modificabile={s.puo_modificare && !permessi.solaLettura && !!p.attivo} />}
             </Cantieri> : <Skeleton className="h-32 w-full rounded-xl" />)}
-          <DocumentiPersona p={p} onApri={puoModificare ? () => setVoce({ scheda: "documenti" }) : undefined} />
+          <DocumentiPersona p={p} onCarica={puoModificare ? () => setFinestra({ carica: null }) : undefined} onApri={puoModificare ? () => setVoce({ scheda: "documenti" }) : undefined} />
           {s && vedeMezzi && (s.mezzi.length > 0 || p.lavora_in_cantiere) && <Mezzi mezzi={s.mezzi} linkMezzi />}
           {puoModificare && <DatiPersonali p={p} onApri={() => setVoce({ scheda: "anagrafica" })} />}
           <Collaboratori p={p} tutti={tutti} />
+          {puoModificare && <StoriaPersona p={p} cantieri={s?.cantieri} squadra={s?.squadra?.nome} vede={{ costi: permessi.canViewCosts === true, dpi: vedeOperai || permessi.canViewSicurezzaCantiere === true, squadra: vedeOperai }} />}
         </div>
       </div>
 
       {puoModificare && <HrProfiloSheet open={!!voce} onOpenChange={(aperto) => { if (!aperto) setVoce(null); }} profilo={p} allProfili={tutti}
         apriSu={voce} oggi={oggi} onApriProfilo={(altro) => navigate(paginaDi(altro.id))} />}
+      {finestra === "compila" && <CompilaMancantiDialog p={p} tutti={tutti} mancanti={mancanti} onClose={chiudi} />}
+      {finestra && typeof finestra === "object" && "carica" in finestra && <CaricaDocumentiDialog p={p} proposta={finestra.carica ?? undefined} onClose={chiudi} />}
+      <Suspense fallback={null}>
+        {finestra === "assenza" && <NuovaRichiestaDialog profili={tutti} richieste={richieste ?? []} puoApprovare={!!permessi.isAdmin} personaIniziale={p.id} onClose={chiudi}
+          onCreata={() => void qc.invalidateQueries({ queryKey: chiaviOperai.tutti })} />}
+        {finestra && typeof finestra === "object" && "giorno" in finestra && <RegistraPresenzaDialog dataIniziale={finestra.giorno.data} orari={{ entrata: finestra.giorno.prima_entrata, uscita: finestra.giorno.uscita_mancante ? null : finestra.giorno.ultima_uscita }} oggi={oggiRoma()} personaIniziale={p.id} onClose={chiudi}
+          onSaved={() => { void qc.invalidateQueries({ queryKey: chiaviOperai.tutti }); chiudi(); }} />}
+      </Suspense>
       {daiApp && <LinkAccessoDialog aperto={linkAperto} onAperto={setLinkAperto} employeeIds={[p.employee_id!]} />}
     </div>
   );
@@ -202,9 +258,13 @@ function Vuoto() {
   const t = useT();
   return <p className="text-sm text-muted-foreground">{t("Ancora niente di scritto.")}</p>;
 }
-function Apri({ onApri }: { onApri?: () => void }) {
+function Apri({ onApri, altro }: { onApri?: () => void; altro?: { nome: string; onClick: () => void } }) {
   const t = useT();
-  return onApri ? <button type="button" className={LINK} onClick={onApri}>{t("Apri")}</button> : null;
+  if (!onApri && !altro) return null;
+  return <span className="flex items-center gap-4">
+    {altro && <button type="button" className={LINK} onClick={altro.onClick}>{altro.nome}</button>}
+    {onApri && <button type="button" className={LINK} onClick={onApri}>{t("Apri")}</button>}
+  </span>;
 }
 
 function Contratto({ p, completo, onApri }: { p: HrProfilo; completo: boolean; onApri?: () => void }) {
@@ -238,13 +298,39 @@ const TONO_RICHIESTA: Record<string, { nome: string; classe: string }> = {
 };
 const NOMI_RICHIESTA: Record<string, string> = { ferie: "Ferie", rol: "ROL", lutto: "Lutto", legge_104: "Legge 104", sciopero: "Sciopero", congedo_studio: "Congedo studio" };
 
-function FerieAssenze({ p, onApri }: { p: HrProfilo; onApri: () => void }) {
+/** Ciò che scade o aspetta una decisione, accanto ai dati che mancano: un clic e si è dove si sistema. */
+function DaSistemare({ p, senza, onCarica, onDocumenti, onContratto }: { p: HrProfilo; senza: ReturnType<typeof documentiMancanti>; onCarica: (tipo: HrDocumentoCategoria) => void; onDocumenti: () => void; onContratto: () => void }) {
+  const t = useT();
+  const { data: documenti } = useHrDocumenti(p.id);
+  const { data: richieste } = useRichiesteAssenzaPersona(p.company_id, p.id, p.user_id);
+  if (!p.attivo) return null;
+  const oggi = oggiRoma(), traDueMesi = new Date(Date.parse(oggi) + 60 * 86_400_000).toISOString().slice(0, 10);
+  const stati = statiDocumenti(documenti ?? []);
+  const scadenze = (documenti ?? []).map((d) => ({ d, stato: stati.get(d.id)!.stato })).filter((x) => x.stato === "scaduto" || x.stato === "in_scadenza");
+  const inAttesa = (richieste ?? []).filter((r) => r.stato === "in_attesa");
+  const finisce = p.data_cessazione && p.data_cessazione >= oggi && p.data_cessazione <= traDueMesi ? p.data_cessazione : null;
+  if (!senza.length && !scadenze.length && !inAttesa.length && !finisce) return null;
+  const voce = "rounded underline underline-offset-2 hover:no-underline";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-orange-200 bg-orange-50 px-6 py-2 text-xs text-orange-900 max-sm:px-4">
+      <span className="font-medium">{t("Da sistemare")}:</span>
+      {senza.map((d) => <button key={d.chiave} type="button" className={voce} onClick={() => onCarica(d.categorie[0])}>{t("Carica: {nome}", { nome: t(d.etichetta) })}</button>)}
+      {scadenze.map(({ d, stato }) => <button key={d.id} type="button" className={cn(voce, stato === "scaduto" && "font-medium text-red-700")} onClick={onDocumenti}>
+        {t(stato === "scaduto" ? "{nome}: da rinnovare dal {data}" : "{nome} scade il {data}", { nome: d.titolo || t(categoriaLabel(d.categoria)), data: formatDateIt(d.data_scadenza!) })}</button>)}
+      {finisce && <button type="button" className={voce} onClick={onContratto}>{t("{nome} scade il {data}", { nome: t("Contratto"), data: formatDateIt(finisce) })}</button>}
+      {inAttesa.map((r) => <Link key={r.id} className={voce} to={linkRichiesta(r.id)}>{t("{nome} da approvare", { nome: t(NOMI_RICHIESTA[r.tipo] ?? tipoAssenzaLabel(r.tipo)) })}</Link>)}
+    </div>
+  );
+}
+const linkRichiesta = (id: string) => `/azienda/personale?tab=richieste&hr_richiesta=${id}`;
+
+function FerieAssenze({ p, onApri, onNuova }: { p: HrProfilo; onApri: () => void; onNuova?: () => void }) {
   const t = useT();
   const eventi = useHrAssenze(p.id), richieste = useRichiesteAssenzaPersona(p.company_id, p.id, p.user_id);
   const voci = unisciAssenze(eventi.data ?? [], richieste.data ?? []).slice(0, 5);
   const errore = eventi.isError || richieste.isError;
   return (
-    <Riquadro titolo={t("Ferie e assenze")} icona={CalendarHeart} destra={<Apri onApri={onApri} />}>
+    <Riquadro titolo={t("Ferie e assenze")} icona={CalendarHeart} destra={<Apri onApri={onApri} altro={onNuova && { nome: t("Nuova assenza"), onClick: onNuova }} />}>
       <SaldiPersona persona={p} />
       {errore ? <HrQueryError label={t("Assenze non disponibili")} onRetry={() => { void eventi.refetch(); void richieste.refetch(); }} />
         : eventi.isLoading || richieste.isLoading ? <Skeleton className="mt-2 h-16 w-full rounded-lg" />
@@ -254,7 +340,9 @@ function FerieAssenze({ p, onApri }: { p: HrProfilo; onApri: () => void }) {
             const stato = v.origine === "richiesta" ? TONO_RICHIESTA[v.richiesta.stato] : null;
             return (
               <li key={v.chiave} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate font-medium text-slate-900">{t(NOMI_RICHIESTA[d.tipo] ?? tipoAssenzaLabel(d.tipo))}</span>
+                {v.origine === "richiesta"
+                  ? <Link to={linkRichiesta(v.richiesta.id)} className="min-w-0 truncate font-medium text-slate-900 underline-offset-2 hover:text-orange-700 hover:underline">{t(NOMI_RICHIESTA[d.tipo] ?? tipoAssenzaLabel(d.tipo))}</Link>
+                  : <span className="min-w-0 truncate font-medium text-slate-900">{t(NOMI_RICHIESTA[d.tipo] ?? tipoAssenzaLabel(d.tipo))}</span>}
                 <span className="shrink-0 text-xs tabular-nums text-slate-500">
                   {formatDateIt(d.data_inizio)}{d.data_fine && d.data_fine !== d.data_inizio && ` – ${formatDateIt(d.data_fine)}`}
                   {stato && <span className={cn("ml-2 font-medium", stato.classe)}>{t(stato.nome)}</span>}
@@ -267,7 +355,7 @@ function FerieAssenze({ p, onApri }: { p: HrProfilo; onApri: () => void }) {
   );
 }
 
-function DocumentiPersona({ p, onApri }: { p: HrProfilo; onApri?: () => void }) {
+function DocumentiPersona({ p, onApri, onCarica }: { p: HrProfilo; onApri?: () => void; onCarica?: () => void }) {
   const t = useT();
   const { data, isLoading, isError, refetch } = useHrDocumenti(p.id);
   const elenco = useMemo(() => {
@@ -275,12 +363,17 @@ function DocumentiPersona({ p, onApri }: { p: HrProfilo; onApri?: () => void }) 
     // Chi ha già il suo rinnovo non è più da guardare: resta nella scheda.
     return (data ?? []).flatMap((d): DocumentoInElenco[] => {
       const stato = stati.get(d.id)!.stato;
-      return stato === "sostituito" ? [] : [{ id: d.id, categoria: d.categoria, titolo: d.titolo ?? "", ente: d.ente ?? null, data_scadenza: d.data_scadenza, stato }];
+      return stato === "sostituito" ? [] : [{ id: d.id, categoria: d.categoria, titolo: d.titolo ?? "", ente: d.ente ?? null, data_scadenza: d.data_scadenza, stato, conFile: !!d.file_path }];
     });
   }, [data]);
+  // Il file, come nella scheda, si apre solo a chi può modificare il Personale: a chi guarda restano titolo e scadenza.
+  const apriFile = async (id: string) => {
+    const d = data?.find((x) => x.id === id);
+    if (d?.file_path && !await apriDocumentoDopoAttesa(() => getHrFileUrl(d.file_path!), d.file_name ?? undefined)) toast.error(t("File non disponibile. Riprova."));
+  };
   if (isError) return <HrQueryError label={t("Documenti non disponibili")} onRetry={() => void refetch()} />;
   if (isLoading) return <Skeleton className="h-32 w-full rounded-xl" />;
-  return <Documenti documenti={elenco} vuoto={t("Nessun documento. Carica contratto, visita medica, corsi sicurezza…")} destra={<Apri onApri={onApri} />} />;
+  return <Documenti documenti={elenco} vuoto={t("Nessun documento. Carica contratto, visita medica, corsi sicurezza…")} onApriFile={onCarica ? (id) => void apriFile(id) : undefined} destra={<Apri onApri={onApri} altro={onCarica && { nome: t("Carica"), onClick: onCarica }} />} />;
 }
 
 function DatiPersonali({ p, onApri }: { p: HrProfilo; onApri: () => void }) {
@@ -297,6 +390,7 @@ function DatiPersonali({ p, onApri }: { p: HrProfilo; onApri: () => void }) {
         [t("Contatto di emergenza"), emergenza],
         // Intero solo nella scheda: qui basta riconoscerlo.
         [t("IBAN per lo stipendio"), iban && `•••• ${iban.slice(-4)}`],
+        [t("Note interne"), p.note_interne && <span className="whitespace-pre-line">{p.note_interne}</span>],
       ]} />
     </Riquadro>
   );

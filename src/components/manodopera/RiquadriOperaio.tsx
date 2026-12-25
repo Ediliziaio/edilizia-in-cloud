@@ -143,7 +143,7 @@ export function Cantieri({ cantieri, linkCommesse, children }: { children: React
   );
 }
 
-export type DocumentoInElenco = Omit<SchedaOperaio["documenti"][number], "stato" | "data_rilascio"> & { stato: Exclude<HrDocumentoStato, "sostituito"> };
+export type DocumentoInElenco = Omit<SchedaOperaio["documenti"][number], "stato" | "data_rilascio"> & { stato: Exclude<HrDocumentoStato, "sostituito">; conFile?: boolean };
 const PRIORITA: Record<DocumentoInElenco["stato"], number> = { scaduto: 0, in_scadenza: 1, da_verificare: 2, valido: 3, senza_scadenza: 4 };
 const TONO_DOC: Record<DocumentoInElenco["stato"], { testo: string; classe: string }> = {
   da_verificare: { testo: "Da verificare", classe: "text-orange-700 font-medium" },
@@ -153,7 +153,7 @@ const TONO_DOC: Record<DocumentoInElenco["stato"], { testo: string; classe: stri
   senza_scadenza: { testo: "Senza scadenza", classe: "text-muted-foreground" },
 };
 
-export function Documenti({ documenti, destra, vuoto }: { documenti: DocumentoInElenco[]; destra?: ReactNode; vuoto?: string }) {
+export function Documenti({ documenti, destra, vuoto, onApriFile }: { onApriFile?: (id: string) => void; documenti: DocumentoInElenco[]; destra?: ReactNode; vuoto?: string }) {
   const t = useT();
   const [tutti, setTutti] = useState(false);
   const inOrdine = [...documenti].sort((a, b) => PRIORITA[a.stato] - PRIORITA[b.stato] || (a.data_scadenza ?? "").localeCompare(b.data_scadenza ?? ""));
@@ -170,20 +170,26 @@ export function Documenti({ documenti, destra, vuoto }: { documenti: DocumentoIn
         </p>
       ) : (
         <ul className="divide-y">
-          {visti.map((d) => (
+          {visti.map((d) => {
+            const categoria = CATEGORIE_DOCUMENTO[d.categoria] ? t(CATEGORIE_DOCUMENTO[d.categoria]) : null;
+            const nome = d.titolo || categoria || t("Documento");
+            // Il tipo si ripete sotto solo se il titolo dice altro.
+            const sotto = [categoria !== nome ? categoria : null, d.ente].filter(Boolean).join(" · ");
+            return (
             <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <div className="min-w-0">
-                <span className="block truncate font-medium text-slate-900">{d.titolo || t(CATEGORIE_DOCUMENTO[d.categoria] || "Documento")}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {[CATEGORIE_DOCUMENTO[d.categoria] ? t(CATEGORIE_DOCUMENTO[d.categoria]) : null, d.ente].filter(Boolean).join(" · ")}
-                </span>
+                {d.conFile && onApriFile
+                  ? <button type="button" title={t("Apri il documento")} className="block max-w-full truncate text-left font-medium text-slate-900 underline-offset-2 hover:text-orange-700 hover:underline" onClick={() => onApriFile(d.id)}>{nome}</button>
+                  : <span className="block truncate font-medium text-slate-900">{nome}</span>}
+                {sotto && <span className="block truncate text-xs text-muted-foreground">{sotto}</span>}
               </div>
               <div className="shrink-0 text-right text-xs">
                 <span className={cn("block", TONO_DOC[d.stato].classe)}>{t(TONO_DOC[d.stato].testo)}</span>
                 {d.data_scadenza && <span className="block tabular-nums text-slate-500">{formatDateIt(d.data_scadenza)}</span>}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       {visti.length < inOrdine.length && (

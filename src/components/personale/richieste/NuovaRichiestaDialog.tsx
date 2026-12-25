@@ -18,13 +18,13 @@ import type { HrProfilo, RichiestaTipo } from "@/types/hr";
 import { ChiManca } from "./ChiManca";
 import { durataRichiesta } from "./testiRichiesta";
 
-export function NuovaRichiestaDialog({ profili, richieste, puoApprovare, onClose, onCreata }: {
-  profili: HrProfilo[]; richieste: RichiestaWithProfilo[]; puoApprovare: boolean; onClose: () => void; onCreata: (id: string) => void;
+export function NuovaRichiestaDialog({ profili, richieste, puoApprovare, personaIniziale = "", onClose, onCreata }: {
+  profili: HrProfilo[]; richieste: RichiestaWithProfilo[]; puoApprovare: boolean; personaIniziale?: string; onClose: () => void; onCreata: (id: string) => void;
 }) {
   const t = useT();
   const create = useCreateRichiesta();
   const companyId = useEffectiveCompanyId();
-  const [profiloId, setProfiloId] = useState("");
+  const [profiloId, setProfiloId] = useState(personaIniziale);
   const [tipo, setTipo] = useState<RichiestaTipo>("ferie");
   const [dal, setDal] = useState("");
   const [al, setAl] = useState("");

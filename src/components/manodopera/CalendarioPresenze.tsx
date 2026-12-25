@@ -4,12 +4,14 @@
  * con quali mezzi, cosa ha scritto nel rapportino e se c'era qualcosa di
  * strano (uscita non timbrata, timbratura lontana dal cantiere).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, FileText, HardHat, Loader2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { oggiRoma, useMeseOperaio, type GiornoOperaio } from "@/hooks/useOperai";
 import { etichettaGiornata, formatOra, formatOre } from "@/lib/manodopera/giornata";
+import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -40,20 +42,32 @@ function coloreGiorno(g: GiornoOperaio): string {
   return "bg-white text-slate-300";
 }
 
-export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
+export function CalendarioPresenze({ profiloId, onCorreggi }: { profiloId: string; /** Chi può scrivere le presenze corregge il giorno da qui. */ onCorreggi?: (giorno: GiornoOperaio) => void }) {
   const tr = useT();
   const oggi = oggiRoma();
   const [mese, setMese] = useState(primoDelMese(oggi));
-  const [scelto, setScelto] = useState<string | null>(null);
-  const { data = [], isLoading, error, refetch } = useMeseOperaio(profiloId, mese);
+  const [cliccato, setScelto] = useState<string | null>(null);
+  const { data: letti, isLoading, error, refetch } = useMeseOperaio(profiloId, mese);
+  // Le giornate già scritte a mano dall'ufficio: la timbratura che manca resta mancante, ma non c'è più niente da controllare.
+  const { data: corrette } = useQuery({
+    queryKey: ["hr-giornate", "corrette", profiloId, mese],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data: righe, error: errore } = await supabase.from("hr_giornate").select("data, stato, ore_lavorate")
+        .eq("profilo_id", profiloId).eq("source", "manual").gte("data", mese).lt("data", spostaMese(mese, 1));
+      if (errore) throw errore;
+      return righe ?? [];
+    },
+  });
+  const data = useMemo(() => conCorrezioni(letti ?? [], corrette ?? []), [letti, corrette]);
 
   // Si apre sull'ultimo giorno lavorato del mese (o su oggi).
-  useEffect(() => {
-    if (!data.length) return;
-    if (scelto && data.some((d) => d.data === scelto)) return;
-    const ultimo = [...data].reverse().find((d) => d.stato === "presente");
-    setScelto(ultimo?.data ?? (data.some((d) => d.data === oggi) ? oggi : data[0].data));
-  }, [data, scelto, oggi]);
+  const ultimo = [...data].reverse().find((d) => d.stato === "presente")?.data ?? (data.some((d) => d.data === oggi) ? oggi : data[0]?.data) ?? null;
+  const scelto = cliccato && data.some((d) => d.data === cliccato) ? cliccato : ultimo;
+
+  const strani = data.filter(daControllare).map((d) => d.data);
+  // Un clic dopo l'altro si passano tutti, poi si ricomincia.
+  const prossimoStrano = () => setScelto(strani.find((d) => d > (scelto ?? "")) ?? strani[0]);
 
   const riepilogo = useMemo(() => {
     const lavorati = data.filter((d) => d.stato === "presente");
@@ -61,7 +75,7 @@ export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
       giorni: lavorati.length,
       ore: lavorati.reduce((t, d) => t + (d.ore ?? 0), 0),
       assenze: data.filter((d) => d.stato === "assente").length,
-      daControllare: data.filter((d) => d.stato === "non_timbrato" || d.uscita_mancante || d.fuori_zona).length,
+      daControllare: data.filter(daControllare).length,
     };
   }, [data]);
 
@@ -104,7 +118,7 @@ export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
           <p className="mb-2 text-xs text-slate-500 tabular-nums">
             {riepilogo.giorni === 1 ? tr("1 giorno") : tr("{giorni} giorni", { giorni: String(riepilogo.giorni ?? "") })} · {formatOre(riepilogo.ore)}
             {riepilogo.assenze > 0 && <> · {riepilogo.assenze === 1 ? tr("1 assenza") : tr("{assenze} assenze", { assenze: String(riepilogo.assenze ?? "") })}</>}
-            {riepilogo.daControllare > 0 && <span className="text-orange-700">{" "}{tr("· {daControllare} da controllare", { daControllare: String(riepilogo.daControllare ?? "") })}</span>}
+            {riepilogo.daControllare > 0 && <button type="button" className="ml-1 text-orange-700 underline-offset-2 hover:underline" title={tr("Vai al prossimo da controllare")} onClick={prossimoStrano}>{tr("· {daControllare} da controllare", { daControllare: String(riepilogo.daControllare ?? "") })}</button>}
           </p>
           <div className="grid grid-cols-7 gap-1 text-center" role="grid" aria-label={`${MESI[m - 1]} ${y}`}>
             {INTESTAZIONE.map((g) => <span key={g} className="pb-1 text-[11px] font-medium text-slate-400">{tr(g)}</span>)}
@@ -144,12 +158,26 @@ export function CalendarioPresenze({ profiloId }: { profiloId: string }) {
             <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-orange-500" />{tr("da controllare")}</span>
           </p>
 
-          {giorno && <DettaglioGiorno g={giorno} />}
+          {giorno && <DettaglioGiorno g={giorno} onCorreggi={giorno.data <= oggi ? onCorreggi : undefined} />}
         </>
       )}
     </section>
   );
 }
+
+type Giorno = GiornoOperaio & { corretta?: boolean };
+/** Una giornata confermata a mano non è più «senza timbrature» né «uscita non timbrata». Le ore sono quelle già lette. */
+function conCorrezioni(giorni: GiornoOperaio[], corrette: { data: string; stato: string | null; ore_lavorate: number | null }[]): Giorno[] {
+  if (!corrette.length) return giorni;
+  const per = new Map(corrette.map((c) => [c.data, c]));
+  return giorni.map((g) => {
+    const c = per.get(g.data);
+    if (!c) return g;
+    return { ...g, corretta: true, uscita_mancante: false, fuori_zona: false, stato: g.stato === "non_timbrato" && c.stato === "presente" && Number(c.ore_lavorate) > 0 ? "presente" : g.stato };
+  });
+}
+
+const daControllare = (d: GiornoOperaio) => d.stato === "non_timbrato" || !!d.uscita_mancante || !!d.fuori_zona;
 
 function etichettaStato(d: GiornoOperaio): string {
   if (d.stato === "presente") return d.ore ? `al lavoro, ${formatOre(d.ore)}` : "al lavoro";
@@ -159,7 +187,7 @@ function etichettaStato(d: GiornoOperaio): string {
   return "";
 }
 
-function DettaglioGiorno({ g }: { g: GiornoOperaio }) {
+function DettaglioGiorno({ g, onCorreggi }: { g: Giorno; onCorreggi?: (giorno: GiornoOperaio) => void }) {
   const t = useT();
   const data = new Date(`${g.data}T12:00:00Z`).toLocaleDateString(intlCampo(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return (
@@ -191,6 +219,7 @@ function DettaglioGiorno({ g }: { g: GiornoOperaio }) {
           <span className="italic">«{g.rapportino}»</span>
         </p>
       )}
+      {g.corretta && <p className="text-xs text-muted-foreground">{t("Giornata corretta dall'ufficio.")}</p>}
       {(g.uscita_mancante || g.fuori_zona) && (
         <p className="flex items-start gap-2 text-orange-800">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -200,6 +229,7 @@ function DettaglioGiorno({ g }: { g: GiornoOperaio }) {
       {!g.cantiere && !g.mezzi && !g.rapportino && g.stato !== "presente" && (
         <p className="text-xs text-muted-foreground">{t("Nient'altro da segnalare.")}</p>
       )}
+      {onCorreggi && <Button type="button" size="sm" variant="outline" className="h-8 max-sm:h-11" onClick={() => onCorreggi(g)}>{t("Correggi la giornata")}</Button>}
     </div>
   );
 }
