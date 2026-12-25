@@ -1,7 +1,7 @@
 /** «Preferiti» e «Aperti di recente» nel menu laterale dell'azienda. Senza niente da mostrare non occupa spazio. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Star, type LucideIcon } from "lucide-react";
+import { Star } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,9 +9,10 @@ import { VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA } from "@/components/la
 import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, useNomiSchede, type MenuPersonale } from "@/hooks/useMenuPersonale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
+import type { NavItem } from "@/lib/sidebarConfig";
 import { cn } from "@/lib/utils";
 
-interface Riga { k: string; Icona: LucideIcon; nome: string | undefined; dettaglio?: string }
+interface Riga { k: string; Icona: NavItem["icon"]; nome: string | undefined; dettaglio?: string }
 
 /** La stella a destra di una voce. `data-sidebar="menu-action"` fa lasciare alla voce il posto per lei. */
 export function StellaPreferito({ nome, preferito, onClick }: { nome: string; preferito: boolean; onClick: () => void }) {
