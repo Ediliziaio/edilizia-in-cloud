@@ -81200,5 +81200,7 @@ const dizionario: Dizionario = {
   "Log SMS": "Regjistri SMS",
   "Conversazioni AI": "Biseda AI",
   "Lead tiepido": "Lead i vakët",
+  "Chiudi la colonna": "Mbyll kolonën",
+  "Apri la colonna": "Hap kolonën",
 };
 export default dizionario;

@@ -81220,5 +81220,7 @@ const dizionario: Dizionario = {
   "Log SMS": "Jurnal SMS",
   "Conversazioni AI": "Conversații AI",
   "Lead tiepido": "Lead călduț",
+  "Chiudi la colonna": "Închide coloana",
+  "Apri la colonna": "Deschide coloana",
 };
 export default dizionario;

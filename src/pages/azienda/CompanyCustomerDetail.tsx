@@ -1,3 +1,4 @@
+import { CalendarDays, Euro, FileText, HardHat, LifeBuoy, Wrench } from "lucide-react";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
@@ -47,6 +48,7 @@ import { RigaNumeri } from "@/components/clients/RigaNumeri";
 import { TestataScheda } from "@/components/clients/TestataScheda";
 import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
+import { usePannelloDestro } from "@/hooks/usePannelloDestro";
 import { ColonneScheda } from "@/components/clients/ColonneScheda";
 import { type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { VoceEliminaCliente } from "@/components/clients/VoceEliminaCliente";
@@ -96,14 +98,14 @@ interface CustomerProfile {
 
 /** Le sezioni della colonna destra: prima il lavoro e i soldi, poi chi è, poi il resto. */
 const SEZIONI: SezioneLaterale[] = [
-  { key: "ordini", label: "Commesse" },
-  { key: "rate", label: "Rate / Scadenzario", corto: "Rate" },
-  { key: "preventivi", label: "Preventivi" },
-  { key: "documenti", label: "Documenti / Fatture", corto: "Documenti" },
-  { key: "assistenza", label: "Assistenza" },
-  { key: "interventi", label: "Interventi" },
-  { key: "appuntamenti", label: "Appuntamenti" },
-  { key: "email", label: "Email" },
+  { key: "ordini", icona: HardHat, label: "Commesse" },
+  { key: "rate", icona: Euro, label: "Rate / Scadenzario", corto: "Rate" },
+  { key: "preventivi", icona: FileSignature, label: "Preventivi" },
+  { key: "documenti", icona: FileText, label: "Documenti / Fatture", corto: "Documenti" },
+  { key: "assistenza", icona: LifeBuoy, label: "Assistenza" },
+  { key: "interventi", icona: Wrench, label: "Interventi" },
+  { key: "appuntamenti", icona: CalendarDays, label: "Appuntamenti" },
+  { key: "email", icona: Mail, label: "Email" },
 ];
 
 export default function CompanyCustomerDetail() {
@@ -123,6 +125,7 @@ export default function CompanyCustomerDetail() {
   const [composeContext, setComposeContext] = useState<ComposeContext>({ mode: "new" });
   // La sezione aperta nella colonna destra: si parte dalle commesse, cioè da cosa ha in corso.
   const [sezione, setSezione] = useState("ordini");
+  const [destraAperta, setDestraAperta] = usePannelloDestro();
   // 2026-05-27 (richiesta utente "popup appuntamento"): apre AppointmentDialog
   // come modale invece di navigate /calendario. Pre-popolato con dati cliente
   // (address/city/province) e order_id del primo ordine (se esiste).
@@ -386,6 +389,7 @@ export default function CompanyCustomerDetail() {
   const preventiviInAttesa = preventivi.filter((p) => PREVENTIVI_IN_ATTESA.has(String(p.status ?? ""))).length;
   const apri = (chiave: string) => {
     setSezione(chiave);
+    if (!schermoStretto) setDestraAperta(true);
     if (schermoStretto) requestAnimationFrame(() => document.getElementById("sezioni-cliente")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
 
@@ -617,6 +621,8 @@ export default function CompanyCustomerDetail() {
           id="sezioni-cliente"
           attiva={sezione}
           onCambia={setSezione}
+          aperto={destraAperta}
+          onAperto={setDestraAperta}
           sezioni={SEZIONI.map((s) => ({
             ...s,
             conteggio: {

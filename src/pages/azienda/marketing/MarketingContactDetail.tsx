@@ -1,9 +1,11 @@
+import { Activity, Bot, FileSignature, FileText, Receipt, Settings, StickyNote, Target } from "lucide-react";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { TestataScheda as TestataPersona } from "@/components/clients/TestataScheda";
 import { IconaScheda } from "@/components/clients/AzioniContattoScheda";
 import { RigaNumeri } from "@/components/clients/RigaNumeri";
+import { usePannelloDestro } from "@/hooks/usePannelloDestro";
 import { ColonneScheda } from "@/components/clients/ColonneScheda";
 import { SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { euro, oggiRoma } from "@/lib/clienti/schedaCliente";
@@ -157,18 +159,18 @@ type SezioneContatto = RightTab | typeof SEZIONE_ANAGRAFICA | "diario";
 
 /** Le sezioni da computer: prima quello che ha in corso, poi i dati, in fondo i registri. */
 const SEZIONI: SezioneLaterale[] = [
-  { key: "opportunities", label: "Opportunità" },
-  { key: "notes", label: "Note" },
-  { key: "quotes", label: "Preventivi" },
-  { key: "appointments", label: "Appuntamenti" },
-  { key: "activities", label: "Attività" },
-  { key: "documents", label: "Documenti" },
-  { key: "invoices", label: "Fatture" },
-  { key: "calls", label: "Chiamate" },
-  { key: "ai_conversations", label: "Conversazioni AI", corto: "AI" },
-  { key: "sms_log", label: "Log SMS", corto: "SMS" },
-  { key: "tracking", label: "Tracciamento" },
-  { key: "settings", label: "Impostazioni" },
+  { key: "opportunities", icona: Target, label: "Opportunità" },
+  { key: "notes", icona: StickyNote, label: "Note" },
+  { key: "quotes", icona: FileSignature, label: "Preventivi" },
+  { key: "appointments", icona: CalendarDays, label: "Appuntamenti" },
+  { key: "activities", icona: Activity, label: "Attività" },
+  { key: "documents", icona: FileText, label: "Documenti" },
+  { key: "invoices", icona: Receipt, label: "Fatture" },
+  { key: "calls", icona: Phone, label: "Chiamate" },
+  { key: "ai_conversations", icona: Bot, label: "Conversazioni AI", corto: "AI" },
+  { key: "sms_log", icona: Smartphone, label: "Log SMS", corto: "SMS" },
+  { key: "tracking", icona: Radar, label: "Tracciamento" },
+  { key: "settings", icona: Settings, label: "Impostazioni" },
 ];
 
 const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingContactDetail(_props, _ref) {
@@ -189,10 +191,16 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const compatta = useSchedaCompatta();
   // Telefono e tablet: il pannello Note si apriva da solo a ogni scheda e
   // copriva la pagina (sul computer è la colonna di destra, lì aperto ha senso).
-  const [rightTab, setRightTab] = useState<SezioneContatto | null>(() =>
+  const [destraAperta, setDestraAperta] = usePannelloDestro(searchParams.get("pannello") === "chiamate");
+  const [rightTab, scegliRightTab] = useState<SezioneContatto | null>(() =>
     searchParams.get("pannello") === "chiamate" ? "calls"
       : sottoLarghezza(1024) ? null : "opportunities",
   );
+  /** Aprire una sezione da un numero o da un pulsante riapre anche la colonna, se era chiusa. */
+  const setRightTab = (tab: SezioneContatto | null) => {
+    scegliRightTab(tab);
+    if (tab && !sottoLarghezza(1024)) setDestraAperta(true);
+  };
   // Mobile: una sezione per volta (Attività, Dati, Collegati) invece di
   // timeline, anagrafica e pannelli impilati in una pagina lunghissima.
   const [sezioneMobile, setSezioneMobile] = useState<"attivita" | "dati" | "collegati">("attivita");
@@ -2047,7 +2055,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               { label: tr("Opportunità aperte"), value: kpis?.openOppsCount ?? "—", sub: !kpis ? undefined : kpis.totalOpps === 0 ? tr("Nessuna opportunità") : tr("su {n} in tutto", { n: kpis.totalOpps }), onClick: () => setRightTab("opportunities") },
               { label: tr("Valore aperto"), value: kpis ? euro(kpis.openValue) : "—", sub: kpis?.wonOppsCount ? tr("già vinti {importo}", { importo: euro(kpis.wonValue) }) : undefined, onClick: () => setRightTab("opportunities") },
               { label: tr("Appuntamenti"), value: kpis?.apptsCount ?? "—", sub: !kpis ? undefined : appuntamento ? tr("prossimo il {data}", { data: giorno(appuntamento.appointment_date) }) : tr("nessuno in programma"), onClick: () => setRightTab("appointments") },
-              { label: "Lead score", value: `${leadScore}/100`, sub: tr("Fascia {fascia}", { fascia: icpTier }), onClick: () => setRightTab(SEZIONE_ANAGRAFICA) },
+              { label: "Lead score", value: `${leadScore}/100`, sub: tr("Fascia {fascia}", { fascia: icpTier }) },
               { label: tr("Ultima attività"), value: lastActivityLabel, sub: tr("{n} attività", { n: activities.length }), onClick: () => setRightTab("activities") },
             ]}
           />
@@ -2155,7 +2163,9 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
           className="min-h-0 flex-1"
           sezioni={SEZIONI.map((z) => ({ ...z, conteggio: z.key === "opportunities" ? kpis?.totalOpps : z.key === "appointments" ? kpis?.apptsCount : z.key === "notes" ? notes.length : undefined }))}
           attiva={rightTab ?? "opportunities"}
-          onCambia={(k) => setRightTab(k as SezioneContatto)}
+          onCambia={(k) => scegliRightTab(k as SezioneContatto)}
+          aperto={destraAperta}
+          onAperto={setDestraAperta}
           anagrafica={colonnaDati}
           diario={colonnaDiario}
         >

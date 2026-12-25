@@ -1,3 +1,4 @@
+import { CalendarDays, Euro, FileText, Receipt } from "lucide-react";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 /**
  * CommittenteDetail — la scheda di un'impresa che ti passa lavori in appalto.
@@ -75,6 +76,7 @@ import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
 import { TestataScheda } from "@/components/clients/TestataScheda";
 import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
+import { usePannelloDestro } from "@/hooks/usePannelloDestro";
 import { ColonneScheda } from "@/components/clients/ColonneScheda";
 import { SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { VoceEliminaCliente } from "@/components/clients/VoceEliminaCliente";
@@ -170,14 +172,14 @@ const nomeCommittente = (c: Committente | null | undefined) =>
   c?.business_name?.trim() || [c?.first_name, c?.last_name].filter(Boolean).join(" ").trim() || "Committente";
 
 const SEZIONI: SezioneLaterale[] = [
-  { key: "contratti", label: "Contratti" },
-  { key: "listino", label: "Listino concordato", corto: "Listino" },
-  { key: "preventivi", label: "Preventivi" },
-  { key: "commesse", label: "Commesse" },
-  { key: "rendiconti", label: "Rendiconti" },
-  { key: "documenti", label: "Documenti / Fatture", corto: "Documenti" },
-  { key: "email", label: "Email" },
-  { key: "appuntamenti", label: "Appuntamenti" },
+  { key: "contratti", icona: FileSignature, label: "Contratti" },
+  { key: "listino", icona: Euro, label: "Listino concordato", corto: "Listino" },
+  { key: "preventivi", icona: FilePen, label: "Preventivi" },
+  { key: "commesse", icona: HardHat, label: "Commesse" },
+  { key: "rendiconti", icona: Receipt, label: "Rendiconti" },
+  { key: "documenti", icona: FileText, label: "Documenti / Fatture", corto: "Documenti" },
+  { key: "email", icona: Mail, label: "Email" },
+  { key: "appuntamenti", icona: CalendarDays, label: "Appuntamenti" },
 ];
 
 /* ─── Pagina ───────────────────────────────────────────────────────── */
@@ -202,10 +204,12 @@ export default function CommittenteDetail() {
   const [daEliminare, setDaEliminare] = useState<{ tipo: "contratto" | "tariffa"; id: string; nome: string } | null>(null);
   // Si parte dai contratti: e' il motivo per cui si apre questa scheda.
   const [sezione, setSezione] = useState("contratti");
+  const [destraAperta, setDestraAperta] = usePannelloDestro();
   const schermoStretto = useSchermoStretto();
   // Da telefono le sezioni stanno sotto la testata: un numero porta li'.
   const apriSezione = (chiave: string) => {
     setSezione(chiave);
+    if (!schermoStretto) setDestraAperta(true);
     if (schermoStretto) requestAnimationFrame(() => document.getElementById("sezioni-committente")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
   };
   const [composeOpen, setComposeOpen] = useState(false);
@@ -996,6 +1000,8 @@ export default function CommittenteDetail() {
           sezioni={sezioniConNumeri}
           attiva={sezione}
           onCambia={setSezione}
+          aperto={destraAperta}
+          onAperto={setDestraAperta}
           diario={
             <>
           <div className="min-h-0 flex-1 overflow-hidden">

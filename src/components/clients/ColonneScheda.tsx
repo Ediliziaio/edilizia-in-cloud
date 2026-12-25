@@ -5,7 +5,7 @@
  * Da telefono e tablet: le sezioni, anagrafica compresa, e sotto il diario.
  */
 import type { ReactNode } from "react";
-import { PannelloLateraleScheda, SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
+import { PannelloLateraleScheda, StrisciaSezioni, SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { useSchermoStretto } from "@/hooks/useSchermoStretto";
 import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { cn } from "@/lib/utils";
@@ -14,13 +14,16 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const SEZIONE_DIARIO = "diario";
 
 export function ColonneScheda({
-  id, sezioni, attiva, onCambia, anagrafica, diario, className, children,
+  id, sezioni, attiva, onCambia, aperto, onAperto, anagrafica, diario, className, children,
 }: {
   id?: string;
   /** Senza l'anagrafica: la mette qui dove non ha la sua colonna. */
   sezioni: SezioneLaterale[];
   attiva: string;
   onCambia: (key: string) => void;
+  /** La colonna destra: chiusa resta una striscia di icone e il diario si allarga (solo con tre colonne). */
+  aperto: boolean;
+  onAperto: (aperto: boolean) => void;
   anagrafica: ReactNode;
   diario: ReactNode;
   /** L'altezza da computer: ogni colonna scorre dentro di sé. */
@@ -31,6 +34,7 @@ export function ColonneScheda({
   const stretto = useSchermoStretto();
   const senzaTerza = useSottoLarghezza(1400);
   const diarioNelPannello = !stretto && senzaTerza;
+  const treColonne = !stretto && !senzaTerza;
 
   const elenco: SezioneLaterale[] = [...sezioni];
   if (stretto) elenco.splice(1, 0, { key: SEZIONE_ANAGRAFICA, label: "Anagrafica" });
@@ -49,7 +53,11 @@ export function ColonneScheda({
       {!diarioNelPannello && (
         <div className="order-2 flex min-h-[22rem] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card lg:order-none lg:min-h-0">{diario}</div>
       )}
+      {treColonne && !aperto ? (
+        <StrisciaSezioni sezioni={elenco} onApri={() => onAperto(true)} onScegli={(k) => { onCambia(k); onAperto(true); }} />
+      ) : (
       <PannelloLateraleScheda
+        onChiudi={treColonne ? () => onAperto(false) : undefined}
         id={id}
         sezioni={elenco}
         attiva={scelta}
@@ -59,6 +67,7 @@ export function ColonneScheda({
       >
         {children}
       </PannelloLateraleScheda>
+      )}
     </div>
   );
 }

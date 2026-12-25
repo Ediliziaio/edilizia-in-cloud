@@ -80938,5 +80938,7 @@ const dizionario: Dizionario = {
   "Log SMS": "سجل SMS",
   "Conversazioni AI": "محادثات AI",
   "Lead tiepido": "زبون محتمل متوسط",
+  "Chiudi la colonna": "سد العمود",
+  "Apri la colonna": "حل العمود",
 };
 export default dizionario;
