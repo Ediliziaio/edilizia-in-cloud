@@ -19,7 +19,7 @@ function monta(campagne: CampagnaElenco[], { spese = [], contatti = 0, titolare 
     ...calcolaNumeri({ campagne: daContare, spese, periodo, contatti: Array.from({ length: contatti }, (_, i) => ({ id: String(i), created_at: `${g(-1)}T10:00:00`, attr_campaign: campagne[0].codice })) }),
     spesaDelMeseCent: null as number | null, periodo, spese, contattiLetti: [] as Parameters<typeof calcolaNumeri>[0]["contatti"], inAttesa: false, speseNonLette: spese === null, contattiNonLetti: false, riprova: vi.fn(),
   };
-  return render(<MemoryRouter><CampagneHome campagne={campagne} numeri={numeri} elencoInAttesa={false} elencoNonLetto={elencoNonLetto} collegamento={null} conto="Conto Demo" limiteMeseCent={0} puoDecidere={titolare} {...azioni} /></MemoryRouter>);
+  return render(<MemoryRouter><CampagneHome campagne={campagne} numeri={numeri as unknown as Parameters<typeof CampagneHome>[0]["numeri"]} elencoInAttesa={false} elencoNonLetto={elencoNonLetto} collegamento={null} conto="Conto Demo" limiteMeseCent={0} puoDecidere={titolare} {...azioni} /></MemoryRouter>);
 }
 const spesa = (cent: number): RigaSpesa[] => [{ piattaforma: "meta", campagna: "a", nome: null, giorno: g(-1), cent }];
 

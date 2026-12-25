@@ -41,12 +41,12 @@ const SEZIONI: AppSection[] = [
   ...GRUPPI_MARKETING.map((g) => ({ id: g.id, title: `Marketing · ${g.label}`, tono: ROSA, items: VOCI_MARKETING.filter((v) => v.subcategory === g.id) })),
 ];
 
-function Icona({ to, icona: Icona, nome, tono, conta }: { to: string; icona: LucideIcon; nome: string; tono: AppSection["tono"]; conta?: { count: number; variant: string } | null }) {
+function Icona({ to, icona: Icona, nome, tono, conta }: { to: string; icona: LucideIcon; nome: string; tono: AppSection["tono"]; conta?: { count?: number; dot?: boolean; variant: string } | null }) {
   return (
     <Link to={to} className="flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 transition-transform active:scale-95">
       <span className={cn("relative flex size-[52px] items-center justify-center rounded-2xl border", tono.riquadro)}>
         <Icona className="size-6" aria-hidden="true" />
-        {conta && (
+        {!!conta?.count && (
           <span className={cn("absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums",
             conta.variant === "destructive" ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground")}>{conta.count > 99 ? "99+" : conta.count}</span>
         )}
