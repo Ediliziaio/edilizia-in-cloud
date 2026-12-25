@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContractPreparationCard } from "@/components/orders/ContractPreparationCard";
 import { FinancialSummary } from "@/components/orders/FinancialSummary";
@@ -16,7 +16,7 @@ describe("conferme del contratto nel modulo", () => {
   it("mostra il saldo dichiarato nel contratto senza sostituirlo con il residuo calcolato", () => {
     render(<FinancialSummary daContratto nuova totalAmount="1000" vatRate="0" paymentType="standard" installments={[{position:0,label:"Saldo",type:"balance",amount:700,is_paid:false,amount_from_contract:true}]} numInstallments={1} balance={1000} onInstallmentsChange={vi.fn()} onNumInstallmentsChange={vi.fn()} onTotalAmountChange={vi.fn()} onVatRateChange={vi.fn()} onPaymentTypeChange={vi.fn()} />);
     expect(screen.getByText("Saldo da Pagare").closest('[data-testid="riga-rata"]')).toHaveTextContent("700,00");
-    expect(screen.getByRole("combobox",{name:"Aliquota IVA"})).toHaveTextContent("0%");
+    expect(within(screen.getByRole("group",{name:"Aliquota IVA"})).getByRole("button",{name:"0%"})).toHaveAttribute("aria-pressed","true");
   });
   it("segnala la rata omessa e usa lo stesso saldo dichiarato nel riepilogo",()=>{
     render(<FinancialSummary daContratto nuova totalAmount="1000" vatRate="10" paymentType="standard" installments={[{position:0,label:"Acconto",type:"deposit",amount:100,is_paid:false},{position:1,label:"Saldo",type:"balance",amount:770,is_paid:false,amount_from_contract:true}]} numInstallments={2} balance={1000} onInstallmentsChange={vi.fn()} onNumInstallmentsChange={vi.fn()} onTotalAmountChange={vi.fn()} onVatRateChange={vi.fn()} onPaymentTypeChange={vi.fn()} />);
@@ -25,7 +25,9 @@ describe("conferme del contratto nel modulo", () => {
   });
   it("IVA e rate assenti non diventano 22%, due rate, saldo o totale ivato", () => {
     render(<FinancialSummary daContratto nuova totalAmount="1000" vatRate="" paymentType="standard" installments={[]} numInstallments={0} balance={0} onInstallmentsChange={vi.fn()} onNumInstallmentsChange={vi.fn()} onTotalAmountChange={vi.fn()} onVatRateChange={vi.fn()} onPaymentTypeChange={vi.fn()} />);
-    expect(screen.getByRole("combobox",{name:"Aliquota IVA"})).toHaveTextContent("Da confermare dal contratto");
+    const aliquote=within(screen.getByRole("group",{name:"Aliquota IVA"})).getAllByRole("button");
+    expect(aliquote.every(b=>b.getAttribute("aria-pressed")==="false")).toBe(true);
+    expect(screen.getByText("Da confermare dal contratto")).toBeVisible();
     expect(screen.getByText("Nessuna rata: da confermare dal contratto")).toBeVisible();
     expect(screen.queryByText("Saldo da Pagare")).not.toBeInTheDocument();
     expect(screen.getByText("Da definire dopo conferma IVA")).toBeVisible();

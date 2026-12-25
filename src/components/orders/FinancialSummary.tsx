@@ -103,6 +103,57 @@ function DatePickerField({ label, date, onDateChange, disabled = false }: {
   );
 }
 
+// ── SceltaAliquotaIva ───────────────────────────────────────────
+// L'aliquota si sceglie con un tocco e si legge senza aprire niente (chiesto da Florin il 25/12/2026).
+function SceltaAliquotaIva({ value, onChange, conMista, disabled, nota }: {
+  value: string;
+  onChange: (value: string) => void;
+  conMista: boolean;
+  disabled: boolean;
+  /** Da dove viene l'aliquota proposta. */
+  nota?: string;
+}) {
+  const t = useT();
+  const aliquote = ["0", "4", ...(value === "5" ? ["5"] : []), "10", "22", ...(conMista || value === IVA_MISTA ? [IVA_MISTA] : [])];
+  const riga = !value.trim() ? t("Da confermare dal contratto")
+    : value === "0" ? t("0% · da confermare il regime")
+    : value === "5" ? t("5% · aliquota già impostata")
+    : value === IVA_MISTA ? t("IVA mista · 10% e 22%")
+    : null;
+  return (
+    <div className="min-w-0 flex-[2_1_17rem] space-y-2">
+      <Label asChild><span className="block">{t("Aliquota IVA")}</span></Label>
+      <div role="group" aria-label={t("Aliquota IVA")} className="flex h-10 gap-0.5 rounded-lg border bg-background p-0.5">
+        {aliquote.map((aliquota) => {
+          const scelta = value === aliquota;
+          return (
+            <button
+              key={aliquota}
+              type="button"
+              aria-pressed={scelta}
+              // Il 5% non si sceglie da qui: si vede solo dove era già impostato.
+              disabled={disabled || aliquota === "5"}
+              onClick={() => onChange(aliquota)}
+              className={cn(
+                "min-w-0 flex-auto whitespace-nowrap rounded-md border border-transparent px-1.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                scelta
+                  ? "border-orange-200 bg-orange-50 font-semibold text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300"
+                  : "text-muted-foreground hover:bg-muted disabled:opacity-50",
+              )}
+            >
+              {aliquota === IVA_MISTA ? t("Mista") : `${aliquota}%`}
+            </button>
+          );
+        })}
+      </div>
+      {/* L'altezza è riservata: cambiando aliquota niente si sposta. */}
+      <p className={cn("min-h-4 text-xs", riga && (!value.trim() || value === "0") ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
+        {[riga, nota].filter(Boolean).join(" · ")}
+      </p>
+    </div>
+  );
+}
+
 // ── RigaRata ────────────────────────────────────────────────────
 // Nome, importo e quando si incassa su una riga; sotto, in piccolo, stato, data e preavviso.
 // Le larghezze minime fanno andare a capo «quando» da sole nelle colonne strette e sul telefono.
@@ -685,10 +736,11 @@ export function FinancialSummary({
           </Tabs>
         )}
 
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        {/* Importo e IVA affiancati se c'è posto; nelle colonne strette e sul telefono l'IVA va sotto, su una riga sua. */}
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {/* Total Amount */}
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="total">
+        <div className="min-w-0 flex-[1_1_11rem] space-y-2">
+          <Label htmlFor="total" className="block">
             {inputMode === 'gross' ? t("Importo Totale (IVA Inclusa)") : t("Importo Totale (Imponibile)")} *
           </Label>
           <div className="relative">
@@ -706,21 +758,13 @@ export function FinancialSummary({
         </div>
 
         {/* VAT Rate */}
-        <div className="min-w-0 space-y-2">
-          <Label>{t("Aliquota IVA")}</Label>
-          <Select value={vatRate} onValueChange={handleVatRateChange} disabled={readOnly}>
-            <SelectTrigger aria-label={t("Aliquota IVA")}><SelectValue placeholder={t("Da confermare dal contratto")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">{t("0% · da confermare il regime")}</SelectItem>
-              <SelectItem value="4">4%</SelectItem>
-              {vatRate === "5" && <SelectItem value="5" disabled>{t("5% · aliquota già impostata")}</SelectItem>}
-              <SelectItem value="10">10%</SelectItem>
-              <SelectItem value="22">22%</SelectItem>
-              {onVatSplitChange && <SelectItem value={IVA_MISTA}>{t("IVA mista · 10% e 22%")}</SelectItem>}
-            </SelectContent>
-          </Select>
-          {notaIva && <p className="text-xs text-muted-foreground">{notaIva}</p>}
-        </div>
+        <SceltaAliquotaIva
+          value={vatRate}
+          onChange={handleVatRateChange}
+          conMista={!!onVatSplitChange}
+          disabled={readOnly}
+          nota={notaIva}
+        />
         </div>
 
         {mista && onVatSplitChange && <QuoteIvaMista value={splitDraft} readOnly={readOnly} error={fiscal.error} onChange={(draft) => {
