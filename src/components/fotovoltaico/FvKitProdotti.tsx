@@ -21,7 +21,7 @@ export function FvKitProdotti({azienda,kit,stima=[]}:{azienda:string;kit:string;
  <p className="px-4 py-2 text-xs text-slate-600">Dal testo del kit. Il prezzo resta a corpo. Verifica anche quadri, cavi, fissaggi e posa. Le proposte non modificano il listino né il PDF ufficiale.</p>
  {stima.map((r,i)=><div key={i} className="flex items-center gap-3 border-t px-4 py-2">
  {r.foto&&<img className="size-12 object-contain" src={r.foto} alt=""/>}
- <div className="flex-1">{r.quantita} × {r.nome}<p className={r.id?"text-xs text-emerald-700":"text-xs text-amber-800"}>{r.motivo}</p></div>
+ <div className="flex-1">{r.quantita} × {r.nome}<p className={r.id?"text-xs text-emerald-700":"text-xs text-orange-800"}>{r.motivo}</p></div>
  {r.valore!=null&&<span className="text-xs">Listino {r.valore.toLocaleString("it-IT",{style:"currency",currency:"EUR"})}</span>}</div>)}</section>;
  if(!data?.length)return <p className="text-sm">Nessun prodotto collegato al kit.</p>;
  const totale=unisciSchede(data.flatMap(v=>v.schede)).length;

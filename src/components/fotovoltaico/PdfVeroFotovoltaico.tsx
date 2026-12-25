@@ -125,7 +125,7 @@ export function PdfVeroFotovoltaico({ progettoId, versione, extra, attivo }: Pro
           ))}
         </nav>
       )}
-      {mappe.errore && <p role="alert" className="border-b bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
+      {mappe.errore && <p role="alert" className="border-b bg-orange-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       <div ref={fit.ref} className="min-h-0 flex-1 overflow-auto overscroll-contain">
         {errore && !html ? (
           <div className="m-3 space-y-2 rounded border border-red-200 bg-red-50 p-3 text-xs text-red-800">

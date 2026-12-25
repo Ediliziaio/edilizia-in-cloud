@@ -834,7 +834,7 @@ export function ListinoPickerDialog({
                             {tr(prodotti === 1 ? "{n} prodotto" : "{n} prodotti", { n: prodotti })}
                           </span>
                           {l.scostamentoPct != null && l.scostamentoPct !== 0 && (
-                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-800">
+                            <span className="rounded bg-orange-100 px-1.5 py-0.5 text-orange-800">
                               {tr("{valore}% sul prezzo", { valore: `${l.scostamentoPct > 0 ? "+" : ""}${PERCENTUALE().format(l.scostamentoPct)}` })}
                             </span>
                           )}
@@ -985,7 +985,7 @@ export function ListinoPickerDialog({
                     <Loader2 className="h-3 w-3 animate-spin" /> {tr("Caricamento linee fornitore…")}
                   </p>
                 ) : availableSupplierLines.length === 0 ? (
-                  <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1">
+                  <p className="text-xs text-orange-800 bg-orange-50 border border-orange-200 rounded px-2 py-1">
                     {tr("Linea fornitore non trovata: aggiorna i listini prima di aggiungere l'articolo.")}
                   </p>
                 ) : (
@@ -1050,7 +1050,7 @@ export function ListinoPickerDialog({
                 onChange={setFormaExtra}
               />
             )}
-            {avvisiDisegno.length > 0 && <div role="status" className="space-y-1 rounded-md border bg-amber-50 p-2 text-xs text-amber-900">{avvisiDisegno.map((a) => <p key={a.codice}>{a.testo}</p>)}</div>}
+            {avvisiDisegno.length > 0 && <div role="status" className="space-y-1 rounded-md border bg-orange-50 p-2 text-xs text-orange-900">{avvisiDisegno.map((a) => <p key={a.codice}>{a.testo}</p>)}</div>}
             {selectedFamily?.custom_field_values?.configurazione_standard === true && (
               <p className="rounded-md bg-blue-50 p-2 text-xs text-blue-900">{tr("Schema standard: verifica gamma, misure ammesse e prezzi con il fornitore. Non è una certificazione di fattibilità.")}</p>
             )}
@@ -1134,16 +1134,16 @@ export function ListinoPickerDialog({
                 </Select>
                 {offertaScelta && <p className="whitespace-pre-line text-xs text-muted-foreground">{offertaScelta.configurazione.specifiche}</p>}
                 {fornitura && <p className="text-xs text-muted-foreground">{tr("La tariffa include la configurazione descritta dal fornitore. Verifica che le opzioni scelte corrispondano.")}</p>}
-                {offertaId && !fornitura && <p role="alert" className="text-xs text-amber-800">{tr("Scegli una voce disponibile per larghezza e altezza inserite.")}</p>}
+                {offertaId && !fornitura && <p role="alert" className="text-xs text-orange-800">{tr("Scegli una voce disponibile per larghezza e altezza inserite.")}</p>}
               </section>
             )}
-            {erroreOfferte && <p className="text-xs text-amber-800">{tr("Listini fornitori temporaneamente indisponibili.")}</p>}
+            {erroreOfferte && <p className="text-xs text-orange-800">{tr("Listini fornitori temporaneamente indisponibili.")}</p>}
 
             {/* La scheda della linea scelta: cosa si sta proponendo al cliente. */}
             {!offertaId && schedaLinea && <SchedaLineaCompatta scheda={schedaLinea} />}
 
             {/* Riepilogo calcolo — il commerciale vede solo il totale, niente posa esposta */}
-            {(statoColori?.blocca || catalogoNonValido) && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            {(statoColori?.blocca || catalogoNonValido) && <p role="alert" className="rounded-md border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">
               {catalogoNonValido ? tr("Catalogo colori non valido: correggilo nel listino prima di aggiungere il prodotto.") : tr("Prezzo da quotare: verifica i colori e configura una combinazione disponibile nel listino.")}
             </p>}
             {calcolo && !calcolo.fuoriRange && !statoColori?.blocca && !catalogoNonValido && (
@@ -1216,11 +1216,11 @@ export function ListinoPickerDialog({
             )}
 
             {(calcolo?.requiresSupplierLine || calcolo?.missingSupplierLinePricing) && (
-              <Card className="border-amber-300 bg-amber-50 p-4">
-                <p className="text-sm font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+              <Card className="border-orange-300 bg-orange-50 p-4">
+                <p className="text-sm font-bold text-orange-900 mb-1 flex items-center gap-1.5">
                   <AlertCircle className="h-4 w-4" /> {tr("Prezzo non ancora determinabile")}
                 </p>
-                <p className="text-xs text-amber-800 leading-relaxed">
+                <p className="text-xs text-orange-800 leading-relaxed">
                   {calcolo.note ?? tr("Seleziona la linea prodotto fornitore corretta per calcolare il prezzo.")}
                 </p>
               </Card>
@@ -1310,11 +1310,11 @@ function SchedaProdotto({ riga, contesto, onClick }: { riga: RigaListino; contes
             {t(MODALITA_LABEL[f.modalita_prezzo_base ?? "pz"])}
           </span>
           {prezzo && (
-            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-medium tabular-nums">
+            <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 font-medium tabular-nums">
               € {EURO().format(prezzo.prezzo)}{prezzo.alMetroQuadro ? "/m²" : ""}
             </span>
           )}
-          {!prezzo && f.custom_field_values?.configurazione_standard === true && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">{t("Prezzo da definire")}</span>}
+          {!prezzo && f.custom_field_values?.configurazione_standard === true && <span className="rounded bg-orange-100 px-1.5 py-0.5 font-medium text-orange-800">{t("Prezzo da definire")}</span>}
         </div>
       </div>
     </button>

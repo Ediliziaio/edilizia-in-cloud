@@ -379,7 +379,7 @@ export default function FotovoltaicoDettaglio() {
               {progettoApribile && (
                 <Button
                   asChild
-                  className={cn("bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white shadow border-0 max-lg:min-h-11", puoRichiedereFirma && "max-lg:hidden")}
+                  className={cn("bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-orange-500 text-white shadow border-0 max-lg:min-h-11", puoRichiedereFirma && "max-lg:hidden")}
                 >
                   <Link to={`/azienda/marketing/fotovoltaico/${progetto.id}/modifica`}>
                     <Pencil className="h-4 w-4 mr-1.5" /> {progetto.stato === "emesso" ? t("Apri progetto") : t("Modifica")}
@@ -851,7 +851,7 @@ export default function FotovoltaicoDettaglio() {
                     <Button
                       onClick={() => handleScarica(progetto.pdf_vendita_url, "vendita")}
                       disabled={scaricando === "vendita"}
-                      className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white border-0"
+                      className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-orange-500 text-white border-0"
                     >
                       {scaricando === "vendita" ? (
                         <Loader2 className="h-4 w-4 mr-2 animate-spin" />

@@ -77,7 +77,7 @@ export function FvAnteprimaDocumento({ html, numero, onClose, onPrint, loading }
         <p className="text-xs text-slate-500">{t("Documento emesso, con le schede tecniche allegate.")}</p>
       </DialogHeader>
       {mappe.caricando && <p role="status" className="border-b bg-slate-50 px-4 py-2 text-sm">{t("Caricamento della vista Google del tetto prima della stampa…")}</p>}
-      {mappe.errore && <div role="alert" className="border-b bg-amber-50 px-4 py-2 text-sm">{mappe.errore} <button type="button" className="underline" onClick={preparaMappe}>{t("Riprova mappa")}</button></div>}
+      {mappe.errore && <div role="alert" className="border-b bg-orange-50 px-4 py-2 text-sm">{mappe.errore} <button type="button" className="underline" onClick={preparaMappe}>{t("Riprova mappa")}</button></div>}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-white px-3 py-2 [&_button]:min-h-11 [&_button]:min-w-11" role="toolbar" aria-label={t("Comandi anteprima preventivo")}>
         <div className="flex w-full items-center justify-between gap-1 sm:w-auto">
         <Button variant="outline" size="icon" aria-label={t("Riduci anteprima")} onClick={() => setZoom(Math.max(.2, scale - .1))}><ZoomOut size={16}/></Button>

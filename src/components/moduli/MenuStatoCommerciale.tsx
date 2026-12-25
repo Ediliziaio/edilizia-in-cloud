@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 const PALLINO: Record<string, string> = {
   bozza: "bg-slate-400", pronto: "bg-sky-500", inviato: "bg-blue-500", trattativa: "bg-violet-500",
-  attesa: "bg-amber-500", vinto: "bg-emerald-500", perso: "bg-rose-500",
+  attesa: "bg-orange-500", vinto: "bg-emerald-500", perso: "bg-rose-500",
 };
 
 type Props = {

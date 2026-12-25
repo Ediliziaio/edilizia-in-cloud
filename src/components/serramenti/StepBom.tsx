@@ -683,11 +683,11 @@ function RiepilogoComposizione({ serramenti }: { serramenti: SrSerramentoRow[] }
       <span>{tr(serramenti.length === 1 ? "{n} posizione" : "{n} posizioni", { n: serramenti.length })} · {tr(pezzi === 1 ? "{n} pezzo" : "{n} pezzi", { n: pezzi })}</span>
       {mq > 0 && <span className="tabular-nums">{formatNumero(mq, 2)} m²</span>}
       {senzaPrezzo > 0 && (
-        <span className="rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+        <span className="rounded border border-orange-200 bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-800">
           {tr(senzaPrezzo === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: senzaPrezzo })}
         </span>
       )}
-      <span className="ml-auto font-semibold tabular-nums text-slate-900">{tr("Somma delle righe")} {formatEuro(somma)}</span>
+      <span className="ml-auto font-semibold tabular-nums text-slate-900">{tr("Somma delle righe")} {formatEuro(somma, 2)}</span>
     </div>
   );
 }
@@ -735,7 +735,7 @@ function BulkPosaActions({
           <span className="text-emerald-700">{t("{conPosa} con posa inclusa", { conPosa: quante(conPosa) })}</span>
         )}
         {stato === "tutte_senza" && (
-          <span className="text-amber-700">{t("{senzaPosa} senza posa (solo fornitura)", { senzaPosa: quante(senzaPosa) })}</span>
+          <span className="text-orange-700">{t("{senzaPosa} senza posa (solo fornitura)", { senzaPosa: quante(senzaPosa) })}</span>
         )}
         {stato === "miste" && (
           <span className="text-slate-600">{t("{conPosa} con posa · {senzaPosa} senza posa", { conPosa: String(conPosa ?? ""), senzaPosa: String(senzaPosa ?? "") })}</span>
@@ -757,7 +757,7 @@ function BulkPosaActions({
         <Button
           variant="outline"
           size="sm"
-          className="tap-compact h-7 text-[11px] gap-1 border-amber-200 text-amber-700 hover:bg-amber-50"
+          className="tap-compact h-7 text-[11px] gap-1 border-orange-200 text-orange-700 hover:bg-orange-50"
           onClick={() => onBulkUpdate(true)}
           disabled={stato === "tutte_senza"}
         >
@@ -918,7 +918,7 @@ export function BulkAssiActions({
             <div key={chiave} className="min-w-0 space-y-1">
               <Label className="flex items-center gap-1 text-[10px] text-slate-700">
                 <span className="truncate">{nome}</span>
-                {diversi && !codiceScelto && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />}
+                {diversi && !codiceScelto && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />}
               </Label>
               <Select
                 value={codiceScelto}
@@ -935,7 +935,7 @@ export function BulkAssiActions({
                 <SelectTrigger
                   aria-label={nome}
                   title={diversi ? t("Le righe hanno valori diversi: scegline uno per tutte") : undefined}
-                  className={"h-8 bg-white text-xs [&>span]:truncate " + (diversi ? "border-amber-300 data-[placeholder]:italic data-[placeholder]:text-amber-700" : adesso ? "data-[placeholder]:text-slate-900" : "")}
+                  className={"h-8 bg-white text-xs [&>span]:truncate " + (diversi ? "border-orange-300 data-[placeholder]:italic data-[placeholder]:text-orange-700" : adesso ? "data-[placeholder]:text-slate-900" : "")}
                 >
                   <SelectValue placeholder={diversi ? t("valori diversi") : adesso || t("da scegliere…")}>{testoChiuso}</SelectValue>
                 </SelectTrigger>
@@ -1550,7 +1550,7 @@ export function SerramentoRow({
     onCambia: salvaPrezzo,
   };
   const tornaAlListino = daListino == null ? undefined : {
-    importo: formatEuro(daListino),
+    importo: formatEuro(daListino, 2),
     onClick: () => onPatch({ prezzo_unitario: daListino, valori_assi: segnaPrezzoAMano(s.valori_assi, null) }),
   };
   const etichettaPrezzo = isManualCorpo ? tr("Importo vendita totale (€)") : isListinoManualPrice ? tr("Prezzo vendita (€)") : tr("Prezzo unitario (€)");
@@ -1561,7 +1561,7 @@ export function SerramentoRow({
       {tr("🎁 Omaggio")}
     </span>
   ) : s.prezzo_totale ? null : (
-    <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 border border-amber-200 rounded px-1.5 py-0.5">
+    <span className="text-[10px] font-semibold text-orange-700 bg-orange-100 border border-orange-200 rounded px-1.5 py-0.5">
       {tr("Prezzo da impostare")}
     </span>
   );
@@ -1578,7 +1578,7 @@ export function SerramentoRow({
       )}
       {(priceCheck?.requiresSupplierLine || priceCheck?.missingSupplierLinePricing) && (
         <span
-          className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
+          className="text-[9px] font-semibold text-orange-700 bg-orange-100 border border-orange-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1"
           title={priceCheck.note ?? tr("Linea fornitore richiesta per il ricalcolo")}
         >
           {tr("⚠ LINEA FORNITORE")}
@@ -1586,7 +1586,7 @@ export function SerramentoRow({
       )}
       {/* La posa tolta si vede prima della firma: il cliente capisce che non è inclusa per questo articolo. */}
       {s.posa_esclusa && hasPosaConfigured && (
-        <span className="text-[9px] font-semibold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
+        <span className="text-[9px] font-semibold text-orange-700 bg-orange-100 border border-orange-300 rounded px-1.5 py-0.5 inline-flex items-center gap-1">
           {tr("⊘ Solo fornitura (no posa)")}
         </span>
       )}
@@ -1637,7 +1637,7 @@ export function SerramentoRow({
                 !s.fornitura_listino && modalitaPrezzo === "pz" ? tr("a pezzo") : null]
                 .filter(Boolean)
                 .map((testo, i) => <span key={String(testo)}>{i > 0 || s.ambiente ? " · " : ""}{testo}</span>)}
-              {testoComplementi && <span className="font-medium text-orange-800"> · {tr("con {squadra}", { squadra: testoComplementi })}{importoComplementi ? ` + ${formatEuro(importoComplementi)}` : ""}</span>}
+              {testoComplementi && <span className="font-medium text-orange-800"> · {tr("con {squadra}", { squadra: testoComplementi })}{importoComplementi ? ` + ${formatEuro(importoComplementi, 2)}` : ""}</span>}
             </>
           }
           avvisi={avvisi}
@@ -1652,7 +1652,7 @@ export function SerramentoRow({
           aCorpo={isManualCorpo}
           prezzo={{ ...campoPrezzo, etichetta: etichettaPrezzo, manca: prezzoDaScrivere, aMano: prezzoAMano, tornaAlListino }}
           // Dove il prezzo si scrive nella riga, il campo giallo dice già che manca.
-          importo={prezzoDaScrivere ? "—" : etichettaImporto ?? formatEuro(s.prezzo_totale)}
+          importo={prezzoDaScrivere ? "—" : etichettaImporto ?? formatEuro(s.prezzo_totale, 2)}
           azioni={azioni}
         />
       </Card>
@@ -1702,7 +1702,7 @@ export function SerramentoRow({
                 {formatNumero(mq, 2)} m²
               </span>
             )}
-            {etichettaImporto ?? <span className="font-semibold text-orange-600 tabular-nums">{formatEuro(s.prezzo_totale)}</span>}
+            {etichettaImporto ?? <span className="font-semibold text-orange-600 tabular-nums">{formatEuro(s.prezzo_totale, 2)}</span>}
             {/* Badge modalita' prezzo: spiega all'utente quando il prezzo
                 cambia (a m² / da griglia) e quando NO (a pezzo / a corpo).
                 Senza, modificare L/H su un articolo "a pezzo" sembrava
@@ -1832,7 +1832,7 @@ export function SerramentoRow({
                 <div className="text-[10px] uppercase tracking-wide text-blue-800 font-semibold mb-2">
                   {tr("Variabili Prodotto")}
                 </div>
-                {catalogoNonValido && <p role="alert" className="mb-2 text-xs text-amber-800">{tr("Catalogo colori non valido. Il prezzo salvato resta invariato: correggi il listino prima di ricalcolarlo.")}</p>}
+                {catalogoNonValido && <p role="alert" className="mb-2 text-xs text-orange-800">{tr("Catalogo colori non valido. Il prezzo salvato resta invariato: correggi il listino prima di ricalcolarlo.")}</p>}
                 <div className="grid grid-flow-row-dense grid-cols-1 gap-2 md:grid-cols-2">
                   {familyWithAxes.axes
                     .slice()
@@ -2089,14 +2089,14 @@ export function SerramentoRow({
               aria-label={etichettaPrezzo}
               attesaMs={ATTESA_MISURA_MS}
               {...campoPrezzo}
-              className={"h-9 text-xs" + (prezzoDaScrivere ? " border-amber-400 bg-amber-50/60 placeholder:text-amber-700/70" : "")}
+              className={"h-9 text-xs" + (prezzoDaScrivere ? " border-orange-400 bg-orange-50/60 placeholder:text-orange-700/70" : "")}
             />
             {tornaAlListino && <TornaAlListino {...tornaAlListino} />}
             {prezzoDaScrivere ? (
-              <p className="mt-1 text-[10px] font-medium text-amber-800">{tr("Manca il prezzo: scrivilo qui.")}</p>
+              <p className="mt-1 text-[10px] font-medium text-orange-800">{tr("Manca il prezzo: scrivilo qui.")}</p>
             ) : !isManualCorpo && Number(s.prezzo_unitario) > 0 && Number(s.quantita) > 1 ? (
               <p className="mt-1 text-right text-[10px] text-slate-600">
-                {tr("Totale riga")} <span className="font-semibold tabular-nums text-slate-900">{formatEuro(Number(s.prezzo_unitario) * Number(s.quantita))}</span>
+                {tr("Totale riga")} <span className="font-semibold tabular-nums text-slate-900">{formatEuro(Number(s.prezzo_unitario) * Number(s.quantita), 2)}</span>
               </p>
             ) : null}
           </div>
@@ -2112,7 +2112,7 @@ export function SerramentoRow({
               <div className={
                 "rounded-md border px-3 py-2 flex items-center justify-between gap-3 " +
                 (s.posa_esclusa
-                  ? "bg-amber-50 border-amber-200"
+                  ? "bg-orange-50 border-orange-200"
                   : "bg-emerald-50/40 border-emerald-200")
               }>
                 <div className="min-w-0 flex-1">
@@ -2482,9 +2482,9 @@ function ManualAddDialog({
           {!isOmaggio && totale > 0 && (
             <div className="flex items-center justify-between rounded-md border border-orange-200 bg-white px-3 py-2.5 text-xs">
               <span className="text-slate-600">
-                {mode === "prodotto" && pezzi > 1 ? `${pezzi} × ${formatEuro(Number(prezzo) || 0)}` : t("Totale voce")}
+                {mode === "prodotto" && pezzi > 1 ? `${pezzi} × ${formatEuro(Number(prezzo) || 0, 2)}` : t("Totale voce")}
               </span>
-              <span className="text-sm font-bold tabular-nums text-slate-900">{formatEuro(totale)}</span>
+              <span className="text-sm font-bold tabular-nums text-slate-900">{formatEuro(totale, 2)}</span>
             </div>
           )}
           {!isOmaggio && totale === 0 && (
@@ -2538,7 +2538,7 @@ function ManualAddDialog({
           {/* Hint contestuale: spiega all'utente perche' il bottone "Aggiungi"
               e' disabled. Senza, l'utente cliccca senza capire. */}
           {!isValid ? (
-            <p className={"flex-1 text-left text-[11px] " + (nome.trim().length === 0 ? "text-slate-500" : "text-amber-700")}>
+            <p className={"flex-1 text-left text-[11px] " + (nome.trim().length === 0 ? "text-slate-500" : "text-orange-700")}>
               {nome.trim().length === 0
                 ? t("Inserisci almeno il nome della voce.")
                 : t("Quantita' deve essere almeno 1.")}

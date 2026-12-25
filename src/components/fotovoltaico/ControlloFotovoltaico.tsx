@@ -65,7 +65,7 @@ export function ControlloFotovoltaico(p: Dati) {
         </span>
       </div>
       {dati.note.map((n) => (
-        <p className="text-amber-800" key={n}>
+        <p className="text-orange-800" key={n}>
           {t(n)}
         </p>
       ))}
@@ -179,7 +179,7 @@ export function SimulaFirmaFv(p: Documento) {
         ) : (
           <>
             {copia.avvisi.length > 0 && (
-              <details className="max-h-36 overflow-auto rounded-lg bg-amber-50 p-2 text-xs text-amber-950">
+              <details className="max-h-36 overflow-auto rounded-lg bg-orange-50 p-2 text-xs text-orange-950">
                 <summary className="cursor-pointer">{t("Pagine da verificare")} · {copia.avvisi.length}</summary>
                 {copia.avvisi.map(a => <p key={a.pagina}>{t("Pagina")} {a.pagina} · {a.note.map(n=>t(n)).join(" · ")}</p>)}
               </details>

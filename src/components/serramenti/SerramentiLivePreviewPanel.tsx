@@ -341,12 +341,12 @@ export function SerramentiLivePreviewPanel({
 
       {status === "ready" && errorMsg && <p role="alert" className="shrink-0 bg-rose-50 px-3 py-2 text-xs text-rose-800">{t("Errore anteprima")} · {errorMsg}</p>}
       {sectionExcluded ? (
-        <p role="status" className="shrink-0 border-b bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+        <p role="status" className="shrink-0 border-b bg-orange-50 px-3 py-2 text-xs font-medium text-orange-900">
           {t("Esclusa dal PDF nelle impostazioni. Puoi modificarla senza riattivarla.")}
         </p>
       ) : status === "ready" && sectionNotice?.section === activeSection && (
         <p role="status" className={"shrink-0 border-b px-3 py-2 text-xs font-medium " +
-          (sectionNotice.missing ? "bg-amber-50 text-amber-900" : "bg-teal-50 text-teal-900")}>
+          (sectionNotice.missing ? "bg-orange-50 text-orange-900" : "bg-teal-50 text-teal-900")}>
           {sectionNotice.text}
         </p>
       )}

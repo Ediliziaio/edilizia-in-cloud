@@ -317,7 +317,7 @@ function SortableFvPageItem({
           {t(meta.descrizione)}
         </div>
         {promessa && item.visible ? (
-          <div className="mt-0.5 text-[10px] text-amber-700">
+          <div className="mt-0.5 text-[10px] text-orange-700">
             {t("Promette qualcosa al cliente: rileggila, e spegnila se non lo fate.")}
           </div>
         ) : null}

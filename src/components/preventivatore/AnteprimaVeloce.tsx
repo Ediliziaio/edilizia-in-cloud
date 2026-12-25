@@ -174,7 +174,7 @@ function AnteprimaVeloceBase({ dati, vista = "cliente", evidenzia, className, de
                         {compresa ? (
                           <span className="whitespace-nowrap text-[10.5px] text-slate-400">compresa</span>
                         ) : dap ? (
-                          <span className="whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">{t("da prezzare")}</span>
+                          <span className="whitespace-nowrap rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">{t("da prezzare")}</span>
                         ) : (
                           <b>{euro(r.totale)}</b>
                         )}
@@ -210,14 +210,14 @@ function AnteprimaVeloceBase({ dati, vista = "cliente", evidenzia, className, de
           </dl>
 
           {impresa && dati.impresa && (
-            <div className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-[11.5px] text-amber-900">
+            <div className="mt-2 rounded-lg bg-orange-50 px-2.5 py-2 text-[11.5px] text-orange-900">
               <p>
                 <b>{t("Vista impresa")}</b> · {t("costi")} {euro(dati.impresa.costi)} · {t("margine")}{" "}
                 <b>{dati.impresa.margine != null && (dati.impresa.costiCompleti || dati.impresa.costi > 0) ? euro(dati.impresa.margine) : "—"}</b>
                 {dati.impresa.marginePct != null && <> ({dati.impresa.marginePct.toFixed(0)}%)</>}
               </p>
               {!dati.impresa.costiCompleti && dati.impresa.righeSenzaCosto > 0 && (
-                <p className="mt-0.5 text-amber-800">
+                <p className="mt-0.5 text-orange-800">
                   {dati.impresa.margine == null
                     ? t(dati.impresa.righeSenzaCosto === 1 ? "Costi incompleti · {n} voce senza costo: il margine non si può calcolare." : "Costi incompleti · {n} voci senza costo: il margine non si può calcolare.", { n: dati.impresa.righeSenzaCosto })
                     : t(dati.impresa.righeSenzaCosto === 1 ? "Manca il costo su {n} voce: il margine è parziale." : "Manca il costo su {n} voci: il margine è parziale.", { n: dati.impresa.righeSenzaCosto })}
@@ -251,13 +251,13 @@ function AnteprimaVeloceBase({ dati, vista = "cliente", evidenzia, className, de
       {(senzaPrezzo > 0 || dati.avvisi.length > 0) && (
         <ul className="mt-3 space-y-1">
           {senzaPrezzo > 0 && (
-            <li className="flex gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-amber-900">
+            <li className="flex gap-1.5 rounded-md bg-orange-50 px-2 py-1.5 text-orange-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{senzaPrezzo === 1 ? t("1 voce senza prezzo: il totale non le comprende.") : t("{n} voci senza prezzo: il totale non le comprende.", { n: senzaPrezzo })}</span>
             </li>
           )}
           {dati.avvisi.map((a) => (
-            <li key={a} className="flex gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-amber-900">
+            <li key={a} className="flex gap-1.5 rounded-md bg-orange-50 px-2 py-1.5 text-orange-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{a}</span>
             </li>

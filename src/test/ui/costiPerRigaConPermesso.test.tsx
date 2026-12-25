@@ -164,24 +164,21 @@ describe("Ristrutturazione: l'ambiente della voce non è un costo e resta per tu
   // (VoceDettagli), separato dal pannello dei costi. Dal 17/12/2026 Ristrutturazione usa la tabella a
   // capitoli degli altri sette moduli: i dettagli si aprono col pulsante «Apri dettagli» della riga.
 
-  it("senza permesso il riquadro «Dettagli voce» c'è, con l'ambiente e senza costi", async () => {
+  it("senza permesso l'ambiente si legge nella riga e si cambia nei dettagli, senza costi", async () => {
     await monta("ristrutturazione");
-    const apri = screen.getByText(/Dettagli voce/);
-    expect(apri.textContent).toContain("Cucina");
-    expect(apri.textContent).not.toMatch(/Costo|margine/i);
-    fireEvent.click(apri);
+    expect(screen.getByText("Cucina")).toBeInTheDocument();
+    expect(screen.queryByText(COSTO_UNITARIO)).toBeNull();
     fireEvent.click(screen.getByTitle("Apri dettagli"));
     expect(screen.getByLabelText("Ambiente")).toHaveValue("Cucina");
     expect(screen.queryByText("Materiali")).toBeNull();
     expect(screen.queryByText("Manodopera")).toBeNull();
   });
 
-  it("con il permesso: l'ambiente come per tutti, e i costi nel loro riquadro, come prima", async () => {
+  it("con il permesso: l'ambiente come per tutti, e i costi nel loro riquadro", async () => {
     stato.costi = true;
     await monta("ristrutturazione");
-    const apri = screen.getByText(COSTO_UNITARIO);
-    expect(apri.textContent).toContain("Cucina");
-    fireEvent.click(apri);
+    expect(screen.getByText("Cucina")).toBeInTheDocument();
+    fireEvent.click(screen.getByText(COSTO_UNITARIO));
     expect(screen.getByText("Materiali")).toBeInTheDocument();
     expect(screen.getByText("Manodopera")).toBeInTheDocument();
     fireEvent.click(screen.getByTitle("Apri dettagli"));

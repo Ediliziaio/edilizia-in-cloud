@@ -180,7 +180,7 @@ export function CronoprogrammaCard({ fasi: raw, onChange, fasiDelModello, modulo
               {delModello ? t("Torna a quelle del modello") : t("Togli le fasi")}
             </Button>
           </div>
-          <span className={cn("text-[10px]", fasi.some((f) => !f.fase.trim()) ? "text-amber-700" : "text-muted-foreground")}>
+          <span className={cn("text-[10px]", fasi.some((f) => !f.fase.trim()) ? "text-orange-700" : "text-muted-foreground")}>
             {fasi.some((f) => !f.fase.trim()) ? t("Una fase senza nome non esce nel PDF") : t("Escono nel PDF, con la durata complessiva")}
           </span>
         </div>

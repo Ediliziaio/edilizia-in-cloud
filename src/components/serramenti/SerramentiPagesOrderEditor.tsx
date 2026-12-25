@@ -336,7 +336,7 @@ function SortablePageItem({
           {meta.descrizione}
         </div>
         {promessa && item.visible ? (
-          <div className="text-[10px] text-amber-700 mt-0.5">
+          <div className="text-[10px] text-orange-700 mt-0.5">
             {t("Promette qualcosa al cliente: rileggila, e spegnila se non lo fate.")}
           </div>
         ) : null}

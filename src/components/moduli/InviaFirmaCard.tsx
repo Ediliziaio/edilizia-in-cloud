@@ -246,7 +246,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const daRimandare = !esito && quote?.status === "bozza" && !!quote.sent_at;
   const parziale = !esito && !daRimandare && firmatari.length > 1 && firmatiDelGruppo > 0;
   const stato = parziale
-    ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-amber-100 text-amber-800" }
+    ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-orange-100 text-orange-800" }
     : esito === "accettata"
     ? { label: t("Firmato dal cliente"), icon: PenLine, cls: "bg-emerald-100 text-emerald-800" }
     : esito === "rifiutata"
@@ -256,11 +256,11 @@ export function InviaFirmaCard(props: PropsInvio) {
     : esito === "annullata"
     ? { label: t("Annullato"), icon: XCircle, cls: "bg-slate-100 text-slate-700" }
     : daRimandare
-      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-amber-100 text-amber-800" }
+      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-orange-100 text-orange-800" }
     : quote?.viewed_at
       ? { label: t("Visto dal cliente"), icon: Eye, cls: "bg-sky-100 text-sky-800" }
       : quote?.sent_at
-        ? { label: t("Inviato — in attesa"), icon: Clock, cls: "bg-amber-100 text-amber-800" }
+        ? { label: t("Inviato — in attesa"), icon: Clock, cls: "bg-orange-100 text-orange-800" }
         : null;
 
   const dialogInvio = (
@@ -278,7 +278,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               <strong>{t("Controllo prima dell’invio")}</strong>
               <p>{props.clientName} · {props.total.toLocaleString("it-IT",{style:"currency",currency:"EUR"})} · {props.validityDays ?? 30} {t("giorni")}</p>
               <RiepilogoCommerciale dati={props.commerciale} totale={props.total}/>
-              {noteInvio.map(n=><p key={n} className="text-amber-800">{t(n)}</p>)}
+              {noteInvio.map(n=><p key={n} className="text-orange-800">{t(n)}</p>)}
             </div>
             <Label htmlFor={`${campi}-email`}>{t("Email del cliente")}</Label>
             <Input
@@ -302,7 +302,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               ))}
             </div>
             {chiFirma === "privato" && emailSembraAziendale(email) && (
-              <p className="text-[11px] text-amber-800">{t("L'email sembra di un'azienda: se firma per un'impresa scegli «Azienda», così non gli chiediamo il recesso di 14 giorni dei consumatori.")}</p>
+              <p className="text-[11px] text-orange-800">{t("L'email sembra di un'azienda: se firma per un'impresa scegli «Azienda», così non gli chiediamo il recesso di 14 giorni dei consumatori.")}</p>
             )}
             {chiFirma === "privato" && !emailSembraAziendale(email) && (
               <p className="text-[11px] text-muted-foreground">{t("Al privato la pagina di firma mostra anche il diritto di recesso di 14 giorni.")}</p>
@@ -459,13 +459,13 @@ export function InviaFirmaCard(props: PropsInvio) {
           {t("Il cliente riceve il PDF e un link per firmare online.")}
         </p>
         {props.disabled && (
-          <p className="text-[11px] text-amber-700 flex items-center gap-1">
+          <p className="text-[11px] text-orange-700 flex items-center gap-1">
             <Clock className="h-3 w-3 shrink-0" />
             {props.disabledReason || t("Completa il preventivo per poterlo inviare.")}
           </p>
         )}
         {senzaPermesso && (
-          <p className="text-[11px] text-amber-700 flex items-center gap-1">
+          <p className="text-[11px] text-orange-700 flex items-center gap-1">
             <Lock className="h-3 w-3 shrink-0" />
             {t(SERVE_IL_PERMESSO)}
           </p>

@@ -48,7 +48,7 @@ export function FvMaterialiFissaggio({ piano, extra, modificabile, onExtra }: {
       </tr>; })}</tbody>
     </table></div>
     <p className="mt-2 text-xs text-slate-500">
-      {presenti.length > 0 && totale === 0 && <strong className="font-medium text-amber-800">{t("Prezzi a zero: scrivili qui se li vendi a parte.")} </strong>}
+      {presenti.length > 0 && totale === 0 && <strong className="font-medium text-orange-800">{t("Prezzi a zero: scrivili qui se li vendi a parte.")} </strong>}
       {t("Due binari per fila e un gancio ogni {n} m al massimo: conferma il passo con la scheda del sistema che usi.", { n: n(PASSO_APPOGGI_M) })}
     </p>
   </section>;

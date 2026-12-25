@@ -982,16 +982,16 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
   return (
     <div className="space-y-3">
       {senzaPrezzo > 0 && (
-        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-          <p className="min-w-0 flex-1 text-xs text-amber-900">
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2.5">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
+          <p className="min-w-0 flex-1 text-xs text-orange-900">
             <span className="font-semibold">
               {senzaPrezzo === 1 ? tr("1 voce non ha ancora un prezzo.") : tr("{n} voci non hanno ancora un prezzo.", { n: senzaPrezzo })}
             </span>{" "}
             {tr("Il totale qui sotto non le conta.")}
           </p>
           {onVaiAlPasso && (
-            <Button type="button" size="sm" variant="outline" onClick={() => onVaiAlPasso("bom")} className="h-8 border-amber-400 bg-white text-amber-900 hover:bg-amber-100 max-sm:w-full">
+            <Button type="button" size="sm" variant="outline" onClick={() => onVaiAlPasso("bom")} className="h-8 border-orange-400 bg-white text-orange-900 hover:bg-orange-100 max-sm:w-full">
               {tr("Scrivi i prezzi nell'Offerta")}
             </Button>
           )}
@@ -1083,7 +1083,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                   ? "border border-emerald-200 bg-emerald-50/60 text-emerald-900"
                   : approvalState === "rejected"
                   ? "border border-rose-200 bg-rose-50/60 text-rose-900"
-                  : "border border-amber-200 bg-amber-50/60 text-amber-900"
+                  : "border border-orange-200 bg-orange-50/60 text-orange-900"
               }`}
             >
               {approvalState === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" />
@@ -1132,7 +1132,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                   : discountVerdict === "blocked"
                   ? "border-red-400 focus-visible:ring-red-400"
                   : discountVerdict === "approve"
-                  ? "border-amber-400 focus-visible:ring-amber-400"
+                  ? "border-orange-400 focus-visible:ring-orange-400"
                   : ""
               }`}
               title={!puoScontare ? tr("Solo l'amministrazione può modificare lo sconto. Usa Richiedi approvazione.") : undefined}
@@ -1144,7 +1144,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
               </p>
             )}
             {discountVerdict === "approve" && (
-              <p className="text-[10px] text-amber-600 mt-1 flex items-center gap-1">
+              <p className="text-[10px] text-orange-600 mt-1 flex items-center gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 {tr("Oltre {valore}% — richiede approvazione admin", { valore: discountEval.approvaOltrePct?.toFixed(1) ?? "" })}
               </p>
@@ -1163,7 +1163,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                 size="sm"
                 variant="outline"
                 onClick={() => void handleRequestApproval()}
-                className="tap-compact mt-1.5 h-7 text-[11px] gap-1 border-amber-300 text-amber-700 hover:bg-amber-50"
+                className="tap-compact mt-1.5 h-7 text-[11px] gap-1 border-orange-300 text-orange-700 hover:bg-orange-50"
               >
                 <Send className="h-3 w-3" />
                 {tr("Richiedi approvazione")}
@@ -1234,7 +1234,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                 voci: col prezzo scritto e le voci tutte a 0 € non c'è niente da
                 ripartire. Il calcolo in quel caso mette tutto al 22%. */}
             {form.iva_percentuale === IVA_MISTA_SENTINEL && ivaMistaSenzaVoci && (
-              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-1 mt-1 leading-tight">
+              <p className="text-[10px] text-orange-700 bg-orange-50 border border-orange-200 rounded px-1.5 py-1 mt-1 leading-tight">
                 {tr("⚠ Con il prezzo scritto a mano e le voci senza prezzo l'IVA mista non si può ripartire: scegli l'aliquota.")}
               </p>
             )}
@@ -1245,7 +1245,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
             )}
             {/* Hint per valore legacy non standard: invita a correggere. */}
             {isLegacyIvaValue(form.iva_percentuale) && (
-              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-1 mt-1 leading-tight">
+              <p className="text-[10px] text-orange-700 bg-orange-50 border border-orange-200 rounded px-1.5 py-1 mt-1 leading-tight">
                 {tr("⚠ Valore non standard. Aliquote IT: 0/4/10/22%. Seleziona quella corretta.")}
               </p>
             )}
@@ -1360,7 +1360,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                   </div>
                   <div className="rounded bg-white border border-slate-200 p-2">
                     <p className="text-[10px] uppercase text-slate-500">{tr("IVA 22%")}</p>
-                    <p className="font-bold text-amber-700 tabular-nums">{formatEuro(totaleCalc.mista_breakdown.iva_22)}</p>
+                    <p className="font-bold text-orange-700 tabular-nums">{formatEuro(totaleCalc.mista_breakdown.iva_22)}</p>
                   </div>
                 </div>
                 {/* Dettaglio split Beni Significativi (educational) */}
@@ -1784,15 +1784,15 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
         const totSerr = detail.serramenti.reduce((acc, s) => acc + (s.quantita ?? 1), 0);
         const tutte = senzaPosa.length === detail.serramenti.length;
         return (
-          <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3 flex items-start gap-2.5">
-            <span className="text-amber-700 text-base leading-none mt-0.5">⊘</span>
+          <div className="rounded-md border border-orange-200 bg-orange-50/60 p-3 flex items-start gap-2.5">
+            <span className="text-orange-700 text-base leading-none mt-0.5">⊘</span>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-amber-900">
+              <p className="text-xs font-semibold text-orange-900">
                 {tutte
                   ? tr("Preventivo \"solo fornitura\": tutte le {tot} unità senza manodopera.", { tot: String(tot ?? "") })
                   : tr(senzaPosa.length === 1 ? "{n} riga con manodopera esclusa ({tot} di {totSerr} unità)." : "{n} righe con manodopera esclusa ({tot} di {totSerr} unità).", { n: senzaPosa.length, tot, totSerr })}
               </p>
-              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed max-md:hidden">
+              <p className="text-[11px] text-orange-800 mt-0.5 leading-relaxed max-md:hidden">
                 {tr("Il cliente dovrà occuparsi personalmente della posa per gli articoli marcati come")} <strong>{tr("\"Solo fornitura\"")}</strong>{tr(". Riepilogo dettagliato verrà incluso nel PDF preventivo.")}
               </p>
             </div>
@@ -1879,7 +1879,7 @@ function RigaMargine({ m, className }: { m: MargineRiga; className?: string }) {
       className={cn(
         "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-xs max-md:hidden",
         !m.costiCompleti
-          ? "border-amber-300 bg-amber-50/60"
+          ? "border-orange-300 bg-orange-50/60"
           : m.sottoTarget
           ? "border-rose-300 bg-rose-50/60"
           : "border-emerald-200 bg-emerald-50/40",
@@ -1908,7 +1908,7 @@ function RigaMargine({ m, className }: { m: MargineRiga; className?: string }) {
       <span className="text-slate-600">{t("costo")} <strong className="tabular-nums text-slate-800">{formatEuro(m.costoTotale)}</strong></span>
       <span className="text-slate-600">{t("vendita")} <strong className="tabular-nums text-slate-800">{formatEuro(m.vendita)}</strong></span>
       {!m.costiCompleti ? (
-        <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+        <span className="inline-flex items-center gap-1 font-semibold text-orange-700">
           <Info className="h-3 w-3" />
           {t(m.righeSenzaCosto === 1 ? "Costi incompleti: mancano su {n} riga" : "Costi incompleti: mancano su {n} righe", { n: m.righeSenzaCosto })}
         </span>

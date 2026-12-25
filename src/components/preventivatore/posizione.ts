@@ -1,6 +1,9 @@
 /** Compensa il padding del main alle stesse larghezze del layout. Da tablet in su sopra ci sono 8 px (`md:pt-2`), non 16 o 24. */
 export const BORDI_GUSCIO = "-m-3 md:-m-4 md:-mt-2 xl:-m-6 xl:-mt-2";
 
+/** `min-h-full` non conta il padding del main: con poco contenuto il piede restava sospeso sopra il fondo. */
+export const ALTEZZA_GUSCIO = "min-h-full md:min-h-[calc(100%+1.5rem)] xl:min-h-[calc(100%+2rem)]";
+
 /** Gli inset sticky compensano il padding del main ai tre breakpoint del layout. */
 export const STICKY_ALTO = "max-md:-top-3 md:-top-2";
 

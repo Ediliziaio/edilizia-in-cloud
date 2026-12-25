@@ -50,7 +50,7 @@ import { anteprimaComputo } from "@/lib/preventivatore/anteprimaComputo";
 import { RITENTA_SALVATAGGIO_DOPO_MS } from "@/lib/moduli/salvataggioProgetto";
 import { avvisaSalvataggioFallito, motivoSalvataggioNonRiuscito, type OpzioniAvviso } from "@/lib/preventivatore/salvataggioFallito";
 import { leggiClienteDelContatto, riempiClienteVuoto } from "@/lib/preventivatore/clienteDalContatto";
-import { righeSenzaPrezzo } from "@/lib/preventivatore/anteprima";
+import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
 import * as calcoliTet from "@/lib/tetti/calcoli";
 import {
   TET_WIZARD_STEPS, TET_STATI_LABEL, stepCompletion,
@@ -537,10 +537,7 @@ export default function TettiWizard() {
         passi={TET_WIZARD_STEPS.map((s) => ({ key: s.key, label: tr(s.label), breve: ETICHETTA_BREVE_PASSO[s.key] ? tr(ETICHETTA_BREVE_PASSO[s.key]!) : undefined }))}
         corrente={currentStep}
         completati={new Set(TET_WIZARD_STEPS.filter((s) => s.key !== currentStep && completion[s.key]).map((s) => s.key))}
-        conAvviso={new Set(TET_WIZARD_STEPS.filter((s, idx) => idx < currentStepIndex && (
-          (s.key === "cliente" && !completion.cliente)
-          || (s.key === "computo" && (!completion.computo || righeSenzaPrezzo(datiAnteprima) > 0))
-        )).map((s) => s.key))}
+        mancanze={mancanzeDelPreventivo(datiAnteprima, { cliente: completion.cliente, voci: completion.computo }, { cliente: "cliente", voci: "computo" })}
         bloccati={new Set<string>(isNew ? TET_WIZARD_STEPS.slice(1).map((s) => s.key) : [])}
         onSelect={(key) => void handleStepClick(key as TetWizardStepKey)}
         anteprima={datiAnteprima}
@@ -564,7 +561,7 @@ export default function TettiWizard() {
           nascostoSuTelefono: currentStep === "pdf" && Boolean(id && detail) && statoSalvataggio === "salvato",
         }}
         sopra={isNew && model && !modelSupport.supported && (
-          <p role="alert" className="mx-3 my-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm sm:mx-6">
+          <p role="alert" className="mx-3 my-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm sm:mx-6">
             {modelSupport.isLoading ? tr("Verifica del salvataggio…") : tr("Attendi l’attivazione del database prima di compilare.")}
           </p>
         )}

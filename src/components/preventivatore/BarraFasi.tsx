@@ -15,7 +15,7 @@ import { Check } from "lucide-react";
 import { SelettoreFase } from "./SelettoreFase";
 import { cn } from "@/lib/utils";
 import { minutiRimasti } from "@/lib/preventivatore/fasi";
-import { TotaleBarra } from "./TotaleBarra";
+import { TotaleBarra, type TotaleInTesta } from "./TotaleBarra";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PassoPreventivatore {
@@ -33,11 +33,13 @@ export interface BarraFasiProps {
   completati?: ReadonlySet<string>;
   /** Fasi in cui manca qualcosa: puntino rosso. */
   conAvviso?: ReadonlySet<string>;
+  /** Cosa manca, fase per fase: si legge nel menu dei passi e fermandosi sulla fase. */
+  motivi?: ReadonlyMap<string, string>;
   /** Fasi che non si aprono ancora (non cliccabili). */
   bloccati?: ReadonlySet<string>;
   onSelect: (key: string) => void;
   /** Il totale sempre in vista; `null` quando non c'è ancora niente da sommare. */
-  totale?: { valore: string; etichetta?: string } | null;
+  totale?: TotaleInTesta | null;
   /** In coda alla barra (computer): per esempio il pulsante «Anteprima». */
   destra?: ReactNode;
   /** Sticky e offset: la decide la pagina. */
@@ -48,7 +50,7 @@ export interface BarraFasiProps {
 }
 
 export function BarraFasi({
-  passi, corrente, completati, conAvviso, bloccati, onSelect, totale, destra, className, ariaLabel, compatta = true,
+  passi, corrente, completati, conAvviso, motivi, bloccati, onSelect, totale, destra, className, ariaLabel, compatta = true,
 }: BarraFasiProps) {
   const t = useT();
   const indice = Math.max(0, passi.findIndex((p) => p.key === corrente));
@@ -83,7 +85,7 @@ export function BarraFasi({
                 type="button"
                 data-fase={p.key}
                 aria-label={p.label}
-                title={p.label}
+                title={avviso && motivi?.has(p.key) ? `${p.label} · ${motivi.get(p.key)}` : p.label}
                 data-state={attivo ? "active" : fatto ? "completed" : "pending"}
                 onClick={() => cliccabile && onSelect(p.key)}
                 disabled={!cliccabile}
@@ -96,7 +98,7 @@ export function BarraFasi({
                   !cliccabile && "cursor-not-allowed opacity-45 hover:bg-transparent",
                   // Telefono: pillola col nome corto — fatte in verde, l'attiva piena, le altre spente.
                   "max-xl:min-h-11 max-xl:gap-0 max-xl:rounded-lg max-xl:border max-xl:px-3 max-xl:py-2 max-xl:text-xs",
-                  attivo && "max-xl:border-orange-500 max-xl:bg-orange-500 max-xl:text-white",
+                  attivo && "max-xl:border-orange-300 max-xl:bg-orange-50 max-xl:text-orange-800",
                   fatto && !attivo && "max-xl:border-emerald-200 max-xl:bg-emerald-50 max-xl:text-emerald-800",
                   !attivo && !fatto && "max-xl:border-slate-200",
                   compatta && "min-h-11 gap-2 px-3 py-2 xl:gap-2 xl:px-3",
@@ -130,10 +132,10 @@ export function BarraFasi({
         </nav>
         <SelettoreFase corrente={corrente} onSelect={onSelect} passi={passi.map(p => ({
           key: p.key, label: p.label, breve: p.breve, bloccato: bloccati?.has(p.key),
-          completato: completati?.has(p.key), avviso: conAvviso?.has(p.key),
+          completato: completati?.has(p.key), avviso: conAvviso?.has(p.key), motivo: motivi?.get(p.key),
         }))} />
         {(totale || destra) && (
-          <div className="ml-2 flex shrink-0 items-center gap-3 border-l border-slate-200 pl-4 max-lg:hidden">
+          <div className={cn("ml-2 flex shrink-0 items-center gap-3 pl-4 pr-3 xl:pr-6 max-lg:hidden", totale && "border-l border-slate-200")}>
             {totale && <TotaleBarra totale={totale} />}
             {destra}
           </div>

@@ -65,7 +65,7 @@ export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModel
   if (!piano) {
     const senzaTesto = !String(testoDelModello ?? "").replace(/<[^>]*>/g, " ").trim();
     return (
-      <div className={cn("rounded-lg border p-3", senzaTesto && "border-amber-300 bg-amber-50")}>
+      <div className={cn("rounded-lg border p-3", senzaTesto && "border-orange-300 bg-orange-50")}>
         <p className="flex items-center gap-1.5 text-xs font-medium">
           <BadgeEuro className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
           {tr("Come paga il cliente")}
@@ -218,7 +218,7 @@ export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModel
               {tr("Togli il piano")}
             </Button>
           </div>
-          <span className={cn("text-[11px] font-semibold tabular-nums", completo ? "text-emerald-700" : "text-amber-700")}>
+          <span className={cn("text-[11px] font-semibold tabular-nums", completo ? "text-emerald-700" : "text-orange-700")}>
             {quota > 0
               ? tr("{somma}% fisso + {quota}% a misura — Totale {totale}", { somma: String(somma ?? ""), quota: String(quota ?? ""), totale: formatCurrency(totale) })
               : completo ? tr("Totale {importo}", { importo: formatCurrency(totale) }) : tr("{somma}% di 100 — mancano {valore} punti", { somma: String(somma ?? ""), valore: String(arrotonda2(100 - somma) ?? "") })}
@@ -226,7 +226,7 @@ export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModel
         </div>
 
         {!completo && (
-          <p role="alert" className="flex items-start gap-1.5 rounded bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
+          <p role="alert" className="flex items-start gap-1.5 rounded bg-orange-50 px-2 py-1.5 text-[11px] text-orange-800">
             <TriangleAlert aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
             {piano.righe.some((r) => r.aMisura)
               ? tr("Le rate fisse si prendono tutto il prezzo: alle rate a misura non resta niente da fatturare.")

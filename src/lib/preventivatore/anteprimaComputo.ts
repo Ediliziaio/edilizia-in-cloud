@@ -12,6 +12,7 @@
  * Regola del margine (la stessa dei moduli): con una voce venduta senza costo il
  * margine non si conosce e resta `null` («—»), non il 100%.
  */
+import { calcolaQuoteIva, leggiIvaMista } from "@/lib/orders/ivaMista";
 import { calcDetraibile, superaMassimale } from "@/lib/preventivi/incentivi";
 import { leggiEsigenze } from "@/lib/preventivatore/esigenze";
 import { numeroPercentuale } from "@/lib/preventivi/percentuale";
@@ -197,7 +198,16 @@ export function anteprimaComputo(
       riepilogo.push({ id: "sconto", etichetta: `Sconto ${percentuale(scontoPct)}%`, importo: sconto, negativo: true });
       riepilogo.push({ id: "netto", etichetta: "Imponibile", importo: totali.imponibile });
     }
-    riepilogo.push({ id: "iva", etichetta: `IVA ${percentuale(ivaPct)}%`, importo: totali.iva });
+    // Prezzo a corpo con l'IVA divisa fra 10% e 22%: una riga per aliquota. Prima si leggeva «IVA 22%» accanto
+    // alla somma delle due. Gli importi sono gli stessi: se le quote non tornano col totale, resta la riga unica.
+    const quote = totali.prezzoManuale ? leggiIvaMista(progetto.prezzo_manuale_iva_mista) : null;
+    const righeIva = quote ? calcolaQuoteIva(quote).rows.filter((r) => r.net > 0).map((r) => ({ ...r, iva: r.vat + r.rounding })) : [];
+    const torna = Math.abs(righeIva.reduce((s, r) => s + r.iva, 0) - totali.iva) < 0.005;
+    if (righeIva.length > 1 && torna) {
+      for (const r of righeIva) riepilogo.push({ id: `iva${r.rate}`, etichetta: `IVA ${r.rate}% su ${formattaEuro(r.net)}`, importo: r.iva });
+    } else {
+      riepilogo.push({ id: "iva", etichetta: `IVA ${percentuale(righeIva.length === 1 && torna ? righeIva[0].rate : ivaPct)}%`, importo: totali.iva });
+    }
     riepilogo.push({ id: "totale", etichetta: "Totale", importo: totali.totale, forte: true });
   }
   if (totali.prezzoManuale) {
