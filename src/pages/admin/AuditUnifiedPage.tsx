@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, ScrollText, UserCog } from "lucide-react";
@@ -10,17 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { ElencoTabella, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
+import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
+import { azioneLeggibile, senzaSegreti, TIPO_REGISTRO } from "@/lib/admin/registroLeggibile";
+import { nomeRuolo } from "@/lib/admin/userDirectory";
 
 import { useDebounce } from "@/hooks/useDebounce";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuditUnified, type AuditUnifiedRow } from "@/hooks/superadmin/useAuditUnified";
 
 const PAGE_SIZE = 50;
-
-const ETICHETTA_FONTE: Record<string, string> = { central: "Dato", admin: "Admin", flag: "Flag" };
 
 function valoreLeggibile(v: unknown): string {
   if (v === null || v === undefined) return "—";
@@ -59,56 +58,33 @@ function DiffCampi({ riga }: { riga: AuditUnifiedRow }) {
   );
 }
 
-function RigaAudit({ riga }: { riga: AuditUnifiedRow }) {
-  const [aperta, setAperta] = useState(false);
+const COLONNE: ColonnaElenco<AuditUnifiedRow>[] = [
+  { titolo: "Azione", classe: "max-w-96 truncate", suggerimento: (r) => r.azione, cella: (r) => (
+    <span className="inline-flex max-w-full items-center gap-2">
+      <span className="min-w-0 md:truncate">{azioneLeggibile(r.azione)}</span>
+      {r.in_impersonation && <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground"><UserCog aria-hidden="true" className="h-3.5 w-3.5" />assistenza</span>}
+    </span>
+  ) },
+  { titolo: "Quando", telefono: "destra", classe: "tabular-nums", cella: (r) => <span className="whitespace-nowrap text-muted-foreground">{format(new Date(r.avvenuto_il), "d MMM HH:mm", { locale: it })}</span> },
+  { titolo: "Azienda", classe: "max-w-64 truncate", suggerimento: (r) => r.azienda_nome, cella: (r) => r.azienda_nome ?? "—" },
+  { titolo: "Operatore", classe: "max-w-64 truncate", suggerimento: (r) => r.attore_email, cella: (r) => r.attore_email ?? <span className="text-muted-foreground">non registrato</span> },
+  { titolo: "Tipo", telefono: "no", cella: (r) => <span className="text-muted-foreground">{TIPO_REGISTRO[r.fonte] ?? TIPO_REGISTRO.central}</span> },
+];
 
+function Dettaglio({ riga }: { riga: AuditUnifiedRow }) {
   return (
-    <>
-      <TableRow className="cursor-pointer whitespace-nowrap" aria-expanded={aperta} onClick={() => setAperta((v) => !v)}>
-        <TableCell className="tabular-nums text-muted-foreground">
-          {format(new Date(riga.avvenuto_il), "d MMM HH:mm", { locale: it })}
-        </TableCell>
-        <TableCell className="text-muted-foreground">{ETICHETTA_FONTE[riga.fonte] ?? ETICHETTA_FONTE.central}</TableCell>
-        <TableCell className="font-medium">
-          <span className="inline-flex max-w-96 items-center gap-2">
-            <span className="truncate" title={riga.azione}>{riga.azione}</span>
-            {riga.in_impersonation && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground"><UserCog className="h-3.5 w-3.5" />assistenza</span>
-            )}
-          </span>
-        </TableCell>
-        <TableCell className="max-w-64 truncate" title={riga.azienda_nome ?? undefined}>{riga.azienda_nome ?? "—"}</TableCell>
-        <TableCell className="max-w-64 truncate" title={riga.attore_email ?? undefined}>
-          {riga.attore_email ?? <span className="italic text-muted-foreground">non tracciato</span>}
-        </TableCell>
-        <TableCell className="font-mono text-xs text-muted-foreground">{riga.ip ?? "—"}</TableCell>
-      </TableRow>
-      {aperta && (
-        <TableRow>
-          <TableCell colSpan={6} className="bg-muted/30">
-            <div className="grid gap-3 py-2 md:grid-cols-2">
-              <div>
-                <p className="mb-1 text-xs font-medium text-muted-foreground">
-                  Cosa è cambiato
-                </p>
-                <DiffCampi riga={riga} />
-              </div>
-              <div className="space-y-1 text-xs">
-                <p><span className="text-muted-foreground">Oggetto: </span>{riga.oggetto_tipo ?? "—"}</p>
-                <p className="font-mono break-all">
-                  <span className="text-muted-foreground font-sans">ID: </span>{riga.oggetto_id ?? "—"}
-                </p>
-                <p><span className="text-muted-foreground">Ruolo: </span>{riga.attore_ruolo ?? "—"}</p>
-                {riga.dispositivo && (
-                  <p className="break-all"><span className="text-muted-foreground">Dispositivo: </span>{riga.dispositivo}</p>
-                )}
-                {riga.note && <p className="text-orange-700 dark:text-orange-400">{riga.note}</p>}
-              </div>
-            </div>
-          </TableCell>
-        </TableRow>
-      )}
-    </>
+    <div className="grid gap-3 whitespace-normal py-2 md:grid-cols-2">
+      <div className="min-w-0">
+        <p className="mb-1 text-xs font-medium text-muted-foreground">Che cosa è cambiato</p>
+        <DiffCampi riga={{ ...riga, prima: senzaSegreti(riga.prima) as AuditUnifiedRow["prima"], dopo: senzaSegreti(riga.dopo) as AuditUnifiedRow["dopo"] }} />
+      </div>
+      <dl className="min-w-0 space-y-1 text-xs">
+        {[["Nome tecnico", riga.azione], ["Oggetto", riga.oggetto_tipo], ["Codice", riga.oggetto_id], ["Ruolo", riga.attore_ruolo && nomeRuolo(riga.attore_ruolo)], ["Indirizzo IP", riga.ip], ["Dispositivo", riga.dispositivo], ["Nota", riga.note]]
+          .filter(([, valore]) => !!valore).map(([nome, valore]) => (
+            <div key={nome}><dt className="inline text-muted-foreground">{nome}: </dt><dd className="inline break-all">{valore}</dd></div>
+          ))}
+      </dl>
+    </div>
   );
 }
 
@@ -122,10 +98,12 @@ export default function AuditUnifiedPage() {
   const [ricerca, setRicerca] = useState("");
   const [soloImpersonation, setSoloImpersonation] = useState(false);
   const [pagina, setPagina] = useState(0);
+  const [aperte, setAperte] = useState<ReadonlySet<string>>(new Set());
+  const apri = (id: string) => setAperte((prima) => { const dopo = new Set(prima); if (!dopo.delete(id)) dopo.add(id); return dopo; });
   const ricercaDebounced = useDebounce(ricerca, 350);
   const isMobile = useIsMobile();
 
-  const { data, isLoading, error } = useAuditUnified({
+  const { data, isLoading, isFetching, error, refetch } = useAuditUnified({
     search: ricercaDebounced,
     soloImpersonation,
     page: pagina,
@@ -136,15 +114,12 @@ export default function AuditUnifiedPage() {
   const totale = data?.total ?? 0;
   const pagineTotali = Math.max(1, Math.ceil(totale / PAGE_SIZE));
 
-  const senzaAttore = useMemo(
-    () => righe.filter((r) => !r.attore_id).length,
-    [righe],
-  );
+  const senzaAttore = righe.filter((r) => !r.attore_id).length;
 
   return (
     <PaginaAzienda titolo="Registro attività" icona={ScrollText}>
       <BarraElenco label="Cerca nel registro attività"
-        destra={<span className="text-xs tabular-nums text-muted-foreground">{isLoading ? "Caricamento…" : `${totale.toLocaleString("it-IT")} eventi`}</span>}>
+        destra={<span className="text-xs tabular-nums text-muted-foreground">{isLoading ? "Caricamento…" : !data ? "" : totale === 1 ? "1 evento" : `${totale.toLocaleString("it-IT", { useGrouping: "always" })} eventi`}</span>}>
         <CampoRicerca etichetta="Cerca nel registro" placeholder="Azione, operatore, azienda…" valore={ricerca} onCambia={(v) => { setRicerca(v); setPagina(0); }} />
         <Label htmlFor="solo-assistenza" className="flex h-8 items-center gap-2 whitespace-nowrap text-xs">
           <Switch
@@ -157,52 +132,16 @@ export default function AuditUnifiedPage() {
       </BarraElenco>
       {senzaAttore > 0 && !isLoading && (
         <p className="text-xs text-muted-foreground">
-          {senzaAttore} eventi in questa pagina risalgono a prima che l'operatore venisse
-          registrato: da ora ogni azione amministrativa porta operatore e indirizzo.
+          {senzaAttore === 1 ? "Un evento di questa pagina è" : `${senzaAttore} eventi di questa pagina sono`} senza operatore: {senzaAttore === 1 ? "l’ha fatto" : "li ha fatti"} il sistema, o {senzaAttore === 1 ? "è" : "sono"} di prima che venisse registrato.
         </p>
       )}
+      {error && <AdminReadPanel title="Registro attività" error={error} fetching={isFetching} onRetry={() => void refetch()}>{data ? <></> : null}</AdminReadPanel>}
 
-      <Card className="overflow-hidden">
+      {(isLoading || data) && <Card className="overflow-hidden">
         <CardContent className="p-0">
-          {error && (
-            <p className="p-3 text-sm text-destructive">
-              Errore nel caricamento: {(error as Error).message}
-            </p>
-          )}
-
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Quando</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Azione</TableHead>
-                <TableHead>Azienda</TableHead>
-                <TableHead>Operatore</TableHead>
-                <TableHead>Indirizzo</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading &&
-                [...Array(8)].map((_, i) => (
-                  <TableRow key={i}>
-                    {[...Array(6)].map((__, j) => (
-                      <TableCell key={j}><Skeleton className="h-4 w-full" /></TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-
-              {!isLoading && !error && righe.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground py-10">
-                    Nessun evento corrisponde ai filtri
-                  </TableCell>
-                </TableRow>
-              )}
-
-              {!isLoading &&
-                righe.map((riga) => <RigaAudit key={`${riga.fonte}-${riga.id}`} riga={riga} />)}
-            </TableBody>
-          </Table>
+          {isLoading ? <div className="space-y-3 p-4" role="status" aria-label="Caricamento del registro">{[...Array(8)].map((_, i) => <Skeleton key={i} className="h-5 w-full" />)}</div>
+            : righe.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">{ricercaDebounced || soloImpersonation ? "Nessun evento corrisponde ai filtri" : "Nessun evento registrato"}</p>
+            : <ElencoTabella nome="Registro attività" righe={righe} chiave={(r) => `${r.fonte}-${r.id}`} colonne={COLONNE} dettaglio={(r) => <Dettaglio riga={r} />} aperte={aperte} onApri={apri} onRiga={(r) => apri(`${r.fonte}-${r.id}`)} />}
         </CardContent>
 
         {pagineTotali > 1 && (
@@ -228,7 +167,7 @@ export default function AuditUnifiedPage() {
             </div>
           </div>
         )}
-      </Card>
+      </Card>}
     </PaginaAzienda>
   );
 }

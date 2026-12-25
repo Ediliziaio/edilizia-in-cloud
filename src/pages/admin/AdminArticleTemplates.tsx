@@ -40,7 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
+import { InterruttoreConferma } from "@/components/admin/InterruttoreConferma";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
@@ -288,7 +288,13 @@ export default function AdminArticleTemplates() {
     </DropdownMenu>
   );
   const visibile = (t: ProdottoLibreria) => (
-    <Switch checked={t.is_active} disabled={toggleActive.isPending} onCheckedChange={() => toggleActive.mutate(t)} title="Visibile alle aziende" aria-label={`${t.nome}: visibile alle aziende`} />
+    <InterruttoreConferma acceso={t.is_active} disabled={toggleActive.isPending} onConferma={() => toggleActive.mutate(t)} nome={`${t.nome}: visibile alle aziende`}
+      testo={(mostra) => ({
+        titolo: `${mostra ? "Mostrare" : "Nascondere"} «${t.nome}»?`,
+        chi: "tutte le aziende.",
+        effetto: mostra ? "lo trovano fra i modelli pronti da importare nel listino." : "non lo trovano più fra i modelli da importare. Chi l’ha già preso tiene il suo.",
+        conferma: mostra ? "Mostra a tutte" : "Nascondi a tutte",
+      })} />
   );
   const nomeProdotto = (t: ProdottoLibreria) => (
     <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setEditingId(t.id)} aria-label={`Modifica ${t.nome}`}>

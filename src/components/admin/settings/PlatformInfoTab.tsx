@@ -90,21 +90,21 @@ function MaintenanceCard({
   return (
     <>
       {isActive && (
-        <AvvisoArancio icona={Wrench} titolo="Manutenzione attiva">
-          La piattaforma è in <strong>modalità manutenzione</strong>. Gli utenti non-admin vedono una pagina di manutenzione.
-          Disattiva lo switch qui sotto per ripristinare l'accesso.
+        <AvvisoArancio icona={Wrench} titolo="Segnale di manutenzione acceso">
+          È un promemoria per il team: le aziende continuano a usare il gestionale. Per avvisarle pubblica un{" "}
+          <Link to="/admin/annunci" className="font-medium underline">annuncio di manutenzione</Link>.
         </AvvisoArancio>
       )}
       <Card>
         <CardContent className="flex items-center justify-between gap-3 !p-3">
           <div className="min-w-0">
-            <p className="flex items-center gap-2 text-sm font-semibold"><Wrench className="h-4 w-4" />Modalità manutenzione</p>
+            <p className="flex items-center gap-2 text-sm font-semibold"><Wrench className="h-4 w-4" />Segnale di manutenzione</p>
             <p className="text-xs text-muted-foreground">
-              Mostra una pagina di manutenzione a tutti gli utenti non-admin
+              Vale solo per il team: mostra «Manutenzione» nel menu del superadmin. Non blocca e non avvisa le aziende.
             </p>
           </div>
           <Switch
-            aria-label="Modalità manutenzione"
+            aria-label="Segnale di manutenzione"
             checked={isActive}
             onCheckedChange={(v) => onToggle(v)}
             disabled={isSaving || isLoading}

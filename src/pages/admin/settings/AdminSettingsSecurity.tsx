@@ -117,7 +117,7 @@ function SituazioneSicurezza() {
             {/* La funzione arriva con una migrazione: finché non è applicata,
                 è più utile dire cosa manca che mostrare un errore tecnico. */}
             {String((error as Error).message).includes("admin_security_overview")
-              ? "Il cruscotto sicurezza richiede la migrazione 20280904101300_sicurezza_piattaforma.sql, non ancora applicata al database."
+              ? "Il riepilogo della sicurezza non è ancora attivo su questo database."
               : (error as Error).message}
           </AlertDescription>
         </Alert>
