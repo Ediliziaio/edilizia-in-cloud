@@ -2,7 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { withClientTimeout } from "@/lib/query-timeout";
 
-type TabellaSessione = "render_facciata_sessions" | "render_persiane_sessions" | "render_pavimento_sessions" | "render_stanza_sessions" | "render_tetto_sessions";
+export type TabellaSessione = "render_facciata_sessions" | "render_persiane_sessions" | "render_pavimento_sessions" | "render_stanza_sessions" | "render_tetto_sessions"
+  | "render_pergole_sessions" | "render_piscine_sessions" | "render_technical_sessions";
 
 /** La generazione può partire solo dopo un salvataggio effettivo nella propria azienda. */
 export async function salvaConfigurazioneSessione(input: {

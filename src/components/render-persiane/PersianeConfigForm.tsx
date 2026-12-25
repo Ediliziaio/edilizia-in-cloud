@@ -10,21 +10,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  ArrowDownUp,
-  Blinds,
-  BookOpen,
-  DoorClosed,
-  Frame,
-  Grid3X3,
-  Paintbrush,
-  PanelLeftClose,
-  PlusCircle,
-  Replace,
-  ShieldCheck,
-  SunDim,
-  Trash2,
-} from "lucide-react";
 
 import type {
   AnalisiPersiane,
@@ -33,11 +18,8 @@ import type {
   ConfigurazionePersiane,
   MovimentoLamelle,
   NumeroAntePersiana,
-  MaterialePersiana,
   PersianaFerramentaFinitura,
   PersianaInstallazione,
-  StatoApertura,
-  TipoOperazione,
   TipoPersiana,
 } from "@/modules/render-persiane/lib/types";
 import { TIPI_CON_LAMELLE } from "@/modules/render-persiane/lib/types";
@@ -56,63 +38,11 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DettagliTelefono } from "@/components/render/DettagliTelefono";
 import { etichettaAnalisiPersiane } from "@/components/render-persiane/etichetteAnalisiPersiane";
+import { EFFETTI_LEGNO, MATERIALI, OPERAZIONI, STATI_APERTURA, STATI_TELO, TIPI_PERSIANA } from "./opzioniPersiane";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-const OPERAZIONI: { value: TipoOperazione; label: string; desc: string; icon: typeof Replace }[] = [
-  { value: "sostituisci", label: "Sostituisci", desc: "Cambia il sistema oscurante mantenendo la stessa facciata", icon: Replace },
-  { value: "cambia_colore", label: "Cambia colore", desc: "Mantieni geometria e ferramenta, cambia solo finitura", icon: Paintbrush },
-  { value: "aggiungi", label: "Aggiungi", desc: "Installa nuove persiane dove oggi non ci sono", icon: PlusCircle },
-  { value: "rimuovi", label: "Rimuovi", desc: "Elimina persiane e accessori con ripristino credibile", icon: Trash2 },
-];
-
-const TIPI_PERSIANA: { value: TipoPersiana; label: string; icon: typeof PanelLeftClose; desc: string }[] = [
-  { value: "veneziana_classica", label: "Veneziana classica", icon: PanelLeftClose, desc: "Lamelle tradizionali e look residenziale classico" },
-  { value: "veneziana_esterna", label: "Veneziana esterna", icon: Blinds, desc: "Sistema più tecnico con guide e linguaggio contemporaneo" },
-  { value: "scuro_pieno", label: "Scuro pieno", icon: DoorClosed, desc: "Pannello pieno senza lamelle" },
-  { value: "scuro_cornice", label: "Scuro a cornice", icon: Frame, desc: "Pannellatura più classica e decorativa" },
-  { value: "gelosia", label: "Gelosia", icon: Grid3X3, desc: "Lamelle fisse per privacy e ventilazione" },
-  { value: "avvolgibile_esterno", label: "Avvolgibile", icon: ArrowDownUp, desc: "Tapparella con guide e logica da avvolgibile reale" },
-  { value: "a_libro", label: "A libro", icon: BookOpen, desc: "Pannelli pieghevoli con impacchettamento visibile" },
-  { value: "griglia_sicurezza", label: "Griglia sicurezza", icon: ShieldCheck, desc: "Sistema metallico protettivo vero, non decorativo" },
-  { value: "brise_soleil", label: "Brise-soleil", icon: SunDim, desc: "Schermatura architettonica contemporanea" },
-];
-
-const MATERIALI: { value: MaterialePersiana; label: string; desc: string }[] = [
-  { value: "legno_naturale", label: "Legno naturale", desc: "Più caldo e materico" },
-  { value: "legno_composito", label: "Legno composito", desc: "Aspetto regolare e meno manutenzione" },
-  { value: "alluminio", label: "Alluminio", desc: "Profili netti e resa tecnica" },
-  { value: "pvc", label: "PVC", desc: "Superficie uniforme e pulita" },
-  { value: "acciaio", label: "Acciaio", desc: "Più robusto e strutturale" },
-  { value: "fibra_vetro", label: "Fibra di vetro", desc: "Tecnico e stabile all'esterno" },
-];
 
 // Le stesse tinte che il motore riconosce per nome (il profilo a contrasto si salva solo come esadecimale).
 const RAL_QUICK_COLORS = TINTE_RAPIDE_PERSIANE;
-
-const EFFETTI_LEGNO = [
-  { value: "rovere_chiaro", label: "Rovere chiaro", swatch: "linear-gradient(135deg, #d6bc95, #b08c62)" },
-  { value: "rovere_scuro", label: "Rovere scuro", swatch: "linear-gradient(135deg, #7e6043, #4b3524)" },
-  { value: "noce_nazionale", label: "Noce nazionale", swatch: "linear-gradient(135deg, #9f7652, #65422d)" },
-  { value: "castagno", label: "Castagno", swatch: "linear-gradient(135deg, #a07249, #6b492f)" },
-  { value: "douglas", label: "Douglas", swatch: "linear-gradient(135deg, #b88756, #7b5536)" },
-];
-
-const STATI_APERTURA: { value: StatoApertura; label: string; desc: string }[] = [
-  { value: "chiuso", label: "Chiuso", desc: "Sistema raccolto in posizione chiusa" },
-  { value: "socchiuso", label: "Socchiuso", desc: "Piccolo angolo di apertura" },
-  { value: "aperto_45", label: "Aperto 45°", desc: "Apertura intermedia leggibile" },
-  { value: "aperto_90", label: "Aperto 90°", desc: "Aperto completamente verso la parete" },
-  { value: "anta_singola_aperta", label: "Anta singola aperta", desc: "Configurazione asimmetrica" },
-];
-
-// Tapparella e veneziana esterna non hanno ante: le stesse chiavi, lette dal
-// motore come posizione del telo (vedi describeOpeningState).
-const STATI_TELO: { value: StatoApertura; label: string; desc: string }[] = [
-  { value: "chiuso", label: "Abbassata", desc: "Telo giù fino al davanzale" },
-  { value: "socchiuso", label: "Socchiusa", desc: "Giù, con le stecche appena aperte" },
-  { value: "aperto_45", label: "A metà", desc: "Telo alzato a metà finestra" },
-  { value: "aperto_90", label: "Alzata", desc: "Telo tutto nel cassonetto" },
-];
 
 const ETICHETTA_ANTE: Record<NumeroAntePersiana, string> = { 1: "1 anta", 2: "2 ante", 4: "4 pannelli", 6: "6 pannelli" };
 
@@ -173,14 +103,17 @@ interface Props {
   onChange: (v: ConfigurazionePersiane) => void;
   disabled?: boolean;
   analysis?: AnalisiPersiane | null;
+  /** Una sezione sola del percorso guidato. Senza, il modulo intero. */
+  sezione?: string;
 }
 
 function openingShortLabel(type: string) {
   return type.replace(/_/g, " ");
 }
 
-export function PersianeConfigForm({ value, onChange, disabled, analysis }: Props) {
+export function PersianeConfigForm({ value, onChange, disabled, analysis, sezione }: Props) {
   const t = useT();
+  const mostra = (id: string) => !sezione || sezione === id;
   const isMobile = useIsMobile();
   const set = <K extends keyof ConfigurazionePersiane>(key: K, val: ConfigurazionePersiane[K]) =>
     onChange({ ...value, [key]: val });
@@ -213,9 +146,12 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
 
   return (
     <div className="space-y-8 max-md:space-y-4">
+      {mostra("riepilogo") && <>
       <QualitaRender value={value.qualita_render} onChange={(qualita_render) => onChange({ ...value, qualita_render })} />
+      </>}
+
       {/* Telefono: la lettura della facciata è già al passo «Analisi». */}
-      {analysis && !isMobile && (
+      {analysis && !isMobile && !sezione && (
         <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -234,10 +170,11 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
         </div>
       )}
 
+      {mostra("intervento") && <>
       <div className="space-y-3">
         <Label className="text-sm font-semibold max-md:text-[13px]">{t("Aperture target")}</Label>
         {analysis && analysis.openingsVisible !== analysis.openings.length && (
-          <p role="alert" className="text-sm text-amber-700">{t("L’analisi stima {openingsVisible} aperture visibili, ma ne ha identificate {n} da selezionare. «Tutte le aperture» comprende solo quelle elencate. Se ne manca una, ripeti l’analisi con una foto più chiara prima di generare.", { openingsVisible: String(analysis.openingsVisible ?? ""), n: analysis.openings.length })}</p>
+          <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">{t("L’analisi stima {openingsVisible} aperture visibili, ma ne ha identificate {n} da selezionare. «Tutte le aperture» comprende solo quelle elencate. Se ne manca una, ripeti l’analisi con una foto più chiara prima di generare.", { openingsVisible: String(analysis.openingsVisible ?? ""), n: analysis.openings.length })}</p>
         )}
         <div className="grid gap-2 sm:grid-cols-3 max-sm:gap-1.5">
           <button
@@ -337,7 +274,9 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           ))}
         </div>
       </div>
+      </>}
 
+      {mostra("modello") && <>
       {showFullConfig && !showColorOnly && (
         <div className="space-y-3">
           <Label className="text-sm font-semibold max-md:text-[13px]">{t("Tipologia oscurante")}</Label>
@@ -422,7 +361,9 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           )}
         </div>
       )}
+      </>}
 
+      {mostra("finitura") && <>
       {showFullConfig && !showColorOnly && (
         <div className="space-y-3">
           <Label className="text-sm font-semibold max-md:text-[13px]">{t("Materiale")}</Label>
@@ -461,7 +402,7 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           <div>
             <Label className="text-sm font-semibold max-md:text-[13px]">{t("Finitura")}</Label>
             <p className="text-xs text-muted-foreground mt-1 max-md:hidden">
-              {t("La finitura entra direttamente nel prompt finale del render, quindi qui conviene essere molto precisi.")}
+              {t("Colore o legno delle persiane, come uscirà nel render.")}
             </p>
           </div>
           <div className="flex gap-2">
@@ -594,7 +535,9 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           )}
         </div>
       )}
+      </>}
 
+      {mostra("dettagli") && <>
       {showFullConfig && !(showFixedSystem) && (
         <div className="space-y-3">
           <Label className="text-sm font-semibold max-md:text-[13px]">{showGuidedStates ? t("Posizione del telo") : t("Stato apertura")}</Label>
@@ -618,7 +561,9 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           </div>
         </div>
       )}
+      </>}
 
+      {mostra("modello") && <>
       {showFullConfig && !showColorOnly && showLamelle && (
         <div className="space-y-3 rounded-xl border bg-muted/20 p-4 max-md:p-3">
           <div>
@@ -703,9 +648,11 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           )}
         </div>
       )}
+      </>}
 
+      {mostra("dettagli") && <>
       {/* Telefono: ferramenta, installazione e accessori hanno già valori sensati: riga chiusa. */}
-      <DettagliTelefono titolo={t("Ferramenta e dettagli")}>
+      <DettagliTelefono titolo={t("Ferramenta e dettagli")} aperto={!!sezione}>
       <div className="space-y-3">
         <Label className="text-sm font-semibold max-md:hidden">{t("Ferramenta e dettagli")}</Label>
         <div className="grid gap-3 sm:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-2">
@@ -777,7 +724,9 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
         </div>
       </div>
       </DettagliTelefono>
+      </>}
 
+      {mostra("riepilogo") && <>
       <div className="space-y-1.5">
         <Label className="max-md:text-[13px] max-md:font-semibold">{t("Note aggiuntive")}</Label>
         <Textarea
@@ -789,6 +738,8 @@ export function PersianeConfigForm({ value, onChange, disabled, analysis }: Prop
           className="max-md:placeholder:text-[13px]"
         />
       </div>
+      </>}
+
     </div>
   );
 }

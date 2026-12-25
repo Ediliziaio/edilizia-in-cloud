@@ -19,9 +19,7 @@ import type {
   TipoChiusuraLaterale,
   TipoCoperturaPergola,
   TipoIlluminazionePergola,
-  TipoOperazionePergola,
   TipoPergola,
-  ZonaInstallazionePergola,
 } from "@/modules/render-pergole/lib/types";
 import { DettagliTelefono } from "@/components/render/DettagliTelefono";
 import {
@@ -42,58 +40,8 @@ import {
   PERGOLA_SIDE_PHOTOS,
   PERGOLA_TYPE_PHOTOS,
 } from "../../../shared/render-references/pergolaReferences.ts";
+import { CHIUSURE, COPERTURE, LUCI, MATERIALI, OPERAZIONI, TIPI, ZONE } from "./opzioniPergole";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-const OPERAZIONI: { value: TipoOperazionePergola; label: string; desc: string }[] = [
-  { value: "add_new_pergola", label: "Aggiungi pergola", desc: "Inserisce una nuova struttura nel punto scelto." },
-  { value: "replace_existing_awning_with_pergola", label: "Sostituisci tenda", desc: "Rimuove tenda/bracci/cassonetto e installa pergola." },
-  { value: "replace_existing_pergola", label: "Sostituisci pergola", desc: "Elimina la struttura vecchia e installa quella nuova." },
-  { value: "recolor_only", label: "Solo colore", desc: "Cambia solo finitura, senza geometria nuova." },
-  { value: "change_cover_only", label: "Solo copertura", desc: "Mantiene struttura e cambia telo/vetro/lamelle." },
-  { value: "add_side_closures", label: "Aggiungi chiusure", desc: "Aggiunge vetrate, ZIP o pannelli laterali." },
-  { value: "remove_side_closures", label: "Rimuovi chiusure", desc: "Toglie vetrate, ZIP o tende laterali e le loro guide." },
-  { value: "change_open_state", label: "Stato apertura", desc: "Cambia solo lamelle/telo/screen." },
-];
-
-const ZONE: { value: ZonaInstallazionePergola; label: string; desc: string }[] = [
-  { value: "addossata_facciata", label: "Addossata facciata", desc: "Davanti a porte-finestre o parete esterna." },
-  { value: "patio_centrale", label: "Patio", desc: "Area pavimentata centrale." },
-  { value: "terrazzo", label: "Terrazzo", desc: "Dentro parapetti e ringhiere." },
-  { value: "bordo_piscina", label: "Bordo piscina", desc: "Zona relax vicino alla piscina." },
-  { value: "giardino_relax", label: "Giardino", desc: "Area verde con appoggi credibili." },
-  { value: "dining_outdoor", label: "Pranzo outdoor", desc: "Sopra tavolo o zona conviviale." },
-  { value: "custom", label: "Zona specifica", desc: "Descrivi tu il punto preciso." },
-];
-
-const TIPI: { value: TipoPergola; label: string }[] = [
-  { value: "bioclimatica_addossata", label: "Bioclimatica addossata" },
-  { value: "bioclimatica_autoportante", label: "Bioclimatica autoportante" },
-  { value: "telo_addossata", label: "Telo retraibile addossata" },
-  { value: "telo_autoportante", label: "Telo retraibile autoportante" },
-  { value: "vetro_addossata", label: "Vetro addossata" },
-  { value: "vetro_autoportante", label: "Vetro autoportante" },
-  { value: "legno_addossata", label: "Legno addossata" },
-  { value: "legno_autoportante", label: "Legno autoportante" },
-  { value: "addossata", label: "Pergola addossata" },
-  { value: "autoportante", label: "Pergola autoportante" },
-];
-
-const MATERIALI: { value: MaterialeStrutturaPergola; label: string }[] = [
-  { value: "alluminio", label: "Alluminio" },
-  { value: "alluminio_effetto_legno", label: "Alluminio effetto legno" },
-  { value: "legno_lamellare", label: "Legno lamellare" },
-  { value: "acciaio", label: "Acciaio" },
-  { value: "misto", label: "Misto" },
-];
-
-const COPERTURE: { value: TipoCoperturaPergola; label: string }[] = [
-  { value: "lamelle_orientabili", label: "Lamelle orientabili" },
-  { value: "telo_retraibile", label: "Telo retraibile" },
-  { value: "vetro", label: "Vetro" },
-  { value: "policarbonato", label: "Policarbonato" },
-  { value: "listelli_legno", label: "Listelli frangisole" },
-  { value: "copertura_opaca_tecnica", label: "Copertura opaca tecnica" },
-];
 
 const STATI_COPERTURA: { value: StatoCoperturaPergola; label: string }[] = [
   { value: "chiusa", label: "Chiusa" },
@@ -105,16 +53,6 @@ const STATI_COPERTURA: { value: StatoCoperturaPergola; label: string }[] = [
   { value: "lamelle_90", label: "Lamelle 90°" },
   { value: "telo_raccolto", label: "Telo raccolto" },
   { value: "telo_disteso", label: "Telo disteso" },
-];
-
-const CHIUSURE: { value: TipoChiusuraLaterale; label: string }[] = [
-  { value: "nessuna", label: "Nessuna" },
-  { value: "vetrata_slide", label: "Vetrate scorrevoli" },
-  { value: "screen_zip", label: "Screen ZIP" },
-  { value: "tenda_tecnica", label: "Tenda tecnica" },
-  { value: "frangivento", label: "Frangivento" },
-  { value: "pannelli_fissi", label: "Pannelli fissi" },
-  { value: "brise_soleil", label: "Brise-soleil" },
 ];
 
 const STATI_CHIUSURE: { value: StatoChiusuraLaterale; label: string }[] = [
@@ -138,14 +76,6 @@ const ANCORAGGI: { value: NonNullable<ConfigurazionePergole["installazione"]["an
   { value: "terrazzo", label: "Su terrazzo" },
 ];
 
-const LUCI: { value: TipoIlluminazionePergola; label: string }[] = [
-  { value: "nessuna", label: "Nessuna" },
-  { value: "strip_led_perimetrale", label: "Strip LED perimetrale" },
-  { value: "spot_integrati", label: "Spot integrati" },
-  { value: "downlight_lineari", label: "Downlight lineari" },
-  { value: "applique_coordinate", label: "Applique coordinate" },
-];
-
 /**
  * La foto della scelta corrente (la stessa che il motore allega, qui a colori),
  * accanto all'etichetta della tendina: l'utente vede il prodotto, non solo il nome.
@@ -167,10 +97,13 @@ interface Props {
   value: ConfigurazionePergole;
   onChange: (value: ConfigurazionePergole) => void;
   disabled?: boolean;
+  /** Una sezione sola del percorso guidato. Senza, il modulo intero. */
+  sezione?: string;
 }
 
-export function PergoleConfigForm({ value, onChange, disabled }: Props) {
+export function PergoleConfigForm({ value, onChange, disabled, sezione }: Props) {
   const t = useT();
+  const mostra = (id: string) => !sezione || sezione === id;
   // Ogni scelta passa dalla stessa regola di coerenza del motore (pergolaCoerenza.ts):
   // il form mostra quello che il render farà — una tipologia autoportante spegne
   // l'interruttore e porta 4 montanti, una tipologia «telo» porta la copertura a telo.
@@ -215,7 +148,11 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
 
   return (
     <div className="space-y-6 max-md:space-y-4">
+      {mostra("riepilogo") && <>
       <QualitaRender value={value.qualita_render} onChange={(qualita_render) => onChange({ ...value, qualita_render })} />
+      </>}
+
+      {mostra("intervento") && <>
       <section className="space-y-3">
         <Label className="text-sm font-semibold max-md:text-[13px]">{t("Tipo intervento")}</Label>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 max-sm:grid-cols-2 max-sm:gap-1.5">
@@ -239,12 +176,14 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
           })}
         </div>
       </section>
+      </>}
 
+      {mostra("zona") && <>
       <section className="space-y-3">
         <div className="flex items-center justify-between rounded-lg border p-3 max-md:p-2.5">
           <div>
             <Label className="text-sm font-semibold max-md:text-[13px]">{t("Pergola addossata alla facciata")}</Label>
-            <p className="text-xs text-muted-foreground max-md:hidden">{t("Attacco a muro, quote porta-finestra e interferenze vengono vincolate nel prompt.")}</p>
+            <p className="text-xs text-muted-foreground max-md:hidden">{t("Attaccata al muro, senza coprire porte e finestre.")}</p>
           </div>
           <Switch checked={wallMounted} onCheckedChange={setAddossata} disabled={disabled} />
         </div>
@@ -275,7 +214,9 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
           />
         )}
       </section>
+      </>}
 
+      {mostra("struttura") && <>
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4 max-md:grid-cols-2 max-md:gap-2">
         {/* Telefono: la tipologia a tutta riga (a metà il nome si tagliava). */}
         <div className="space-y-2 max-md:col-span-2">
@@ -310,7 +251,9 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
           </div>
         </div>
       </section>
+      </>}
 
+      {mostra("copertura") && <>
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4 max-md:grid-cols-2 max-md:gap-2">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
@@ -404,9 +347,11 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
           </Select>
         </div>
       </section>
+      </>}
 
+      {mostra("struttura") && <>
       {/* Telefono: ingombri e montanti hanno già valori sensati: riga chiusa. */}
-      <DettagliTelefono titolo={t("Ingombri e montanti")}>
+      <DettagliTelefono titolo={t("Ingombri e montanti")} aperto={!!sezione}>
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3 max-md:grid-cols-2 max-md:gap-2">
         <div className="space-y-2">
           <Label className="max-md:text-[11px]">{t("Ingombro larghezza")}</Label>
@@ -456,9 +401,11 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
       </section>
 
       </DettagliTelefono>
+      </>}
 
+      {mostra("riepilogo") && <>
       <section className="space-y-2">
-        <Label className="max-md:text-[13px] max-md:font-semibold">{t("Note tecniche per AI")}</Label>
+        <Label className="max-md:text-[13px] max-md:font-semibold">{t("Note aggiuntive")}</Label>
         <Textarea
           value={value.note_libere ?? ""}
           onChange={(e) => set("note_libere", e.target.value)}
@@ -467,6 +414,8 @@ export function PergoleConfigForm({ value, onChange, disabled }: Props) {
           className="max-md:min-h-[88px] max-md:placeholder:text-[13px]"
         />
       </section>
+      </>}
+
     </div>
   );
 }
