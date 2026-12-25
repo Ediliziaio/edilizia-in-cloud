@@ -586,7 +586,7 @@ export function DistintaLavorazioni({
         <div className="max-md:hidden"><CellaData valore={f.end_date} etichetta={tr("Fine di {nome}", { nome: f.name })} modificabile={puoModificare} rossa={ritardo} onSalva={(v) => salvaDataFase(f, "fine", v)} /></div>
         {soldi.map((k) => {
           const classe = "whitespace-nowrap text-right text-xs font-semibold tabular-nums max-md:hidden";
-          if (k === "imponibile") return <div key={k} className={classe}>{importo(e?.venduto)}</div>;
+          if (k === "imponibile") return <div key={k} className={classe}>{importo(economia.venduto ? e?.venduto : dellaFase.reduce((n, r) => n + (r.venduto ?? 0), 0))}</div>;
           if (k === "previsto") return <div key={k} className={classe}>{e?.costoPrevisto ? formatCurrency(e.costoPrevisto) : "—"}</div>;
           if (k === "consuntivo") {
             const oltre = !!e && e.costoPrevisto > 0 && e.costoConsuntivo > e.costoPrevisto;

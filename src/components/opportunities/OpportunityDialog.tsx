@@ -526,7 +526,9 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                           setNameManuallySet(false);
                         }
                       }}
-                      onFocus={() => setShowDropdown(true)}
+                      // Non al focus: aprendo la finestra il campo lo prende da solo e l'elenco copriva il resto.
+                      onClick={() => setShowDropdown(true)}
+                      onKeyDown={(e) => { if (e.key === "ArrowDown") setShowDropdown(true); }}
                       onBlur={() => setTimeout(() => setShowDropdown(false), 300)}
                       className="h-10 text-sm sm:h-9"
                     />

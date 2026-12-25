@@ -1180,8 +1180,9 @@ export function FinancialSummaryReadOnly({
       <li
         key={inst.position}
         className={cn(
+          // Il nome ha sempre 11rem: nella finestra «Gestisci» i comandi a destra lo coprivano.
           // Telefono (01/11/2026): tre righe al massimo — nome, stato e importo; data o fattura; comandi.
-          "grid gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-y-2 sm:py-3",
+          "grid gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[minmax(11rem,1fr)_auto] sm:items-center sm:gap-y-2 sm:py-3",
           stato === "scaduta" && "bg-red-50/60 dark:bg-red-950/20",
         )}
       >

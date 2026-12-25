@@ -277,8 +277,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
       const oreRiga = statoDi(r) === "rifiutato" ? 0 : orePersoneRapportino(r);
       ore += oreRiga;
       if (statoDi(r) === "inviato") daApprovare += 1;
-      // l'elenco è dal più recente: il primo avanzamento trovato è l'ultimo dichiarato
-      if (avanzamento == null && r.percentuale_avanzamento != null) avanzamento = Math.round(Number(r.percentuale_avanzamento) || 0);
+      // L'elenco è dal più recente: il primo avanzamento trovato è l'ultimo dichiarato. Lo zero è il campo lasciato vuoto.
+      if (avanzamento == null && Number(r.percentuale_avanzamento) > 0) avanzamento = Math.round(Number(r.percentuale_avanzamento));
     }
     // I titoli dei mesi contano quello che si vede: con un filtro, solo i rapportini filtrati.
     for (const r of filtrati) {
