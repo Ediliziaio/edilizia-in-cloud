@@ -1311,8 +1311,8 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                     <View style={{ flex: 1, alignItems: "center" }}>
                       <Text style={statoStyle}>{statoLabel}</Text>
                     </View>
-                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold", color: (v.impatto_economico ?? v.importo ?? 0) >= 0 ? C.green : C.red }]}>
-                      {fmt(v.impatto_economico ?? v.importo ?? 0)}
+                    <Text style={[styles.tableCell, { flex: 1, textAlign: "right", fontFamily: "Helvetica-Bold", color: (v.impatto_economico ?? v.importo) == null ? C.gray500 : (v.impatto_economico ?? v.importo) >= 0 ? C.green : C.red }]}>
+                      {fmt(v.impatto_economico ?? v.importo)}
                     </Text>
                     <Text style={[styles.tableCell, { flex: 1, textAlign: "center" }]}>
                       {v.impatto_giorni != null ? `${v.impatto_giorni > 0 ? "+" : ""}${v.impatto_giorni}gg` : "—"}
