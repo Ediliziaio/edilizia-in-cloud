@@ -180,10 +180,13 @@ DECLARE target regprocedure;row_before pg_proc%rowtype;d text;copied boolean:=fa
 BEGIN
  FOR target IN SELECT funzione FROM private.authorization_rpc_implementazioni('public.annulla_saldo_fattura_ricevuta(uuid,uuid)'::regprocedure)LOOP
   SELECT *INTO STRICT row_before FROM pg_proc WHERE oid=target;
-  IF md5(row_before.prosrc)<>'ec90ed306b0bc7594be0eb7cb55f2467'THEN RAISE EXCEPTION 'Supplier payment reversal drift (%)',md5(row_before.prosrc) USING ERRCODE='55000';END IF;
+  -- Anche lo storno privato deve usare il giorno italiano di 20300117140000.
+  IF md5(row_before.prosrc) NOT IN ('ec90ed306b0bc7594be0eb7cb55f2467','bdad605fdf6670be31ed697d760d3ffc') THEN RAISE EXCEPTION 'Supplier payment reversal drift (%)',md5(row_before.prosrc) USING ERRCODE='55000';END IF;
   d:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||E'\n PERFORM public.authorization_payments_write_check(f.company_id,''can_manage_payments.4'');\n','i');EXECUTE d;
   IF(to_jsonb((SELECT p FROM pg_proc p WHERE oid=target))-'prosrc')IS DISTINCT FROM(to_jsonb(row_before)-'prosrc')THEN RAISE EXCEPTION 'Supplier reversal metadata changed' USING ERRCODE='55000';END IF;
   IF row_before.prosecdef THEN
+   d:=replace(d,$old$'Storno saldo fattura ricevuta', movimento.amount, current_date,$old$,
+                 $new$'Storno saldo fattura ricevuta', movimento.amount, (now() at time zone 'Europe/Rome')::date,$new$);
    d:=regexp_replace(d,'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.authorization_payments_reverse_supplier_native');EXECUTE d;
    REVOKE ALL ON FUNCTION private.authorization_payments_reverse_supplier_native(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
    GRANT EXECUTE ON FUNCTION private.authorization_payments_reverse_supplier_native(uuid,uuid)TO eic_payments_executor;copied:=true;

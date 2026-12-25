@@ -9,7 +9,9 @@ DECLARE
 BEGIN
  FOR spec IN SELECT * FROM (VALUES
   ('public.materiale_rientro_magazzino(uuid,numeric,uuid,numeric)'::regprocedure,
-   ARRAY['5b1c7daf6e524aa930d57e9911175808','9b27d7317461b29bc86259c3d69906a6','680fb993d57cadde072c88ac71734bf4','9b1ae350e3e80ac8e368844b35898384'],
+   ARRAY['5b1c7daf6e524aa930d57e9911175808','9b27d7317461b29bc86259c3d69906a6','680fb993d57cadde072c88ac71734bf4','9b1ae350e3e80ac8e368844b35898384',
+    -- Controlli costi del 26/01, ramo ufficiale e ramo con visibilità limitata.
+    '28898b0cb33055ca19b1799302daedf5','76f5fca57b8f7ce4a880efbdc339a934'],
    E'\n  update public.warehouse_stock set quantity = coalesce(quantity, 0) + p_quantita, updated_at = now() where id = ws.id;',
    E'\n  if not coalesce(public.warehouse_can_write_v4(o.company_id, ws.warehouse_id), false) then\n    raise exception ''Non puoi far rientrare merce in questo magazzino.'' using errcode = ''42501'';\n  end if;')
  ) AS x(wrapper, hashes, anchor, guard) LOOP

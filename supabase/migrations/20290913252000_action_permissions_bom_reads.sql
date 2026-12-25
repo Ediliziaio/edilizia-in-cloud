@@ -82,7 +82,17 @@ BEGIN
  FOREACH name IN ARRAY ARRAY['authorization_order_items','order_items_senza_prezzi','authorization_bom_order_items'] LOOP
   SELECT pg_get_viewdef(c.oid,true),c.relacl,c.relowner INTO source,acl,owner FROM pg_class c WHERE c.oid=to_regclass('public.'||name) AND c.relkind='v';
   IF source IS NULL THEN RAISE EXCEPTION 'Lettore generico dei materiali mancante.';END IF;
-  EXECUTE format('CREATE OR REPLACE VIEW public.%I WITH(security_barrier=true,security_invoker=false) AS SELECT source.* FROM (%s) source WHERE public.authorization_bom_item_read_allowed((SELECT public.authorization_bom_read_context()),source.order_id,source.phase_id,source.natura_riga)',name,rtrim(source,E'; \n\t'));
+  IF name='order_items_senza_prezzi' AND strpos(source,'authorization_orders_read_context(')>0 THEN
+   -- La vista nativa viene estesa da main con nuove colonne e il controllo
+   -- degli antenati. Conservare il FROM e l'intero predicato preesistente.
+   IF cardinality(string_to_array(source,E'\n  WHERE '))<>2 THEN
+    RAISE EXCEPTION 'Filtro dei materiali senza prezzi non riconosciuto.';END IF;
+   source:=replace(rtrim(source,E'; \n\t'),E'\n  WHERE ',E'\n  WHERE (')||
+     ') AND public.authorization_bom_item_read_allowed((SELECT public.authorization_bom_read_context()),order_items.order_id,order_items.phase_id,order_items.natura_riga)';
+   EXECUTE 'CREATE OR REPLACE VIEW public.order_items_senza_prezzi WITH(security_barrier=true,security_invoker=false) AS '||source;
+  ELSE
+   EXECUTE format('CREATE OR REPLACE VIEW public.%I WITH(security_barrier=true,security_invoker=false) AS SELECT source.* FROM (%s) source WHERE public.authorization_bom_item_read_allowed((SELECT public.authorization_bom_read_context()),source.order_id,source.phase_id,source.natura_riga)',name,rtrim(source,E'; \n\t'));
+  END IF;
   IF EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.'||name) AND(c.relacl IS DISTINCT FROM acl OR c.relowner<>owner)) THEN RAISE EXCEPTION 'ACL o proprietario lettori materiali cambiati.';END IF;
  END LOOP;
 END $generic_gateways$;

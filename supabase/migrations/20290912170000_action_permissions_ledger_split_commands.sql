@@ -49,6 +49,11 @@ DECLARE target regprocedure:='private.prima_nota_divisa_scrivi(uuid,jsonb,jsonb)
         OR public.has_permission(auth.uid(), 'can_view_prima_nota'))))$old$;
  -- Upgrade da main: confronto reversibile con la sola modifica pubblicata
  -- in 20291214175000. Il DDL viene sempre letto dalla funzione completa installata.
+ -- 20291228110000 sceglie la mensilità aperta. Si normalizza soltanto
+ -- la copia di confronto, conservando il testo installato e le impronte.
+ prima3 constant text := 'AND c.stato <> ''bozza'' LIMIT 1;';
+ dopo3 constant text := 'AND c.stato <> ''bozza'' ORDER BY (c.stato = ''emesso'') DESC, (c.netto = v_imp) DESC NULLS LAST, (c.mensilita = ''ordinaria'') DESC LIMIT 1;';
+ mensilita boolean := false;
  originale text;
  ricostruita text;
  prima0 constant text := $prima$IF v_ced IS NOT NULL THEN
@@ -87,7 +92,14 @@ BEGIN
   IF cardinality(string_to_array(originale,dopo2))<>2 THEN
    RAISE EXCEPTION 'Unexpected ledger patch: %',target USING ERRCODE='55000'; END IF;
   originale:=replace(originale,dopo2,prima2);
+  mensilita:=strpos(body,dopo3)>0;
+  IF mensilita THEN
+   IF cardinality(string_to_array(originale,dopo3))<>2 OR strpos(originale,prima3)>0 THEN
+    RAISE EXCEPTION 'Ambiguous ledger payroll selection' USING ERRCODE='55000'; END IF;
+   originale:=replace(originale,dopo3,prima3);
+  END IF;
   ricostruita:=originale;
+  IF mensilita THEN ricostruita:=replace(ricostruita,prima3,dopo3); END IF;
   IF cardinality(string_to_array(ricostruita,prima0))<>2 THEN
    RAISE EXCEPTION 'Ambiguous ledger source: %',target USING ERRCODE='55000'; END IF;
   ricostruita:=replace(ricostruita,prima0,dopo0);
@@ -114,7 +126,8 @@ BEGIN
   OR (SELECT proowner FROM pg_proc WHERE oid=target)<>owner OR (SELECT prosecdef FROM pg_proc WHERE oid=target) THEN
   RAISE EXCEPTION 'Split business privileges changed' USING ERRCODE='55000';END IF;
  IF ricostruita IS NOT NULL AND NOT EXISTS (
-   SELECT 1 FROM pg_proc WHERE oid=target AND strpos(prosrc,dopo0)>0 AND strpos(prosrc,dopo1)>0 AND strpos(prosrc,dopo2)>0) THEN
+   SELECT 1 FROM pg_proc WHERE oid=target AND strpos(prosrc,dopo0)>0 AND strpos(prosrc,dopo1)>0 AND strpos(prosrc,dopo2)>0
+   AND (NOT mensilita OR strpos(prosrc,dopo3)>0)) THEN
    RAISE EXCEPTION 'Ledger patch not preserved: %',target USING ERRCODE='55000'; END IF;
 END $patch$;
 

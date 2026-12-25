@@ -10,7 +10,9 @@ DECLARE signature regprocedure:='private.scadenze_saldi_policy_contract()'::regp
  -- Native bodies: before and after main 20290901420000 (invoice reader helper),
  -- each in its production and full-reconstruction form.
  natives text[]:=ARRAY['0ab8719f2d63a47efd094984ac34ea83','06e20b028605d91fbe0923c1bb394acf',
-  '336b25fc0751386e47126d7a046166b5','cdc31c35252a0dbdcf583a8a17d9bcfa'];
+  '336b25fc0751386e47126d7a046166b5','cdc31c35252a0dbdcf583a8a17d9bcfa',
+  -- 20300116150100 ha aggiornato esclusivamente la regola scadenze_lettura.
+  'ae541216dd3166a37a1621a9eef50ce0'];
  count_anchor text:='if(select count(*)from pg_policy where polrelid in(''public.scadenze''::regclass,''public.invoices''::regclass)and polcmd in(''r'',''*''))<>8 then';
  extra text:=$billing$ -- Finite Billing consultation overlays, in addition to the eight native
  -- invoice/deadline policies above. No other SELECT/ALL policy is accepted.

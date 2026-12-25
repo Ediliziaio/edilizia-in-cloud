@@ -78,10 +78,19 @@ BEGIN
   -- installazione cronologica indipendente. Nessuna sostituzione del riparto.
   IF position('private.ce_quote_attive(' in normal)>0 THEN
    PERFORM set_config('search_path','',true);
-   IF encode(sha256(convert_to(normal,'UTF8')),'hex') IS DISTINCT FROM
-      '6eaf6ccace1bb7a24b16801e45cd33c2df76b511edd4cfc2c214f42325e8e6b4'
-      OR encode(sha256(convert_to(pg_get_viewdef('private.office_order_economics_base'::regclass,true),'UTF8')),'hex')
-      IS DISTINCT FROM '3708ac87c89a43f9de372f6de3698b21d2254250bda2e584fd615acfb894f22b' THEN
+   -- Ogni proiezione è ammessa solo con la propria vista. La seconda coppia
+   -- include resi a prezzo certo e prelievi eccedenti (20300125090200).
+   -- Il corpo esterno e i due riferimenti privati restano quelli nativi.
+   IF NOT EXISTS (
+    SELECT 1 FROM (VALUES
+      ('6eaf6ccace1bb7a24b16801e45cd33c2df76b511edd4cfc2c214f42325e8e6b4',
+       '3708ac87c89a43f9de372f6de3698b21d2254250bda2e584fd615acfb894f22b'),
+      ('a4cc66f86b89c8e0b6f9e37f7d515732938d702ea2ae4fb647460107d0eb4c45',
+       'a6462386c27bbac22c30af14a116d7cb59c61cf432c202176a017763e0fa8550')
+    ) reviewed(projection_hash,view_hash)
+    WHERE reviewed.projection_hash = encode(sha256(convert_to(normal,'UTF8')),'hex')
+      AND reviewed.view_hash = encode(sha256(convert_to(pg_get_viewdef('private.office_order_economics_base'::regclass,true),'UTF8')),'hex')
+   ) THEN
     RAISE EXCEPTION 'Vista o proiezione delle quote attive cambiata.';
    END IF;
    PERFORM set_config('search_path',saved_path,true);

@@ -212,7 +212,8 @@ DECLARE spec record;branch record;body text;definition text;acl aclitem[];mode b
 BEGIN
  FOR spec IN SELECT * FROM (VALUES
   ('public.prima_nota_documenti_aperti(uuid,text)'::regprocedure,ARRAY['183386399059f4472cbb9ba6715129c1','7f5b5fb19a88f931cb50d3d85e273f7e'],'authorization_ledger_open_documents'),
-  ('public.prima_nota_dipendenti(uuid,integer,integer)'::regprocedure,ARRAY['5ddbfdbcec31d454eba47671bfd447b8'],'authorization_ledger_employees')
+  -- Seconda impronta ottenuta applicando il solo ordinamento mensilità di 20291228110000.
+  ('public.prima_nota_dipendenti(uuid,integer,integer)'::regprocedure,ARRAY['5ddbfdbcec31d454eba47671bfd447b8','34e5fe9420622f1598e03dfe98422f43'],'authorization_ledger_employees')
  ) x(rpc,fingerprints,new_name) LOOP
   copied:=false;
   -- Prima si verificano TUTTI i rami, poi si riscrivono: il ramo ristretto si confronta col corpo

@@ -121,6 +121,13 @@ BEGIN
 END $revoca$;
 DO $sources$
 DECLARE spec record;target regprocedure;targets regprocedure[];body text;definition text;acl aclitem[];owner oid;mode boolean;copy_sql text;created boolean;
+ -- 20291231210000 aggiorna solo la funzione pubblica. La copia privata
+ -- deve controllare scadenza e canone anche nell'installazione cronologica.
+ contract_anchor constant text := $anchor$raise exception 'Il periodo precede l’inizio del contratto'; end if;$anchor$;
+ contract_check constant text := $expiry$
+ if p_dal > v_contratto.data_scadenza then raise exception 'Il contratto è scaduto il %: rinnovalo prima di fatturare questo periodo', to_char(v_contratto.data_scadenza, 'DD/MM/YYYY'); end if;
+ perform private.manutenzione_libera_canone(p_contratto, p_dal, p_al);$expiry$;
+ checked_body text;
 BEGIN
  FOR spec IN SELECT * FROM(VALUES
   ('public.documento_fattura_da_ddt(uuid,uuid,jsonb)','463305357a514c6a96cbe5bbd0703ef1','authorization_billing_ddt_native','p_company_id',''),
@@ -136,7 +143,11 @@ BEGIN
   ELSE targets:=ARRAY[spec.signature::regprocedure];END IF;
   FOREACH target IN ARRAY targets LOOP
    SELECT prosrc,proacl,proowner,prosecdef INTO body,acl,owner,mode FROM pg_proc WHERE oid=target;
-   IF md5(body) IS DISTINCT FROM spec.fingerprint OR strpos(body,'public.documento_crea(')=0 THEN
+   checked_body:=body;
+   IF spec.new_name='authorization_billing_contract_native' AND md5(body)='d938eccab4d97491a3a1aa99d8d6d218' THEN
+    checked_body:=replace(body,contract_anchor||contract_check,contract_anchor);
+   END IF;
+   IF md5(checked_body) IS DISTINCT FROM spec.fingerprint OR strpos(body,'public.documento_crea(')=0 THEN
     RAISE EXCEPTION 'Fiscal source constructor drift: % (%)',target,md5(body) USING ERRCODE='55000';END IF;
    definition:=pg_get_functiondef(target);
    IF spec.source_anchor<>'' THEN
@@ -155,6 +166,11 @@ BEGIN
     copy_sql:=replace(copy_sql,'public.documento_crea(','public.authorization_billing_create(');
     copy_sql:=replace(copy_sql,'public.puo_gestire_documento_fiscale(','private.authorization_billing_create_manage(');
     IF spec.new_name='authorization_billing_contract_native' THEN
+     IF strpos(copy_sql,contract_anchor||contract_check)=0 THEN
+      copy_sql:=replace(copy_sql,contract_anchor,contract_anchor||contract_check);
+     END IF;
+     IF cardinality(string_to_array(copy_sql,contract_anchor||contract_check))<>2 THEN
+      RAISE EXCEPTION 'Fiscal contract period check missing' USING ERRCODE='55000';END IF;
      IF strpos(body,'public.has_permission(auth.uid(),''can_view_billing'') is not true')=0 THEN RAISE EXCEPTION 'Fiscal contract permission drift' USING ERRCODE='55000';END IF;
      copy_sql:=replace(copy_sql,'public.has_permission(auth.uid(),''can_view_billing'') is not true',
       'private.authorization_billing_create_manage(v_contratto.company_id,''fattura'') is not true');

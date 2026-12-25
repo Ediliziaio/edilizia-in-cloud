@@ -132,9 +132,9 @@ BEGIN
  ('private.storna_incasso_base_interna(uuid,uuid)',ARRAY['1726803903bcdecded458dd4a1e6776c'],'3','p_company_id','native_receipt','p_movimento_id',false),
  ('private.incasso_prima_nota_attesta(uuid,uuid,uuid)',ARRAY['bf0d74c3a33be5f106ba5dbd27d52992'],'1','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment)','imported_receipt','p_payment',false),
  ('private.storna_incasso_ledger(uuid,uuid)',ARRAY['3c3d225f3128d5c89b90de452bd97bbe'],'3','p_company_id','native_receipt','p_movimento_id',false),
- ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['9845a637f1057986d97b4b6d9b274a9d'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
+ ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['9845a637f1057986d97b4b6d9b274a9d','73a90c1426943e34da03d3eb37cfaf5a'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
  ('private.registra_pagamento_costo_con_conto_autorizzato(uuid,uuid,numeric,date,text,text,uuid,uuid)',ARRAY['c521cccfbe8c9c8d4e8d2d0de518f858'],'2','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
- ('private.storna_pagamenti_costo_autorizzato(uuid,date)',ARRAY['149eebd3a00fb8a9d192781e05812957'],'4','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
+ ('private.storna_pagamenti_costo_autorizzato(uuid,date)',ARRAY['149eebd3a00fb8a9d192781e05812957','8c25d02577830d47f3efbe3a431de02e'],'4','(SELECT company_id FROM public.company_costs WHERE id=p_costo)','cost','p_costo',false),
  ('public.annulla_pagamento_importata(uuid)',ARRAY['9e34041fe25c4a8b04fe18bed74f83af','03950dbbfe2323e6c7ab9578d92570f9','a7e74f3c31fafd0338c1854e764af106','76522fe28cdb081aff6eb42e43879879'],'3','(SELECT company_id FROM public.invoice_payments WHERE id=p_payment_id)','imported_receipt','p_payment_id',true),
  ('public.registra_bonifico_parlante(uuid,uuid,numeric,numeric,numeric,numeric,date,text,text,uuid,boolean)',ARRAY['2b51bc32ca9bad5c621356bb210a282e'],'1','p_company','fiscal','p_documento',true)
  )x(signature,hashes,activity,company_expr,source_kind,source_expr,wrapped) LOOP
@@ -184,6 +184,30 @@ BEGIN
     WHEN 'public.registra_bonifico_parlante' THEN CASE WHEN NOT mode THEN 'authorization_payments_receive_withholding_native' END END;
    IF clone_name IS NOT NULL THEN
     clone_sql:=regexp_replace(pg_get_functiondef(target),'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.'||clone_name);
+    -- In ordine cronologico main aggiornerà solo i pagamenti nativi.
+    -- Anche le copie devono leggere i soli campi banca necessari e usare
+    -- il giorno italiano (20291225141000, 20300117131500, 20300117140000).
+    FOR call IN SELECT * FROM (VALUES
+      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$ if p_richiesta is null or p_data is null or p_data>current_date or length(coalesce(p_riferimento,''))>500$old$,$new$ if p_data>(now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;
+ if p_richiesta is null or p_data is null or length(coalesce(p_riferimento,''))>500$new$),
+      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$v_compensato:=public.anticipi_compensati_costo(c.company_id,c.id,current_date);$old$,$new$v_compensato:=public.anticipi_compensati_costo(c.company_id,c.id,(now() at time zone 'Europe/Rome')::date);$new$),
+      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;$old$,$new$select b.id,b.transaction_type,b.currency,b.amount,b.linked_invoice_id,b.linked_installment_id,
+         b.linked_scadenza_id,b.reconciliation_status,b.linked_cost_id
+    into tx.id,tx.transaction_type,tx.currency,tx.amount,tx.linked_invoice_id,tx.linked_installment_id,
+         tx.linked_scadenza_id,tx.reconciliation_status,tx.linked_cost_id
+    from public.bank_transactions b where b.id=p_banca and b.company_id=c.company_id for update;$new$),
+      ('private.storna_pagamenti_costo_autorizzato(uuid,date)',$old$  if p_data is null or p_data > current_date then raise exception 'Data storno non valida'; end if;$old$,$new$  if p_data is null then raise exception 'Data storno non valida'; end if;
+  if p_data > (now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;$new$),
+      ('private.storna_pagamenti_costo_autorizzato(uuid,date)',$old$pagato := pagato + public.anticipi_compensati_costo(c.company_id,c.id,current_date);$old$,$new$pagato := pagato + public.anticipi_compensati_costo(c.company_id,c.id,(now() at time zone 'Europe/Rome')::date);$new$)
+    ) AS patch(signature,prima,dopo) WHERE patch.signature=spec.signature LOOP
+     IF strpos(clone_sql,call.dopo)=0 THEN
+      IF cardinality(string_to_array(clone_sql,call.prima))<>2 THEN
+       RAISE EXCEPTION 'Payment clone anchor changed' USING ERRCODE='55000'; END IF;
+      clone_sql:=replace(clone_sql,call.prima,call.dopo);
+     END IF;
+     IF cardinality(string_to_array(clone_sql,call.dopo))<>2 THEN
+      RAISE EXCEPTION 'Payment clone patch mismatch' USING ERRCODE='55000'; END IF;
+    END LOOP;
     clone_sql:=regexp_replace(clone_sql,'public[.]puo_incassare_fatture[(]([^)]*)[)]','public.authorization_payments_effective(\1,''can_manage_payments.'||spec.activity||''')','g');
     IF spec.activity IN('2','4') THEN
      clone_sql:=replace(clone_sql,'private.puo_gestire_pagamenti_costi(c.company_id,true)','public.authorization_payments_effective(c.company_id,''can_manage_payments.'||spec.activity||''')');
@@ -214,8 +238,8 @@ BEGIN
      -- is checked by the non-bypass facade before this private body runs.
      -- Money effects distinguish a new expense2 from existing evidence5.
      clone_sql:=replace(clone_sql,E' LANGUAGE plpgsql\n',E' LANGUAGE plpgsql\n SECURITY DEFINER\n');
-     IF cardinality(string_to_array(clone_sql,'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;'))<>2 THEN RAISE EXCEPTION 'Cost bank row lock drift' USING ERRCODE='55000';END IF;
-     clone_sql:=replace(clone_sql,'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;',E'select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;\n  IF public.authorization_payments_source(c.company_id,''cost'',c.id)IS NOT TRUE OR public.authorization_payments_source(c.company_id,''bank'',p_banca)IS NOT TRUE THEN RAISE EXCEPTION ''Bank source unavailable'' USING ERRCODE=''42501'';END IF;');
+     IF cardinality(string_to_array(clone_sql,'from public.bank_transactions b where b.id=p_banca and b.company_id=c.company_id for update;'))<>2 THEN RAISE EXCEPTION 'Cost bank row lock drift' USING ERRCODE='55000';END IF;
+     clone_sql:=replace(clone_sql,'from public.bank_transactions b where b.id=p_banca and b.company_id=c.company_id for update;',E'from public.bank_transactions b where b.id=p_banca and b.company_id=c.company_id for update;\n  IF public.authorization_payments_source(c.company_id,''cost'',c.id)IS NOT TRUE OR public.authorization_payments_source(c.company_id,''bank'',p_banca)IS NOT TRUE THEN RAISE EXCEPTION ''Bank source unavailable'' USING ERRCODE=''42501'';END IF;');
     END IF;
     EXECUTE clone_sql;
     EXECUTE format('ALTER FUNCTION private.%I(%s)OWNER TO %I',clone_name,pg_get_function_identity_arguments(target),pg_get_userbyid(owner));

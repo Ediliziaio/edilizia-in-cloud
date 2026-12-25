@@ -35,6 +35,12 @@ describe("finite invoice construction from native DDT/ticket/contract sources",(
   await db.exec("CREATE FUNCTION public.synthetic_ticket_refusal()RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RAISE EXCEPTION 'Source revoked after draft' USING ERRCODE='42501';END$$;CREATE TRIGGER synthetic_ticket_refusal BEFORE UPDATE ON public.tickets FOR EACH ROW EXECUTE FUNCTION public.synthetic_ticket_refusal();");
   await actor();await rejected(()=>source("ticket"));expect((await q("SELECT count(*)::int n FROM public.documenti_fiscali")).rows).toEqual([{n:0}]);
  }));
+ it("refuses a period after expiry without creating an invoice",run(async()=>{
+  await q("INSERT INTO public.contratti_manutenzione(id,company_id,data_inizio,data_scadenza)VALUES($1,$2,'2025-01-01','2025-12-31')",[S,A]);await policy(allow);
+  await db.exec("SAVEPOINT expired");
+  try{await expect(source("contract")).rejects.toThrow("Il contratto è scaduto");}finally{await db.exec("ROLLBACK TO expired;RESET ROLE");}
+  expect((await q("SELECT count(*)::int AS n FROM public.manutenzione_fatture_canone")).rows).toEqual([{n:0}]);
+ }));
  it("retains the actual contract period idempotence and overlap refusal",run(async()=>{
   await q("INSERT INTO public.contratti_manutenzione(id,company_id,data_inizio)VALUES($1,$2,'2026-01-01')",[S,A]);await policy(allow);
   const result=await source("contract");expect(result).toHaveProperty("id");expect(await source("contract")).toMatchObject({riutilizzata:true});

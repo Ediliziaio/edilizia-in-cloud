@@ -495,7 +495,7 @@ do $qa150_owner$ begin
  execute format('set local role %I',current_setting('eic_qa150.owner_role'));
 end $qa150_owner$;
 
--- Mantieni il timeout per singola identità. Tutti gli attori, incluso il caso
+-- Quattro lotti per identità con lo stesso timeout. Tutti gli attori, incluso il caso
 -- anonimo, attraversano la stessa matrice nella stessa transazione.
 do $actors$
 begin
@@ -503,7 +503,11 @@ begin
   raise exception 'QA150 unexpected actor cohort';
  end if;
 end $actors$;
-create function pg_temp.qa150_run(actor uuid) returns void language plpgsql as $all_sources$
+create temporary table qa150_lotti(
+ identita text, lotto integer check(lotto between 0 and 3), decisioni integer, intersezioni integer,
+ primary key(identita,lotto)
+) on commit drop;
+create function pg_temp.qa150_run(actor uuid, lotto integer) returns void language plpgsql as $all_sources$
 declare s record;action text;company uuid;depth int;seen text[];old jsonb;fresh jsonb;values_old jsonb;expected boolean;n int:=0;nv int:=0;seeded_types int;
 begin
  select count(distinct source_type) into seeded_types from qa150_sources where seeded;
@@ -511,7 +515,9 @@ begin
   raise exception 'QA150 missing actor';
  end if;
   perform set_config('request.jwt.claim.sub',coalesce(actor::text,''),true);
-  for s in select * from qa150_sources order by source_type,source_id loop
+  for s in select * from (
+    select q.*, (row_number() over(order by source_type,source_id)-1)%4 as gruppo from qa150_sources q
+  ) t where gruppo=lotto order by source_type,source_id loop
    foreach action in array array['view','view_values','create','edit','delete','select','insert','update','invalid',null] loop
     foreach company in array array[s.company_id,null,'d3330000-0000-4000-a000-000000000002'::uuid] loop
      foreach depth in array array[0,13,null] loop
@@ -530,14 +536,43 @@ begin
     end loop;
    end loop;
   end loop;
- raise notice 'PASS QA150 all sources: % exact JSON decisions; % action/value intersections; % seeded source types plus missing/unsupported sources',n,nv,seeded_types;
+ insert into qa150_lotti values(coalesce(actor::text,'anon'),lotto,n,nv);
+ raise notice 'PASS QA150 batch: % exact JSON decisions; % action/value intersections; % seeded source types plus missing/unsupported sources',n,nv,seeded_types;
 end $all_sources$;
-select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid);
-select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid);
-select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid);
-select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid);
-select pg_temp.qa150_run(null::uuid);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid,0);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid,1);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid,2);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000001'::uuid,3);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid,0);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid,1);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid,2);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000002'::uuid,3);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid,0);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid,1);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid,2);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000003'::uuid,3);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid,0);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid,1);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid,2);
+select pg_temp.qa150_run('83330000-0000-4000-a000-000000000004'::uuid,3);
+select pg_temp.qa150_run(null::uuid,0);
+select pg_temp.qa150_run(null::uuid,1);
+select pg_temp.qa150_run(null::uuid,2);
+select pg_temp.qa150_run(null::uuid,3);
 
+
+do $copertura$
+declare attese bigint;
+begin
+ -- 10 azioni, 3 aziende, 3 profondità e 3 percorsi per ogni sorgente.
+ select count(*)*10*3*3*3 into attese from qa150_sources;
+ if attese=0 or (select count(distinct identita) from qa150_lotti)<>5
+ or exists(select from qa150_lotti group by identita having count(*)<>4
+           or sum(decisioni)<>attese or sum(intersezioni)<>attese) then
+  raise exception 'QA150 matrice incompleta';
+ end if;
+ raise notice 'PASS QA150 all sources: % exact JSON decisions and intersections per actor',attese;
+end $copertura$;
 
 do $lookup$
 declare s record;tab text;old jsonb;fresh jsonb;company_key boolean;n int:=0;kind text;company uuid;old_scope jsonb;

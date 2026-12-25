@@ -65,7 +65,12 @@ BEGIN
    WHERE a.attrelid='public.order_items'::regclass AND a.attname=field AND a.attnum>0 AND NOT a.attisdropped;
   changed:=replace(changed,anchor,format('    CASE WHEN coalesce(((SELECT public.authorization_order_money_read_context())->public.get_order_company_id(order_items.order_id)::text->>''prices'')::boolean,true) THEN order_items.%I ELSE NULL::%s END AS %I,',field,kind,field));
  END LOOP;
- changed:='SELECT source.* FROM ('||rtrim(changed,E'; \n\t')||') source WHERE coalesce((((SELECT public.authorization_orders_read_context())->public.get_order_company_id(source.order_id)::text)->>''allowed'')::boolean,true)';
+ -- Conserva la forma FROM order_items WHERE richiesta da 20291231180000.
+ -- Tutti gli OR del filtro preesistente rimangono in una sola parentesi.
+ anchor:=E'\n  WHERE ';
+ IF cardinality(string_to_array(changed,anchor))<>2 THEN
+  RAISE EXCEPTION 'Filtro delle righe senza prezzi non riconosciuto.';END IF;
+ changed:=replace(rtrim(changed,E'; \n\t'),anchor,anchor||'(')||') AND coalesce((((SELECT public.authorization_orders_read_context())->public.get_order_company_id(order_items.order_id)::text)->>''allowed'')::boolean,true)';
  EXECUTE 'CREATE OR REPLACE VIEW public.order_items_senza_prezzi WITH(security_barrier=true,security_invoker=false) AS '||changed;
 END $item_projection$;
 
