@@ -15,13 +15,14 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useBudgetConfronto, useUpsertBudget } from "@/hooks/controlloGestione/useBudget";
 import { etichettaMesiChiusi, type RigaBudget } from "@/lib/controlloGestione/budgetCE";
 import { formatEuroRiquadro, formatPct, leggiImporto, messaggioErrore } from "@/lib/controlloGestione/formatCG";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { Info, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
@@ -34,7 +35,7 @@ interface Props {
 
 const SEM_BG = {
   verde:  "text-emerald-700 dark:text-emerald-400",
-  giallo: "text-amber-700 dark:text-amber-400",
+  giallo: "text-orange-700 dark:text-orange-400",
   rosso:  "text-red-700 dark:text-red-400",
   grigio: "bg-muted/40 text-muted-foreground",
 } as const;
@@ -58,6 +59,7 @@ export function TabBudget({ anno }: Props) {
   const { righe, mesiChiusi, haBudget, ricavi, costi, utile, utileConfrontabile } = q.data;
   const periodo = etichettaMesiChiusi(mesiChiusi);
   const annoChiuso = mesiChiusi === 12;
+  const primaVoce = righe.find((v) => v.codice === "01") ?? righe.find((v) => v.tipo === "voce");
   // Budget ricavi sotto un terzo della previsione: quasi certamente un budget
   // vecchio o di prova. Lo diciamo invece di mostrare +500% in verde.
   const budgetSospetto = haBudget && ricavi.budget > 0 && ricavi.previsione > ricavi.budget * 3;
@@ -65,16 +67,24 @@ export function TabBudget({ anno }: Props) {
   return (
     <div className="space-y-4">
       {!haBudget ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Info className="h-4 w-4 shrink-0" />
-          {tr("Nessun budget per il {anno}: premi la matita accanto a una voce per inserirlo.", { anno })}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Risposta tono="manca" frase={tr("Per il {anno} non c'è ancora un obiettivo.", { anno })}
+            perche={tr("Comincia dai ricavi che ti aspetti, poi aggiungi i costi voce per voce con la matita.")} />
+          {primaVoce && <Button size="sm" onClick={() => setEditor(primaVoce)}>{tr("Inserisci i ricavi previsti")}</Button>}
+        </div>
       ) : (
+        <>
+        <Risposta {...(ricavi.definito && !ricavi.incompleto && mesiChiusi > 0
+          ? ricavi.previsione >= ricavi.budget
+            ? { tono: "bene" as const, frase: tr("Sui ricavi sì: {previsione} contro un obiettivo di {budget}.", { previsione: formatCurrency(ricavi.previsione), budget: formatCurrency(ricavi.budget) }) }
+            : { tono: "attenzione" as const, frase: tr("Sui ricavi no: {previsione} contro un obiettivo di {budget}.", { previsione: formatCurrency(ricavi.previsione), budget: formatCurrency(ricavi.budget) }) }
+          : { tono: "manca" as const, frase: tr("Non si può ancora dire: manca l'obiettivo dei ricavi o un mese chiuso.") })} />
         <StrisciaNumeri>
           <RiquadroConfronto titolo={tr("Ricavi")} budget={ricavi.budget} definito={ricavi.definito} incompleto={ricavi.incompleto} previsione={ricavi.previsione} piuEMeglio annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Costi")} budget={costi.budget} definito={costi.definito} incompleto={costi.incompleto} previsione={costi.previsione} piuEMeglio={false} annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Utile netto")} budget={utile.budget} definito={utile.definito} previsione={utile.previsione} piuEMeglio annoChiuso={annoChiuso} incompleto={!utileConfrontabile} />
         </StrisciaNumeri>
+        </>
       )}
       {budgetSospetto && (
         <p className="text-sm text-muted-foreground">

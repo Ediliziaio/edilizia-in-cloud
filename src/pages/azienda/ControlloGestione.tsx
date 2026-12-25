@@ -1,20 +1,7 @@
 /**
  * Controllo di Gestione — pagina principale del modulo MP-CG-05.
  *
- * Tab principali (dashboard-first):
- *  - Dashboard sintetica (KPI + alert)
- *  - CE riclassificato + BEP
- *  - Stato Patrimoniale riclassificato
- *  - Cash Flow Mensile Prospettico
- *  - PFN & Debiti (mutui MLT + aging)
- *  - Commesse (marginalità per cantiere)
- *  - Budget vs Consuntivo + Forecast
- *  - Indici Avanzati (DSO/DPO/DSI + Altman + DSCR + IRES/IRAP)
- *  - Health-check Dati + Riconciliazione commercialista
- *  - Piano industriale (proiezioni 3/5/7 anni)
- *  - Rating bancario
- *  - Pacchetto banca (export PDF)
- *  - Configurazione (classificazione voci + note + aliquote)
+ * Sette sezioni, una domanda per vista: vedi SEZIONI_PAGINA.
  *
  * Gating:
  *  - permessi: canViewControlloGestione
@@ -27,7 +14,7 @@ import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
@@ -37,6 +24,7 @@ import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { FilterBar, type CGFilters } from "@/components/controllo-gestione/FilterBar";
 import { AddonNotActivePlaceholder } from "@/components/controllo-gestione/AddonNotActivePlaceholder";
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -87,34 +75,43 @@ const URL_TO_TAB: Record<string, CGTab> = {
   configurazione: "config",
 };
 /**
- * Le schede sono quattordici e non stanno su una riga: quelle che avanzano vanno in «Altro».
- * `da` dice da che larghezza la scheda sta nella barra; "menu" = sempre in «Altro».
+ * Le pagine sono diciassette ma le domande sono poche (25/12/2026): sette sezioni, e dentro ognuna le sue viste.
+ * Ogni vista ha la domanda a cui risponde, scritta in testa. Gli indirizzi sono quelli di prima.
  */
-type DaScheda = "sempre" | "1280" | "1536" | "menu";
-const SCHEDE_DESKTOP: { tab: CGTab; label: string; da: DaScheda }[] = [
-  { tab: "dash", label: "Dashboard", da: "sempre" },
-  { tab: "ce", label: "CE riclassificato", da: "sempre" },
-  { tab: "sp", label: "Stato patrimoniale", da: "1280" },
-  { tab: "cashflow", label: "Cash Flow", da: "sempre" },
-  { tab: "pfn", label: "PFN & Debiti", da: "1536" },
-  { tab: "commesse", label: "Commesse", da: "sempre" },
-  { tab: "prodotti", label: "Prodotti & Categorie", da: "menu" },
-  { tab: "budget", label: "Budget", da: "1280" },
-  { tab: "indici", label: "Indici avanzati", da: "menu" },
-  { tab: "health", label: "Controllo dei dati", da: "menu" },
-  { tab: "piano", label: "Piano industriale", da: "menu" },
-  { tab: "rating", label: "Rating bancario", da: "menu" },
-  { tab: "pdf", label: "Pacchetto banca", da: "menu" },
-  { tab: "config", label: "Configurazione", da: "menu" },
+type Vista = { tab: CGTab; nome: string; domanda: string; /** Valore di `?ceView=` per le viste del conto economico. */ ce?: string };
+type Sezione = { id: string; label: string; viste: Vista[]; /** Sotto i 1280px va in «Altro». */ inMenu?: boolean };
+const SEZIONI_PAGINA: Sezione[] = [
+  { id: "riepilogo", label: "Riepilogo", viste: [{ tab: "dash", nome: "Riepilogo", domanda: "" }] },
+  { id: "conto", label: "Conto economico", viste: [
+    { tab: "ce", nome: "Anno", domanda: "Sto guadagnando?" },
+    { tab: "ce", ce: "mensile", nome: "Mese per mese", domanda: "In quali mesi guadagno?" },
+    { tab: "ce", ce: "confronto", nome: "Anni a confronto", domanda: "Va meglio degli anni prima?" },
+    { tab: "ce", ce: "bep", nome: "Pareggio", domanda: "Quanto devo fatturare?" },
+  ] },
+  { id: "cantieri", label: "Cantieri", viste: [
+    { tab: "commesse", nome: "Commesse", domanda: "Dove guadagno e dove perdo?" },
+    { tab: "prodotti", nome: "Materiali", domanda: "Quanto mi resta sui materiali?" },
+  ] },
+  { id: "cassa", label: "Cassa e patrimonio", viste: [
+    { tab: "cashflow", nome: "Cassa", domanda: "Quanti soldi ho e quanti ne avrò?" },
+    { tab: "pfn", nome: "Debiti e scadenze", domanda: "Quanto devo e a chi?" },
+    { tab: "sp", nome: "Patrimonio", domanda: "Quanto vale l'azienda?" },
+  ] },
+  { id: "budget", label: "Budget e scenari", viste: [
+    { tab: "budget", nome: "Budget", domanda: "Sto rispettando gli obiettivi?" },
+    { tab: "piano", nome: "Prossimi anni", domanda: "Come andrà nei prossimi anni?" },
+  ] },
+  { id: "banca", label: "Banca e indici", inMenu: true, viste: [
+    { tab: "rating", nome: "Rating", domanda: "Come mi vede la banca?" },
+    { tab: "indici", nome: "Indici", domanda: "L'azienda è in equilibrio?" },
+    { tab: "pdf", nome: "Documento per la banca", domanda: "Cosa porto in banca?" },
+  ] },
+  { id: "dati", label: "Dati e impostazioni", inMenu: true, viste: [
+    { tab: "health", nome: "Controllo dei dati", domanda: "Posso fidarmi di questi numeri?" },
+    { tab: "config", nome: "Classificazione", domanda: "Dove finisce ogni costo?" },
+  ] },
 ];
-const SCHEDE_TELEFONO: { tab: CGTab; label: string }[] = [
-  { tab: "dash", label: "Riepilogo" }, { tab: "cashflow", label: "Cassa" }, { tab: "commesse", label: "Commesse" },
-];
-const GRUPPI: { titolo: string; schede: CGTab[] }[] = [
-  { titolo: "Gestione quotidiana", schede: ["prodotti"] },
-  { titolo: "Bilanci e banca", schede: ["sp", "pfn", "indici", "health", "rating", "pdf"] },
-  { titolo: "Pianificazione e impostazioni", schede: ["budget", "piano", "config"] },
-];
+const TELEFONO: Partial<Record<CGTab, string>> = { dash: "Riepilogo", cashflow: "Cassa", commesse: "Cantieri" };
 
 const TAB_TO_URL: Record<CGTab, string> = {
   dash: "dashboard",
@@ -133,6 +130,42 @@ const TAB_TO_URL: Record<CGTab, string> = {
   config: "configurazione",
 };
 
+const CHIAVI_PERIODO = ["anno", "periodo", "mese"] as const;
+const RICORDO = "eic-controllo-gestione-periodo";
+
+/**
+ * Anno e periodo stanno nell'indirizzo: aprendo una commessa e tornando indietro si ritrovano. Un collegamento
+ * interno che non li porta riprende gli ultimi scelti in questa scheda del browser.
+ */
+function usePeriodoNellIndirizzo(): [CGFilters, (f: CGFilters) => void] {
+  const [parametri, setParametri] = useSearchParams();
+  const [scenarioId, setScenarioId] = useState<string | null>(null);
+  const testo = CHIAVI_PERIODO.map((k) => parametri.get(k) ?? "").join("|");
+  const filtri = useMemo<CGFilters>(() => {
+    const oggi = new Date();
+    let [anno, periodo, mese] = testo.split("|");
+    if (!anno && !periodo && !mese) {
+      try { [anno = "", periodo = "", mese = ""] = (sessionStorage.getItem(RICORDO) ?? "").split("|"); } catch { /* memoria del browser spenta */ }
+    }
+    const a = Number(anno), m = Number(mese);
+    return {
+      anno: a >= oggi.getFullYear() - 2 && a <= oggi.getFullYear() + 1 ? a : oggi.getFullYear(),
+      periodo: periodo === "ytd" || periodo === "mese" ? periodo : "annuale",
+      mese: m >= 1 && m <= 12 ? m : oggi.getMonth() + 1,
+      scenarioId,
+    };
+  }, [testo, scenarioId]);
+  const cambia = (f: CGFilters) => {
+    setScenarioId(f.scenarioId);
+    const q = new URLSearchParams(parametri);
+    q.set("anno", String(f.anno));
+    if (f.periodo === "annuale") { q.delete("periodo"); q.delete("mese"); } else { q.set("periodo", f.periodo); q.set("mese", String(f.mese)); }
+    try { sessionStorage.setItem(RICORDO, [f.anno, f.periodo, f.mese].join("|")); } catch { /* memoria del browser spenta */ }
+    if (q.toString() !== parametri.toString()) setParametri(q, { replace: true });
+  };
+  return [filtri, cambia];
+}
+
 export default function ControlloGestione() {
   const companyId = useEffectiveCompanyId();
   return <AnalisiAzienda key={companyId} />;
@@ -146,7 +179,6 @@ function AnalisiAzienda() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const sotto1280 = useIsMobile(1280);
-  const sotto1536 = useIsMobile(1536);
 
   // Tab attiva derivata dall'URL (deep-link friendly)
   const tabFromUrl: CGTab = useMemo(() => {
@@ -157,20 +189,16 @@ function AnalisiAzienda() {
   // La scheda attiva È l'indirizzo: niente copia nello stato da tenere in
   // pari con un effetto (indietro/avanti e link dalla barra laterale vanno da soli).
   const activeTab = tabFromUrl;
-  const handleTabChange = (v: string) => {
-    const tab = v as CGTab;
-    navigate(`/azienda/controllo-gestione/${TAB_TO_URL[tab]}`);
+  // Anno e periodo seguono l'utente da una vista all'altra; il resto (filtri di una vista) no.
+  const vai = (vista: Vista) => {
+    const q = new URLSearchParams();
+    const ora = new URLSearchParams(location.search);
+    for (const k of CHIAVI_PERIODO) if (ora.get(k)) q.set(k, ora.get(k)!);
+    if (vista.ce) q.set("ceView", vista.ce);
+    navigate({ pathname: `/azienda/controllo-gestione/${TAB_TO_URL[vista.tab]}`, search: q.toString() });
   };
 
-  const [filters, setFilters] = useState<CGFilters>(() => {
-    const oggi = new Date();
-    return {
-      anno: oggi.getFullYear(),
-      periodo: "annuale",
-      mese: oggi.getMonth() + 1,
-      scenarioId: null,
-    };
-  });
+  const [filters, setFilters] = usePeriodoNellIndirizzo();
 
   const periodoRange = useMemo(() => {
     if (filters.periodo === "annuale") return { meseDa: 1, meseA: 12 };
@@ -238,7 +266,17 @@ function AnalisiAzienda() {
   // saldi bancari restano fuori quelle che li contengono, come nelle schede).
   const sezioniScaricabili = SEZIONI.map((x) => x.chiave).filter(
     (k) => permissions.canViewBankBalances || !SEZIONI_CON_SALDI.includes(k));
-  const inBarra = SCHEDE_DESKTOP.filter((s) => s.da === "sempre" || (s.da === "1280" && !sotto1280) || (s.da === "1536" && !sotto1536));
+  // Un valore di `ceView` che non esiste apre la vista «Anno», come nella scheda.
+  const sezione = SEZIONI_PAGINA.find((x) => x.viste.some((v) => v.tab === tabVisibile)) ?? SEZIONI_PAGINA[0];
+  const vista = sezione.viste.find((v) => v.tab === tabVisibile && (v.ce ?? null) === (tabVisibile === "ce" ? vistaCE : null))
+    ?? sezione.viste.find((v) => v.tab === tabVisibile) ?? sezione.viste[0];
+  const apriSezione = (id: string) => {
+    const x = SEZIONI_PAGINA.find((y) => y.id === id);
+    if (x) vai((isMobile && x.viste.find((v) => TELEFONO[v.tab])) || x.viste[0]);
+  };
+  const inBarra = SEZIONI_PAGINA.filter((x) => (isMobile ? x.viste.some((v) => TELEFONO[v.tab]) : !(x.inMenu && sotto1280)));
+  const nelMenu = isMobile ? [] : SEZIONI_PAGINA.filter((x) => !inBarra.includes(x));
+  const senzaSaldi = <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>;
   const anno = isMobile ? (
     <Select value={String(filters.anno)} onValueChange={(v) => setFilters({ ...filters, anno: Number(v) })}>
       <SelectTrigger className="h-8 w-[4.25rem] gap-1 px-2 text-xs" aria-label={t("Anno")}><SelectValue /></SelectTrigger>
@@ -253,7 +291,7 @@ function AnalisiAzienda() {
       showScenario={activeTab === "piano"}
       // Periodo/Mese oggi li consuma solo il CE riclassificato: altrove erano
       // controlli morti. Li mostriamo solo dove filtrano davvero.
-      showPeriodo={activeTab === "ce" && vistaCE !== "mensile" && vistaCE !== "confronto"}
+      showPeriodo={activeTab === "ce" && (vista.ce ?? "") === ""}
       annoSoloExport={activeTab === "piano" || activeTab === "config"}
     />
   );
@@ -265,69 +303,78 @@ function AnalisiAzienda() {
         {anno}
       </>}
       azioni={<>
-        <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica anno {anno}", { anno: String(filters.anno) })} />
+        <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica tutto il {anno}", { anno: String(filters.anno) })} />
       </>}
       schede={{
-        label: t("Controllo di Gestione"), scelta: tabVisibile, onCambia: handleTabChange,
-        voci: (isMobile ? SCHEDE_TELEFONO : inBarra).map((s) => ({ id: s.tab, label: t(s.label), icon: PieChart })),
-        menu: isMobile ? undefined : {
-          etichetta: t("Altro"), onCambia: handleTabChange,
-          gruppi: GRUPPI.map((g) => ({ titolo: t(g.titolo), voci: SCHEDE_DESKTOP
-            .filter((s) => g.schede.includes(s.tab) && !inBarra.includes(s)).map((s) => ({ id: s.tab, label: t(s.label) })) })),
+        label: t("Controllo di Gestione"), scelta: sezione.id, onCambia: apriSezione,
+        voci: inBarra.map((x) => ({ id: x.id, icon: PieChart, label: t((isMobile && TELEFONO[x.viste.find((v) => TELEFONO[v.tab])!.tab]) || x.label) })),
+        menu: nelMenu.length === 0 ? undefined : {
+          etichetta: t("Altro"), onCambia: apriSezione, gruppi: [{ voci: nelMenu.map((x) => ({ id: x.id, label: t(x.label) })) }],
         },
       }}>
           {soloDesktop && (
             <p role="status" className="mb-3 rounded-lg bg-muted px-3 py-2 text-sm">
               {t("La sezione {scheda} è disponibile su schermi più grandi.", {
-                scheda: t(SCHEDE_DESKTOP.find(s => s.tab === activeTab)?.label ?? ""),
+                scheda: t(SEZIONI_PAGINA.flatMap((x) => x.viste).find((v) => v.tab === activeTab)?.nome ?? ""),
               })}
             </p>
           )}
+          {vista.domanda && (
+            <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+              <h2 className="text-base font-semibold leading-6 text-foreground">{t(vista.domanda)}</h2>
+              {!isMobile && (
+                <VisteElenco label={t(sezione.label)} valore={String(sezione.viste.indexOf(vista))}
+                  onCambia={(i) => vai(sezione.viste[Number(i)])}
+                  viste={sezione.viste.map((v, i) => ({ id: String(i), nome: t(v.nome) }))} />
+              )}
+            </div>
+          )}
           <Suspense fallback={loading}>
-          <TabsContent value="dash" className="mt-0">
-            {permissions.canViewBankBalances ? <TabDashboard key={filters.anno} anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="ce" className="mt-0">
+          <TabsContent value={sezione.id} className="mt-0">
+          {tabVisibile === "dash" && (<>
+            {permissions.canViewBankBalances ? <TabDashboard key={filters.anno} anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "ce" && (<>
             <TabCERiclassificato
               anno={filters.anno}
               meseDa={periodoRange.meseDa}
               meseA={periodoRange.meseA}
             />
-          </TabsContent>
-          <TabsContent value="sp" className="mt-0">
-            {permissions.canViewBankBalances ? <TabStatoPatrimoniale anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="cashflow" className="mt-0">
-            {permissions.canViewBankBalances ? <TabCashFlow anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="pfn" className="mt-0">
-            {permissions.canViewBankBalances ? <TabPFNDebiti anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="commesse" className="mt-0">
+          </>)}
+          {tabVisibile === "sp" && (<>
+            {permissions.canViewBankBalances ? <TabStatoPatrimoniale anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "cashflow" && (<>
+            {permissions.canViewBankBalances ? <TabCashFlow anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "pfn" && (<>
+            {permissions.canViewBankBalances ? <TabPFNDebiti anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "commesse" && (<>
             <TabCommesse anno={filters.anno} />
-          </TabsContent>
-          <TabsContent value="prodotti" className="mt-0">
+          </>)}
+          {tabVisibile === "prodotti" && (<>
             <TabProdotti anno={filters.anno} />
-          </TabsContent>
-          <TabsContent value="budget" className="mt-0">
+          </>)}
+          {tabVisibile === "budget" && (<>
             <TabBudget anno={filters.anno} />
-          </TabsContent>
-          <TabsContent value="indici" className="mt-0">
-            {permissions.canViewBankBalances ? <TabIndiciAvanzati anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="health" className="mt-0">
-            {permissions.canViewBankBalances ? <TabHealthCheck anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="piano" className="mt-0">
-            <TabPianoIndustriale scenarioId={filters.scenarioId} onClearScenarioFilter={() => setFilters(prev => ({ ...prev, scenarioId: null }))} />
-          </TabsContent>
-          <TabsContent value="rating" className="mt-0">
-            {permissions.canViewBankBalances ? <TabRatingBancario anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="pdf" className="mt-0">
-            {permissions.canViewBankBalances ? <TabPacchettoBanca key={filters.anno} anno={filters.anno} /> : <p className="p-4 text-sm text-muted-foreground">{t("Per questa analisi serve il permesso «Saldi bancari e liquidità».")}</p>}
-          </TabsContent>
-          <TabsContent value="config" className="mt-0">
+          </>)}
+          {tabVisibile === "indici" && (<>
+            {permissions.canViewBankBalances ? <TabIndiciAvanzati anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "health" && (<>
+            {permissions.canViewBankBalances ? <TabHealthCheck anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "piano" && (<>
+            <TabPianoIndustriale scenarioId={filters.scenarioId} onClearScenarioFilter={() => setFilters({ ...filters, scenarioId: null })} />
+          </>)}
+          {tabVisibile === "rating" && (<>
+            {permissions.canViewBankBalances ? <TabRatingBancario anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "pdf" && (<>
+            {permissions.canViewBankBalances ? <TabPacchettoBanca key={filters.anno} anno={filters.anno} /> : senzaSaldi}
+          </>)}
+          {tabVisibile === "config" && (<>
             {/* Cassa (cosa entra ed esce dal conto) e competenza (costi e ricavi del
                 conto economico) sono due classificazioni distinte: stessa pagina,
                 due schede, per non confonderle. */}
@@ -343,6 +390,7 @@ function AnalisiAzienda() {
                 <TabConfigurazione anno={filters.anno} />
               </TabsContent>
             </Tabs>
+          </>)}
           </TabsContent>
           </Suspense>
     </PaginaAzienda>

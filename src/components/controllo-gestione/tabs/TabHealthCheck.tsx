@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { CespitiEditor, PatrimonioNettoEditor } from "@/components/controllo-gestione/ui/DatiPartenzaEditor";
 import { TfrEditor } from "@/components/controllo-gestione/ui/TfrEditor";
@@ -42,7 +43,7 @@ interface Props {
 
 const STATUS_BADGE: Record<HealthStatus, { color: string; icon: React.ReactNode; label: string }> = {
   ok:       { color: "text-emerald-700 dark:text-emerald-400", icon: <CheckCircle2 className="h-4 w-4" />, label: "A posto" },
-  warn:     { color: "text-amber-600",     icon: <AlertCircle className="h-4 w-4" />,  label: "Da migliorare" },
+  warn:     { color: "text-orange-600",     icon: <AlertCircle className="h-4 w-4" />,  label: "Da migliorare" },
   critical: { color: "text-red-700 dark:text-red-400",       icon: <XCircle className="h-4 w-4" />,      label: "Da sistemare" },
 };
 
@@ -104,7 +105,9 @@ export function TabHealthCheck({ anno }: Props) {
     ].filter((x) => x.dich !== null && x.dich !== undefined);
   }, [r.data]);
 
-  const checks = h.data?.checks ?? [];
+  // Prima quello che manca davvero, poi il resto.
+  const ORDINE: Record<string, number> = { critical: 0, warn: 1, ok: 2 };
+  const checks = [...(h.data?.checks ?? [])].sort((a, b) => (ORDINE[a.status] ?? 1) - (ORDINE[b.status] ?? 1));
   const nOk = checks.filter((c) => c.status === "ok").length;
   const nWarn = checks.filter((c) => c.status === "warn").length;
   const nCrit = checks.filter((c) => c.status === "critical").length;
@@ -112,6 +115,12 @@ export function TabHealthCheck({ anno }: Props) {
 
   return (
     <div className="space-y-4">
+      {h.data && (
+        <Risposta
+          tono={nCrit > 0 ? "male" : nWarn > 0 ? "attenzione" : "bene"}
+          frase={nCrit > 0 ? t("Non ancora: ci sono {n} dati da sistemare.", { n: nCrit }) : nWarn > 0 ? t("Quasi: restano {n} dati da migliorare.", { n: nWarn }) : t("Sì: tutti i controlli sono a posto.")}
+          perche={nCrit > 0 ? t("Li trovi in cima all'elenco, ognuno col collegamento per completarlo.") : undefined} />
+      )}
       {/* A. Punteggio */}
       <Card>
         <CardHeader>
@@ -132,13 +141,13 @@ export function TabHealthCheck({ anno }: Props) {
             <>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 <div
-                  className="rounded-lg border p-4"
+                  className="p-1"
                 >
                   <p className="text-xs text-muted-foreground">{t("Punteggio")}</p>
                   <p
                     className={cn(
                       "mt-1 text-3xl font-semibold tabular-nums",
-                      nCrit > 0 ? "text-rose-700" : h.data.report_ready === true ? "text-emerald-700" : "text-amber-700",
+                      nCrit > 0 ? "text-red-700" : h.data.report_ready === true ? "text-emerald-700" : "text-orange-700",
                     )}
                   >
                     {formatNumero(h.data.score, Number.isInteger(h.data.score) ? 0 : 1)}/{h.data.max_score}
@@ -146,12 +155,12 @@ export function TabHealthCheck({ anno }: Props) {
                   <p className="mt-2 text-sm font-medium">{formatNumero(h.data.percentuale, 0)}%</p>
                   <Progress value={h.data.percentuale} className="mt-2 h-1.5 bg-muted" />
                 </div>
-                <div className="rounded-lg border p-4 lg:col-span-2">
+                <div className="p-1 lg:col-span-2">
                   <p className="text-xs font-medium text-muted-foreground">{t("In breve")}</p>
                   <ul className="mt-2 space-y-1 text-sm">
                     <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" /> {t("{n} controlli a posto", { n: nOk })}</li>
-                    <li className="flex items-center gap-2"><AlertCircle className="h-4 w-4 text-amber-600" /> {t("{n} da migliorare", { n: nWarn })}</li>
-                    <li className="flex items-center gap-2"><XCircle className="h-4 w-4 text-rose-600" /> {t("{n} da sistemare", { n: nCrit })}</li>
+                    <li className="flex items-center gap-2"><AlertCircle className="h-4 w-4 text-orange-600" /> {t("{n} da migliorare", { n: nWarn })}</li>
+                    <li className="flex items-center gap-2"><XCircle className="h-4 w-4 text-red-600" /> {t("{n} da sistemare", { n: nCrit })}</li>
                   </ul>
                   {h.data.report_ready === true ? (
                     <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
@@ -400,7 +409,7 @@ function RigaConfronto({ label, dich, sist }: { label: string; dich: number | nu
       <td className="px-3 py-2 text-right tabular-nums">{formatEuro(sist)}</td>
       <td className={cn(
         "px-3 py-2 text-right tabular-nums font-medium",
-        Math.round(diff) === 0 ? "text-muted-foreground" : dentro ? "text-amber-700" : "text-rose-700",
+        Math.round(diff) === 0 ? "text-muted-foreground" : dentro ? "text-orange-700" : "text-red-700",
       )}>
         {Math.round(diff) > 0 ? "+" : ""}{formatEuro(diff)}
         {pct !== null && (

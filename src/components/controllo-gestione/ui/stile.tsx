@@ -108,7 +108,7 @@ export const FISSA = "bg-card";
 export const FISSA_FORTE = "bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))]";
 export const FISSA_TESTATA = "bg-card bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))]";
 
-export const AVVISO = "rounded-lg border bg-muted/40 px-3 py-2 text-xs text-foreground [&_svg]:text-amber-600 dark:[&_svg]:text-amber-400";
+export const AVVISO = "rounded-lg border bg-muted/40 px-3 py-2 text-xs text-foreground [&_svg]:text-orange-600 dark:[&_svg]:text-orange-400";
 
 /** La doppia riga contabile: solo per il totale che chiude una tabella. */
 export const RIGA_TOTALE = "border-b-0 bg-muted/60 font-semibold [&>td]:border-b-[3px] [&>td]:border-double [&>td]:border-foreground/40";
@@ -117,7 +117,7 @@ export type TonoStato = "buono" | "attenzione" | "critico" | "neutro";
 
 const PUNTO: Record<TonoStato, string> = {
   buono: "bg-emerald-600 dark:bg-emerald-400",
-  attenzione: "bg-amber-500",
+  attenzione: "bg-orange-500",
   critico: "bg-red-600 dark:bg-red-400",
   neutro: "bg-muted-foreground/40",
 };

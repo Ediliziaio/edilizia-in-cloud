@@ -1120,6 +1120,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/controllo-gestione/ui/NotePanel.tsx",
     "src/components/controllo-gestione/ui/PianoChart.tsx",
     "src/components/controllo-gestione/ui/RatingGauge.tsx",
+    "src/components/controllo-gestione/ui/Risposta.tsx",
     "src/components/controllo-gestione/ui/SPColumns.tsx",
     "src/components/controllo-gestione/ui/TfrEditor.tsx",
     "src/components/controllo-gestione/ui/VersamentiFiscaliCard.tsx",

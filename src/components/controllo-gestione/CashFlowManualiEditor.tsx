@@ -222,7 +222,7 @@ export function CashFlowManualiEditor({
             <p className="text-xs text-muted-foreground">
               <span className="text-emerald-700">+{formatCurrency(totals.e)}</span>
               {" · "}
-              <span className="text-rose-700">-{formatCurrency(totals.u)}</span>
+              <span className="text-red-700">-{formatCurrency(totals.u)}</span>
             </p>
           </div>
           {q.isLoading && <Skeleton className="h-20 w-full" />}
@@ -249,7 +249,7 @@ export function CashFlowManualiEditor({
                   <p
                     className={cn(
                       "shrink-0 text-right tabular-nums text-sm font-semibold",
-                      r.tipo === "entrata" ? "text-emerald-700" : "text-rose-700",
+                      r.tipo === "entrata" ? "text-emerald-700" : "text-red-700",
                     )}
                   >
                     {r.tipo === "entrata" ? "+" : "-"}

@@ -3,6 +3,7 @@ import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRating } from "@/hooks/controlloGestione/useStatoPatrimoniale";
 import { RatingGauge } from "@/components/controllo-gestione/ui/RatingGauge";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import {
   formatObiettivoIndicatore,
@@ -53,6 +54,10 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
   const annoInCorso = anno === new Date().getFullYear();
 
   return (
+    <div className="space-y-4">
+    <Risposta
+      tono={!attendibile ? "manca" : data.score >= 60 ? "bene" : data.score >= 40 ? "attenzione" : "male"}
+      frase={attendibile ? t("In classe {classe}, con {score} punti su 100.", { classe: data.classe, score: data.score }) : t("Non si può ancora dire: prima vanno sistemati i dati.")} />
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-1">
         <CardHeader>
@@ -70,12 +75,12 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
           {attendibile ? (
             <RatingGauge score={data.score} classe={data.classe} />
           ) : (
-            <div role="alert" className="w-full rounded-lg border bg-muted/40 p-3 text-sm [&_svg]:text-amber-600">
+            <div role="alert" className="w-full rounded-lg border bg-muted/40 p-3 text-sm [&_svg]:text-orange-600">
               <p className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="h-4 w-4" /> {t("Valutazione provvisoria · Non validato")}
               </p>
               <p className="mt-1">{t("Punteggio indicativo: {classe} con {score} punti su 100. Non usarlo con la banca finché i dati non sono a posto.", { classe: String(data.classe ?? ""), score: String(data.score ?? "") })}</p>
-              {(motivi.length > 0 ? motivi : ["Verifica la completezza dei dati nel Health-check."]).map((m) => (
+              {(motivi.length > 0 ? motivi : ["Verifica la completezza dei dati in «Controllo dei dati»."]).map((m) => (
                 <p key={m} className="mt-2">{t(m)}</p>
               ))}
               <Link className="mt-3 inline-block font-medium underline" to="/azienda/controllo-gestione/health">
@@ -97,7 +102,7 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
           const meta = INDICATORI_RATING[ind.codice as CodiceIndicatoreRating];
           const calcolabile = indicatoreCalcolabile(ind);
           const tone =
-            ind.punteggio >= 18 ? "text-emerald-700 dark:text-emerald-400" : ind.punteggio >= 12 ? "text-amber-700 dark:text-amber-400" : "text-destructive";
+            ind.punteggio >= 18 ? "text-emerald-700 dark:text-emerald-400" : ind.punteggio >= 12 ? "text-orange-700 dark:text-orange-400" : "text-destructive";
           return (
             <div key={ind.codice}>
               <CardContent className="flex flex-col gap-3 py-3 pt-3 sm:flex-row sm:items-start sm:justify-between">
@@ -127,6 +132,7 @@ export function TabRatingBancario({ anno }: TabRatingBancarioProps) {
           {t("Classi: AAA da 90 punti, AA da 80, A da 70, BBB da 55, BB da 40, B da 20, CCC sotto 20. Il Piano industriale proietta lo stesso rating sugli anni futuri.")}
         </p>
       </div>
+    </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { formatPct } from "@/lib/controlloGestione/formatCG";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { TrendingUp, TrendingDown } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +10,7 @@ function formatCurrency(v: number) {
   return new Intl.NumberFormat(intlCampo(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v)
 }
 function formatPercent(v: number) {
-  return `${v.toFixed(1)}%`
+  return formatPct(v)
 }
 
 function getSemaforoColor(margine_pct: number) {

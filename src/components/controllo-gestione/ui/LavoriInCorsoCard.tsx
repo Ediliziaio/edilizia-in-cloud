@@ -103,8 +103,8 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
         <p className="text-sm text-muted-foreground">{spiegaVariazione(d, anno, t)}</p>
 
         {d.commesse_senza_avanzamento > 0 && (
-          <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-orange-600">
+            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
             <span>
               {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }))}
             </span>

@@ -33,7 +33,7 @@ const URGENZA: Record<StatoLetto, number> = { allarme: 0, attenzione: 1, ok: 2 }
 /** Il colore è solo dei numeri fuori soglia, e lo stato è anche scritto. */
 const STATO: Record<StatoLetto, { punto: string; valore: string; nome?: string }> = {
   allarme: { punto: "bg-red-500", valore: "text-red-700 dark:text-red-400", nome: "Allarme" },
-  attenzione: { punto: "bg-amber-500", valore: "text-amber-700 dark:text-amber-400", nome: "Attenzione" },
+  attenzione: { punto: "bg-orange-500", valore: "text-orange-700 dark:text-orange-400", nome: "Attenzione" },
   ok: { punto: "bg-emerald-500", valore: "text-foreground" },
 };
 

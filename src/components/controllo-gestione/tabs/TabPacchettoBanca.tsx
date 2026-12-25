@@ -124,7 +124,7 @@ export function TabPacchettoBanca({ anno }: TabPacchettoBancaProps) {
             {rating.isLoading && <p role="status" className="text-sm text-muted-foreground">{t("Caricamento…")}</p>}
             {rating.isError && <ErrorBlock onRetry={() => void rating.refetch()} />}
             {provvisorio && (
-              <div role="alert" className="rounded-lg border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
+              <div role="alert" className="rounded-lg border bg-muted/40 p-3 text-xs [&_svg]:text-orange-600">
                 <p className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle className="h-4 w-4" /> {t("Uscirà come BOZZA")}
                 </p>

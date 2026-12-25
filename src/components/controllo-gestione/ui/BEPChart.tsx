@@ -6,60 +6,31 @@ import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import {
   COLORI_GRAFICO, TESTO_ASSE, TooltipScheda, defsGrafico, testoLegenda, euroAsse, idSvg,
 } from "@/components/charts/grafici/comune";
-import { useCEMensile, useCEMensileDettaglio } from "@/hooks/controlloGestione/useCEriclassificato";
+import { useCEMensileDettaglio } from "@/hooks/controlloGestione/useCEriclassificato";
 import { ChartSkeleton } from "@/components/controllo-gestione/skeletons/ChartSkeleton";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
+import { serieRicaviCosti } from "@/lib/controlloGestione/serieMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface BEPChartProps {
   anno: number;
+  /** Fatturato di pareggio, se si può calcolare: la linea orizzontale. */
+  soglia?: number | null;
 }
 
 const MESI_BREVI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
-const COSTO_CODES = ["03", "04", "05", "06", "07", "08", "09", "10", "11", "14", "15"];
 
-export function BEPChart({ anno }: BEPChartProps) {
+export function BEPChart({ anno, soglia = null }: BEPChartProps) {
   const t = useT();
   const id = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
-  const primary = useCEMensile(anno);
-  const fallback = useCEMensileDettaglio(anno);
+  const q = useCEMensileDettaglio(anno);
+  const data = useMemo(() => serieRicaviCosti(q.data?.mesi ?? []), [q.data]);
 
-  const fallbackData = useMemo(() => {
-    if (!fallback.data?.mesi?.length) return [];
-    let ricaviCum = 0;
-    let costiCum = 0;
-    return fallback.data.mesi.map((mese) => {
-      const getValue = (codice: string) =>
-        mese.voci.find((voce) => voce.codice === codice)?.valore ?? 0;
-      ricaviCum += getValue("01");
-      costiCum += COSTO_CODES.reduce((acc, codice) => acc + getValue(codice), 0);
-      return {
-        mese: mese.mese,
-        ricavi_cum: ricaviCum,
-        costi_totali_cum: costiCum,
-        bep_cum: null as null,
-      };
-    });
-  }, [fallback.data]);
-
-  const data = primary.data?.length ? primary.data : fallbackData;
-  const isLoading = primary.isLoading && fallback.isLoading;
-  const isError = primary.isError && fallback.isError;
-
-  if (isLoading) return <ChartSkeleton />;
-  if (isError) {
-    return (
-      <ErrorBlock
-        onRetry={() => {
-          void primary.refetch();
-          void fallback.refetch();
-        }}
-      />
-    );
-  }
-  if (!data || data.length === 0) {
+  if (q.isLoading) return <ChartSkeleton />;
+  if (q.isError) return <ErrorBlock onRetry={() => void q.refetch()} />;
+  if (data.every((r) => !r.ricavi && !r.costi)) {
     return (
       <EmptyState
         title={t("Nessun dato mensile")}
@@ -70,9 +41,9 @@ export function BEPChart({ anno }: BEPChartProps) {
 
   const chartData = data.map((r) => ({
     mese: MESI_BREVI[r.mese - 1] ?? String(r.mese),
-    ricavi_cum: r.ricavi_cum,
-    costi_totali_cum: r.costi_totali_cum,
-    bep_cum: r.bep_cum,
+    ricavi_cum: r.ricaviCum,
+    costi_totali_cum: r.costiCum,
+    bep_cum: soglia,
   }));
 
   return (
@@ -113,7 +84,7 @@ export function BEPChart({ anno }: BEPChartProps) {
           <Line
             type="monotone"
             dataKey="bep_cum"
-            name={t("Soglia BEP")}
+            name={t("Punto di pareggio")}
             stroke={COLORI_GRAFICO.verde}
             strokeWidth={2}
             strokeDasharray="6 4"
