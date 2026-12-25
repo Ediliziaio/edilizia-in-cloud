@@ -13,8 +13,18 @@ import type { Vincolo } from "@/lib/orders/scenarioCantiere";
 const data = (d:string|null) => d ? d.split("-").reverse().join("/") : "—";
 
 type Modo = "sposta"|"allunga";
-/** `sopra`: vicino al fondo del riquadro le date nuove si scrivono sopra la barra, o resterebbero tagliate. */
-type Mossa = {modo:Modo; giorni:number; passo:number; sopra:boolean};
+/** Dove scrivere le date nuove perché il bordo del riquadro non le tagli: sopra la barra vicino al fondo, e spostate di `x`. */
+type Mossa = {modo:Modo; giorni:number; passo:number; sopra:boolean; x:number};
+const LARGHEZZA_DATE = 250;
+
+function postoDate(presa:HTMLElement,modo:Modo,px:number):Pick<Mossa,"sopra"|"x">{
+  const riquadro=presa.closest("[role=region]")?.getBoundingClientRect(), barra=presa.parentElement!.getBoundingClientRect();
+  if(!riquadro) return {sopra:false,x:0};
+  const nomi=(parseFloat(getComputedStyle(presa).getPropertyValue("--nomi"))||0)*16;
+  const inizio=barra.left+(modo==="sposta"?px:0);
+  const posto=Math.max(riquadro.left+nomi+4,Math.min(inizio,riquadro.right-LARGHEZZA_DATE));
+  return {sopra:riquadro.bottom-barra.bottom<40,x:posto-inizio};
+}
 
 /** Un punto della barra da prendere col dito o col mouse: dice di quanti giorni ci si è spostati, Esc annulla. */
 function Presa({modo,giorni,suMossa,fatto,...resto}:{
@@ -33,8 +43,9 @@ function Presa({modo,giorni,suMossa,fatto,...resto}:{
     }}
     onPointerMove={e=>{
       const g=gesto.current;
-      if(g?.id===e.pointerId) suMossa({modo,giorni:Math.round((e.clientX-g.x)/g.passo),passo:g.passo,
-        sopra:(e.currentTarget.closest("[role=region]")?.getBoundingClientRect().bottom??Infinity)-e.currentTarget.getBoundingClientRect().bottom<40});
+      if(g?.id!==e.pointerId) return;
+      const mossi=Math.round((e.clientX-g.x)/g.passo);
+      suMossa({modo,giorni:mossi,passo:g.passo,...postoDate(e.currentTarget,modo,mossi*g.passo)});
     }}
     onPointerCancel={annulla} onLostPointerCapture={annulla}
     onPointerUp={e=>{
@@ -77,7 +88,7 @@ export function TrascinaFase({fase,left,width,giorni,proponi,allunga,anteprima}:
     </Presa>
     {!!mossa?.giorni && <span role="status" className="pointer-events-none absolute inset-y-1 left-0 rounded border-2 border-primary bg-primary/20"
       style={mossa.modo==="sposta"?{width:"100%",transform:`translateX(${px}px)`}:{width:`max(4px, calc(100% + ${px}px))`}}>
-      <span className={cn("absolute left-0 whitespace-nowrap",mossa.sopra?"bottom-full mb-1":"top-full mt-1","rounded bg-primary px-2 py-1 text-xs font-semibold tabular-nums text-primary-foreground shadow")}>
+      <span style={{left:mossa.x}} className={cn("absolute whitespace-nowrap",mossa.sopra?"bottom-full mb-1":"top-full mt-1","rounded bg-primary px-2 py-1 text-xs font-semibold tabular-nums text-primary-foreground shadow")}>
         {date?`${data(date.dal)} → ${data(date.al)} · `:""}{mossa.giorni>0?"+":""}{mossa.giorni} gg
       </span>
     </span>}
