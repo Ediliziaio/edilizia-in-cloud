@@ -161,7 +161,13 @@ it("render: fasi, sezioni, scelte e zone passate per variabile sono tradotte", (
   };
   raccogli("src/components/render/guscio/GuscioRender.tsx", "nome");
   raccogli("src/pages/azienda/RenderNewV2.tsx", "nome");
-  for (const m of ["bagno/opzioniBagno", "bagno/sezioniBagno", "facciata/opzioniFacciata", "facciata/sezioniFacciata"]) raccogli(`src/components/render-${m}.ts`, "nome|label|hint");
+  raccogli("src/pages/azienda/RenderTechnicalModuleNew.tsx", "nome|label|inizio|consiglio|resta");
+  for (const m of [
+    "bagno/opzioniBagno", "bagno/sezioniBagno", "facciata/opzioniFacciata", "facciata/sezioniFacciata",
+    "pavimento/opzioniPavimento", "pavimento/sezioniPavimento", "persiane/opzioniPersiane", "persiane/sezioniPersiane",
+    "tetto/opzioniTetto", "tetto/sezioniTetto", "pergole/opzioniPergole", "pergole/sezioniPergole",
+    "piscine/opzioniPiscine", "piscine/sezioniPiscine", "stanza/opzioniStanza", "stanza/sezioniStanza",
+  ]) raccogli(`src/components/render-${m}.ts`, "nome|label|hint");
   expect(frasi.size).toBeGreaterThan(100);
   expect([...frasi].filter((f) => Object.values(LINGUE_UFFICIO).some((d) => !(f in d)))).toEqual([]);
 });
@@ -2939,6 +2945,23 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/render-facciata/sezioniFacciata.ts",
     "src/components/render/ZoneFoto.tsx",
     "src/components/render/guscio/EsitoRender.tsx",
+    "src/components/render-pavimento/opzioniPavimento.ts",
+    "src/components/render-pavimento/sezioniPavimento.ts",
+    "src/components/render-pergole/opzioniPergole.ts",
+    "src/components/render-pergole/sezioniPergole.ts",
+    "src/components/render-persiane/opzioniPersiane.ts",
+    "src/components/render-persiane/sezioniPersiane.ts",
+    "src/components/render-piscine/opzioniPiscine.ts",
+    "src/components/render-piscine/sezioniPiscine.ts",
+    "src/components/render-stanza/opzioniStanza.ts",
+    "src/components/render-stanza/sezioniStanza.ts",
+    "src/components/render-tetto/opzioniTetto.ts",
+    "src/components/render-tetto/sezioniTetto.ts",
+    "src/components/render/guscio/PaginaRender.tsx",
+    "src/components/render/guscio/parole.ts",
+    "src/components/render/guscio/useContattoSessione.ts",
+    "src/components/render/guscio/useCreditiRender.ts",
+    "src/components/render/guscio/useFlussoRender.ts",
     "src/components/render/guscio/FotoRender.tsx",
     "src/components/render/guscio/GuscioRender.tsx",
     "src/components/render/MandaRenderMobile.tsx",

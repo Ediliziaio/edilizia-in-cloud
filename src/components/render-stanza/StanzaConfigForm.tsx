@@ -3,6 +3,7 @@ import {automaticTone,isEffect} from "../../../shared/render-floor/effects.ts";
 import { ScelteVisiveStanza, RiepilogoCampioniStanza } from "./ScelteVisiveStanza";
 import { cambiaCodiceColore, cambiaNomeColore } from "../../../shared/render-room/colours.ts";
 import { useState } from "react";
+import { QualitaRender } from "@/components/render/QualitaRender";
 import { CampioniFinitureStanza } from "./CampioniFinitureStanza";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -16,17 +17,14 @@ import {
   Accordion, AccordionContent, AccordionItem, AccordionTrigger,
 } from "@/components/ui/accordion";
 import {
-  CookingPot, Sofa, Bed, Bath, BookOpen, DoorOpen, Wine,
-  UtensilsCrossed, LayoutList, HelpCircle,
+  LayoutList,
   Paintbrush, Grid3X3, Armchair, Lamp, Wallpaper,
   Blinds, Layers, Sun, ChefHat,
 } from "lucide-react";
 
 import type {
   ConfigurazioneStanza,
-  TipoStanza,
   StileTarget,
-  IntensitaTrasformazione,
 } from "@/modules/render-stanza/lib/types";
 import { CatalogReferencePicker } from "@/components/render-bagno/CatalogReferencePicker";
 import {
@@ -41,6 +39,7 @@ import {
   floorSurfacePhoto,
 } from "../../../shared/render-references/floorReferences.ts";
 import { ROOM_CLADDING_PHOTOS } from "../../../shared/render-references/roomReferences.ts";
+import { INTENSITA, TIPI_STANZA } from "./opzioniStanza";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // ── Default config ───────────────────────────────────────────────────────────
@@ -78,27 +77,6 @@ export const DEFAULT_STANZA_CONFIG: ConfigurazioneStanza = {
   note_libere: "",
 };
 
-// ── Dictionaries ─────────────────────────────────────────────────────────────
-const TIPI_STANZA: { value: TipoStanza; label: string; icon: typeof Sofa }[] = [
-  { value: "cucina", label: "Cucina", icon: CookingPot },
-  { value: "soggiorno", label: "Soggiorno", icon: Sofa },
-  { value: "camera_da_letto", label: "Camera da letto", icon: Bed },
-  { value: "bagno", label: "Bagno", icon: Bath },
-  { value: "studio", label: "Studio", icon: BookOpen },
-  { value: "ingresso", label: "Ingresso", icon: DoorOpen },
-  { value: "taverna", label: "Taverna", icon: Wine },
-  { value: "sala_da_pranzo", label: "Sala da pranzo", icon: UtensilsCrossed },
-  { value: "corridoio", label: "Corridoio", icon: LayoutList },
-  { value: "altro", label: "Altro", icon: HelpCircle },
-];
-
-
-const INTENSITA: { value: IntensitaTrasformazione; label: string; desc: string }[] = [
-  { value: "leggero", label: "Leggero", desc: "Solo gli interventi selezionati, il resto resta identico" },
-  { value: "medio", label: "Medio", desc: "Interventi + armonizzazione degli elementi circostanti" },
-  { value: "radicale", label: "Radicale", desc: "Redesign completo mantenendo la struttura architettonica" },
-];
-
 // ── Props ────────────────────────────────────────────────────────────────────
 interface Props {
   value: ConfigurazioneStanza;
@@ -107,14 +85,20 @@ interface Props {
   pavimentoBloccato?: boolean;
   /** Se presente, mostra "Dal tuo catalogo" con le foto prodotto dell'azienda. */
   companyId?: string;
+  /** Una sezione sola del percorso guidato. Senza, il modulo intero. */
+  sezione?: string;
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimentoBloccato }: Props) {
+export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimentoBloccato, sezione }: Props) {
   const t = useT();
+  const mostra = (id: string) => !sezione || sezione === id;
   const [sezioniAperte, setSezioniAperte] = useState<string[]>([]);
+  /** Acceso l'intervento si vedono subito le sue scelte: prima restava una riga chiusa. */
+  const apri = (id: string, acceso = true) =>
+    setSezioniAperte((aperte) => [...aperte.filter((x) => x !== id), ...(acceso ? [id] : [])]);
   const personalizzaPavimento = () => {
-    setSezioniAperte((sezioni) => sezioni.includes("pavimento") ? sezioni : [...sezioni, "pavimento"]);
+    apri("pavimento");
     requestAnimationFrame(() => document.getElementById("render-stanza-pavimento")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
   const set = <K extends keyof ConfigurazioneStanza>(key: K, val: ConfigurazioneStanza[K]) =>
@@ -154,7 +138,11 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
 
   return (
     <div className="space-y-6 max-md:space-y-4">
+      {mostra("interventi") && <>
       {!pavimentoBloccato && <CampioniFinitureStanza value={value} onChange={onChange} disabled={disabled} onPersonalizza={personalizzaPavimento} />}
+      </>}
+
+      {mostra("ambiente") && <>
       {/* ── Tipo Stanza ────────────────────────────────────────────── */}
       <div>
         <Label className="text-sm font-semibold mb-2 block max-md:text-[13px]">{t("Tipo di stanza")}</Label>
@@ -219,7 +207,9 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           />
         </div>
       </div>
+      </>}
 
+      {mostra("stile") && <>
       {/* ── Stile Target ───────────────────────────────────────────── */}
       <div>
         <Label className="text-sm font-semibold mb-2 block max-md:text-[13px]">{t("Stile target")}</Label>
@@ -249,18 +239,13 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           ))}
         </div>
       </div>
+      </>}
 
-      <div role="group" aria-label={t("Qualità del render")}>
-        <Label className="mb-2 block text-sm font-semibold">{t("Qualità del render")}</Label>
-        <div className="grid grid-cols-2 gap-2">
-          {([{ value: "standard", label: t("Standard"), descrizione: t("Per confrontare rapidamente le soluzioni") }, { value: "alta", label: t("Alta"), descrizione: t("Più dettaglio per materiali e finiture; richiede più tempo") }] as const).map((q) => (
-            <button key={q.value} type="button" disabled={disabled} aria-pressed={(value.qualita_render ?? "standard") === q.value} onClick={() => set("qualita_render", q.value)} className={`rounded-lg border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${(value.qualita_render ?? "standard") === q.value ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border"}`}>
-              <span className="block text-sm font-semibold">{q.label}</span><span className="mt-1 block text-xs text-muted-foreground">{q.descrizione}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      {mostra("riepilogo") && <>
+      <QualitaRender value={value.qualita_render} onChange={(q) => set("qualita_render", q)} disabled={disabled} />
+      </>}
 
+      {mostra("interventi") && <>
       {/* ── Interventi (accordion) ─────────────────────────────────── */}
       <div>
         <Label className="text-sm font-semibold mb-2 block max-md:text-[13px]">{t("Interventi ({activeCount} attivi)", { activeCount })}</Label>
@@ -270,14 +255,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="verniciatura" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Paintbrush className="h-4 w-4 text-pink-500" />
+                <Paintbrush className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Verniciatura pareti")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Verniciatura pareti")}
                     checked={value.verniciatura.attivo}
-                    onCheckedChange={(v) => set("verniciatura", { ...value.verniciatura, attivo: v })}
+                    onCheckedChange={(v) => { set("verniciatura", { ...value.verniciatura, attivo: v }); apri("verniciatura", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -368,14 +353,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem id="render-stanza-pavimento" value="pavimento" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Grid3X3 className="h-4 w-4 text-amber-500" />
+                <Grid3X3 className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{pavimentoBloccato ? t("Pavimento · comune al progetto") : t("Pavimento")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Pavimento")}
                     checked={value.pavimento.attivo}
-                    onCheckedChange={(v) => set("pavimento", { ...value.pavimento, attivo: v })}
+                    onCheckedChange={(v) => { set("pavimento", { ...value.pavimento, attivo: v }); apri("pavimento", v); }}
                     disabled={disabled || pavimentoBloccato}
                   />
                 </div>
@@ -561,14 +546,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="arredo" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Armchair className="h-4 w-4 text-indigo-500" />
+                <Armchair className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Arredo")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Arredo")}
                     checked={value.arredo.attivo}
-                    onCheckedChange={(v) => set("arredo", { ...value.arredo, attivo: v })}
+                    onCheckedChange={(v) => { set("arredo", { ...value.arredo, attivo: v }); apri("arredo", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -625,14 +610,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="soffitto" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Layers className="h-4 w-4 text-sky-500" />
+                <Layers className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Soffitto")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Soffitto")}
                     checked={value.soffitto.attivo}
-                    onCheckedChange={(v) => set("soffitto", { ...value.soffitto, attivo: v })}
+                    onCheckedChange={(v) => { set("soffitto", { ...value.soffitto, attivo: v }); apri("soffitto", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -677,14 +662,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="illuminazione" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Lamp className="h-4 w-4 text-yellow-500" />
+                <Lamp className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Illuminazione")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Illuminazione")}
                     checked={value.illuminazione.attivo}
-                    onCheckedChange={(v) => set("illuminazione", { ...value.illuminazione, attivo: v })}
+                    onCheckedChange={(v) => { set("illuminazione", { ...value.illuminazione, attivo: v }); apri("illuminazione", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -737,14 +722,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="carta_da_parati" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Wallpaper className="h-4 w-4 text-rose-500" />
+                <Wallpaper className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Carta da parati")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Carta da parati")}
                     checked={value.carta_da_parati.attivo}
-                    onCheckedChange={(v) => set("carta_da_parati", { ...value.carta_da_parati, attivo: v })}
+                    onCheckedChange={(v) => { set("carta_da_parati", { ...value.carta_da_parati, attivo: v }); apri("carta_da_parati", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -802,14 +787,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="rivestimento" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Sun className="h-4 w-4 text-stone-500" />
+                <Sun className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Rivestimento pareti")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Rivestimento pareti")}
                     checked={value.rivestimento_pareti.attivo}
-                    onCheckedChange={(v) => set("rivestimento_pareti", { ...value.rivestimento_pareti, attivo: v })}
+                    onCheckedChange={(v) => { set("rivestimento_pareti", { ...value.rivestimento_pareti, attivo: v }); apri("rivestimento", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -865,14 +850,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="tende" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <Blinds className="h-4 w-4 text-teal-500" />
+                <Blinds className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Tende")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Tende")}
                     checked={value.tende.attivo}
-                    onCheckedChange={(v) => set("tende", { ...value.tende, attivo: v })}
+                    onCheckedChange={(v) => { set("tende", { ...value.tende, attivo: v }); apri("tende", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -910,14 +895,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
             <AccordionItem value="cucina" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
               <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
                 <div className="flex items-center gap-2 flex-1">
-                  <ChefHat className="h-4 w-4 text-orange-500" />
+                  <ChefHat className="h-4 w-4 text-muted-foreground" />
                   <span className="text-sm font-medium max-md:text-[13px]">{t("Restyling cucina")}</span>
 
                 </div>
               </AccordionTrigger>
                     <Switch aria-label={t("Attiva Restyling cucina")}
                       checked={value.restyling_cucina?.attivo ?? false}
-                      onCheckedChange={(v) => set("restyling_cucina", { ...value.restyling_cucina!, attivo: v })}
+                      onCheckedChange={(v) => { set("restyling_cucina", { ...value.restyling_cucina!, attivo: v }); apri("cucina", v); }}
                       disabled={disabled}
                     />
                   </div>
@@ -985,14 +970,14 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           <AccordionItem value="spazi_dettagli" className="border rounded-lg px-3 max-md:rounded-none max-md:border-0">
             <div className="flex items-center gap-2 [&>h3]:min-w-0 [&>h3]:flex-1"><AccordionTrigger className="py-2.5 hover:no-underline">
               <div className="flex items-center gap-2 flex-1">
-                <LayoutList className="h-4 w-4 text-violet-500" />
+                <LayoutList className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium max-md:text-[13px]">{t("Spazi e dettagli")}</span>
 
               </div>
             </AccordionTrigger>
                   <Switch aria-label={t("Attiva Spazi e dettagli")}
                     checked={value.spazi_dettagli?.attivo ?? false}
-                    onCheckedChange={(v) => set("spazi_dettagli", { ...(value.spazi_dettagli ?? { layout_strategy: "mantieni_layout" }), attivo: v })}
+                    onCheckedChange={(v) => { set("spazi_dettagli", { ...(value.spazi_dettagli ?? { layout_strategy: "mantieni_layout" }), attivo: v }); apri("spazi_dettagli", v); }}
                     disabled={disabled}
                   />
                 </div>
@@ -1064,8 +1049,12 @@ export function StanzaConfigForm({ value, onChange, disabled, companyId, pavimen
           </AccordionItem>
         </Accordion>
       </div>
+      </>}
 
+      {mostra("riepilogo") && <>
       <RiepilogoCampioniStanza config={value} />
+      </>}
+
     </div>
   );
 }
