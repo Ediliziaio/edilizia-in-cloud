@@ -391,10 +391,9 @@ GET e gli embed (`lib/orders/protectedPhaseRequests.ts`). Le scritture restano s
 
 ## Gli importi delle varianti
 
-**A che punto è (25/12/2026).** Online: la vista, il sito e la funzione `variante-commessa`. In `supabase/migrations-pending/` aspettano
-`varianti_portale_cliente` (quali varianti riceve il cliente) e `importi_varianti_colonne`, per cui serve prima una versione nuova
-dell'app per telefono: quella installata ha il codice vecchio e legge dalla tabella. Finché non sono applicate la tabella grezza
-risponde ancora, ma il codice nuovo segue già le regole qui sotto. Chi le applica toglie questo paragrafo.
+**A che punto è (25/12/2026).** Online tutto tranne `importi_varianti_colonne`, che aspetta in `supabase/migrations-pending/`: serve
+prima una versione nuova dell'app per telefono, perché quella installata ha il codice vecchio e legge dalla tabella. Finché non è
+applicata la tabella grezza risponde ancora, ma il codice nuovo segue già le regole qui sotto. Chi la applica toglie questo paragrafo.
 
 Dalla migrazione `importi_varianti_colonne` è la stessa regola delle fasi, su tre tabelle. Il ruolo `authenticated` ha il GRANT di SELECT per colonna, tutto tranne:
 - `ordini_variazione`: `impatto_economico`, `descrizione` (nel testo ci sono i prezzi delle voci), `firma_token` (il link apre il
