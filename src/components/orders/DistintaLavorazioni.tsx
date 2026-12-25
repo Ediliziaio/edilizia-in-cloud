@@ -763,7 +763,7 @@ export function DistintaLavorazioni({
         {vedeVenduto && iva && <Stat etichetta={tr("Con IVA {aliquota}%", { aliquota: aliquota.toLocaleString(intlCampo()) })}>{formatCurrency(conIvaTot.totale)}</Stat>}
         {vedeCosti && <Stat etichetta={tr("Previsto")} nota={economia.senzaCosto ? tr(economia.senzaCosto === 1 ? "{n} voce senza costo" : "{n} voci senza costo", { n: economia.senzaCosto }) : undefined}>{economia.previsto > 0 ? formatCurrency(economia.previsto) : "—"}</Stat>}
         {vedeCosti && <Stat etichetta={tr("Consuntivo")} nota={consuntivoSenzaFase > 0 ? (onCostiSenzaFase
-          ? <button type="button" onClick={onCostiSenzaFase} className="rounded font-medium text-amber-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{tr("+ {importo} senza fase", { importo: formatCurrency(consuntivoSenzaFase) })}</button>
+          ? <button type="button" title={tr("+ {importo} senza fase", { importo: formatCurrency(consuntivoSenzaFase) })} onClick={onCostiSenzaFase} className="rounded font-medium text-amber-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{tr("+ {importo} senza fase", { importo: formatCurrency(consuntivoSenzaFase) })}</button>
           : tr("+ {importo} senza fase", { importo: formatCurrency(consuntivoSenzaFase) })) : undefined}>{formatCurrency(economia.consuntivo)}</Stat>}
         {vedeMargini && vedeVenduto && vedeCosti && <Stat etichetta={tr("Margine previsto")}>{margine === null ? "—" : `${margine}%`}</Stat>}
         {vedeVenduto && vedeCosti && iva && daVersare && (

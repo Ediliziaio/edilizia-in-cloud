@@ -85,6 +85,7 @@
 .fascia-dati-voci > :not(.dato, .voce-avviso) { position: relative; align-self: center; padding-inline: var(--dato-lato, 1rem); white-space: nowrap; }
 
 /* Quanto si stringe. La nota per prima: si accorcia (intera al passaggio del mouse) e non allarga più la voce. */
+.dato-nota > :is(button, a) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fascia-dati:not([data-stretta="0"]) .dato-nota { width: 0; min-width: 100%; }
 .fascia-dati[data-sotto] .fascia-dati-dentro { flex-wrap: wrap; }
 .fascia-dati[data-sotto] .fascia-dati-voci { flex-basis: calc(100% - 3rem); }
