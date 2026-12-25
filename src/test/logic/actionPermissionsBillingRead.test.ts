@@ -1,6 +1,6 @@
 import {beforeAll,afterAll,describe,it,expect} from "vitest";
 import {ledgerTestDatabase,type LedgerTestDatabase} from "../fixtures/authorizationLedgerTestDatabase";
-import {authorizationBillingFixture} from "../fixtures/authorizationBilling";
+import {authorizationBillingArtifactsFixture} from "../fixtures/authorizationBillingArtifacts";
 import {AUTH_COMPANY_A as A,AUTH_COMPANY_B as B,AUTH_STAFF as U} from "../fixtures/authorizationDatabase";
 const OWN="ff600000-0000-4000-8000-000000000001",HIDDEN="ff600000-0000-4000-8000-000000000002",FOREIGN="ff600000-0000-4000-8000-000000000003",PENDING="ff600000-0000-4000-8000-000000000004";
 let db:LedgerTestDatabase;
@@ -13,7 +13,7 @@ const policy=async(rules:Record<string,string>,billing=false,source=false)=>{
 const check=(action:string,id=OWN,company=A)=>q("SELECT public.authorization_billing_document_check($1,$2,$3) allowed",[company,id,action]);
 const run=(fn:()=>Promise<void>)=>async()=>{await db.exec("RESET ROLE;BEGIN");try{await fn();}finally{await db.exec("ROLLBACK;RESET ROLE");}};
 beforeAll(async()=>{
- db=await ledgerTestDatabase(authorizationBillingFixture(),"groups");
+ db=await ledgerTestDatabase(authorizationBillingArtifactsFixture(),"groups");
  await q("INSERT INTO public.documenti_fiscali(id,company_id,tipo,stato,source_denied) VALUES($1,$4,'fattura','emessa',false),($2,$4,'fattura','emessa',true),($3,$5,'fattura','emessa',false),($6,$4,'fattura','in_invio',false)",[OWN,HIDDEN,FOREIGN,A,B,PENDING]);
  await q("INSERT INTO public.invoices(id,company_id,source_denied) VALUES($1,$4,false),($2,$4,true),($3,$5,false)",[OWN,HIDDEN,FOREIGN,A,B]);
  await q("UPDATE public.staff_permissions SET can_view_prima_nota=false,can_view_billing=true WHERE user_id=$1 AND company_id=$2",[U,A]);

@@ -277,7 +277,7 @@ GRANT EXECUTE ON FUNCTION public.authorization_ledger_reverse_group(uuid,text) T
 
 -- A reversal entered from PN checks PN. Its source command independently
 -- checks payment authority; other screens keep their existing source actions.
-CREATE FUNCTION public.authorization_ledger_reverse_cost(p_costo uuid,p_data date DEFAULT current_date)
+CREATE FUNCTION public.authorization_ledger_reverse_cost(p_costo uuid,p_data date DEFAULT (now() at time zone 'Europe/Rome')::date)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $fn$
 DECLARE company uuid;
 BEGIN

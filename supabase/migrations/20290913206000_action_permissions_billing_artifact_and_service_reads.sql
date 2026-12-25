@@ -85,9 +85,7 @@ GRANT EXECUTE ON FUNCTION private.authorization_billing_fiscal_row_source(uuid,p
 ALTER POLICY authorization_billing_positive_read ON public.documenti_fiscali USING(
  CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
  THEN company_id=(SELECT public.get_my_company_id()) AND private.authorization_billing_fiscal_row_source(company_id,documenti_fiscali) ELSE false END);
-ALTER POLICY authorization_billing_imported_positive_read ON public.invoices USING(
- CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
- THEN company_id=(SELECT public.get_my_company_id()) AND public.authorization_billing_invoice_source(company_id,id) ELSE false END);
+-- Le due regole di invoices e la verifica dello scadenzario sono atomiche in 20290913290000.
 CREATE POLICY authorization_billing_imported_line_read ON public.invoice_lines FOR SELECT TO authenticated
  USING(EXISTS(SELECT 1 FROM public.invoices i WHERE i.id=invoice_lines.invoice_id AND i.company_id=(SELECT public.get_my_company_id())
   AND coalesce(((SELECT public.authorization_billing_context())->i.company_id::text->'can_view_billing.1'->>'granted')::boolean,false)));

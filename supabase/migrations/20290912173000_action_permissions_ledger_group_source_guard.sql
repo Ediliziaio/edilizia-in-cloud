@@ -145,7 +145,7 @@ BEGIN
    SELECT coalesce(sum(CASE WHEN e.direction='uscita' THEN e.amount ELSE -e.amount END),0) INTO paid
     FROM public.prima_nota_entries e WHERE e.company_id=_company AND(e.cost_id=cost.id
       OR EXISTS(SELECT 1 FROM public.scadenze d WHERE d.id=e.scadenza_id AND d.cost_id=cost.id AND d.company_id=_company));
-   paid:=paid+public.anticipi_compensati_costo(_company,cost.id,current_date);
+   paid:=paid+public.anticipi_compensati_costo(_company,cost.id,(now() at time zone 'Europe/Rome')::date);
    IF cost.is_paid IS DISTINCT FROM(paid>=native_total) THEN RAISE EXCEPTION 'Ledger cost callback incomplete' USING ERRCODE='42501';END IF;
    remaining:=paid;
    FOR schedule IN SELECT * FROM public.scadenze WHERE cost_id=cost.id AND company_id=_company

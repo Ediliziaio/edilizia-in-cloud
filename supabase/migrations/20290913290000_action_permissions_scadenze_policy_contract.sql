@@ -4,6 +4,23 @@
 BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
+-- Evita una finestra in cui il conteggio delle regole bloccherebbe lo scadenzario.
+-- Al secondo passaggio il controllo sotto richiede le definizioni esatte di entrambe.
+DO $imported$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_policy WHERE polrelid='public.invoices'::regclass
+                AND polname IN ('authorization_billing_imported_read','authorization_billing_imported_positive_read')) THEN
+CREATE POLICY authorization_billing_imported_read ON public.invoices AS RESTRICTIVE FOR SELECT TO authenticated
+ USING(CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'allowed')::boolean,true)
+  THEN true ELSE client_id=(SELECT auth.uid())
+   OR EXISTS(SELECT 1 FROM public.orders_visibili o WHERE o.id=invoices.order_id AND o.customer_id=(SELECT auth.uid()))
+   OR public.authorization_billing_other_read(company_id,'fattura',order_id,id) END);
+CREATE POLICY authorization_billing_imported_positive_read ON public.invoices FOR SELECT TO authenticated USING(
+ CASE WHEN coalesce(((SELECT public.authorization_billing_context())->company_id::text->'can_view_billing.1'->>'granted')::boolean,false)
+ THEN company_id=(SELECT public.get_my_company_id()) AND public.authorization_billing_invoice_source(company_id,id) ELSE false END);
+ END IF;
+END $imported$;
+
 DO $compatibility$
 DECLARE signature regprocedure:='private.scadenze_saldi_policy_contract()'::regprocedure;
  before_row pg_proc%rowtype;after_row pg_proc%rowtype;definition text;body text;args text;

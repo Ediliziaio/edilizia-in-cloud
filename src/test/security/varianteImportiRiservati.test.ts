@@ -57,6 +57,10 @@ async function prepara(permessi: string[], salvata: VariationDraft | null = bozz
   const client = db.client;
   // Come in produzione: la funzione del database scrive bozza e variante e restituisce le righe intere, importi compresi.
   client.rpc = async (nome, args) => {
+    if (nome === "authorization_variation_permissions") {
+      const approve = permessi.includes("can_approve_variations");
+      return { data: { approve, evidence: approve }, error: null };
+    }
     if (nome === "has_permission_for_company") {
       return args._permission === permessoRotto ? { data: null, error: { message: "fuori servizio" } } : { data: permessi.includes(String(args._permission)), error: null };
     }
@@ -90,6 +94,13 @@ beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => undefined))
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("gli importi di un lavoro extra", () => {
+  it.each(AZIONI.filter(([azione]) => azione.startsWith("approve_")))("rifiuta %s senza il permesso di approvazione", async (azione, dati) => {
+    await prepara(["can_edit_orders", IMPORTI, COSTI]);
+    const prima = structuredClone(db.righe("ordini_variazione"));
+    expect((await chiama(azione, dati)).stato).toBe(403);
+    expect(db.righe("ordini_variazione")).toEqual(prima);
+  });
+
   /** Confermano un prezzo: le fa solo chi lo vede. */
   const COL_PREZZO = ["document", "publish", "approve_interno"];
 

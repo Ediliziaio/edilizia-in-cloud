@@ -187,18 +187,21 @@ BEGIN
     -- In ordine cronologico main aggiornerà solo i pagamenti nativi.
     -- Anche le copie devono leggere i soli campi banca necessari e usare
     -- il giorno italiano (20291225141000, 20300117131500, 20300117140000).
+    -- Uniforma prima il giorno di incasso/storno nelle sole due copie
+    -- già verificate, inclusi default e compensazioni con anticipi.
+    IF clone_name IN ('authorization_payments_spend_native','authorization_payments_reverse_spend_native') THEN
+     clone_sql:=regexp_replace(clone_sql,'\mcurrent_date\M',$italia$(now() at time zone 'Europe/Rome')::date$italia$,'gi');
+    END IF;
     FOR call IN SELECT * FROM (VALUES
-      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$ if p_richiesta is null or p_data is null or p_data>current_date or length(coalesce(p_riferimento,''))>500$old$,$new$ if p_data>(now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;
+      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$ if p_richiesta is null or p_data is null or p_data>(now() at time zone 'Europe/Rome')::date or length(coalesce(p_riferimento,''))>500$old$,$new$ if p_data>(now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;
  if p_richiesta is null or p_data is null or length(coalesce(p_riferimento,''))>500$new$),
-      ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$v_compensato:=public.anticipi_compensati_costo(c.company_id,c.id,current_date);$old$,$new$v_compensato:=public.anticipi_compensati_costo(c.company_id,c.id,(now() at time zone 'Europe/Rome')::date);$new$),
       ('public.registra_pagamento_costo(uuid,uuid,numeric,date,text,text,uuid,uuid)',$old$select * into tx from public.bank_transactions where id=p_banca and company_id=c.company_id for update;$old$,$new$select b.id,b.transaction_type,b.currency,b.amount,b.linked_invoice_id,b.linked_installment_id,
          b.linked_scadenza_id,b.reconciliation_status,b.linked_cost_id
     into tx.id,tx.transaction_type,tx.currency,tx.amount,tx.linked_invoice_id,tx.linked_installment_id,
          tx.linked_scadenza_id,tx.reconciliation_status,tx.linked_cost_id
     from public.bank_transactions b where b.id=p_banca and b.company_id=c.company_id for update;$new$),
-      ('private.storna_pagamenti_costo_autorizzato(uuid,date)',$old$  if p_data is null or p_data > current_date then raise exception 'Data storno non valida'; end if;$old$,$new$  if p_data is null then raise exception 'Data storno non valida'; end if;
-  if p_data > (now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;$new$),
-      ('private.storna_pagamenti_costo_autorizzato(uuid,date)',$old$pagato := pagato + public.anticipi_compensati_costo(c.company_id,c.id,current_date);$old$,$new$pagato := pagato + public.anticipi_compensati_costo(c.company_id,c.id,(now() at time zone 'Europe/Rome')::date);$new$)
+      ('private.storna_pagamenti_costo_autorizzato(uuid,date)',$old$  if p_data is null or p_data > (now() at time zone 'Europe/Rome')::date then raise exception 'Data storno non valida'; end if;$old$,$new$  if p_data is null then raise exception 'Data storno non valida'; end if;
+  if p_data > (now() at time zone 'Europe/Rome')::date then raise exception 'La data non può essere nel futuro.'; end if;$new$)
     ) AS patch(signature,prima,dopo) WHERE patch.signature=spec.signature LOOP
      IF strpos(clone_sql,call.dopo)=0 THEN
       IF cardinality(string_to_array(clone_sql,call.prima))<>2 THEN

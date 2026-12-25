@@ -86,7 +86,7 @@ BEGIN
  END IF;
  RETURN private.authorization_payments_spend_account_native(cost,request,amount,payment_date,method,reference,bank_account,liquidity_account);
 END $fn$;
-CREATE FUNCTION public.authorization_payments_reverse_spend(c uuid,cost uuid,payment_date date DEFAULT CURRENT_DATE)
+CREATE FUNCTION public.authorization_payments_reverse_spend(c uuid,cost uuid,payment_date date DEFAULT (now() at time zone 'Europe/Rome')::date)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
 BEGIN
  PERFORM public.authorization_payments_write_check(c,'can_manage_payments.4');

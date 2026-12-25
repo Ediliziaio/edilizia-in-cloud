@@ -185,8 +185,8 @@ BEGIN
   d:=regexp_replace(pg_get_functiondef(target),'\m(begin)\M','\1'||E'\n PERFORM public.authorization_payments_write_check(f.company_id,''can_manage_payments.4'');\n','i');EXECUTE d;
   IF(to_jsonb((SELECT p FROM pg_proc p WHERE oid=target))-'prosrc')IS DISTINCT FROM(to_jsonb(row_before)-'prosrc')THEN RAISE EXCEPTION 'Supplier reversal metadata changed' USING ERRCODE='55000';END IF;
   IF row_before.prosecdef THEN
-   d:=replace(d,$old$'Storno saldo fattura ricevuta', movimento.amount, current_date,$old$,
-                 $new$'Storno saldo fattura ricevuta', movimento.amount, (now() at time zone 'Europe/Rome')::date,$new$);
+   -- Corpo già verificato, incluse le varianti con la data italiana.
+   d:=regexp_replace(d,'\mcurrent_date\M',$italia$(now() at time zone 'Europe/Rome')::date$italia$,'gi');
    d:=regexp_replace(d,'^CREATE OR REPLACE FUNCTION [^(]+','CREATE FUNCTION private.authorization_payments_reverse_supplier_native');EXECUTE d;
    REVOKE ALL ON FUNCTION private.authorization_payments_reverse_supplier_native(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
    GRANT EXECUTE ON FUNCTION private.authorization_payments_reverse_supplier_native(uuid,uuid)TO eic_payments_executor;copied:=true;
@@ -212,7 +212,7 @@ RETURNS TABLE(cost_id uuid)LANGUAGE sql STABLE SECURITY DEFINER SET search_path=
 $fn$;
 REVOKE ALL ON FUNCTION private.authorization_payments_cost_payment_parent(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION private.authorization_payments_cost_payment_parent(uuid,uuid)TO eic_payments_executor;
-CREATE FUNCTION public.authorization_payments_batch(c uuid,ids uuid[],payment_date date DEFAULT CURRENT_DATE,reversal boolean DEFAULT false)
+CREATE FUNCTION public.authorization_payments_batch(c uuid,ids uuid[],payment_date date DEFAULT (now() at time zone 'Europe/Rome')::date,reversal boolean DEFAULT false)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE id uuid;
 BEGIN
