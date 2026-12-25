@@ -1,5 +1,6 @@
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { StatoRiga } from "@/components/shared/ElencoTelefono";
+import { TastoChiama } from "@/components/shared/ContattoTelefono";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
@@ -1274,6 +1275,7 @@ function CustomersListInner() {
                       </span>
                     </span>
                   </Link>
+                  <TastoChiama telefono={customer.phone} nome={fullName} />
                 </div>
               );
             })}

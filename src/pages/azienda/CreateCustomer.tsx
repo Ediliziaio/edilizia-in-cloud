@@ -423,7 +423,7 @@ export default function CreateCustomer() {
       <Label htmlFor={id} className="text-xs">{etichetta}</Label>
       <Input
         id={id}
-        className="h-9 max-md:h-10"
+        className="h-9 max-md:h-12 max-md:text-base"
         type={opz.type ?? "text"}
         value={valore}
         onChange={(e) => cambia(e.target.value)}
@@ -527,7 +527,7 @@ export default function CreateCustomer() {
             <AvvisoClienteEsistente
               simili={simili.slice(0, 4).map(({ cliente, motivi }) => ({ cliente, motivo: descriviMotivi(motivi, tr) }))}
               azione={(cliente) => (
-                <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+                <Button asChild variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-md:h-11`}>
                   <a href={`/azienda/clienti/${cliente.id}`} target="_blank" rel="noreferrer">{tr("Apri la scheda")}</a>
                 </Button>
               )}
@@ -614,7 +614,7 @@ export default function CreateCustomer() {
           </div>
 
           {/* Il piede resta in vista; da telefono chiude il modulo, senza coprire i campi */}
-          <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-card p-2 pl-4 md:sticky md:bottom-3 md:z-10 max-md:pl-3 lg:col-span-2">
+          <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-card p-2 pl-4 max-md:flex-wrap max-md:p-3 max-md:[&>button]:h-12 max-md:[&>button]:flex-1 max-md:[&>button]:text-base max-md:[&>p]:basis-full max-md:[&>p]:text-[13px] max-md:[&>p:empty]:hidden md:sticky md:bottom-3 md:z-10 lg:col-span-2">
             <p role="status" className={`min-w-0 flex-1 text-xs ${simili.length > 0 && !cosaManca ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground"}`}>
               {isSubmitting ? null : cosaManca ?? (simili.length > 0 ? tr("Sembra già in anagrafica") : null)}
             </p>

@@ -40,6 +40,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppleCalendarSync } from "@/hooks/useAppleCalendarSync";
 import { queryKeys } from "@/lib/queryKeys";
 import { testoNotaPerRegistro } from "@/lib/appuntamenti/notaInternaNelRegistro";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { DettaglioAppuntamentoTelefono, FissaAppuntamentoTelefono } from "@/components/marketing/telefono/AppuntamentoTelefono";
+import { linkNaviga } from "@/lib/crm/telefono";
+import { oggiRoma } from "@/lib/opportunitaAgenda";
 import {
   MARKETING_APPOINTMENT_STATUS_OPTIONS,
   getMarketingAppointmentStatusMeta,
@@ -124,6 +128,8 @@ interface Props {
   defaultTitle?: string;
   /** La finestra è aperta dentro la scheda del contatto o dell'opportunità: niente pulsante per riaprire la stessa scheda. */
   contestoScheda?: "contatto" | "opportunita";
+  /** Solo dalla pagina del calendario: dentro un'altra finestra le schermate a tutto telefono finirebbero sotto. */
+  schermateTelefono?: boolean;
 }
 
 import { addMinutesToTimeStr as addMinutesToTime, timeToMin } from "@/lib/marketingCalendarConstants";
@@ -154,6 +160,7 @@ function SchedaAppuntamento({
   propostaMappa,
   defaultTitle,
   contestoScheda,
+  schermateTelefono = false,
 }: Props) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
@@ -168,6 +175,9 @@ function SchedaAppuntamento({
   const { solaLettura, onlyAssigned, canViewMarketingContacts, canViewMarketingOpportunities,
     canViewMarketingAppointments, canViewOrders, canViewCalendar, canViewPersone, canViewAllTeamCalendar, onlyAssignedWork } = usePermissions();
   const [viciniAperti, setViciniAperti] = useState(false);
+  // Sul telefono si parte da una schermata semplice; il modulo intero resta a un tocco.
+  const telefono = useIsMobile();
+  const [moduloIntero, setModuloIntero] = useState(false);
   const onOpenChange = (visibile: boolean) => {
     if (!visibile) setViciniAperti(false);
     cambiaApertura(visibile);
@@ -319,12 +329,29 @@ function SchedaAppuntamento({
     enabled: open && !!companyId && !!contactId && contactId !== "none",
   });
 
+  const semplice = telefono && schermateTelefono && !moduloIntero && activeTab === "appointment" && !appointment?.booking_pending_assignment && !propostaMappa
+    && (isEditing || (!solaLettura && calendars.length > 0));
+  const nuovoDaTelefono = semplice && !isEditing;
+  const [nomeScelto, setNomeScelto] = useState("");
+  const [titoloScritto, setTitoloScritto] = useState(false);
+  const [dalCliente, setDalCliente] = useState<boolean | null>(null);
+  const { data: viaContatto = null } = useQuery({
+    queryKey: ["mkt-apt-contact-via", companyId, contactId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("marketing_contacts").select("address, city, postal_code, province")
+        .eq("company_id", companyId!).eq("id", contactId).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: semplice && !!companyId && !!contactId,
+  });
+
   // Il selettore cerca nel database mentre si scrive; senza testo propone gli ultimi toccati.
   const [cercaContatto, setCercaContatto] = useState("");
   const indizi = open && canViewMarketingContacts && !contactId && !solaLettura
     ? suggerimentiContatto(title+" "+description) : [];
   const cercaContattoRitardata = useDebounce(cercaContatto, 300);
-  const { data: contattiTrovati = [], isFetching: cercandoContatti } = useQuery({
+  const { data: contattiTrovati = [], isFetching: cercandoContatti, isError: contattiNonLetti, refetch: rileggiContatti } = useQuery({
     queryKey: ["mkt-apt-contacts-search", companyId, user?.id, onlyAssigned, cercaContattoRitardata],
     queryFn: async () => {
       let query = supabase
@@ -333,10 +360,11 @@ function SchedaAppuntamento({
         .eq("company_id", companyId!)
         .is("deleted_at", null);
       for (const filtro of filtriRicercaContatti(cercaContattoRitardata)) query = query.or(filtro);
-      const { data } = await query.order("updated_at", { ascending: false }).limit(30);
+      const { data, error } = await query.order("updated_at", { ascending: false }).limit(30);
+      if (error) throw error;
       return data || [];
     },
-    enabled: open && contactPickerOpen && !!companyId,
+    enabled: open && (contactPickerOpen || (nuovoDaTelefono && !contactId)) && !!companyId,
     staleTime: 30 * 1000,
   });
 
@@ -439,7 +467,7 @@ function SchedaAppuntamento({
       if (!companyId || !calendarId || !dateStr) return [];
       const { data, error } = await supabase
         .from("appointments")
-        .select("id, title, appointment_time, formatted_address, lat, lng")
+        .select("id, title, appointment_time, appointment_end_time, formatted_address, lat, lng")
         .eq("company_id", companyId)
         .eq("calendar_id", calendarId)
         .eq("appointment_date", dateStr)
@@ -643,7 +671,9 @@ function SchedaAppuntamento({
     }
   }, [appleSync, googleSync]);
 
-  const handleSave = async () => {
+  // Dal telefono il titolo proposto e la via del cliente arrivano qui: lo stato del modulo non li ha ancora.
+  const handleSave = async (daTelefono?: { titolo: string; via: AddressData }) => {
+    const titolo = daTelefono?.titolo ?? title, via = daTelefono?.via ?? addressData;
     if (savingRef.current || solaLettura) return;
     const isBlocked = activeTab === "blocked";
 
@@ -651,7 +681,7 @@ function SchedaAppuntamento({
       toast({ title: t("Seleziona un calendario"), variant: "destructive" });
       return;
     }
-    if (!title.trim()) {
+    if (!titolo.trim()) {
       toast({ title: t("Inserisci un titolo"), variant: "destructive" });
       return;
     }
@@ -695,7 +725,7 @@ function SchedaAppuntamento({
 
       const payload: import("@/integrations/supabase/types").Database["public"]["Tables"]["appointments"]["Update"] = {
         company_id: companyId,
-        title: title.trim(),
+        title: titolo.trim(),
         description: description.trim() || null,
         appointment_date: format(appointmentDate, "yyyy-MM-dd"),
         appointment_time: startTime + ":00",
@@ -710,16 +740,16 @@ function SchedaAppuntamento({
         is_blocked_slot: isBlocked,
         internal_notes: internalNotes.trim() || null,
         // Address fields
-        address_line: addressData.address_line || null,
-        address_city: addressData.address_city || null,
-        address_postal_code: addressData.address_postal_code || null,
-        address_province: addressData.address_province || null,
-        address_country: addressData.address_country || "IT",
-        address_notes: addressData.address_notes || null,
-        formatted_address: addressData.formatted_address || null,
-        lat: addressData.lat ?? null,
-        lng: addressData.lng ?? null,
-        place_id: addressData.place_id || null,
+        address_line: via.address_line || null,
+        address_city: via.address_city || null,
+        address_postal_code: via.address_postal_code || null,
+        address_province: via.address_province || null,
+        address_country: via.address_country || "IT",
+        address_notes: via.address_notes || null,
+        formatted_address: via.formatted_address || null,
+        lat: via.lat ?? null,
+        lng: via.lng ?? null,
+        place_id: via.place_id || null,
         meeting_provider: effectiveMeetingProvider,
         meeting_url: effectiveMeetingUrl,
         meeting_status: effectiveMeetingProvider === "google_meet" ? (effectiveMeetingUrl ? "ready" : "pending")
@@ -774,7 +804,7 @@ function SchedaAppuntamento({
       // cerca negli «Appunti»: la nota nuova o cambiata va riportata anche lì.
       const testoNota = effectiveContactId
         ? testoNotaPerRegistro({
-            titolo: title,
+            titolo,
             data: format(appointmentDate, "yyyy-MM-dd"),
             ora: startTime,
             nota: internalNotes,
@@ -795,15 +825,15 @@ function SchedaAppuntamento({
           void queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
         }
       }
-      if (effectiveContactId && addressData.address_line && !mantieniIndirizzoContatto.current) {
+      if (effectiveContactId && via.address_line && !mantieniIndirizzoContatto.current) {
         await supabase
           .from("marketing_contacts")
           .update({
-            address: addressData.address_line,
-            city: addressData.address_city || null,
-            postal_code: addressData.address_postal_code || null,
-            province: addressData.address_province || null,
-            country: addressData.address_country || "Italia",
+            address: via.address_line,
+            city: via.address_city || null,
+            postal_code: via.address_postal_code || null,
+            province: via.address_province || null,
+            country: via.address_country || "Italia",
           })
           .eq("id", effectiveContactId)
           .eq("company_id", companyId);
@@ -852,9 +882,67 @@ function SchedaAppuntamento({
 
   const isBlocked = activeTab === "blocked";
 
+  // ── Telefono ── stessi dati e stessi salvataggi del modulo, una cosa per schermata.
+  const nomeContatto = selectedContact ? `${selectedContact.first_name} ${selectedContact.last_name || ""}`.trim() : nomeScelto;
+  const viaIntera = viaContatto?.address?.trim() ? [viaContatto.address, [viaContatto.postal_code, viaContatto.city].filter(Boolean).join(" "), viaContatto.province].map((x) => x?.trim()).filter(Boolean).join(", ") : "";
+  const doveAppuntamento = addressData.formatted_address || [addressData.address_line, addressData.address_city].filter(Boolean).join(", ");
+  // Senza un posto scritto si va dal cliente; non per una videochiamata.
+  const viaDiRipiego = !doveAppuntamento && meetingProvider === "none" ? viaIntera : "";
+  const vaDalCliente = !!viaIntera && (dalCliente ?? meetingProvider === "none");
+  const quandoTelefono = {
+    giorno: giornoScelto || oggiRoma(), oggi: oggiRoma(), inizio: startTime, fine: endTime,
+    durata: startTime && endTime ? timeToMin(endTime) - timeToMin(startTime) : 0,
+    impegni: sameDayAppointments.map((a) => ({ inizio: a.appointment_time?.slice(0, 5) ?? null, fine: a.appointment_end_time?.slice(0, 5) ?? null })),
+    onGiorno: (g: string) => setAppointmentDate(parseISO(g)),
+    onInizio: (o: string) => { const d = timeToMin(endTime) - timeToMin(startTime); setStartTime(o); setEndTime(addMinutesToTime(o, d > 0 ? d : selectedCalendar?.duration_minutes || 60)); },
+    onDurata: (m: number) => setEndTime(addMinutesToTime(startTime, m)),
+  };
+  // Chi fissa dal telefono di solito fissa per sé: il suo calendario e il suo nome, se non ha scelto altro.
+  const scegliPersonaTelefono = (id: string, nome: string) => {
+    setContactId(id); setNomeScelto(nome); setCercaContatto(""); setDalCliente(null);
+    if (!calendarId) { const miei = calendars.filter((c) => c.owner_id === user?.id); if (miei.length === 1) changeCalendar(miei[0].id); }
+    if (!assignedTo && !onlyAssigned && users.some((u) => u.id === user?.id)) setAssignedTo(user!.id);
+  };
+  const titoloTelefono = titoloScritto || title ? title : (nomeContatto ? t("Appuntamento con {nome}", { nome: nomeContatto }) : "");
+  const viaTelefono: AddressData = vaDalCliente ? { ...emptyAddress, address_line: viaContatto?.address ?? "", address_city: viaContatto?.city ?? "", address_postal_code: viaContatto?.postal_code ?? "",
+    address_province: viaContatto?.province ?? "", formatted_address: viaIntera } : addressData;
+  const apriModuloIntero = () => {
+    if (nuovoDaTelefono) { setTitle(titoloTelefono); setAddressData(viaTelefono); mantieniIndirizzoContatto.current = vaDalCliente; }
+    setModuloIntero(true);
+  };
+  const schermataTelefono = !semplice ? null : isEditing ? (
+    <DettaglioAppuntamentoTelefono
+      titolo={appointment?.title ?? ""} chi={nomeContatto} telefono={selectedContact?.phone ?? null}
+      dove={doveAppuntamento || viaDiRipiego}
+      naviga={linkNaviga(viaDiRipiego ? { intero: viaDiRipiego } : { intero: addressData.formatted_address, via: addressData.address_line, citta: addressData.address_city, cap: addressData.address_postal_code, provincia: addressData.address_province, lat: addressData.lat, lng: addressData.lng })}
+      stato={t(selectedStatusMeta.label)} annullato={status === "annullato"} venditore={[occupato?.first_name, occupato?.last_name].filter(Boolean).join(" ")}
+      nota={[appointment?.description, appointment?.internal_notes].filter(Boolean).join("\n\n")}
+      quando={quandoTelefono} giornoSalvato={appointment?.appointment_date ?? ""} inizioSalvato={appointment?.appointment_time?.slice(0, 5) ?? ""} fineSalvata={appointment?.appointment_end_time?.slice(0, 5) ?? ""}
+      avviso={avvisoOccupato} errore={timeError} modificabile={!solaLettura} inCorso={saving}
+      schedaContatto={selectedContact && canViewMarketingContacts ? linkContatto(routePrefix, selectedContact.id) : null}
+      // Si cambia solo l'ora: l'indirizzo dell'appuntamento non deve finire nella scheda del cliente.
+      onSposta={() => { mantieniIndirizzoContatto.current = true; void handleSave(); }}
+      onAnnullaSpostamento={() => { setAppointmentDate(appointment?.appointment_date ? parseISO(appointment.appointment_date) : undefined); setStartTime(appointment?.appointment_time?.slice(0, 5) || "09:00"); setEndTime(appointment?.appointment_end_time?.slice(0, 5) || addMinutesToTime(appointment?.appointment_time?.slice(0, 5) || "09:00", 30)); }}
+      onAnnulla={() => setDeleteConfirmOpen(true)} onModifica={apriModuloIntero} onChiudi={() => { if (!savingRef.current) onOpenChange(false); }}
+    />
+  ) : (
+    <FissaAppuntamentoTelefono
+      persona={nomeContatto} contattoScelto={!!contactId} cerca={cercaContatto} onCerca={setCercaContatto}
+      trovati={cercaContatto === cercaContattoRitardata ? contattiTrovati.map((c) => ({ id: c.id, nome: `${c.first_name} ${c.last_name || ""}`.trim(), nota: [c.phone, c.city].filter(Boolean).join(" · ") })) : []}
+      cercando={cercandoContatti || cercaContatto !== cercaContattoRitardata} erroreRicerca={contattiNonLetti} onRiprova={() => void rileggiContatti()}
+      onScegli={scegliPersonaTelefono} onCambiaPersona={() => { setContactId(""); setNomeScelto(""); }}
+      quando={quandoTelefono} titolo={titoloTelefono} onTitolo={(s) => { setTitoloScritto(true); setTitle(s); }}
+      calendari={calendars} calendario={calendarId} onCalendario={changeCalendar}
+      via={viaIntera} conVia={vaDalCliente} onConVia={setDalCliente}
+      avviso={avvisoOccupato} errore={timeError} inCorso={saving}
+      onSalva={() => { if (vaDalCliente) mantieniIndirizzoContatto.current = true; void handleSave({ titolo: titoloTelefono, via: viaTelefono }); }}
+      onTutto={apriModuloIntero} onTempoBloccato={() => setActiveTab("blocked")} onChiudi={() => { if (!savingRef.current) onOpenChange(false); }}
+    />
+  );
+
   return (
     <>
-    <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) onOpenChange(next); }}>
+    {schermataTelefono ?? <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) onOpenChange(next); }}>
       <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -1535,7 +1623,7 @@ function SchedaAppuntamento({
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
               {t("Annulla")}
             </Button>
-            <Button onClick={handleSave} disabled={saving || solaLettura || calendars.length === 0 || !!timeError} title={bloccoTitle} className="gap-2 max-sm:flex-1">
+            <Button onClick={() => void handleSave()} disabled={saving || solaLettura || calendars.length === 0 || !!timeError} title={bloccoTitle} className="gap-2 max-sm:flex-1">
               {saving && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
               {saving
                 ? t("Salvataggio...")
@@ -1550,7 +1638,7 @@ function SchedaAppuntamento({
           </div>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </Dialog>}
 
     {/* Delete confirmation dialog */}
     <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
@@ -1561,10 +1649,10 @@ function SchedaAppuntamento({
             {t("L'appuntamento resta nello storico segnato come «annullato» e viene tolto dai calendari collegati (Google, Apple). Lo ritrovi nel filtro «Annullati».")}
           </AlertDialogDesc>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={saving}>{t("Torna indietro")}</AlertDialogCancel>
+        <AlertDialogFooter className="max-md:flex-col-reverse max-md:gap-2">
+          <AlertDialogCancel disabled={saving} className="max-md:h-12 max-md:flex-none">{t("Torna indietro")}</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:h-12 max-md:flex-none"
             onClick={handleDelete}
             disabled={saving}
           >

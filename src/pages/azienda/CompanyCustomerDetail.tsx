@@ -46,7 +46,9 @@ import {
 } from "@/components/clients/CustomerBusinessTabs";
 import { RigaNumeri } from "@/components/clients/RigaNumeri";
 import { TestataScheda } from "@/components/clients/TestataScheda";
-import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
+import { AzioniContattoScheda, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
+import { AzioniPersonaTelefono } from "@/components/shared/ContattoTelefono";
+import { linkNaviga } from "@/lib/crm/telefono";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
 import { usePannelloDestro } from "@/hooks/usePannelloDestro";
 import { ColonneScheda } from "@/components/clients/ColonneScheda";
@@ -517,9 +519,12 @@ export default function CompanyCustomerDetail() {
         )}
 
         {/* Quick action mobile (sotto l'header) */}
-        <AzioniContattoSchedaMobile
-          telefono={customer.phone ?? null}
+        <AzioniPersonaTelefono
+          className="mt-2 md:hidden"
+          telefono={customer.phone}
           email={customerEmailClean}
+          naviga={linkNaviga({ via: customer.address, citta: customer.city, cap: customer.postal_code, provincia: customer.province })
+            ?? linkNaviga({ via: customer.site_address, citta: customer.site_city, cap: customer.site_postal_code, provincia: customer.site_province })}
           onEmail={openCompose}
           onAppuntamento={() => setAppointmentDialogOpen(true)}
         />

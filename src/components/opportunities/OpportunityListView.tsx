@@ -23,7 +23,10 @@ import { useUpdateOpportunityStage, usePipelines, type RiepilogoOpportunita } fr
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { GruppoFiltri, RigaMobile, SceltaFiltro } from "@/components/mobile/FiltriMobile";
+import { CambiaFaseTelefono, TrattativeTelefono } from "./telefono/TrattativeTelefono";
+import { useNavigate } from "react-router-dom";
+import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
+import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "sonner";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -67,6 +70,10 @@ interface ListProps {
   /** «Seleziona per fase»: tutte le opportunità della fase, anche non caricate. */
   onSelectStage?: (stageId: string, selected: boolean) => void;
   canEdit?: boolean;
+  /** Solo telefono: la pipeline aperta, «Le mie» acceso, si sta cercando o filtrando. */
+  pipelineId?: string | null;
+  soloMie?: boolean;
+  cerca?: boolean;
 }
 
 export const OpportunityListView = memo(function OpportunityListView({
@@ -84,6 +91,9 @@ export const OpportunityListView = memo(function OpportunityListView({
   onSelectMany,
   onSelectStage,
   canEdit = true,
+  pipelineId = null,
+  soloMie = false,
+  cerca = false,
 }: ListProps) {
   const t = useT();
   const isMobile = useIsMobile();
@@ -102,6 +112,9 @@ export const OpportunityListView = memo(function OpportunityListView({
   } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const updateStage = useUpdateOpportunityStage();
+  const navigate = useNavigate();
+  const prefisso = useMarketingRoutePrefix();
+  const { canViewMarketingAppointments } = usePermissions();
   const { data: pipelines = [] } = usePipelines();
 
   const pipelineCorrente = useMemo(() => {
@@ -162,6 +175,11 @@ export const OpportunityListView = memo(function OpportunityListView({
             cambiaPipeline
               ? t("Spostata in \"{pipeline}\" — {fase}", { pipeline: pipelineScelta.name, fase: targetStage?.name ?? t("fase") })
               : t("Spostata in \"{fase}\"", { fase: targetStage?.name ?? t("fase") }),
+            // Col pollice si sbaglia fase: sul telefono si torna indietro con un tocco.
+            isMobile ? { action: { label: t("Annulla"), onClick: () => updateStage.mutate({
+              id: moveOpp.id, stage_id: moveOpp.stage_id, auto_status: moveOpp.status,
+              ...(cambiaPipeline ? { pipeline_id: moveOpp.pipeline_id } : {}),
+            }) } } : undefined,
           );
           setMoveOpp(null);
           setMovePipelineId(null);
@@ -235,105 +253,25 @@ export const OpportunityListView = memo(function OpportunityListView({
 
   return (
     <>
-      {/* ── MOBILE: righe con filtro per fase ──
-          Solo su mobile (prima c'erano entrambe e una delle due nascosta dal
-          CSS: su desktop centinaia di schede invisibili nella pagina).
-          Il selettore nativo mostra il nome e il conteggio di ogni fase.
-          Nelle righe ci sono nome, fase e
-          contatto a sinistra, valore e stato a destra. Via le schede da
-          quattro righe con etichette, iniziali del venditore e tag: tutto
-          nella scheda che si apre col tocco. */}
+      {/* ── TELEFONO ── le fasi in fila e le schede sotto; da computer la tabella qui sotto. */}
       {isMobile && (
-      <div className="flex flex-col gap-2">
-        <GruppoFiltri>
-          <SceltaFiltro
-            titolo={t("Fase")}
-            valore={mobileStageId ?? "all"}
-            onScegli={(value) => setMobileStageId(value === "all" ? null : value)}
-            scelte={[
-              { value: "all", label: `Tutte (${formatCount(totaleTutte)})` },
-              ...stages.map(({ id, name }) => ({ value: id, label: `${name} (${formatCount(stageAgg[id]?.count ?? 0)})` })),
-            ]}
-          />
-        </GruppoFiltri>
-
-        {isLoading && mobileOpportunities.length === 0 ? (
-          <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card" aria-busy="true">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-2.5 px-3 py-2.5">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <Skeleton className="h-3.5 w-2/5" />
-                  <Skeleton className="h-3 w-3/5" />
-                </div>
-                <Skeleton className="h-4 w-14 shrink-0" />
-              </div>
-            ))}
-          </div>
-        ) : mobileOpportunities.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-muted-foreground">
-            {t("Nessuna opportunità in questa fase")}
-          </p>
-        ) : (
-          <>
-          <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card">
-            {mobileOpportunities.map((opp: any) => {
-              const contact = opp.marketing_contacts;
-              const fullName = contact
-                ? `${contact.first_name || ""} ${contact.last_name || ""}`.trim()
-                : "";
-              // Due righe con l'essenziale (segnalazione del founder, 23/11/2026): il titolo spesso è
-              // «Lavoro — Cliente» e da telefono si tagliava; sopra il lavoro, sotto cliente, città e
-              // da quanto è ferma (giorni dall'ultimo aggiornamento).
-              const nomeIntero = opp.name || fullName || t("Senza nome");
-              const separato = fullName && nomeIntero.includes(" — ") && nomeIntero.toLocaleLowerCase("it-IT").endsWith(fullName.toLocaleLowerCase("it-IT"));
-              const titolo = separato ? nomeIntero.slice(0, nomeIntero.lastIndexOf(" — ")) : nomeIntero;
-              const giorniFermo = opp.updated_at ? Math.floor((Date.now() - new Date(opp.updated_at).getTime()) / 86_400_000) : null;
-              const statusInfo = STATUS_MAP[opp.status] || STATUS_MAP.open;
-              const coloreStato =
-                opp.status === "won" ? "text-green-700" : opp.status === "lost" ? "text-red-600" : "text-muted-foreground";
-              return (
-                <RigaMobile
-                  key={opp.id}
-                  onClick={() => setSelectedOpp(opp)}
-                  sinistra={
-                    opp.status === "open"
-                      ? <DealHealthBadge opportunity={opp} compact className="shrink-0" />
-                      : undefined
-                  }
-                  titolo={titolo}
-                  sottotitolo={[
-                    mobileStageId ? null : stageMap[opp.stage_id],
-                    fullName && !titolo.toLocaleLowerCase("it-IT").includes(fullName.toLocaleLowerCase("it-IT")) ? fullName : null,
-                    contact?.city || null,
-                    giorniFermo == null ? null : giorniFermo === 0 ? "oggi" : giorniFermo === 1 ? "ieri" : `${giorniFermo} gg fa`,
-                  ].filter(Boolean).join(" · ") || undefined}
-                  // formatCount: punto delle migliaia anche a 4 cifre («6.800», non «6800»).
-                  valore={commercialValueVisible(opp) ? (Number(opp.value) ? `€ ${formatCount(Math.round(Number(opp.value)))}` : undefined) : t("Valore riservato")}
-                  stato={opp.status !== "open" ? <span className={coloreStato}>{t(statusInfo.label)}</span> : undefined}
-                />
-              );
-            })}
-          </div>
-          {(hasMore || isLoadingMore) && (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full text-sm"
-              disabled={isLoadingMore}
-              onClick={() => onLoadMore?.()}
-            >
-              {isLoadingMore
-                ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("Carico altre…")}</>
-                : <>{t("Mostra altre · {n} di {totale}", { n: formatCount(mobileOpportunities.length), totale: formatCount(mobileStageId ? (stageAgg[mobileStageId]?.count ?? 0) : totaleTutte) })}</>}
-            </Button>
-          )}
-          </>
-        )}
-      </div>
+        <TrattativeTelefono
+          fasi={stages} fase={mobileStageId} onFase={setMobileStageId}
+          trattative={mobileOpportunities} perFase={riepilogo ? stageAgg : null} totale={riepilogo ? totaleTutte : null}
+          caricamento={isLoading} altre={hasMore || isLoadingMore} caricaAltre={isLoadingMore ? undefined : onLoadMore}
+          pipelineId={pipelineId} soloMie={soloMie} cerca={cerca} modificabile={canEdit}
+          onApri={setSelectedOpp} onSposta={apriSpostamento}
+          onAppuntamento={canEdit && canViewMarketingAppointments ? (o) => navigate(`${prefisso}/calendario?fissa=${o.contact_id}`) : undefined}
+        />
       )}
 
       {/* ── Quick-move Sheet (mobile + desktop) ── */}
-      <Sheet open={moveOpp != null} onOpenChange={(v) => { if (!v) { setMoveOpp(null); setMovePipelineId(null); } }}>
+      {isMobile && moveOpp && <CambiaFaseTelefono
+        trattativa={moveOpp} fasi={fasiDaMostrare} attuale={pipelineScelta?.id === pipelineCorrente?.id ? moveOpp.stage_id : null}
+        pipeline={pipelines} pipelineScelta={pipelineScelta?.id ?? null} onPipeline={setMovePipelineId}
+        inCorso={updateStage.isPending} onScegli={handleQuickMove} onChiudi={() => { setMoveOpp(null); setMovePipelineId(null); }}
+      />}
+      <Sheet open={!isMobile && moveOpp != null} onOpenChange={(v) => { if (!v) { setMoveOpp(null); setMovePipelineId(null); } }}>
         <SheetContent side="bottom" className="max-h-[70vh] flex flex-col">
           <SheetHeader>
             <SheetTitle>{t("Sposta opportunità")}</SheetTitle>

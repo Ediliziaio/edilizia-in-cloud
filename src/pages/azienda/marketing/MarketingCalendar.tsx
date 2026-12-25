@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useIsAdminMarketing } from "@/hooks/useMarketingRoutePrefix";
+import { StrisciaGiorni } from "@/components/programmazione/telefono/GiornataTelefono";
+import { oggiRoma } from "@/lib/opportunitaAgenda";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   startOfWeek,
@@ -208,7 +210,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     staleTime: 2 * 60 * 1000,
   });
 
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [wide, setWide] = useState(false);
   const [hideFilters, setHideFilters] = useViewPreference<boolean>("calendar.hideFilters", false);
   const [larghezzaFiltri, setLarghezzaFiltri] = useViewPreference<number>("calendar.filtersWidth", FILTRI_PREDEFINITA, larghezzaFiltriValida);
@@ -233,6 +235,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
   const [propostaMappa, setPropostaMappa] = useState<PropostaAppuntamentoMappa>();
   const [defaultDate, setDefaultDate] = useState<string | undefined>();
   const [defaultTime, setDefaultTime] = useState<string | undefined>();
+  const [contattoDaFissare, setContattoDaFissare] = useState<string | undefined>();
   const [syncingExternal, setSyncingExternal] = useState(false);
   // Dettaglio evento esterno (busy slot Google/Apple) aperto al click.
   const [busySlotDetail, setBusySlotDetail] = useState<BusySlotDetail | null>(null);
@@ -866,6 +869,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       return;
     }
     setEditingAppointment(null);
+    setContattoDaFissare(undefined);
     setPropostaMappa(proposta);
     setDefaultDate(date ? format(date, "yyyy-MM-dd") : undefined);
     setDefaultTime(hour !== undefined ? `${String(hour).padStart(2, "0")}:${String(minute ?? 0).padStart(2, "0")}` : undefined);
@@ -935,6 +939,19 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     });
     return () => window.cancelAnimationFrame(frame);
   }, [companyId, linkedId, dialogOpen, appuntamentiInCaricamento, appointmentsError, filteredAppointments, openEditDialog]);
+
+  // «Fissa un appuntamento» da una trattativa o da un contatto, sul telefono: ?fissa=<contatto>.
+  const daFissare = searchParams.get("fissa");
+  useEffect(() => {
+    if (!daFissare || loadingCalendars || permissions.isLoading) return;
+    const attesa = window.setTimeout(() => {
+      setSearchParams((attuali) => { const p = new URLSearchParams(attuali); p.delete("fissa"); return p; }, { replace: true });
+      if (!/^[0-9a-f-]{36}$/i.test(daFissare)) return;
+      openNewDialog();
+      setContattoDaFissare(daFissare);
+    }, 0);
+    return () => window.clearTimeout(attesa);
+  }, [daFissare, loadingCalendars, permissions.isLoading, setSearchParams, openNewDialog]);
 
   const apriSchedaMappa = async (id: string, proposta?: PropostaAppuntamentoMappa) => {
     const { data, error } = await supabase.from("appointments").select("*")
@@ -1260,7 +1277,14 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
   const filtriScelti = activeFilterCount > 0 || !!statoMappa.state.risorsa || !!statoMappa.state.stato;
   const ultimoAggiornamento = googleSync.connection?.last_sync_at
     ? `${tr("Il mio Google Calendar")} · ${tr("Ultimo aggiornamento")} ${format(parseISO(googleSync.connection.last_sync_at), "dd/MM/yyyy HH:mm")}` : undefined;
-  const richiami = !isAdminContext && <AgendaRichiami giorno={format(currentDate, "yyyy-MM-dd")} className={cn(BOTTONE_SECONDARIO, "max-sm:h-9 max-sm:rounded-full")} />;
+  // Sul telefono sta sotto la giornata: prima gli appuntamenti, poi di chi sono i colori.
+  const legenda = calendars.length > 0 && (
+    <LegendaCalendario voci={calendars.map((c, i) => ({
+      id: c.id, nome: c.name, acceso: selectedCalendarIds.includes(c.id), onCambia: () => handleToggleCalendar(c.id),
+      colori: [(CALENDAR_COLOR_PRESETS.find((p) => p.token === c.color) ?? CALENDAR_COLOR_PRESETS[i % 6]).swatch],
+    }))} />
+  );
+  const richiami = !isAdminContext && <AgendaRichiami giorno={format(currentDate, "yyyy-MM-dd")} className={cn(BOTTONE_SECONDARIO, "max-sm:h-11 max-sm:rounded-full")} />;
 
   return (
     <PaginaAzienda
@@ -1291,7 +1315,8 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       nuovo={hasCalendars || loadingCalendars ? {
         etichetta: tr("Nuovo appuntamento"),
         breve: tr("Nuovo"),
-        onClick: () => openNewDialog(),
+        // Dal telefono si parte dal giorno che si sta guardando.
+        onClick: () => openNewDialog(telefono && activeTab === "calendar" && calendarView === "day" ? currentDate : undefined),
         disabled: loadingCalendars || !!calendarsError || permissions.solaLettura,
         title: permissions.solaLettura ? tr("Sei in sola lettura") : undefined,
       } : (
@@ -1302,7 +1327,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
         </Button>
       )}
     >
-      {telefono ? (
+      {telefono ? (headerStats.unassigned > 0 || headerStats.conflicts > 0 || activeTab !== "calendar") && (
         // Quanti oggi e, solo se ce ne sono, quanti da assegnare e in conflitto (toccati, filtrano).
         <KpiMobili coda={richiami} voci={[
           { label: tr("Oggi"), valore: headerStats.todayCount ?? "—", tono: "text-[color:var(--blu)]", onClick: goToday },
@@ -1442,18 +1467,21 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 <PanelRightOpen/></Button>}
             </>}
           >
-              <ComandiPeriodo giorno={currentDate} etichetta={dateLabel} oggi={oggiInVista} onOggi={goToday} onIndietro={goPrev} onAvanti={goNext} onGiorno={setCurrentDate} />
-              <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:contents">
+              {telefono && calendarView !== "month" ? <div className="w-full"><StrisciaGiorni giorno={format(currentDate, "yyyy-MM-dd")} oggi={oggiRoma()} onGiorno={(g) => setCurrentDate(parseISO(g))} /></div>
+                : <ComandiPeriodo giorno={currentDate} etichetta={dateLabel} oggi={oggiInVista} onOggi={goToday} onIndietro={goPrev} onAvanti={goNext} onGiorno={setCurrentDate} />}
+              <div className="flex items-center gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-between sm:contents">
               {/* Da telefono: prima l'elenco della giornata, poi le ore e il mese. */}
-              {telefono && <VisteElenco label={tr("Periodo del calendario")} valore={calendarView === "month" ? "month" : oreTelefono ? "ore" : "day"}
+              {telefono && <VisteElenco className="[&_button]:min-h-11 [&_button]:px-3" label={tr("Periodo del calendario")} valore={calendarView === "month" ? "month" : oreTelefono ? "ore" : "day"}
                 onCambia={(v) => { setOreTelefono(v === "ore"); setCalendarView(v === "month" ? "month" : "day"); }}
                 viste={[{ id: "day", nome: tr("Elenco") }, { id: "ore", nome: tr("Orari") }, { id: "month", nome: tr("Mese") }]} />}
+              {/* Senza niente da sistemare la fascia dei numeri non c'è: i richiami stanno qui, accanto ai filtri. */}
+              {telefono && headerStats.unassigned === 0 && headerStats.conflicts === 0 && richiami}
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
                   <Button
                     variant="outline"
                     size="sm"
-                    className={cn(BOTTONE_SECONDARIO, "max-sm:h-9 xl:hidden")}
+                    className={cn(BOTTONE_SECONDARIO, "max-sm:h-11 xl:hidden")}
                     aria-label={tr("Apri filtri")}
                   >
                     <SlidersHorizontal />
@@ -1518,12 +1546,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 </button>
               )}
           </BarraElenco>
-          {calendars.length > 0 && (
-            <LegendaCalendario voci={calendars.map((c, i) => ({
-              id: c.id, nome: c.name, acceso: selectedCalendarIds.includes(c.id), onCambia: () => handleToggleCalendar(c.id),
-              colori: [(CALENDAR_COLOR_PRESETS.find((p) => p.token === c.color) ?? CALENDAR_COLOR_PRESETS[i % 6]).swatch],
-            }))} />
-          )}
+          {!telefono && legenda}
           {/* Colonna dei filtri a destra solo da 1280: tra 768 e 1280 lasciava al calendario 436px. Lì i filtri si
               aprono dal bottone «Filtri», come sul telefono. */}
           <div className={cn("grid grid-cols-1 gap-3 overflow-hidden",
@@ -1604,7 +1627,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
               <AgendaGiorno giorno={currentDate} colorMap={calendarColorMap} conflitti={headerStats.conflictIds}
                 appuntamenti={displayAppointments.filter((a) => a.appointment_date === format(currentDate, "yyyy-MM-dd"))}
                 occupati={filteredBusySlots.filter((o) => dataRomaISO(o.start_at) === format(currentDate, "yyyy-MM-dd"))}
-                onApri={openEditDialog} onNuovo={permissions.solaLettura ? undefined : () => openNewDialog(currentDate)} onApriOccupato={handleClickBusySlot} />
+                onApri={openEditDialog} onApriOccupato={handleClickBusySlot} />
             ) : calendarView === "day" ? (
               <MarketingCalendarDayView
                 date={currentDate}
@@ -1655,6 +1678,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
             </div>
           </div>
         </div>
+          {telefono && legenda}
         </div>
       )}
 
@@ -1696,6 +1720,8 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
         propostaMappa={propostaMappa}
         defaultDate={defaultDate}
         defaultTime={defaultTime}
+        defaultContactId={contattoDaFissare}
+        schermateTelefono
       />
 
       {avviso}
