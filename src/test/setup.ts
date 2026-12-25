@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom";
+import { configure } from "@testing-library/dom";
 import { beforeEach } from "vitest";
 import { svuotaTutteLeMemorie } from "@/lib/memorieDaSvuotare";
 
@@ -11,6 +12,9 @@ if (process.env.EIC_TEST_DB_VERO !== "1") {
   import.meta.env.VITE_SUPABASE_URL = "http://127.0.0.1:54321";
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY = "test-publishable-key";
 }
+
+// Un secondo (il valore di serie) non basta su un computer carico: cadeva ogni volta una prova diversa. Chi trova subito non aspetta.
+configure({ asyncUtilTimeout: 4000 });
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
