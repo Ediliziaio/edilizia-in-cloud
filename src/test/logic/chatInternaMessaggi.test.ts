@@ -5,7 +5,7 @@ import { leggiUscita, mettiInUscita, riprendiUscita, riprovaUscita, togliDaUscit
 import { svuotaTutteLeMemorie } from "@/lib/memorieDaSvuotare";
 
 const m = (id: string, sender_id: string, created_at: string) => ({ id, sender_id, created_at });
-const uscita = (id: string, canale = "c1") => ({ id, canale, companyId: "az", userId: "io", testo: id, rispostaA: null, file: null });
+const uscita = (id: string, canale = "c1") => ({ id, canale, companyId: "az", userId: "io", testo: id, rispostaA: null as string | null, file: null as File | null });
 
 beforeEach(() => { sessionStorage.clear(); svuotaTutteLeMemorie(); });
 

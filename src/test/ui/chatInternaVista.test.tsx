@@ -50,7 +50,7 @@ describe("Colonna dei messaggi", () => {
   it("aperta dal programma, o con l'elenco davanti, non segna letto", () => {
     altezza = 300; // sta tutto nella finestra
     const onLetto = vi.fn();
-    const props = { ...base, onLetto, messaggi: [msg(1)], ultimaLettura: null };
+    const props: VistaMessaggiProps = { ...base, onLetto, messaggi: [msg(1)], ultimaLettura: null };
     const { rerender } = render(<VistaMessaggi {...props} siLegge={false} />);
     expect(onLetto).not.toHaveBeenCalled();
     rerender(<VistaMessaggi {...props} siLegge />);

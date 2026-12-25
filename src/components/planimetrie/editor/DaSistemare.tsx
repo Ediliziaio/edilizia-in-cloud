@@ -56,10 +56,10 @@ export function IndicatoreDaSistemare({ voci, onVai, onScala, stimate = 0, onSti
       onCloseAutoFocus={e => e.preventDefault()}>
       <p className="px-1.5 pb-1 text-sm font-semibold">{t("Cosa manca o non torna")}</p>
       {n === 0 && <p className="px-1.5 pb-2 text-xs text-muted-foreground">{t("Stanze chiuse, porte e finestre sulle loro pareti, nessuna misura stimata.")}</p>}
-      {([onScala && ["scala", t("La scala del disegno è da confermare: basta una lunghezza che conosci."), onScala],
-        stimate > 0 && ["stimate", t("Misure ancora stimate: {n}. Controllale una alla volta.", { n: stimate }), onStimate]] as const).map(r => r && <button key={r[0]} type="button" disabled={!r[2]}
-        onClick={() => scegli(() => r[2]?.())} className="flex min-h-11 w-full items-start gap-2 rounded-md px-1.5 py-2 text-left text-xs leading-snug outline-none enabled:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-        <Ruler className="mt-px size-4 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" /><span className="flex-1">{r[1]}</span><ChevronRight className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {([onScala && { id: "scala", testo: t("La scala del disegno è da confermare: basta una lunghezza che conosci."), vai: onScala },
+        stimate > 0 && { id: "stimate", testo: t("Misure ancora stimate: {n}. Controllale una alla volta.", { n: stimate }), vai: onStimate }]).map(r => r && <button key={r.id} type="button" disabled={!r.vai}
+        onClick={() => scegli(() => r.vai?.())} className="flex min-h-11 w-full items-start gap-2 rounded-md px-1.5 py-2 text-left text-xs leading-snug outline-none enabled:hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+        <Ruler className="mt-px size-4 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" /><span className="flex-1">{r.testo}</span><ChevronRight className="mt-px size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>)}
       <ElencoDaSistemare voci={voci} onVai={v => scegli(() => onVai(v))} />
       {onCompletezza && <Button type="button" variant="ghost" size="sm" className="mt-1 min-h-10 w-full justify-start border-t px-1.5" onClick={() => scegli(onCompletezza)}>

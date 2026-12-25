@@ -19,14 +19,18 @@ export function UltimePiante({ companyId }: { companyId: string }) {
       <h2 className="text-base font-semibold">{t("Riprendi una pianta")}</h2>
       <Link to={percorsiPlanimetrie.elenco} className="text-sm text-primary hover:underline max-md:hidden">{t("Tutte le planimetrie")}</Link>
     </div>
-    <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4">{ultime.map((p) => <li key={p.id}>
+    <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4">{ultime.map((p) => {
+      const a = anteprime.data?.[p.id];
+      const vuota = !!a && !a.tavola && a.stanze === 0;
+      return <li key={p.id}>
       <Link to={percorsiPlanimetrie.modifica(p.id)} className="block overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <AnteprimaPianta anteprima={anteprime.data?.[p.id]} titolo={p.titolo} caricando={anteprime.isLoading} vuota={!p.stanze && !p.tavola} compact className="h-24 p-2" />
+        <AnteprimaPianta anteprima={vuota ? undefined : a} titolo={p.titolo} caricando={anteprime.isLoading} vuota={vuota} compact className="h-24 p-2" />
         <span className="block border-t px-3 py-2">
           <span className="block truncate text-sm font-medium">{p.titolo}</span>
           <span className="block text-xs text-muted-foreground">{new Date(p.updated_at).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" })}</span>
         </span>
       </Link>
-    </li>)}</ul>
+    </li>;
+    })}</ul>
   </section>;
 }

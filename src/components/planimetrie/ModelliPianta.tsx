@@ -16,7 +16,7 @@ const MODELLI = [
 /** Del modello serve la casa com'è: il progetto di prova e gli appunti che contiene non sono di chi parte da qui. */
 export function documentoDaModello(modello: unknown, titolo: string): Planimetria {
   const { riferimenti: _appunti, ...doc } = structuredClone(modello) as Planimetria;
-  return { ...doc, titolo, livelli: doc.livelli.map((l) => ({ ...l, proposte: [],
+  return { ...doc, titolo, livelli: doc.livelli.map((l) => ({ ...l, proposte: [] as typeof l.proposte,
     // Nel trilocale d'esempio la cucina è girata di traverso e attraversa la parete: qui sta lungo il muro.
     fatto: { ...l.fatto, elementi: l.fatto.elementi?.map((e) => e.tipo === "cucina_lineare" && e.profondita > e.larghezza && e.rotazione === 90 ? { ...e, rotazione: 0 } : e) },
   })) };
