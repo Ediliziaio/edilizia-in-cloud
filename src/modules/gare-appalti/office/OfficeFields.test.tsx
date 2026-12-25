@@ -9,16 +9,16 @@ function Form(){
  const [values,setValues]=useState<Record<string,{value:string}>>({});
  return <OfficeFields questions={questions} values={values} renderQuestion={q=><label key={q.key}>{q.label}<input aria-label={q.label} value={values[q.key]?.value||''} onChange={event=>setValues(old=>({...old,[q.key]:{value:event.target.value}}))}/></label>}/>;
 }
-it('divide i campi in passaggi brevi senza perdere i valori cambiando pagina',()=>{
+it('chiede un dato per volta senza perdere i valori andando avanti e indietro',()=>{
  render(<Form/>);
- expect(screen.getAllByRole('textbox')).toHaveLength(9);
+ expect(screen.getAllByRole('textbox')).toHaveLength(2);
  fireEvent.change(screen.getByLabelText('Dato 1'),{target:{value:'Impresa di prova'}});
- fireEvent.click(screen.getByRole('button',{name:'Prossimi dati'}));
+ fireEvent.click(screen.getByRole('button',{name:'Avanti'}));
  expect(screen.queryByLabelText('Dato 1')).not.toBeInTheDocument();
- expect(screen.getByLabelText('Dato 9')).toBeVisible();
- fireEvent.click(screen.getByRole('button',{name:'Precedenti'}));
+ expect(screen.getByLabelText('Dato 2')).toBeVisible();
+ fireEvent.click(screen.getByRole('button',{name:'Indietro'}));
  expect(screen.getByLabelText('Dato 1')).toHaveValue('Impresa di prova');
- expect(screen.getByText('1/17 campi valorizzati · 16 obbligatori da completare')).toBeVisible();
+ expect(screen.getByText('1 di 17 compilati · 16 obbligatori da completare')).toBeVisible();
 });
 it('trova direttamente un campo e distingue obbligatori vuoti da campi già compilati',()=>{
  render(<Form/>);
@@ -29,4 +29,12 @@ it('trova direttamente un campo e distingue obbligatori vuoti da campi già comp
  fireEvent.change(screen.getByLabelText('Campi da mostrare'),{target:{value:'missing'}});
  expect(screen.queryByLabelText('Dato 1')).not.toBeInTheDocument();
  expect(screen.getByLabelText('Dato 2')).toBeVisible();
+});
+it('il dato aperto resta al suo posto anche quando si mostrano solo gli obbligatori vuoti',()=>{
+ render(<Form/>);
+ fireEvent.change(screen.getByLabelText('Campi da mostrare'),{target:{value:'missing'}});
+ fireEvent.change(screen.getByLabelText('Dato 1'),{target:{value:'Prima lettera'}});
+ expect(screen.getByLabelText('Dato 1')).toHaveValue('Prima lettera');
+ fireEvent.click(screen.getByRole('button',{name:'Tutti insieme'}));
+ expect(screen.getAllByRole('textbox')).toHaveLength(18);
 });

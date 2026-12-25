@@ -20,7 +20,6 @@
 .gare-app .ga-notice { background: var(--scelta-fondo); border-color: var(--scelta-bordo); border-radius: 9px; }
 .gare-app .ga-record { border-color: hsl(var(--border)); border-radius: 10px; }
 .gare-app .ga-record:hover { border-color: hsl(var(--border)); background: hsl(var(--muted) / .4); }
-.gare-app.ga-dialog { background: white; }
 .gare-app .ga-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
 .gare-app .ga-donut-layout { display: flex; align-items: center; gap: 12px; min-height: 164px; }
 .gare-app .ga-ring { position: relative; width: 160px; height: 160px; flex-shrink: 0; }
@@ -387,12 +386,6 @@
 .gare-app .ga-xml-content>section p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.8; color: hsl(var(--muted-foreground)); margin-top: 8px; }
 .gare-app .ga-xml-content>section.is-focused { outline: 2px solid var(--scelta-bordo); outline-offset: 2px; }
 .gare-app .ga-xml-raw { margin-top: 10px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; color: hsl(var(--muted-foreground)); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 7px; }
-.gare-app .ga-citation { border: 1px solid hsl(var(--border)); border-radius: 7px; padding: 9px 11px; margin-top: 10px; background: hsl(var(--muted) / .4); font-size: 12px; }
-.gare-app .ga-citation-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.gare-app .ga-citation-top button { color: var(--blu, hsl(var(--primary))); text-align: left; text-decoration: underline; }
-.gare-app .ga-citation details { margin-top: 6px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-citation summary { cursor: pointer; font-size: 12px; }
-.gare-app .ga-citation blockquote { margin-top: 7px; line-height: 1.7; }
 @media (max-width: 900px) {
   .gare-app.ga-review-dialog { padding: 17px; width: calc(100vw - 20px); height: 94dvh; }
   .gare-app .ga-review-pane-switch { display: flex; gap: 6px; border-radius: 7px; background: hsl(var(--muted) / .7); padding: 4px; }
@@ -503,7 +496,7 @@
 .gare-app .ga-origin-asset { display: flex; gap: 8px; align-items: flex-start; color: hsl(var(--muted-foreground)); font-size: 13px; }
 .gare-app .ga-origin-asset svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 3px; color: hsl(var(--gare-verde)); }
 .gare-app .ga-origin-history { font-size: 12px; color: hsl(var(--muted-foreground)); border-top: 1px solid hsl(var(--border)); padding-top: 9px; margin-top: 12px; }
-.gare-app .ga-origin-diff { display: grid; gap: 5px; padding: 10px; margin-top: 8px; border-radius: 7px; border: 1px solid hsl(var(--border)); background: white; }
+.gare-app .ga-origin-diff { display: grid; gap: 5px; padding: 10px; margin-top: 8px; border-radius: 7px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
 .gare-app .ga-origin-diff strong { color: hsl(var(--muted-foreground)); }
 .gare-app .ga-origin-diff p { font-size: 12px; overflow-wrap: anywhere; color: hsl(var(--muted-foreground)); }
 @media (max-width:900px) {
@@ -567,15 +560,8 @@
 .gare-app .ga-chart-empty svg { grid-row: 1 / 3; }
 .gare-app .ga-dossier-heading { margin-bottom: 4px; font-size: 12px; }
 .gare-app .ga-dossier-meta { font-size: 12px; }
-.gare-app .ga-file-record { padding: 11px 12px; gap: 11px; }
-.gare-app .ga-file-record h3 { font-size: 14px; line-height: 1.5; }
-.gare-app .ga-file-operator { margin-top: 3px; font-size: 12px; line-height: 1.5; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-file-operator span { color: hsl(var(--muted-foreground)); }
-.gare-app .ga-file-record>div:last-child { align-items: flex-start; }
-.gare-app .ga-file-record>div:last-child>details { font-size: 12px; }
 @media (max-width:600px) {
   .gare-app .ga-next-action { padding: 13px; }
-  .gare-app .ga-file-record>div:last-child { width: 100%; padding-left: 0; }
 }
 .gare-app .ga-task-panel .ga-empty>div, .gare-app .ga-communications-panel .ga-empty>div { margin-left: 0; margin-right: 0; }
 @media (max-width:600px) {
@@ -822,9 +808,9 @@
 .gare-app .ga-office-fields h4 { color: hsl(var(--foreground)); }
 .gare-app .ga-office-fields>header p, .gare-app .ga-office-fields>header>span, .gare-app .ga-office-fields>footer>span { font-size: 12px; color: hsl(var(--muted-foreground)); margin-top: 4px; }
 .gare-app .ga-office-field-filters { display: flex; gap: 10px; margin: 14px 0; }
-.gare-app .ga-office-field-filters>label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 0 10px; background: white; color: hsl(var(--muted-foreground)); }
+.gare-app .ga-office-field-filters>label { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 0 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); }
 .gare-app .ga-office-field-filters input { height: 38px; min-width: 0; width: 100%; font-size: 13px; background: transparent; outline: none; }
-.gare-app .ga-office-field-filters select { border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 0 10px; background: white; font-size: 12px; }
+.gare-app .ga-office-field-filters select { border: 1px solid hsl(var(--border)); border-radius: 8px; padding: 0 10px; background: hsl(var(--card)); font-size: 12px; }
 .gare-app .ga-office-fields>footer { padding-top: 14px; margin-top: 14px; border-top: 1px solid hsl(var(--border)); }
 .gare-app .ga-office-field-empty { padding: 22px; font-size: 13px; text-align: center; color: hsl(var(--muted-foreground)); }
 @media (max-width:700px) {
@@ -990,11 +976,6 @@
 .gare-app .ga-ai-follow span { min-width: 0; overflow-wrap: anywhere; }
 .gare-app.ga-dialog:has(.ga-source-reader) { display: flex; flex-direction: column; gap: 12px; width: calc(100vw - 32px); max-width: 1500px; max-height: 94dvh; overflow: hidden; padding: 20px; }
 .ga-source-reader { min-height: 0; display: flex; flex: 1; flex-direction: column; gap: 12px; overflow: auto; color: hsl(var(--foreground)); }
-.ga-reader-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 10px; background: hsl(var(--primary)); color: white; }
-.ga-reader-banner strong { display: block; font-size: 16px; }
-.ga-reader-banner small { display: block; margin-top: 3px; font-size: 12px; color: hsl(var(--card)); }
-.ga-reader-metric { padding-left: 14px; border-left: 1px solid hsl(var(--gare-rosso) / .3); font-size: 12px; }
-.ga-reader-metric b { display: block; font-size: 18px; }
 .ga-source-reader>* { flex-shrink: 0; }
 .ga-reader-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ga-reader-search { position: relative; min-width: 180px; flex: 1; }
@@ -1009,16 +990,16 @@
 .ga-reader-unit-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .ga-reader-views { display: inline-flex; flex-wrap: wrap; padding: 3px; border: 1px solid hsl(var(--border)); border-radius: 7px; background: hsl(var(--muted) / .4); gap: 3px; }
 .ga-reader-views button { padding: 5px 10px; font-size: 12px; border-radius: 4px; }
-.ga-reader-views button[aria-pressed=true] { background: white; color: hsl(var(--foreground)); font-weight: 600; }
+.ga-reader-views button[aria-pressed=true] { background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; }
 .ga-reader-panes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
 .ga-reader-panes[data-view=texte], .ga-reader-panes[data-view=originale], .ga-reader-panes[data-view=documento] { grid-template-columns: minmax(0,1fr); }
-.ga-reader-pane { min-width: 0; border: 1px solid hsl(var(--border)); border-radius: 9px; background: white; overflow: hidden; }
+.ga-reader-pane { min-width: 0; border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--card)); overflow: hidden; }
 .ga-reader-pane-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 9px 12px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .4); font-size: 12px; font-weight: 600; }
 .ga-reader-text { max-height: 51dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; padding: 16px 20px; tab-size: 4; position: relative; color: hsl(var(--foreground)); background: var(--scelta-fondo); }
 .ga-reader-text mark { border-radius: 2px; background: var(--scelta-bordo); color: hsl(var(--gare-avviso)); box-shadow: 0 0 0 1px var(--scelta-bordo); }
 .ga-reader-image { max-height: 51dvh; overflow: auto; background: hsl(var(--muted) / .7); padding: 8px; }
 .ga-reader-image img { display: block; max-width: none; background: white; }
-.ga-reader-detail { margin-top: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: white; padding: 10px 12px; }
+.ga-reader-detail { margin-top: 10px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); padding: 10px 12px; }
 .ga-reader-detail summary { cursor: pointer; font-size: 12px; font-weight: 600; }
 .ga-reader-detail summary::marker { color: rgb(var(--brand-accent, 249 115 22)); }
 .ga-reader-source-line { font-size: 11px; line-height: 1.6; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
@@ -1033,9 +1014,6 @@
 }
 @media (max-width:600px) {
   .gare-app.ga-dialog:has(.ga-source-reader) { width: calc(100vw - 12px); padding: 12px; max-height: 97dvh; }
-  .ga-reader-metric { padding-left: 8px; font-size: 11px; }
-  .ga-reader-metric b { font-size: 14px; }
-  .ga-reader-banner { gap: 8px; padding: 10px; }
   .ga-reader-text { padding: 12px; }
   .ga-reader-tools>button { font-size: 12px; }
   .ga-reader-index { max-height: 145px; }
@@ -1069,3 +1047,13 @@
 /* Etichette e tendine: mai più alte o più strette del loro testo. */
 .gare-app [data-ui=badge] { align-self: flex-start; }
 .gare-app .ga-delivery-file { padding: 12px 10px; }
+/* Fonte di una risposta: il passo del documento, dove sta e se è stato ritrovato. */
+.gare-app .ga-fonte { margin-top: 8px; padding: 2px 0 2px 12px; border-left: 3px solid hsl(var(--gare-verde) / .5); font-size: 13px; line-height: 1.55; }
+.gare-app .ga-fonte[data-fonte=da-controllare] { border-left-color: rgb(var(--brand-accent, 249 115 22)); }
+.gare-app .ga-fonte figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 3px; }
+.gare-app .ga-fonte figcaption button { display: inline-flex; min-width: 0; align-items: center; gap: 5px; color: var(--blu, hsl(var(--primary))); text-align: left; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+/* Lettore: carta bianca, arancio solo sul passo cercato. */
+.ga-reader-text { background: hsl(var(--card)); }
+.ga-reader-pane, .ga-reader-detail, .ga-reader-views button[aria-pressed=true] { background: hsl(var(--card)); }
+.ga-reader-index button[aria-current=page] { background: var(--scelta-fondo); color: var(--scelta-testo); }
+.gare-app.ga-dialog { background: hsl(var(--background)); color: hsl(var(--foreground)); }
