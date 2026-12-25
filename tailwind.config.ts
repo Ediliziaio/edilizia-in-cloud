@@ -237,9 +237,10 @@ export default {
           "0%, 100%": { transform: "translateY(0)" },
           "50%": { transform: "translateY(-2px)" },
         },
-        "silvio-ring": {
-          "0%": { transform: "scale(1)", opacity: "0.5" },
-          "70%, 100%": { transform: "scale(1.65)", opacity: "0" },
+        // Striscia di 26 fotogrammi: 25 scatti dal primo all'ultimo (SilvioVivo).
+        "silvio-gesto": {
+          from: { backgroundPosition: "0% 0" },
+          to: { backgroundPosition: "100% 0" },
         },
       },
       animation: {
@@ -263,7 +264,7 @@ export default {
         "scan": "scan 1.4s linear infinite",
         "silvio-breathe": "silvio-breathe 3.5s ease-in-out infinite",
         "silvio-bob": "silvio-bob 1.4s ease-in-out infinite",
-        "silvio-ring": "silvio-ring 1.8s ease-out infinite",
+        "silvio-gesto": "silvio-gesto 2.6s steps(25, end) both",
       },
     },
   },
