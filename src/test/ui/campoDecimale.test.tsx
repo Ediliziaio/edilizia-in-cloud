@@ -189,3 +189,23 @@ describe("CampoDecimale, dove il numero illeggibile è NaN", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Numero non valido");
   });
 });
+
+describe("decimaliMinimi: un prezzo a riposo si legge coi centesimi", () => {
+  it("mostra 18,30 senza toccare il numero, e mentre si scrive lascia il testo com'è", () => {
+    const onCommit = vi.fn();
+    const { rerender } = render(<CampoDecimale aria-label="Prezzo" decimaliMinimi={2} value={18.3} onCommit={onCommit} />);
+    const campo = screen.getByLabelText("Prezzo");
+    expect(campo).toHaveValue("18,30");
+    fireEvent.change(campo, { target: { value: "7,5" } });
+    expect(onCommit).toHaveBeenLastCalledWith(7.5, false);
+    expect(campo).toHaveValue("7,5");
+    rerender(<CampoDecimale aria-label="Prezzo" decimaliMinimi={2} value={7.5} onCommit={onCommit} />);
+    expect(campo).toHaveValue("7,5");
+    fireEvent.blur(campo);
+    expect(campo).toHaveValue("7,50");
+    rerender(<CampoDecimale aria-label="Prezzo" decimaliMinimi={2} value={1.2345} onCommit={onCommit} />);
+    expect(campo).toHaveValue("1,2345");
+    rerender(<CampoDecimale aria-label="Prezzo" decimaliMinimi={2} value={null} onCommit={onCommit} />);
+    expect(campo).toHaveValue("");
+  });
+});

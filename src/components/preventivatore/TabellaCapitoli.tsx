@@ -399,7 +399,7 @@ export function TabellaCapitoli<V extends VoceTabella, P>({ config, value, onCha
                                             {([["costo_materiali", t("Materiali"), Package], ["costo_manodopera", t("Manodopera"), HardHat]] as const).map(([campo, etichetta, Icona]) => (
                                               <label key={campo} className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                                 <Icona className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{etichetta}
-                                                <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-9 w-full px-1.5 text-right text-sm tabular-nums lg:h-7 lg:text-xs" value={voce[campo] ?? null} onCommit={(v) => updateVoce(voce.id, { [campo]: v ?? 0 })} /></span>
+                                                <span className="grid w-full min-w-0 grid-cols-1"><CampoDecimale className="h-9 w-full px-1.5 text-right text-sm tabular-nums lg:h-7 lg:text-xs" decimaliMinimi={2} value={voce[campo] ?? null} onCommit={(v) => updateVoce(voce.id, { [campo]: v ?? 0 })} /></span>
                                               </label>
                                             ))}
                                           </div>
@@ -415,7 +415,7 @@ export function TabellaCapitoli<V extends VoceTabella, P>({ config, value, onCha
                                     </Select>
                                   </td>
                                   <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Quantità")}</span><CampoDecimale className={`${CAMPO_VOCE} text-right`} placeholder="—" data-progress-input="quantita" aria-label={t("Quantità {descrizione}", { descrizione: voce.descrizione ?? "" })} value={voce.quantita} onCommit={(v) => updateVoce(voce.id, { quantita: v })} /></td>
-                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale data-prezzo-voce data-progress-input="vendita" aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione ?? "" })} className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} value={voce.prezzo_unitario ?? null} onCommit={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
+                                  <td className="min-w-0 align-middle lg:p-1"><span aria-hidden className={ETICHETTA_CAMPO}>{t("Prezzo €")}</span><CampoDecimale decimaliMinimi={2} data-prezzo-voce data-progress-input="vendita" aria-label={t("Prezzo {descrizione}", { descrizione: voce.descrizione ?? "" })} className={`${CAMPO_VOCE} text-right tabular-nums`} placeholder="—" onKeyDown={prezzoSotto} value={voce.prezzo_unitario ?? null} onCommit={(v) => updateVoce(voce.id, { prezzo_unitario: v })} /></td>
                                   <td className="text-right align-middle tabular-nums lg:px-2 lg:py-1">
                                     <div className="flex flex-col items-end gap-0.5">
                                       {conCosti && showMargine && margine.hasCosto && (
