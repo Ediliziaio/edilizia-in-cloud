@@ -115,7 +115,7 @@ describe("cosa si vede e cosa si apre", () => {
     const layout = leggi("src/components/layouts/AdminLayout.tsx");
     expect(layout).toContain('const soloCrm = role === "platform_callcenter"');
     expect(layout).toContain("{soloSuperAdmin && <QuickLoginPopover />}");
-    expect(layout).toContain('{!soloCrm && <SilvioFAB mode="admin" />}');
+    expect(layout).toMatch(/\{!soloCrm && <SilvioFAB mode="admin"[^>]*\/>\}/);
     expect(layout).toContain("{!soloCrm && <AdminQuickActions />}");
   });
 });
