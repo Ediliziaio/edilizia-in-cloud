@@ -9,9 +9,10 @@
 // cambiato a mano. Le fatture emesse non si toccano (sezione in sola lettura). Niente di quello
 // che si fa qui scrive sulla commessa o sull'anagrafica.
 
+import { RigaImpostazione } from "./stileEditor";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronDown, ExternalLink, FileSignature, Plus, RefreshCw, Replace, Search, X } from "lucide-react";
+import { ExternalLink, FileSignature, Plus, RefreshCw, Replace, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -227,12 +228,12 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
       const { data } = await supabase.from("orders").select("id, order_code, description, customer_id").eq("id", ordineLink).eq("company_id", companyId).maybeSingle();
       if (data) await scegli(data as CommessaBreve, !state.ordine_id);
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [ordineLink, companyId, disabled, state.ordine_id]);
 
   // Si vede per intero quando serve: cliente PA, fattura su una commessa, riferimenti già
   // scritti. Altrimenti resta un pulsante: chi fattura a un privato non deve scorrerla.
-  const [aperta, setAperta] = useState(false);
+  const [aperta, setAperta] = useState<boolean | null>(null);
   useEffect(() => {
     const apri = () => setAperta(true);
     window.addEventListener(APRI_RIFERIMENTI_PA, apri);
@@ -277,34 +278,27 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
 
   if (!fatturaId) return null;
 
-  // Si apre da sola quando serve: cliente PA, commessa collegata, riferimenti già scritti.
-  const serve = isPA || !!state.ordine_id || idsCommesse.length > 0 || riferimenti.length > 0 || !!legacy || !!ordineLink;
-  const inVista = serve || aperta;
-  if (!serve && disabled) return null;
-  const quante = (idsCommesse.length ? 1 : 0) + riferimenti.length;
+  // Si apre da sola quando c'è da controllare: cliente PA, riferimenti già scritti, commessa in
+  // arrivo da «Crea fattura». La sola commessa collegata si legge già nella riga chiusa.
+  const legata = !!state.ordine_id || idsCommesse.length > 0;
+  const serve = isPA || riferimenti.length > 0 || !!legacy || (!!ordineLink && !legata);
+  const inVista = aperta ?? serve;
+  if (!serve && !legata && disabled) return null;
+  const riassunto = [
+    !isBozza && tr("fattura emessa: non si modifica"),
+    ...commesse.map((c) => [c.order_code, commesse.length === 1 ? c.description : null].filter(Boolean).join(" · ")),
+    riferimenti.length > 0 && tr("{n} riferimenti", { n: riferimenti.length }),
+  ].filter(Boolean).join(" · ") || tr("Nessuna");
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card shadow-sm" id="ed-riferimenti-pa" data-testid="sezione-commessa-riferimenti">
-      <Collapsible open={inVista} onOpenChange={(o) => setAperta(o || serve)}>
+    <div id="ed-riferimenti-pa" data-testid="sezione-commessa-riferimenti">
+      <Collapsible open={inVista} onOpenChange={setAperta}>
         <CollapsibleTrigger asChild>
-          <button type="button" className="flex w-full items-center justify-between px-4 py-3 transition-colors hover:bg-accent/30">
-            <div className="flex flex-wrap items-center gap-2">
-              <FileSignature className="h-4 w-4 text-blue-500" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600/80 dark:text-blue-400/80">
-                {tr("Commessa e riferimenti PA")}
-              </span>
-              {quante > 0 && (
-                <span className="ml-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-blue-100 px-1 text-[9px] font-bold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                  {quante}
-                </span>
-              )}
-              {!isBozza && <Badge variant="outline" className="text-[10px]">{tr("fattura emessa: non si modifica")}</Badge>}
-            </div>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${inVista ? "rotate-180" : ""}`} />
-          </button>
+          <RigaImpostazione icona={FileSignature} titolo={tr("Commessa e riferimenti PA")} aperta={inVista} stato={riassunto} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="space-y-3 border-t px-4 pb-4 pt-3">
+            {!isBozza && <Badge variant="outline" className="text-[10px]">{tr("fattura emessa: non si modifica")}</Badge>}
 
       {/* Commesse */}
       <div className="space-y-1.5">
@@ -359,7 +353,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
             <p className="text-[11px] text-muted-foreground" data-testid="origine-ufficio">
               {tr("Codice")} <span className="font-mono">{snap.ufficio_pa.codice}</span> ·{" "}
               {snap.ufficio_pa.origine === "manuale" ? tr("scelto qui") : snap.ufficio_pa.origine === "commessa" ? tr("dalla commessa") : tr("dall'anagrafica (predefinito)")}
-              {codice(snap.codice_sdi) !== snap.ufficio_pa.codice && <span className="text-amber-700"> {tr("— il codice destinatario scritto è {codice}", { codice: codice(snap.codice_sdi) || tr("vuoto") })}</span>}
+              {codice(snap.codice_sdi) !== snap.ufficio_pa.codice && <span className="text-orange-700 dark:text-orange-300"> {tr("— il codice destinatario scritto è {codice}", { codice: codice(snap.codice_sdi) || tr("vuoto") })}</span>}
             </p>
           )}
         </div>
@@ -397,7 +391,7 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
             <DialogTitle>{tr("Commessa {order_code}: controlla prima di collegarla", { order_code: String(conflitti?.commessa.order_code ?? "") })}</DialogTitle>
             <DialogDescription>{tr("Niente si sostituisce da solo. Scegli quali riferimenti tenere.")}</DialogDescription>
           </DialogHeader>
-          {conflitti?.avvisoCliente && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">{conflitti.avvisoCliente}</p>}
+          {conflitti?.avvisoCliente && <p className="rounded-md bg-orange-50 p-2 text-xs text-orange-800 dark:bg-orange-500/10 dark:text-orange-300">{conflitti.avvisoCliente}</p>}
           <div className="space-y-2">
             {conflitti?.lista.map((c) => (
               <div key={c.fattura.chiave} className="space-y-1 rounded-md border p-2 text-xs" data-testid="conflitto-riferimento">

@@ -34,6 +34,7 @@ import {
   numeroDocumento,
   righeFatturaConfronto,
   stessaVoce,
+  unitaConfronto,
   documentoCompatibileConFornitore,
   type RigaConfronto,
   type RigaBollaConfronto,
@@ -72,6 +73,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const quantita = (n: number | null) =>
@@ -86,12 +88,23 @@ const titoli = {
   non_merce: "Non è merce",
 };
 const colori = {
-  coerente: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  scostamento: "border-red-200 bg-red-50 text-red-800",
-  da_controllare: "border-amber-200 bg-amber-50 text-amber-900",
-  senza_riferimento: "border-slate-200 bg-slate-50 text-slate-600",
-  non_merce: "border-slate-200 bg-white text-slate-500",
+  coerente: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
+  scostamento: "border-orange-300 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300",
+  da_controllare: "border-orange-200 text-orange-700 dark:border-orange-500/30 dark:text-orange-300",
+  senza_riferimento: "border-orange-200 text-orange-700 dark:border-orange-500/30 dark:text-orange-300",
+  non_merce: "text-muted-foreground",
 };
+const DIFFERENZA = "font-semibold text-orange-700 dark:text-orange-300";
+const segno = (n: number, testo: string) => (n > 0 ? "+" : "−") + testo;
+
+/** Quello che dicono i documenti accanto alla riga: arrivato, prezzo dell'ordine e di quanto si discosta. */
+interface FattiRiga {
+  arrivata: number | null;
+  /** Fatturato in più rispetto all'arrivato; 0 se torna o non si può dire. */
+  inPiu: number;
+  prezzoOrdine: number | null;
+  deltaPrezzo: number;
+}
 
 function TabellaDocumenti({
   righe,
@@ -132,7 +145,7 @@ function TabellaDocumenti({
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-xs">
-        <thead className="h-12 bg-muted/50 text-muted-foreground">
+        <thead className="h-9 bg-muted/50 text-muted-foreground">
           <tr>
             <th
               className="p-2 text-left"
@@ -151,7 +164,7 @@ function TabellaDocumenti({
           {visualizzate.map((r) => (
             <tr
               key={r.id}
-              className={`h-20 border-t align-top ${evidenziate.has(r.id) ? "bg-blue-50 dark:bg-blue-950/30" : ""}`}
+              className={`h-16 border-t align-top ${evidenziate.has(r.id) ? "bg-blue-50 dark:bg-blue-950/30" : ""}`}
             >
               <td className="p-2">
                 <div className="flex gap-1">
@@ -237,6 +250,7 @@ export function ConfrontoFatturaDialog({
   onVersioneCompleta?: () => void;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
   const [parametri] = useSearchParams();
   const id = String(fattura.id),
     q = useConfrontoFattura(companyId, id, ordineIds);
@@ -459,6 +473,65 @@ export function ConfrontoFatturaDialog({
     ai.dati.isError,
     regole,
   ]);
+  // I numeri dei documenti accanto a ogni riga, senza aspettare «Controlla» (25/12/2026). Se i
+  // residui delle altre fatture non sono pronti si mostra la quantità scritta nei DDT: chi ha
+  // fatturato più di quella è già oltre, qualunque sia il residuo.
+  const fatti = righe.map((f, i): FattiRiga => {
+    const e = esiti[i];
+    const abbinate = (tipo: "ddt" | "oda") => documenti
+      .filter((d) => d.tipo === tipo && scelti.has(d.id) && documentoCompatibileConFornitore(fornitoreId, d.dati.supplier_id))
+      .flatMap((d) => d.righe.filter((r) => voceAssociata(f, r, d)));
+    const stessaUm = (r: RigaConfronto) => !!unitaConfronto(f.um) && unitaConfronto(r.um) === unitaConfronto(f.um);
+    const bolle = abbinate("ddt");
+    const prezzi = [...new Set(abbinate("oda").filter(stessaUm).map((r) => r.prezzo).filter((p) => p != null))];
+    const arrivata = e?.quantitaDisponibile
+      ?? (bolle.length && bolle.every((r) => stessaUm(r) && r.quantita != null) ? bolle.reduce((s, r) => s + (r.quantita ?? 0), 0) : null);
+    const prezzoOrdine = e?.prezzoConcordato ?? (prezzi.length === 1 ? prezzi[0] : null);
+    const inPiu = arrivata != null && f.quantita != null ? f.quantita - arrivata : 0;
+    const deltaPrezzo = prezzoOrdine != null && f.prezzo != null ? f.prezzo - prezzoOrdine : 0;
+    return {
+      arrivata, prezzoOrdine,
+      inPiu: inPiu > 0.000001 ? inPiu : 0,
+      deltaPrezzo: Math.abs(deltaPrezzo * (f.quantita ?? 1)) > 0.01 ? deltaPrezzo : 0,
+    };
+  });
+  const nonArrivata = fatti.reduce((s, x, i) => s + x.inPiu * (righe[i].prezzo ?? 0), 0);
+  const sulPrezzo = fatti.reduce((s, x, i) => s + x.deltaPrezzo * (righe[i].quantita ?? 0), 0);
+  // Finché documenti e residui non sono letti non si dà nessun esito: «da abbinare» sarebbe falso.
+  const esitiPronti = !residuiNonDisponibili && !q.isLoading && !ultimaSelezioneAI.isLoading;
+  const tuttoTorna = esitiPronti && esiti.some((e) => e.stato === "coerente")
+    && esiti.every((e) => e.stato === "coerente" || e.stato === "non_merce");
+  const cosaFare = (i: number): string | null => {
+    const x = fatti[i], e = esiti[i], f = righe[i];
+    const passi = [
+      x.inPiu > 0 && t("{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.", { n: quantita(x.inPiu), um: f.um ?? "" }),
+      x.deltaPrezzo > 0 && t("Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.", { importo: formatCurrency(x.deltaPrezzo * (f.quantita ?? 1)) }),
+      x.deltaPrezzo < 0 && t("Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.", { importo: formatCurrency(-x.deltaPrezzo * (f.quantita ?? 1)) }),
+    ].filter(Boolean);
+    if (passi.length) return passi.join(" ");
+    return !esitiPronti || e.stato === "coerente" || e.stato === "non_merce" ? null : t(e.motivo);
+  };
+  /** Sopra il dato della fattura, sotto quello di DDT e ordine: in arancio solo se non tornano. */
+  const celle = (i: number) => {
+    const r = righe[i], x = fatti[i];
+    const sotto = "block text-[11px] text-muted-foreground max-sm:ml-2 max-sm:inline";
+    return {
+      quantita: <>
+        <span className={x.inPiu ? DIFFERENZA : ""}>{quantita(r.quantita)} {r.um || `· ${t("UM assente")}`}</span>
+        {x.arrivata != null && <span className={sotto}>{t("DDT {n}", { n: quantita(x.arrivata) })}{x.inPiu > 0 && <strong className={DIFFERENZA}> {segno(x.inPiu, quantita(x.inPiu))}</strong>}</span>}
+      </>,
+      prezzo: <>
+        <span className={x.deltaPrezzo ? DIFFERENZA : ""}>{euro(r.prezzo, t("Da definire"))}</span>
+        {x.prezzoOrdine != null && <span className={sotto}>{t("ordine {prezzo}", { prezzo: formatCurrency(x.prezzoOrdine) })}{x.deltaPrezzo !== 0 && <strong className={DIFFERENZA}> {segno(x.deltaPrezzo, formatCurrency(Math.abs(x.deltaPrezzo)))}</strong>}</span>}
+      </>,
+      importo: r.importo == null ? "—" : euro(r.importo, t("Da definire")),
+    };
+  };
+  const controllaTutto = () => {
+    setControllo(true);
+    const prima = esiti.findIndex((e) => e.stato !== "coerente" && e.stato !== "non_merce");
+    if (prima >= 0) { setVistaFattura("righe"); setPannelloMobile("sinistra"); setFiltroRighe("differenze"); }
+  };
   const riferimenti = new Map(
     (doc?.righe ?? []).map((r) => [
       r.id,
@@ -555,13 +628,16 @@ export function ConfrontoFatturaDialog({
           <DialogDescription className="text-[11px] leading-tight">{t("{fornitore} · Fattura {numero} del {data}", { fornitore: String(fattura.cedente_ragione_sociale ?? t("Fornitore")), numero: String(fattura.numero_fattura ?? ""), data: formatDateShort(String(fattura.data_fattura ?? "")) })}</DialogDescription>
         </DialogHeader>
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/20 px-4 py-1.5 sm:px-5">
-          {/* Sotto i 1280 la frase sparisce ma lo spazio resta: senza, i pulsanti
-              scivolerebbero a sinistra. Sotto resta leggibile da chi usa uno screen reader. */}
-          <span className="mr-auto text-[11px] text-muted-foreground">
-            <span className="max-xl:sr-only">
-              {t("Seleziona i documenti da confrontare e apri le rispettive righe o gli originali.")}
-            </span>
-          </span>
+          {/* Prima cosa da leggere: quanto pesano le differenze, in euro. */}
+          <p className="mr-auto min-w-0 text-xs text-muted-foreground max-lg:w-full" data-testid="peso-differenze">
+            {nonArrivata > 0.005 || Math.abs(sulPrezzo) > 0.005 ? (
+              <span className="flex flex-wrap gap-x-4">
+                {nonArrivata > 0.005 && <span>{t("Fatturato e non arrivato")} <strong className={DIFFERENZA}>{formatCurrency(nonArrivata)}</strong></span>}
+                {Math.abs(sulPrezzo) > 0.005 && <span>{t("Prezzi rispetto all'ordine")} <strong className={DIFFERENZA}>{segno(sulPrezzo, formatCurrency(Math.abs(sulPrezzo)))}</strong></span>}
+              </span>
+            ) : tuttoTorna ? t("Quantità e prezzi tornano con DDT e ordini.")
+              : <span className="max-xl:sr-only">{t("Seleziona i documenti da confrontare e apri le rispettive righe o gli originali.")}</span>}
+          </p>
           <Button
             variant="outline"
             size="sm"
@@ -573,15 +649,15 @@ export function ConfrontoFatturaDialog({
               void qc.invalidateQueries({queryKey:["pdf-richiesta-ordine"]});
             }}
           >
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-            {t("Aggiorna")}
+            <RefreshCw className="h-3.5 w-3.5 sm:mr-1.5" />
+            <span className="max-sm:sr-only">{t("Aggiorna")}</span>
           </Button>
           <Button
             size="sm"
             disabled={
               q.isError || q.isFetching || residuiNonDisponibili || !righe.length || !scelti.size
             }
-            onClick={() => setControllo(true)}
+            onClick={controllaTutto}
           >
             <CheckCircle2 className="mr-1.5 h-4 w-4" />
             {t("Controlla quantità e prezzi")}
@@ -589,7 +665,6 @@ export function ConfrontoFatturaDialog({
           <Button
             size="sm"
             variant="outline"
-            className="border-indigo-200 text-indigo-800 hover:bg-indigo-50"
             disabled={
               !puoModificare ||
               q.isFetching ||
@@ -612,17 +687,17 @@ export function ConfrontoFatturaDialog({
             }}
           >
             {ai.analizza.isPending ? (
-              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin sm:mr-1.5" />
             ) : (
-              <Sparkles className="mr-1.5 h-4 w-4" />
+              <Sparkles className="h-4 w-4 sm:mr-1.5" />
             )}
-            {ai.analizza.isPending
+            <span className="max-sm:sr-only">{ai.analizza.isPending
               ? t("Analisi AI…")
               : analisiAI
                 ? t("Riapri analisi AI")
                 : ai.dati.data?.lotto?.indice
                   ? t("Riprendi AI ({indice}/{totale})", { indice: ai.dati.data.lotto.indice ?? "", totale: ai.dati.data.lotto.totale ?? "" })
-                  : t("Analizza con AI")}
+                  : t("Analizza con AI")}</span>
           </Button>
         </div>
         <div className="shrink-0 border-b px-4 py-1.5 sm:px-5"><RiepilogoConfronto indicatori={[
@@ -801,13 +876,15 @@ export function ConfrontoFatturaDialog({
                   ) : (
                     <div className="overflow-x-auto rounded-xl border">
                       <table className="w-full text-xs">
-                        <thead className="h-12 bg-muted/50 text-muted-foreground">
+                        <thead className="h-9 bg-muted/50 text-muted-foreground">
                           <tr>
                             <th className="p-2 text-left">{t("Voce")}</th>
                             <th className="p-2 text-left">{t("Descrizione")}</th>
-                            <th className="p-2 text-right">{t("Qtà / UM")}</th>
-                            <th className="p-2 text-right">{t("Prezzo netto")}</th>
-                            <th className="p-2 text-right">{t("Imponibile")}</th>
+                            {!telefono && <>
+                              <th className="p-2 text-right">{t("Qtà / UM")}</th>
+                              <th className="p-2 text-right">{t("Prezzo netto")}</th>
+                              <th className="p-2 text-right">{t("Imponibile")}</th>
+                            </>}
                           </tr>
                         </thead>
                         <tbody>
@@ -819,7 +896,7 @@ export function ConfrontoFatturaDialog({
                                 if (el) righeFatturaRef.current.set(i, el);
                                 else righeFatturaRef.current.delete(i);
                               }}
-                              className={`h-20 border-t align-top ${rigaAttiva === i ? "bg-blue-50 dark:bg-blue-950/30" : ""}`}
+                              className={`h-16 border-t align-top ${rigaAttiva === i ? "bg-blue-50 dark:bg-blue-950/30" : ""}`}
                             >
                               <td className="p-2">
                                 <button
@@ -850,31 +927,35 @@ export function ConfrontoFatturaDialog({
                                   )}
                                   {r.descrizione || t("Senza descrizione")}
                                 </button>
-                                {controllo && (
+                                {telefono && (
+                                  <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 tabular-nums">
+                                    <dt className="text-muted-foreground">{t("Quantità")}</dt><dd>{celle(i).quantita}</dd>
+                                    <dt className="text-muted-foreground">{t("Prezzo netto")}</dt><dd>{celle(i).prezzo}</dd>
+                                    <dt className="text-muted-foreground">{t("Imponibile")}</dt><dd>{celle(i).importo}</dd>
+                                  </dl>
+                                )}
+                                {esitiPronti && (
                                   <span
                                     title={t(esiti[i].motivo)}
-                                    className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-[11px] ${colori[esiti[i].stato]}`}
+                                    className={`mr-1.5 mt-1 inline-block rounded border px-1.5 py-0.5 text-[11px] ${colori[esiti[i].stato]}`}
                                   >
                                     {t(titoli[esiti[i].stato])}
                                   </span>
                                 )}
+                                {cosaFare(i) && <p className="mt-1 text-[11px] leading-snug text-foreground/80">{cosaFare(i)}</p>}
                               </td>
-                              <td className="whitespace-nowrap p-2 text-right tabular-nums">
-                                {quantita(r.quantita)} {r.um || `· ${t("UM assente")}`}
-                              </td>
-                              <td className="whitespace-nowrap p-2 text-right tabular-nums">
-                                {euro(r.prezzo, t("Da definire"))}
-                              </td>
-                              <td className="whitespace-nowrap p-2 text-right tabular-nums">
-                                {r.importo == null ? "—" : euro(r.importo, t("Da definire"))}
-                              </td>
+                              {!telefono && <>
+                                <td className="whitespace-nowrap p-2 text-right tabular-nums">{celle(i).quantita}</td>
+                                <td className="whitespace-nowrap p-2 text-right tabular-nums">{celle(i).prezzo}</td>
+                                <td className="whitespace-nowrap p-2 text-right tabular-nums">{celle(i).importo}</td>
+                              </>}
                             </tr>
                           ))}
                         </tbody>
                       </table>
                     </div>
                   )}
-                  {controllo &&
+                  {(controllo || rigaAttiva != null) && esitiPronti &&
                     esiti.length > 0 &&
                     (() => {
                       const i =
@@ -884,8 +965,8 @@ export function ConfrontoFatturaDialog({
                         e = esiti[i],
                         r = righe[i];
                       return (
-                        <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/50 p-4 text-xs">
-                          <p className="font-semibold text-blue-900">{t("Esito voce F{i} · {descrizione}", { i: i + 1, descrizione: String(r.descrizione ?? "") })}</p>
+                        <div className="space-y-2 rounded-xl border p-4 text-xs">
+                          <p className="font-semibold">{t("Esito voce F{i} · {descrizione}", { i: i + 1, descrizione: String(r.descrizione ?? "") })}</p>
                           <p>{t(e.motivo)}</p>
                           {e.quantitaDisponibile != null && (
                             <p>{t("Disponibili: {quantitaDisponibile} {um}", { quantitaDisponibile: String(quantita(e.quantitaDisponibile) ?? ""), um: String(r.um ?? "") })}</p>
@@ -923,7 +1004,7 @@ export function ConfrontoFatturaDialog({
                     </div>
                   </div>
                   {controllo && (
-                    <p className="rounded-lg bg-blue-50 p-3 text-xs leading-relaxed text-blue-900">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
                       {t("Controllo per codice o descrizione uguale, unità di misura e quantità residue dei confronti registrati. Descrizioni diverse, conversioni di unità, servizi e prezzi mancanti richiedono il tuo controllo sugli originali.")}
                     </p>
                   )}
@@ -1090,7 +1171,7 @@ export function ConfrontoFatturaDialog({
                             </span>
                           ) : (
                             <>
-                              <span className="text-amber-800">
+                              <span className="text-orange-700 dark:text-orange-300">
                                 {t("Da collegare")}
                               </span>
                               {puoModificare && doc.tipo === "ddt" && (
@@ -1160,7 +1241,7 @@ export function ConfrontoFatturaDialog({
                         <p className="font-medium">{doc.numero}</p>
                         <p className="text-muted-foreground">{doc.fornitore}</p>
                         {doc.avviso && (
-                          <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
+                          <p className="rounded-lg bg-orange-50 p-3 text-orange-800 dark:bg-orange-500/10 dark:text-orange-300">
                             {doc.avviso}
                           </p>
                         )}
@@ -1280,7 +1361,7 @@ export function ConfrontoFatturaDialog({
           </ConfrontoDocumentiLayout></div>
         )}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background px-4 py-3 sm:px-5">
-          <div className="text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground max-sm:sr-only">
             {t("La verifica salva lo stato della fattura. Controlla gli scostamenti prima di confermarla.")}
           </div>
           <div className="flex items-center gap-3">

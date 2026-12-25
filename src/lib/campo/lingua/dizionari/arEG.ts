@@ -80897,5 +80897,17 @@ const dizionario: Dizionario = {
   "Già compresa": "شاملة بالفعل",
   "Ore, mezzi e materiali del giorno": "ساعات ومعدات ومواد اليوم",
   "Carico, scarico, mezzo, DDT e km": "تحميل وتنزيل وعربية وإذن تسليم وكيلومترات",
+  "IVA differita": "ضريبة قيمة مضافة مؤجلة",
+  "Aliquota IVA della riga": "نسبة ضريبة البند",
+  "Altre aliquote e nature IVA": "نسب وأكواد ضريبية أخرى",
+  "{n} riferimenti": "{n} مراجع",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} مفوترة ولم تصل: اطلب إذن التسليم الناقص أو إشعار دائن.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "السعر أعلى من الطلب بزيادة {importo}: اطلب التصحيح من المورد.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "السعر أقل من الطلب بمقدار {importo}: تأكد إن كان خصمًا.",
+  "Fatturato e non arrivato": "مفوتر ولم يصل",
+  "Prezzi rispetto all'ordine": "الأسعار مقارنة بالطلب",
+  "Quantità e prezzi tornano con DDT e ordini.": "الكميات والأسعار مطابقة لأذون التسليم والطلبات.",
+  "DDT {n}": "المستلم {n}",
+  "ordine {prezzo}": "الطلب {prezzo}",
 };
 export default dizionario;

@@ -1,4 +1,5 @@
 import {OriginaleEstero} from "@/components/fatturazione/OriginaleEstero";
+import { formatCurrency } from "@/lib/formatters";
 import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
 import { useDeferredValue, useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation, type To, type NavigateOptions } from "react-router-dom";
@@ -237,7 +238,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
         },
       },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [creaDocumento, isCreate, tipoParam, ordineParam, ordineDataFetched, appaltoSalParam, fromDdtParam, ddtFetched, richiestaCopia, apriCopiaPrecompilata]);
 
   const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare: modificabile, numeriDaCorreggere, saveNow } = useEditorState(loadedDoc);
@@ -447,7 +448,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       const id = cleanupRef.current;
       if (id) void releaseEmptyDraft(id);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // Handle navigation when leaving with unsaved changes
@@ -549,8 +550,60 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     );
   }
 
+  // Le due parti che i due impianti (DDT e fatture) hanno in comune.
+  const interruttoreAnteprima = (
+    <button type="button" onClick={cambiaAnteprima} className="hidden shrink-0 items-center gap-1.5 self-end text-xs text-muted-foreground hover:text-foreground xl:inline-flex">
+      <PanelRight className="h-3.5 w-3.5" />
+      {anteprimaAccanto ? t("Nascondi anteprima") : t("Mostra anteprima")}
+    </button>
+  );
+  const foglioAccanto = anteprimaAccanto && (
+    <aside aria-label={t("Anteprima del documento")} className="hidden min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-xl border bg-muted/30 xl:flex">
+      {xmlDisponibile && (
+        <div className="sticky top-0 z-10 flex gap-1 border-b bg-background/95 p-1.5 backdrop-blur">
+          {([["pdf", "PDF"], ["xml", "XML allo SDI"]] as const).map(([v, etichetta]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => scegliVista(v)}
+              aria-pressed={vistaAnteprima === v}
+              className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}
+            >
+              {t(etichetta)}
+            </button>
+          ))}
+        </div>
+      )}
+      {vistaAnteprima === "xml" && xmlDisponibile ? (
+        <AnteprimaXmlFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} />
+      ) : (
+        <FoglioFatturaAdattabile>
+          <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} marchio={aziendaAnteprima} scale={1} />
+        </FoglioFatturaAdattabile>
+      )}
+    </aside>
+  );
+  const noteEAllegati = (
+    <div className="space-y-3 rounded-xl border bg-card p-4">
+      <EditorNoteSection state={state} dispatch={dispatch} disabled={!modificabile} />
+      {/* Allegati: stessi del dettaglio, ora anche mentre si prepara il documento.
+          Servono l'id, quindi la bozza già salvata (il salvataggio è automatico). */}
+      {state.id ? (
+        <AllegatiFattura
+          companyId={aziendaAllegati}
+          madre={{ documentoFiscaleId: state.id }}
+          invioSdi={modificabile && TIPI_SDI.includes(state.tipo) && !["preventivo", "proforma"].includes(state.tipo)}
+          sola_lettura={!modificabile}
+          compattaSeVuota
+        />
+      ) : (
+        <p className="text-xs text-muted-foreground">{t("Allegati: si possono aggiungere appena la bozza è salvata.")}</p>
+      )}
+    </div>
+  );
+
   return (
-    <div className={popup ? "flex h-full min-h-0 flex-col" : "flex flex-col h-[calc(100vh-8rem)] md:h-[calc(100vh-3.5rem)]"}>
+    <div className={popup ? "flex h-full min-h-0 flex-col" : "flex flex-col h-[calc(100dvh-9.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-4.5rem)]"}>
       <EditorTopBar
         state={state}
         isSaving={isSaving}
@@ -609,85 +662,19 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       />
 
       {/* Single-page scrollable form — full width, like Fatture in Cloud */}
-      <div className="flex-1 overflow-auto bg-gradient-to-b from-muted/40 to-muted/20">
+      <div className="min-h-0 flex-1 overflow-auto">
         {conflitto && <ConflittoSalvataggioFattura bozza={state} ricarica={async () => {
           const risultato = await rileggiEditor();
           if (risultato.error || !risultato.data) throw new Error("Lettura non riuscita");
           dispatch({ type: "INIT", payload: risultato.data });
         }} />}
-        <div className={anteprimaAccanto ? "mx-auto flex max-w-[1800px] items-start gap-4 px-4 sm:px-6" : undefined}>
-        <div className={anteprimaAccanto ? "min-w-0 flex-1 py-6 space-y-5 pb-24" : "max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5 pb-24"}>
-          <div className="-mb-3 hidden justify-end xl:flex">
-            <button type="button" onClick={cambiaAnteprima} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-              <PanelRight className="h-3.5 w-3.5" />
-              {anteprimaAccanto ? t("Nascondi anteprima") : t("Mostra anteprima")}
-            </button>
-          </div>
-
-          {/* NC banner */}
-          {state.tipo === "nota_credito" && state.documento_correlato_id && (
-            <div className="flex items-start gap-3 p-3 rounded-md bg-amber-50 border border-amber-200 text-sm">
-              <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-medium text-amber-800">{t("Nota di Credito")}</p>
-                <p className="text-amber-700 text-xs mt-0.5">{state.note_documento}</p>
-                <div className="mt-2">
-                  <Select
-                    value={(state as any)._motivo_nc ?? ""}
-                    onValueChange={(v) => dispatch({ type: "SET_FIELD", field: "_motivo_nc" as any, value: v })}
-                    disabled={!isBozza}
-                  >
-                    <SelectTrigger className="h-8 w-48">
-                      <SelectValue placeholder={t("Motivo storno")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="reso">{t("Reso")}</SelectItem>
-                      <SelectItem value="annullamento">{t("Annullamento")}</SelectItem>
-                      <SelectItem value="errore">{t("Errore")}</SelectItem>
-                      <SelectItem value="sconto_postvendita">{t("Sconto post-vendita")}</SelectItem>
-                      <SelectItem value="altro">{t("Altro")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {state.tipo === "reverse_charge_interno" && (
-            <div className="flex items-start gap-3 p-3 rounded-md bg-blue-50 border border-blue-200 text-sm">
-              <AlertTriangle className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-medium text-blue-800">{t("Integrazione TD16 — Reverse charge interno")}</p>
-                <p className="text-blue-700 text-xs mt-0.5">
-                  {t("Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.")}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Autofattura estera (TD17/18/19) banner */}
-          {["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo) && (
-            <div className="flex items-start gap-3 p-3 rounded-md bg-blue-50 border border-blue-200 text-sm">
-              <AlertTriangle className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
-              <div>
-                <p className="font-medium text-blue-800">
-                  {state.tipo === "integrazione_servizi_estero" ? t("Autofattura TD17 — Acquisto servizi dall'estero") :
-                   state.tipo === "integrazione_beni_ue" ? t("Integrazione TD18 — Acquisto beni intracomunitari (UE)") :
-                   t("Integrazione TD19 — Beni già in Italia (art. 17 c. 2)")}
-                </p>
-                <OriginaleEstero azienda={aziendaAllegati} ricevuta={state.fattura_ricevuta_id}/>
-                <p className="text-blue-700 text-xs mt-0.5">
-                  {t("Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.")}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {state.tipo === "ddt" ? (
-            // DDT layout compatto: 3 card. Opzioni Avanzate contiene tutti i
-            // campi trasporto (Causale, Aspetto, Mezzo, Porto, Colli, Peso,
-            // Luogo, Vettore + conducente/targa, Data consegna, Annotazioni).
-            <>
+        {state.tipo === "ddt" ? (
+          // DDT layout compatto: 3 card. Opzioni Avanzate contiene tutti i
+          // campi trasporto (Causale, Aspetto, Mezzo, Porto, Colli, Peso,
+          // Luogo, Vettore + conducente/targa, Data consegna, Annotazioni).
+          <div className={anteprimaAccanto ? "mx-auto flex max-w-[1800px] items-start gap-4 px-4 sm:px-6" : undefined}>
+            <div className={anteprimaAccanto ? "min-w-0 flex-1 py-6 space-y-5 pb-24" : "max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5 pb-24"}>
+              <div className="-mb-3 flex justify-end">{interruttoreAnteprima}</div>
               <EditorDDTModelloCard />
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -704,49 +691,94 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 <div id="ed-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
                 <div id="ed-totali"><EditorTotaliSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
               </div>
-            </>
-          ) : (
-            // L'ordine segue il lavoro (15/11/2026): chi è il cliente, a quale commessa si
-            // riferisce, cosa si fattura, come si paga e quanto fa, poi note e allegati.
-            // Le impostazioni (XML, contributi, opzioni, veste) stanno prima delle righe,
-            // chiuse: si sistemano una volta, poi non si guardano più.
-            <>
-              <div className={`grid grid-cols-1 gap-4 ${anteprimaAccanto ? "2xl:grid-cols-[1fr_300px]" : "lg:grid-cols-[1fr_300px]"}`}>
+              {noteEAllegati}
+            </div>
+            {foglioAccanto && <div className="sticky top-4 mt-6 hidden max-h-[calc(100vh-8rem)] w-[380px] shrink-0 xl:flex">{foglioAccanto}</div>}
+          </div>
+        ) : (
+          // Come una fattura si legge (25/12/2026): chi e quando, cosa, come si paga; le impostazioni
+          // rare in un elenco solo, ognuna col valore in uso. Il conto sta sempre accanto: da
+          // computer fermo a destra, sotto i 1280px in una barra in basso.
+          <div className={`mx-auto grid grid-cols-1 items-start gap-4 px-4 py-4 pb-24 sm:px-6 ${anteprimaAccanto ? "max-w-[1800px] xl:grid-cols-[minmax(0,1fr)_380px]" : "max-w-7xl xl:grid-cols-[minmax(0,1fr)_19rem]"}`}>
+            <div className="min-w-0 space-y-4">
+              {/* NC banner */}
+              {state.tipo === "nota_credito" && state.documento_correlato_id && (
+                <div className="flex items-start gap-3 p-3 rounded-md border border-orange-200 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/10 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium text-orange-800 dark:text-orange-300">{t("Nota di Credito")}</p>
+                    <p className="text-orange-700 dark:text-orange-300 text-xs mt-0.5">{state.note_documento}</p>
+                    <div className="mt-2">
+                      <Select
+                        value={(state as any)._motivo_nc ?? ""}
+                        onValueChange={(v) => dispatch({ type: "SET_FIELD", field: "_motivo_nc" as any, value: v })}
+                        disabled={!isBozza}
+                      >
+                        <SelectTrigger className="h-8 w-48">
+                          <SelectValue placeholder={t("Motivo storno")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="reso">{t("Reso")}</SelectItem>
+                          <SelectItem value="annullamento">{t("Annullamento")}</SelectItem>
+                          <SelectItem value="errore">{t("Errore")}</SelectItem>
+                          <SelectItem value="sconto_postvendita">{t("Sconto post-vendita")}</SelectItem>
+                          <SelectItem value="altro">{t("Altro")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {state.tipo === "reverse_charge_interno" && (
+                <div className="flex items-start gap-3 p-3 rounded-md bg-blue-50 border border-blue-200 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium text-blue-800">{t("Integrazione TD16 — Reverse charge interno")}</p>
+                    <p className="text-blue-700 text-xs mt-0.5">
+                      {t("Il Fornitore è il cedente della fattura ricevuta senza IVA. Il destinatario sei tu: qui si aggiunge l'IVA che quella fattura non ha.")}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Autofattura estera (TD17/18/19) banner */}
+              {["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo) && (
+                <div className="flex items-start gap-3 p-3 rounded-md bg-blue-50 border border-blue-200 text-sm">
+                  <AlertTriangle className="h-4 w-4 text-blue-600 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium text-blue-800">
+                      {state.tipo === "integrazione_servizi_estero" ? t("Autofattura TD17 — Acquisto servizi dall'estero") :
+                       state.tipo === "integrazione_beni_ue" ? t("Integrazione TD18 — Acquisto beni intracomunitari (UE)") :
+                       t("Integrazione TD19 — Beni già in Italia (art. 17 c. 2)")}
+                    </p>
+                    <OriginaleEstero azienda={aziendaAllegati} ricevuta={state.fattura_ricevuta_id}/>
+                    <p className="text-blue-700 text-xs mt-0.5">
+                      {t("Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.")}
+                    </p>
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">
                 <div id="ed-cliente" className="min-w-0">
                   <EditorClienteSection state={state} dispatch={dispatch} disabled={!modificabile} />
                 </div>
-                <div id="ed-dati"><EditorDatiDocumento state={state} dispatch={dispatch} disabled={!modificabile} dataBloccata={scartata || maiUscita} /></div>
+                <div id="ed-dati" className="min-w-0"><EditorDatiDocumento state={state} dispatch={dispatch} disabled={!modificabile} dataBloccata={scartata || maiUscita} /></div>
               </div>
 
-              {/* Commessa e riferimenti PA (fatture e note); per preventivi e proforma il solo collegamento. */}
+              {/* La nota di credito dice subito quale fattura storna; preventivi e proforma l'ordine. */}
               {state.tipo === "nota_credito" ? (
                 <EditorFatturaRiferimento state={state} dispatch={dispatch} disabled={!modificabile} />
-              ) : state.tipo !== "preventivo" && state.tipo !== "proforma" ? (
-                <EditorCommessaRiferimentiSection state={state} dispatch={dispatch} disabled={!modificabile} />
-              ) : (state.ordine_id || searchParams.get("ordine_link")) && (
+              ) : (state.tipo === "preventivo" || state.tipo === "proforma") && (state.ordine_id || searchParams.get("ordine_link")) && (
                 <EditorOrdineSection state={state} dispatch={dispatch} disabled={!modificabile} />
               )}
-              {isTipoVendita(state.tipo) && <RipartizioneFatturaCommesse fatturaId={state.id} ordineId={state.ordine_id} sospesa={isDirty || isSaving} />}
-
-              {/* Come si paga e le impostazioni (XML, contributi, opzioni, veste) si
-                  sistemano prima di scrivere le righe (15/11/2026): quando si arriva agli
-                  articoli si guarda il conto, non più le impostazioni. */}
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-                <div id="ed-pagamento" className="min-w-0"><EditorPagamentoSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-                <div className="min-w-0 space-y-3">
-                  {state.tipo !== "preventivo" && state.tipo !== "proforma" && (
-                    <div id="ed-fe"><EditorFatturazioneElettronicaSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-                  )}
-                  <div id="ed-contributi"><EditorContributiRitenuteSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-                  <div id="ed-opzioni"><EditorOpzioniAvanzateSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-                  <EditorPersonalizzazioneSection state={state} dispatch={dispatch} disabled={!modificabile} />
-                </div>
-              </div>
 
               <div id="ed-righe" className="min-w-0"><EditorRigheSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+              <div id="ed-pagamento" className="min-w-0"><EditorPagamentoSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+            </div>
 
-              {/* Il riepilogo chiude il conto, sotto le righe. */}
-              <div id="ed-totali" className="min-w-0 md:ml-auto md:w-[26rem]">
+            <div className="flex min-w-0 flex-col gap-3 xl:sticky xl:top-4 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-10rem)]">
+              <div id="ed-totali" className="min-w-0 shrink-0 xl:max-h-full xl:overflow-y-auto">
                 <EditorTotaliSection
                   state={state}
                   dispatch={dispatch}
@@ -756,55 +788,39 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                   onVaiAlCampo={vaiAlCampo}
                 />
               </div>
-            </>
-          )}
+              {interruttoreAnteprima}
+              {foglioAccanto}
+            </div>
 
-          {/* ═══ NOTE E ALLEGATI ═══ */}
-          <div className="space-y-3 rounded-lg border bg-card p-4 shadow-sm">
-            <EditorNoteSection state={state} dispatch={dispatch} disabled={!modificabile} />
-            {/* Allegati: stessi del dettaglio, ora anche mentre si prepara il documento.
-                Servono l'id, quindi la bozza già salvata (il salvataggio è automatico). */}
-            {state.id ? (
-              <AllegatiFattura
-                companyId={aziendaAllegati}
-                madre={{ documentoFiscaleId: state.id }}
-                invioSdi={modificabile && TIPI_SDI.includes(state.tipo) && !["preventivo", "proforma"].includes(state.tipo)}
-                sola_lettura={!modificabile}
-                compattaSeVuota
-              />
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("Allegati: si possono aggiungere appena la bozza è salvata.")}</p>
-            )}
+            <div className="min-w-0 space-y-4">
+              {/* Restano sempre montate: alcune scrivono da sole nel documento (split, bollo, ufficio PA). */}
+              <section aria-label={t("Altre impostazioni")} className="divide-y overflow-hidden rounded-xl border bg-card">
+                <h2 className="px-4 py-3 text-sm font-semibold">{t("Altre impostazioni")}</h2>
+                {!["nota_credito", "preventivo", "proforma"].includes(state.tipo) && (
+                  <EditorCommessaRiferimentiSection state={state} dispatch={dispatch} disabled={!modificabile} />
+                )}
+                {isTipoVendita(state.tipo) && <RipartizioneFatturaCommesse fatturaId={state.id} ordineId={state.ordine_id} sospesa={isDirty || isSaving} />}
+                {state.tipo !== "preventivo" && state.tipo !== "proforma" && (
+                  <div id="ed-fe"><EditorFatturazioneElettronicaSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+                )}
+                <div id="ed-contributi"><EditorContributiRitenuteSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+                <div id="ed-opzioni"><EditorOpzioniAvanzateSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
+                <EditorPersonalizzazioneSection state={state} dispatch={dispatch} disabled={!modificabile} />
+              </section>
+              {noteEAllegati}
+            </div>
           </div>
-        </div>
-        {anteprimaAccanto && (
-          <aside aria-label={t("Anteprima del documento")} className="sticky top-4 mt-6 hidden max-h-[calc(100vh-8rem)] w-[380px] shrink-0 flex-col overflow-y-auto overflow-x-hidden rounded-lg border bg-muted/30 xl:flex">
-            {xmlDisponibile && (
-              <div className="sticky top-0 z-10 flex gap-1 border-b bg-background/95 p-1.5 backdrop-blur">
-                {([["pdf", "PDF"], ["xml", "XML allo SDI"]] as const).map(([v, etichetta]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => scegliVista(v)}
-                    aria-pressed={vistaAnteprima === v}
-                    className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}
-                  >
-                    {t(etichetta)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {vistaAnteprima === "xml" && xmlDisponibile ? (
-              <AnteprimaXmlFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} />
-            ) : (
-              <FoglioFatturaAdattabile>
-                <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} marchio={aziendaAnteprima} scale={1} />
-              </FoglioFatturaAdattabile>
-            )}
-          </aside>
         )}
-        </div>
       </div>
+
+      {state.tipo !== "ddt" && (
+        <div className="flex shrink-0 items-center gap-3 border-t bg-card px-4 py-2 sm:px-6 xl:hidden" data-testid="barra-totale">
+          <p className="min-w-0 truncate text-xs text-muted-foreground">
+            {t("Da pagare")} <strong className="ml-1 text-base font-bold tabular-nums text-foreground">{formatCurrency(state.totale_da_pagare ?? 0)}</strong>
+          </p>
+          <Button type="button" variant="outline" size="sm" className="ml-auto h-8 text-xs" onClick={vaiAlRiepilogo}>{t("Riepilogo")}</Button>
+        </div>
+      )}
 
       {/* Preview Dialog */}
       <EditorPreviewDialog

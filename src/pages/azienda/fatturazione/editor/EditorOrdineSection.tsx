@@ -103,7 +103,7 @@ export function EditorOrdineSection({ state, disabled }: Props) {
       <CardContent className="space-y-3">
         {isError && <p role="alert" className="text-sm text-destructive">{t("Non è stato possibile verificare le commesse collegate. Ricarica la pagina prima di aggiungerne una.")}</p>}
         {quotaAmbigua && (
-          <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800">
             {t("Questa fattura è collegata a più commesse senza una ripartizione completa. Verifica le quote: i totali delle commesse potrebbero essere duplicati.")}
           </p>
         )}

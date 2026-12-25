@@ -80897,5 +80897,17 @@ const dizionario: Dizionario = {
   "Già compresa": "Ya incluido",
   "Ore, mezzi e materiali del giorno": "Horas, vehículos y materiales del día",
   "Carico, scarico, mezzo, DDT e km": "Carga, descarga, vehículo, albarán y km",
+  "IVA differita": "IVA diferido",
+  "Aliquota IVA della riga": "Tipo de IVA de la línea",
+  "Altre aliquote e nature IVA": "Otros tipos y códigos de IVA",
+  "{n} riferimenti": "{n} referencias",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} facturados pero no recibidos: pide el albarán que falta o una nota de crédito.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "Precio por encima del pedido, {importo} de más: pide la rectificación al proveedor.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "Precio por debajo del pedido, {importo} menos: comprueba si es un descuento.",
+  "Fatturato e non arrivato": "Facturado y no recibido",
+  "Prezzi rispetto all'ordine": "Precios respecto al pedido",
+  "Quantità e prezzi tornano con DDT e ordini.": "Cantidades y precios coinciden con albaranes y pedidos.",
+  "DDT {n}": "Albarán {n}",
+  "ordine {prezzo}": "pedido {prezzo}",
 };
 export default dizionario;

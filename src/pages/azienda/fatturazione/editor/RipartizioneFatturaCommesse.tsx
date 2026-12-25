@@ -110,16 +110,16 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
     inSalvataggio.current = true; setErrore(false);
     salvataggio.mutate({ versione: iniziale.versione, quote: righe.map((r, i) => ({ ordine_id: r.ordine_id, importo: importi[i]! / 100 })) });
   };
-  return <section className="rounded-lg border bg-card p-4 space-y-2" aria-label={t("Ripartizione economica della fattura")}>
+  return <section className="space-y-1 px-4 py-2.5" aria-label={t("Ripartizione economica della fattura")}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-sm font-semibold">{t("Ripartizione economica")}</p><p className="text-xs text-muted-foreground">{t("Attribuisci il totale della fattura alle commesse, senza modificare i riferimenti fiscali.")}</p></div>
-      <Button type="button" variant="outline" disabled={sospesa || !query.data || query.data.totale <= 0 || query.isError || riferimentiInCaricamento || riferimentiFalliti || !companyId} onClick={apri}>{t("Gestisci ripartizione")}</Button>
+      <div><p className="text-sm font-medium">{t("Ripartizione economica")}</p><p className="text-xs text-muted-foreground">{t("Attribuisci il totale della fattura alle commesse, senza modificare i riferimenti fiscali.")}</p></div>
+      <Button type="button" variant="outline" size="sm" className="h-8 text-xs" disabled={sospesa || !query.data || query.data.totale <= 0 || query.isError || riferimentiInCaricamento || riferimentiFalliti || !companyId} onClick={apri}>{t("Gestisci ripartizione")}</Button>
     </div>
     {sospesa && <p className="text-xs text-muted-foreground">{t("Salva prima le modifiche alla fattura.")}</p>}
     {query.data && query.data.totale <= 0 && <p className="text-xs text-muted-foreground">{t("Inserisci un totale positivo nella fattura prima di ripartirla.")}</p>}
     {query.isError && <p role="alert" className="text-sm text-destructive">{t("Ripartizione non disponibile. Riprova.")} <Button type="button" variant="link" onClick={() => void query.refetch()}>{t("Riprova")}</Button></p>}
     {riferimentiFalliti && <p role="alert" className="text-sm text-destructive">{t("Impossibile leggere i riferimenti alle commesse. Riprova.")} <Button type="button" variant="link" onClick={() => void rileggiRiferimenti()}>{t("Riprova")}</Button></p>}
-    {query.data && !query.data.configurata && riferimentiDiversi > 1 && <p role="status" className="text-sm text-amber-800">{t("Questa fattura ha più commesse di riferimento, ma nessuna ripartizione economica confermata. Verifica gli importi.")}</p>}
+    {query.data && !query.data.configurata && riferimentiDiversi > 1 && <p role="status" className="text-sm text-orange-700 dark:text-orange-300">{t("Questa fattura ha più commesse di riferimento, ma nessuna ripartizione economica confermata. Verifica gli importi.")}</p>}
     {query.data?.configurata && query.data.quote.length === 0 && <p className="text-sm text-muted-foreground">{t("Nessun importo è attribuito alle commesse.")}</p>}
     {query.data && query.data.quote.length > 0 && <p className="text-xs text-muted-foreground">{t("Attribuito {attribuito} su {totale}", { attribuito: formatCurrency(query.data.quote.reduce((s, q) => s + q.importo, 0)), totale: formatCurrency(query.data.totale) })}</p>}
     <Dialog open={aperto} onOpenChange={v => { if (!salvataggio.isPending) setAperto(v); }}>
@@ -138,7 +138,7 @@ export function RipartizioneFatturaCommesse({ fatturaId, ordineId, sospesa = fal
         {!cercaInCorso && !ricercaFallita && candidati.length === 0 && <p className="text-xs text-muted-foreground">{t("Nessuna commessa trovata.")}</p>}
         <div className="max-h-36 overflow-y-auto space-y-1">{candidati.map(([id, nome]) => <button key={id} type="button" onClick={() => scegli(id)} className="w-full rounded-md p-2 text-left text-sm hover:bg-muted">{nome || t("Commessa senza nome")}</button>)}</div>
         <p className={somma > totale ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>{t("Attribuito {attribuito} · Da attribuire {residuo}", { attribuito: formatCurrency(somma / 100), residuo: formatCurrency(Math.max(0, totale - somma) / 100) })}</p>
-        {righe.length === 0 && <label className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><input type="checkbox" checked={confermaVuota} onChange={e => setConfermaVuota(e.target.checked)} /><span>{t("Confermo che nessun importo della fattura sarà attribuito alle commesse. I riferimenti fiscali non cambiano.")}</span></label>}
+        {righe.length === 0 && <label className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800"><input type="checkbox" checked={confermaVuota} onChange={e => setConfermaVuota(e.target.checked)} /><span>{t("Confermo che nessun importo della fattura sarà attribuito alle commesse. I riferimenti fiscali non cambiano.")}</span></label>}
         {sospesa && <p role="status" className="text-sm text-destructive">{t("Salva prima le modifiche alla fattura.")}</p>}
         {righe.length > 0 && !valida && !sospesa && <p role="status" className="text-sm text-destructive">{t("Inserisci importi positivi con al massimo due decimali, senza superare il totale.")}</p>}
         {errore && <p role="alert" className="text-sm text-destructive">{t("Ripartizione non salvata. Potrebbe essere cambiata: chiudi, ricarica e riprova.")}</p>}

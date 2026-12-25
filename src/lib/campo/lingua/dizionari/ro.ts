@@ -81179,5 +81179,17 @@ const dizionario: Dizionario = {
   "Già compresa": "Deja inclus",
   "Ore, mezzi e materiali del giorno": "Orele, vehiculele și materialele zilei",
   "Carico, scarico, mezzo, DDT e km": "Încărcare, descărcare, vehicul, aviz și km",
+  "IVA differita": "TVA amânată",
+  "Aliquota IVA della riga": "Cota TVA a rândului",
+  "Altre aliquote e nature IVA": "Alte cote și coduri TVA",
+  "{n} riferimenti": "{n} referințe",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} facturate, dar nesosite: cere avizul lipsă sau o notă de credit.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "Preț peste comandă, {importo} în plus: cere furnizorului rectificarea.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "Preț sub comandă, {importo} în minus: verifică dacă este o reducere.",
+  "Fatturato e non arrivato": "Facturat și nesosit",
+  "Prezzi rispetto all'ordine": "Prețuri față de comandă",
+  "Quantità e prezzi tornano con DDT e ordini.": "Cantitățile și prețurile corespund cu avizele și comenzile.",
+  "DDT {n}": "Aviz {n}",
+  "ordine {prezzo}": "comandă {prezzo}",
 };
 export default dizionario;
