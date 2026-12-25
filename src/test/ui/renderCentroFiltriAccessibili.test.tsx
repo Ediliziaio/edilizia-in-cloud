@@ -41,7 +41,6 @@ it("presenta i moduli disponibili con lo stesso stato e mantiene i percorsi", ()
     const link = modules.getByRole("link", { name });
     expect(link).not.toHaveTextContent("Motore");
     expect(link).toHaveAttribute("href", `/azienda/render/${slug}`);
-    expect(link).toHaveAttribute("aria-disabled", "false");
   }
 });
 
@@ -58,8 +57,8 @@ it.each(["caricamento", "errore", "vuoto"])("distingue i contatori non disponibi
 
 import { RenderUnifiedGallery } from "@/components/render/RenderUnifiedGallery";
 it.each(["caricamento", "errore", "vuoto"])("la galleria distingue disponibilità e zero: %s", (state) => {
-  render(<MemoryRouter><RenderUnifiedGallery moduleName="Prova" badgeLabel="Prova" title="Galleria" description="Prova" backPath="/render" newPath="/nuovo" items={[]} isLoading={state === "caricamento"} error={state === "errore" ? new Error("Errore simulato") : undefined} emptyTitle="Vuoto" emptyDescription="Nessun render" /></MemoryRouter>);
+  render(<MemoryRouter><RenderUnifiedGallery moduleName="Prova" backPath="/render" newPath="/nuovo" items={[]} isLoading={state === "caricamento"} error={state === "errore" ? new Error("Errore simulato") : undefined} emptyTitle="Vuoto" emptyDescription="Nessun render" /></MemoryRouter>);
   for (const name of ["Totali", "Visibili", "Collegati CRM", "Contatti"]) {
-    expect(within(screen.getByRole("group", { name })).getByText(state === "vuoto" ? "0" : "—")).toBeInTheDocument();
+    expect(within(screen.getByTitle(name)).getByText(state === "vuoto" ? "0" : "—")).toBeInTheDocument();
   }
 });

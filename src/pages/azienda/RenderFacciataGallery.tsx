@@ -97,9 +97,6 @@ export default function RenderFacciataGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Facciata")}
-      badgeLabel={t("Galleria facciate")}
-      title={t("Render facciata salvati, filtrabili per zona e CRM.")}
-      description={t("Ogni proposta di facciata mostra intervento, zone target, autore e collegamenti commerciali senza dover aprire il dettaglio.")}
       backPath="/azienda/render/facciata"
       newPath="/azienda/render/facciata/new"
       items={items}
@@ -111,7 +108,6 @@ export default function RenderFacciataGallery() {
       emptyDescription={t("I render facciata completati appariranno qui.")}
       searchPlaceholder={t("Cerca intervento, zona, autore, contatto...")}
       emptyIcon={Building2}
-      accentClassName="text-orange-600"
     />
   );
 }

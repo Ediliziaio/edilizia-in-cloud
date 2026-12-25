@@ -114,9 +114,6 @@ export default function RenderGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Infissi")}
-      badgeLabel={t("Galleria infissi")}
-      title={t("Render infissi salvati, filtrabili per data e CRM.")}
-      description={t("Trova subito il render giusto per cliente, opportunita, autore, materiale o intervallo di date. Ogni card mostra chi lo ha generato e se e collegato al CRM.")}
       backPath="/azienda/render/infissi"
       newPath="/azienda/render/infissi/new"
       items={items}
@@ -127,7 +124,6 @@ export default function RenderGallery() {
       emptyTitle={t("Galleria vuota")}
       emptyDescription={t("I render infissi completati appariranno qui.")}
       searchPlaceholder={t("Cerca render, materiale, autore, contatto...")}
-      accentClassName="text-blue-600"
     />
   );
 }

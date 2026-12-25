@@ -94,9 +94,6 @@ export default function RenderPersianeGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Persiane")}
-      badgeLabel={t("Galleria persiane")}
-      title={t("Render persiane e oscuranti salvati, con filtri data e CRM.")}
-      description={t("Controlla rapidamente tipologia, colore, aperture target, autore e associazione a contatto o opportunita.")}
       backPath="/azienda/render/persiane"
       newPath="/azienda/render/persiane/new"
       items={items}
@@ -108,7 +105,6 @@ export default function RenderPersianeGallery() {
       emptyDescription={t("I render persiane completati appariranno qui.")}
       searchPlaceholder={t("Cerca persiane, colore, apertura, autore...")}
       emptyIcon={PanelLeftClose}
-      accentClassName="text-green-600"
     />
   );
 }

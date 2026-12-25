@@ -40,7 +40,7 @@ export function RenderCreditsWidget() {
 
   return (
     <div className="flex items-center gap-1.5">
-      <Zap className="h-4 w-4 text-amber-500" />
+      <Zap className="h-4 w-4 text-orange-600" />
       <Badge variant={unlimited || balance > 0 ? "secondary" : "destructive"} className="font-mono">
         {unlimited ? t("illimitati") : t("{balance} render", { balance: String(balance ?? "") })}
       </Badge>

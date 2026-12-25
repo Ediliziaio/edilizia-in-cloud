@@ -12,7 +12,6 @@ import {
   resolveRenderGalleryMeta,
   type RenderGalleryMeta,
 } from "@/lib/render/renderGalleryMeta";
-import { renderModuleHubConfigs } from "@/lib/render/renderModuleHubConfigs";
 import {
   getTechnicalRenderModuleSpec,
   summarizeTechnicalConfig,
@@ -53,7 +52,6 @@ export default function RenderTechnicalModuleGallery({ moduleId }: { moduleId: T
   const companyId = effectiveCompany?.id;
   const db = supabase as unknown as DynamicSupabase;
   const spec = getTechnicalRenderModuleSpec(moduleId);
-  const hubConfig = renderModuleHubConfigs[moduleId];
 
   const { data: sessions = [], isLoading, error, refetch, isRefetching } = useQuery({
     queryKey: ["render-technical-gallery", companyId, moduleId],
@@ -116,9 +114,6 @@ export default function RenderTechnicalModuleGallery({ moduleId }: { moduleId: T
   return (
     <RenderUnifiedGallery
       moduleName={t(spec.label)}
-      badgeLabel={t("Galleria {label}", { label: t(spec.label).toLowerCase() })}
-      title={t(spec.galleryTitle)}
-      description={t(spec.galleryDescription)}
       backPath={`/azienda/render/${moduleId}`}
       newPath={`/azienda/render/${moduleId}/new`}
       items={items}
@@ -130,7 +125,6 @@ export default function RenderTechnicalModuleGallery({ moduleId }: { moduleId: T
       emptyDescription={t("I render {singularLabel} completati appariranno qui.", { singularLabel: t(spec.singularLabel) })}
       searchPlaceholder={t("Cerca {singularLabel}, materiale, autore, cliente...", { singularLabel: t(spec.singularLabel) })}
       emptyIcon={Image}
-      accentClassName={hubConfig.accentClassName}
     />
   );
 }
