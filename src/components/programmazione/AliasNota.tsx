@@ -35,13 +35,13 @@ export default function AliasNota({
       <summary className="cursor-pointer">
         Ricorda un soprannome per l’azienda
       </summary>
-      <p className="my-2">
+      <p className="mb-2 text-xs leading-5 text-slate-600">
         Scegli un nome presente nella nota e la corrispondenza corretta. Tutti i
         pianificatori dell’azienda potranno usarla.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         <input
-          className="rounded border p-2"
+          className="h-9 min-w-0 rounded-md border bg-card px-2.5 text-sm"
           aria-label="Soprannome nella nota"
           value={breve}
           onChange={(e) => cambia(e.target.value)}
@@ -50,7 +50,7 @@ export default function AliasNota({
         />
         <select
           aria-label="Nome da associare"
-          className="min-w-0 rounded border p-2"
+          className="h-9 min-w-0 rounded-md border bg-card px-2.5 text-sm"
           value={nome}
           onChange={(e) => scegli(e.target.value)}
         >
@@ -60,7 +60,7 @@ export default function AliasNota({
           ))}
         </select>
       </div>
-      {duplicato && <p role="alert">Già presente nel dizionario aziendale.</p>}
+      {duplicato && <p role="alert" className="py-1 text-xs text-orange-800">Già presente nel dizionario aziendale.</p>}
       <Button
         className="mt-2"
         variant="outline"

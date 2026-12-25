@@ -17,7 +17,12 @@ import { ElencoFuori } from "./ChiRestaFuori";
 import { dateRipetizione, giorniIntervallo, giorniOperazionePeriodo, paginaGiorniPeriodo, preparaOperazionePeriodo, righeGiornatePeriodo, GIORNI_PER_PAGINA, RIGHE_PER_PAGINA, type ComandoPeriodo, type OperazionePeriodo, type RigaPeriodo } from "@/lib/programmazione/periodo";
 
 export interface ProgrammazionePeriodoProps {
-  modo?:"settimana"|"mese"; cambiaData?:(d:string)=>void;
+  modo?:"settimana"|"mese";
+  /** L'elenco si apre sulla settimana o sul mese della data; senza, sulle due settimane che seguono. */
+  passo?:"settimana"|"mese";
+  /** Dove la pagina vuole i numeri del periodo (la riga sotto la barra). */
+  postoNumeri?:HTMLElement|null;
+  cambiaData?:(d:string)=>void;
   companyId: string | null; giorno: string; nelDatabase: boolean; persone: PersonaGiorno[];
   squadraDellaPersona: Map<string, SquadraGiorno>;
   onApriGiorno: (giorno: string) => void;
@@ -56,13 +61,13 @@ const messaggio = (e: unknown) => e instanceof Error ? e.message : (e as { messa
 
 /** Legge al massimo sette giornate per pagina e disegna cinquanta attività.
  * Le modifiche leggono solo i giorni coinvolti, entro il limite server62. */
-export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPersona, companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato, chiusure }: ProgrammazionePeriodoProps) {
+export default function ProgrammazionePeriodo({ modo, passo=modo, postoNumeri, cambiaData, squadraDellaPersona, companyId, giorno, nelDatabase, persone, onApriGiorno, onVerificaGiorni, onSalvaGiorni, comando, onComandoConsumato, chiusure }: ProgrammazionePeriodoProps) {
   const permessi = usePermissions();
   const puoModificare = permessi.canEditOrders && !permessi.solaLettura && !permessi.isLoading && !permessi.loadError;
   const oggi = oggiRoma();
   /** «lun 28 dic»: il giorno si legge, non si decifra. */
   const dataBreve = (g: string) => new Date(`${g}T12:00:00Z`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  const iniziale = modo==="mese"?{dal:inizioMese(giorno),al:spostaGiorno(inizioMese(giorno,1),-1)}:modo==="settimana"?{dal:lunediDi(giorno),al:spostaGiorno(lunediDi(giorno),6)}:{ dal: giorno, al: spostaGiorno(giorno, 13) };
+  const iniziale = passo==="mese"?{dal:inizioMese(giorno),al:spostaGiorno(inizioMese(giorno,1),-1)}:passo==="settimana"?{dal:lunediDi(giorno),al:spostaGiorno(lunediDi(giorno),6)}:{ dal: giorno, al: spostaGiorno(giorno, 13) };
   const [campi, setCampi] = useState(iniziale);
   const [intervallo, setIntervallo] = useState(iniziale);
   const [pagina, setPagina] = useState(0);
@@ -194,7 +199,7 @@ export default function ProgrammazionePeriodo({ modo, cambiaData, squadraDellaPe
   const daLeggere = piano ? [...new Set([...piano.blocchi, ...piano.anteprima.problemi.filter(p => !p.bloccante)].map(p => etichettaProblema(p, nomeDi)))] : [];
 
   return <section className="space-y-3" aria-label="Programmazione del periodo" aria-busy={inAttesa}>
-    {modo&&cambiaData?<CalendarioOperativo modo={modo} giorni={giorni} oggi={oggi} companyId={companyId} persone={persone} squadre={squadraDellaPersona}
+    {modo&&cambiaData?<CalendarioOperativo modo={modo} postoNumeri={postoNumeri} giorni={giorni} oggi={oggi} companyId={companyId} persone={persone} squadre={squadraDellaPersona}
       modifica={!!puoModificare&&!!onVerificaGiorni&&nelDatabase} occupato={disabilitato} cambia={cambiaData} apri={onApriGiorno} prepara={prepara}/>:<>
     <div className="rounded-xl border bg-white p-3">
       <h2 className="mb-2 text-sm font-semibold">Periodo e operazioni multiple</h2>

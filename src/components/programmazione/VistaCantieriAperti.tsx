@@ -153,7 +153,7 @@ function CantieriPerAzienda({ onProgramma, apriAssegnazione = 0, giornoDaPrepara
 
   return <section aria-label="Tutti i cantieri" className="space-y-3">
     <div className="flex items-center justify-between gap-3">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 pl-1"><h2 className="text-sm font-semibold">Incarichi continuativi</h2><p className="text-xs text-muted-foreground">Chi segue ogni cantiere nel tempo. Per organizzare il lavoro di un giorno, usa Giornata.</p></div>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 pl-1"><h2 className="text-sm font-semibold">Incarichi continuativi</h2><p className="text-xs text-muted-foreground">Chi segue ogni cantiere nel tempo. Per organizzare il lavoro di un giorno, apri «Giorno».</p></div>
       <Button size="sm" className="h-8 shrink-0 gap-1.5 px-3 text-xs font-semibold" aria-label="Assegna personale" disabled={!modificabile || !vista} onClick={apri}><Users className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" /><span>Assegna<span className="max-sm:hidden"> personale</span></span></Button>
     </div>
     {elenco.isError ? <div role="alert" className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 dark:bg-orange-500/15 dark:text-orange-100"><p>{erroreIncarichi(elenco.error)}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void elenco.refetch()}>Riprova</Button></div> : null}

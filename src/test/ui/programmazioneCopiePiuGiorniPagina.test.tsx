@@ -91,7 +91,7 @@ const pagina = () => render(
   <QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${G}&vista_programmazione=lavagna`]}><ProgrammazioneGiornata /></MemoryRouter></QueryClientProvider>,
 );
 const dalMenu = async (voce: string | RegExp) => {
-  fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni", hidden: true }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/, hidden: true }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
 };
 /** «Ripeti nei giorni dopo» dal menu della scheda. */
