@@ -89,7 +89,7 @@ export default function QuoteWizardAiDialog(props: QuoteWizardAiDialogProps) {
     return () => { active = false; };
   }, [memory, scope, initialSeed]);
   if (!loaded && props.presentation === "main-chat") return <p role="status" className="p-4">{t("Preparo la conversazione…")}</p>;
-  if (!loaded) return <Dialog open={props.open} onOpenChange={props.onOpenChange}><DialogContent className={props.computo ? 'quote-wizard-ai-dialog quote-wizard-ai-computo' : undefined}><DialogTitle>Silvio AI · {props.title}</DialogTitle><DialogDescription>{t("Apro il preventivo…")}</DialogDescription></DialogContent></Dialog>;
+  if (!loaded) return <Dialog open={props.open} onOpenChange={props.onOpenChange}><DialogContent className={props.computo ? 'quote-wizard-ai-dialog quote-wizard-ai-computo silvio-nel-computo foglio-bianco' : undefined}><DialogTitle>Silvio AI · {props.title}</DialogTitle><DialogDescription>{t("Apro il preventivo…")}</DialogDescription></DialogContent></Dialog>;
   return <WizardAiSession {...props} initialSeed={initialSeed} memory={memory} scope={scope} saved={loaded.saved} storageIssue={loaded.issue} />;
 }
 
@@ -396,6 +396,6 @@ function WizardAiSession(props: QuoteWizardAiDialogProps & { initialSeed: { docu
   </>;
   return <ConversazioneProgettoSilvio.Provider value={conversazione}>{inline
     ? <section aria-label={t("Computo nella chat di Silvio")} className="quote-wizard-ai-inline">{contents}</section>
-    : <Dialog open={props.open} onOpenChange={open => { if (!open) close(); }}><DialogContent className={`quote-wizard-ai-dialog top-[50%] p-0${props.computo ? ' quote-wizard-ai-computo' : ''}`} onInteractOutside={e => e.preventDefault()}>{contents}</DialogContent></Dialog>
+    : <Dialog open={props.open} onOpenChange={open => { if (!open) close(); }}><DialogContent className={`quote-wizard-ai-dialog top-[50%] p-0${props.computo ? ' quote-wizard-ai-computo silvio-nel-computo foglio-bianco' : ''}`} onInteractOutside={e => e.preventDefault()}>{contents}</DialogContent></Dialog>
   }</ConversazioneProgettoSilvio.Provider>;
 }

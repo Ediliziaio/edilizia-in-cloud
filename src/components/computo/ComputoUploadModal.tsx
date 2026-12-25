@@ -707,7 +707,7 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
                       computoUpload.extraction_confidence > 0.85
                         ? "border-green-400 text-green-600"
                         : computoUpload.extraction_confidence > 0.7
-                        ? "border-amber-400 text-amber-600"
+                        ? "border-allerta-400 text-allerta-600"
                         : "border-red-400 text-red-600"
                     }`}
                   >{tr("Confidence: {valore}%", { valore: (computoUpload.extraction_confidence * 100).toFixed(0) })}</Badge>
@@ -752,9 +752,9 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
             {/* Footer */}
             <div className="space-y-2 pt-3 border-t mt-3">
               {!canGenerateFromReview && (
-                <div className="border border-amber-300 bg-amber-50 dark:bg-amber-950/20 rounded-md p-2 text-xs flex items-start gap-2">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
-                  <span className="text-amber-800 dark:text-amber-300">
+                <div className="border border-allerta-300 bg-allerta-50 dark:bg-allerta-950/20 rounded-md p-2 text-xs flex items-start gap-2">
+                  <AlertTriangle className="h-3.5 w-3.5 text-allerta-600 shrink-0 mt-0.5" />
+                  <span className="text-allerta-800 dark:text-allerta-300">
                     {reviewSummary.includedRows === 0
                       ? tr("Seleziona almeno una voce prima di generare il preventivo.")
                       : tr("{blockingCount} problema bloccante: correggi o escludi le righe evidenziate prima di generare il preventivo.", { blockingCount: String(reviewSummary.blockingCount ?? "") })}

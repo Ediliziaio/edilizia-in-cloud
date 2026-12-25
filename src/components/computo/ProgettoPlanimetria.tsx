@@ -186,7 +186,7 @@ export default function ProgettoPlanimetria({ companyId, scope, titolo, allegati
               {!trovate.length && <p role="status" className="text-xs text-muted-foreground">{t("Nessuna planimetria corrisponde alla ricerca.")}</p>}
             </div>}
             {piantaId && pianta.isLoading && <p role="status" className="text-sm">{t("Leggo i piani del progetto…")}</p>}
-            {piantaId && (pianta.isError || (pianta.data && !dati)) && <p role="alert" className="text-sm text-amber-800">{t("Planimetria non disponibile. Scegli un’altra tavola.")}</p>}
+            {piantaId && (pianta.isError || (pianta.data && !dati)) && <p role="alert" className="text-sm text-allerta-800">{t("Planimetria non disponibile. Scegli un’altra tavola.")}</p>}
             {dati && livello && <>
               {dati.versione.documento.livelli.length > 1 && <div className="space-y-1.5">
                 <Label htmlFor="computo-scegli-piano">{t("Piano")}</Label>
@@ -220,7 +220,7 @@ export default function ProgettoPlanimetria({ companyId, scope, titolo, allegati
               if (attivo.current && dialogoCorrente.current === "leggi") apriScelta(id);
             }} />
           </Suspense>}
-          {errore && dialogo !== "leggi" && <p role="alert" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">{errore}</p>}
+          {errore && dialogo !== "leggi" && <p role="alert" className="rounded-md bg-allerta-50 p-2 text-sm text-allerta-900">{errore}</p>}
           {dialogo === "scegli" && <DialogFooter>
             {elenco.data?.length === 0 && <Button type="button" variant="outline" onClick={apriCaricamento}>{t("Carica una tavola")}</Button>}
             <Button type="button" disabled={!dati || !livello || occupato || pianta.isFetching} onClick={() => void collega()}>

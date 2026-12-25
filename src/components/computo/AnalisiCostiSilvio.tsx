@@ -183,7 +183,7 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
           try{await salva({ ...analisi, voci: { ...analisi.voci, [composizione.voce.id]: risorse } }, composizione.versione);setComposizione(null);setDettaglioAperto(composizione.voce.id);toast.success(t("Composizione aggiunta: completa quantità e costi."));}
           catch(e){void aggiorna();throw e;}
           finally{setSalvandoProposte(false);}
-        }} /> : <p role="status" className="text-xs text-amber-800">{t("I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.")}</p>}
+        }} /> : <p role="status" className="text-xs text-allerta-800">{t("I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.")}</p>}
       <Button type="button" size="sm" variant="ghost" disabled={salvandoProposte} onClick={() => setComposizione(null)}>{t("Chiudi proposta")}</Button>
     </div>}
     <div className="border-b border-slate-200 px-3 py-3 sm:px-4">
@@ -202,12 +202,12 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
       {obiettivoAperto && <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-2 rounded-lg bg-slate-50 p-3 text-xs">
         <label className="grid gap-1 text-slate-600">{t('Margine desiderato sul ricavo netto %')}<Input aria-label={t('Obiettivo margine percentuale')} inputMode="decimal" maxLength={5} placeholder="Es. 30" className="h-8 w-24 bg-white" value={obiettivo} onChange={e => setObiettivo(e.target.value)} /></label>
         {budget ? <div><p className="text-slate-600">{t('Costo massimo complessivo')} <strong className="ml-1 tabular-nums text-slate-900">{formatCurrency(budget.costoMassimo)}</strong></p><p className="mt-1 text-[11px] text-slate-500">{t('Include anche i costi comuni. È un limite di costo, non una stima.')}</p>
-          {margineDisponibile && <p className={`mt-1 ${soldi(calcolo.costo) > budget.costoMassimo ? 'text-amber-800' : 'text-emerald-800'}`}>{soldi(calcolo.costo) > budget.costoMassimo ? t('Costi oltre il limite di {valore}',{valore:formatCurrency(soldi(calcolo.costo)-budget.costoMassimo)}) : t('Costi entro il limite di {valore}',{valore:formatCurrency(budget.costoMassimo-soldi(calcolo.costo))})}</p>}</div>
+          {margineDisponibile && <p className={`mt-1 ${soldi(calcolo.costo) > budget.costoMassimo ? 'text-allerta-800' : 'text-emerald-800'}`}>{soldi(calcolo.costo) > budget.costoMassimo ? t('Costi oltre il limite di {valore}',{valore:formatCurrency(soldi(calcolo.costo)-budget.costoMassimo)}) : t('Costi entro il limite di {valore}',{valore:formatCurrency(budget.costoMassimo-soldi(calcolo.costo))})}</p>}</div>
           : <p className="text-slate-500">{obiettivo.trim() && target === null ? t('Inserisci una percentuale da 0 a 99,99.') : ricavoParziale ? t('Completa i prezzi di vendita per calcolare il limite.') : t('Scegli una percentuale per simulare il limite di costo.')}</p>}
       </div>}
-      {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="mt-2 text-xs text-amber-800">{t("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}</p>}
+      {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="mt-2 text-xs text-allerta-800">{t("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}</p>}
       {!proposta && <ConfrontoConsuntivoCosti ambito={{ companyId, documentoId: draftId, tipo: "computo" }} previsto={calcolo.costiIncompleti || !incluse.length ? null : soldi(calcolo.costo)} puoVedereCosti={true} />}
-      {dati.errore && <p role="alert" className="mt-2 text-xs text-amber-800">{dati.errore}</p>}
+      {dati.errore && <p role="alert" className="mt-2 text-xs text-allerta-800">{dati.errore}</p>}
       {proposta && <p className="mt-2 text-xs text-slate-600">{t("I valori si riferiscono alla bozza della chat. Applica prima le modifiche alle voci per salvare nuovi costi.")}</p>}
     </div>
     <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 sm:px-4">
@@ -238,21 +238,21 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
             const dettaglioVisibile = dettaglioAperto === voce.id;
             return <Fragment key={voce.id}><tr role="row" className="quote-computo-costi-row align-top [&>td]:px-3 [&>td]:py-2">
               <td role="cell"><p className="line-clamp-2 break-words font-medium text-slate-900" title={voce.descrizione}>{voce.descrizione.trim().split("\n")[0]}</p>
-                <p className="mt-0.5 text-slate-600">{[voce.codice || `Voce ${indice + 1}`, voce.fase,
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5"><p className="text-slate-600">{[voce.codice || `Voce ${indice + 1}`, voce.fase,
                   voce.quantita === null ? "Quantità da definire" : `${numero.format(voce.quantita)} ${voce.unita}`,
                   !voce.inclusa && "Fuori dal totale"].filter(Boolean).join(" · ")}</p>
-                {puoModificare && generaComposizione && !proposta && versione !== undefined && !motivoVoceDaCompletare(analisi, voce) && <Button type="button" size="sm" variant="ghost" className="mt-1 h-7 px-1 text-xs text-blue-800" disabled={salvandoProposte}
+                {puoModificare && generaComposizione && !proposta && versione !== undefined && !motivoVoceDaCompletare(analisi, voce) && <Button type="button" size="sm" variant="ghost" className="h-6 px-1 text-xs text-blue-800" disabled={salvandoProposte}
                   onClick={() => {setCostoDiretto(null);setRisorseAperte(null);setComposizione({ voce, analisi, voci: base.voci, versione, companyId, draftId });}}>{t("Componi con Silvio")}</Button>}
                 {!!dettaglio.righe.length && <button type="button" aria-expanded={dettaglioVisibile}
-                  className="mt-1 inline-flex min-h-6 items-center gap-0.5 font-medium text-blue-800 hover:underline"
+                  className="inline-flex min-h-6 items-center gap-0.5 font-medium text-blue-800 hover:underline"
                   onClick={() => setDettaglioAperto(dettaglioVisibile ? null : voce.id)}>
                   <ChevronDown aria-hidden="true" className={`size-3 ${dettaglioVisibile ? "rotate-180" : ""}`} /> {t("Dettaglio costi")}
                 </button>}
-                {!!dettaglio.righe.length&&puoModificare&&!proposta&&versione!==undefined&&<Button type="button" size="sm" variant="ghost" className="mt-1 h-7 px-1 text-xs text-blue-800" disabled={salvandoProposte} onClick={()=>{setCostoDiretto(null);setComposizione(null);setRisorseAperte({voce,analisi,voci:base.voci,versione,companyId,draftId});}}>{t(costoCompleto===null?'Completa quantità e costi':'Modifica risorse')}</Button>}
-                {preparaDomanda && <button type="button" className="ml-2 mt-1 rounded px-1 py-1 text-[11px] text-slate-600 hover:text-blue-900 hover:underline" onClick={() => {
+                {!!dettaglio.righe.length&&puoModificare&&!proposta&&versione!==undefined&&<Button type="button" size="sm" variant="ghost" className="h-6 px-1 text-xs text-blue-800" disabled={salvandoProposte} onClick={()=>{setCostoDiretto(null);setComposizione(null);setRisorseAperte({voce,analisi,voci:base.voci,versione,companyId,draftId});}}>{t(costoCompleto===null?'Completa quantità e costi':'Modifica risorse')}</Button>}
+                {preparaDomanda && <button type="button" className="rounded text-xs font-medium text-blue-800 hover:underline" onClick={() => {
                   preparaDomanda(`Solo spiegazione, senza modificare il computo: aiutami a valutare quali costi interni e rischi considerare per questa lavorazione: ${JSON.stringify({descrizione:voce.descrizione.slice(0,1200),quantita:voce.quantita,unita:voce.unita,codice:voce.codice})}. Rispondi in massimo 120 parole, con tre indicazioni pratiche e al massimo una domanda sul dato tecnico più importante che manca. Non richiedere la quantità già dichiarata. Distingui fornitura e posa, evita doppioni con altre voci e distingui margine e ricarico. Non inventare costi, misure o prezzi.`);
                   toast.info(t('Domanda pronta nella chat: puoi modificarla e inviarla.'));
-                }}>{t('Chiedi a Silvio')}</button>}
+                }}>{t('Chiedi a Silvio')}</button>}</div>
               </td>
               <td role="cell" className="whitespace-nowrap text-right tabular-nums"><span aria-hidden="true" className="quote-computo-costi-label">{t("Ricavo netto")}</span>{importo(dati.errore ? null : voce.vendita)}</td>
               <td role="cell" className="whitespace-nowrap text-right tabular-nums"><span aria-hidden="true" className="quote-computo-costi-label">{t("Costo stimato")}</span>{puoModificare && !proposta && versione !== undefined && !dettaglio.righe.length ? <button type="button" aria-label={t('Inserisci costo voce {n}',{n:indice+1})} className="inline-flex min-h-8 items-center justify-end gap-1 rounded-md border border-slate-200 bg-white px-2 text-blue-900 hover:border-blue-300" onClick={() => {setComposizione(null);setRisorseAperte(null);setCostoDiretto({voce,analisi,voci:base.voci,versione,companyId,draftId});}}>{costoCompleto === null ? t('Inserisci costo') : importo(soldi(costoCompleto))}<Pencil className="size-3" aria-hidden="true" /></button> : importo(costoCompleto === null ? null : soldi(costoCompleto))}</td>

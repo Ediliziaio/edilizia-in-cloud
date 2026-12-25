@@ -124,7 +124,7 @@ function FoglioInLettura({ lavoro, percento }: { lavoro: Lavoro; percento: numbe
     <span className="absolute right-0 top-0 h-3 w-3 rounded-bl-md border-b border-l bg-muted" />
     <div className="space-y-[3px] px-1.5 pt-3">
       {RIGHE_FOGLIO.map((w, i) => <span key={i} style={{ width: `${w}%`, transitionDelay: `${i * 40}ms` }}
-        className={`block h-[3px] rounded-full transition-colors duration-300 motion-reduce:transition-none ${i < accese ? (lavoro.stato === "errore" ? "bg-amber-400" : "bg-primary") : "bg-muted"}`} />)}
+        className={`block h-[3px] rounded-full transition-colors duration-300 motion-reduce:transition-none ${i < accese ? (lavoro.stato === "errore" ? "bg-allerta-400" : "bg-primary") : "bg-muted"}`} />)}
     </div>
     <span className="absolute bottom-0.5 left-1 rounded bg-primary/10 px-1 text-[8px] font-semibold leading-tight text-primary">{sigla}</span>
     {lavoro.stato === "lettura" && <span className="importa-voci-scan" />}
@@ -150,10 +150,10 @@ function SchedaFile({ lavoro }: { lavoro: Lavoro }) {
         </p>
       </div>
       {lavoro.stato === "fatto" && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-label={t("Letto")} />}
-      {lavoro.stato === "errore" && <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-label={t("Non letto")} />}
+      {lavoro.stato === "errore" && <AlertTriangle className="h-5 w-5 shrink-0 text-allerta-600" aria-label={t("Non letto")} />}
     </div>
     {lavoro.stato === "errore"
-      ? <p role="alert" className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900">{lavoro.errore}</p>
+      ? <p role="alert" className="rounded-md bg-allerta-50 px-2 py-1.5 text-xs text-allerta-900">{lavoro.errore}</p>
       : <>
         <Fasi lavoro={lavoro} />
         <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p} aria-label={t("Lettura di {name}", { name: String(lavoro.nome ?? "") })}>
@@ -164,14 +164,14 @@ function SchedaFile({ lavoro }: { lavoro: Lavoro }) {
 }
 
 /** Un campo della tabella: si scrive liberamente, la voce si aggiorna a ogni tasto. */
-function Campo({ etichetta, valore, onCambia, etichettaMobile = etichetta, numero = false, disabilitato }: {
-  etichetta: string; valore: string; onCambia: (v: string) => void; etichettaMobile?: string; numero?: boolean; disabilitato?: boolean;
+function Campo({ etichetta, valore, onCambia, etichettaMobile = etichetta, numero = false, manca = false, disabilitato }: {
+  etichetta: string; valore: string; onCambia: (v: string) => void; etichettaMobile?: string; numero?: boolean; manca?: boolean; disabilitato?: boolean;
 }) {
   return <>
     <span className="mb-1 block text-[11px] text-muted-foreground sm:hidden" aria-hidden>{etichettaMobile}</span>
     <input aria-label={etichetta} value={valore} disabled={disabilitato} inputMode={numero ? "decimal" : undefined}
       onChange={e => onCambia(e.target.value)}
-      className={`h-8 w-full rounded-md border border-input bg-background px-1.5 text-xs disabled:bg-muted disabled:text-muted-foreground sm:px-2 ${numero ? "text-right tabular-nums" : ""}`} />
+      className={`h-8 w-full rounded-md border px-1.5 text-xs disabled:bg-muted disabled:text-muted-foreground sm:px-2 ${manca ? "border-allerta-400 bg-allerta-50" : "border-input bg-background sm:border-transparent sm:bg-transparent sm:hover:border-input sm:focus:border-input sm:focus:bg-background"} ${numero ? "text-right tabular-nums" : ""}`} />
   </>;
 }
 
@@ -472,11 +472,11 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
               <span className="font-medium">{l.nome}</span>
               <span className="text-muted-foreground">{l.letto!.voci.length} {tTesto("voci ·")} {l.formato}{l.letto!.via === "server" ? ` ${tTesto("· letto con l'AI")}` : ""}</span>
               {torna && <span className="flex items-center gap-1 text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />{tTesto(perimetro ? "totale delle voci lette verificato" : "totale uguale al documento")}</span>}
-              {e.totaleDocumento !== null && !torna && <span className="text-amber-800">{tTesto("il documento dice {totaleDocumento} €, ricalcolato {totaleRicalcolato} €", { totaleDocumento: formatEuro(e.totaleDocumento), totaleRicalcolato: formatEuro(e.totaleRicalcolato) })}</span>}
-              {e.descrizioniTroncate > 0 && <span className="text-amber-800">{tTesto("{descrizioniTroncate} descrizioni accorciate da PriMus nel PDF: il testo intero è nel file XPWE", { descrizioniTroncate: String(e.descrizioniTroncate ?? "") })}</span>}
+              {e.totaleDocumento !== null && !torna && <span className="text-allerta-800">{tTesto("il documento dice {totaleDocumento} €, ricalcolato {totaleRicalcolato} €", { totaleDocumento: formatEuro(e.totaleDocumento), totaleRicalcolato: formatEuro(e.totaleRicalcolato) })}</span>}
+              {e.descrizioniTroncate > 0 && <span className="text-allerta-800">{tTesto("{descrizioniTroncate} descrizioni accorciate da PriMus nel PDF: il testo intero è nel file XPWE", { descrizioniTroncate: String(e.descrizioniTroncate ?? "") })}</span>}
             </p>
               {!!e.avvisi.length && <ul aria-label={tTesto("Note di lettura")} className="mt-1 space-y-1 text-muted-foreground">
-                {e.avvisi.map((a, i) => <li key={i} className={a.startsWith("Perimetro") ? "rounded border border-amber-200 bg-amber-50 p-2 text-amber-900" : "text-[11px]"}>{a}</li>)}
+                {e.avvisi.map((a, i) => <li key={i} className={a.startsWith("Perimetro") ? "rounded border border-allerta-200 bg-allerta-50 p-2 text-allerta-900" : "text-[11px]"}>{a}</li>)}
               </ul>}
             </div>;
           })}
@@ -485,7 +485,7 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
             <span className="text-muted-foreground">{tTesto("{n} voci · {tipo} del gestionale", { n: voci.length, tipo: String(fonte.tipo ?? "") })}</span>
             <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setUscita("cambia")}>{tTesto("Scegli un altro documento")}</Button>
           </p>}
-          {errori.map(l => <p key={l.chiave} role="alert" className="text-amber-800"><strong>{l.nome}</strong> {tTesto("non letto:")} {l.errore}</p>)}
+          {errori.map(l => <p key={l.chiave} role="alert" className="text-allerta-800"><strong>{l.nome}</strong> {tTesto("non letto:")} {l.errore}</p>)}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -503,6 +503,7 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
           {!!incerte && <Button type="button" size="sm" variant={soloIncerte ? "scelta" : "outline"} aria-pressed={soloIncerte} onClick={() => setSoloIncerte(s => !s)}>
             <AlertTriangle className="mr-1 h-3.5 w-3.5" />{tTesto("Da controllare (")}{incerte})
           </Button>}
+          {!incerte && !importiMancanti && !!voci.length && <span className="flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden />{tTesto("Quantità e prezzi ci sono tutti")}</span>}
           <span className="ml-auto text-xs text-muted-foreground">
             {vociPresenti ? tTesto("Le voci selezionate si aggiungono in fondo al documento.") : (notaDestinazione ?? tTesto("Le voci si aggiungono al documento."))}
           </span>
@@ -513,16 +514,16 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
           <button type="button" className="text-primary underline" onClick={()=>{cerca("");setSoloIncerte(false);}}>{tTesto("Azzera filtri")}</button>
         </div>}
         <div className="min-h-32 flex-1 overflow-auto rounded-md border">
-          <table role="table" aria-label={tTesto("Lavorazioni da importare")} className="importa-voci-tabella w-full text-xs sm:min-w-[760px]">
+          <table role="table" aria-label={tTesto("Lavorazioni da importare")} className="importa-voci-tabella w-full text-xs sm:min-w-[700px] sm:table-fixed">
             <thead role="rowgroup" className="sticky top-0 z-10 bg-muted/90 text-left text-muted-foreground backdrop-blur max-sm:sr-only">
               <tr role="row">
                 <th className="w-8 px-2 py-1.5"><span className="sr-only">{tTesto("Importa")}</span></th>
-                <th className="w-24 px-2 py-1.5 font-medium">{tTesto("Codice")}</th>
-                <th className="px-2 py-1.5 font-medium">{tTesto("Descrizione")}</th>
-                <th className="w-16 px-2 py-1.5 font-medium">U.M.</th>
-                <th className="w-24 px-2 py-1.5 text-right font-medium">{tTesto("Quantità")}</th>
-                <th className="w-24 px-2 py-1.5 text-right font-medium">{tTesto("Prezzo")}</th>
-                <th className="w-24 px-2 py-1.5 text-right font-medium">{tTesto("Importo")}</th>
+                <th className="w-28 px-2 py-1.5 font-medium sm:pl-4">{tTesto("Codice")}</th>
+                <th className="relative px-2 py-1.5 font-medium sm:pl-4">{tTesto("Descrizione")}<span className="absolute right-2 top-1.5 hidden w-44 pl-2 lg:block">{tTesto("Capitolo")}</span></th>
+                <th className="w-20 lg:w-24 px-2 py-1.5 font-medium sm:pl-4">U.M.</th>
+                <th className="w-20 lg:w-24 px-2 py-1.5 text-right font-medium sm:pr-4">{tTesto("Quantità")}</th>
+                <th className="w-20 lg:w-24 px-2 py-1.5 text-right font-medium sm:pr-4">{tTesto("Prezzo")}</th>
+                <th className="w-28 px-2 py-1.5 text-right font-medium">{tTesto("Importo")}</th>
                 <th className="w-9 px-1 py-1.5"><span className="sr-only">{tTesto("Togli")}</span></th>
               </tr>
             </thead>
@@ -546,28 +547,28 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
                 const { importo } = calcolaVoce(v);
                 const conMisure = v.misure.length > 0;
                 const scelta = !escluse.has(v.id);
-                return <tr role="row" key={v.id} className={`importa-voci-riga border-t align-top ${v.avvisi.length ? "bg-amber-50/70" : ""} ${scelta ? "" : "opacity-50"}`} data-incerta={v.avvisi.length ? "" : undefined} data-selezionata={scelta ? "" : undefined}>
-                  <td role="cell" data-campo="selezione" className="px-2 py-2.5">
+                return <tr role="row" key={v.id} className={`importa-voci-riga border-t align-top ${v.avvisi.length ? "bg-allerta-50/70" : ""} ${scelta ? "" : "opacity-50"}`} data-incerta={v.avvisi.length ? "" : undefined} data-selezionata={scelta ? "" : undefined}>
+                  <td role="cell" data-campo="selezione" className="px-2 py-3">
                     <input type="checkbox" className="h-3.5 w-3.5 accent-[hsl(var(--primary))] max-sm:h-5 max-sm:w-5" aria-label={`Importa ${v.descrizione.split("\n")[0].slice(0, 60) || "la voce"}`}
                       checked={scelta} onChange={e => seleziona([v.id], e.target.checked)} />
                   </td>
-                  <td role="cell" data-campo="codice" className="px-2 py-1.5">
+                  <td role="cell" data-campo="codice" className="px-2 py-1">
                     <Campo etichetta={tTesto("Codice")} valore={v.tariffa} onCambia={t => modifica(v.id, { tariffa: t })} />
                     {piuFile && <span className="mt-1 block truncate text-[10px] text-muted-foreground" title={v.origine}>{v.origine}</span>}
                   </td>
-                  <td role="cell" data-campo="descrizione" className="px-2 py-1.5">
-                    <textarea aria-label={tTesto("Descrizione")} rows={2} value={v.descrizione} onChange={e => modifica(v.id, { descrizione: e.target.value })}
-                      className="w-full resize-y rounded-md border border-input bg-background px-2 py-1 text-xs max-sm:min-h-[3.5rem]" />
-                    {!!v.avvisi.length && <p className="mt-0.5 flex items-start gap-1 text-[11px] text-amber-800">
+                  <td role="cell" data-campo="descrizione" className="relative px-2 py-1 lg:pr-48">
+                    <textarea aria-label={tTesto("Descrizione")} rows={1} value={v.descrizione} onChange={e => modifica(v.id, { descrizione: e.target.value })}
+                      title={v.descrizione} className="max-h-24 min-h-8 w-full resize-none rounded-md border border-input bg-background px-2 py-1.5 text-xs leading-5 [field-sizing:content] sm:focus:max-h-40 max-sm:min-h-[3.5rem] sm:border-transparent sm:bg-transparent sm:hover:border-input sm:focus:border-input sm:focus:bg-background" />
+                    {!!v.avvisi.length && <p className="mt-0.5 flex items-start gap-1 text-[11px] text-allerta-800">
                       <AlertTriangle className="mt-px h-3 w-3 shrink-0" aria-hidden />{v.avvisi.join(" · ")}
                     </p>}
                     {copiaDaComputo && v.opzionale && <span className="text-[11px] font-medium text-blue-700">{tTesto("Opzionale · fuori dal totale")}</span>}
-                    <input aria-label={tTesto("Capitolo")} value={v.capitolo} placeholder={tTesto("Capitolo")} onChange={e => modifica(v.id, { capitolo: e.target.value })}
-                      className="mt-1 h-6 w-full rounded border border-transparent bg-transparent px-1 text-[11px] text-muted-foreground hover:border-input focus:border-input focus:bg-background" />
+                    <input aria-label={tTesto("Capitolo")} title={v.capitolo} value={v.capitolo} placeholder={tTesto("Capitolo")} onChange={e => modifica(v.id, { capitolo: e.target.value })}
+                      className="h-7 w-full truncate rounded-md border border-transparent bg-transparent px-2 text-xs text-muted-foreground lg:absolute lg:right-2 lg:top-1 lg:h-8 lg:w-44 hover:border-input focus:border-input focus:bg-background" />
                   </td>
-                  <td role="cell" data-campo="unita" className="px-2 py-1.5"><Campo etichetta={tTesto("Unità di misura")} etichettaMobile="U.M." valore={v.unita} onCambia={t => modifica(v.id, { unita: t })} /></td>
-                  <td role="cell" data-campo="quantita" className="px-2 py-1.5">
-                    <Campo etichetta={tTesto("Quantità")} numero
+                  <td role="cell" data-campo="unita" className="px-2 py-1"><Campo etichetta={tTesto("Unità di misura")} etichettaMobile="U.M." valore={v.unita} onCambia={t => modifica(v.id, { unita: t })} /></td>
+                  <td role="cell" data-campo="quantita" className="px-2 py-1">
+                    <Campo etichetta={tTesto("Quantità")} numero manca={!conMisure && !v.quantita.trim()}
                       valore={conMisure ? String(calcolaVoce(v).quantita ?? "").replace(".", ",") : v.quantita}
                       onCambia={t => {
                         if (conMisure) setMisureOriginali(m => new Map(m).set(v.id, { misure: v.misure, quantita: v.quantita, daQuantificare: v.daQuantificare }));
@@ -579,9 +580,9 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
                     }}>{tTesto("Ripristina misure")}</button>}
                     {conMisure && <span className="mt-0.5 block text-right text-[10px] text-muted-foreground">{tTesto("da")} {v.misure.length} {v.misure.length === 1 ? tTesto("misura") : tTesto("misure")}</span>}
                   </td>
-                  <td role="cell" data-campo="prezzo" className="px-2 py-1.5"><Campo etichetta={tTesto("Prezzo")} numero valore={v.prezzo} onCambia={t => modifica(v.id, { prezzo: t })} /></td>
-                  <td role="cell" data-campo="importo" className="px-2 py-1.5 pt-3 text-right tabular-nums"><span className="mr-1 text-muted-foreground sm:hidden" aria-hidden>{tTesto("Importo")}</span>{importo === null ? "—" : `${formatEuro(importo)} €`}</td>
-                  <td role="cell" data-campo="rimuovi" className="px-1 py-1.5">
+                  <td role="cell" data-campo="prezzo" className="px-2 py-1"><Campo etichetta={tTesto("Prezzo")} numero manca={!v.prezzo.trim()} valore={v.prezzo} onCambia={t => modifica(v.id, { prezzo: t })} /></td>
+                  <td role="cell" data-campo="importo" className="whitespace-nowrap px-2 py-3 text-right tabular-nums"><span className="mr-1 text-muted-foreground sm:hidden" aria-hidden>{tTesto("Importo")}</span>{importo === null ? "—" : `${formatEuro(importo)} €`}</td>
+                  <td role="cell" data-campo="rimuovi" className="px-1 py-1">
                     <Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label={`Togli ${v.descrizione.split("\n")[0].slice(0, 60) || "la voce"}`} onClick={() => togli(v.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -596,7 +597,7 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
           </div>}
           {!visibili.length && <p className="p-4 text-center text-sm text-muted-foreground">{soloIncerte ? tTesto("Nessuna voce da controllare.") : tTesto("Hai tolto tutte le voci.")}</p>}
         </div>
-        {troppe && <p role="alert" className="text-xs text-amber-800">{tTesto("Con queste voci il documento ne avrebbe {vociPresenti}: il massimo è {massimoVoci}. Togline qualcuna.", { vociPresenti: vociPresenti + selezionate.length, massimoVoci: String(massimoVoci ?? "") })}</p>}
+        {troppe && <p role="alert" className="text-xs text-allerta-800">{tTesto("Con queste voci il documento ne avrebbe {vociPresenti}: il massimo è {massimoVoci}. Togline qualcuna.", { vociPresenti: vociPresenti + selezionate.length, massimoVoci: String(massimoVoci ?? "") })}</p>}
       </fieldset>}
 
       {erroreSalvataggio && <p role="alert" className="text-sm text-destructive">{erroreSalvataggio}</p>}
@@ -611,7 +612,7 @@ export function ImportaVociDialog({ archivioSeparato, open, onOpenChange, onAggi
       </div>}
       <DialogFooter className="flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-stretch sm:justify-between">
         {passo === "anteprima"
-          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto(importiMancanti ? "subtotale valorizzato" : "totale selezionate")} <strong>{formatEuro(totale)} €</strong>{importiMancanti > 0 && <small className="ml-2 text-amber-800">{tTesto("{n} importi da completare", { n: importiMancanti })}</small>}</span>
+          ? <span className="text-sm tabular-nums max-sm:w-full">{selezionate.length} {tTesto("di")} {voci.length} {tTesto("voci ·")} {copiaDaComputo ? tTesto("importo lavori") : tTesto(importiMancanti ? "subtotale valorizzato" : "totale selezionate")} <strong>{formatEuro(totale)} €</strong>{importiMancanti > 0 && <small className="ml-2 text-allerta-800">{tTesto("{n} importi da completare", { n: importiMancanti })}</small>}</span>
           : <span />}
         <div className="flex gap-2 max-sm:w-full max-sm:justify-end">
           <Button type="button" variant="outline" disabled={salvataggio} onClick={chiediChiusura}><X className="mr-1 h-4 w-4" />{passo === "anteprima" ? tTesto("Annulla") : tTesto("Chiudi")}</Button>

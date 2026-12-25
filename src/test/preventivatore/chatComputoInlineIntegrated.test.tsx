@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuoteChatRequest, QuoteChatResult } from '../../../supabase/functions/_shared/quoteConversation';
-import { bozzaVuota, calcolaVoce, voceVuota, type BozzaComputo, type VoceEditor } from '@/lib/computo/editorNativo';
+import { bozzaVuota, calcolaVoce, misuraVuota, voceVuota, type BozzaComputo, type VoceEditor } from '@/lib/computo/editorNativo';
 import ComputoSilvioAi from '@/components/computo/ComputoSilvioAi';
 import { progressioneIniziale } from '@/lib/preventivi/progressioneVoce';
 import type { WizardAiSnapshot } from '@/lib/preventivi/wizardAiMemory';
@@ -111,3 +111,24 @@ describe('Chat principale → revisione nativa con workspace reale', () => {
     expect(close).not.toHaveBeenCalled();
   });
 });
+
+it('la voce misurata ha il suo importo e, cambiato il prezzo, torna con le misure e resta nel totale', async () => {
+  const misurata: VoceEditor = { ...voceVuota(), id: 'misurata', capitolo: 'Opere murarie', descrizione: 'Ripresa intonaco', unita: 'mq', prezzo: '10',
+    misure: [{ ...misuraVuota(), descrizione: 'Parete nord', formula: '2*3' }] };
+  const apply = vi.fn();
+  render(<ComputoSilvioAi companyId={companyId} draftId={draftId} bozza={{ ...bozzaVuota(), voci: [misurata] }} open presentation="main-chat"
+    onApply={apply} onOpenChange={vi.fn()} renderPdf={async () => 'blob:test'} chiavePdf="test-misure" />);
+  const table = await screen.findByRole('table', { name: 'Lavorazioni del computo' }, { timeout: 30000 });
+  // Fino al 25/12/2026 qui c'era «—»: la quantità stava solo nelle righe di misura.
+  expect(within(table).getAllByText(/60,00/).length).toBeGreaterThan(0);
+  fireEvent.click(within(table).getByRole('button', { name: /^Ripresa intonaco/ }));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Prezzo voce 1' }), { target: { value: '20' } });
+  const save = screen.getByRole('button', { name: 'Rivedi e salva' });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole('button', { name: 'Salva preventivo' }));
+  await waitFor(() => expect(apply).toHaveBeenCalled());
+  const tornata = (apply.mock.calls[0][0] as VoceEditor[])[0];
+  expect(tornata.misure).toEqual(misurata.misure);
+  expect(calcolaVoce(tornata)).toMatchObject({ quantita: 6, importo: 120 });
+}, 120000);

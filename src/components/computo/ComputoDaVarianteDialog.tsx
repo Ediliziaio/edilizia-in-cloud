@@ -120,7 +120,7 @@ export function ComputoDaVarianteDialog({ companyId, userId, onChiudi, onApri }:
           {esistente.data ? t("Computo già salvato per questa variante.") : studio.righe.length ?
             <><strong>{studio.righe.length} {studio.righe.length===1 ? t("lavorazione") : t("lavorazioni")}</strong>{mancano ? t(" · {mancano} quantità da completare", { mancano: String(mancano ?? "") }) : ""}</> :
             t("Aggiungi lavorazioni alla variante per generare il computo.")}
-          {daRivedere && <p className="text-amber-800">{t("Rivedi i locali degli spostamenti nella variante.")}</p>}
+          {daRivedere && <p className="text-allerta-800">{t("Rivedi i locali degli spostamenti nella variante.")}</p>}
         </div>}
         {(errore || erroreLettura) && <p role="alert" className="text-sm text-destructive">{errore || erroreLettura?.message}</p>}
         <DialogFooter>

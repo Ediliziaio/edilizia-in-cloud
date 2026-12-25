@@ -18,7 +18,7 @@ export function ComputoDocumentChecks({ review, acknowledged, onAcknowledge }: {
       </div>
       {review.incomplete && <p role="alert" className="text-destructive">{t("Lettura incompleta: carica un file più piccolo o leggibile prima di importare le voci.")}</p>}
       {review.warnings.length > 0 && <details>
-        <summary className="cursor-pointer text-amber-700 dark:text-amber-300">{review.warnings.length} {review.warnings.length === 1 ? t("avviso") : t("avvisi")} {t("da verificare")}</summary>
+        <summary className="cursor-pointer text-allerta-700 dark:text-allerta-300">{review.warnings.length} {review.warnings.length === 1 ? t("avviso") : t("avvisi")} {t("da verificare")}</summary>
         <ul className="list-disc pl-5 mt-2 space-y-1 max-h-28 overflow-auto">{review.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul>
       </details>}
       {review.requiresReview && !review.incomplete && <label className="flex gap-2 items-start cursor-pointer">

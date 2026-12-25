@@ -38,7 +38,7 @@ const Campo = Node.create<{ leggi: (chiave: string) => { nome: string; valore: s
   renderHTML({ node }) {
     const { nome, valore } = this.options.leggi(node.attrs.chiave);
     return ["span", { "data-campo": node.attrs.chiave, title: nome, contenteditable: "false",
-      class: cn("cursor-pointer rounded px-1 py-0.5 [box-decoration-break:clone] [&.ProseMirror-selectednode]:ring-2", valore ? "bg-sky-100 text-sky-900 [&.ProseMirror-selectednode]:ring-sky-500" : "bg-amber-100 text-amber-900 [&.ProseMirror-selectednode]:ring-amber-500") }, valore || nome];
+      class: cn("cursor-pointer rounded px-1 py-0.5 [box-decoration-break:clone] [&.ProseMirror-selectednode]:ring-2", valore ? "bg-sky-100 text-sky-900 [&.ProseMirror-selectednode]:ring-sky-500" : "bg-allerta-100 text-allerta-900 [&.ProseMirror-selectednode]:ring-allerta-500") }, valore || nome];
   },
   renderText: ({ node }) => `{{${node.attrs.chiave}}}`,
   addInputRules() { return [nodeInputRule({ find: /\{\{\s*([a-zA-Z]\w*(?:\.[a-zA-Z]\w*)?)\s*\}\}$/, type: this.type, getAttributes: m => ({ chiave: m[1] }) })]; },
@@ -140,7 +140,7 @@ export default function ComputoContrattoEditor({ testo, onChange, soloLettura = 
           {gruppi.map(g => <div key={g.gruppo} role="group" aria-label={g.gruppo} className="mt-1 border-t pt-1">
             <p className="px-2 py-1 text-xs font-semibold text-slate-500">{g.gruppo}</p>
             {g.campi.map(([chiave, nome]) => { const { valore } = leggi(chiave); return <button key={chiave} type="button" onClick={() => inserisci({ type: "campo", attrs: { chiave } })} className="flex min-h-10 w-full items-center justify-between gap-3 rounded px-2 text-left text-sm hover:bg-slate-100 focus-visible:bg-slate-100 focus-visible:outline-none sm:min-h-8">
-              <span className="shrink-0">{nome}</span><span className={cn("min-w-0 truncate text-xs", valore ? "text-slate-500" : "text-amber-800")}>{valore || t("Manca")}</span></button>; })}
+              <span className="shrink-0">{nome}</span><span className={cn("min-w-0 truncate text-xs", valore ? "text-slate-500" : "text-allerta-800")}>{valore || t("Manca")}</span></button>; })}
           </div>)}
         </PopoverContent>
       </Popover>
@@ -150,7 +150,7 @@ export default function ComputoContrattoEditor({ testo, onChange, soloLettura = 
         : scelto && !soloLettura ? <><p className="min-w-0 flex-1"><strong className="font-semibold text-slate-900">{scelto.nome}</strong> · {scelto.valore ? t("Si aggiorna da solo") : t("Manca nel preventivo: nel PDF resta vuoto")}</p>
           <span className="flex gap-1"><Button type="button" size="sm" variant="outline" className="h-9 sm:h-7" onClick={scriviAMano}><PenLine className="mr-1 h-3.5 w-3.5" />{t("Scrivi a mano")}</Button>
             <Button type="button" size="sm" variant="ghost" className="h-9 sm:h-7" onClick={() => usa().deleteSelection().run()}><Trash2 className="mr-1 h-3.5 w-3.5" />{t("Togli")}</Button></span></>
-        : usati.length ? <p><span className="rounded bg-sky-100 px-1 text-sky-900">{t("In azzurro")}</span> {t("i dati che si compilano da soli.")}{!!mancano.length && <> <span className="rounded bg-amber-100 px-1 text-amber-900">{t("In giallo")}</span> {t("quelli che mancano: {elenco}.", { elenco: mancano.map(k => leggi(k).nome).join(", ") })}</>}</p>
+        : usati.length ? <p><span className="rounded bg-sky-100 px-1 text-sky-900">{t("In azzurro")}</span> {t("i dati che si compilano da soli.")}{!!mancano.length && <> <span className="rounded bg-allerta-100 px-1 text-allerta-900">{t("In giallo")}</span> {t("quelli che mancano: {elenco}.", { elenco: mancano.map(k => leggi(k).nome).join(", ") })}</>}</p>
         : <p>{t("Scrivi o incolla qui il testo del contratto.")}</p>}
     </div>
     <div className="min-h-0 flex-1 overflow-y-auto sm:p-5" onMouseDown={e => { if (e.target === e.currentTarget && !soloLettura) { e.preventDefault(); editor.commands.focus("end"); } }}>
