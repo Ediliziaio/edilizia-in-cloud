@@ -14,7 +14,7 @@ export interface NumeroScheda {
 export function RigaNumeri({ numeri, className }: { numeri: NumeroScheda[]; className?: string }) {
   return (
     <FasciaNumeri className={className}>
-      {numeri.map((n) => <Dato key={n.label} nome={n.label} valore={n.value} nota={n.sub} spiega={n.sub} icona={n.icon} tono={n.tono && "urgente"} onClick={n.onClick} />)}
+      {numeri.map((n) => <Dato key={n.label} nome={n.label} valore={n.value} nota={n.sub} spiega={n.sub} icona={n.icon} tono={n.tono ? "urgente" : undefined} onClick={n.onClick} />)}
     </FasciaNumeri>
   );
 }

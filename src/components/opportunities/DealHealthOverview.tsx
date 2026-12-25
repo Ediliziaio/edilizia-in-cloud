@@ -100,10 +100,10 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   if (total === 0) return null;
 
   const items = [
-    { label: t("In salute"), count: counts.healthy, icon: CheckCircle, tono: undefined },
+    { label: t("In salute"), count: counts.healthy, icon: CheckCircle },
     { label: t("A rischio"), count: counts.at_risk, icon: AlertTriangle, tono: 'fare' as const },
     { label: t("Critici"), count: counts.critical, icon: XCircle, tono: 'urgente' as const },
-    { label: t("Da recuperare"), count: counts.dead, icon: Skull, tono: undefined },
+    { label: t("Da recuperare"), count: counts.dead, icon: Skull },
   ];
 
   // 14/11/2026: da computer una ciambella con la quota di ogni stato accanto ai
