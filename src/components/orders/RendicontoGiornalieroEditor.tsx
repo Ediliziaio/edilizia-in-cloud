@@ -597,7 +597,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
         )}
         </div>
         {lettura.isLoading ? <p className="flex-1 py-6 text-center text-sm text-muted-foreground">{tr("Caricamento…")}</p> : (
-          <section ref={sezione} aria-label={tr("Rendiconto del giorno")} className="md:grid md:min-h-0 md:flex-1 md:grid-cols-[310px_minmax(0,1fr)]">
+          <section ref={sezione} aria-label={tr("Rendiconto del giorno")} className="md:grid md:min-h-0 md:flex-1 md:grid-cols-[264px_minmax(0,1fr)] lg:grid-cols-[310px_minmax(0,1fr)]">
             <aside className="min-w-0 space-y-4 border-b bg-muted/30 p-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-5">
             {commessaTesto && <h3 className="truncate text-[13px] font-bold text-[color:var(--blu)] dark:text-white" title={commessaTesto}>{commessaTesto}</h3>}
             <div className="flex flex-wrap items-end gap-2">
@@ -678,9 +678,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 <Blocco forte key={c.valore} titolo={tr(c.valore === "mezzo" ? "Mezzi e attrezzature" : c.titolo)} destra={dentro.length > 0 ? `${dentro.length} · ${formatCurrency(subtotale)}` : undefined}>
                   {dentro.length > 0 && (
                     <div className="overflow-hidden rounded-lg border">
-                    <div aria-hidden className="flex items-center gap-2 border-b bg-muted/60 px-2 py-1.5 text-xs font-medium text-muted-foreground max-md:hidden">
-                      <span className="flex-1">{tr("Voce")}</span><span className="w-20 text-right">{tr("Quantità")}</span><span className="w-[4.75rem]">{tr("Unità")}</span>
-                      <span className="w-24 text-right">{tr("Prezzo")}</span><span className="w-24 text-right">{tr("Importo")}</span>{modificabile && <span className="w-14" />}
+                    <div aria-hidden className="flex items-center gap-2 md:max-lg:gap-1 border-b bg-muted/60 px-2 py-1.5 text-xs font-medium text-muted-foreground max-md:hidden">
+                      <span className="flex-1">{tr("Voce")}</span><span className="w-20 text-right md:max-lg:w-14">{tr("Quantità")}</span><span className="w-[4.75rem] md:max-lg:w-[3.25rem]">{tr("Unità")}</span>
+                      <span className="w-24 text-right md:max-lg:w-[4.5rem]">{tr("Prezzo")}</span><span className="w-24 text-right md:max-lg:w-[4.75rem]">{tr("Importo")}</span>{modificabile && <span className="w-14" />}
                     </div>
                     <ul aria-label={tr(c.titolo)} className="divide-y">
                       {dentro.map((r) => {
@@ -693,8 +693,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                         const salvabile = puoSalvarePrezzo && modificabile && r.prezzo_a_mano && !!r.listino_voce_id && !r.appalto_tariffa_id && (r.prezzo_unitario ?? 0) > 0;
                         return (
                           <li key={r.chiave} data-senza-prezzo={mancante ? "true" : undefined}
-                            className={`flex flex-wrap items-center gap-2 px-2 py-1 ${mancante ? "border-l-2 border-amber-400 bg-amber-50/40" : ""}`}>
-                            <div className="min-w-[8rem] flex-1">
+                            className={`flex flex-wrap items-center gap-2 px-2 py-1 md:max-lg:gap-x-1 ${mancante ? "border-l-2 border-amber-400 bg-amber-50/40" : ""}`}>
+                            <div className="min-w-[8rem] flex-1 md:max-lg:min-w-[5rem]">
                               {legata
                                 ? <span className="block truncate text-sm">{r.descrizione}</span>
                                 : <Input aria-label={tr("Descrizione")} className="h-7 text-sm" value={r.descrizione} disabled={!modificabile}
@@ -723,13 +723,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 </button>
                               )}
                             </div>
-                            {campoNumero(r, "quantita", tr("Quantità"), "w-20")}
+                            {campoNumero(r, "quantita", tr("Quantità"), "w-20 md:max-lg:w-14")}
                             {legata || conVoce
-                              ? <span className="w-[4.75rem] truncate text-xs text-muted-foreground" title={r.unita}>{r.unita}</span>
-                              : <Input aria-label={tr("Unità")} className="h-7 w-[4.75rem] px-1.5 text-xs" value={r.unita} disabled={!modificabile}
+                              ? <span className="w-[4.75rem] truncate md:max-lg:w-[3.25rem] text-xs text-muted-foreground" title={r.unita}>{r.unita}</span>
+                              : <Input aria-label={tr("Unità")} className="h-7 w-[4.75rem] px-1.5 text-xs md:max-lg:w-[3.25rem]" value={r.unita} disabled={!modificabile}
                                   onChange={(e) => aggiorna(r.chiave, { unita: e.target.value })} />}
-                            {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-24")}
-                            <span className="w-24 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
+                            {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-24 md:max-lg:w-[4.5rem]")}
+                            <span className="w-24 text-right text-sm font-medium tabular-nums md:max-lg:w-[4.75rem] md:max-lg:text-[13px]">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
                             <span className="flex items-center justify-end gap-1.5 max-md:ml-auto md:w-14">
                             {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
                               <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}

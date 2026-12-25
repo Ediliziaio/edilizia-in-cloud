@@ -118,6 +118,11 @@
   .sal-draft-dialog .sal-phase-table th { font-size: 12px; }
   [role="dialog"].dialog-readable.sal-draft-dialog fieldset [data-ui="button"], [role="dialog"].dialog-readable.sal-draft-dialog .sal-phase-tools input { min-height: 34px; height: 34px; font-size: 13px; }
 }
+/* Su tablet la colonna del nome è stretta: «Chiudi le voci» torna sotto, così il nome non si spezza. */
+@media (min-width: 640px) and (max-width: 1099px) and (pointer: fine) {
+  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) .sal-phase-description { padding-right: 8px; }
+  .sal-draft-dialog .sal-phase-sotto { position: static; margin-top: 1px; padding-left: 8px; transform: none; }
+}
 /* Con posto a sufficienza nota e cestino stanno affiancati; sotto, uno sull'altro. */
 @media (min-width: 1000px) {
   .sal-draft-dialog .sal-col-action { width: 66px; }

@@ -1219,3 +1219,6 @@ html .react-flow .react-flow__edges svg {
   background: hsl(var(--muted-foreground) / 0.5);
   background-clip: content-box;
 }
+
+/* Nel tema scuro l'icona del calendario e dell'orologio la disegna il browser: senza questo resta nera su nero. */
+.dark input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]) { color-scheme: dark; }

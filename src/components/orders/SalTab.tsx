@@ -1121,7 +1121,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
                 <div><h3 className="text-sm font-semibold">{tr("Lavorazioni da certificare")}</h3><p className="text-xs text-muted-foreground">{tutteInvariate
                   ? tr("Niente è cambiato dal SAL n. {numero}: aggiorna qui sotto le quantità o le percentuali di oggi.", { numero: precedentiVoci.numero ?? "" })
                   : tr("Aggiorna le quantità o le percentuali. Gli importi sono al netto dell’IVA.")}</p></div>
-                <div className="flex items-center gap-1 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap max-sm:w-full max-sm:flex-nowrap max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-auto max-sm:[&>button]:gap-1 max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-[13px]">
                   <Button
                     type="button"
                     variant="outline"
