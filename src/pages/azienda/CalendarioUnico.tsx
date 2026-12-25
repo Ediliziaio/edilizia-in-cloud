@@ -95,7 +95,7 @@ export default function CalendarioUnico({ fisso }: { fisso?: TipoCalendario } = 
 
   // Telefono: la scelta sta sotto il titolo, così il titolo è nello stesso punto delle altre pagine.
   const sceltaCalendario = !fisso && telefono && vedeLavori && vedeCommerciale ? (
-    <VisteElenco comeSchede label={t("Quale calendario")} valore={tipo} onCambia={scegli}
+    <VisteElenco comeSchede className="max-md:[&_button]:min-h-11" label={t("Quale calendario")} valore={tipo} onCambia={scegli}
       viste={[{ id: "lavori", nome: t("Lavori") }, { id: "commerciali", nome: t("Commerciali") }]} />
   ) : undefined;
 
