@@ -1905,7 +1905,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
           {/* Azioni: solo i canali che il contatto ha, col loro nome. WhatsApp ed Email
               aprono lo scrittore qui sotto. */}
-          {telefono ? <AzioniPersonaTelefono telefono={contact.phone} email={contact.email}
+          {/* In «Attività» l'email si scrive già qui sotto: il posto serve alla cronologia. */}
+          {telefono ? <AzioniPersonaTelefono inRiga telefono={contact.phone} email={sezioneMobile === "attivita" && contact.phone ? null : contact.email}
             naviga={linkNaviga({ via: contact.address, citta: contact.city, cap: contact.postal_code, provincia: contact.province })}
             onWhatsApp={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
             onEmail={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
