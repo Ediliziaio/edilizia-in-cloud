@@ -183,13 +183,13 @@ export function useApplyFeatureBundle() {
       return { applied: rows.length };
     },
     onSuccess: (result, vars) => {
-      toast.success(`Bundle "${vars.bundle.name}" applicato (${result.applied} feature)`);
+      toast.success(`«${vars.bundle.name}» applicato: ${result.applied} funzioni accese`);
       qc.invalidateQueries({ queryKey: ["admin", "companyFeatureOverrides"] });
       qc.invalidateQueries({ queryKey: ["feature-access"] });
       qc.invalidateQueries({ queryKey: ["feature-flags"] });
     },
     onError: (err) =>
-      toast.error("Errore applicazione bundle", {
+      toast.error("Pacchetto non applicato", {
         description: err instanceof Error ? err.message : "Errore sconosciuto",
       }),
   });
@@ -228,13 +228,13 @@ export function useApplyCustomFeatures() {
       return { applied: rows.length };
     },
     onSuccess: (result) => {
-      toast.success(`${result.applied} feature configurate`);
+      toast.success(`Pacchetto salvato: ${result.applied} funzioni impostate`);
       qc.invalidateQueries({ queryKey: ["admin", "companyFeatureOverrides"] });
       qc.invalidateQueries({ queryKey: ["feature-access"] });
       qc.invalidateQueries({ queryKey: ["feature-flags"] });
     },
     onError: (err) =>
-      toast.error("Errore configurazione", {
+      toast.error("Pacchetto non salvato", {
         description: err instanceof Error ? err.message : "Errore sconosciuto",
       }),
   });

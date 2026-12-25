@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { differenceInDays, format, isPast, isValid } from "date-fns";
 import { it } from "date-fns/locale";
@@ -6,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { TableHead } from "@/components/ui/table";
 import { formatCurrency } from "@/lib/formatters";
 import { getAdminRevenueState } from "@/lib/adminRevenue";
+import { metodoValido } from "@/lib/admin/effettiAzienda";
+import type { CosaFare } from "@/lib/admin/cosaFareAzienda";
 import { statusConfig } from "@/lib/companyUtils";
 import { cn } from "@/lib/utils";
 
@@ -35,8 +38,23 @@ export function CanoneCliente({ azienda, importo, conta }: { azienda: Parameters
   const stato = getAdminRevenueState(azienda);
   return (
     <span className="text-xs font-medium text-orange-800 dark:text-orange-300" title={`Prezzo del piano ${formatCurrency(importo)} al mese, escluso dal ricavo`}>
-      {stato === "complimentary" ? "Regalato" : "Non paga"}
+      {/* «Regalato» solo se lo è: senza metodo di pagamento l'azienda è bloccata. */}
+      {stato === "complimentary" && metodoValido(azienda.payment_method) ? "Regalato" : "Non paga"}
     </span>
+  );
+}
+
+const PRIORITA: Record<CosaFare["priority"], string> = { high: "text-destructive", medium: "text-orange-800 dark:text-orange-300", low: "text-muted-foreground" };
+/** La cosa più urgente da fare; le altre si leggono passandoci sopra. */
+export function DaFareCliente({ cose, indirizzo }: { cose: CosaFare[]; indirizzo: (tab: string) => string }) {
+  const prima = cose[0];
+  if (!prima) return <span className="text-xs text-muted-foreground">—</span>;
+  return (
+    <Link to={indirizzo(prima.tab)} onClick={(e) => e.stopPropagation()} title={cose.map((c) => c.message).join("\n")}
+      className={cn("flex min-w-0 items-center gap-1 rounded text-xs font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PRIORITA[prima.priority])}>
+      <prima.icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{prima.breve}</span>
+      {cose.length > 1 && <span className="shrink-0 font-normal text-muted-foreground">+{cose.length - 1}</span>}
+    </Link>
   );
 }
 

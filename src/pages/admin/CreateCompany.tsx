@@ -1,11 +1,11 @@
 import { FREE_PLAN_ID } from "../../../shared/freemium";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Building2, ArrowLeft, Loader2, Eye, EyeOff, Copy, ListChecks, Receipt, MapPin, UserCog, HandCoins, CreditCard, Mail } from "lucide-react";
+import { Building2, ArrowLeft, Loader2, Eye, EyeOff, Copy, ListChecks, Receipt, MapPin, UserCog, HandCoins, CreditCard, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -111,6 +111,8 @@ const formSchema = z.object({
 });
 
 type FormData = z.infer<typeof formSchema>;
+/** I campi sempre in vista; gli altri stanno in «Altri dati». */
+const IN_VISTA = new Set<keyof FormData>(["companyName", "companyEmail", "sector", "phone", "adminEmail", "adminFirstName", "adminLastName"]);
 
 interface AdminCredentials {
   email: string;
@@ -124,11 +126,10 @@ const welcomeEmailMessages: Record<AdminCredentials["welcomeEmailStatus"], strin
   failed: "Invio dell’email di benvenuto non riuscito. Puoi comunicare tu le credenziali.",
 };
 
-function TitoloSezione({ icon: Icon, title, optional }: { icon: typeof Building2; title: string; optional?: boolean }) {
+function TitoloSezione({ icon: Icon, title }: { icon: typeof Building2; title: string }) {
   return (
     <h2 className="flex items-center gap-2 text-sm font-semibold">
       <Icon className="h-4 w-4 text-muted-foreground" />{title}
-      {optional && <span className="text-xs font-normal text-muted-foreground">opzionale</span>}
     </h2>
   );
 }
@@ -136,13 +137,15 @@ function TitoloSezione({ icon: Icon, title, optional }: { icon: typeof Building2
 export default function CreateCompany() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [emailToccata, setEmailToccata] = useState(false);
+  const [altriDati, setAltriDati] = useState(false);
   const queryClient = useQueryClient();
   const { permissions: saPermissions } = useSuperAdminPermissions();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sameAsLegal, setSameAsLegal] = useState(false);
   const [inviaBenvenuto, setInviaBenvenuto] = useState(true);
-  const [createdAdmin, setCreatedAdmin] = useState<(AdminCredentials & { companyName: string }) | null>(null);
+  const [createdAdmin, setCreatedAdmin] = useState<(AdminCredentials & { companyName: string; companyId?: string }) | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedReferrerId, setSelectedReferrerId] = useState<string>("none");
   const [chosenPlanId, setSelectedPlanId] = useState<string>();
@@ -329,7 +332,7 @@ export default function CreateCompany() {
 
       const companyId = parsed.company?.id;
       if (parsed.adminCredentials) {
-        setCreatedAdmin({ ...parsed.adminCredentials, companyName: data.companyName.trim() });
+        setCreatedAdmin({ ...parsed.adminCredentials, companyName: data.companyName.trim(), companyId });
       }
 
       // ── Referrer (post-create) ─────────────────────────────────────────
@@ -343,8 +346,8 @@ export default function CreateCompany() {
         if (refErr) {
           console.error("[create-company] referral_companies insert failed", refErr);
           toast({
-            title: "Azienda creata, ma referrer non collegato",
-            description: `${refErr.message} — collega il referrer manualmente dalla scheda azienda.`,
+            title: "Azienda creata, ma chi l’ha portata non è collegato",
+            description: `${refErr.message} — collegalo a mano dalla scheda azienda.`,
             variant: "destructive",
           });
         } else {
@@ -387,7 +390,7 @@ export default function CreateCompany() {
       if (!parsed.adminCredentials) {
         toast({
           title: "Azienda creata con successo",
-          description: `${data.companyName} è stata creata con ${statusTemplate.length} stati ordine.`,
+          description: `${data.companyName} è stata creata con ${statusTemplate.length} stati di commessa.`,
         });
         navigate("/admin/aziende");
       }
@@ -403,10 +406,10 @@ export default function CreateCompany() {
     }
   }
 
-  function closeCredentials() {
+  function closeCredentials(verso = "/admin/aziende") {
     setCreatedAdmin(null);
     setShowPassword(false);
-    navigate("/admin/aziende");
+    navigate(verso);
   }
 
   async function copyPassword() {
@@ -423,27 +426,35 @@ export default function CreateCompany() {
     }
   }
 
+  /** Se l'errore è tra i dati chiusi li apre: altrimenti «Crea» sembrerebbe non fare niente. */
+  function campiSbagliati(errori: FieldErrors<FormData>) {
+    const primo = (Object.keys(errori) as (keyof FormData)[]).find((campo) => !IN_VISTA.has(campo));
+    if (!primo) return;
+    setAltriDati(true);
+    if (Object.keys(errori).every((campo) => !IN_VISTA.has(campo as keyof FormData))) setTimeout(() => form.setFocus(primo), 0);
+  }
+
   /* -------------------------------------------------------------------- */
   /*  Render                                                              */
   /* -------------------------------------------------------------------- */
 
   return (
-    <PaginaAzienda titolo="Nuova Azienda" icona={Building2}
+    <PaginaAzienda titolo="Nuova azienda" icona={Building2}
       azioni={<Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/aziende")} disabled={isSubmitting} aria-label="Torna alla lista aziende"><ArrowLeft />Aziende</Button>}>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3 [&_label]:text-xs" noValidate>
+              <form onSubmit={form.handleSubmit(onSubmit, campiSbagliati)} className="space-y-3 [&_label]:text-xs" noValidate>
                 {/* Informazioni base */}
                 <Card><CardContent className="space-y-3 p-3">
-                  <TitoloSezione icon={Building2} title="Informazioni Azienda" />
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <TitoloSezione icon={Building2} title="Azienda" />
+                  <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
                   <FormField
                     control={form.control}
                     name="companyName"
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          Nome Azienda <span className="text-destructive">*</span>
+                          Nome azienda <span className="text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -463,7 +474,7 @@ export default function CreateCompany() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>
-                          Email Azienda <span className="text-destructive">*</span>
+                          Email azienda <span className="text-destructive">*</span>
                         </FormLabel>
                         <FormControl>
                           <Input
@@ -472,9 +483,12 @@ export default function CreateCompany() {
                             inputMode="email"
                             placeholder="info@azienda.it"
                             {...field}
+                            onChange={(e) => {
+                              field.onChange(e);
+                              if (!emailToccata) form.setValue("adminEmail", e.target.value);
+                            }}
                           />
                         </FormControl>
-                        <FormDescription>Email principale di contatto dell'azienda</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -503,21 +517,105 @@ export default function CreateCompany() {
                           </SelectContent>
                         </Select>
                         <FormDescription>
-                          Determina il template degli stati ordine (preview a destra).
+                          Decide gli stati di partenza delle commesse.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
+                    <FormField
+                      control={form.control}
+                      name="phone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Telefono</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="tel"
+                              inputMode="tel"
+                              autoComplete="tel"
+                              placeholder="+39 0123 456789"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </div>
                 </CardContent></Card>
 
-                {/* Piano & Referrer */}
+                {/* Admin */}
                 <Card><CardContent className="space-y-3 p-3">
-                  <TitoloSezione icon={CreditCard} title="Piano & Referrer" optional />
+                  <TitoloSezione icon={UserCog} title="Chi la usa per primo" />
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <FormField
+                      control={form.control}
+                      name="adminFirstName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            Nome <span className="text-destructive">*</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input autoComplete="given-name" placeholder="Mario" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="adminLastName"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>
+                            Cognome <span className="text-destructive">*</span>
+                          </FormLabel>
+                          <FormControl>
+                            <Input autoComplete="family-name" placeholder="Rossi" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  <FormField
+                    control={form.control}
+                    name="adminEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>
+                          Email per entrare <span className="text-destructive">*</span>
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            autoComplete="email"
+                            inputMode="email"
+                            placeholder="admin@azienda.it"
+                            {...field}
+                            onChange={(e) => { setEmailToccata(true); field.onChange(e); }}
+                          />
+                        </FormControl>
+                        <FormDescription>È quella con cui entra. Se è diversa da quella dell’azienda, cambiala.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  </div>
+                  <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                    <Checkbox checked={inviaBenvenuto} onCheckedChange={(v) => setInviaBenvenuto(v === true)} className="mt-0.5" />
+                    <span>
+                      <span className="font-medium">Invia l'email di benvenuto</span>
+                      <span className="block text-xs text-muted-foreground">Contiene l’email di accesso, la password e il link per entrare. La password si crea da sola: la vedi e la copi anche alla fine.</span>
+                    </span>
+                  </label>
+                </CardContent></Card>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
+                {/* Piano */}
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={CreditCard} title="Piano" />
+                    <div className="max-w-xl space-y-2">
                       <label className="font-medium">Piano</label>
                       <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
                         <SelectTrigger>
@@ -544,39 +642,25 @@ export default function CreateCompany() {
                         La prova gratuita di un mese scade automaticamente, senza carta né rinnovo. Gli altri piani gratuiti non scadono. Per i piani a pagamento senza prova, il pagamento è richiesto al primo accesso.
                       </p>
                     </div>
-
-                    <div className="space-y-2">
-                      <label className="font-medium">Referrer</label>
-                      <Select value={selectedReferrerId} onValueChange={setSelectedReferrerId}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Nessun referrer" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Nessuno</SelectItem>
-                          {referrers.map((r) => (
-                            <SelectItem key={r.id} value={r.id}>
-                              {r.name} ({r.referral_code})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground">
-                        Chi ha portato l'azienda (per le commissioni).
-                      </p>
-                    </div>
-                  </div>
                 </CardContent></Card>
 
+                {/* Il resto si può completare dopo, dalla scheda: chiuso finché non serve. */}
+                <details open={altriDati} onToggle={(e) => setAltriDati(e.currentTarget.open)} className="group rounded-xl border bg-card">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-90" />Altri dati
+                    <span className="truncate text-xs font-normal text-muted-foreground">facoltativi: dati fiscali, sedi, chi l’ha portata</span>
+                  </summary>
+                  <div className="divide-y border-t">
                 {/* Dati fiscali */}
-                <Card><CardContent className="space-y-3 p-3">
-                  <TitoloSezione icon={Receipt} title="Dati Fiscali" optional />
+                <section className="space-y-3 p-3">
+                  <TitoloSezione icon={Receipt} title="Dati fiscali" />
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <FormField
                     control={form.control}
                     name="businessName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Ragione Sociale</FormLabel>
+                        <FormLabel>Ragione sociale</FormLabel>
                         <FormControl>
                           <Input placeholder="Ragione sociale completa" {...field} />
                         </FormControl>
@@ -607,7 +691,7 @@ export default function CreateCompany() {
                       name="fiscalCode"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Codice Fiscale</FormLabel>
+                          <FormLabel>Codice fiscale</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="RSSMRA80A01F205X"
@@ -658,29 +742,10 @@ export default function CreateCompany() {
                     />
                     <FormField
                       control={form.control}
-                      name="phone"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Telefono</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="tel"
-                              inputMode="tel"
-                              autoComplete="tel"
-                              placeholder="+39 0123 456789"
-                              {...field}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
                       name="website"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Sito Web</FormLabel>
+                          <FormLabel>Sito</FormLabel>
                           <FormControl>
                             <Input
                               type="url"
@@ -694,11 +759,11 @@ export default function CreateCompany() {
                       )}
                     />
                   </div>
-                </CardContent></Card>
+                </section>
 
                 {/* Sede legale */}
-                <Card><CardContent className="space-y-3 p-3">
-                  <TitoloSezione icon={MapPin} title="Sede Legale" optional />
+                <section className="space-y-3 p-3">
+                  <TitoloSezione icon={MapPin} title="Sede legale" />
                   <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_7rem]">
                   <FormField
                     control={form.control}
@@ -782,12 +847,12 @@ export default function CreateCompany() {
                       )}
                     />
                   </div>
-                </CardContent></Card>
+                </section>
 
                 {/* Sede operativa */}
-                <Card><CardContent className="space-y-3 p-3">
+                <section className="space-y-3 p-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <TitoloSezione icon={MapPin} title="Sede Operativa" optional />
+                    <TitoloSezione icon={MapPin} title="Sede operativa" />
                     <div className="flex items-center gap-2">
                       <Checkbox
                         id="sameAsLegal"
@@ -883,66 +948,31 @@ export default function CreateCompany() {
                         />
                     </div>
                   )}
-                </CardContent></Card>
+                </section>
 
-                {/* Admin */}
-                <Card><CardContent className="space-y-3 p-3">
-                  <TitoloSezione icon={UserCog} title="Amministratore Azienda" />
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <FormField
-                      control={form.control}
-                      name="adminFirstName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Nome <span className="text-destructive">*</span>
-                          </FormLabel>
-                          <FormControl>
-                            <Input autoComplete="given-name" placeholder="Mario" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="adminLastName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>
-                            Cognome <span className="text-destructive">*</span>
-                          </FormLabel>
-                          <FormControl>
-                            <Input autoComplete="family-name" placeholder="Rossi" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  <FormField
-                    control={form.control}
-                    name="adminEmail"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Email Admin <span className="text-destructive">*</span>
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            autoComplete="email"
-                            inputMode="email"
-                            placeholder="admin@azienda.it"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                    <section className="p-3">
+                    <div className="max-w-md space-y-2">
+                      <label className="font-medium">Chi l’ha portata</label>
+                      <Select value={selectedReferrerId} onValueChange={setSelectedReferrerId}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Nessuno" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">Nessuno</SelectItem>
+                          {referrers.map((r) => (
+                            <SelectItem key={r.id} value={r.id}>
+                              {r.name} ({r.referral_code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        Serve per le commissioni.
+                      </p>
+                    </div>
+                    </section>
                   </div>
-                  <p className="text-xs text-muted-foreground">La password viene generata quando crei l’azienda. Puoi copiarla dalla conferma.</p>
-                </CardContent></Card>
+                </details>
 
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
                   <p className="text-xs text-muted-foreground sm:mr-auto">I campi con <span className="text-destructive">*</span> sono obbligatori.</p>
@@ -961,7 +991,7 @@ export default function CreateCompany() {
                     className="sm:w-auto w-full"
                   >
                     {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                    {isSubmitting ? "Creazione in corso…" : "Crea Azienda"}
+                    {isSubmitting ? "Creazione in corso…" : "Crea azienda"}
                   </Button>
                 </div>
               </form>
@@ -971,11 +1001,9 @@ export default function CreateCompany() {
         <div className="space-y-3 lg:sticky lg:top-3">
           <Card>
             <CardContent className="space-y-2 p-3 text-sm text-muted-foreground">
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground"><HandCoins className="h-4 w-4 text-muted-foreground" />Cosa succederà</h2>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground"><HandCoins className="h-4 w-4 text-muted-foreground" />Cosa succede</h2>
               <ul className="list-disc list-inside space-y-1">
-                <li>Creazione record azienda + dati fiscali</li>
-                <li>Creazione utente admin (email confermata)</li>
-                <li>Assegnazione ruolo <code>company_admin</code></li>
+                <li>L’amministratore può entrare subito{inviaBenvenuto ? " e riceve l’email con la password" : ". Nessuna email: la password gliela dai tu"}</li>
                 <li>
                   {(() => {
                     if (selectedPlanId === "none") return "Senza piano: prova di 14 giorni";
@@ -986,38 +1014,19 @@ export default function CreateCompany() {
                     return p.trial_days ? `${p.name}: prova di ${p.trial_days} giorni` : `${p.name}: senza prova, il pagamento si attiva al primo accesso`;
                   })()}
                 </li>
-                <li>Stati ordine pre-popolati dal template settore</li>
-                {selectedReferrerId !== "none" && <li>Collegamento al referrer selezionato</li>}
+                <li>Trova già pronti gli stati delle commesse qui sotto</li>
+                {selectedReferrerId !== "none" && <li>Viene collegata a chi l’ha portata, per le commissioni</li>}
+                {/* Le email che partono davvero: vedi create-company e system-emails-tick. */}
+                <li>Dopo 48 ore, se non ha ancora creato un cantiere, riceve una volta sola «Manca poco per partire»</li>
               </ul>
-            </CardContent>
-          </Card>
-
-          {/* Le email che partono davvero (vedi create-company e system-emails-tick):
-              prima partiva anche una «copia dei termini accettati» falsa. */}
-          <Card>
-            <CardContent className="space-y-2 p-3 text-sm">
-              <h2 className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4 text-muted-foreground" />Email al cliente</h2>
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <Checkbox checked={inviaBenvenuto} onCheckedChange={(v) => setInviaBenvenuto(v === true)} className="mt-0.5" />
-                <span>
-                  <span className="font-medium text-foreground">Invia l'email di benvenuto</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Il messaggio contiene l’email di accesso, la password generata e il link per entrare.
-                  </span>
-                </span>
-              </label>
-              <p className="text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">Dopo 48 ore</span>, solo se non ha ancora creato il primo cantiere:
-                «Manca poco per partire», una volta sola. Nessun'altra email parte dalla creazione.
-              </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardContent className="p-3">
               <h2 className="flex items-center gap-2 text-sm font-semibold">
-                <ListChecks className="h-4 w-4 text-muted-foreground" />Anteprima Stati Ordine
-                {statusTemplate.length > 0 && <span className="text-xs font-normal text-muted-foreground">{statusTemplate.length} stati per «{watchedSector}»</span>}
+                <ListChecks className="h-4 w-4 text-muted-foreground" />Stati delle commesse
+                {statusTemplate.length > 0 && <span className="text-xs font-normal text-muted-foreground">{statusTemplate.length} per «{sectors.find((x) => x.value === watchedSector)?.label ?? watchedSector}»</span>}
               </h2>
               {statusTemplate.length > 0 ? (
                 <ol className="mt-1 divide-y">
@@ -1026,12 +1035,12 @@ export default function CreateCompany() {
                       <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: status.color }} aria-hidden="true" />
                       <span className="min-w-0 flex-1 truncate">{status.name}</span>
-                      {status.is_support_phase && <span className="shrink-0 text-xs text-muted-foreground">supporto</span>}
+                      {status.is_support_phase && <span className="shrink-0 text-xs text-muted-foreground">assistenza</span>}
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground">Seleziona un settore per vedere gli stati ordine predefiniti.</p>
+                <p className="mt-1 text-sm text-muted-foreground">Seleziona un settore per vedere gli stati di partenza.</p>
               )}
             </CardContent>
           </Card>
@@ -1085,7 +1094,8 @@ export default function CreateCompany() {
                 <Copy className="mr-2 h-4 w-4" aria-hidden="true" />
                 Copia password
               </Button>
-              <Button onClick={closeCredentials}>Torna alle aziende</Button>
+              <Button variant={createdAdmin.companyId ? "outline" : "default"} onClick={() => closeCredentials()}>Torna alle aziende</Button>
+              {createdAdmin.companyId && <Button onClick={() => closeCredentials(`/admin/aziende/${createdAdmin.companyId}`)}>Apri la scheda</Button>}
             </DialogFooter>
           </DialogContent>
         )}

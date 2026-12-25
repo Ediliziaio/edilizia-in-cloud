@@ -14,6 +14,9 @@ import { safeRedirect } from "@/utils/safeRedirect";
 import { useAuth, getCachedTokens } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useCompanyLastActivity } from "@/hooks/useCompanyOverviewExtras";
+import { confermaAccesso } from "@/lib/admin/effettiAzienda";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
@@ -66,6 +69,8 @@ export default function CompanyDetail() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const h = useCompanyDetail(id);
+  const confirm = useConfirm();
+  const accesso = useCompanyLastActivity(id);
 
   // Produttore padre (se questa azienda è un rivenditore white-label).
   // parent_company_id non è nei tipi generati → client non tipizzato.
@@ -213,7 +218,7 @@ export default function CompanyDetail() {
   // per sincronizzare sessione + impersonated company in ordine corretto
   // (evita il flash "Nessuna azienda selezionata").
   const handleImpersonate = async () => {
-    if (!h.company) return;
+    if (!h.company || !(await confirm(confermaAccesso(h.company.name)))) return;
     const impToken = await h.handleImpersonate();
     if (!impToken) return;
     if (impToken) {
@@ -390,6 +395,7 @@ export default function CompanyDetail() {
         {activeTab === "panoramica" && (
           <>
             <CompanyNextActions
+              id={h.company.id}
               status={h.company.status}
               trialEndsAt={h.company.trial_ends_at}
               onboardingPct={getOnboardingPct(
@@ -403,7 +409,9 @@ export default function CompanyDetail() {
                   : undefined,
               )}
               daysSinceLastOrder={h.daysSinceLastOrder}
-              paymentMethod={h.company.payment_method || "none"}
+              paymentMethod={h.company.payment_method}
+              stripeStatus={h.company.stripe_subscription_status}
+              lastAccess={accesso.data ? accesso.data.last_login_at : undefined}
               onNavigateToTab={selectTab}
             />
             <div className="grid items-start gap-3 lg:grid-cols-3">

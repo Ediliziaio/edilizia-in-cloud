@@ -29,6 +29,8 @@ import { it } from "date-fns/locale";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Link, useSearchParams } from "react-router-dom";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { scadutaDa } from "@/lib/admin/followUpDate";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
@@ -64,6 +66,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
   const { permissions } = useSuperAdminPermissions();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
+  const confirm = useConfirm();
   const canManageTasks = permissions.can_manage_companies || permissions.can_manage_tickets;
 
   // Filters
@@ -152,7 +155,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
       queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
-      toast.success("Task aggiornato");
+      toast.success("Attività aggiornata");
     },
     onError: (error) => toast.error(error.message || "Impossibile aggiornare"),
   });
@@ -171,10 +174,10 @@ function TeamTable({storageKey}:{storageKey:string}) {
     onSuccess: (n) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
       queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
-      toast.success(`${n} task aggiornati`);
+      toast.success(n === 1 ? "Attività aggiornata" : `${n} attività aggiornate`);
       setSelected(new Set());
     },
-    onError: (error) => toast.error(error.message || "Errore bulk"),
+    onError: (error) => toast.error(error.message || "Operazione non riuscita"),
   });
 
   const bulkUpdatePriority = useMutation({
@@ -192,7 +195,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
       toast.success(`Priorità aggiornata su ${n} attività`);
       setSelected(new Set());
     },
-    onError: (error) => toast.error(error.message || "Errore bulk"),
+    onError: (error) => toast.error(error.message || "Operazione non riuscita"),
   });
 
   const bulkDelete = useMutation({
@@ -207,7 +210,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
     onSuccess: (n) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.csTasks.all });
       queryClient.invalidateQueries({ queryKey: ["admin-sidebar-badges"] });
-      toast.success(`${n} task eliminati`);
+      toast.success(n === 1 ? "Attività eliminata" : `${n} attività eliminate`);
       setSelected(new Set());
     },
     onError: (error) => toast.error(error.message || "Errore eliminazione"),
@@ -470,7 +473,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
           <TendinaBarra etichetta="Cambia priorità" valore="" onCambia={v => bulkUpdatePriority.mutate({ ids: Array.from(selected), priority: v })}>
             <option value="" disabled>Priorità…</option><option value="high">Alta</option><option value="medium">Media</option><option value="low">Bassa</option>
           </TendinaBarra>
-          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => { if (window.confirm("Eliminare le "+selected.size+" attività selezionate?")) bulkDelete.mutate(Array.from(selected)); }} disabled={bulkDelete.isPending}>Elimina</Button>
+          <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={async () => { if (await confirm({ title: selected.size === 1 ? "Eliminare questa attività?" : `Eliminare ${selected.size} attività?`, description: "Spariscono per tutti e non si recuperano. Se il lavoro è fatto, usa «Completa»: resta nello storico.", confirmLabel: "Elimina", variant: "destructive" })) bulkDelete.mutate(Array.from(selected)); }} disabled={bulkDelete.isPending}>Elimina</Button>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Deseleziona</Button>
         </div>
       )}
@@ -561,7 +564,7 @@ function TeamTable({storageKey}:{storageKey:string}) {
                         {!hidden.includes("company")&&<TableCell className="truncate">{task.company_id && companyMap.has(task.company_id)?<Link className="text-primary hover:underline" to={`/admin/aziende/${task.company_id}`}>{companyMap.get(task.company_id)}</Link>:<span className="text-muted-foreground">{!task.company_id||task.company_id===PLATFORM_ADMIN_COMPANY_ID?"Attività interna":"Azienda non disponibile"}</span>}</TableCell>}
                         {!hidden.includes("owner")&&<TableCell>{owner(task)}</TableCell>}
                         {!hidden.includes("priority")&&<TableCell>{priority(task)}</TableCell>}
-                        {!hidden.includes("due_date")&&<TableCell><button className={cn("py-1 hover:underline",isOverdue(task)&&"text-destructive")} aria-label={"Scadenza · "+task.title} onClick={()=>schedule([task.id],task.due_date??"")}>{task.due_date?format(new Date(task.due_date),"dd/MM/yy"):"Imposta"}{isOverdue(task)?" · Scaduta":""}</button></TableCell>}
+                        {!hidden.includes("due_date")&&<TableCell><button className={cn("py-1 hover:underline",isOverdue(task)&&"text-destructive")} aria-label={"Scadenza · "+task.title} title={isOverdue(task)?scadutaDa(task.due_date)??undefined:undefined} onClick={()=>schedule([task.id],task.due_date??"")}>{task.due_date?format(new Date(task.due_date),"dd/MM/yy"):"Imposta"}{isOverdue(task)?` · da ${scadutaDa(task.due_date)?.replace(/\D/g,"")} gg`:""}</button></TableCell>}
                         {!hidden.includes("created_at")&&<TableCell>{format(new Date(task.created_at),"dd/MM/yy")}</TableCell>}
                         {!hidden.includes("status")&&<TableCell>{status(task)}</TableCell>}
                       </TableRow>
@@ -602,7 +605,7 @@ function MobileRow({ task, selected, onToggleSelect, companyName, isOverdue: ove
             {task.company_id && companyName ? <Link to={`/admin/aziende/${task.company_id}`} className="truncate text-foreground hover:underline">{companyName}</Link>
               : <span>{!task.company_id || task.company_id === PLATFORM_ADMIN_COMPANY_ID ? "Attività interna" : "Azienda non disponibile"}</span>}
             <span>{task.status === "completed" ? "Completata" : task.status === "in_progress" ? "In corso" : "Da fare"}</span>
-            {task.due_date && <Stato tono={overdue ? "critico" : "neutro"}>{format(new Date(task.due_date), "dd/MM/yy")}{overdue && " · Scaduta"}</Stato>}
+            {task.due_date && <Stato tono={overdue ? "critico" : "neutro"}>{overdue ? scadutaDa(task.due_date) : format(new Date(task.due_date), "dd/MM/yy")}</Stato>}
           </div>
           <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={updating} onClick={() => onStatus(dopo)}>{passo}</Button>
         </div>
