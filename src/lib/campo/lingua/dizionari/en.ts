@@ -81000,5 +81000,17 @@ const dizionario: Dizionario = {
   "Campi non disponibili": "Fields not available",
   "Aggiungi importo": "Add amount",
   "Passa a {fase}": "Move to {fase}",
+  "IVA differita": "Deferred VAT",
+  "Aliquota IVA della riga": "Line VAT rate",
+  "Altre aliquote e nature IVA": "Other VAT rates and exemption codes",
+  "{n} riferimenti": "{n} references",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} invoiced but not received: ask for the missing delivery note or a credit note.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "Price above the order, {importo} more: ask the supplier for a correction.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "Price below the order, {importo} less: check whether it is a discount.",
+  "Fatturato e non arrivato": "Invoiced, not received",
+  "Prezzi rispetto all'ordine": "Prices vs order",
+  "Quantità e prezzi tornano con DDT e ordini.": "Quantities and prices match delivery notes and orders.",
+  "DDT {n}": "Delivered {n}",
+  "ordine {prezzo}": "order {prezzo}",
 };
 export default dizionario;

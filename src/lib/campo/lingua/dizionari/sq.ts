@@ -81262,5 +81262,17 @@ const dizionario: Dizionario = {
   "Campi non disponibili": "Fushat nuk janë të disponueshme",
   "Aggiungi importo": "Shto shumën",
   "Passa a {fase}": "Kalo te {fase}",
+  "IVA differita": "TVSH e shtyrë",
+  "Aliquota IVA della riga": "Norma e TVSH-së së rreshtit",
+  "Altre aliquote e nature IVA": "Norma dhe kode të tjera të TVSH-së",
+  "{n} riferimenti": "{n} referenca",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} të faturuara por të pambërritura: kërko fletëdorëzimin që mungon ose një notë krediti.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "Çmimi mbi porosinë, {importo} më shumë: kërkoji furnitorit korrigjimin.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "Çmimi nën porosinë, {importo} më pak: kontrollo nëse është zbritje.",
+  "Fatturato e non arrivato": "Faturuar, pa mbërritur",
+  "Prezzi rispetto all'ordine": "Çmimet kundrejt porosisë",
+  "Quantità e prezzi tornano con DDT e ordini.": "Sasitë dhe çmimet përputhen me fletëdorëzimet dhe porositë.",
+  "DDT {n}": "Dorëzuar {n}",
+  "ordine {prezzo}": "porosia {prezzo}",
 };
 export default dizionario;

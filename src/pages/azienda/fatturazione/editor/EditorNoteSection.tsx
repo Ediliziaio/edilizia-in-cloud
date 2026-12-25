@@ -57,7 +57,7 @@ export function EditorNoteSection({ state, dispatch, disabled }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground/70">{t("Note e allegati")}</Label>
+        <Label className="text-sm font-semibold text-foreground">{t("Note e allegati")}</Label>
         {!disabled && chiusi.map((c) => (
           <Button key={c.k} type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => apri(c.k)}>
             <Plus className="mr-1 h-3 w-3" /> {t(c.etichetta)}

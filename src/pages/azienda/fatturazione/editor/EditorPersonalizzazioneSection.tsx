@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Palette, ChevronDown, Eye } from "lucide-react";
+import { RigaImpostazione } from "./stileEditor";
+import { Palette, Eye } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,18 +23,10 @@ export function EditorPersonalizzazioneSection({ state, dispatch, disabled }: Pr
   }
 
   return (
-    <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
+    <div>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-accent/30 transition-colors">
-            <div className="flex items-center gap-2">
-              <Palette className="h-4 w-4 text-purple-500" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-purple-600/80 dark:text-purple-400/80">
-                {t("Personalizzazione")}
-              </span>
-            </div>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-          </button>
+          <RigaImpostazione icona={Palette} titolo={t("Personalizzazione")} aperta={open} stato={t(String((state as any).modello_grafico ?? "Standard"))} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-4 pb-4 space-y-3 border-t pt-3">

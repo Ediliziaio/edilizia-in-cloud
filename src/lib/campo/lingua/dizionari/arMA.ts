@@ -81000,5 +81000,17 @@ const dizionario: Dizionario = {
   "Campi non disponibili": "الخانات ما متوفراش",
   "Aggiungi importo": "زيد المبلغ",
   "Passa a {fase}": "دوز ل {fase}",
+  "IVA differita": "ضريبة على القيمة المضافة مؤجلة",
+  "Aliquota IVA della riga": "نسبة ضريبة البند",
+  "Altre aliquote e nature IVA": "نسب ورموز ضريبية أخرى",
+  "{n} riferimenti": "{n} مراجع",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} مفوترة ولم تصل: اطلب وصل التسليم الناقص أو إشعارًا دائنًا.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "الثمن أعلى من الطلبية بزيادة {importo}: اطلب التصحيح من المورد.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "الثمن أقل من الطلبية بمقدار {importo}: تحقق إن كان تخفيضًا.",
+  "Fatturato e non arrivato": "مفوتر ولم يصل",
+  "Prezzi rispetto all'ordine": "الأثمنة مقارنة بالطلبية",
+  "Quantità e prezzi tornano con DDT e ordini.": "الكميات والأثمنة مطابقة لوصولات التسليم والطلبيات.",
+  "DDT {n}": "المستلم {n}",
+  "ordine {prezzo}": "الطلبية {prezzo}",
 };
 export default dizionario;

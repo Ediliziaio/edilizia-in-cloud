@@ -81000,5 +81000,17 @@ const dizionario: Dizionario = {
   "Campi non disponibili": "Felder nicht verfügbar",
   "Aggiungi importo": "Betrag hinzufügen",
   "Passa a {fase}": "Weiter zu {fase}",
+  "IVA differita": "Aufgeschobene MwSt.",
+  "Aliquota IVA della riga": "MwSt.-Satz der Zeile",
+  "Altre aliquote e nature IVA": "Weitere MwSt.-Sätze und Befreiungscodes",
+  "{n} riferimenti": "{n} Referenzen",
+  "{n} {um} fatturati ma non arrivati: chiedi la bolla mancante o una nota di credito.": "{n} {um} berechnet, aber nicht geliefert: fehlenden Lieferschein oder eine Gutschrift anfordern.",
+  "Prezzo sopra l'ordine, {importo} in più: chiedi la rettifica al fornitore.": "Preis über der Bestellung, {importo} mehr: Berichtigung beim Lieferanten anfordern.",
+  "Prezzo sotto l'ordine, {importo} in meno: controlla se è uno sconto.": "Preis unter der Bestellung, {importo} weniger: prüfen, ob es ein Rabatt ist.",
+  "Fatturato e non arrivato": "Berechnet, nicht geliefert",
+  "Prezzi rispetto all'ordine": "Preise gegenüber Bestellung",
+  "Quantità e prezzi tornano con DDT e ordini.": "Mengen und Preise stimmen mit Lieferscheinen und Bestellungen überein.",
+  "DDT {n}": "Geliefert {n}",
+  "ordine {prezzo}": "Bestellung {prezzo}",
 };
 export default dizionario;
