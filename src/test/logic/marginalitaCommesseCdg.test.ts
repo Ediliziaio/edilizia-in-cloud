@@ -7,7 +7,9 @@ const state = vi.hoisted(() => ({
   rpc: null as unknown,
   tables: {} as Record<string, Record<string, unknown>[]>,
   peso: "uguale",
+  ore: {} as Record<string, number>,
   ranges: [] as { table: string; from: number }[],
+  lettureOre: [] as unknown[],
   lettureCosti: [] as { nome: string; ids: string[]; colonne: string; azienda: string }[],
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: (o: unknown) => o }));
@@ -29,7 +31,13 @@ vi.mock("@/integrations/supabase/client", () => {
     };
     return b;
   };
-  return { supabase: { from: builder, rpc: (nome: string, { p_ids }: { p_ids: string[] }) => {
+  return { supabase: { from: builder, rpc: (nome: string, args: { p_ids: string[] }) => {
+    if (nome === "ore_commesse") {
+      state.lettureOre.push(args);
+      const risposta = Promise.resolve({ data: state.ore, error: null as unknown });
+      return Object.assign(risposta, { abortSignal: () => risposta });
+    }
+    const { p_ids } = args;
     const lettura = { nome, ids: p_ids, colonne: "", azienda: "" };
     state.lettureCosti.push(lettura);
     const q = {
@@ -64,10 +72,11 @@ beforeEach(() => {
   state.peso = "uguale";
   state.ranges = [];
   state.lettureCosti = [];
+  state.lettureOre = [];
+  state.ore = { job: 1200 };
   state.rpc = { meta: { company_id: "demo", anno: 2026, status_filter: null, generato_il: "" }, kpi: { n_commesse: 1 }, righe: [riga()] };
   state.tables = {
     economia_commesse: [{ id: "job", costo_manodopera: 300 }],
-    order_employees: Array.from({ length: 1200 }, (_, i) => ({ id: `e${i}`, order_id: "job", hours_worked: 1 })),
     order_work_phases: [
       { id: "f1", order_id: "job", status: "completata", percentuale: 0 },
       { id: "f2", order_id: "job", status: "in_corso", percentuale: 50 },
@@ -97,14 +106,23 @@ describe("marginalità commesse del Controllo di gestione", () => {
     expect(r.righe[0].ore_manodopera).toBe(1200);
   });
 
-  it("legge il costo di manodopera per gli ID richiesti e conta le ore oltre le mille righe", async () => {
+  it("legge il costo di manodopera per gli ID richiesti e prende le ore già sommate", async () => {
     // La versione precedente della RPC non restituiva il campo manodopera.
     state.rpc = { ...(state.rpc as object), righe: [riga({ costo_manodopera: undefined })] };
     const r = await leggi();
     expect(state.lettureCosti).toEqual([{ nome: "economia_commesse", ids: ["job"], colonne: "id,costo_manodopera", azienda: "demo" }]);
     expect(r.righe[0].costo_manodopera).toBe(300);
     expect(r.righe[0].ore_manodopera).toBe(1200);
-    expect(state.ranges.filter((x) => x.table === "order_employees").map((x) => x.from)).toEqual([0, 500, 1000]);
+  });
+
+  it("chiede le ore una volta per tutte le commesse, non a gruppi di 50", async () => {
+    const ids = Array.from({ length: 120 }, (_, i) => `c${i}`);
+    state.rpc = { ...(state.rpc as object), righe: ids.map((id) => riga({ id })) };
+    state.ore = { c0: 8, c119: 2.5 };
+    const r = await leggi();
+    expect(state.lettureOre).toEqual([{ p_company_id: "demo", p_commesse: ids }]);
+    expect(state.ranges.some((x) => x.table === "order_employees")).toBe(false);
+    expect([r.righe[0].ore_manodopera, r.righe[1].ore_manodopera, r.righe[119].ore_manodopera]).toEqual([8, 0, 2.5]);
   });
 
   it("rifiuta i dati arrivati per un'altra azienda invece di salvarli sotto quella scelta", async () => {
