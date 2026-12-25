@@ -71,16 +71,16 @@ export default function AbbinaPrezziComputo({companyId,voci,onChange,actions,sce
  const visible=reviewRows.filter(({row,result,valid})=>(filter==='all'||filter==='unresolved'&&!valid||filter==='selected'&&!!selected[result.id])&&`${row.descrizione} ${row.capitolo}`.toLocaleLowerCase('it').includes(reviewQuery.trim().toLocaleLowerCase('it')));
  const shown=visible.find(r=>r.index===active)??visible[0];
  const position=shown?visible.indexOf(shown):-1;
- return <section aria-label="Abbinamento prezzi" className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
-  <div className="flex flex-wrap items-end gap-2 text-xs [&_label]:space-y-1 [&_label]:text-slate-500 [&_select]:h-9 [&_select]:text-slate-900 [&_select]:text-xs [&_button]:h-9 [&_button]:whitespace-nowrap">
+ return <section aria-label="Abbinamento prezzi" className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 space-y-2 dark:border-border dark:bg-card">
+  <div className="flex flex-wrap items-end gap-2 text-xs [&_label]:space-y-1 [&_label]:text-muted-foreground [&_select]:h-9 [&_select]:text-foreground [&_select]:text-xs [&_button]:h-9 [&_button]:whitespace-nowrap">
    <SceltaPrezzi label="Fonte prezzi" value={mode} onChange={mode=>scegli({mode})} placeholder="Scegli fonte" width="w-40" items={[{value:'regional',label:'Prezzario regionale'},{value:'company',label:'Il mio listino'}]}/>
    {mode==='regional'&&<><SceltaPrezzi label="Regione prezzi" value={region} onChange={region=>scegli({region,source:''})} placeholder="Scegli regione" width="w-36" items={regions.map(r=>({value:r,label:r}))}/><SceltaPrezzi label="Edizione prezzi" value={source} onChange={source=>scegli({source})} placeholder="Scegli anno" width="w-32" items={sources.filter(f=>f.regione===region).map(f=>({value:f.id,label:`${f.anno}${f.versione?` · ${f.versione}`:''}`}))}/></>}
-   <button type="button" className="rounded bg-blue-950 px-3 py-2 text-white disabled:opacity-50" disabled={!companyId||busy||!voci.length||voci.length>100||mode==='regional'&&!source} onClick={()=>void run()}>{busy?`Ricerca ${done}/${voci.length}`:'Abbina prezzi'}</button>
+   <button type="button" className="rounded-md border border-input bg-background px-3 py-2 font-medium text-foreground hover:bg-muted disabled:opacity-50" disabled={!companyId||busy||!voci.length||voci.length>100||mode==='regional'&&!source} onClick={()=>void run()}>{busy?`Ricerca ${done}/${voci.length}`:'Abbina prezzi'}</button>
    {actions}
    {busy&&<button type="button" onClick={()=>request.current?.abort()}>Interrompi</button>}
   </div>
   {fonti.isError&&mode==='regional'&&<p role="alert">Prezzari non disponibili. <button type="button" onClick={()=>void fonti.refetch()}>Riprova</button></p>}
-  {voci.length>100&&<p>Abbinamento disponibile fino a 100 voci per documento.</p>}
+  {voci.length>100&&<p className="text-xs text-muted-foreground">Abbinamento disponibile fino a 100 voci per documento.</p>}
   {error&&<p role="alert">{error}</p>}
   {!!results.length&&<>
    <div className="flex flex-wrap items-center gap-3 text-xs"><span className="text-slate-500">{results.filter(r=>r.refs.length).length} voci con proposte · {results.filter(r=>r.error).length} ricerche da riprovare</span><button type="button" className="font-medium text-blue-900 underline underline-offset-2" onClick={()=>setReviewOpen(true)}>Rivedi abbinamenti</button>{stale&&<span role="alert" className="text-amber-800">Computo modificato: ripeti la ricerca.</span>}</div>

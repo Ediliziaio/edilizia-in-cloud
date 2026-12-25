@@ -131,9 +131,9 @@ export default function ComputoPreventivo() {
     onBack: () => { void navigate("/azienda/marketing/preventivi"); },
     azioniCollegate: <CollegamentiComputoNativo companyId={effectiveCompany.id} draftId={id} /> };
   return <div className={`mx-auto w-full min-w-0 ${fase === 2 ? "max-w-none" : "max-w-[1440px]"} space-y-2 md:flex md:h-full md:min-h-full md:flex-col`}>
-    {prefill.error && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("{message} Puoi selezionare il destinatario nel passo Dati.", { message: String(prefill.error.message ?? "") })}</p>}
+    {prefill.error && <p role="alert" className="rounded-lg border border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200 p-3 text-sm">{t("{message} Puoi selezionare il destinatario nel passo Dati.", { message: String(prefill.error.message ?? "") })}</p>}
     {daPianta && !attesaPianta && (!puoCollegarePianta || prefillPianta.error || prefillPianta.data?.errorePianta) &&
-      <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
+      <p role="alert" className="rounded-lg border border-orange-200 bg-orange-50 text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200 p-3 text-sm">{prefillPianta.error?.message ?? prefillPianta.data?.errorePianta ?? t("Il collegamento richiede l’accesso alle planimetrie e la modifica dei preventivi.")}</p>}
     {cloudAttivo ? (
       <ComputoCloudEditor key={key} {...editorProps} companyId={effectiveCompany.id} draftId={id}
         completaDatiPianta={puoUsarePlanimetria ? completaDatiPianta : undefined} soloEsistente={soloEsistente} configurazioneInCaricamento={configurazioneInCaricamento} />

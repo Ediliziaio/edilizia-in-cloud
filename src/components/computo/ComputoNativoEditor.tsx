@@ -35,6 +35,7 @@ import { calcolaDetrazione } from "@/lib/computo/detrazioneComputo";
 import { calcolaSconto } from "@/lib/computo/scontoComputo";
 import { intestazioneDocumentoComputo, opzionaliDelDocumento, pianoDelDocumento, vociDelDocumento } from "@/lib/computo/documentoComputo";
 import ComputoCapitoli from "./ComputoCapitoli";
+import { MargineDocumento } from "./MargineDocumento";
 import { destinazioneVoceComputo } from "@/lib/computo/destinazioniPdf";
 import ComputoMisure from "./ComputoMisure";
 import ComputoUnitaCampo from "./ComputoUnitaCampo";
@@ -686,7 +687,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
                 <ProgressioneVoceEditor voceId={v.id} unita={v.unita} onCostoDaOfferta={(costo,stato)=>modificaVoce({costo:String(costo),progressione_dati:{...(v.progressione_dati??progressioneIniziale({quantita:v.quantita,vendita:v.prezzo})),costo:stato}})} value={v.progressione_dati} quantita={v.quantita} vendita={v.prezzo} costo={v.costo} vediCosti={mostraDatiInterni} voci={bozza.voci.map(r=>({id:r.id,nome:r.descrizione,progressione:r.progressione_dati}))} onChange={p=>modificaVoce({progressione_dati:p,opzionale:!voceProgressivaInclusa(p),corpo:p.basePrezzo==='corpo',...(!statoConValore(p.quantita)?{quantita:''}:{}),...(!statoConValore(p.vendita)&&p.trattamento==='normale'?{prezzo:''}:{})})}/>
               </div></details>
             </div></details>
-            {!!calcolaVoce(v, senzaPrezzi).errori.length && <ul className="text-sm text-amber-800">{calcolaVoce(v, senzaPrezzi).errori.map(e => <li key={e}>{e}</li>)}</ul>}
+            {!!calcolaVoce(v, senzaPrezzi).errori.length && <ul className="text-sm text-orange-800 dark:text-orange-300">{calcolaVoce(v, senzaPrezzi).errori.map(e => <li key={e}>{e}</li>)}</ul>}
           </div>}</fieldset>;
 
   const anteprimaDisponibile = !!bozza.voci.length && !!bozza.titolo.trim();
@@ -747,40 +748,45 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           </DropdownMenuContent>
         </DropdownMenu>
         {comandoPdf}
-        <QuotePrimaryButton aria-label={tr("Scarica preventivo")} className="max-lg:hidden" size="sm" disabled={esportando || caricando || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !bozza.titolo.trim()} onClick={() => esporta()}>
+        <Button variant="outline" aria-label={tr("Scarica preventivo")} className="gap-1.5 max-lg:hidden" size="sm" disabled={esportando || caricando || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !bozza.titolo.trim()} onClick={() => esporta()}>
           {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{tr("Scarica PDF")}
-        </QuotePrimaryButton>
+        </Button>
       </>} />
     </header>
     {avvisoXpwe && <div role="status" className="rounded-md border p-3 text-sm">
       {tr("Il file XPWE conserva quantità e prezzi, ma non tutte le formule originali o i costi interni. Per riaprire il computo completo in Edilizia in Cloud usa «Scarica una copia della bozza» e poi «Riapri una copia salvata».")}
       <Button variant="outline" size="sm" className="ml-2" onClick={() => { void copiaBozza(); }}>{tr("Scarica copia completa")}</Button>
     </div>}
-    <div ref={testaFasi} className={`overflow-hidden rounded-lg border border-slate-200 bg-white xl:flex xl:items-center max-lg:sticky max-lg:z-30 ${STICKY_ALTO}`}>
+    <div ref={testaFasi} className={`overflow-hidden rounded-lg border border-slate-200 bg-white 2xl:flex 2xl:items-center sticky z-30 dark:border-border dark:bg-card ${STICKY_ALTO}`}>
     <BarraFasi compatta passi={[{ key: "0", label: "Dati" }, { key: "1", label: "Progetto" }, { key: "2", label: "Computo" }, { key: "3", label: "Economia" }, { key: "4", label: "Documento" }]}
       corrente={String(step)} completati={new Set([!!bozza.titolo.trim() && !!bozza.committente.trim(), true, !!bozza.voci.length && !invalide, !!bozza.voci.length && !invalide && !erroreIva && !sconto.errore, documentoPronto].flatMap((ok, n) => ok ? [String(n)] : []))}
       onSelect={n => cambiaFase(Number(n))} className="min-w-0 flex-1 border-0 shadow-none" ariaLabel={tr("Fasi del preventivo / computo metrico")} />
       {/* Nel passo Economia i totali stanno nel conto; restano qui solo se il PDF ne porta altri (capitoli esclusi). */}
-      {importiVisibili && (step !== 3 || !!bozza.capitoliEsclusiPdf.length) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 xl:shrink-0 xl:border-l xl:border-t-0 xl:bg-transparent">
+      {importiVisibili && (step !== 3 || !!bozza.capitoliEsclusiPdf.length) && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-slate-200 bg-slate-50/70 px-3 py-1.5 dark:border-border dark:bg-muted/40 2xl:shrink-0 2xl:border-l 2xl:border-t-0 2xl:bg-transparent">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          {sconto.errore ? <span className="text-amber-800">{tr("Da correggere")}</span> : importiParziali && <span className="text-amber-800">{tr("Parziale")}</span>}
+          {sconto.errore ? <span className="text-orange-800 dark:text-orange-300">{tr("Da correggere")}</span> : importiParziali && <span className="text-orange-800 dark:text-orange-300">{tr("Parziale")}</span>}
           {!!bozza.capitoliEsclusiPdf.length && <span className="text-muted-foreground">{tr("Capitoli inclusi nel PDF")}</span>}
         </div>
-        <dl aria-label={tr("Importi del documento")} className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
-          <div className="flex min-w-0 items-baseline gap-1.5">
+        <dl aria-label={tr("Importi del documento")} className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums sm:ml-auto">
+          {!!bozza.sconto.valore.trim() && !sconto.errore && !importiParziali && sconto.importo > 0 && <div className="flex min-w-0 items-baseline gap-1.5 max-sm:flex-col max-sm:gap-0">
+            <dt className="text-[11px] text-muted-foreground">{tr("Sconto")}</dt>
+            <dd className="whitespace-nowrap text-sm font-medium">−{formatEuro(sconto.importo)} €</dd>
+          </div>}
+          <div className="flex min-w-0 items-baseline gap-1.5 max-sm:flex-col max-sm:gap-0">
             <dt className="text-[11px] text-muted-foreground">{tr("Imponibile")}</dt>
             <dd className="break-words text-sm font-medium">{importiParziali || sconto.errore ? "—" : `${formatEuro(fiscaleDocumento.imponibile ?? 0)} €`}</dd>
           </div>
-          <div className="flex min-w-0 items-baseline gap-1.5">
+          <div className="flex min-w-0 items-baseline gap-1.5 max-sm:flex-col max-sm:gap-0">
             <dt className="text-[11px] text-muted-foreground">IVA</dt>
-            <dd className={fiscaleDocumento.iva == null ? "text-xs text-amber-800" : "break-words text-sm font-medium"}>
+            <dd className={fiscaleDocumento.iva == null ? "text-xs text-orange-800 dark:text-orange-300" : "break-words text-sm font-medium"}>
               {importiParziali || sconto.errore ? "—" : fiscaleDocumento.iva == null ? fiscaleDocumento.errore ? tr("Da correggere") : tr("Da definire") : `${formatEuro(fiscaleDocumento.iva)} €`}
             </dd>
           </div>
-          <div className="flex min-w-0 items-baseline gap-1.5">
+          <div className="flex min-w-0 items-baseline gap-1.5 max-sm:flex-col max-sm:gap-0">
             <dt className="text-[11px] text-muted-foreground">{fiscaleDocumento.modalita === "applicata" ? tr("Totale IVA inclusa") : tr("Totale cliente")}</dt>
-            <dd className="break-words text-sm font-semibold text-blue-900">{importiParziali || sconto.errore || fiscaleDocumento.totale == null ? "—" : `${formatEuro(fiscaleDocumento.totale)} €`}</dd>
+            <dd className="break-words text-sm font-semibold text-blue-900 dark:text-blue-300">{importiParziali || sconto.errore || fiscaleDocumento.totale == null ? "—" : `${formatEuro(fiscaleDocumento.totale)} €`}</dd>
           </div>
+          {vediMargini && <MargineDocumento bozza={bozza} ambito={companyId && analisiCosti ? { companyId, draftId: analisiCosti.draftId } : undefined} />}
         </dl>
       </div>}
     </div>
@@ -793,7 +799,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
       } catch (e) { setErrore(`${e instanceof Error ? e.message : "File bozza non valido."} Il computo attuale non è stato modificato.`); }
       finally { setCaricando(false); }
     }} />
-    {errore && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+    {errore && <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-300 bg-orange-50 p-3 text-sm text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
       <span>{errore}</span>
       <span className="flex flex-wrap gap-2">
         {(erroreLettura || conflitto || errore.startsWith("Salvataggio locale")) && <Button variant="outline" size="sm" disabled={caricando} onClick={() => { void copiaBozza(); }}><Download className="mr-1 h-4 w-4" />{erroreLettura ? tr("Conserva il file originale") : tr("Scarica una copia della bozza")}</Button>}
@@ -843,7 +849,7 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
 <DaCompletarePreventivo documento={[bozza.numero,bozza.titolo].filter(Boolean).join(" · ")} voci={bozza.voci.map(r=>({id:r.id,nome:r.descrizione,progressione:r.progressione_dati}))} vediCosti={mostraDatiInterni} onApri={(id,campo)=>{datoDaPuntare.current={id,campo};setScelta(id);cambiaFase(2,false);setRichiestaFocusDato(prima=>prima+1);}}/></div>
         <div aria-label={tr("Riepilogo del computo")} className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
           <span>{bozza.voci.length} {bozza.voci.length === 1 ? tr("voce") : tr("voci")}</span>
-          {!!invalide && <span className="text-amber-800">{tr("· {invalide} da completare", { invalide: String(invalide ?? "") })}</span>}
+          {!!invalide && <span className="text-orange-800 dark:text-orange-300">{tr("· {invalide} da completare", { invalide: String(invalide ?? "") })}</span>}
           {(!importiVisibili || totale !== totaleDocumento) && <span>{tr("· Totale lavori")} <strong className="text-slate-800">{formatEuro(totale)} €</strong></span>}
         </div>
       </div>
@@ -852,18 +858,18 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         avviso={!idAzienda || collegamento.isError || (datiPianta && !datiPianta.pdf.tavole.length) ? "Tavola non disponibile per questa versione." : collegamento.isPending ? "Caricamento della variante…" : undefined} />}
       {/* Una riga sola (29/10/2026): prima erano un riquadro arancione con tre righe di spiegazione e, sotto, un'altra riga di pulsanti. */}
       <AbbinaPrezziComputo onEditVoce={voce=>apriVoce(voce.id)} onSearchCatalogue={consentiListini ? voce=>setPicker({capitolo:voce.capitolo,voceId:voce.id}):undefined} onAskAI={ai && bozza.voci.length<=MAX_VOCI_SILVIO ? (voce,refs)=>setAiAperta({capitolo:voce.capitolo,initialInput:richiestaChiarimentoPrezzi(voce,refs)}):undefined} companyId={idAzienda ?? ""} voci={bozza.voci} scelta={sceltaPrezzi} onScelta={setSceltaPrezzi} onChange={voci=>cambia({...corrente.current,voci})} actions={
-<div role="group" aria-label={tr("Azioni del computo")} className="ml-auto flex flex-wrap items-center gap-1.5 max-xl:ml-0 max-xl:basis-full [&>button]:h-9 [&>button]:px-2 [&>button]:text-xs [&>span>button]:h-9 [&>span>button]:text-xs">
+<div role="group" aria-label={tr("Azioni del computo")} className="ml-auto flex flex-wrap items-center gap-1.5 max-xl:ml-0 max-xl:basis-full max-sm:min-w-0 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1 max-sm:[&>*]:shrink-0 [&>button]:h-9 [&>button]:px-2 [&>button]:text-xs [&>span>button]:h-9 [&>span>button]:text-xs">
           {ai && <>
-            <Button size="sm" className="bg-blue-950 text-white hover:bg-blue-900" disabled={bozza.voci.length > MAX_VOCI_SILVIO}
+            <Button size="sm" variant="outline" className="bg-white dark:bg-card" disabled={bozza.voci.length > MAX_VOCI_SILVIO}
               title={bozza.voci.length > MAX_VOCI_SILVIO ? tr("Silvio lavora su preventivi fino a {MAX_VOCI_SILVIO} voci: questo ne ha {n}.", { MAX_VOCI_SILVIO: String(MAX_VOCI_SILVIO ?? ""), n: bozza.voci.length }) : tr("Descrivi il lavoro, anche a voce: Silvio propone le voci e tu le rivedi")}
-              onClick={() => setAiAperta({})}><Sparkles className="mr-1 h-4 w-4 text-orange-300" />{tr("Apri Silvio AI")}</Button>
+              onClick={() => setAiAperta({})}><Sparkles className="mr-1 h-4 w-4 text-orange-500" />{tr("Apri Silvio AI")}</Button>
           </>}
-          <Button size="sm" variant="outline" className="bg-white" disabled={bozza.voci.length >= 5000} onClick={() => setImportAperto(true)}><FileUp className="mr-1 h-4 w-4" />{tr("Importa voci")}</Button>
-          {idAzienda && <Button size="sm" variant="outline" className="bg-white" disabled={!bozza.voci.length}
+          <Button size="sm" variant="outline" className="bg-white dark:bg-card" disabled={bozza.voci.length >= 5000} onClick={() => setImportAperto(true)}><FileUp className="mr-1 h-4 w-4" />{tr("Importa voci")}</Button>
+          {idAzienda && <Button size="sm" variant="outline" className="bg-white dark:bg-card" disabled={!bozza.voci.length}
             title={tr("Confronta ogni voce con listino, storico e regole dell'azienda: propone prezzi con la fonte, senza costo AI")}
             onClick={() => setVerificaAperta(true)}><ListChecks className="mr-1 h-4 w-4" />{tr("Verifica prezzi e fonti")}</Button>}
-          {puoUsareAnalisi && analisiCosti?.modifica && <Button type="button" size="sm" variant="outline" className="bg-white" disabled={bozza.voci.length>=5000 || conflitto || erroreLettura || caricando || esportando} onClick={()=>setModelliAperti(true)}>{tr("Modelli di lavoro")}</Button>}
-          {consentiListini && <Button size="sm" variant="outline" className="bg-white" onClick={()=>setPicker({})}><Search className="mr-1 h-3.5 w-3.5" />{tr("Cerca nei listini")}</Button>}
+          {puoUsareAnalisi && analisiCosti?.modifica && <Button type="button" size="sm" variant="outline" className="bg-white dark:bg-card" disabled={bozza.voci.length>=5000 || conflitto || erroreLettura || caricando || esportando} onClick={()=>setModelliAperti(true)}>{tr("Modelli di lavoro")}</Button>}
+          {consentiListini && <Button size="sm" variant="outline" className="bg-white dark:bg-card" onClick={()=>setPicker({})}><Search className="mr-1 h-3.5 w-3.5" />{tr("Cerca nei listini")}</Button>}
           <span className="ml-auto flex items-center gap-2">
             <Button variant="outline" size="sm" title={tr("Annulla ultima modifica")} aria-label={tr("Annulla ultima modifica")} disabled={!storico.length} onClick={() => {
               const ripristinata = storico.at(-1)!;
@@ -902,12 +908,12 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
         onCostiDalListino={firmaOnline?.companyId ? costiDalListino : undefined} conModelliAzienda={!!firmaOnline?.companyId} /></>}
       {step === 4 && <ComputoDocumento bozza={bozza} onChange={cambiaParte} onSostituisci={cambia} spesaCliente={spesaCliente} ivaInclusa={fiscaleDocumento.totale != null}
         controlli={(!bozza.titolo.trim() || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !!pianoErrore || !!daQuantificare ||
-          !!affidabilita?.daControllare.length || !!affidabilita?.sovrapposizioni.length) && <div role="region" aria-label={tr("Controlli prima del PDF")} className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm">
+          !!affidabilita?.daControllare.length || !!affidabilita?.sovrapposizioni.length) && <div role="region" aria-label={tr("Controlli prima del PDF")} className="space-y-2 rounded-lg border border-orange-200 bg-orange-50/60 dark:border-orange-500/40 dark:bg-orange-500/10 p-3 text-sm">
           <h3 className="font-medium">{bloccaDocumento ? "Da completare prima del download" : pianoErrore ? "Da sistemare prima di mandarlo" : "Da sapere su questo preventivo"}</h3>
           {!bozza.titolo.trim() && <Button variant="link" className="h-auto p-0" onClick={() => cambiaFase(0)}>{tr("Inserisci il titolo del preventivo")}</Button>}
           {!bozza.voci.length && <Button variant="link" className="h-auto p-0" onClick={() => cambiaFase(2)}>{tr("Inserisci almeno una lavorazione")}</Button>}
           {(!!erroreIva || !!sconto.errore) && <Button variant="link" className="h-auto p-0" onClick={() => cambiaFase(3)}>{tr("Sistema IVA e sconto nel passo Economia")}</Button>}
-          {!!sconto.errore && <p className="text-xs text-amber-800">{tr("{errore} Il calcolo usa i capitoli inclusi nel documento.", { errore: String(sconto.errore ?? "") })}</p>}
+          {!!sconto.errore && <p className="text-xs text-orange-800 dark:text-orange-300">{tr("{errore} Il calcolo usa i capitoli inclusi nel documento.", { errore: String(sconto.errore ?? "") })}</p>}
           {/* Un piano incompleto non ferma più il PDF (11/11/2026): il documento esce senza il piano, e lo dice. */}
           {!!pianoErrore && <div className="space-y-0.5">
             <Button variant="link" className="h-auto max-w-full whitespace-normal p-0 text-left" onClick={() => cambiaFase(3)}>{tr("Sistema le rate nel passo Economia")}</Button>
@@ -945,9 +951,10 @@ export default function ComputoNativoEditor({ storageKey, companyId, azienda, de
           preparaPreventivo={async (input) => ({ id: await preparaPreventivoComputo(input) })} />} />}
     </fieldset>
     </CorpoPreventivatore>
-    <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
+    <nav aria-label={tr("Navigazione fasi")} className={`flex items-center justify-between gap-2 border-t pt-2 max-lg:sticky max-lg:z-30 max-lg:rounded-lg max-lg:border max-lg:bg-white dark:max-lg:bg-card max-lg:p-2 max-lg:shadow-md ${STICKY_BASSO}`}>
       <Button variant="outline" disabled={step === 0 || caricando || esportando} onClick={() => cambiaFase(step - 1)} className="min-h-11"><ArrowLeft className="mr-1 h-4 w-4" />{tr("Indietro")}</Button>
-      {step < 4 && <QuotePrimaryButton disabled={caricando || esportando} onClick={() => cambiaFase(step === 0 ? 2 : step + 1)} className="min-h-11">{step === 0 ? tr("Vai al computo") : tr("Avanti")}</QuotePrimaryButton>}
+      {/* Senza voci la cosa da fare è aggiungerne una: «Avanti» c'è, ma non è il bottone pieno. */}
+      {step === 2 && !bozza.voci.length ? <Button variant="outline" disabled={caricando || esportando} onClick={() => cambiaFase(3)} className="min-h-11">{tr("Avanti")}</Button> : step < 4 && <QuotePrimaryButton disabled={caricando || esportando} onClick={() => cambiaFase(step === 0 ? 2 : step + 1)} className="min-h-11">{step === 0 ? tr("Vai al computo") : tr("Avanti")}</QuotePrimaryButton>}
       {step === 4 && <QuotePrimaryButton className="min-h-11" disabled={caricando || esportando || !bozza.voci.length || !!invalide || !!erroreIva || !!sconto.errore || !bozza.titolo.trim()} onClick={() => esporta()}>
         {esportando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}{tr("Scarica PDF")}
       </QuotePrimaryButton>}

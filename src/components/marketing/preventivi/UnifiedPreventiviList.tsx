@@ -94,7 +94,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, eInScadenza, etichettaEta, etichettaScadenza, giorniDa,
+  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, eInScadenza, etichettaEta, etichettaScadenza, giorniDa, situazionePreventivo,
   vistaDaTesto, type VistaElenco,
 } from "@/lib/preventivi/elencoPreventivi";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -220,7 +220,7 @@ const COLONNE_PREVENTIVI = [
   { chiave: "tipo", etichetta: "Tipo" },
   { chiave: "modello", etichetta: "Modello" },
   { chiave: "commerciale", etichetta: "Commerciale" },
-  { chiave: "situazione", etichetta: "Situazione" },
+  { chiave: "situazione", etichetta: "Cosa fare" },
   { chiave: "scadenza", etichetta: "Scadenza" },
   { chiave: "creato", etichetta: "Creato", spentaDiSerie: true },
   { chiave: "aggiornato", etichetta: "Aggiornato" },
@@ -1276,6 +1276,12 @@ export function UnifiedPreventiviList() {
     altro: contaPerStato(allRows).altro ?? 0,
   };
   const adessoElenco = new Date();
+  const situazione = (r: UnifiedRow) => situazionePreventivo({ ...r, daTrasformare: r.tipo === "classico" && r.stato_raw === "accettata" }, tr, adessoElenco);
+  /** La targa con il nome che dice di più: «Scaduto», «Da richiamare», «Visto dal cliente». Lo stato salvato non cambia. */
+  const targaChiara = (r: UnifiedRow) => {
+    const { stato, urgente } = situazione(r), targa = targaStato(r);
+    return !stato ? targa : { label: stato, className: urgente ? "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : targa.className };
+  };
   const conteggiVista = {
     da_seguire: allRows.filter((r) => eDaSeguire(r, adessoElenco)).length,
     bozze_vuote: allRows.filter((r) => eBozzaVuota(r)).length,
@@ -1555,10 +1561,9 @@ export function UnifiedPreventiviList() {
                   </TableRow></TableHeader>
                   <TableBody>{pageRows.map(r => {
                     const tipo = TIPO_LABEL[r.tipo];
-                    const stato = targaStato(r);
+                    const stato = targaChiara(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
-                    const situazioneCalcolata = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
-                    const situazione = situazioneCalcolata === "—" && r.scaduto && r.stato_unif === "in_corso" ? tr("Validità scaduta") : situazioneCalcolata;
+                    const situa = situazione(r);
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
@@ -1571,7 +1576,7 @@ export function UnifiedPreventiviList() {
                           creato: formatDateSafe(r.creato),
                           commerciale: <span className="block max-w-[150px] truncate max-2xl:max-w-[110px]" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
                           stato: <Badge variant="outline" title={tr(stato.label)} className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
-                          situazione: <span className={cn("block max-w-[180px] truncate", (eInScadenza(r,adessoElenco)||eDaSeguire(r,adessoElenco))&&"font-medium text-amber-800 dark:text-amber-300")} title={situazione}>{situazione}</span>,
+                          situazione: <span className={cn("block max-w-[260px] truncate", situa.urgente && "font-medium text-orange-800 dark:text-orange-300")} title={[situa.cosa, situa.perche].filter(Boolean).join(" · ") || undefined}>{situa.cosa ? <>{situa.cosa}{situa.perche && <span className="font-normal"> · {situa.perche}</span>}</> : "—"}</span>,
                           totale: r.totale != null ? formatCurrency(r.totale) : "—",
                           scadenza: formatDateSafe(r.scadenza),
                           aggiornato: etichettaEta(r.data, adessoElenco) ?? formatDateSafe(r.data),
@@ -1599,12 +1604,13 @@ export function UnifiedPreventiviList() {
               <div className={cn("md:hidden elenco-telefono divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
                 {pageRows.map((r) => {
                   const tipoCfg = TIPO_LABEL[r.tipo];
-                  const statoCfg = targaStato(r);
+                  const statoCfg = targaChiara(r), situa = situazione(r);
                   const senzaCliente = !r.cliente || r.cliente.trim() === "—" || r.cliente.trim() === "-";
                   const coloreStato =
-                    r.stato_unif === "vinto" ? "text-emerald-700"
-                    : r.stato_unif === "perso" ? "text-rose-600"
-                    : r.stato_unif === "in_corso" ? "text-blue-700"
+                    situa.urgente ? "text-orange-800 dark:text-orange-300"
+                    : r.stato_unif === "vinto" ? "text-emerald-700 dark:text-emerald-400"
+                    : r.stato_unif === "perso" ? "text-rose-600 dark:text-rose-400"
+                    : r.stato_unif === "in_corso" ? "text-blue-700 dark:text-blue-300"
                     : "text-muted-foreground";
                   return (
                     <div key={`${r.tipo}-${r.id}`} className="flex items-center">
@@ -1622,7 +1628,7 @@ export function UnifiedPreventiviList() {
                       // Senza cliente il titolo è il numero (una riga «—» non si riconosce).
                       titolo={senzaCliente ? r.numero : r.cliente}
                       sottotitolo={[senzaCliente ? null : r.numero,
-                        eInScadenza(r, adessoElenco) ? etichettaScadenza(r, adessoElenco) : null,
+                        situa.perche ?? situa.cosa,
                         r.titolo && r.titolo !== r.cliente ? r.titolo : tr(tipoCfg.label)].filter(Boolean).join(" · ")}
                       valore={r.totale != null && r.totale > 0 ? formatCurrency(r.totale) : "—"}
                       stato={<span className={coloreStato}>{tr(statoCfg.label)}</span>}
@@ -1711,7 +1717,7 @@ export function UnifiedPreventiviList() {
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaStato(preview)} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}

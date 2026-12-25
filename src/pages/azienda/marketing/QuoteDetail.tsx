@@ -42,6 +42,7 @@ import { VersioniPreventivo } from "@/components/marketing/preventivi/VersioniPr
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { situazionePreventivo } from "@/lib/preventivi/elencoPreventivi";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuoteDetailItems } from "@/components/quotes/QuoteDetailItems";
 import {
@@ -328,7 +329,7 @@ export default function QuoteDetail() {
   }
 
   if (quote.deleted_at) {
-    return <section className="rounded-xl border border-amber-300 bg-amber-50 p-6" aria-label={t("Preventivo nel cestino")}>
+    return <section className="rounded-xl border border-orange-300 bg-orange-50 p-6" aria-label={t("Preventivo nel cestino")}>
       <h1 className="text-xl font-semibold">{t("{quote_number} · Preventivo nel cestino", { quote_number: String(quote.quote_number ?? "") })}</h1>
       <p className="mt-2 text-sm">{quote.title}</p>
       <p className="mt-3 text-sm">{t("Apri il Cestino dalla lista Preventivi per ripristinarlo.")}</p>
@@ -363,6 +364,12 @@ export default function QuoteDetail() {
   const modificaEInvia = rigaDiModulo && preventivoInviabile(quote.status) && puoInviare && !!(moduloDellaRiga || idComputoNativo(quote.source));
   const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder;
 
+  const situa = situazionePreventivo({
+    stato_unif: quote.status === "inviata" || quote.status === "scaduta" ? "in_corso" : quote.status === "bozza" ? "bozza" : quote.status === "accettata" || quote.status === "convertita" ? "vinto" : "altro",
+    fase: "inviato", totale: Number(quote.total ?? 0), data: quote.updated_at ?? quote.created_at,
+    scadenza: quote.expires_at, apertoIl: quote.viewed_at, scaduto: quote.status === "scaduta",
+  }, t);
+
   return (
     <div className="space-y-3">
       {/* Header (replica FvPageHeader) — telefono: senza riquadro né icona; il
@@ -380,7 +387,8 @@ export default function QuoteDetail() {
         leading={<Button variant="ghost" size="icon" className="h-9 w-9 rounded-lg" aria-label={t("Torna ai preventivi")} title={t("Preventivi")} onClick={() => navigate("/azienda/marketing/preventivi")}><ArrowLeft className="h-4 w-4" /></Button>}
         stato={
           <span className="inline-flex items-center gap-1.5">
-            <Badge variant="outline" className={`whitespace-nowrap ${sc.className}`}>{sc.label}</Badge>
+            <Badge variant="outline" className={cn("whitespace-nowrap", situa.stato && situa.urgente ? "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : sc.className)}>{situa.stato ?? sc.label}</Badge>
+            {situa.urgente && situa.cosa && <span className="text-xs font-medium text-orange-800 dark:text-orange-300">{situa.cosa}{situa.perche && <span className="font-normal"> · {situa.perche}</span>}</span>}
             {Number((quote as Record<string, unknown>).revision_number ?? 0) > 0 && (
               <Badge variant="secondary" className="whitespace-nowrap">{t("Rev. {valore}", { valore: Number((quote as Record<string, unknown>).revision_number) })}</Badge>
             )}
@@ -499,20 +507,20 @@ export default function QuoteDetail() {
             )}
 
             {modificaEInvia && (
-              <Button onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)} className="max-md:hidden h-9 flex-1 bg-orange-500 font-bold text-white hover:bg-orange-600 max-lg:min-h-11 sm:flex-none">
+              <Button onClick={() => navigate(`/azienda/marketing/preventivi/${id}/modifica`)} variant="brand" className="max-md:hidden h-9 flex-1 font-semibold max-lg:min-h-11 sm:flex-none">
                 <Pencil className="mr-2 size-4" />{t("Modifica e invia")}
               </Button>
             )}
 
             {puoMandare && (
-              <button
+              <Button variant="brand"
                 type="button"
                 onClick={() => setSendDialogOpen(true)}
-                className={cn("max-md:hidden inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-orange-500 to-eic-amber shadow-[0_4px_12px_rgba(249,115,22,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(249,115,22,0.4)] h-9 max-lg:min-h-11")}
+                className={cn("max-md:hidden h-9 flex-1 gap-2 font-semibold max-lg:min-h-11 sm:flex-none")}
               >
                 <Send className="h-4 w-4" />
                 {quote.status === "bozza" ? "Invia per firma" : "Reinvia"}
-              </button>
+              </Button>
             )}
 
             {/* Firmato su carta: con la scansione il preventivo diventa il contratto, come con la firma digitale. */}
@@ -536,17 +544,17 @@ export default function QuoteDetail() {
             {/* Una commessa sola per preventivo: «Crea commessa (rivedi)» non cambia lo stato e non controlla, quindi
                 con la commessa già collegata («Vai alla commessa» qui sotto) le due strade non si offrono più. */}
             {quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder && (
-              <button
+              <Button variant="brand"
                 type="button"
                 onClick={() => setConversionOpen(true)}
                 disabled={converting || controlloCommessa}
-                className="max-md:hidden inline-flex flex-1 sm:flex-none justify-center items-center gap-2 px-4 py-2 text-sm font-bold rounded-md text-white transition-all bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-[0_4px_12px_rgba(16,185,129,0.3)] hover:-translate-y-px hover:shadow-[0_6px_16px_rgba(16,185,129,0.4)] disabled:opacity-50 min-h-11"
+                className="max-md:hidden h-9 flex-1 gap-2 font-semibold max-lg:min-h-11 sm:flex-none"
               >
                 {converting
                   ? <Loader2 className="h-4 w-4 animate-spin" />
                   : <HardHat className="h-4 w-4" />}
                 {converting ? "Creazione…" : "Crea commessa"}
-              </button>
+              </Button>
             )}
 
             {quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder && !controlloCommessa && (
@@ -624,7 +632,7 @@ export default function QuoteDetail() {
 
       {rigaDiModulo && !modificaEInvia && (
         // Telefono: una riga sola, testo breve e «Apri».
-        <div role="status" className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:p-2 max-sm:text-xs">
+        <div role="status" className="flex flex-col gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:gap-2 max-sm:p-2 max-sm:text-xs">
           <p className="max-sm:min-w-0 max-sm:flex-1">
             <span className="max-sm:hidden">
               {t("Questa è la copia di firma di un preventivo")} {moduloDellaRiga ? <strong>{moduloDellaRiga.nome}</strong> : t("di un modulo")}{t(": voci, prezzi e commessa si gestiscono dal preventivo del modulo.")}
@@ -692,7 +700,7 @@ export default function QuoteDetail() {
               )}
 
               <div className="mt-4 flex flex-col items-end gap-3">
-                <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white p-4 space-y-1.5 text-sm shadow-sm max-sm:p-3 max-sm:text-[13px]">
+                <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-slate-50 dark:border-border dark:bg-muted/40 p-4 space-y-1.5 text-sm shadow-sm max-sm:p-3 max-sm:text-[13px]">
                   <div className="flex justify-between">
                     <span className="text-slate-500">{t("Subtotale")}</span>
                     <span className="font-medium tabular-nums">{formatCurrency(quote.subtotal || 0)}</span>
@@ -717,7 +725,7 @@ export default function QuoteDetail() {
                 {/* Proposta finanziamento (se presente) */}
                 {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                 {(quote as any).financing_monthly_rate != null && (quote as any).financing_num_installments && (
-                  <div className="w-full max-w-sm rounded-xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-white p-4 shadow-sm">
+                  <div className="w-full max-w-sm rounded-xl border-2 border-blue-200 bg-blue-50/60 dark:border-blue-500/40 dark:bg-blue-500/10 p-4 shadow-sm">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                       {t("Oppure paga in comode rate mensili")}
                     </p>

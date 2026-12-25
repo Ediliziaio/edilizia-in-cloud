@@ -106,8 +106,8 @@ export function ConsensiFirmaBlock({ token, tipoFirmatario, onChange, scuro = fa
       {/* Approvazione SEPARATA delle clausole vessatorie: elencate una per una,
           perché il cliente deve poter vedere cosa sta approvando. */}
       {req.clausole_vessatorie.length > 0 && (
-        <div className={"rounded-lg border p-3 " + (scuro ? "border-amber-400/40 bg-amber-400/10" : "border-amber-200 bg-amber-50")}>
-          <p className={"mb-2 flex items-center gap-1.5 text-xs font-semibold " + (scuro ? "text-amber-200" : "text-amber-800")}>
+        <div className={"rounded-lg border p-3 " + (scuro ? "border-amber-400/40 bg-amber-400/10" : "border-orange-200 bg-orange-50")}>
+          <p className={"mb-2 flex items-center gap-1.5 text-xs font-semibold " + (scuro ? "text-amber-200" : "text-orange-800")}>
             <ShieldAlert className="h-3.5 w-3.5" />
             {t("Clausole che richiedono un'approvazione a parte")}
           </p>
