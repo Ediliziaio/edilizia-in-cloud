@@ -81,7 +81,7 @@ it("lo stato per il consulente è globale e un filtro personale non nasconde i c
   fireEvent.change(screen.getByRole("textbox", { name: "Cerca persona nel prospetto" }), { target: { value: "Mario" } });
   const stato = screen.getByRole("button", { name: "Da verificare" });
   expect(stato).toHaveAttribute("aria-haspopup", "dialog");
-  expect(screen.getByText("1 controlli sull’intero mese")).toBeVisible();
+  expect(screen.getByText("1 controllo sull’intero mese")).toBeVisible();
 });
 
 it("Pronto viene dal controllo server e gli scostamenti non diventano errori di consegna", () => {

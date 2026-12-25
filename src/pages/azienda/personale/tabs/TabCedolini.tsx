@@ -1,5 +1,8 @@
 import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { bloccaContestoBozza, verificaCollegamentoPaghe } from "@/lib/personale/bozzaPaghe";
 import { BusteSospese } from "@/components/personale/BusteSospese";
@@ -26,7 +29,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Download, Loader2, FileText, Send, Search, Building2, CheckCircle2, Clock } from "lucide-react";
+import { Banknote, Plus, Download, Loader2, FileText, Send, Search, Building2, CheckCircle2, Clock } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { CaricaBustePagaDialog } from "./CaricaBustePagaDialog";
@@ -75,7 +78,7 @@ const STATO_COLORS: Record<string, string> = {
 
 const STATO_LABELS: Record<string, string> = {
   bozza: "Bozza",
-  emesso: "Emesso",
+  emesso: "Da pagare",
   pagato: "Pagato",
 };
 
@@ -183,6 +186,11 @@ function VersamentiPaghe({ anno, mese }: PeriodoPaghe) {
   return <div className="space-y-3"><F24Consulente companyId={companyId} anno={anno} mese={mese} puoTogliere={canEdit && permissions.isAdmin} /><CassaEdileVersamenti companyId={companyId} canEdit={canEdit} anno={anno} mese={mese} /></div>;
 }
 
+type PuntoMese = "bozza" | "emesso" | "pagato" | "senza";
+const PUNTI: { id: PuntoMese; nome: string; fare?: boolean }[] = [
+  { id: "senza", nome: "Senza cedolino", fare: true }, { id: "bozza", nome: "In bozza" }, { id: "emesso", nome: "Da pagare", fare: true }, { id: "pagato", nome: "Pagati" },
+];
+
 function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) {
   const navigate = useNavigate();
   const t = useT();
@@ -196,6 +204,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   // early-return): così TUTTI gli hook sotto girano sempre (Rules of Hooks).
   // La query sensibile è disabilitata per i ristretti + render gated più sotto.
   const isRestricted = !permissions.isAdmin && !permissions.canViewBilling;
+  const telefono = useIsMobile(640);
   const canEdit = !permissions.isLoading && !permissions.solaLettura && !isRestricted;
   const [paging, setPaging] = useState({ key: "", page: 0 });
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -220,6 +229,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const [printTitle, setPrintTitle] = useState("");
   const [caricaOpen, setCaricaOpen] = useState(false);
   const [cerca, setCerca] = useState("");
+  const [punto, setPunto] = useState<PuntoMese | null>(null);
 
   // I documenti caricati dal consulente nell'anno: il PDF vero di ogni busta,
   // la consegna (pubblicata / aperta) e i documenti che restano all'azienda.
@@ -228,9 +238,9 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
   const { data: profiliNomi = [] } = useQuery({
     queryKey: ["paghe-profili-nomi", companyId],
     queryFn: async ({ signal }) => {
-      const data = await readAllPages((from, to) => supabase.from("hr_profili").select("id,employee_id,nome,cognome")
+      const data = await readAllPages((from, to) => supabase.from("hr_profili").select("id,employee_id,nome,cognome,attivo,tipo_contratto,data_assunzione")
         .eq("company_id", companyId!).order("id").range(from, to).abortSignal(signal));
-      return (data ?? []) as { id: string; employee_id: string | null; nome: string | null; cognome: string | null }[];
+      return (data ?? []) as { id: string; employee_id: string | null; nome: string | null; cognome: string | null; attivo?: boolean | null; tipo_contratto?: string | null; data_assunzione?: string | null }[];
     },
     enabled: !!companyId && !isRestricted,
   });
@@ -267,7 +277,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       return data || [];
     },
   });
-  const filterKey = JSON.stringify([companyId, filterYear, filterMese, cerca]);
+  const filterKey = JSON.stringify([companyId, filterYear, filterMese, cerca, punto]);
   const page = paging.key === filterKey ? paging.page : 0;
   const setPage = (value: number) => setPaging({ key: filterKey, page: value });
 
@@ -556,8 +566,18 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
     riga.docs.push(d);
     mappaRighe.set(key, riga);
   }
-  const righePaghe = [...mappaRighe.values()]
-    .filter((r) => (filterMese === "tutti" || r.mese === Number(filterMese)) && (!testoCerca || r.nome.toLowerCase().includes(testoCerca)))
+  const righeMese = [...mappaRighe.values()].filter((r) => filterMese === "tutti" || r.mese === Number(filterMese));
+  // Chi non ha ancora il cedolino del mese: solo dipendenti attivi, già assunti a fine mese. Chi ha partita IVA fattura.
+  const conCedolino = new Set(righeMese.filter((r) => r.cedolino).map((r) => r.cedolino.employee_id));
+  const fineMese = filterMese === "tutti" ? "" : new Date(Date.UTC(Number(filterYear), Number(filterMese), 0)).toISOString().slice(0, 10);
+  const senzaCedolino = !fineMese || fineMese.slice(0, 7) > new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" }).slice(0, 7) ? [] : profiliNomi
+    .filter((p) => p.attivo && p.employee_id && !conCedolino.has(p.employee_id) && !["partita_iva", "collaborazione"].includes(p.tipo_contratto ?? "") && (!p.data_assunzione || p.data_assunzione <= fineMese))
+    .map((p) => righeMese.find((r) => !r.cedolino && r.key.startsWith(`${p.employee_id}|`))
+      ?? { key: `${p.employee_id}|${filterMese}|ordinaria`, nome: `${p.cognome ?? ""} ${p.nome ?? ""}`.trim(), mese: Number(filterMese), anno: Number(filterYear), cedolino: null as any, docs: [] as DocumentoPaghe[] });
+  const nelloStato = (stato: string) => righeMese.filter((r) => r.cedolino?.stato === stato).length;
+  const conteggi: Record<PuntoMese, number> = { bozza: nelloStato("bozza"), emesso: nelloStato("emesso"), pagato: nelloStato("pagato"), senza: senzaCedolino.length };
+  const righePaghe = (punto === "senza" ? senzaCedolino : righeMese)
+    .filter((r) => (!punto || punto === "senza" || r.cedolino?.stato === punto) && (!testoCerca || r.nome.toLowerCase().includes(testoCerca)))
     .sort((a, b) => (b.mese ?? 0) - (a.mese ?? 0) || a.nome.localeCompare(b.nome));
   const inizio = Math.min(page, Math.max(0, Math.ceil(righePaghe.length / 20) - 1)) * 20;
   const pagina = righePaghe.slice(inizio, inizio + 20);
@@ -594,6 +614,12 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
       />
 
       {documentsError && <HrQueryError label={t("Documenti e stato di consegna non disponibili")} onRetry={retryDocuments} />}
+      {!isLoading && !isError && (telefono ? <KpiMobili voci={PUNTI.filter((p) => p.id !== "senza" || filterMese !== "tutti").map((p) => ({ label: t(p.nome), valore: conteggi[p.id], attivo: punto === p.id, onClick: () => setPunto(punto === p.id ? null : p.id),
+        tono: p.fare && conteggi[p.id] > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" }))} />
+        : <OperationalSummary label={t("A che punto è il mese")} title={t("Stipendi")} icon={Banknote}>
+          {PUNTI.filter((p) => p.id !== "senza" || filterMese !== "tutti").map((p) => <OperationalSummaryMetric key={p.id} label={t(p.nome)} value={conteggi[p.id]} tone={p.fare && conteggi[p.id] > 0 ? "orange" : "blue"}
+            active={punto === p.id} onClick={() => setPunto(punto === p.id ? null : p.id)} />)}
+        </OperationalSummary>)}
       <BarraElenco label={t("Filtri")}>
         <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -833,7 +859,7 @@ function CedoliniArchivio({ anno: filterYear, mese: filterMese }: PeriodoPaghe) 
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">{t("Salvataggio solo in bozza. Per emissione e consegna importa il documento originale validato dal consulente. Compila anche gli importi pari a zero: un dato vuoto non è uno zero verificato.")}</p>
             </div>
-            {form.note&&<details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Ipotesi e avvisi della stima · da verificare")}</summary><p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">{form.note}</p></details>}
+            {form.note&&<details className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Ipotesi e avvisi della stima · da verificare")}</summary><p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">{form.note}</p></details>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>

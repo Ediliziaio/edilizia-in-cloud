@@ -460,6 +460,7 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
+const PersonaPage = lazy(() => import("@/pages/azienda/personale/PersonaPage"));
 const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
@@ -826,6 +827,7 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>)} />
+        <Route path="personale/persone/:id" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><ErrorBoundary title="Errore nella pagina della persona"><PersonaPage /></ErrorBoundary></FeatureRoute>)} />
         {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
         <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
         {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}

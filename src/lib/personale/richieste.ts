@@ -39,7 +39,7 @@ export function colleghiGiaAssenti(richiesta: RichiestaPerElenco, tutte: Richies
   return Array.from(new Set(assenzeSovrapposte(richiesta, tutte).map((a) => a.nome))).sort((a, b) => a.localeCompare(b, "it"));
 }
 
-export type AssenzaCollega = { nome: string; dal: string; al: string };
+export type AssenzaCollega = { nome: string; dal: string; al: string; profilo_id?: string | null };
 
 /** Le stesse assenze coi loro giorni: servono per dire chi manca in ciascun giorno. */
 export function assenzeSovrapposte(richiesta: RichiestaPerElenco, tutte: RichiestaPerElenco[]): AssenzaCollega[] {
@@ -49,7 +49,7 @@ export function assenzeSovrapposte(richiesta: RichiestaPerElenco, tutte: Richies
     const stessaPersona = (richiesta.profilo_id && altra.profilo_id === richiesta.profilo_id)
       || (richiesta.user_id && altra.user_id === richiesta.user_id);
     return !stessaPersona && altra.data_inizio <= richiesta.data_fine && altra.data_fine >= richiesta.data_inizio;
-  }).map((altra) => ({ nome: nomeRichiedente(altra), dal: altra.data_inizio, al: altra.data_fine }));
+  }).map((altra) => ({ nome: nomeRichiedente(altra), dal: altra.data_inizio, al: altra.data_fine, profilo_id: altra.profilo_id }));
 }
 
 /**

@@ -19,7 +19,10 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useRichieste } from "@/hooks/useRichieste";
+import { useRichieste, useUpdateRichiestaStato, type RichiestaWithProfilo } from "@/hooks/useRichieste";
+import { useSquadre } from "@/hooks/useOperai";
+import { SaldoRiga } from "@/components/personale/SaldoRichiestaBox";
+import { conSaldo } from "@/lib/personale/saldoRichiesta";
 import { useRegoleRichieste } from "@/hooks/useRichiesteEstese";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -39,6 +42,9 @@ const VUOTO: Record<VistaRichieste, string> = {
   tutte: "Ancora nessuna richiesta.",
 };
 const SCHERMO_LARGO = "(min-width: 1024px)";
+
+/** Le prime dodici da decidere, dalla più vicina. */
+const visibiliPrime = (richieste: RichiestaWithProfilo[]) => richieste.filter((r) => r.stato === "in_attesa").sort((a, b) => a.data_inizio.localeCompare(b.data_inizio)).slice(0, 12).map((r) => r.id);
 
 /** Da 1024px il dettaglio sta accanto all'elenco; sotto si apre in un pannello. */
 function useSchermoLargo() {
@@ -87,8 +93,22 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
     for (const r of richieste) n[vistaDi(r.stato)]++;
     return n;
   }, [richieste]);
-  // Per chi approva: chi altro è già assente negli stessi giorni.
-  const assenti = useMemo(() => new Map(richieste.filter((r) => r.stato === "in_attesa").map((r) => [r.id, assenzeSovrapposte(r, richieste)])), [richieste]);
+  const elencoSquadre = useSquadre(canApprove).data;
+  const squadreDi = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const s of elencoSquadre ?? []) for (const id of [...(s.responsabile ? [s.responsabile.id] : []), ...s.componenti.map((c) => c.id)]) m.set(id, (m.get(id) ?? new Set()).add(s.id));
+    return m;
+  }, [elencoSquadre]);
+  // Per chi approva: chi altro è già assente negli stessi giorni, e se è della stessa squadra.
+  const assenti = useMemo(() => new Map(richieste.filter((r) => r.stato === "in_attesa").map((r) => [r.id, assenzeSovrapposte(r, richieste).map((a) => {
+    const sue = r.profilo_id ? squadreDi.get(r.profilo_id) : undefined;
+    const insieme = !!sue && !!a.profilo_id && [...(squadreDi.get(a.profilo_id) ?? [])].some((s) => sue.has(s));
+    return { ...a, insieme, nome: insieme ? `${a.nome} (${t("stessa squadra")})` : a.nome };
+  })])), [richieste, squadreDi, t]);
+  const decidi = useUpdateRichiestaStato();
+  const perId = useMemo(() => new Map(profili.map((p) => [p.id, p])), [profili]);
+  // Il saldo in riga chiede il registro di ognuno: basta per le prime, le altre lo mostrano nel dettaglio.
+  const conSaldoInRiga = new Set(canApprove ? visibiliPrime(richieste) : []);
 
   const scelta = richieste.find((r) => r.id === sceltaId);
   // Si parte da quello che c'è da fare; un collegamento diretto apre la vista di quella richiesta.
@@ -145,7 +165,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
         <p role="status" className="py-12 text-center text-sm text-muted-foreground">{t("Caricamento...")}</p>
       ) : isError || loadingTimedOut ? (
         <div className="rounded-xl border bg-card px-4 py-12 text-center">
-          <AlertCircle className="mx-auto mb-3 size-10 text-amber-500" aria-hidden="true" />
+          <AlertCircle className="mx-auto mb-3 size-10 text-orange-500" aria-hidden="true" />
           <p className="text-sm font-medium">{t("Richieste non caricate")}</p>
           <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
             {isError ? messaggioErrore(error, t("Dati temporaneamente non disponibili")) : t("La risposta sta impiegando troppo tempo. Puoi riprovare senza uscire dalla pagina.")}
@@ -164,7 +184,11 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
               <section key={g.titolo} aria-label={g.titolo ? t(g.titolo) : undefined}>
                 {g.titolo && (vista !== "da_decidere" || gruppi.length > 1) && <h3 className="border-b bg-muted/40 px-3 py-1.5 text-xs font-medium text-muted-foreground">{t(g.titolo)} · {g.righe.length}</h3>}
                 <div className="divide-y border-b last:border-b-0">
-                  {g.righe.map((r) => <RichiestaRow key={r.id} richiesta={r} oggi={oggi} scelta={largo && aperta?.id === r.id} giaAssenti={Array.from(new Set(assenti.get(r.id)?.map((a) => a.nome)))} onClick={() => setSceltaId(r.id)} />)}
+                  {g.righe.map((r) => <RichiestaRow key={r.id} richiesta={r} oggi={oggi} scelta={largo && aperta?.id === r.id} giaAssenti={Array.from(new Set(assenti.get(r.id)?.map((a) => a.nome)))} onClick={() => setSceltaId(r.id)}
+                    stessaSquadra={assenti.get(r.id)?.some((a) => a.insieme)}
+                    saldo={companyId && r.profilo_id && conSaldoInRiga.has(r.id) && perId.has(r.profilo_id) && conSaldo(r.tipo) ? <SaldoRiga companyId={companyId} persona={perId.get(r.profilo_id)!} richiesta={{ ...r, tipo: r.tipo }} /> : undefined}
+                    inCorso={decidi.isPending}
+                    onDecidi={canApprove && r.stato === "in_attesa" && r.profilo_id ? (stato) => { setVistaScelta(vista); decidi.mutate({ id: r.id, stato, note_risposta: r.note_risposta || undefined }); } : undefined} />)}
                 </div>
               </section>
             ))}
