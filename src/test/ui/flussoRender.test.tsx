@@ -13,19 +13,19 @@ const db = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
-      insert: (riga: Record<string, unknown>) => { db.righe.push(riga); return { select: () => ({ single: async () => ({ data: { id: "s1" }, error: null }) }) }; },
+      insert: (riga: Record<string, unknown>) => { db.righe.push(riga); return { select: () => ({ single: async () => ({ data: { id: "s1" }, error: null as unknown }) }) }; },
       select: () => ({ eq: () => ({ single: async () => ({ data: db.stato }) }) }),
-      update: () => ({ eq: () => ({ eq: async () => ({ error: null }), then: (f: (x: unknown) => void) => f({ error: null }) }) }),
+      update: () => ({ eq: () => ({ eq: async () => ({ error: null as unknown }), then: (f: (x: unknown) => void) => f({ error: null }) }) }),
     }),
     functions: { invoke: db.invoke },
   },
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, user: { id: "utente" } }) }));
 vi.mock("@/lib/render/renderStorage", () => ({ uploadRenderOriginal: db.carica }));
-vi.mock("@/lib/render/preloadImage", () => ({ preloadImage: async () => undefined }));
+vi.mock("@/lib/render/preloadImage", () => ({ preloadImage: async (): Promise<void> => undefined }));
 vi.mock("@/lib/render/salvaConfigurazioneSessione", () => ({ salvaConfigurazioneSessione: db.salva }));
-vi.mock("@/lib/planimetrie/render/fotoDaPianta", () => ({ prendiDaPianta: () => null }));
-vi.mock("@/components/render/guscio/useContattoSessione", () => ({ useContattoSessione: () => undefined }));
+vi.mock("@/lib/planimetrie/render/fotoDaPianta", () => ({ prendiDaPianta: (): unknown => null }));
+vi.mock("@/components/render/guscio/useContattoSessione", () => ({ useContattoSessione: (): void => undefined }));
 vi.mock("@/modules/render/lib/edgeFunctionClient", () => ({
   getEdgeFunctionAuthHeaders: async () => ({}),
   resolveEdgeFunctionErrorMessage: async ({ error, data }: { error?: { message?: string }; data?: { error?: string } }) => data?.error ?? error?.message ?? "",
@@ -55,7 +55,7 @@ beforeEach(() => {
   db.invoke.mockReset();
   db.carica.mockReset().mockResolvedValue({ storagePath: "azienda/x.jpg" });
   db.salva.mockReset().mockResolvedValue({ ok: true });
-  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:foto", revokeObjectURL: () => undefined }));
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:foto", revokeObjectURL: (): void => undefined }));
 });
 afterEach(cleanup);
 

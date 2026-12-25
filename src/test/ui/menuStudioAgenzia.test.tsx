@@ -9,7 +9,7 @@ import type { AccountantFirmRow } from "@/hooks/accountant/useAccountantPortalDa
 const esci = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u", email: "u@esempio.it" }, profile: { first_name: "Marco", last_name: "Riva" }, signOut: esci,
   multiCompanyAccesses: [{ company_id: "a", access_role: "company_admin", company: { name: "Impresa Alfa" } }] }) }));
-vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({ useAccountantCompanies: () => ({ data: [] }) }));
+vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({ useAccountantCompanies: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/agenzia/useApriCliente", () => ({ useApriCliente: () => ({ apri: vi.fn(), inApertura: null as string | null }) }));
 
 const studio = { id: "s", name: "Studio Bianchi" } as AccountantFirmRow;
