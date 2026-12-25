@@ -69,7 +69,7 @@ export default function ComputoDati({ bozza, onChange }: { bozza: BozzaComputo; 
     <div className="min-w-0 space-y-1">
       <Label htmlFor={id} className="flex h-4 items-center gap-1 text-xs"><Icona className="h-3 w-3 text-slate-500" />{nome}</Label>
       {input}
-      {avviso && <p role="status" className="text-[11px] text-amber-700">{avviso}</p>}
+      {avviso && <p role="status" className="text-[11px] text-orange-800 dark:text-orange-300">{avviso}</p>}
     </div>;
   const testo = (nome: string, key: "titolo" | "oggetto" | "numero" | "dataDocumento" | "revisione" | "tecnico", max: number, placeholder = "") =>
     <div className="min-w-0 space-y-1"><Label htmlFor={`native-${key}`} className="text-xs">{nome}</Label>

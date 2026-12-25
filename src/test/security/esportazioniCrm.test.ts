@@ -106,7 +106,6 @@ const CON_PERMESSO_E_REGISTRO: Record<string, string[]> = {
 const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
   "src/components/marketing/preventivi/StampaPdf.tsx": "il PDF di un preventivo solo, non un elenco di clienti",
   "src/components/clients/FascicoloCliente.tsx": "scarica un documento alla volta dalla scheda di un cliente già aperto, non un elenco",
-  "src/pages/azienda/marketing/QuoteDetail.tsx": "il PDF di un preventivo, non un elenco",
   "src/pages/azienda/marketing/QuoteBuilder.tsx": "il PDF del preventivo aperto, non un elenco",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",
   "src/components/reporting/shared/ReportExportMenu.tsx": "chi lo usa esporta una riga per operatore o venditore (vedi il test sotto)",
@@ -133,7 +132,7 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
     for (const nome of ["downloadQuotePdf", "scaricaCsv", "exportToXLSX", "downloadFile"]) {
       expect(FUNZIONI_CHE_SCARICANO, nome).toContain(nome);
     }
-    expect(conScarico).toContain("src/pages/azienda/marketing/QuoteDetail.tsx");
+    expect(conScarico).toContain("src/pages/azienda/marketing/QuoteBuilder.tsx");
     expect(conScarico).toContain("src/components/clients/DocumentiCommesseCliente.tsx");
   });
 

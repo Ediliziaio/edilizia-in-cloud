@@ -8,7 +8,7 @@
  *     ancora accettato) stanno nel corpo della risposta: la pagina leggeva `error.context.json.error`, ma `context` è una
  *     Response e `json` un metodo, quindi usciva sempre «Edge Function returned a non-2xx status code».
  *
- * L'handler provato è il testo vero di `handleConvertToCantiere` in QuoteDetail.tsx, eseguito con servizi finti (stessa
+ * L'handler provato è il testo vero di `handleConvertToCantiere` in AzioniPreventivoClassico.tsx, eseguito con servizi finti (stessa
  * tecnica di quoteSaveHandlers.test.ts): così si vede anche se la pagina usa davvero l'helper.
  */
 import { readFileSync } from "node:fs";
@@ -22,7 +22,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invo
 import { convertiPreventivoInCantiere } from "@/lib/quotes/convertiPreventivoInCantiere";
 import { queryKeys } from "@/lib/queryKeys";
 
-const FILE = "src/pages/azienda/marketing/QuoteDetail.tsx";
+const FILE = "src/components/marketing/preventivi/AzioniPreventivoClassico.tsx";
 
 /** Il testo vero dell'handler, tradotto e messo in un contesto con i soli servizi che gli passiamo. */
 function handlerVero(name: string, context: Record<string, unknown>) {
@@ -86,7 +86,7 @@ describe("convertiPreventivoInCantiere", () => {
   });
 });
 
-describe("QuoteDetail.handleConvertToCantiere (il testo vero dell'handler)", () => {
+describe("Popup del preventivo, handleConvertToCantiere (il testo vero dell'handler)", () => {
   function esegui() {
     const toast = { error: vi.fn(), success: vi.fn(), warning: vi.fn() };
     const navigate = vi.fn();

@@ -13,6 +13,13 @@ export const TABELLE_PROGETTI_DA_PREVENTIVO = [
   "bgn_progetti", "clm_progetti", "ele_progetti", "idr_progetti", "pav_progetti", "pis_progetti", "rst_progetti",
 ] as const;
 
+/** Il progetto di modulo nato da quel preventivo classico, se c'è: nell'elenco si vede lui. */
+export async function progettoNatoDa(quoteId: string, companyId: string): Promise<string | null> {
+  const esiti = await Promise.all(TABELLE_PROGETTI_DA_PREVENTIVO.map((t) => supabase.from(t).select("id")
+    .eq("company_id", companyId).eq("origine_quote_id", quoteId).is("deleted_at", null).limit(1)));
+  return esiti.flatMap((e) => (e.data ?? []) as Array<{ id: string }>)[0]?.id ?? null;
+}
+
 type Lettore = (tabella: string) => PromiseLike<{ data: Array<{ origine_quote_id: string | null }> | null; error: unknown }>;
 
 const lettoreDiSerie = (companyId: string): Lettore => (tabella) =>

@@ -106,7 +106,7 @@ export function CronologiaInvii(
         {storico.isLoading ? <p role="status">Verifica in corso…</p> : (
           <>
             {storico.isError && (
-              <p role="alert" className="text-amber-800">
+              <p role="alert" className="text-orange-800 dark:text-orange-300">
                 Storico non disponibile. Riprova ad aggiornare.
               </p>
             )}
@@ -127,7 +127,7 @@ export function CronologiaInvii(
                   <p className="break-all">{ultimo.destinatario}</p>
                   {ultimo.versione != null && q.revision_number != null &&
                     ultimo.versione < q.revision_number && (
-                    <p className="mt-2 text-amber-800">
+                    <p className="mt-2 text-orange-800 dark:text-orange-300">
                       La revisione attuale è successiva a quella inviata.
                     </p>
                   )}

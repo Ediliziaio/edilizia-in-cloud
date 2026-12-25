@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { calcolaVoce, type VoceEditor } from "@/lib/computo/editorNativo";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
+import { ColonnaCapitoli } from "./ColonnaCapitoli";
 import ComputoMisure from "./ComputoMisure";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -109,13 +110,15 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
   const selezionato = (!aperta || capitoloScelto === capitoloAperto) && capitoli.some(c => c.nome === capitoloScelto) ? capitoloScelto : null;
   const daPrezzare = (voce: VoceEditor) => !voce.daQuantificare && !voce.prezzo.trim();
   const totaleCapitolo = (c: typeof capitoli[number]) => c.righe.reduce((s, r) => s + (r.calcolo.errori.length || r.voce.opzionale ? 0 : r.calcolo.importo ?? 0), 0);
+  const corrisponde = (capitolo: string, voce: VoceEditor) =>
+    (!filtro || capitolo.toLocaleLowerCase("it").includes(filtro) || `${voce.descrizione} ${voce.tariffa}`.toLocaleLowerCase("it").includes(filtro))
+    && (stato === "tutte" || (stato === "da-prezzare" ? daPrezzare(voce) : voce.misure.length > 0));
   const visibili = capitoli.map((c, indice) => ({
     ...c, numero: indice + 1,
     haAggiornamenti: c.righe.some(r => vociAggiornateDaSilvio?.has(r.voce.id)),
     righeVisibili: c.righe.filter(({ voce }) => {
       if (voce.id === aperta || voce.id === rigaAttiva || vociAggiornateDaSilvio?.has(voce.id)) return true;
-      const corrisponde = !filtro || c.nome.toLocaleLowerCase("it").includes(filtro) || `${voce.descrizione} ${voce.tariffa}`.toLocaleLowerCase("it").includes(filtro);
-      return corrisponde && (stato === "tutte" || (stato === "da-prezzare" ? daPrezzare(voce) : voce.misure.length > 0));
+      return corrisponde(c.nome, voce);
     }),
   })).filter(c => c.haAggiornamenti || (!selezionato || c.nome === selezionato) && ((!filtro && stato === "tutte") || c.righeVisibili.length || (stato === "tutte" && c.nome.toLocaleLowerCase("it").includes(filtro))));
   const primaAggiornata = visibili.find(c => c.haAggiornamenti)?.righeVisibili.find(r => vociAggiornateDaSilvio?.has(r.voce.id))?.voce.id;
@@ -135,14 +138,11 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
   };
   const cambiaMisure = (id: string) => setMisureAperte(prev => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   return <section aria-label={t("Capitoli del computo")} className="min-w-0">
-    <div className={`grid min-w-0 items-start gap-2 ${indiceLaterale ? "xl:grid-cols-[170px_minmax(0,1fr)]" : ""}`}>
-      {indiceLaterale && !!capitoli.length && <nav aria-label={t("Indice dei capitoli")} className="hidden overflow-hidden rounded-lg border bg-white p-1 xl:sticky xl:top-24 xl:block">
-        <button type="button" aria-current={!selezionato ? "page" : undefined} onClick={() => scegliCapitolo(null)} className={`flex w-full items-center justify-between gap-1 rounded px-2 py-2 text-left text-xs ${!selezionato ? "bg-slate-100 font-semibold text-slate-950" : "text-slate-600 hover:bg-slate-50"}`}><span>{t("Tutti i capitoli")}</span><span className="font-normal tabular-nums text-muted-foreground">{voci.length}</span></button>
-        <div className="max-h-[calc(100dvh-22rem)] overflow-y-auto">{capitoli.map((c, n) => <button key={c.nome} type="button" aria-current={selezionato === c.nome ? "page" : undefined} onClick={() => scegliCapitolo(c.nome)} className={`flex w-full items-start gap-2 rounded px-2 py-2 text-left ${selezionato === c.nome ? "bg-blue-50 text-blue-950" : "hover:bg-slate-50"}`}>
-          <span className="pt-0.5 text-[10px] tabular-nums text-slate-400">{String(n + 1).padStart(2, "0")}</span>
-          <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[11px] font-medium leading-4" title={c.nome}>{c.nome}</span><span className="mt-0.5 block text-[10px] tabular-nums text-muted-foreground">{c.righe.length} {c.righe.length === 1 ? t("voce") : t("voci")} · {formatEuro(totaleCapitolo(c))} €</span></span>
-        </button>)}</div>
-      </nav>}
+    <div className={`grid min-w-0 items-start gap-2 ${indiceLaterale ? "xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-3" : ""}`}>
+      {indiceLaterale && !!capitoli.length && <ColonnaCapitoli scelto={selezionato} onScegli={scegliCapitolo} capitoli={capitoli.map(c => ({
+        nome: c.nome, voci: c.righe.length, importo: totaleCapitolo(c), daCompletare: c.righe.filter(r => r.calcolo.errori.length).length,
+        ...(filtro || stato !== "tutte" ? { trovate: c.righe.filter(r => corrisponde(c.nome, r.voce)).length } : {}),
+      }))} />}
       <div className={`min-w-0 space-y-2 ${!capitoli.length ? "xl:col-span-2" : ""}`}>
         {!!capitoli.length && <div className={indiceLaterale ? "xl:hidden" : undefined}>
           <Select value={selezionato ?? "__tutti__"} onValueChange={value => scegliCapitolo(value === "__tutti__" ? null : value)}>
@@ -158,7 +158,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
           {onListino && !listinoNellaBarra && <Button variant="outline" size="sm" aria-label={t("Cerca nei listini")} onClick={() => onListino(selezionato ?? undefined)}>
             <Search className="mr-1.5 h-3.5 w-3.5" /><span className="hidden sm:inline">{t("Cerca nei listini")}</span><span className="sm:hidden">{t("Listini")}</span>
           </Button>}
-          {!!capitoli.length && <Button size="sm" disabled={voci.length >= 5000} onClick={() => nuoveVoci(selezionato ?? capitoloAperto)}>
+          {!!capitoli.length && <Button size="sm" variant="outline" className="h-10 md:h-9" disabled={voci.length >= 5000} onClick={() => nuoveVoci(selezionato ?? capitoloAperto)}>
             <Plus className="mr-1.5 h-4 w-4" />{t("Aggiungi lavorazione")}
           </Button>}
         </div>
@@ -197,7 +197,7 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
                     <span className="text-[10px] tabular-nums text-slate-400 max-md:hidden">{String(c.numero).padStart(2, "0")}</span>
                     <h4 className="min-w-0 flex-1 break-words text-left text-sm font-semibold md:truncate md:text-[13px]" title={c.nome}>{c.nome}</h4>
                     <span className="shrink-0 text-left text-xs font-normal text-slate-500 max-md:col-start-2 max-md:row-start-2">
-                      {c.righe.length} {c.righe.length === 1 ? t("voce") : t("voci")}{parziale && <span className="ml-1 text-amber-700">{t("· da completare")}</span>}
+                      {c.righe.length} {c.righe.length === 1 ? t("voce") : t("voci")}{parziale && <span className="ml-1 text-orange-800 dark:text-orange-300">{t("· da completare")}</span>}
                     </span>
                     <strong className="pr-1 text-right text-xs tabular-nums max-md:col-span-2 max-md:col-start-3 max-md:row-start-2 md:min-w-[85px]">{formatEuro(totaleCapitolo(c))} €</strong>
                     <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 text-slate-500 max-md:col-start-3 max-md:row-start-1 max-md:h-9 max-md:w-9" title={t("Rinomina capitolo")} aria-label={t("Rinomina capitolo {nome}", { nome: String(c.nome ?? "") })} onClick={() => apri(c.nome)}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -227,12 +227,12 @@ export default function ComputoCapitoli({ voci, capitoliVuoti, aperta, onApri, o
                                 value={voce.descrizione} onChange={e => onModifica(voce.id, { descrizione: e.target.value })} />
                               {(voce.tariffa || segni.length > 0 || calcolo.errori.length > 0 || daMisure || voce.daQuantificare) && <div className="flex items-center gap-x-2 text-[10px] leading-4 text-slate-500 max-md:flex-wrap md:overflow-hidden md:whitespace-nowrap">
                                 {voce.tariffa && <span className="font-mono">{voce.tariffa}</span>}{daMisure && <span>{voce.misure.length} {voce.misure.length === 1 ? t("riga") : t("righe")} {t("di misura")}</span>}{segni.map(s => <span key={s} className={s.startsWith("Opzionale") ? "text-blue-700" : ""}>{s}</span>)}
-                                {!!calcolo.errori.length && <span className="text-amber-700">{daPrezzare(voce) ? t("Da prezzare") : t("Da completare")}</span>}
+                                {!!calcolo.errori.length && <span className="text-orange-800 dark:text-orange-300">{daPrezzare(voce) ? t("Da prezzare") : t("Da completare")}</span>}
                                 {voce.daQuantificare && (calcolo.quantita !== null && !calcolo.errori.length
                                   ? <button type="button" className="font-medium text-blue-700 underline underline-offset-2"
                                       aria-label={t("Conferma quantità voce {indice}", { indice: indice + 1 })}
                                       onClick={() => onModifica(voce.id, { daQuantificare: false })}>{t("Conferma quantità")}</button>
-                                  : <span className="text-amber-700">{t("Da quantificare")}</span>)}
+                                  : <span className="text-orange-800 dark:text-orange-300">{t("Da quantificare")}</span>)}
                               </div>}
                             </div>
                           </div>

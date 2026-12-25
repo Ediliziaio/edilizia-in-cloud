@@ -1,14 +1,14 @@
-/** Compensa il padding laterale del main alle stesse larghezze del layout. */
-export const BORDI_GUSCIO = "-m-3 md:-m-4 xl:-m-6";
+/** Compensa il padding del main alle stesse larghezze del layout. Da tablet in su sopra ci sono 8 px (`md:pt-2`), non 16 o 24. */
+export const BORDI_GUSCIO = "-m-3 md:-m-4 md:-mt-2 xl:-m-6 xl:-mt-2";
 
 /** Gli inset sticky compensano il padding del main ai tre breakpoint del layout. */
-export const STICKY_ALTO = "max-md:-top-3 md:-top-4 xl:-top-6";
+export const STICKY_ALTO = "max-md:-top-3 md:-top-2";
 
 /** Sul telefono il padding del main include già l’area sicura e lo spazio per la navigazione. */
 export const STICKY_BASSO = "-bottom-6 md:-bottom-4 xl:-bottom-6";
 
 /** Sotto la barra delle fasi (≈5rem con la striscia), con un respiro. */
-export const STICKY_ANTEPRIMA = "xl:top-[4.25rem]";
+export const STICKY_ANTEPRIMA = "xl:top-[5.25rem]";
 
 /**
  * Passo PDF da telefono: la barra «indietro · PDF · invia per firma» (`BarraInvioMobile`) è fissa, alta 66 px e a

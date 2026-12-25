@@ -56,15 +56,15 @@ function ContenutoScheda({ riga: r, selezionata, alterna, correlati, puoModifica
     <div className="space-y-1 px-3 pt-2 text-[11px] text-slate-600">
       {r.modello && <p className="flex items-center gap-1.5 truncate" title={t("Modello")}><LayoutTemplate className="size-3 shrink-0 text-slate-400" /><span className="truncate">{t(r.modello)}</span></p>}
       {r.commerciale_nome && <p className="flex items-center gap-1.5 truncate" title={t("Commerciale")}><UserRound className="size-3 shrink-0 text-slate-400" /><span className="truncate">{r.commerciale_nome}</span></p>}
-      {(scadenza || eta) && <p className={cn("flex items-center gap-1.5 truncate", scadenza?.startsWith("scadut") && "font-medium text-amber-700")}><CalendarClock className="size-3 shrink-0 text-slate-400" /><span className="truncate">{scadenza ?? t("Aggiornato {quando}", { quando: eta ?? "" })}</span></p>}
+      {(scadenza || eta) && <p className={cn("flex items-center gap-1.5 truncate", scadenza?.startsWith("scadut") && "font-medium text-orange-700 dark:text-orange-300")}><CalendarClock className="size-3 shrink-0 text-slate-400" /><span className="truncate">{scadenza ?? t("Aggiornato {quando}", { quando: eta ?? "" })}</span></p>}
     </div>
     <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
       <span className="text-sm font-semibold tabular-nums text-slate-900">{r.totale != null ? formatCurrency(r.totale) : "—"}</span>
       {(r.stato_unif === "vinto" || r.fase) ? <span className={cn("truncate rounded-full border px-1.5 py-px text-[10px] font-medium", stato.className)}>{t(stato.label)}</span>
-        : r.scaduto && !scadenza ? <span className="truncate rounded-full border border-amber-200 bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-800">{t("Validità scaduta")}</span> : null}
+        : r.scaduto && !scadenza ? <span className="truncate rounded-full border border-orange-200 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 px-1.5 py-px text-[10px] font-medium text-orange-800 dark:text-orange-300">{t("Validità scaduta")}</span> : null}
     </div>
     <div className="flex items-center gap-0.5 border-t px-1.5 py-1 text-slate-500" onPointerDown={e => e.stopPropagation()}>
-      <Button type="button" variant="ghost" size="icon" className="size-8" title={t("Apri preventivo")} aria-label={t("Apri {nome}", { nome: r.numero })} onClick={() => navigate(r.href)}><ExternalLink className="size-4" /></Button>
+      <Button type="button" variant="ghost" size="icon" className="size-8" title={t("Apri preventivo")} aria-label={t("Apri {nome}", { nome: r.numero })} onClick={apriScheda}><ExternalLink className="size-4" /></Button>
       {email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && <Button asChild variant="ghost" size="icon" className="size-8"><a href={`mailto:${encodeURIComponent(email)}`} title={t("Scrivi al cliente")} aria-label={t("Scrivi al cliente di {nome}", { nome: r.numero })}><Mail className="size-4" /></a></Button>}
       {telefono && /^\+?\d{5,}$/.test(telefono) && <Button asChild variant="ghost" size="icon" className="size-8"><a href={`tel:${telefono}`} title={t("Chiama il cliente")} aria-label={t("Chiama il cliente di {nome}", { nome: r.numero })}><Phone className="size-4" /></a></Button>}
       {puoDuplicare(r) && <Button type="button" variant="ghost" size="icon" className="size-8" title={t("Duplica")} aria-label={t("Duplica {nome}", { nome: r.numero })} disabled={inDuplicazione === r.id} onClick={() => duplica(r)}><Copy className="size-4" /></Button>}
@@ -119,7 +119,7 @@ export function PreventiviPipeline({ righe, sposta, ...azioni }: Props) {
   const richiedi = (riga: UnifiedRow, destinazione: UnifiedStato) => {
     if (riga.stato_unif === destinazione) return;
     if (!pianoSpostamentoPreventivo(riga, destinazione)) {
-      toast.info(t("Per questo passaggio apri il preventivo e segui il suo flusso."), { action: { label: t("Apri"), onClick: () => navigate(riga.href) } });
+      toast.info(t("Per questo passaggio apri il preventivo e segui il suo flusso."), { action: { label: t("Apri"), onClick: () => (azioni.apri ? azioni.apri(riga) : navigate(riga.href)) } });
       return;
     }
     setScelta({ riga, destinazione });

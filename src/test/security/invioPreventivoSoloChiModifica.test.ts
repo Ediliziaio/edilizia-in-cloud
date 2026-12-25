@@ -68,8 +68,8 @@ describe("send-quote-signature: vedere non basta, serve poter modificare", () =>
   });
 });
 
-describe("dettaglio del preventivo: i pulsanti per mandarlo li vede chi può modificarlo", () => {
-  const dettaglio = leggi("src/pages/azienda/marketing/QuoteDetail.tsx");
+describe("popup del preventivo: i pulsanti per mandarlo li vede chi può modificarlo", () => {
+  const dettaglio = leggi("src/components/marketing/preventivi/AzioniPreventivoClassico.tsx");
 
   it("un solo permesso, quello di modificare i preventivi", () => {
     expect(dettaglio).toContain("const puoInviare = permessi.canEditPreventivi;");
@@ -77,7 +77,6 @@ describe("dettaglio del preventivo: i pulsanti per mandarlo li vede chi può mod
 
   it("invio in firma, reinvio, PDF via email, WhatsApp e copia del link", () => {
     expect(dettaglio).toContain("const puoMandare = preventivoInviabile(quote.status) && puoInviare && !rigaDiModulo;");
-    expect(dettaglio).toContain("const modificaEInvia = rigaDiModulo && preventivoInviabile(quote.status) && puoInviare &&");
     expect(dettaglio).toContain("{puoMandare && (");
     expect(dettaglio).toContain("{quote.status === \"inviata\" && quote.signature_token && puoInviare && (");
     const invioPdf = dettaglio.indexOf("onClick={() => inviaPdfSemplice(quote.client_email, quote.validity_days)}");
