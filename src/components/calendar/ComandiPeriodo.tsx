@@ -23,13 +23,13 @@ export function ComandiPeriodo({ giorno, etichetta, oggi, onOggi, onIndietro, on
   const [aperto, setAperto] = useState(false);
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9")} onClick={onOggi} aria-pressed={oggi}>{t("Oggi")}</Button>
-      <div className="flex h-8 shrink-0 items-center rounded-md border max-sm:h-9">
-        <Button type="button" variant="ghost" size="icon" className="h-full w-8 rounded-r-none" onClick={onIndietro} aria-label={t("Periodo precedente")}>
+      <Button type="button" variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-11")} onClick={onOggi} aria-pressed={oggi}>{t("Oggi")}</Button>
+      <div className="flex h-8 shrink-0 items-center rounded-md border max-sm:h-11">
+        <Button type="button" variant="ghost" size="icon" className="h-full w-8 max-sm:w-10 rounded-r-none" onClick={onIndietro} aria-label={t("Periodo precedente")}>
           <ChevronLeft className="h-3.5 w-3.5" />
         </Button>
         <div className="h-5 w-px bg-border" />
-        <Button type="button" variant="ghost" size="icon" className="h-full w-8 rounded-l-none" onClick={onAvanti} aria-label={t("Periodo successivo")}>
+        <Button type="button" variant="ghost" size="icon" className="h-full w-8 max-sm:w-10 rounded-l-none" onClick={onAvanti} aria-label={t("Periodo successivo")}>
           <ChevronRight className="h-3.5 w-3.5" />
         </Button>
       </div>

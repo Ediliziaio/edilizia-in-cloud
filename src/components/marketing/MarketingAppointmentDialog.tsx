@@ -1650,9 +1650,9 @@ function SchedaAppuntamento({
           </AlertDialogDesc>
         </AlertDialogHeader>
         <AlertDialogFooter className="max-md:flex-col-reverse max-md:gap-2">
-          <AlertDialogCancel disabled={saving} className="max-md:h-12 max-md:flex-none">{t("Torna indietro")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={saving} className="max-md:min-h-12 max-md:flex-none">{t("Torna indietro")}</AlertDialogCancel>
           <AlertDialogAction
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:h-12 max-md:flex-none"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 max-md:min-h-12 max-md:flex-none"
             onClick={handleDelete}
             disabled={saving}
           >
