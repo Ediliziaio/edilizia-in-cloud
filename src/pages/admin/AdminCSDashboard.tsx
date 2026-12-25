@@ -3,6 +3,7 @@ import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { assessment } from "@/lib/customer-os/csQuality";
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { PianificaRichiamo } from "@/components/admin/company/PianificaRichiamo";
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Clock, Loader2 } from 'lucide-react';
@@ -25,6 +26,13 @@ interface CSData {
   lastCalculatedAt: string | null;
   healthAgeHours: number | null;
   atRiskList: Array<{ company_id: string; name: string; score: number | null; reason: string | null }>;
+}
+
+/** «oggi», «3 giorni fa», «mai»: quanto aspetta si legge senza fare i conti. */
+function daQuando(istante: number) {
+  if (!istante) return "mai";
+  const giorni = Math.floor((Date.now() - istante) / 86_400_000);
+  return giorni <= 0 ? "oggi" : giorni === 1 ? "ieri" : `${giorni} giorni fa`;
 }
 
 export default function AdminCSDashboard() {
@@ -172,7 +180,7 @@ export default function AdminCSDashboard() {
       <div className={cn("grid items-start gap-3", data.atRiskList.length > 0 && permissions.super_admin && "xl:grid-cols-2")}>
         {data.atRiskList.length > 0 && (
           <Riquadro pieno icona={AlertTriangle} titolo={`Aziende da verificare (${data.atRiskList.length})`}>
-            <ElencoTabella nome="Aziende da verificare" righe={data.atRiskList} chiave={(c) => c.company_id} colonne={[
+            <ElencoTabella nome="Aziende da verificare" righe={data.atRiskList} chiave={(c) => c.company_id} comandi={(c) => <PianificaRichiamo azienda={c.company_id} nome={c.name} motivo={c.reason} />} colonne={[
               { titolo: "Azienda", cella: (c) => <Link to={`/admin/aziende/${c.company_id}`} className="hover:underline">{c.name}</Link>, classe: "max-w-64 truncate", suggerimento: (c) => c.name },
               { titolo: "Motivo", cella: (c) => <Stato tono="attenzione">{c.reason}</Stato>, telefono: "intera" },
               { titolo: "Punteggio", numero: true, cella: (c) => c.score ?? "—" },
@@ -185,10 +193,11 @@ export default function AdminCSDashboard() {
             azioni={access.isError && <Button size="sm" variant="outline" onClick={() => void access.refetch()}>Accessi non disponibili · Riprova</Button>}>
             {access.data ? (
               <div className="max-h-[32rem] overflow-y-auto">
-                <ElencoTabella nome="Ultima attività" righe={[...data.portfolio].sort((a, b) => accesso(a.id) - accesso(b.id))} chiave={(c) => c.id} colonne={[
+                <ElencoTabella nome="Ultima attività" righe={[...data.portfolio].sort((a, b) => accesso(a.id) - accesso(b.id))} chiave={(c) => c.id} comandi={(c) => <PianificaRichiamo azienda={c.id} nome={c.name} motivo={`Ultimo accesso: ${daQuando(accesso(c.id))}`} />} colonne={[
                   { titolo: "Azienda", cella: (c) => <Link to={`/admin/aziende/${c.id}`} className="hover:underline">{c.name}</Link>, classe: "max-w-64 truncate", suggerimento: (c) => c.name },
                   { titolo: "Stato", telefono: "destra", cella: (c) => c.status === "trial" ? <Stato tono="attenzione">In prova</Stato> : <Stato tono="buono">Attiva</Stato> },
-                  { titolo: "Ultimo accesso", numero: true, cella: (c) => accesso(c.id) ? new Date(accesso(c.id)).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "Nessun dato" },
+                  { titolo: "Ultimo accesso", numero: true, suggerimento: (c) => accesso(c.id) ? new Date(accesso(c.id)).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : undefined,
+                    cella: (c) => <Stato tono={Date.now() - accesso(c.id) > 14 * 86_400_000 ? "attenzione" : "neutro"}>{daQuando(accesso(c.id))}</Stato> },
                 ]} />
               </div>
             ) : !access.isError && <p className="px-3 py-3 text-xs text-muted-foreground sm:px-4">Caricamento…</p>}

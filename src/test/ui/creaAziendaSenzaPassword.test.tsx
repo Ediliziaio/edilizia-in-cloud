@@ -69,9 +69,11 @@ it("crea l’azienda senza password inserita e permette di copiare quella genera
   fireEvent.change(screen.getByRole("textbox", { name: /email azienda/i }), { target: { value: "info@example.invalid" } });
   fireEvent.change(screen.getByRole("textbox", { name: /^nome\s*\*$/i }), { target: { value: "Mario" } });
   fireEvent.change(screen.getByRole("textbox", { name: /cognome/i }), { target: { value: "Rossi" } });
-  fireEvent.change(screen.getByRole("textbox", { name: /email admin/i }), { target: { value: "admin@example.invalid" } });
+  // Finché non la si cambia, chi entra per primo usa l'email dell'azienda.
+  expect(screen.getByRole("textbox", { name: /email per entrare/i })).toHaveValue("info@example.invalid");
+  fireEvent.change(screen.getByRole("textbox", { name: /email per entrare/i }), { target: { value: "admin@example.invalid" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /invia l'email di benvenuto/i }));
-  fireEvent.click(screen.getByRole("button", { name: "Crea Azienda" }));
+  fireEvent.click(screen.getByRole("button", { name: "Crea azienda" }));
 
   const conferma = within(await screen.findByRole("dialog", { name: "Azienda creata" }));
   expect(richiesta).toHaveBeenCalledOnce();

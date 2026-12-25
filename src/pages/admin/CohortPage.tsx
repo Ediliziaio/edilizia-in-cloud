@@ -10,8 +10,8 @@ import { TabsContent } from "@/components/ui/tabs";
 export default function CohortPage() {
   const [vista, setVista] = useState<VistaCohort>("matrice");
   return (
-    <PaginaAzienda titolo="Analisi cohort" icona={Users} schede={{
-      label: "Viste delle cohort", scelta: vista, onCambia: (id) => setVista(id as VistaCohort),
+    <PaginaAzienda titolo="Chi resta nel tempo" icona={Users} schede={{
+      label: "Viste", scelta: vista, onCambia: (id) => setVista(id as VistaCohort),
       voci: [{ id: "matrice", label: "Chi resta, per mese", icon: Grid3x3 }, { id: "churn", label: "Andamento medio", icon: TrendingDown }],
     }}>
       <TabsContent value={vista} className="mt-0 space-y-3">

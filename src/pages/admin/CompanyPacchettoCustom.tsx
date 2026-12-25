@@ -11,6 +11,7 @@
  * Persistenza: upsert batch su company_feature_overrides.
  */
 import { useMemo, useState } from "react";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -63,9 +64,9 @@ interface CompanyRow {
 type Selezione = Record<string, { enabled: boolean; price?: number | null }>;
 
 const CATEGORIE: Record<string, string> = {
-  addon: "Add-on AI",
-  modulo_vendita: "Moduli Vendita",
-  core: "Funzionalità Core",
+  addon: "Extra AI",
+  modulo_vendita: "Moduli di vendita",
+  core: "Funzioni di base",
   marketing: "Marketing",
   other: "Altro",
 };
@@ -73,6 +74,7 @@ const CATEGORIE: Record<string, string> = {
 export default function CompanyPacchettoCustom() {
   const { id: companyId } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const confirm = useConfirm();
 
   const [search, setSearch] = useState("");
   const [scelte, setScelte] = useState<Selezione>({});
@@ -184,8 +186,13 @@ export default function CompanyPacchettoCustom() {
     }));
   };
 
-  const handleApplyBundle = (bundle: FeatureBundle) => {
+  const handleApplyBundle = async (bundle: FeatureBundle) => {
     if (!companyId) return;
+    if (!(await confirm({
+      title: `Dare «${bundle.name}» a ${company?.name ?? "questa azienda"}?`,
+      description: `Accende subito ${bundle.feature_keys.length === 1 ? "1 funzione" : `${bundle.feature_keys.length} funzioni`}; le altre restano come sono. Se per queste funzioni c'era un prezzo concordato, torna quello di listino.`,
+      confirmLabel: "Accendi",
+    }))) return;
     // Aggiorna anche local state per riflettere subito
     setScelte((prev) => {
       const next = { ...prev };
@@ -201,7 +208,7 @@ export default function CompanyPacchettoCustom() {
     });
   };
 
-  const handleApplyCustom = (force = false) => {
+  const handleApplyCustom = async (force = false) => {
     if (!companyId) return;
 
     // v8.6.56 — Modalità esclusiva: disabilita TUTTE le feature non incluse
@@ -231,8 +238,17 @@ export default function CompanyPacchettoCustom() {
         }));
 
     if (featureKeys.length === 0) {
-      toast.error("Nessuna feature configurata");
+      toast.error("Nessuna funzione scelta");
       return;
+    }
+    if (!exclusiveMode) {
+      const spente = featureKeys.filter((f) => !f.enabled).length;
+      const perdonoScadenza = !expiresAt && currentOverrides.some((o) => o.expires_at);
+      if (!(await confirm({
+        title: `Salvare il pacchetto di ${company?.name ?? "questa azienda"}?`,
+        description: `Vale subito: ${enabledKeys.size === 1 ? "1 funzione accesa" : `${enabledKeys.size} funzioni accese`}${spente ? `, ${spente} spente` : ""}, ${expiresAt ? `fino al ${new Date(expiresAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}` : "senza scadenza"}.${perdonoScadenza ? " Alcune oggi hanno una scadenza: la perdono." : ""} Le funzioni che non hai toccato seguono il piano.`,
+        confirmLabel: "Salva pacchetto",
+      }))) return;
     }
     applyCustom.mutate({
       companyId,
@@ -261,7 +277,7 @@ export default function CompanyPacchettoCustom() {
         category: f.category,
       }));
     if (offerFeatures.length === 0) {
-      toast.error("Seleziona almeno una feature per generare l'offerta");
+      toast.error("Accendi almeno una funzione per fare l'offerta");
       return;
     }
     try {
@@ -275,7 +291,7 @@ export default function CompanyPacchettoCustom() {
       });
       toast.success("Offerta PDF generata");
     } catch (e) {
-      toast.error("Errore generazione PDF", {
+      toast.error("Offerta non creata", {
         description: e instanceof Error ? e.message : "Errore sconosciuto",
       });
     }
@@ -286,11 +302,11 @@ export default function CompanyPacchettoCustom() {
       .filter(([, v]) => v.enabled)
       .map(([k]) => k);
     if (enabledKeys.length === 0) {
-      toast.error("Seleziona almeno 1 feature");
+      toast.error("Accendi almeno una funzione");
       return;
     }
     if (!bundleName.trim()) {
-      toast.error("Nome bundle obbligatorio");
+      toast.error("Scrivi il nome del pacchetto");
       return;
     }
     createBundle.mutate(
@@ -339,27 +355,26 @@ export default function CompanyPacchettoCustom() {
   const gruppi = Object.entries(flagsByCategory);
 
   return (
-    <PaginaAzienda titolo={`Pacchetto custom — ${company?.name ?? "…"}`} icona={Package}
+    <PaginaAzienda titolo={`Pacchetto su misura · ${company?.name ?? "…"}`} icona={Package}
       azioni={<>
-        <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to={`/admin/companies/${companyId}`}><ArrowLeft />Torna a {company?.name ?? "azienda"}</Link></Button>
-        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to="/admin/feature-bundles">Gestisci bundle</Link></Button>
+        <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to={`/admin/aziende/${companyId}`}><ArrowLeft />Torna a {company?.name ?? "azienda"}</Link></Button>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} asChild><Link to="/admin/feature-bundles">Gestisci i pacchetti</Link></Button>
       </>}>
       <Card className="overflow-hidden"><CardContent className="p-0">
-        <h2 className="border-b px-3 py-2 text-sm font-semibold">Preset rapidi <span className="font-normal text-muted-foreground">· un clic applica tutte le feature del bundle</span></h2>
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Pacchetti pronti</h2>
         {bundles.length === 0 ? (
-          <StatoVuoto icona={Package} titolo="Nessun bundle preset." testo="La migration 20270519100000_feature_bundles include 3 preset di default (Solo Render AI, Render + Preventivatore, Pacchetto Marketing AI)." />
+          <StatoVuoto icona={Package} titolo="Nessun pacchetto pronto" testo="Accendi le funzioni qui sotto e salvale come pacchetto: lo ritrovi per i prossimi clienti." />
         ) : (
           <Table>
             <TableHeader><TableRow className="whitespace-nowrap">
-              <TableHead>Bundle</TableHead><TableHead className="max-md:hidden">Descrizione</TableHead><TableHead className="max-md:hidden">Categoria</TableHead>
-              <TableHead className="text-right max-md:hidden">Feature</TableHead><TableHead className="text-right">Al mese</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
+              <TableHead>Pacchetto</TableHead><TableHead className="max-md:hidden">Descrizione</TableHead>
+              <TableHead className="text-right max-md:hidden">Funzioni</TableHead><TableHead className="text-right">Al mese</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {bundles.map((b) => (
                 <TableRow key={b.id} className="whitespace-nowrap">
                   <TableCell className="max-w-64 truncate font-medium max-lg:max-w-44 max-md:max-w-36" title={b.name}>{b.name}</TableCell>
-                  <TableCell className="max-w-[34rem] truncate text-muted-foreground max-lg:max-w-40 max-md:hidden" title={b.description ?? undefined}>{b.description || "—"}</TableCell>
-                  <TableCell className="max-md:hidden">{b.category || "—"}</TableCell>
+                  <TableCell className="max-w-[34rem] truncate max-2xl:max-w-[24rem] text-muted-foreground max-lg:max-w-40 max-md:hidden" title={b.description ?? undefined}>{b.description || "—"}</TableCell>
                   <TableCell className="text-right tabular-nums max-md:hidden">{b.feature_keys.length}</TableCell>
                   <TableCell className="text-right tabular-nums">{b.price_monthly ? formatEuro(b.price_monthly) : "—"}</TableCell>
                   <TableCell className="py-1 text-right">
@@ -374,25 +389,25 @@ export default function CompanyPacchettoCustom() {
         )}
       </CardContent></Card>
 
-      <BarraElenco label="Catalogo feature">
+      <BarraElenco label="Cerca tra le funzioni">
         <div className={RICERCA_ELENCO}>
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca feature per nome o key..." aria-label="Cerca feature" className="h-8 pl-8 text-xs" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca funzione…" aria-label="Cerca funzione" className="h-8 pl-8 text-xs" />
         </div>
       </BarraElenco>
 
       <Card className="overflow-hidden"><CardContent className="p-0">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-          <h2 className="text-sm font-semibold">Catalogo feature <span className="font-normal text-muted-foreground">· i prezzi sono indicativi, si possono cambiare per ogni feature</span></h2>
-  <div className="flex items-center gap-2" title="Se impostata, le feature attivate si disattivano automaticamente alla data.">
-            <Label htmlFor="expires-at" className="shrink-0 text-xs">Scadenza (opzionale)</Label>
+          <h2 className="text-sm font-semibold">Funzioni <span className="font-normal text-muted-foreground">· quelle accese qui valgono più del piano</span></h2>
+          <div className="flex items-center gap-2" title="Alla data scelta le funzioni accese qui si spengono da sole.">
+            <Label htmlFor="expires-at" className="shrink-0 text-xs">Fino al</Label>
             <Input id="expires-at" type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className="h-8 w-48 text-xs" />
           </div>
         </div>
         {flagsLoading ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Caricamento…</p>
         ) : gruppi.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nessuna feature corrispondente alla ricerca.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">Nessuna funzione con questo nome.</p>
         ) : (
           <>
             <div className="md:hidden">
@@ -413,17 +428,16 @@ export default function CompanyPacchettoCustom() {
             </div>
             <Table wrapperClassName="hidden md:block">
               <TableHeader><TableRow className="whitespace-nowrap">
-                <TableHead>Attiva</TableHead><TableHead>Feature</TableHead><TableHead>Key</TableHead><TableHead>Descrizione</TableHead><TableHead className="text-right">€ al mese</TableHead>
+                <TableHead>Attiva</TableHead><TableHead>Funzione</TableHead><TableHead>Descrizione</TableHead><TableHead className="text-right">€ al mese</TableHead>
               </TableRow></TableHeader>
               {gruppi.map(([cat, items]) => (
                 <TableBody key={cat}>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={5} className="py-1.5 text-xs font-semibold">{CATEGORIE[cat] ?? CATEGORIE.other} · {items.length}</TableCell></TableRow>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={4} className="py-1.5 text-xs font-semibold">{CATEGORIE[cat] ?? CATEGORIE.other} · {items.length}</TableCell></TableRow>
                   {items.map((f) => (
                     <TableRow key={f.key} className="whitespace-nowrap">
                       <TableCell>{interruttore(f)}</TableCell>
-                      <TableCell className="max-w-72 truncate font-medium max-lg:max-w-48" title={f.name}>{nome(f)}</TableCell>
-                      <TableCell className="max-w-52 truncate text-muted-foreground max-lg:max-w-32" title={f.key}>{f.key}</TableCell>
-                      <TableCell className="max-w-[34rem] truncate text-muted-foreground max-lg:max-w-40" title={f.description ?? undefined}>{f.description || "—"}</TableCell>
+                      <TableCell className="max-w-72 truncate font-medium max-lg:max-w-48" title={`${f.name} (${f.key})`}>{nome(f)}</TableCell>
+                      <TableCell className="max-w-[34rem] truncate max-2xl:max-w-[24rem] text-muted-foreground max-lg:max-w-40" title={f.description ?? undefined}>{f.description || "—"}</TableCell>
                       <TableCell className="py-1"><div className="flex justify-end">{campoPrezzo(f)}</div></TableCell>
                     </TableRow>
                   ))}
@@ -434,10 +448,6 @@ export default function CompanyPacchettoCustom() {
         )}
       </CardContent></Card>
 
-      <p className="text-xs text-muted-foreground">
-        Ogni feature attivata qui vince sul piano dell'azienda (company_feature_overrides); le altre restano sotto il piano.
-        La configurazione si può salvare come bundle riutilizzabile e applicarla ad altri clienti dai «Preset rapidi».
-      </p>
 
       {/* Totale e comandi restano in vista mentre si scorre il catalogo. */}
       <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-3 py-2 shadow-lg max-sm:gap-x-3 max-md:bottom-24 md:pr-16">
@@ -446,15 +456,15 @@ export default function CompanyPacchettoCustom() {
         <p className="text-sm text-muted-foreground"><b className="tabular-nums text-foreground">{totals.enabledCount}</b> attive</p>
         <div className="flex items-center gap-2">
           <Switch checked={exclusiveMode} onCheckedChange={setExclusiveMode} id="exclusive-mode" />
-          <Label htmlFor="exclusive-mode" className={cn("cursor-pointer text-xs", exclusiveMode && "text-orange-700 dark:text-orange-300")} title="Disabilita anche tutte le altre feature non incluse">
-            Modalità esclusiva<span className="font-normal max-sm:hidden"> — spegne anche tutte le altre feature</span>
+          <Label htmlFor="exclusive-mode" className={cn("cursor-pointer text-xs", exclusiveMode && "text-orange-700 dark:text-orange-300")} title="Spegne anche le funzioni comprese nel piano, se qui non sono accese">
+            Solo queste<span className="font-normal max-sm:hidden"> · spegne tutte le altre</span>
           </Label>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={handleExportPdf} disabled={totals.enabledCount === 0} title="Genera PDF dell'offerta da inviare al cliente"><Download />Esporta offerta PDF</Button>
-          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setSaveBundleOpen(true)} disabled={totals.enabledCount === 0}><Save />Salva come bundle</Button>
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={handleExportPdf} disabled={totals.enabledCount === 0} title="PDF da mandare al cliente"><Download />Offerta PDF</Button>
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setSaveBundleOpen(true)} disabled={totals.enabledCount === 0}><Save />Salva come pacchetto</Button>
           <Button size="sm" className={BOTTONE_NUOVO} onClick={() => handleApplyCustom()} disabled={applyCustom.isPending || Object.keys(selectedFeatures).length === 0}>
-            {applyCustom.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Applica configurazione
+            {applyCustom.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Salva pacchetto
           </Button>
         </div>
       </div>
@@ -465,16 +475,13 @@ export default function CompanyPacchettoCustom() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-orange-700">
               <ShieldAlert className="h-5 w-5" />
-              Conferma modalità esclusiva
+              Lasciare solo queste {totals.enabledCount} funzioni?
             </DialogTitle>
             <DialogDescription className="space-y-2 text-sm">
               <span className="block">
-                Stai per applicare una configurazione che <strong>disabilita esplicitamente tutte le altre feature</strong>
-                non incluse nelle {totals.enabledCount} selezionate.
+                {company?.name ?? "L'azienda"} perde subito tutte le altre funzioni, <strong>anche quelle comprese nel piano che paga</strong>.
               </span>
-              <span className="block text-orange-700 font-medium">
-                Il cliente vedrà SOLO le feature che hai attivato qui. Operazione reversibile (puoi cambiare configurazione in qualsiasi momento).
-              </span>
+              <span className="block">I dati restano. Per tornare indietro riaccendi le funzioni da questa pagina.</span>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -485,7 +492,7 @@ export default function CompanyPacchettoCustom() {
               disabled={applyCustom.isPending}
             >
               {applyCustom.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
-              Conferma modalità esclusiva
+              Spegni tutte le altre
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -495,15 +502,14 @@ export default function CompanyPacchettoCustom() {
       <Dialog open={saveBundleOpen} onOpenChange={setSaveBundleOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Salva come bundle riutilizzabile</DialogTitle>
+            <DialogTitle>Salva come pacchetto</DialogTitle>
             <DialogDescription>
-              Crea un nuovo bundle preset con le {totals.enabledCount} feature attive ({formatEuro(totals.monthly)}/mese).
-              Sarà disponibile per applicazione 1-click su altre company.
+              Le {totals.enabledCount} funzioni accese ({formatEuro(totals.monthly)} al mese) diventano un pacchetto pronto anche per le altre aziende.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="b-name">Nome bundle *</Label>
+              <Label htmlFor="b-name">Nome *</Label>
               <Input
                 id="b-name"
                 value={bundleName}
@@ -518,7 +524,7 @@ export default function CompanyPacchettoCustom() {
                 id="b-desc"
                 value={bundleDescription}
                 onChange={(e) => setBundleDescription(e.target.value)}
-                placeholder="Cosa contiene questo bundle e per quale tipo di cliente è pensato"
+                placeholder="Cosa contiene e per quali clienti"
                 rows={3}
               />
             </div>
@@ -527,7 +533,7 @@ export default function CompanyPacchettoCustom() {
             <Button variant="outline" onClick={() => setSaveBundleOpen(false)}>Annulla</Button>
             <Button onClick={handleSaveAsBundle} disabled={createBundle.isPending || !bundleName.trim()}>
               {createBundle.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
-              Crea bundle
+              Salva pacchetto
             </Button>
           </DialogFooter>
         </DialogContent>

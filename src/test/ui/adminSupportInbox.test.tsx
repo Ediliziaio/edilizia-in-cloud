@@ -30,7 +30,7 @@ vi.mock("@/components/admin/support/AdminSupportChatSheet", () => ({
     <div role="dialog">Conversazione di {companyName}{requestedTicket && <output>{requestedTicket.id}</output>}</div>
   ),
 }));
-vi.mock("@/components/admin/tasks/NewTaskDialog", () => ({ NewTaskDialog: (): null => null }));
+vi.mock("@/components/admin/tasks/NewTaskDialog", () => ({ NewTaskDialog: (): null => null, useTaskAssignees: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const companies = [
     { id: "alpha", name: "Impresa Alfa" },

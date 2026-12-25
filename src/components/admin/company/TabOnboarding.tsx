@@ -95,7 +95,7 @@ export function TabOnboarding({ companyId }: TabOnboardingProps) {
         // Errore ≠ lista vuota: un caricamento fallito non si racconta come «nessun task».
         <AvvisoScheda tono="errore">Impossibile caricare i task onboarding. {error instanceof Error ? error.message : "Errore sconosciuto"}</AvvisoScheda>
       ) : (
-        <Riquadro titolo="Onboarding Playbook" nota="Task CS per questa azienda" destra={aggiungi("Aggiungi Task")}>
+        <Riquadro titolo="Passi di avvio" destra={aggiungi("Aggiungi passo")}>
           {isLoading ? <SchedaInAttesa /> : tasks.length === 0 ? (
             <StatoVuoto icona={ListChecks} titolo="Nessun task onboarding per questa azienda"
               testo="I task si aggiungono a mano: nessuno viene creato in automatico alla registrazione" azione={aggiungi("Aggiungi il primo task")} />
@@ -131,7 +131,7 @@ export function TabOnboarding({ companyId }: TabOnboardingProps) {
       <Dialog open={nuovoOpen} onOpenChange={setNuovoOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Nuovo Task</DialogTitle>
+            <DialogTitle>Nuovo passo</DialogTitle>
             <DialogDescription>
               Aggiungi un task di onboarding manuale
             </DialogDescription>

@@ -70,14 +70,14 @@ function TrialExtensionButton({
       return newEnd;
     },
     onSuccess: () => {
-      toast.success(`Trial esteso di ${days} giorni`);
+      toast.success(`Prova allungata di ${days} giorni`);
       setShowWarning(false);
       setShowConfirm(false);
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.revenueIntelligence() });
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.companiesFull });
       queryClient.invalidateQueries({ queryKey: ["admin-companies-summary"] });
     },
-    onError: () => toast.error("Errore nell'estensione del trial"),
+    onError: () => toast.error("Prova non allungata: riprova"),
   });
 
   const handleClick = () => {
@@ -95,7 +95,7 @@ function TrialExtensionButton({
           value={days}
           onChange={(e) => setDays(Math.max(1, Math.min(90, parseInt(e.target.value) || 14)))}
           className="h-7 w-14 px-1 text-center text-xs"
-          aria-label="Giorni estensione trial"
+          aria-label="Giorni in più di prova"
         />
         <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={handleClick} disabled={mutation.isPending}>
           {mutation.isPending && <Loader2 className="animate-spin" />}Allunga la prova
@@ -104,28 +104,28 @@ function TrialExtensionButton({
       <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma estensione trial</AlertDialogTitle>
+            <AlertDialogTitle>Allungare la prova di {days} giorni?</AlertDialogTitle>
             <AlertDialogDescription>
-              Vuoi estendere il trial di {days} giorni? Estensioni effettuate: {extensionsCount}.
+              Fino ad allora entra e lavora senza pagare. Proroghe già date: {extensionsCount}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => mutation.mutate()}>Conferma</AlertDialogAction>
+            <AlertDialogAction onClick={() => mutation.mutate()}>Allunga la prova</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
       <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Attenzione: {extensionsCount} estensioni già effettuate</AlertDialogTitle>
+            <AlertDialogTitle>Ha già avuto {extensionsCount} proroghe</AlertDialogTitle>
             <AlertDialogDescription>
-              Questa azienda ha già ricevuto {extensionsCount} estensioni trial. Proseguire con un'ulteriore estensione di {days} giorni?
+              Altri {days} giorni di prova gratis? Può valere di più una telefonata.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => mutation.mutate()}>Estendi comunque</AlertDialogAction>
+            <AlertDialogAction onClick={() => mutation.mutate()}>Allunga comunque</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
