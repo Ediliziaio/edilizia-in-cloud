@@ -51,7 +51,7 @@ function Menu({ vietate, pronto }: { vietate: string[]; pronto: boolean }) {
   useSegnaRecenti(voci, pronto);
   useAllineaPreferiti(pronto);
   return <>
-    <PreferitiRecenti menu={menu} soloIcone={false} />
+    <PreferitiRecenti menu={menu} />
     <div data-testid="voci">{tutte.map((v) => <StellaPreferito key={v.url} nome={v.title} preferito={menu.ePreferito(v.url)} onClick={() => menu.alterna(v.url)} />)}</div>
   </>;
 }

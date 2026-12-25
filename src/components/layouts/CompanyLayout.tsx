@@ -57,11 +57,9 @@ import {
   Shield,
   FileStack,
   Search,
-  PanelLeft,
   PanelLeftClose,
 } from "lucide-react";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
-import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CompanyContextSwitcher } from "@/components/layouts/CompanyContextSwitcher";
@@ -75,6 +73,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarSpillo,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -100,8 +99,6 @@ import { MobileBrandSwitcher } from "@/components/layouts/MobileBrandSwitcher";
 import { ActionProposalsBadge } from "@/components/ai/ActionProposals/ActionProposalsBadge";
 import { ChangelogDrawer } from "@/components/changelog/ChangelogDrawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
@@ -189,48 +186,32 @@ function AssistenteAzienda({ mostraPulsante }: { mostraPulsante: boolean }) {
 }
 
 const CompanyBrandHeader = memo(function CompanyBrandHeader({
-  isCollapsed,
   logoUrl,
   platformName,
   homeTo = COMPANY_APP_HOME,
 }: {
-  isCollapsed: boolean;
   logoUrl?: string | null;
   platformName?: string | null;
   homeTo?: string;
 }) {
   const t = useT();
-  const logoSrc = logoUrl ?? (isCollapsed ? ediliziaLogoSmall : ediliziaLogo);
-  const logoAlt = logoUrl ? (platformName ?? t("Logo piattaforma")) : "EdiliziaInCloud";
-
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Link
-          to={homeTo}
-          className={cn(
-            "flex min-w-0 items-center rounded-lg text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60",
-            isCollapsed ? "h-11 w-11 justify-center p-1.5" : "h-10 w-full justify-start px-1",
-          )}
-          aria-label={platformName ?? "EdiliziaInCloud"}
-        >
-          <img
-            src={logoSrc}
-            alt={logoAlt}
-            className={cn(
-              // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
-              "object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
-              isCollapsed ? "max-h-8 max-w-8" : "h-9 max-w-[190px]",
-            )}
-          />
-        </Link>
-      </TooltipTrigger>
-      {isCollapsed && (
-        <TooltipContent side="right">
-          {platformName ?? "EdiliziaInCloud"}
-        </TooltipContent>
-      )}
-    </Tooltip>
+    <Link
+      to={homeTo}
+      className="flex h-10 w-full min-w-0 items-center justify-start rounded-lg px-1 text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60"
+      aria-label={platformName ?? "EdiliziaInCloud"}
+    >
+      <img
+        src={logoUrl ?? ediliziaLogo}
+        alt={logoUrl ? (platformName ?? t("Logo piattaforma")) : "EdiliziaInCloud"}
+        className={cn(
+          // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
+          "h-9 max-w-[180px] object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
+          // Da stretto: del nostro resta il simbolo, quello dell'azienda si rimpicciolisce (menu-a-scomparsa.css).
+          logoUrl ? "menu-logo-azienda" : "menu-logo",
+        )}
+      />
+    </Link>
   );
 });
 
@@ -257,7 +238,7 @@ const ImpersonationBanner = memo(function ImpersonationBanner() {
     // super admin salta tra aziende senza scrollare. Lo SWITCHER ⇅ è l'elemento
     // primario a sinistra — mostra l'azienda corrente E permette di cambiarla in
     // 1 tap (dinamico), quindi niente più nome duplicato accanto.
-    <div data-impersonation-banner className="sticky top-0 z-50 bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
+    <div data-impersonation-banner className="sticky top-0 z-[48] bg-warning text-warning-foreground px-3 py-2 flex items-center justify-between gap-2 shadow-md">
       <div className="flex items-center gap-2 min-w-0">
         <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" />
         <span className="hidden shrink-0 text-sm font-medium sm:inline">{t("Stai visualizzando:")}</span>
@@ -410,9 +391,6 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     if (label in openGroups) return openGroups[label];
     return true; // default open
   };
-  const { state, isMobile: sidebarAPannello } = useSidebar();
-  // Nel pannello a scomparsa (tablet) le voci sono sempre per esteso.
-  const collapsed = state === "collapsed" && !sidebarAPannello;
   const searchCorrente = useLocation().search;
 
   const isActive = (url: string) => {
@@ -437,30 +415,6 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     const item = visibleItems[0];
     const ItemIcon = item.icon;
     const active = isActive(item.url);
-
-    if (collapsed) {
-      return (
-        <SidebarGroup className="py-0">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <MenuLink
-                  to={toHref(item.url)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex items-center justify-center transition-colors",
-                    active ? "bg-sidebar-primary/10 text-sidebar-primary" : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90",
-                  )}
-                  title={t(item.title)}
-                >
-                  <ItemIcon className="h-4 w-4" />
-                </MenuLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
-      );
-    }
 
     return (
       <SidebarGroup className="mx-1.5 w-auto px-1.5 py-0">
@@ -491,103 +445,6 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     );
   }
 
-  // Collapsed mode: show icon with hover flyout
-  if (collapsed) {
-    return (
-      <SidebarGroup className="py-0">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <HoverCard openDelay={100} closeDelay={150}>
-              <HoverCardTrigger asChild>
-                <SidebarMenuButton
-                  className={cn(
-                    "flex items-center justify-center transition-colors",
-                    hasActiveChild ? "bg-sidebar-primary/10 text-sidebar-primary" : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90"
-                  )}
-                >
-                  <AreaIcon className="h-4 w-4" />
-                </SidebarMenuButton>
-              </HoverCardTrigger>
-              <HoverCardContent
-                side="right"
-                align="start"
-                sideOffset={8}
-                className="z-50 w-56 p-1.5 bg-sidebar border border-sidebar-border shadow-lg rounded-xl"
-              >
-                <p className="menu-area-titolo truncate px-3 py-1.5">
-                  {t(area.title)}
-                </p>
-                <div className="flex flex-col gap-0.5">
-                  {(() => {
-                    const groupedItems: Array<{ label: string | null; items: NavItem[] }> = [];
-                    let currentGroup: { label: string | null; items: NavItem[] } = { label: null, items: [] };
-                    for (const item of visibleItems) {
-                      if (item.groupLabel && item.groupLabel !== currentGroup.label) {
-                        if (currentGroup.items.length > 0) groupedItems.push(currentGroup);
-                        currentGroup = { label: item.groupLabel, items: [item] };
-                      } else {
-                        currentGroup.items.push(item);
-                      }
-                    }
-                    if (currentGroup.items.length > 0) groupedItems.push(currentGroup);
-
-                    const renderItems = (items: NavItem[]) => items.map((item) => {
-                      const ItemIcon = item.icon;
-                      const active = isActive(item.url);
-                      const isDemo = isDemoItem(item);
-                      return (
-                        <div key={item.url} className="relative">
-                        <MenuLink
-                          to={toHref(item.url)}
-                          aria-current={active ? "page" : undefined}
-                          className={cn(
-                            VOCE_MENU,
-                            active && VOCE_MENU_ATTIVA,
-                            personale && "pe-8",
-                            isDemo && "opacity-70"
-                          )}
-                        >
-                          <ItemIcon className="h-4 w-4 shrink-0" />
-                          <span className="truncate">{t(item.title)}</span>
-                          {isDemo ? (
-                            <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-amber-100 text-amber-800 border-amber-300">DEMO</Badge>
-                          ) : item.isBeta && (
-                            <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
-                          )}
-                        </MenuLink>
-                        {stella(item)}
-                        </div>
-                      );
-                    });
-
-                    return groupedItems.map((group, gi) => (
-                      <div key={group.label ?? `g${gi}`}>
-                        {group.label ? (
-                          <SidebarSubcategory
-                            compatto
-                            label={group.label}
-                            badge={group.items.length}
-                            isOpen={isGroupOpen(group.label)}
-                            onToggle={() => toggleGroup(group.label!)}
-                          >
-                            {renderItems(group.items)}
-                          </SidebarSubcategory>
-                        ) : (
-                          renderItems(group.items)
-                        )}
-                      </div>
-                    ));
-                  })()}
-                </div>
-              </HoverCardContent>
-            </HoverCard>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarGroup>
-    );
-  }
-
-  // Expanded mode: collapsible section
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
       {/* La divisione delle sezioni (scelta del titolare, 24/12/2026): icona, nome e freccia, fondo tinto quando è aperta. */}
@@ -595,7 +452,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
         "mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200",
         open ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40"
       )}>
-        <CollapsibleTrigger data-accesa={open || hasActiveChild ? "" : undefined}
+        <CollapsibleTrigger data-accesa={open || hasActiveChild ? "" : undefined} data-qui={hasActiveChild && !open ? "" : undefined}
           className="menu-area-titolo group flex w-full items-center justify-between px-3 py-1.5">
           <span className="flex min-w-0 items-center gap-3">
             <AreaIcon className="h-4 w-4 shrink-0" />
@@ -730,7 +587,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                 : "secondary";
             const showBadge = (isTaskItem || isEmailItem) && badgeCount > 0;
             const voce = t(item.title);
-            const tooltip = isEmailItem && emailCounts
+            const dettaglio = isEmailItem && emailCounts?.unread
               ? (emailCounts.urgent
                 ? t("{voce} — {n} da leggere, {urgenti} urgenti", { voce, n: emailCounts.unread, urgenti: emailCounts.urgent })
                 : t("{voce} — {n} da leggere", { voce, n: emailCounts.unread }))
@@ -738,13 +595,14 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                 ? (taskCounts.overdue
                   ? t("{voce} — {n} attività ({scadute} scadute)", { voce, n: taskCounts.total, scadute: taskCounts.overdue })
                   : t("{voce} — {n} attività", { voce, n: taskCounts.total }))
-                : voce;
+                : undefined;
 
             return (
               <SidebarMenuItem key={item.url}>
-                <SidebarMenuButton asChild tooltip={tooltip} className={VOCE_MENU_COMPATTA}>
+                <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
                   <NavLink
                     to={itemUrl}
+                    title={dettaglio}
                     end={itemUrl === "/azienda" || itemUrl === "/azienda/marketing"}
                     className={cn(
                       VOCE_MENU,
@@ -1097,8 +955,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       : apertaDaiPreferiti ? null : findActiveAreaId(location.pathname),
   );
 
-  const { state: sidebarState, toggleSidebar, isMobile: sidebarAPannello } = useSidebar();
-  const isCollapsed = sidebarState === "collapsed" && !sidebarAPannello;
+  const { toggleSidebar, isMobile: sidebarAPannello } = useSidebar();
   const showMenuSkeleton = gatingLoading && !menuLoadingFallback;
 
   // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar.
@@ -1106,24 +963,19 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   if (isMobile && !isCommercialistaMode) return null;
 
   return (
-    <Sidebar className="border-r" collapsible="icon">
+    <Sidebar className="border-r" collapsible="icon" pagina={location.pathname}>
       {/* Header logo: sfondo sempre neutro — il colore brand resta su bottoni,
           link e voci attive, non su questa zona. */}
-      <div
-        className={cn(
-          "overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40",
-          isCollapsed ? "flex flex-col items-center gap-2.5 px-2 py-3" : "space-y-2 px-3 py-3",
-        )}
-      >
+      <div className="relative space-y-2 overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40 px-3 py-3">
         <CompanyBrandHeader
-          isCollapsed={isCollapsed}
           logoUrl={branding?.logo_url}
           platformName={effectiveBrand.platformName}
           homeTo={isCommercialistaMode ? withCommercialistaSearch("/azienda/controllo-gestione") : COMPANY_APP_HOME}
         />
-        <CompanyContextSwitcher isCollapsed={isCollapsed} />
+        <SidebarSpillo className="absolute right-2 top-[0.625rem]" />
+        <CompanyContextSwitcher className="overflow-hidden px-[3px]" />
         {/* Solo per chi lavora anche in cantiere: un click e passa di là. */}
-        <AreaSwitcher isCollapsed={isCollapsed} className="mt-2" />
+        <AreaSwitcher className="mt-2 overflow-hidden px-[11px]" />
       </div>
       <SidebarContent>
         {isSettingsRoute ? (
@@ -1131,12 +983,12 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         ) : (
           <>
             {isCommercialistaMode && (
-              <SidebarGroup className="pb-1 pt-2">
+              <SidebarGroup className="px-3 pb-1 pt-2">
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild tooltip={t("Torna allo studio")} className={VOCE_MENU_COMPATTA}>
-                      <Link to={commercialistaReturnTo} className="flex items-center gap-2.5 rounded-md px-3 py-1.5 font-medium text-sidebar-foreground/80">
-                        <ArrowLeft className="h-3.5 w-3.5" />
+                    <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
+                      <Link to={commercialistaReturnTo} className={VOCE_MENU}>
+                        <ArrowLeft />
                         <span>{t("Torna allo studio")}</span>
                       </Link>
                     </SidebarMenuButton>
@@ -1147,7 +999,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
 
-            {!isCommercialistaMode && <PreferitiRecenti menu={personale} soloIcone={isCollapsed} />}
+            {!isCommercialistaMode && <PreferitiRecenti menu={personale} />}
 
             {/* Filo fra le voci di tutti i giorni e le sezioni */}
             {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
@@ -1191,146 +1043,75 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
             )}
             
             <div className="mt-auto border-t border-sidebar-border">
-              <div className={cn("p-3", isCollapsed && "p-2 flex flex-col items-center gap-2")}>
-                {isCollapsed ? (
-                  <>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={toggleSidebar}
-                          aria-label={t("Espandi menu")}
-                        >
-                          <PanelLeft className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">{t("Espandi menu")}</TooltipContent>
-                    </Tooltip>
-                    {showDriveLink && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Link
-                            to="/azienda/contenuti-multimediali"
-                            className={cn(
-                              "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-                              isDriveRoute && "bg-sidebar-accent text-sidebar-primary",
-                            )}
-                            aria-label="EiC Drive"
-                          >
-                            <FileStack className="h-4 w-4" />
-                          </Link>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">EiC Drive</TooltipContent>
-                      </Tooltip>
-                    )}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Link
-                          to={
-                            isCommercialistaMode
-                              ? commercialistaReturnTo
-                              : "/azienda/impostazioni/mio-profilo"
-                          }
-                        >
-                          <Avatar className="h-8 w-8 cursor-pointer ring-2 ring-sidebar-border hover:ring-sidebar-primary transition-colors">
-                            <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
-                            <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary text-xs font-semibold">
-                              {profile?.first_name?.[0]}{profile?.last_name?.[0]}
-                            </AvatarFallback>
-                          </Avatar>
-                        </Link>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {isCommercialistaMode
-                          ? t("Torna allo studio")
-                          : t("{nome} — Il mio profilo", { nome: `${profile?.first_name} ${profile?.last_name}` })}
-                      </TooltipContent>
-                    </Tooltip>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={handleLogoutOrExit}
-                        >
-                          <LogOut className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {isImpersonating ? t("Torna a Admin") : t("Esci")}
-                      </TooltipContent>
-                    </Tooltip>
-                  </>
-                ) : (
-                  <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-2">
-                    <div className="mb-2 flex items-center gap-3 px-1">
-                      <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
-                        <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
-                        <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary text-xs font-semibold">
-                          {profile?.first_name?.[0]}{profile?.last_name?.[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p dir="auto" className="text-sm font-medium truncate">
-                          {profile?.first_name} {profile?.last_name}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate">
-                          {t(etichettaRuoloAzienda(role, userRoles, { isImpersonating }))}
-                        </p>
-                      </div>
+              <div className="px-1.5 py-3">
+                <div className="menu-profilo rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-[5px] py-2">
+                  <div className="mb-2 flex items-center gap-3 px-1">
+                    <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
+                      <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
+                      <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary text-xs font-semibold">
+                        {profile?.first_name?.[0]}{profile?.last_name?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="menu-sfuma flex-1 min-w-0">
+                      <p dir="auto" className="text-sm font-medium truncate">
+                        {profile?.first_name} {profile?.last_name}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {t(etichettaRuoloAzienda(role, userRoles, { isImpersonating }))}
+                      </p>
+                    </div>
+                    {/* Nel pannello dei tablet: fuori di lì c'è lo spillo in cima. */}
+                    {sidebarAPannello && (
                       <button
                         type="button"
                         onClick={toggleSidebar}
                         className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground transition-colors"
-                        aria-label={sidebarAPannello ? t("Chiudi menu") : t("Comprimi menu a icone")}
-                        title={sidebarAPannello ? t("Chiudi menu") : t("Comprimi a icone")}
+                        aria-label={t("Chiudi menu")}
+                        title={t("Chiudi menu")}
                       >
                         <PanelLeftClose className="h-4 w-4" />
                       </button>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      {showDriveLink && (
-                        <Link to="/azienda/contenuti-multimediali">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className={cn(
-                              "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
-                              isDriveRoute && "bg-sidebar-accent text-sidebar-primary",
-                            )}
-                          >
-                            <FileStack className="h-4 w-4" />
-                            EiC Drive
-                          </Button>
-                        </Link>
-                      )}
-                      {!isCommercialistaMode && (
-                        <Link to="/azienda/impostazioni/mio-profilo">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
-                          >
-                            <Settings className="h-4 w-4" />
-                            {t("Impostazioni")}
-                          </Button>
-                        </Link>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
-                        onClick={handleLogoutOrExit}
-                      >
-                        <LogOut className="h-4 w-4" />
-                        {isImpersonating ? t("Torna a Admin") : t("Esci")}
-                      </Button>
-                    </div>
+                    )}
                   </div>
-                )}
+                  <div className="flex flex-col gap-0.5">
+                    {showDriveLink && (
+                      <Link to="/azienda/contenuti-multimediali">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={cn(
+                            "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
+                            isDriveRoute && "bg-sidebar-accent text-sidebar-primary",
+                          )}
+                        >
+                          <FileStack className="h-4 w-4" />
+                          <span className="menu-sfuma">EiC Drive</span>
+                        </Button>
+                      </Link>
+                    )}
+                    {!isCommercialistaMode && (
+                      <Link to="/azienda/impostazioni/mio-profilo">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
+                        >
+                          <Settings className="h-4 w-4" />
+                          <span className="menu-sfuma">{t("Impostazioni")}</span>
+                        </Button>
+                      </Link>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
+                      onClick={handleLogoutOrExit}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span className="menu-sfuma">{isImpersonating ? t("Torna a Admin") : t("Esci")}</span>
+                    </Button>
+                  </div>
+                </div>
               </div>
             </div>
           </>
@@ -1481,30 +1262,6 @@ export function CompanyLayout(){
   return <CommercialAccessBoundary><CompanyLayoutFrame tenant={tenant}/></CommercialAccessBoundary>;
 }
 
-/**
- * Nei preventivatori col guscio comune (Computo e dintorni) la tabella delle
- * lavorazioni e l'anteprima a destra si contendono lo spazio: il menu laterale
- * dell'app, qui, non serve. Si richiude da solo entrando in quella vista e
- * torna come prima uscendone; un riapertura manuale mentre si è dentro resta
- * valida (l'effetto reagisce solo al cambio di `attivo`, non a ogni toggle).
- */
-function RichiudiBarraLateraleNelGuscio({ attivo }: { attivo: boolean }): null {
-  const { open, setOpen, isMobile } = useSidebar();
-  const statoPrecedente = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (isMobile) return;
-    if (attivo) {
-      statoPrecedente.current = open;
-      setOpen(false);
-    } else if (statoPrecedente.current !== null) {
-      setOpen(statoPrecedente.current);
-      statoPrecedente.current = null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambio di `attivo`, non a ogni apertura manuale
-  }, [attivo]);
-  return null;
-}
-
 function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutTenantSetup>}) {
   const {
     user,
@@ -1644,8 +1401,9 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   return (
     <>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
-    <SidebarProvider pannelloSotto={1280} style={LARGHEZZA_MENU}>
-      <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
+    {/* Nei preventivatori col guscio comune la tabella delle lavorazioni e l'anteprima si contendono lo spazio: lì anche
+        chi tiene il menu fisso lo trova stretto; riaperto a mano resta aperto finché si resta in quella vista. */}
+    <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} stretto={isGuscioPreventivatore} style={LARGHEZZA_MENU}>
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
           riferimento per gli elementi «sticky», e quelli non si incollavano mai

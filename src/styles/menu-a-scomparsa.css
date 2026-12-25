@@ -1,0 +1,69 @@
+/* Il menu laterale a scomparsa (25/12/2026, richiesta del titolare): stretto con le sole icone, si allarga sopra la pagina
+   al passaggio del mouse; tenuto fisso occupa il suo posto. Il comportamento sta in hooks/useMenuAlPassaggio.ts.
+   Da stretto e da largo le righe sono le stesse: le icone stanno a 24px dal bordo e non si muovono, cambia la larghezza
+   del pannello e le scritte sfumano. Una scritta nuova nel menu, fuori da .menu-voce e .menu-area-titolo, prende
+   la classe `menu-sfuma`. */
+.menu-passaggio { --menu-durata: 200ms; --menu-curva: cubic-bezier(0.25, 0.8, 0.35, 1); }
+/* Il posto che il menu tiene nella pagina. Senza passaggio graduale: la pagina si riadatta una volta sola. */
+.menu-passaggio-posto { flex: none; height: 100svh; width: var(--sidebar-width-icon); }
+.menu-passaggio[data-fisso] > .menu-passaggio-posto { width: var(--sidebar-width); }
+
+/* 50: sopra le barre ferme delle pagine, sotto finestre e tendine (50 anche loro, ma dopo nella pagina). Chiudendosi scende
+   solo alla fine, o per un attimo la pagina gli passerebbe davanti. */
+.menu-passaggio-pannello { z-index: 50; width: var(--sidebar-width); overflow: hidden; contain: layout; transition: width var(--menu-durata) var(--menu-curva); }
+.menu-passaggio:is([data-stretto], [data-fisso]) > .menu-passaggio-pannello { z-index: 10; transition: width var(--menu-durata) var(--menu-curva), z-index 0s linear var(--menu-durata); }
+.menu-passaggio[data-stretto] > .menu-passaggio-pannello { width: var(--sidebar-width-icon); }
+.menu-passaggio:not([data-stretto], [data-fisso]) > .menu-passaggio-pannello { box-shadow: 0 0 0 1px rgb(15 23 42 / 0.04), 12px 0 32px -8px rgb(15 23 42 / 0.22); }
+.dark .menu-passaggio:not([data-stretto], [data-fisso]) > .menu-passaggio-pannello { box-shadow: 12px 0 32px -8px rgb(0 0 0 / 0.7); }
+
+.menu-passaggio [data-sidebar="content"] { overflow-x: hidden; }
+.menu-passaggio[data-stretto] [data-sidebar="content"] { scrollbar-width: none; }
+.menu-passaggio[data-stretto] [data-sidebar="content"]::-webkit-scrollbar { display: none; }
+
+/* Da stretto il nome non ha più spazio, l'icona accanto sì. */
+.menu-passaggio-pannello svg { flex: none; max-width: none; }
+
+/* Le scritte */
+.menu-passaggio :is(.menu-sfuma, .menu-voce > :not(svg), .menu-area-titolo > :not(:first-child), .menu-area-titolo > :first-child > :not(svg)) { transition: opacity 160ms ease 40ms; }
+.menu-passaggio[data-stretto] :is(.menu-sfuma, .menu-voce > :not(svg), .menu-area-titolo > :not(:first-child), .menu-area-titolo > :first-child > :not(svg)) { opacity: 0; pointer-events: none; transition: opacity 100ms ease; }
+.menu-passaggio :is(.menu-voce > span, .menu-sfuma) { white-space: nowrap; }
+.menu-passaggio[data-stretto] .menu-voce { padding-inline-end: 0; }
+.menu-passaggio [data-sidebar="group-label"] { white-space: nowrap; transition: opacity 160ms ease 40ms; }
+.menu-passaggio[data-stretto] [data-sidebar="group-label"] { opacity: 0; transition: opacity 100ms ease; }
+.menu-passaggio[data-stretto] .menu-stella { visibility: hidden; }
+.menu-passaggio[data-stretto] input::placeholder { color: transparent; }
+
+/* Nelle impostazioni i nomi lunghi vanno a capo: larghezza ferma, o da stretto le righe cambierebbero altezza. */
+.menu-passaggio .settings-sidebar [data-sidebar="menu-button"] { width: 100%; min-width: 0; }
+.menu-passaggio .settings-sidebar [data-sidebar="menu-button"] > span:last-child { flex: none; width: 10rem; white-space: normal; }
+.menu-passaggio .settings-sidebar li > a { width: 11.5rem; white-space: normal; }
+
+/* Il logo: del nostro resta il simbolo, quello dell'azienda si rimpicciolisce nello stesso posto. */
+.menu-passaggio .menu-logo { clip-path: inset(0); transition: clip-path var(--menu-durata) var(--menu-curva); }
+.menu-passaggio[data-stretto] .menu-logo { clip-path: inset(0 calc(100% - 37px) 0 0); }
+.menu-passaggio[data-stretto] .menu-logo-azienda { max-width: 2rem; padding-inline: 0; }
+
+/* La sezione chiusa che contiene la pagina aperta: da stretto è lei la voce accesa. */
+.menu-passaggio[data-stretto] .menu-area-titolo[data-qui], .menu-passaggio[data-stretto] .menu-voce[data-qui] { border-radius: 0.5rem; background: var(--scelta-fondo); }
+.menu-passaggio[data-stretto] .menu-area-titolo[data-qui] > :first-child > svg, .menu-passaggio[data-stretto] .menu-voce[data-qui] > svg:first-child { color: rgb(var(--brand-accent, 249 115 22)); }
+
+/* Al posto del nome di un gruppo interno, da stretto, un filo corto. */
+.menu-passaggio .menu-filo { background: linear-gradient(hsl(var(--sidebar-border)), hsl(var(--sidebar-border))) center / 100% 1px no-repeat; opacity: 0; transition: opacity 160ms ease; }
+.menu-passaggio[data-stretto] .menu-filo { opacity: 1; }
+
+/* Il riquadro del profilo: da stretto resta la figura, senza la cornice. */
+.menu-passaggio .menu-profilo { transition: background-color 160ms ease, border-color 160ms ease; }
+.menu-passaggio[data-stretto] .menu-profilo { border-color: transparent; background: none; }
+
+/* Il pallino al posto del numero */
+.menu-passaggio .menu-area-titolo { position: relative; }
+.menu-passaggio :is(.menu-voce, .menu-area-titolo):has(.menu-conteggio)::after {
+  content: ""; position: absolute; left: 1.4375rem; top: 0.3125rem; width: 0.5rem; height: 0.5rem; border-radius: 999px;
+  background: rgb(var(--brand-accent, 249 115 22)); box-shadow: 0 0 0 2px hsl(var(--sidebar-background)); opacity: 0; transition: opacity 120ms ease;
+}
+.menu-passaggio :is(.menu-voce, .menu-area-titolo):has(.menu-conteggio.bg-destructive)::after { background: hsl(var(--destructive)); }
+.menu-passaggio[data-stretto] :is(.menu-voce, .menu-area-titolo):has(.menu-conteggio)::after { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-passaggio, .menu-passaggio * { transition-duration: 0s !important; transition-delay: 0s !important; }
+}

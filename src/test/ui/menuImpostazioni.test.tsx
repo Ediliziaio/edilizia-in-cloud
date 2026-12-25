@@ -96,11 +96,13 @@ describe("il menu", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
-  it("ridotto alle icone, un gruppo riapre il menu", () => {
+  it("a scomparsa le voci sono le stesse, la casella sta in testata e un gruppo si apre sul posto", () => {
     state.barra = { ...state.barra, state: "collapsed" };
     monta(<MenuImpostazioni />);
-    fireEvent.click(screen.getByRole("button", { name: "Cantieri" }));
-    expect(state.barra.setOpen).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(gruppo("Cantieri"));
+    expect(gruppo("Cantieri")).toHaveAttribute("aria-expanded", "true");
+    expect(state.barra.setOpen).not.toHaveBeenCalled();
   });
 });
 

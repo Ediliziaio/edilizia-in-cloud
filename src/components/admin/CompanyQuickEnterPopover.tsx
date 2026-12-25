@@ -152,10 +152,10 @@ export function CompanyQuickEnterPopover({ placement = "header" }: { placement?:
   return (
     <Popover open={open} onOpenChange={(value) => { setOpen(value); if (!value) setSearch(""); }}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className={placement === "sidebar" ? "w-full justify-between gap-2 text-sm" : "gap-2 max-w-[200px]"} aria-label="Entra in un'azienda">
+        <Button variant="outline" size="sm" className={placement === "sidebar" ? "w-full justify-between gap-2 overflow-hidden px-3 text-sm" : "gap-2 max-w-[200px]"} aria-label="Entra in un'azienda">
           <Building2 className="h-3.5 w-3.5 shrink-0" />
-          <span className={placement === "sidebar" ? "truncate text-sm" : "hidden truncate text-sm sm:inline"}>Entra in azienda</span>
-          <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-60" />
+          <span className={placement === "sidebar" ? "menu-sfuma min-w-0 flex-1 truncate text-left text-sm" : "hidden truncate text-sm sm:inline"}>Entra in azienda</span>
+          <ChevronsUpDown className="menu-sfuma h-3 w-3 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[calc(100vw-1rem)] p-0 sm:w-80" align={placement === "sidebar" ? "start" : "end"} sideOffset={8}>

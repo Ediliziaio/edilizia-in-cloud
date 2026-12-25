@@ -66,13 +66,11 @@ function writeCompanySwitcherPreferences(userId: string | null | undefined, pref
 }
 
 type CompanyContextSwitcherProps = {
-  isCollapsed?: boolean;
   className?: string;
   showSecurityNote?: boolean;
 };
 
 export const CompanyContextSwitcher = memo(function CompanyContextSwitcher({
-  isCollapsed = false,
   className,
   showSecurityNote = true,
 }: CompanyContextSwitcherProps) {
@@ -188,7 +186,7 @@ export const CompanyContextSwitcher = memo(function CompanyContextSwitcher({
   }, [favoriteCompanyIds, favoriteCompanySet, persistPreferences, recentCompanyIds]);
 
   const brandMark = (
-    <Avatar className="h-8 w-8 rounded-lg border border-sidebar-border bg-sidebar-background">
+    <Avatar className="h-8 w-8 shrink-0 rounded-lg border border-sidebar-border bg-sidebar-background">
       <AvatarImage src={effectiveCompany?.logo_url ?? undefined} alt={activeCompanyName} />
       <AvatarFallback className="rounded-lg bg-sidebar-primary/10 text-[11px] font-bold text-sidebar-primary">
         {getCompanyInitials(activeCompanyName)}
@@ -207,31 +205,26 @@ export const CompanyContextSwitcher = memo(function CompanyContextSwitcher({
           type="button"
           variant="ghost"
           className={cn(
-            "h-11 min-w-0 justify-start gap-2 rounded-xl border border-sidebar-border/70 bg-sidebar-background/70 px-2 text-sidebar-foreground shadow-sm transition-all hover:bg-sidebar-accent/70",
-            isCollapsed ? "w-10 justify-center px-0" : "w-full",
+            "h-11 min-w-0 justify-start gap-2 rounded-xl border border-sidebar-border/70 bg-sidebar-background/70 px-2 text-sidebar-foreground shadow-sm transition-all hover:bg-sidebar-accent/70 w-full",
             className,
           )}
           title={t("Cambia azienda")}
           aria-label={t("Cambia azienda")}
         >
           {brandMark}
-          {!isCollapsed && (
-            <>
-              <span className="min-w-0 flex-1 text-left">
-                <span dir="auto" className="block truncate text-sm font-semibold leading-tight">{activeCompanyName}</span>
-                <span className="block truncate text-[11px] leading-tight text-sidebar-foreground/60">
-                  {t("{ruolo} · {n} aziende", { ruolo: t(activeRoleLabel), n: multiCompanyAccesses.length })}
-                </span>
-              </span>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50" />
-            </>
-          )}
+          <span className="menu-sfuma min-w-0 flex-1 text-left">
+            <span dir="auto" className="block truncate text-sm font-semibold leading-tight">{activeCompanyName}</span>
+            <span className="block truncate text-[11px] leading-tight text-sidebar-foreground/60">
+              {t("{ruolo} · {n} aziende", { ruolo: t(activeRoleLabel), n: multiCompanyAccesses.length })}
+            </span>
+          </span>
+          <ChevronsUpDown className="menu-sfuma h-3.5 w-3.5 shrink-0 text-sidebar-foreground/50" />
         </Button>
       </PopoverTrigger>
 
       <PopoverContent
         align="start"
-        side={isCollapsed ? "right" : "bottom"}
+        side="bottom"
         sideOffset={8}
         className="w-[22rem] max-w-[calc(100vw-1rem)] p-2"
       >

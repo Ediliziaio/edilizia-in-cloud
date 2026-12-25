@@ -39,8 +39,8 @@ export function SidebarSubcategory({
         onClick={onToggle}
         aria-expanded={isOpen}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg px-3 py-2 cursor-pointer mx-0.5",
-          compatto && "gap-2 py-1.5",
+          "flex w-full items-center gap-3 rounded-lg px-3 py-2 cursor-pointer",
+          compatto ? "gap-3 py-1.5" : "mx-0.5",
           "transition-all duration-150 group/sub",
           isOpen
             ? "text-blue-900 dark:text-sidebar-primary"
@@ -59,11 +59,11 @@ export function SidebarSubcategory({
             )}
           />
         ) : (
-          <span className="inline-block h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="menu-filo inline-block h-4 w-4 shrink-0" aria-hidden="true" />
         )}
         <span
           className={cn(
-            "flex-1 text-left text-sm font-medium transition-colors",
+            "menu-sfuma flex-1 text-left text-sm font-medium transition-colors",
             compatto && "min-w-0 truncate text-[12px]",
             isOpen
               ? "font-semibold"
@@ -73,7 +73,7 @@ export function SidebarSubcategory({
         >
           {t(label)}
         </span>
-        <span className="flex items-center gap-1.5 shrink-0">
+        <span className="menu-sfuma flex items-center gap-1.5 shrink-0">
           {typeof badge === "number" && badge > 0 && (
             <span
               className={cn(
@@ -95,9 +95,9 @@ export function SidebarSubcategory({
           />
         </span>
       </button>
-      {/* Children indentati con vertical guide rail come Linear / VSCode */}
+      {/* Compatto (menu dell'azienda): senza rientro, così le icone stanno tutte in colonna anche col menu stretto. */}
       {isOpen && (
-        <div className="relative ml-[18px] mt-0.5 mb-1 pl-3 border-l border-slate-200/70 dark:border-sidebar-border/60">
+        <div className={compatto ? "mb-1" : "relative ml-[18px] mt-0.5 mb-1 pl-3 border-l border-slate-200/70 dark:border-sidebar-border/60"}>
           {children}
         </div>
       )}
