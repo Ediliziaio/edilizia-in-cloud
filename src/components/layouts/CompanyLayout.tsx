@@ -16,7 +16,7 @@ import { navigateToSubdomain } from "@/utils/subdomainNav";
 // Apple Guideline 3.1.1 — su iOS nativo nascondiamo voci che linkano a checkout Stripe
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
 import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
-import { siPuoPreferire, useMenuPersonale, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
+import { siPuoPreferire, useAllineaPreferiti, useMenuPersonale, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
 import { rottaDelGuscio } from "@/components/preventivatore/rotte";
@@ -1197,6 +1197,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const vociAmmesse = useMemo(() => macroAreas.flatMap((a) => filterNavItems(a.items)), [filterNavItems]);
   const personale = useMenuPersonale(vociAmmesse, menuPronto);
   useSegnaRecenti(vociAmmesse, menuPronto);
+  useAllineaPreferiti(badgePronti && menuPronto);
 
   // Se la pagina aperta sta fra i preferiti la sua sezione non si apre da sola: il menu resta fermo e corto.
   const apertaDaiPreferiti = !isCommercialistaMode &&

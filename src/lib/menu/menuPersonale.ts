@@ -15,7 +15,8 @@ const RECENTI_SALVATI = 10;
 
 /** `da`: quando è entrata in elenco, decide il posto. `t`: ultima apertura, decide chi esce. */
 export interface Recente { k: string; da: number; t: number }
-export interface MenuSalvato { preferiti: string[]; recenti: Recente[] }
+/** `daInviare`: i preferiti sono cambiati qui e il server non lo sa ancora. */
+export interface MenuSalvato { preferiti: string[]; recenti: Recente[]; daInviare?: boolean }
 export const MENU_VUOTO: MenuSalvato = { preferiti: [], recenti: [] };
 
 export type TipoScheda = "commessa" | "cliente" | "preventivo" | "contatto";
@@ -48,8 +49,20 @@ export function paginaDelMenu(pathname: string, search: string, indirizzi: reado
 export function alternaPreferito(stato: MenuSalvato, k: string): MenuSalvato {
   return {
     ...stato,
+    daInviare: true,
     preferiti: stato.preferiti.includes(k) ? stato.preferiti.filter((x) => x !== k) : [...stato.preferiti, k],
   };
+}
+
+/**
+ * Quando arriva l'elenco del server (`null` = mai salvato). Una modifica fatta qui e non ancora inviata vince; altrimenti
+ * vale quello del server. Se il server non ha niente si inviano i preferiti che ci sono qui.
+ */
+export function unisciServer(stato: MenuSalvato, server: string[] | null): MenuSalvato {
+  if (stato.daInviare) return stato;
+  if (server === null) return stato.preferiti.length ? { ...stato, daInviare: true } : stato;
+  const preferiti = soloInterni(server);
+  return preferiti.join() === stato.preferiti.join() ? stato : { ...stato, preferiti };
 }
 
 const perApertura = (a: Recente, b: Recente) => b.t - a.t;
@@ -78,17 +91,19 @@ export function recentiInVista(recenti: Recente[], ammessa: (k: string) => boole
 
 export const chiaveMenu = (utente: string, azienda: string) => `eic-menu:v1:${utente}:${azienda}`;
 
+const interno = (k: unknown): k is string => typeof k === "string" && k.startsWith("/azienda/");
+const soloInterni = (voci: unknown) => (Array.isArray(voci) ? [...new Set(voci.filter(interno))] : []);
+
 /** Quello che è salvato, qualunque cosa ci sia scritta: un contenuto rovinato vale come vuoto. */
 export function interpreta(testo: string | null): MenuSalvato {
   if (!testo) return MENU_VUOTO;
   try {
     const letto = JSON.parse(testo) as Partial<MenuSalvato> | null;
-    const interno = (k: unknown): k is string => typeof k === "string" && k.startsWith("/azienda/");
-    const preferiti = Array.isArray(letto?.preferiti) ? [...new Set(letto.preferiti.filter(interno))] : [];
+    const preferiti = soloInterni(letto?.preferiti);
     const recenti = Array.isArray(letto?.recenti)
       ? letto.recenti.filter((r) => interno(r?.k) && Number.isFinite(r.da) && Number.isFinite(r.t))
       : [];
-    return { preferiti, recenti };
+    return letto?.daInviare === true ? { preferiti, recenti, daInviare: true } : { preferiti, recenti };
   } catch {
     return MENU_VUOTO;
   }

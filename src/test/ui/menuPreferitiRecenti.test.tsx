@@ -6,17 +6,29 @@ import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
-import { useMenuPersonale, useSegnaRecenti } from "@/hooks/useMenuPersonale";
+import { useAllineaPreferiti, useMenuPersonale, useSegnaRecenti } from "@/hooks/useMenuPersonale";
 import { MAX_PREFERITI } from "@/lib/menu/menuPersonale";
 import { macroAreas } from "@/lib/sidebarConfig";
 
 const ORDINE = "11111111-1111-4111-8111-111111111111";
-const s = vi.hoisted(() => ({ utente: "u1", azienda: "a1", errore: false, avviso: vi.fn(), ordini: [] as { id: string; company_id: string; order_code: string; description: string }[] }));
+const s = vi.hoisted(() => ({ utente: "u1", azienda: "a1", errore: false, avviso: vi.fn(), server: {} as Record<string, string[]>, senzaTabella: false, invii: 0, ordini: [] as { id: string; company_id: string; order_code: string; description: string }[] }));
 vi.mock("sonner", () => ({ toast: { info: s.avviso } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: s.utente }, effectiveCompany: { id: s.azienda } }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => {
+    from: (tabella: string) => {
+      if (tabella === "menu_preferiti") {
+        const filtri: string[] = [];
+        const errore = () => (s.senzaTabella ? new Error("tabella assente") : null);
+        const m = {
+          select: () => m, eq: (_c: string, v: string) => { filtri.push(v); return m; },
+          maybeSingle: async () => { const voci = s.server[filtri.join()]; return { data: errore() || !voci ? null : { voci }, error: errore() }; },
+          upsert: async (r: { user_id: string; company_id: string; voci: string[] }) => {
+            s.invii += 1; if (!s.senzaTabella) s.server[[r.user_id, r.company_id].join()] = r.voci; return { error: errore() };
+          },
+        };
+        return m;
+      }
       let azienda = "";
       const q = {
         select: () => q, is: () => q, eq: (_c: string, v: string) => { azienda = v; return q; },
@@ -37,6 +49,7 @@ function Menu({ vietate, pronto }: { vietate: string[]; pronto: boolean }) {
   const voci = tutte.filter((v) => !vietate.includes(v.url));
   const menu = useMenuPersonale(voci, pronto);
   useSegnaRecenti(voci, pronto);
+  useAllineaPreferiti(pronto);
   return <>
     <PreferitiRecenti menu={menu} soloIcone={false} />
     <div data-testid="voci">{tutte.map((v) => <StellaPreferito key={v.url} nome={v.title} preferito={menu.ePreferito(v.url)} onClick={() => menu.alterna(v.url)} />)}</div>
@@ -53,7 +66,7 @@ const stella = (nome: string) => within(screen.getByTestId("voci")).getByRole("b
 
 beforeEach(() => {
   window.matchMedia ??= (() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as never;
-  localStorage.clear(); qc = client(); Object.assign(s, { utente: "u1", azienda: "a1", errore: false }); s.avviso.mockClear();
+  localStorage.clear(); qc = client(); Object.assign(s, { utente: "u1", azienda: "a1", errore: false, server: {}, senzaTabella: false, invii: 0 }); s.avviso.mockClear();
   s.ordini = [{ id: ORDINE, company_id: "a1", order_code: "C-12", description: "Appartamento Giordano" }];
 });
 afterEach(cleanup);
@@ -132,4 +145,36 @@ it("sul dispositivo non finiscono nomi di clienti o commesse", async () => {
   await waitFor(() => { vai(`/azienda/ordini/${ORDINE}`); expect(gruppo("Aperti di recente")).toBeInTheDocument(); });
   await screen.findByRole("link", { name: "Appartamento Giordano" });
   expect(Object.values(localStorage).join()).not.toContain("Giordano");
+});
+
+it("i preferiti messi qui si ritrovano su un altro dispositivo, e più stelle di fila sono un invio solo", async () => {
+  const { unmount } = render(albero());
+  fireEvent.click(stella("Magazzino")); fireEvent.click(stella("Commesse"));
+  await waitFor(() => expect(s.server["u1,a1"]).toEqual(["/azienda/magazzino", "/azienda/ordini"]), { timeout: 3000 });
+  expect(s.invii).toBe(1);
+  unmount(); localStorage.clear(); qc = client();
+  render(albero());
+  await waitFor(() => expect(nomi("Preferiti")).toEqual(["Magazzino", "Commesse"]));
+  expect(s.invii).toBe(1);
+});
+
+it("un preferito tolto altrove sparisce anche qui", async () => {
+  localStorage.setItem("eic-menu:v1:u1:a1", '{"preferiti":["/azienda/ordini","/azienda/magazzino"],"recenti":[]}');
+  s.server["u1,a1"] = ["/azienda/ordini"];
+  render(albero());
+  await waitFor(() => expect(nomi("Preferiti")).toEqual(["Commesse"]));
+  expect(s.invii).toBe(0);
+});
+
+it("se il server non risponde i preferiti restano qui, e partono quando torna", async () => {
+  s.senzaTabella = true;
+  const { unmount } = render(albero());
+  fireEvent.click(stella("Magazzino"));
+  await new Promise((r) => setTimeout(r, 700));
+  expect(nomi("Preferiti")).toEqual(["Magazzino"]);
+  expect(s.invii).toBe(0);
+  unmount(); qc = client(); s.senzaTabella = false; s.server["u1,a1"] = ["/azienda/ordini"];
+  render(albero());
+  await waitFor(() => expect(s.server["u1,a1"]).toEqual(["/azienda/magazzino"]), { timeout: 3000 });
+  expect(nomi("Preferiti")).toEqual(["Magazzino"]);
 });

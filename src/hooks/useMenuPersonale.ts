@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, UserRound, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { macroAreas, type NavItem } from "@/lib/sidebarConfig";
 import {
   alternaPreferito, chiaveMenu, interpreta, MAX_PREFERITI, MENU_VUOTO, paginaDelMenu, recentiInVista, schedaDaIndirizzo,
-  segnaAperta, type MenuSalvato, type TipoScheda,
+  segnaAperta, unisciServer, type MenuSalvato, type TipoScheda,
 } from "@/lib/menu/menuPersonale";
 
 /** Le voci del gruppo in cima (Attività, Email, Chat…) sono già sempre in vista: qui non servono. */
@@ -96,6 +96,64 @@ export function useMenuPersonale(voci: NavItem[], pronto: boolean, quantiRecenti
   }, [chiave, voce, t]);
 
   return { preferiti, recenti, accesa, voce, ePreferito, alterna };
+}
+
+// La tabella non è ancora in types.ts: ci entra quando la migrazione `menu_preferiti` viene applicata.
+const tabella = () => supabase.from("menu_preferiti" as never);
+
+/** Un invio alla volta: due insieme potrebbero arrivare nell'ordine sbagliato. */
+let invio: Promise<void> = Promise.resolve();
+
+/**
+ * Tiene i preferiti uguali su tutti i dispositivi della persona. Va montato una volta sola. Se il server non risponde (o
+ * la tabella non c'è ancora) restano su questo dispositivo, e la modifica parte alla prossima lettura riuscita.
+ */
+export function useAllineaPreferiti(attivo: boolean) {
+  const { user, effectiveCompany } = useAuth();
+  const utente = user?.id;
+  const azienda = effectiveCompany?.id;
+  const { chiave, salvato } = useMenuSalvato();
+  const { data: server, dataUpdatedAt } = useQuery({
+    queryKey: ["menu-preferiti", utente, azienda],
+    enabled: attivo && !!chiave,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+    meta: { silent: true }, // se fallisce valgono quelli del dispositivo: niente avviso
+    queryFn: async (): Promise<{ voci: string[] | null }> => {
+      const { data, error } = await tabella().select("voci").eq("user_id", utente!).eq("company_id", azienda!).maybeSingle();
+      if (error) throw error;
+      return { voci: (data as { voci: string[] } | null)?.voci ?? null };
+    },
+  });
+  useEffect(() => {
+    if (!chiave || !server) return;
+    const ora = leggi(chiave);
+    const dopo = unisciServer(ora, server.voci);
+    if (dopo !== ora) scrivi(chiave, dopo);
+  }, [chiave, server, dataUpdatedAt]);
+
+  const qc = useQueryClient();
+  const daInviare = !!server && !!salvato.daInviare;
+  const elenco = JSON.stringify(salvato.preferiti);
+  useEffect(() => {
+    if (!daInviare || !chiave || !utente || !azienda) return;
+    // Mezzo secondo di attesa: più stelle toccate di fila sono un invio solo.
+    const attesa = setTimeout(() => {
+      const voci = JSON.parse(elenco) as string[];
+      invio = invio.then(async (): Promise<void> => {
+        const { error } = await tabella().upsert({ user_id: utente, company_id: azienda, voci } as never, { onConflict: "user_id,company_id" });
+        if (error) return;
+        // Una lettura partita prima dell'invio porterebbe indietro l'elenco vecchio.
+        await qc.cancelQueries({ queryKey: ["menu-preferiti", utente, azienda] });
+        qc.setQueryData(["menu-preferiti", utente, azienda], { voci });
+        const ora = leggi(chiave);
+        // Se nel frattempo è cambiato ancora resta da inviare.
+        if (JSON.stringify(ora.preferiti) === elenco) scrivi(chiave, { preferiti: ora.preferiti, recenti: ora.recenti });
+      }).catch(() => { });
+    }, 500);
+    return () => clearTimeout(attesa);
+  }, [daInviare, chiave, utente, azienda, elenco, qc, dataUpdatedAt]);
 }
 
 /** Segna la pagina o la scheda aperta. Va montato una volta sola, con le voci che l'utente può aprire. */

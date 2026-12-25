@@ -75667,7 +75667,7 @@ const dizionario: Dizionario = {
   "Pulisci filtri e ricerca": "Hap filtre dhe kërkim",
   "Nascondi cartelle": "Fshij fushat",
   "Tutto il Drive": "Të gjitha Drive",
-  "Preferiti": "Përdoruesit e preferuar",
+  "Preferiti": "Të preferuarat",
   "Possibili copie": "Kopje të mundshme",
   "Tempo di lettura dei dati, esclusa la visualizzazione": "Koha e leximit të të dhënave, pa shikim",
   "Primi allegati": "Përdoruesit e parashëm",

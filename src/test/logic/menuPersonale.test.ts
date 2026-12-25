@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { macroAreas } from "@/lib/sidebarConfig";
 import {
   alternaPreferito, chiaveMenu, interpreta, MENU_VUOTO, paginaDelMenu, recentiInVista, schedaDaIndirizzo, segnaAperta,
-  type MenuSalvato,
+  unisciServer, type MenuSalvato,
 } from "@/lib/menu/menuPersonale";
 
 const A = "/azienda/ordini/11111111-1111-4111-8111-111111111111";
@@ -23,6 +23,26 @@ describe("preferiti del menu", () => {
   it("un contenuto rovinato vale come vuoto e un indirizzo esterno non entra", () => {
     for (const x of [null, "", "{", "null", "[]", '{"preferiti":3,"recenti":[null]}']) expect(interpreta(x)).toEqual(MENU_VUOTO);
     expect(interpreta('{"preferiti":["https://altrove.test","/admin/aziende","/azienda/ordini","/azienda/ordini"]}').preferiti).toEqual(["/azienda/ordini"]);
+  });
+});
+
+describe("preferiti su più dispositivi", () => {
+  const O = "/azienda/ordini", M = "/azienda/magazzino";
+  const qui = (preferiti: string[], daInviare?: boolean): MenuSalvato => ({ ...apri(A), preferiti, ...(daInviare ? { daInviare } : {}) });
+  it("vale l'elenco del server, e i recenti di questo dispositivo restano", () => {
+    expect(unisciServer(qui([O]), [M, O])).toEqual(qui([M, O]));
+    expect(unisciServer(qui([O]), [])).toEqual(qui([]));
+    const uguale = qui([O]);
+    expect(unisciServer(uguale, [O])).toBe(uguale);
+  });
+  it("una modifica non ancora inviata non viene sovrascritta, nemmeno dopo aver chiuso l'app", () => {
+    const mia = interpreta(JSON.stringify(alternaPreferito(qui([O]), M)));
+    expect(unisciServer(mia, [O])).toBe(mia);
+    expect(mia).toMatchObject({ preferiti: [O, M], daInviare: true });
+  });
+  it("la prima volta manda al server quelli che ci sono già qui, e se non ce ne sono non scrive", () => {
+    expect(unisciServer(qui([O]), null)).toEqual(qui([O], true));
+    expect(unisciServer(MENU_VUOTO, null)).toBe(MENU_VUOTO);
   });
 });
 
