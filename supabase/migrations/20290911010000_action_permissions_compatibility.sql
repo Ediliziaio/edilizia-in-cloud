@@ -96,8 +96,12 @@ BEGIN
  IF protected_changed AND current_user NOT IN ('postgres','supabase_admin','service_role') THEN
   RAISE EXCEPTION 'Usa il salvataggio verificato delle autorizzazioni.' USING ERRCODE='42501';
  END IF;
- IF protected_changed AND NOT private.authorization_validate_policy(NEW.action_permissions) THEN
-  RAISE EXCEPTION 'Configurazione delle autorizzazioni non valida.' USING ERRCODE='22023';
+ -- IF annidato: in un AND Postgres controlla comunque il permesso di eseguire la funzione, e chi non ce l'ha
+ -- (browser e servizio) non potrebbe più creare nessuna persona, anche senza regole.
+ IF protected_changed THEN
+  IF NOT private.authorization_validate_policy(NEW.action_permissions) THEN
+   RAISE EXCEPTION 'Configurazione delle autorizzazioni non valida.' USING ERRCODE='22023';
+  END IF;
  END IF;
  IF TG_OP='UPDATE' THEN
   SELECT jsonb_object_agg(key,value) INTO before_data FROM jsonb_each(to_jsonb(OLD))
@@ -113,6 +117,8 @@ BEGIN
  RETURN NEW;
 END $function$;
 REVOKE ALL ON FUNCTION private.authorization_guard_staff_write() FROM PUBLIC,anon,authenticated;
+-- Il servizio può scrivere una regola (sopra): deve poterla anche far controllare. Funzione pura, non legge dati.
+GRANT EXECUTE ON FUNCTION private.authorization_validate_policy(jsonb) TO service_role;
 DROP TRIGGER IF EXISTS zz_authorization_policy_write ON public.staff_permissions;
 CREATE TRIGGER zz_authorization_policy_write BEFORE INSERT OR UPDATE ON public.staff_permissions
  FOR EACH ROW EXECUTE FUNCTION private.authorization_guard_staff_write();
