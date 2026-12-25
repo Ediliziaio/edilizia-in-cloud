@@ -632,7 +632,7 @@ export function buildQualityChecks({
   if (periodoLabel !== "Anno completo")
     checks.push({ id: "periodo", label: tr("Periodo parziale"), description: tr("Confrontalo con lo stesso periodo dell'anno prima, non con un anno intero."), tone: "warning" });
   if (!hasCedolini)
-    checks.push({ id: "cedolini", label: tr("Cedolini non caricati"), description: tr("Il costo del personale viene dai costi registrati e può essere incompleto."), tone: "warning", href: "/azienda/personale", cta: tr("Apri il personale") });
+    checks.push({ id: "cedolini", label: tr("Cedolini non compresi"), description: tr("Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero."), tone: "warning", href: "/azienda/personale", cta: tr("Apri il personale") });
   if (ebitdaPctPil == null)
     checks.push({ id: "ricavi", label: tr("Nessun ricavo nel periodo"), description: tr("Le percentuali non sono disponibili."), tone: "warning" });
   else if (ebitdaPctPil > 45)

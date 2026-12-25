@@ -193,6 +193,9 @@ export function TabPianoIndustriale({ scenarioId, onClearScenarioFilter }: TabPi
   }
 
   if (baseQuery.isError && !whatIf) {
+    if ((baseQuery.error as { code?: string } | null)?.code === "42501") return (
+      <EmptyState title={t("Prossimi anni")} description={t("Non hai i permessi per questa operazione. Chiedi al titolare dell'azienda di darti l'accesso.")} />
+    );
     return <ErrorBlock onRetry={() => baseQuery.refetch()} />;
   }
 

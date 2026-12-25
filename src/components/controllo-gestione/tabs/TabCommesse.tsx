@@ -217,7 +217,7 @@ export function TabCommesse({ anno }: Props) {
       )}
       {/* KPI bar */}
       <p className="text-xs text-muted-foreground">
-        {t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
+        {(kpi.n_anno ?? kpi.n_commesse) === 1 ? t("1 commessa aperta nel {anno}", { anno }) : t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
         {(kpi.n_pregresso ?? 0) > 0 && <>{" "}{t("+ {n} degli anni prima ancora da chiudere", { n: kpi.n_pregresso ?? 0 })}</>}.{" "}{t("Clicca una riga per aprirla.")}
       </p>
       <StrisciaNumeri>

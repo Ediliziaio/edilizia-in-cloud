@@ -82315,5 +82315,8 @@ const dizionario: Dizionario = {
   "Amministrativi": "Administrative",
   "EBITDA": "EBITDA",
   "Scarica in CSV": "Download in CSV",
+  "Cedolini non compresi": "Payslips not included",
+  "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "They are not uploaded, or your permissions don't show them: staff cost may be incomplete and profit higher than it really is.",
+  "1 commessa aperta nel {anno}": "1 job opened in {anno}",
 };
 export default dizionario;

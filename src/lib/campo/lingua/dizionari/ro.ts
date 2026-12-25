@@ -82597,5 +82597,8 @@ const dizionario: Dizionario = {
   "Amministrativi": "Administrative",
   "EBITDA": "EBITDA",
   "Scarica in CSV": "Descarcă în CSV",
+  "Cedolini non compresi": "Fluturașii de salariu nu sunt incluși",
+  "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "Nu sunt încărcați sau permisiunile tale nu îi arată: costul personalului poate fi incomplet, iar profitul mai mare decât cel real.",
+  "1 commessa aperta nel {anno}": "1 lucrare deschisă în {anno}",
 };
 export default dizionario;

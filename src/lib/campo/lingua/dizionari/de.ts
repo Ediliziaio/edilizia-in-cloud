@@ -82315,5 +82315,8 @@ const dizionario: Dizionario = {
   "Amministrativi": "Verwaltung",
   "EBITDA": "EBITDA",
   "Scarica in CSV": "Als CSV herunterladen",
+  "Cedolini non compresi": "Lohnabrechnungen nicht enthalten",
+  "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "Sie sind nicht hochgeladen oder deine Berechtigungen zeigen sie nicht: Die Personalkosten können unvollständig und der Gewinn höher als in Wirklichkeit sein.",
+  "1 commessa aperta nel {anno}": "1 Auftrag eröffnet {anno}",
 };
 export default dizionario;

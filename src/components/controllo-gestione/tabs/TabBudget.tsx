@@ -45,7 +45,7 @@ const SEM_BG = {
 function coloreScostamento(r: RigaBudget): string {
   if (r.scostamento === 0) return "text-muted-foreground";
   const migliora = r.piuEMeglio ? r.scostamento > 0 : r.scostamento < 0;
-  return migliora ? "text-emerald-700" : "font-semibold";
+  return migliora ? "text-emerald-700 dark:text-emerald-400" : "font-semibold";
 }
 
 export function TabBudget({ anno }: Props) {
@@ -163,7 +163,9 @@ export function TabBudget({ anno }: Props) {
                       </td>
                       <td className="px-3 py-2 text-right">
                         {v.scostamentoPct !== null ? (
-                          <span className={cn("text-xs font-medium tabular-nums", SEM_BG[v.semaforo])}>
+                          <span className={cn("text-xs font-medium tabular-nums",
+                            // Dentro la tolleranza ma dalla parte sbagliata: né verde né allarme.
+                            v.semaforo === "verde" && (v.piuEMeglio ? v.scostamentoPct < 0 : v.scostamentoPct > 0) ? "text-muted-foreground" : SEM_BG[v.semaforo])}>
                             {formatPct(v.scostamentoPct, 1, true)}
                           </span>
                         ) : (

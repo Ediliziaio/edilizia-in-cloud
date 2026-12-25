@@ -82577,5 +82577,8 @@ const dizionario: Dizionario = {
   "Amministrativi": "Administrative",
   "EBITDA": "EBITDA",
   "Scarica in CSV": "Shkarko në CSV",
+  "Cedolini non compresi": "Fletëpagesat nuk janë përfshirë",
+  "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "Nuk janë ngarkuar, ose lejet e tua nuk i shfaqin: kostoja e personelit mund të jetë e paplotë dhe fitimi më i lartë se i vërteti.",
+  "1 commessa aperta nel {anno}": "1 punë e hapur në {anno}",
 };
 export default dizionario;

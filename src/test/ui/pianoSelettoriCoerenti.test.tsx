@@ -6,7 +6,7 @@ import { TabPianoIndustriale } from "@/components/controllo-gestione/tabs/TabPia
 import { FilterBar, type CGFilters } from "@/components/controllo-gestione/FilterBar";
 import type { PianoResult, PianoPeriodo } from "@/hooks/controlloGestione/usePianoIndustriale";
 
-const state = vi.hoisted(() => ({ calls: vi.fn(), inCalcolo: false, result: null as unknown as PianoResult }));
+const state = vi.hoisted(() => ({ calls: vi.fn(), inCalcolo: false, errore: null as null | { code: string; message: string }, result: null as unknown as PianoResult }));
 vi.mock("@/hooks/controlloGestione/useScenari", () => ({ useScenari: () => ({ data: [
   { id: "base-id", scenario: "base", orizzonte_anni: 1, is_default: true },
   { id: "aggressivo-id", scenario: "aggressivo", orizzonte_anni: 1, is_default: false },
@@ -15,6 +15,7 @@ vi.mock("@/hooks/controlloGestione/useScenari", () => ({ useScenari: () => ({ da
 ], isLoading: false }) }));
 vi.mock("@/hooks/controlloGestione/usePianoIndustriale", () => ({ usePianoIndustriale: (id: string | null) => {
   state.calls(id);
+  if (state.errore) return { data: undefined as PianoResult | undefined, error: state.errore, isLoading: false, isError: true, isPlaceholderData: false, refetch: vi.fn() };
   return { data: state.result, isLoading: false, isError: false, isPlaceholderData: state.inCalcolo, refetch: vi.fn() };
 } }));
 vi.mock("@/components/controllo-gestione/ui/PianoChart", () => ({ PianoChart: (): null => null }));
@@ -26,6 +27,7 @@ vi.mock("@/components/controllo-gestione/ui/AssumptionEditor", () => ({ Assumpti
 beforeEach(() => {
   state.calls.mockClear();
   state.inCalcolo = false;
+  state.errore = null;
   const period: PianoPeriodo = { anno: 2025, t: 0, tipo: "consuntivo", ricavi: 1000, costi_var: 400, costi_fissi: 200, ebitda: 400, ammortamenti: 10, oneri_finanziari: 5, utile: 300, cespiti: 100, mezzi_propri: 200, debito_mlt: 50 };
   state.result = { meta: { company_id: "demo", scenario: "base", assumption_id: "base-id", anno_base: 2025, orizzonte: 1, tasso_debito_pct: 4, aliquota_imposte_pct: 28 }, periodi: [period, { ...period, anno: 2026, t: 1, tipo: "proiezione" }] };
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -79,4 +81,10 @@ it("mentre ricalcola restano i pulsanti ma non i numeri dello scenario di prima"
   expect(screen.getByText("Ricalcolo in corso…")).toBeInTheDocument();
   expect(screen.queryByText("Ricavi 2026")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /Scarica/ })).not.toBeInTheDocument();
+});
+it("a chi non ha il permesso lo dice, invece di invitare a riprovare", () => {
+  state.errore = { code: "42501", message: "Permesso negato" };
+  setup();
+  expect(screen.getByText(/Non hai i permessi per questa operazione/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Riprova" })).not.toBeInTheDocument();
 });
