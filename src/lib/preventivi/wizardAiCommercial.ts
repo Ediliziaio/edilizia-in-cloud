@@ -17,6 +17,8 @@ export type WizardAiCommercialDraft = QuoteDraft & {
   nativeTax?: { significantGoods: boolean; significantLineIds: string[] };
   /** Voci in detrazione: nella chat hanno la quantità senza segno, nei totali si sottraggono. */
   detrazioni?: readonly string[];
+  /** Nel computo una voce in «%» vale quantità × prezzo / 100. I preventivatori di settore non lo fanno: il riepilogo segue il loro conto. */
+  percentualiSuCento?: boolean;
 };
 
 /** Same NET prices and native calculator as the wizard. No LLM arithmetic,
@@ -28,14 +30,17 @@ export function wizardAiCommercial(doc: ChatDocument, metadata: WizardAiCommerci
     vat_rate: oldIds.has(item.client_temp_id) ? item.vat_rate : defaultVat }));
   const works = items.filter(item => !item.is_optional && !['nota', 'subtotale', 'sconto'].includes(item.item_category));
   const inDetrazione = new Set(metadata.detrazioni);
-  const quantitaConSegno = (item: typeof items[number]) => inDetrazione.has(item.client_temp_id ?? '') && item.quantity > 0 ? -item.quantity : item.quantity;
+  const quantitaDaSommare = (item: typeof items[number]) => {
+    const quantita = metadata.percentualiSuCento && item.quantity != null && item.unit_of_measure?.trim() === '%' ? item.quantity / 100 : item.quantity;
+    return inDetrazione.has(item.client_temp_id ?? '') && quantita > 0 ? -quantita : quantita;
+  };
   const manualPrice = typeof metadata.prezzoManuale === 'number' && metadata.prezzoManuale > 0;
-  const classic = calcolaTotaliPreventivo(items.map(item => ({ ...item, quantity: quantitaConSegno(item), vat_rate: item.vat_rate ?? 0 })), 0, metadata.discountPercent ?? 0, metadata.prezzoManuale, metadata.prezzoManualeIvaPct);
+  const classic = calcolaTotaliPreventivo(items.map(item => ({ ...item, quantity: quantitaDaSommare(item), vat_rate: item.vat_rate ?? 0 })), 0, metadata.discountPercent ?? 0, metadata.prezzoManuale, metadata.prezzoManualeIvaPct);
   const partial = !manualPrice && !classic.progressivo.totaleCompleto;
   const taxPending = partial || (manualPrice ? metadata.prezzoManualeIvaPct == null : works.some(item => item.vat_rate == null) || !works.length);
   // Computo PDFs round the gross total before deriving VAT, unlike the classic
   // multi-rate engine. Dispatch to the actual engine, including its cent rules.
-  const nativeRows = works.map(item => ({ id:item.client_temp_id, progressione_dati:item.progressione_dati, capitolo_nome: '', quantita: quantitaConSegno(item), prezzo_unitario: item.unit_price, sconto_pct: item.discount_percent, costo_materiali: 0, costo_manodopera: 0,
+  const nativeRows = works.map(item => ({ id:item.client_temp_id, progressione_dati:item.progressione_dati, capitolo_nome: '', quantita: quantitaDaSommare(item), prezzo_unitario: item.unit_price, sconto_pct: item.discount_percent, costo_materiali: 0, costo_manodopera: 0,
     bene_significativo: metadata.nativeTax?.significantLineIds.includes(item.client_temp_id ?? '') ?? false }));
   const nativeOptions = { sconto_pct: metadata.discountPercent ?? 0, iva_pct: defaultVat ?? 0, prezzo_manuale: metadata.prezzoManuale,
     iva_beni_significativi: module === 'ristrutturazione' && metadata.nativeTax?.significantGoods };

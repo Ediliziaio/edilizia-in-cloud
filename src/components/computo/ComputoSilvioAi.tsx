@@ -138,7 +138,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
   const commerciale: WizardAiCommercialDraft = {
     clientName: bozza.committente, discountPercent: 0, prezzoManuale: null, prezzoManualeIvaPct: aliquota,
     nativeTax: { significantGoods: false, significantLineIds: [] },
-    detrazioni: bozza.voci.filter(v => v.detrazione).map(v => v.id),
+    detrazioni: bozza.voci.filter(v => v.detrazione).map(v => v.id), percentualiSuCento: true,
     items: seme.base.map((r): QuoteItemPro => ({ client_temp_id: r.id, item_type: "service", item_category: "posa", name: r.descrizione,
       description: r.descrizione, quantity: r.quantita, unit_of_measure: r.unita_misura, unit_price: r.prezzo_unitario,
       discount_percent: 0, vat_rate: aliquota, prezzo_acquisto: 0, mostra_nel_pdf: true, is_optional: false, sort_order: r.ordine })),
