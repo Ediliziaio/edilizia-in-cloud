@@ -282,6 +282,8 @@ Deno.serve(conMetriche("public-checkout", async (req) => {
       const params = new URLSearchParams({
         customer: stripeCustomerId,
         mode: "subscription",
+        // Chi ha un codice promo lo scrive nella pagina di Stripe.
+        allow_promotion_codes: "true",
         "line_items[0][price_data][currency]": "eur",
         "line_items[0][price_data][unit_amount]": String(Math.round(priceEur * 100)),
         "line_items[0][price_data][recurring][interval]": billingPeriod === "yearly" ? "year" : "month",
