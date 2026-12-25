@@ -389,6 +389,35 @@ GET e gli embed (`lib/orders/protectedPhaseRequests.ts`). Le scritture restano s
 - Niente regola restrittiva sulle righe per proteggerle: il 12/11 una restrittiva su `orders`
   ha svuotato 61 regole di altre tabelle.
 
+## Gli importi delle varianti
+
+**A che punto è (25/12/2026).** Online tutto tranne `importi_varianti_colonne`, che aspetta in `supabase/migrations-pending/`: serve
+prima una versione nuova dell'app per telefono, perché quella installata ha il codice vecchio e legge dalla tabella. Finché non è
+applicata la tabella grezza risponde ancora, ma il codice nuovo segue già le regole qui sotto. Chi la applica toglie questo paragrafo.
+
+Dalla migrazione `importi_varianti_colonne` è la stessa regola delle fasi, su tre tabelle. Il ruolo `authenticated` ha il GRANT di SELECT per colonna, tutto tranne:
+- `ordini_variazione`: `impatto_economico`, `descrizione` (nel testo ci sono i prezzi delle voci), `firma_token` (il link apre il
+  documento col prezzo) e `note_interne`. Il browser le legge da `ordini_variazione_visibili`: stesse righe, l'importo e il link solo
+  a chi ha «Venduto e importi», agli altri la descrizione coi trattini; le note interne solo a chi lavora nell'azienda, mai al cliente.
+  Lo fa da sé il client (`lib/orders/protectedVariationRequests.ts`).
+- `order_variation_workspaces` (`content`, `context`) e `order_variation_documents` (`public_terms`, `context`): bozze e documenti li dà
+  solo la funzione `variante-commessa`, coi filtri di `lib/orders/variationImporti.ts` e `variationCosti.ts`.
+
+Quindi:
+- Un `select("*")`, un `.insert(…).select()` vuoto o un `returning *` sulla tabella grezza falliscono per **tutti**, amministratori compresi.
+- Una funzione SQL non definer, una vista invoker o una edge function col token dell'utente legge dalla vista, non dalla tabella.
+- Chi non vede gli importi può scrivere la bozza: quando salva, il server rimette i prezzi che non gli ha mandato (`conImportiSalvati`).
+  Prezzo, PDF, invio e «Accettala tu» li fa chi gli importi li vede.
+- Un importo che non arriva si mostra «—», mai 0,00 €, e non entra nelle somme come zero.
+- La regola che toglie le cifre dai testi è scritta due volte, `testoSenzaImporti` (app) e `private.testo_senza_importi` (database): si
+  cambiano insieme, `variantiImportiProtetti.test.ts` le confronta.
+- Una colonna nuova su queste tabelle si apre rilanciando le due migrazioni `importi_varianti_protetti` e `importi_varianti_colonne`.
+- **Al cliente del portale** arrivano solo le varianti in attesa, approvate e rifiutate, e le annullate che gli erano state mandate
+  (hanno il link): mai una bozza. Lo decide la regola `ordini_variazione_cliente_select` (`varianti_portale_cliente`), non la pagina.
+- Gli stati di una variante stanno in `lib/orders/statiVariante.ts`, uguali al vincolo del database: `variantiPortaleCliente.test.tsx`
+  diventa rossa se il portale ne usa un altro o se l'elenco non è più quello del vincolo. Fino al 24/12/2026 il portale cercava
+  «inviata», «da_firmare»: «Leggi e firma» non compariva mai.
+
 ## Lo stato di un materiale non è `order_items.status`
 
 `order_items.status` è quello scritto a mano: l'ordine d'acquisto e la bolla non lo aggiornano. Merce ordinata e arrivata
