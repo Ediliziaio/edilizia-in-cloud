@@ -217,6 +217,11 @@ it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi
 });
 
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
+  "Programmazione — schede e assegnazione": [
+    "src/components/programmazione/AssegnaVeloce.tsx",
+    "src/components/programmazione/ProgrammazioneGiornata.tsx",
+    "src/components/programmazione/VistaLavagna.tsx",
+  ],
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
     "src/components/ui/table-pagination.tsx",

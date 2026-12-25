@@ -100,7 +100,9 @@ describe("una fonte che non risponde", () => {
   it("un'uscita arrivata dopo le mie modifiche si offre anche se la giornata è già salvata", () => {
     dati({ daBozza: false, modificata: true, uscite: [{ id: "sop-1", tipo: "sopralluogo", titolo: "Rossi", codice: null, indirizzo: null, punto: null, inizio: null, fine: null, persone: [], note: null, orderId: null }] });
     pagina();
-    expect(screen.getByText(/1 assistenza o sopralluogo non ancora nella giornata/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "1 assistenza o sopralluogo non ancora nella giornata" }));
+    expect(screen.getByText(/Le assegnazioni già preparate restano conservate/)).toBeVisible();
+    expect(within(screen.getByRole("dialog")).getByRole("listitem")).toHaveTextContent("Rossi");
   });
 });
 
