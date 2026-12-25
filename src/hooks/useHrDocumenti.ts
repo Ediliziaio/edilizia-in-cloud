@@ -3,7 +3,7 @@ import {verificaLeggibilitaPersonale} from "@/lib/documenti/leggibilitaPersonale
 import {personaleLocaleApi} from "@/lib/personale/localeApi";
 import {unisciDocumenti} from "@/lib/personale/documentiRegistro";
 import type {RigaRegistro,DocumentoLocale} from "@/lib/personale/registroEdile";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrDocumento } from "@/types/hrDocumenti";
@@ -188,6 +188,8 @@ export function useDeleteHrDocumento(profiloId: string) {
 }
 
 async function leggiRegistroDocumenti(company:string,profile:string){return (await leggiRegistroPersonale(company,profile,true)).filter(r=>r.tipo==='documento') as RigaRegistro<DocumentoLocale>[];}
+/** Dopo un caricamento fuori dalla scheda: elenchi, scadenze e qualifiche si rileggono come fa la scheda. */
+export function rileggiDocumentiPersona(qc:QueryClient){for(const chiave of ["hr-documenti","hr-scadenze-counts","hr-scadenze-azienda","qualifiche-addetto","addetti-qualifiche-commessa","pos-riesame-proprio"])void qc.invalidateQueries({queryKey:[chiave]});}
 /** La stessa scrittura della scheda, per chi carica documenti di una persona appena creata. */
 export const salvaDocumentoPersona=(company:string,profile:string,doc:Partial<HrDocumento>)=>salvaDocumentoRegistro(company,profile,doc);
 async function salvaDocumentoRegistro(company:string,profile:string,doc:Partial<HrDocumento>){

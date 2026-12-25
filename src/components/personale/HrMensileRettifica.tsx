@@ -149,11 +149,11 @@ export function HrMensileRettifica({ profiloId, giorno, cella, cantieri, inizial
       </div>}
       <div className="space-y-1 sm:col-span-3">
         <Label htmlFor={`${id}-entrata`}>{t("Entrata consolidata")}</Label>
-        <Input id={`${id}-entrata`} type="time" disabled={assente} value={assente ? "" : entrata} onChange={event => setEntrata(event.target.value)} />
+        <Input id={`${id}-entrata`} type="time" required={!assente && !!uscita} disabled={assente} value={assente ? "" : entrata} onChange={event => setEntrata(event.target.value)} />
       </div>
       <div className="space-y-1 sm:col-span-3">
         <Label htmlFor={`${id}-uscita`}>{t("Uscita consolidata")}</Label>
-        <Input id={`${id}-uscita`} type="time" disabled={assente} value={assente ? "" : uscita} onChange={event => setUscita(event.target.value)} />
+        <Input id={`${id}-uscita`} type="time" required={!assente && !!entrata} disabled={assente} value={assente ? "" : uscita} onChange={event => setUscita(event.target.value)} />
       </div>
       <div className="space-y-1 sm:col-span-6">
         <Label htmlFor={`${id}-motivo`}>{t("Motivo della rettifica")}</Label>
