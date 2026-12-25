@@ -10,8 +10,11 @@ export interface Tender {
  timezone:string;deadline_utc_offset?:number|null; description:string; source:string; revision:number; created_at:string;
 }
 export interface Lot { id:string; company_id:string; tender_id:string; code:string; title:string; amount:number }
+export type EsitoGara='vinta'|'persa'|'annullata';
+export const esitoLabels:Record<EsitoGara,string>={vinta:'Vinta',persa:'Persa',annullata:'Annullata'};
 export interface Participation {
  id:string; company_id:string; tender_id:string; stage:Stage; decision:'approfondisci'|'partecipa'|'non_partecipare';
+ esito_tipo?:EsitoGara|null;importo_aggiudicato?:number|null;order_id?:string|null;
  technical_review_note?:string;decision_reason:string; responsible:string; outcome:string; revision:number; created_at:string;
 }
 export interface Evidence {

@@ -13,7 +13,7 @@ import { dateLabel, money } from '../domain';
 import { calendarDate } from '../operations';
 import { MatchExplanation } from '../journey/CommercialProfile';
 import { activeTenderDocuments } from '../tender-ux';
-import { stageLabels, type Participation, type Tender } from '../types';
+import { esitoLabels, stageLabels, type Participation, type Tender } from '../types';
 import { archiveLabels, archiveStatus, inOpportunityScope, opportunityKinds } from './opportunity-pipeline';
 import { PreferenceActions } from './SearchTools';
 import { adatta, cosaManca, scadenza } from './tender-list';
@@ -24,6 +24,7 @@ const TESTO: Record<TonoStato, string> = { verde: 'text-emerald-700 dark:text-em
 export const garaHref = (tender: Tender, participation?: Participation) => participation ? `/azienda/gare/partecipazioni/${participation.id}` : `/azienda/gare/procedure/${tender.id}`;
 export function statoGara(tender: Tender, participation?: Participation) {
  if (participation?.stage === 'non_partecipare') return 'Scartata';
+ if (participation?.esito_tipo) return esitoLabels[participation.esito_tipo];
  if (participation && !['esito', 'ritirata'].includes(participation.stage)) return stageLabels[participation.stage];
  return inOpportunityScope('concluse', tender, participation) ? archiveLabels[archiveStatus(tender, participation)] : 'Da valutare';
 }

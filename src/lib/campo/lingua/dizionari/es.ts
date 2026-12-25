@@ -17649,6 +17649,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Encargo creado, mediciones por cargar en la pestaña Mediciones",
   "Commessa creata, collegamento fattura da completare": "Encargo creado, vinculación de la factura por completar",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "No crees otro encargo. Abre el detalle de la factura y vincula el que acabas de guardar.",
+  "Commessa creata, ma non è collegata alla gara": "Encargo creado, pero no está vinculado a la licitación",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "No crees otro: vincúlalo desde la licitación, en el paso «Esito». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Encargo creado, pero no ha entrado en el encargo general",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "No crees otro: ábrelo desde el general con «Vincular encargos».",
   "Commessa creata, dati appalto da completare": "Encargo creado, datos de la contrata por completar",

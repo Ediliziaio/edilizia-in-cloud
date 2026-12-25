@@ -38,7 +38,7 @@ function WorkspaceSkeleton() {
  );
 }
 
-interface WorkspaceValue { member:Member; api:GareApi; data:Workspace; canEdit:boolean; canApprove:boolean; refresh:()=>Promise<void> }
+interface WorkspaceValue { member:Member; api:GareApi; data:Workspace; canEdit:boolean; canApprove:boolean; /** Consegna, ricevute ed esito: accesi solo quando il database li accetta. */ consegna:boolean; refresh:()=>Promise<void> }
 const Context=createContext<WorkspaceValue|null>(null);
 export function WorkspaceProvider({member,client,children,summary}:{summary?:boolean;member:Member;client:SupabaseClient;children:ReactNode}) {
  const cache=useQueryClient();
@@ -50,6 +50,7 @@ export function WorkspaceProvider({member,client,children,summary}:{summary?:boo
   staleTime:10_000
  });
  const detail=useQuery({queryKey:[...root,'detail'],queryFn:()=>api.workspacePart(true),enabled:summary===false,staleTime:10_000});
+ const consegna=useQuery({queryKey:['gare-consegna-attiva',member.company_id],queryFn:()=>api.consegnaAttiva(),staleTime:Infinity}).data===true;
  const data=useMemo(()=>{
   if(!query.data || (summary===false&&!detail.data))return;
   return {exports:[],drafts:[],economicScenarios:[],audit:[],technicalLibrary:[],...query.data,...(summary===false?detail.data:{})} as Workspace;
@@ -59,6 +60,6 @@ export function WorkspaceProvider({member,client,children,summary}:{summary?:boo
  const failed=query.isError?query:summary===false&&detail.isError?detail:null;
  const failure=failed&&<div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4" role="alert"><h2 className="font-semibold">{data?'Aggiornamento non riuscito. Sono visibili gli ultimi dati caricati.':'Dati non disponibili'}</h2><p className="my-2 text-sm">{failed.error.message}</p><button className="underline" disabled={failed.isFetching} onClick={()=>failed.refetch()}>{failed.isFetching?'Aggiornamento…':'Riprova'}</button></div>;
  if(!data)return failure;
- return <Context.Provider value={{member,api,data,canEdit:['admin','editor'].includes(member.role),canApprove:false,refresh}}>{failure}{children}</Context.Provider>;
+ return <Context.Provider value={{member,api,data,canEdit:['admin','editor'].includes(member.role),canApprove:consegna&&['admin','reviewer'].includes(member.role),consegna,refresh}}>{failure}{children}</Context.Provider>;
 }
 export function useWorkspace(){const ctx=useContext(Context);if(!ctx)throw new Error('Workspace gare mancante');return ctx;}
