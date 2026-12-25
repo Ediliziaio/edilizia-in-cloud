@@ -1192,7 +1192,7 @@ export default function GlobalErrors() {
           ordine delle altre schede (prima la barra veniva sopra il riepilogo). */}
       <TestataScheda
         icona={AlertTriangle} titolo={t("Anomalie operative")}
-        altre={[{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: exportFilteredCsv, disabled: filtered.length === 0 }]}
+        altre={[{ gruppo: t("Esporta"), soloComputer: true, etichetta: "CSV (Excel)", icona: FileDown, onSelect: exportFilteredCsv, disabled: filtered.length === 0 }]}
         nuovo={canEdit ? { etichetta: t("Nuova anomalia"), onClick: () => setCreating(true) } : undefined}
       />
 

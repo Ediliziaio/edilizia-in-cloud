@@ -967,7 +967,7 @@ export default function ProgrammazioneGiornata() {
         {vistaDellaGiornata && promemoria === "pubblica" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>{dati.server?.esiste === false ? "Per domani c'è solo una proposta, non ancora salvata: gli operai non la vedono." : "Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora."}</span>
-            <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
+            <button type="button" onClick={() => void pubblica()} className="shrink-0 rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
 

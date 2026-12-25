@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import {useState} from "react";
-import {cleanup,render,screen,fireEvent,waitFor} from "@testing-library/react";
+import {act,cleanup,render,screen,fireEvent,waitFor} from "@testing-library/react";
 import {afterEach,beforeEach,describe,it,expect,vi} from "vitest";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {OdVSection} from "@/components/orders/OdVSection";
@@ -8,17 +8,17 @@ import {VariationEditor} from "@/components/orders/VariationEditor";
 import {emptyVariationDraft} from "@/lib/orders/variationDraft";
 import { setupRadixMenus, scegliNelMenu } from "@/test/helpers/radixMenus";
 setupRadixMenus();
-const mock=vi.hoisted(()=>({request:vi.fn(),open:vi.fn(),canEdit:true,insert:vi.fn(),invoke:vi.fn(),refetch:vi.fn(),rows:[] as unknown[],session:vi.fn(),query:vi.fn()}));
-vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canEditOrders:mock.canEdit})}));
+const mock=vi.hoisted(()=>({request:vi.fn(),open:vi.fn(),canEdit:true,importi:true as boolean|undefined,insert:vi.fn(),invoke:vi.fn(),refetch:vi.fn(),rows:[] as unknown[],session:vi.fn(),query:vi.fn()}));
+vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({canEditOrders:mock.canEdit,canViewOrderAmounts:mock.importi})}));
 vi.mock("@/hooks/useCondizioniDocumento",()=>({useCondizioniDocumento:()=>({disponibile:false,modello:null as null,clausole:[] as unknown[],testo:"",caricamento:false})}));
 vi.mock("@/hooks/useCompanyAnagraficaForTemplate",()=>({useCompanyAnagraficaForTemplate:():null=>null}));
 vi.mock("@/hooks/useVariationTemplates",()=>({useVariationTemplates:()=>({data:[] as unknown[],isError:false,refetch:vi.fn()})}));
 vi.mock("@/hooks/useOrderVariations",()=>({useOrderVariations:()=>({data:mock.rows,isLoading:false,isError:false,refetch:mock.refetch})}));
 vi.mock("@/components/shared/EntityCustomFieldsSection",()=>({EntityCustomFieldsSection:(): null =>null}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:async()=>({data:false,error:null as null}),auth:{getSession:()=>mock.session()},functions:{invoke:mock.invoke},from:(table:string)=> table === "ordini_variazione" ? {insert:(payload:unknown)=>{mock.insert(payload);return {select:()=>({single:()=>mock.query(payload)})};}} : {select:()=>({eq:()=>({eq:()=>({order:async()=>({data:[{id:"phase",name:"Opere murarie"}],error:null as null})})})})}}}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{rpc:async()=>({data:false,error:null as null}),auth:{getSession:()=>mock.session()},functions:{invoke:mock.invoke},from:(table:string)=> table === "ordini_variazione" ? {insert:(payload:unknown)=>{mock.insert(payload);return {select:()=>({single:()=>mock.query(payload)})};}} : table === "order_work_phase_voci" ? {select:()=>({eq:()=>({eq:()=>({eq:()=>({order:()=>({range:async()=>({data:[] as unknown[],error:null as null})})})})})})} : {select:()=>({eq:()=>({eq:()=>({order:async()=>({data:[{id:"phase",name:"Opere murarie"}],error:null as null})})})})}}}));
 vi.mock("@/hooks/useVariationWorkflow",()=>({useVariationWorkflow:()=>({request:mock.request,open:mock.open})}));
 vi.mock("@/components/shared/PdfBlobLivePreviewPanel",()=>({PdfBlobLivePreviewPanel:()=> <div>PDF conservato</div>}));
-beforeEach(()=>{vi.clearAllMocks();mock.canEdit=true;mock.rows=[];mock.session.mockResolvedValue({data:{session:{user:{id:"user"}}}});mock.query.mockImplementation(async payload=>({data:{id:"created",...payload},error:null as null}));});
+beforeEach(()=>{vi.clearAllMocks();mock.canEdit=true;mock.importi=true;mock.rows=[];mock.session.mockResolvedValue({data:{session:{user:{id:"user"}}}});mock.query.mockImplementation(async payload=>({data:{id:"created",...payload},error:null as null}));});
 afterEach(cleanup);
 const draw=()=>render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:1000,vatRate:10,customerName:"Mario",companyName:"Impresa DEMO",orderCode:"ORD-DEMO"}}/></QueryClientProvider>);
 const fill=()=>{fireEvent.change(screen.getByLabelText("Titolo *"),{target:{value:"TEST extra"}});fireEvent.change(screen.getByLabelText("Descrizione dei lavori *"),{target:{value:"TEST modifica"}});fireEvent.change(screen.getByLabelText(/IVA esclusa/),{target:{value:"120,50"}});};
@@ -40,6 +40,29 @@ describe("Composizione della variante",()=>{
       const cella=screen.getByText(titolo).parentElement;
       expect(cella).toHaveTextContent("—");expect(cella).not.toHaveTextContent("€");
     }
+  });
+  const dueVarianti=(impatto_economico:number|null)=>[{id:"ok",status:"approvato",titolo:"Massetto",descrizione:"Solo posa",impatto_economico,impatto_giorni:2,numero_odv:1,firma_token:null as null},
+    {id:"att",status:"in_attesa",titolo:"Bagno",descrizione:"Solo posa",impatto_economico,impatto_giorni:0,numero_odv:2,firma_token:null as null}];
+  // Il PDF riporta il prezzo, e senza l'importo non si sa se è una riduzione, che lavori non ne crea: li fa chi lo vede.
+  const SOLO_CON_IMPORTO=["Crea la fase",/PDF della variante/];
+  it("con gli importi il registro li somma, prepara il PDF e crea la fase",async()=>{
+    mock.rows=dueVarianti(400);draw();
+    expect(screen.getByText("Varianti approvate (1)").parentElement).toHaveTextContent("+400,00");
+    for(const nome of SOLO_CON_IMPORTO)expect(await screen.findByRole("button",{name:nome})).toBeInTheDocument();
+  });
+  // Il permesso si legge dal browser, l'importo dal database: basta che uno dei due dica di no.
+  it.each([["il permesso manca",false],["il database non li manda",undefined]])("gli importi delle varianti che non arrivano sono «—», mai 0,00 €: %s",async(_caso,importi)=>{
+    mock.importi=importi;
+    mock.rows=dueVarianti(null);
+    render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><OdVSection orderId="order" companyId="company" context={{currentNet:undefined}}/></QueryClientProvider>);
+    for(const titolo of ["Contratto iniziale","Varianti approvate (1)","In attesa di firma (1)","Contratto aggiornato"])expect(screen.getByText(titolo).parentElement).toHaveTextContent("—");
+    expect(document.body).not.toHaveTextContent(/€|0,00/);
+    for(const titolo of ["Massetto","Bagno"])expect(screen.getAllByText(titolo).length).toBeGreaterThan(0);
+    expect(document.body).toHaveTextContent("+2");
+    // Aspetta le fasi: prima di averle il pulsante «Crea la fase» non c'è per nessuno.
+    await act(async()=>{await new Promise(fatto=>setTimeout(fatto,50));});
+    expect(document.body).not.toHaveTextContent("Avanzamento delle fasi non disponibile");
+    for(const nome of SOLO_CON_IMPORTO)expect(screen.queryByRole("button",{name:nome})).not.toBeInTheDocument();
   });
   it("permessi di sola lettura non espongono la creazione",()=>{mock.canEdit=false;draw();expect(screen.queryByRole("button",{name:"Nuova variante"})).not.toBeInTheDocument();});
   it("un conflitto mantiene i dati digitati e non prepara il PDF",async()=>{

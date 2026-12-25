@@ -104,8 +104,34 @@
   .eic-schede-misura > .eic-workspace-tab { flex: none; font-weight: 800; }
   .eic-workspace .eic-workspace-tabs .eic-scheda-altro { justify-content: center; }
   /* Commessa: le cinque aree si vedono tutte, quindi il nome è un filo più piccolo. */
+  /* La fascia ferma ha 6 px sopra la barra: rialzata di altrettanto, la barra sta all'altezza di tutte le altre pagine. */
+  .commessa-workspace .commessa-schede > .commessa-fascia-ferma { margin-top: -6px; }
   .commessa-workspace .commessa-main-tabs.eic-workspace-tabs[role="tablist"] { min-height: 0; gap: 0; padding: 0.25rem; border-radius: 0.875rem; }
   .commessa-workspace .commessa-main-tabs.eic-workspace-tabs [role="tab"] { flex: 1 1 auto; padding: 0 0.25rem; border: 0; font-size: clamp(0.6875rem, 3.2vw, 0.8125rem); }
+
+  /* Commessa, previsione a fine lavori: era un riquadro dentro un riquadro, con dentro la tabella in un terzo. Da
+     telefono quello di mezzo non si disegna e la tabella si legge tutta, senza una seconda barra da scorrere. */
+  .commessa-workspace [aria-labelledby="ce-fine-lavori"]:not(.ce-estesa) { padding: 0; border: 0; background: none; }
+  .commessa-workspace [aria-labelledby="ce-fine-lavori"]:not(.ce-estesa) .ce-foglio { max-height: none; }
+
+  /* Commessa, le tabelle delle sezioni: si trascinano di lato, una riga per voce. Il nome che dice cos'è la riga può
+     andare a capo, ma non si stringe a una lettera per riga. */
+  .commessa-table td { vertical-align: middle; }
+  .commessa-table :is(td, th) { white-space: nowrap; }
+  .commessa-table td[data-principale] { min-width: 8.5rem; font-weight: 600; }
+  .commessa-varianti .commessa-table td[data-principale] p { max-width: 13rem; white-space: normal; }
+  .commessa-table th { padding: 0.5rem; }
+
+  /* Finestra «Organizza il lavoro»: il nome di ogni data sta sopra il campo, che così si legge intero; in fondo una
+     riga sola coi pulsanti, e sopra il motivo per cui non si può ancora salvare. */
+  .finestra-lavoro .date-fase > label { flex-direction: column; align-items: stretch; gap: 0.125rem; }
+  .finestra-lavoro .date-fase > label > span { display: block; min-width: 0; }
+  .finestra-lavoro .date-fase > .titolo-date { display: block; }
+  .finestra-lavoro input[type="date"] { padding-inline: 0.375rem; }
+  .finestra-lavoro > footer > div { display: contents; }
+  .finestra-lavoro > footer > span { flex: 1 1 4rem; }
+  .finestra-lavoro > footer [data-motivo] { flex-basis: 100%; text-align: start; }
+  .finestra-lavoro > footer button { height: var(--tel-tocco); }
 
   /* Le schede fatte senza `WorkspaceTabs` (impostazioni, finestre, schede dentro una scheda): la stessa barra; se non
      ci stanno tutte, scorre. */
@@ -163,15 +189,37 @@
     content: ""; position: absolute; z-index: -1; top: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); right: 0; bottom: max(-0.375rem, min(0px, (100% - 2.5rem) / 2)); left: 0;
   }
   :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="checkbox"], button[role="radio"])::after { inset: -0.625rem; }
+  :where(.eic-azienda #main-content, .eic-azienda [role="dialog"]) :where(button[role="switch"])::after { inset: -0.625rem -0.125rem; }
+
+  /* La freccina che apre una fase è un segno di 20px: il dito ha 40px anche ai lati, dove non c'è altro da toccare. */
+  .eic-azienda #main-content .distinta-voce button[aria-expanded]::after { inset: -0.625rem; }
+  .eic-azienda #main-content .riga-attivita :is(.task-col-priority, .w-24) button::after { inset: -0.875rem -0.5rem; }
+  /* Il numero dentro il cerchio (35,5%) sotto gli 11px non si leggeva: cerchio un filo più largo, che la riga resta alta uguale. */
+  .eic-azienda .riquadro-numero > .cerchio-numero { width: 3.25rem; height: 3.25rem; margin-block: -0.25rem; }
+  .cerchio-numero-testo[data-lungo="1"] { font-size: max(0.6875rem, 19.6cqw); letter-spacing: -0.03em; }
 
   /* Sotto-sezioni, periodo e filtri della pagina: sotto la barra, sempre nello stesso punto; se non ci stanno scorrono. */
+  .eic-azienda :is(.riga-accanto, .eic-riepilogo) [role="combobox"] { flex: none; }
   .eic-azienda .riga-accanto { flex-wrap: nowrap; gap: 0.5rem; margin-block: -0.25rem; padding-block: 0.25rem; overflow-x: auto; scrollbar-width: none; }
   .riga-accanto::-webkit-scrollbar { display: none; }
 }
 /* I telefoni piccoli (320 e 360px): un importo in un riquadro largo mezzo schermo ci sta solo un po' più piccolo. */
 @media (max-width: 379.98px) {
-  .eic-azienda #main-content :is(.grid-cols-2, .grid-cols-3) .tabular-nums:is(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl) { font-size: clamp(0.8125rem, 4.1vw, 0.9375rem); letter-spacing: -0.015em; }
+  .eic-azienda #main-content :is(.grid-cols-2, .grid-cols-3) .tabular-nums:not(input):is(.text-base, .text-lg, .text-xl, .text-2xl, .text-3xl) { font-size: clamp(0.8125rem, 4.1vw, 0.9375rem); letter-spacing: -0.015em; }
   .eic-azienda #main-content :is([role="group"], [role="tablist"]).inline-flex.max-w-full:not(.flex-wrap) { overflow: auto hidden; scrollbar-width: none; }
+  /* Negli elenchi la riga sotto il nome (codice, data, ritardo) si legge intera: se non ci sta va a capo. */
+  .riga-elenco-nota { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  /* Commessa: i tre numeri in alto si leggono interi; il nome lungo va su due righe, la cifra no. */
+  .numeri-ridotti .numero-ridotto { flex: 1 1 0; justify-content: space-between; padding-inline: 0.3125rem; }
+  .numeri-ridotti .numero-ridotto > :first-child { font-size: 0.6875rem; line-height: 0.8125rem; white-space: normal; }
+  .numeri-ridotti .numero-ridotto > .striscia-commessa-valore { font-size: clamp(0.6875rem, 3.5vw, 0.75rem); letter-spacing: -0.02em; }
+  .numeri-ridotti .numero-ridotto .numero-vuoto { font-size: 0.6875rem; }
+  .numeri-ridotti > .numeri-apri { padding-inline: 0.375rem; }
+  .finestra-lavoro > footer:has(.finestra-lavoro-azioni button) > span:not(.font-semibold) { display: none; }
+  .finestra-lavoro > footer:has(.finestra-lavoro-azioni button) button { flex: 1 1 auto; }
+  .finestra-lavoro input[type="date"]::-webkit-calendar-picker-indicator { margin-inline-start: 0; padding: 0; }
+  .ce-foglio > table > thead th:last-child { width: 28%; }
+  .ce-foglio > table > tbody > tr > th:not([colspan]) { padding-inline: 0.25rem 0.125rem; }
   /* Commessa: il titolo di un riquadro sta su una riga sola, i suoi pulsanti scendono sotto. */
   .eic-azienda .riquadri-commessa .riquadro-commessa-testa { flex-wrap: wrap; }
   .eic-azienda .riquadri-commessa .riquadro-commessa-titolo { white-space: nowrap; }

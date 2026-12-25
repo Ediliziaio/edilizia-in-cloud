@@ -85,7 +85,7 @@ export function SceltaGiorno({ giorno, etichetta, breve, prefisso, passo = "gior
     {prefisso && <span className="text-xs text-muted-foreground max-2xl:sr-only">{prefisso}</span>}
     <button type="button" aria-label={NOMI_FRECCE[passo][0]} className={FRECCIA} onClick={onPrima}><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
     <label className="relative flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 hover:bg-slate-500/10 max-md:h-10 max-md:flex-1 xl:min-w-[13.5rem]">
-      <CalendarDays className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" />
+      <CalendarDays className="h-4 w-4 shrink-0 text-orange-500 max-[359px]:hidden" aria-hidden="true" />
       <span className="truncate text-sm font-semibold text-slate-900 max-xl:sr-only">{etichetta}</span>
       <span aria-hidden="true" className="min-w-0 truncate whitespace-nowrap text-sm font-semibold text-slate-900 xl:hidden">{breve}</span>
       <input type="date" aria-label="Scegli il giorno" value={giorno} onChange={(e) => e.target.value && onGiorno(e.target.value)}

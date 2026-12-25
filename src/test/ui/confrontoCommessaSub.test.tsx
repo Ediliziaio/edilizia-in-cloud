@@ -108,6 +108,22 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", a
   expect(stato.mutate).not.toHaveBeenCalled();
 });
 
+it("a chi non vede gli importi di vendita la riga dei ricavi è «—», i costi restano", () => {
+  const previsione = (ricaviRiservati: boolean) => <PrevisioneFineLavori orderId="C" mostraMargini={false} maturatoStimato impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
+    ricavi={{ budget: 0, maturati: 0, finali: 0 }} struttura={{ budget: null, maturata: null, futura: null }} ricaviRiservati={ricaviRiservati}
+    righe={[{ key: "materiali", label: "Materiali", preventivo: 90000, consuntivo: 67000, gruppo: "diretti" }]} />;
+  const vista = render(previsione(true));
+  // `hidden`: la spiegazione aperta copre la tabella ai lettori di schermo.
+  const riga = (nome: string) => screen.getByRole("button", { name: nome, hidden: true }).closest("tr")!.textContent!;
+  expect(riga("Ricavi")).toContain("—");
+  expect(riga("Ricavi")).not.toMatch(/\d/);
+  expect(riga("Materiali")).toContain("67.000,00");
+  fireEvent.click(screen.getByRole("button", { name: "Ricavi" }));
+  expect(vista.container.textContent + document.body.textContent!).toContain("Solo chi vede gli importi di vendita");
+  vista.rerender(previsione(false));
+  expect(riga("Ricavi")).toContain("0,00");
+});
+
 it("apre le lavorazioni nella stessa tabella senza modificare stime o totali", () => {
   const view = render(
     <PrevisioneFineLavori

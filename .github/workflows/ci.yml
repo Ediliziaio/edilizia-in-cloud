@@ -1658,6 +1658,15 @@ jobs:
           src/test/ui/varianteVociDialog.test.tsx
           src/test/security/varianteCostiRiservati.test.ts
           src/test/security/varianteBozzeSoloChiVedeCosti.test.ts
+          src/test/ui/variationEditor.test.tsx
+          src/test/ui/varianteFinestra.test.tsx
+          src/test/ui/cronologiaVariantiImporti.test.tsx
+          src/test/ui/registroVariantiImporti.test.tsx
+          src/test/logic/calendarFinanceDetails.test.ts
+          src/test/ui/calendarEventDetailsPanels.test.tsx
+          src/test/logic/dossierEconomico.test.ts
+          src/test/ui/contoEconomicoFontiInErrore.test.tsx
+          src/test/ui/confrontoCommessaSub.test.tsx
           src/test/ui/affidaVociDialog.test.tsx
           src/test/ui/lavoriMisureSubDialog.test.tsx
           src/test/ui/contabilitaSubappalto.test.tsx

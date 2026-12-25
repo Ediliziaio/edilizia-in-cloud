@@ -98,7 +98,7 @@ export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato,
   const saldo = r ? saldoNettoAtteso(r) : undefined;
   const conLimite = r && conArretrato && r.arretrato;
   return (
-    <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-[1fr_1fr_1.3fr] gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-[1.35fr_1.35fr_0.9fr_1fr_1fr]", className)}>
+    <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-[1fr_1fr_1.3fr] max-[379px]:grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-[1.35fr_1.35fr_0.9fr_1fr_1fr]", className)}>
       {direzione("incassare", t("Da incassare"), r?.entrate)}
       {direzione("pagare", t("Da pagare"), r?.uscite)}
       {voce("saldo", t("Saldo netto atteso"), saldo === undefined ? attesa : <>

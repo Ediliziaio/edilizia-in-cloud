@@ -973,7 +973,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   );
 
   return (
-    <div className={incorporata ? "space-y-3" : "space-y-6"}>
+    <div className={incorporata ? "space-y-3" : "space-y-6 max-md:space-y-3"}>
       {/* Nella scheda Rapportini di Commesse la testata è quella comune: qui solo i comandi, a destra. */}
       {incorporata && (
         <TestataScheda
@@ -997,7 +997,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         </OperationalSummary>
       )}
       {/* Header */}
-      {!incorporata && !orderIdFisso && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
+      {!incorporata && !orderIdFisso && (isMobile ? <TestataScheda titolo={tr("Giornale dei Lavori")} icona={NotebookPen}
+        nuovo={canEditGiornale ? { etichetta: tr("Scrivi report"), onClick: openNew } : undefined} /> : <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
@@ -1010,7 +1011,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           </div>
           {azioni}
         </div>
-      </div>}
+      </div>)}
 
       {/* Order selector */}
       {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>

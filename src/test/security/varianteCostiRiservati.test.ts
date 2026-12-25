@@ -35,6 +35,7 @@ async function prepara(permessi: string[], salvata?: VariationDraft, permessoRot
   const riga = { order_id: COMMESSA, company_id: "azienda" };
   db = new DbFinto({
     orders_visibili: [{ id: COMMESSA, company_id: "azienda", order_code: "C-1", total_amount: 1000, vat_rate: 10 }],
+    orders: [{ id: COMMESSA, company_id: "azienda", total_amount: 1000, vat_rate: 10 }],
     ordini_variazione: [{ ...riga, id: VARIANTE, status: "bozza", current_document_id: DOCUMENTO }],
     order_variation_documents: [{ ...riga, id: DOCUMENTO, variation_id: VARIANTE, source_revision: 1 }],
     order_variation_workspaces: salvata ? [{ ...riga, variation_id: VARIANTE, revision: 1, content: salvata, context: {} }] : [],
@@ -80,7 +81,7 @@ describe("i costi di un lavoro extra", () => {
   });
 
   it("a chi non li vede non arrivano da nessuna azione, e il resto della bozza sì", async () => {
-    await prepara([MODIFICA, "can_approve_variations"], bozza());
+    await prepara([MODIFICA, "can_approve_variations", "can_view_order_amounts"], bozza());
     const azioni: [string, object?][] = [["load"], ["document"], ["publish", { reviewed: true, document_hash: "a" }],
       ["approve_interno", { confirmed: true, signer_name: "Rossi" }], ["cancel"], ["save", { content: bozza() }]];
     for (const [azione, dati] of azioni) {

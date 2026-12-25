@@ -54,19 +54,30 @@ describe("clic sulla riga", () => {
   });
 });
 
-describe("celle senza valore", () => {
-  it("da telefono spariscono solo dove la colonna lo chiede; da computer il trattino resta", () => {
-    dentro(<TabellaCommessa etichetta="Materiali" righe={[{ id: "a" }, { id: "b" }]} chiave={(r) => r.id}
-      colonne={[
-        { titolo: "Articolo", principale: true, cella: (r) => r.id },
-        { titolo: "Usato", soloSePiena: true, cella: (r) => r.id === "a" ? "—" : "3 mq" },
-        { titolo: "Consegna", soloSePiena: true, cella: () => CELLA_VUOTA },
-        { titolo: "Fattura", cella: () => "—" },
-      ]} />);
-    const celle = (titolo: string) => [...document.querySelectorAll(`td[data-etichetta="${titolo}"]`)];
-    expect(celle("Usato").map((c) => [c.textContent, c.classList.contains("max-sm:hidden")])).toEqual([["—", true], ["3 mq", false]]);
-    expect(celle("Consegna").every((c) => c.textContent === "—" && c.classList.contains("max-sm:hidden"))).toBe(true);
-    expect(celle("Fattura").some((c) => c.classList.contains("max-sm:hidden"))).toBe(false);
+describe("la tabella da telefono", () => {
+  const larghezza = window.innerWidth;
+  afterEach(() => { Object.defineProperty(window, "innerWidth", { configurable: true, value: larghezza }); });
+  const colonne = [
+    { titolo: "Data", cella: () => "19/12/2026" },
+    { titolo: "Articolo", principale: true, cella: (r: { id: string }) => r.id },
+    { titolo: "Usato", soloSePiena: true, cella: (r: { id: string }) => r.id === "a" ? "—" : "3 mq" },
+    { titolo: "Costo", soloComputer: true, cella: () => CELLA_VUOTA },
+  ];
+  const teste = () => screen.getAllByRole("columnheader").map((c) => c.textContent);
+
+  it("ha tutte le colonne del computer, una riga per voce, con davanti quella che dice cos'è", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    dentro(<TabellaCommessa etichetta="Materiali" righe={[{ id: "a" }, { id: "b" }]} chiave={(r) => r.id} colonne={colonne} />);
+    expect(teste()).toEqual(["Articolo", "Data", "Usato", "Costo"]);
+    const righe = [...document.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent));
+    expect(righe).toEqual([["a", "19/12/2026", "—", "—"], ["b", "19/12/2026", "3 mq", "—"]]);
+    // Una cella nascosta sposterebbe tutte quelle dopo sotto la testa sbagliata.
+    expect([...document.querySelectorAll("td, th, tr, table")].filter((c) => /max-sm:(hidden|block|grid|flex)/.test(c.className))).toEqual([]);
+  });
+
+  it("da computer l'ordine resta quello scritto", () => {
+    dentro(<TabellaCommessa etichetta="Materiali" righe={[{ id: "a" }]} chiave={(r) => r.id} colonne={colonne} />);
+    expect(teste()).toEqual(["Data", "Articolo", "Usato", "Costo"]);
   });
 });
 
