@@ -6,7 +6,9 @@ import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanne
 import { BarraLaterale, Simbolo } from "@/components/agenzia/BarraLaterale";
 import { CreaMenu } from "@/components/agenzia/CreaMenu";
 import { SceltaCliente } from "@/components/agenzia/SceltaCliente";
+import { LARGHEZZA_MENU } from "@/components/layouts/stileMenu";
 import { SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAttivitaAgenzia } from "@/hooks/agenzia/useLavoroAgenzia";
 import { useClienteScelto } from "@/hooks/agenzia/useClienteScelto";
 import { GRUPPI, PRIME, sezioneAttiva } from "@/lib/agenzia/sezioni";
@@ -72,5 +74,6 @@ function Guscio() {
 }
 
 export default function AgenziaLayout() {
-  return <SidebarProvider pannelloSotto={1280}><Guscio /></SidebarProvider>;
+  const { user } = useAuth();
+  return <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} style={LARGHEZZA_MENU}><Guscio /></SidebarProvider>;
 }

@@ -7,6 +7,7 @@ import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Bell, Building2, ChevronRight, Loader2, LogOut } from "lucide-react";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { StudioBarraTelefono, StudioSidebar } from "@/components/accountant/StudioSidebar";
+import { LARGHEZZA_MENU } from "@/components/layouts/stileMenu";
 import { Button } from "@/components/ui/button";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,7 +19,7 @@ import logo from "@/assets/edilizia-in-cloud-logo.webp";
 export default function AccountantLayout({ children }: { children?: ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { data: firm, isLoading, isError, refetch } = useAccountantFirm();
   const { data: companies = [] } = useAccountantCompanies();
   const { data: notifications = [] } = useAccountantNotifications();
@@ -45,12 +46,12 @@ export default function AccountantLayout({ children }: { children?: ReactNode })
   const inbox = companies.filter((c) => c.status === "invited").length + notifications.filter((n) => !n.is_read).length;
   const qui = doveSonoStudio(pathname), Icona = qui?.area?.icon ?? qui?.voce.icon;
   return (
-    <SidebarProvider pannelloSotto={1280}>
+    <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} style={LARGHEZZA_MENU}>
       <StudioSidebar firm={firm} conti={{ inbox, richieste: richieste.filter((r) => r.status === "pending").length }} onEsci={() => void esci()} />
       <div className="flex min-w-0 flex-1 flex-col">
         <QuickLoginReturnBanner />
         <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 print:hidden">
-          <SidebarTrigger className="hidden md:flex" aria-label="Apri o comprimi il menu" />
+          <SidebarTrigger className="hidden md:flex" />
           <Link to="/commercialista" className="flex min-w-0 items-center gap-2 md:hidden"><img src={logo} alt="" className="size-7 shrink-0 object-cover object-left" /><span className="truncate text-sm font-semibold">{firm.name}</span></Link>
           {qui && Icona && (
             <nav aria-label="Percorso della pagina" className="hidden min-w-0 print:hidden items-center gap-1.5 text-xs font-medium text-muted-foreground md:flex">
