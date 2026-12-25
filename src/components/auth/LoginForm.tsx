@@ -1,5 +1,6 @@
+import { apriVerifica, chiudiVerifica } from "@/lib/auth/verificaInSospeso";
 import { useState, useEffect, forwardRef } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
@@ -62,10 +63,9 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
       setInvioProva("errore");
     }
   };
-  const { signIn } = useAuth();
+  const { signIn, user } = useAuth();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   // Sull'indirizzo web di un'azienda: logo, testi e colori suoi.
   const marchio = useMarchioAccesso();
@@ -148,6 +148,8 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
     // 20 s e l'utente possa riprovare. Senza questo, in produzione mobile il
     // login restava bloccato per sempre dopo un sign-in con credenziali valide.
     const hardStopId = setTimeout(() => setIsLoading(false), 20_000);
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -252,6 +254,7 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
         ]);
         const totpStatus = (result as { data: { enabled?: boolean; require_2fa?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           return;
         }
@@ -272,6 +275,7 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
       // L'utente è già signed-in, ma forziamo la verifica via codice email.
       // setView("email-otp") rende montato EmailOTPLogin che invia il codice
       // e blocca l'UI finché non viene verificato.
+      serveCodice = true;
       setView("email-otp");
       return;
     } catch {
@@ -283,6 +287,7 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
       });
     } finally {
       clearTimeout(hardStopId);
+      if (!serveCodice) chiudiVerifica();
       setIsLoading(false);
     }
   };
@@ -328,15 +333,15 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
     setFormError(null);
   };
 
+  // Codice giusto: si apre il cancello e Login.tsx porta alla pagina del ruolo (o al cambio della password provvisoria).
+  const entra = () => {
+    chiudiVerifica();
+    if (!user) window.location.href = COMPANY_APP_HOME;
+  };
+
   const handle2FAVerified = () => {
     toast({ title: t("Accesso effettuato"), description: t("Benvenuto!") });
-    // navigate invece di window.location.reload(): il reload forzava
-    // re-fetch HTML + re-parse bundle JS + re-init React + re-bootstrap
-    // auth (5-15s percepiti). La sessione Supabase è già attiva post-2FA
-    // → AuthContext.onAuthStateChange ha già emesso SIGNED_IN → user è
-    // nello state → navigate("/") delega a SubdomainRedirect che instrada
-    // al dashboard giusto per il ruolo. Tempo: <100ms.
-    navigate("/", { replace: true });
+    entra();
   };
 
   const handle2FACancel = async () => {
@@ -363,9 +368,7 @@ export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>
             onVerified={() => {
               markSessionStarted(); // v8.6.99 — session TTL 45gg parte da ora
               toast({ title: t("Accesso confermato"), description: t("Benvenuto!") });
-              // AuthContext rileva la sessione già attiva e ridirige automaticamente.
-              // Forziamo un reload per assicurarsi che la dashboard si carichi pulita.
-              window.location.href = COMPANY_APP_HOME;
+              entra();
             }}
           />
         )}

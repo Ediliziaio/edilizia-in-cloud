@@ -1,3 +1,4 @@
+import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -15,6 +16,8 @@ type ViewMode = "login" | "forgot" | "2fa";
 export default function ClientiLogin() {
   const { user, role, isLoading, signIn, signOut } = useAuth();
   useSEO({ title: "Portale Clienti", noindex: true });
+  // Password giusta ma codice ancora da dare: niente ingresso.
+  const inVerifica = useVerificaInSospeso();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -25,12 +28,12 @@ export default function ClientiLogin() {
   const navigate = useNavigate();
 
   // Already authenticated as customer — redirect to portal
-  if (!isLoading && user && role === "customer") {
+  if (!isLoading && !inVerifica && user && role === "customer") {
     return <Navigate to="/cliente" replace />;
   }
 
   // Already authenticated but wrong role — block access
-  if (!isLoading && user && role && role !== "customer") {
+  if (!isLoading && !inVerifica && user && role && role !== "customer") {
     return (
       <GuscioAccesso porta="clienti">
         <PortaSbagliata bottone="Torna al login" onEsci={() => { void signOut(); }}>
@@ -40,13 +43,15 @@ export default function ClientiLogin() {
     );
   }
 
-  if (isLoading) return <AttesaAccesso />;
+  if (isLoading && !inVerifica) return <AttesaAccesso />;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setIsSubmitting(true);
 
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -70,6 +75,7 @@ export default function ClientiLogin() {
         ]);
         const totpStatus = (result as { data: { enabled?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           setIsSubmitting(false);
           return;
@@ -117,6 +123,7 @@ export default function ClientiLogin() {
     } catch {
       setFormError("Si è verificato un errore. Riprova più tardi.");
     } finally {
+      if (!serveCodice) chiudiVerifica();
       setIsSubmitting(false);
     }
   };
@@ -155,6 +162,7 @@ export default function ClientiLogin() {
   };
 
   const handle2FAVerified = () => {
+    chiudiVerifica();
     toast({ title: "Accesso effettuato", description: "Benvenuto nel portale clienti!" });
     // navigate invece di reload: la sessione è già attiva post-2FA,
     // AuthContext ha già emesso SIGNED_IN. Reload causerebbe re-bootstrap

@@ -1,3 +1,4 @@
+import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,6 +22,8 @@ export default function LavoriLogin() {
   const { toast } = useToast();
   const location = useLocation();
   useSEO({ title: "Area Lavori", noindex: true });
+  // Password giusta ma codice ancora da dare: niente ingresso.
+  const inVerifica = useVerificaInSospeso();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,12 +38,12 @@ export default function LavoriLogin() {
   // nell'area campo, lo staff d'ufficio e il titolare vanno al gestionale.
   const destinazione = da?.pathname && /^\/campo(?:\/|$)/.test(da.pathname)
     ? `${da.pathname}${da.search || ""}` : undefined;
-  if (!isLoading && !isSubmitting && view !== "2fa" && user && autorizzato) {
+  if (!isLoading && !inVerifica && !isSubmitting && view !== "2fa" && user && autorizzato) {
     return <RoleBasedRedirect campoDestinazione={destinazione} />;
   }
 
   // 🚫 Autenticato ma ruolo non autorizzato
-  if (!isLoading && user && role && !autorizzato) {
+  if (!isLoading && !inVerifica && user && role && !autorizzato) {
     return (
       <GuscioAccesso porta="lavori">
         <PortaSbagliata bottone="Torna al login" onEsci={() => { void signOut(); }}>
@@ -54,13 +57,15 @@ export default function LavoriLogin() {
   }
 
   // ⏳ Caricamento
-  if (isLoading) return <AttesaAccesso />;
+  if (isLoading && !inVerifica) return <AttesaAccesso />;
 
   // 🔐 Gestione login
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setIsSubmitting(true);
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -82,6 +87,7 @@ export default function LavoriLogin() {
         ]);
         const totpStatus = (result as { data: { enabled?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           return;
         }
@@ -93,11 +99,13 @@ export default function LavoriLogin() {
     } catch {
       setFormError("Errore di connessione. Riprova tra qualche secondo.");
     } finally {
+      if (!serveCodice) chiudiVerifica();
       setIsSubmitting(false);
     }
   };
 
   const handle2FAVerified = () => {
+    chiudiVerifica();
     toast({ title: "Accesso effettuato", description: "Benvenuto!" });
     setView("login");
   };

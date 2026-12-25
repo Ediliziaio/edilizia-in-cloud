@@ -1,3 +1,4 @@
+import { useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useEffect, useState, forwardRef } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +13,8 @@ import { useSEO } from "@/hooks/useSEO";
 const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
   const { user, role, isLoading } = useAuth();
   const { toast } = useToast();
+  // Password giusta ma codice ancora da dare: resta il modulo, che lo sta chiedendo.
+  const inVerifica = useVerificaInSospeso();
   useSEO({ title: "Login", noindex: true });
   const [mustChangePassword, setMustChangePassword] = useState<boolean | null>(null);
   const [checkingPassword, setCheckingPassword] = useState(false);
@@ -82,12 +85,12 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
   }, [role, user]);
 
   // Show loading while auth is loading
-  if (isLoading) {
+  if (isLoading && !inVerifica) {
     return <AttesaAccesso />;
   }
 
   // If user is logged in, wait for password check to complete before redirecting
-  if (user && role) {
+  if (user && role && !inVerifica) {
     // For staff, wait until password check is complete
     if (["company_staff", "salesperson", "call_center"].includes(role || "")) {
       if (checkingPassword || mustChangePassword === null) {

@@ -1,3 +1,4 @@
+import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,6 +19,8 @@ type ViewMode = "login" | "2fa" | "forgot-password" | "email-otp";
 export default function AdminLogin() {
   const { user, role, isLoading, signIn } = useAuth();
   useSEO({ title: "Admin Login", noindex: true });
+  // Password giusta ma codice ancora da dare: niente ingresso.
+  const inVerifica = useVerificaInSospeso();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,12 +32,12 @@ export default function AdminLogin() {
   const { toast } = useToast();
 
   // If already logged in as an admin role, redirect to the panel
-  if (!isLoading && user && role && ADMIN_PLATFORM_ROLES.includes(role as AppRole)) {
+  if (!isLoading && !inVerifica && user && role && ADMIN_PLATFORM_ROLES.includes(role as AppRole)) {
     return <Navigate to="/admin" replace />;
   }
 
   // If logged in but without an admin role, show access denied
-  if (!isLoading && user && role && !ADMIN_PLATFORM_ROLES.includes(role as AppRole)) {
+  if (!isLoading && !inVerifica && user && role && !ADMIN_PLATFORM_ROLES.includes(role as AppRole)) {
     return (
       <GuscioAccesso porta="admin">
         <PortaSbagliata bottone="Torna al login" onEsci={() => { window.location.href = "/login"; }}>
@@ -49,6 +52,8 @@ export default function AdminLogin() {
     setFormError(null);
     setIsSubmitting(true);
 
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -81,6 +86,7 @@ export default function AdminLogin() {
         // Edge function unavailable — proceed without 2FA
       }
       if (twoFaEnabled) {
+        serveCodice = true;
         setView("2fa");
         setIsSubmitting(false);
         return;
@@ -123,12 +129,15 @@ export default function AdminLogin() {
         // amministrativo, con il TOTP non configurato, arrivava alla dashboard
         // con la sola password — proprio l'accesso che apre tutte le aziende.
         // Ora fa lo stesso percorso degli altri.
+        serveCodice = true;
         setView("email-otp");
         setIsSubmitting(false);
         return;
       }
     } catch {
       setFormError("Si è verificato un errore. Riprova.");
+    } finally {
+      if (!serveCodice) chiudiVerifica();
     }
     setIsSubmitting(false);
   };
@@ -148,7 +157,7 @@ export default function AdminLogin() {
     }
   };
 
-  if (isLoading && view === "login") return <AttesaAccesso />;
+  if (isLoading && !inVerifica && view === "login") return <AttesaAccesso />;
 
   const scrivi = (imposta: (v: string) => void) => (v: string) => { setFormError(null); imposta(v); };
 
@@ -165,6 +174,7 @@ export default function AdminLogin() {
             setView("login");
           }}
           onVerified={() => {
+            chiudiVerifica();
             window.location.href = "/admin";
           }}
         />
@@ -173,7 +183,7 @@ export default function AdminLogin() {
       {view === "2fa" && (
         <TwoFactorVerify
           onVerified={() => {
-            // After 2FA, the auth state change will trigger redirect
+            chiudiVerifica(); // da qui il ruolo porta al pannello
           }}
           onCancel={async () => {
             await supabase.auth.signOut();

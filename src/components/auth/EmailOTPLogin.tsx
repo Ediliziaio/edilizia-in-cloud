@@ -180,8 +180,9 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
     void sendCode(true);
   }, [sendCode]);
 
-  const verifyOtp = async () => {
-    const cleanOtp = otp.replace(/\D/g, "");
+  // Al sesto numero arriva il codice appena scritto: `otp` qui è ancora quello di prima.
+  const verifyOtp = async (codice = otp) => {
+    const cleanOtp = codice.replace(/\D/g, "");
     if (cleanOtp.length !== 6) return;
     setIsLoading(true);
     try {
@@ -266,7 +267,7 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
           value={otp}
           onChange={setOtp}
           disabled={isLoading}
-          onComplete={() => void verifyOtp()}
+          onComplete={(codice) => void verifyOtp(codice)}
         />
       </div>
 

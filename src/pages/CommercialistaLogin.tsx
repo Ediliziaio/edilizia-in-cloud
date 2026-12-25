@@ -1,3 +1,4 @@
+import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Building2, Hash, Phone, User as UserIcon } from "lucide-react";
@@ -44,6 +45,8 @@ export default function CommercialistaLogin() {
   const navigate = useNavigate();
   useSEO({ title: "Portale Commercialista", noindex: true });
 
+  // Password giusta ma codice ancora da dare: niente ingresso.
+  const inVerifica = useVerificaInSospeso();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,11 +64,11 @@ export default function CommercialistaLogin() {
   const [signupTermsAccepted, setSignupTermsAccepted] = useState(false);
   const [signupSuccessMessage, setSignupSuccessMessage] = useState<string | null>(null);
 
-  if (!isLoading && user && role && (allowedAccountantRoles.has(role) || userRoles?.includes("accountant"))) {
+  if (!isLoading && !inVerifica && user && role && (allowedAccountantRoles.has(role) || userRoles?.includes("accountant"))) {
     return <Navigate to="/commercialista" replace />;
   }
 
-  if (!isLoading && user && role && !allowedAccountantRoles.has(role)) {
+  if (!isLoading && !inVerifica && user && role && !allowedAccountantRoles.has(role)) {
     return (
       <GuscioAccesso porta="commercialista">
         <PortaSbagliata bottone="Torna al login commercialista" onEsci={() => { void signOut(); }}>
@@ -75,13 +78,15 @@ export default function CommercialistaLogin() {
     );
   }
 
-  if (isLoading) return <AttesaAccesso />;
+  if (isLoading && !inVerifica) return <AttesaAccesso />;
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
     setIsSubmitting(true);
 
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -109,6 +114,7 @@ export default function CommercialistaLogin() {
         ]);
         const totpStatus = (result as { data: { enabled?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           return;
         }
@@ -124,6 +130,7 @@ export default function CommercialistaLogin() {
     } catch {
       setFormError("Si è verificato un errore. Riprova tra qualche secondo.");
     } finally {
+      if (!serveCodice) chiudiVerifica();
       setIsSubmitting(false);
     }
   };
@@ -254,6 +261,7 @@ export default function CommercialistaLogin() {
   };
 
   const handle2FAVerified = () => {
+    chiudiVerifica();
     toast({
       title: "Accesso effettuato",
       description: "Benvenuto nel portale commercialista.",

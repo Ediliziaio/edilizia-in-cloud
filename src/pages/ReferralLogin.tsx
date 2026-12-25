@@ -1,3 +1,4 @@
+import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Phone, User as UserIcon } from "lucide-react";
@@ -62,6 +63,8 @@ export default function ReferralLogin() {
   const [searchParams] = useSearchParams();
   useSEO({ title: "Portale Referral", noindex: true });
 
+  // Password giusta ma codice ancora da dare: niente ingresso.
+  const inVerifica = useVerificaInSospeso();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -106,11 +109,11 @@ export default function ReferralLogin() {
       .catch(() => {});
   }, [searchParams]);
 
-  if (!isLoading && user && role && allowedPartnerRoles.has(role)) {
+  if (!isLoading && !inVerifica && user && role && allowedPartnerRoles.has(role)) {
     return <Navigate to="/partner" replace />;
   }
 
-  if (!isLoading && user && role && !allowedPartnerRoles.has(role)) {
+  if (!isLoading && !inVerifica && user && role && !allowedPartnerRoles.has(role)) {
     return (
       <GuscioAccesso porta="partner">
         <PortaSbagliata bottone="Torna al login referral" onEsci={() => { void signOut(); }}>
@@ -120,13 +123,15 @@ export default function ReferralLogin() {
     );
   }
 
-  if (isLoading) return <AttesaAccesso />;
+  if (isLoading && !inVerifica) return <AttesaAccesso />;
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
     setIsSubmitting(true);
 
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -154,6 +159,7 @@ export default function ReferralLogin() {
         ]);
         const totpStatus = (result as { data: { enabled?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           return;
         }
@@ -169,6 +175,7 @@ export default function ReferralLogin() {
     } catch {
       setFormError("Si è verificato un errore. Riprova tra qualche secondo.");
     } finally {
+      if (!serveCodice) chiudiVerifica();
       setIsSubmitting(false);
     }
   };
@@ -289,6 +296,7 @@ export default function ReferralLogin() {
   };
 
   const handle2FAVerified = () => {
+    chiudiVerifica();
     toast({
       title: "Accesso effettuato",
       description: "Benvenuto nel portale referral.",
