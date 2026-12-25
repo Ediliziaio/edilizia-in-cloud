@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { MessageSquare, StickyNote } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const COLORI_NOTE = [
-  "#fef9c3", "#dbeafe", "#dcfce7", "#fef3c7", "#ccfbf1",
-  "#f3f4f6", "#d1fae5", "#ede9fe", "#fce7f3", "#fee2e2",
+  { colore: "#dbeafe", nome: "Azzurro" }, { colore: "#dcfce7", nome: "Verde" }, { colore: "#ccfbf1", nome: "Verde acqua" },
+  { colore: "#ffedd5", nome: "Arancio" }, { colore: "#f3f4f6", nome: "Grigio" },
 ];
 
 interface Props {
@@ -17,7 +17,7 @@ interface Props {
 export function WorkflowNotesPanel({ flowId }: Props) {
   const t = useT();
   const qc = useQueryClient();
-  const [nota, setNota] = useState("");
+  const [scritta, setNota] = useState<string | null>(null);
   const [salvata, setSalvata] = useState(false);
 
   const { data: flow } = useQuery({
@@ -33,10 +33,7 @@ export function WorkflowNotesPanel({ flowId }: Props) {
     },
     enabled: !!flowId,
   });
-
-  useEffect(() => {
-    if (flow?.note != null) setNota(flow.note);
-  }, [flow?.note]);
+  const nota = scritta ?? flow?.note ?? "";
 
   const salvaNota = useMutation({
     mutationFn: async (val: string) => {
@@ -65,76 +62,22 @@ export function WorkflowNotesPanel({ flowId }: Props) {
   });
 
   return (
-    <ScrollArea className="flex-1">
-      <div className="p-4 space-y-5">
-        {/* Color palette */}
-        <div>
-          <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-            {t("Colore sfondo nota")}
-          </p>
-          <div className="grid grid-cols-5 gap-1.5">
-            {COLORI_NOTE.map((c) => (
-              <button
-                key={c}
-                onClick={() => cambiaColore.mutate(c)}
-                style={{ backgroundColor: c }}
-                className={`aspect-square rounded-lg border-2 transition-all ${
-                  flow?.note_color === c
-                    ? "border-primary scale-110"
-                    : "border-transparent hover:border-muted-foreground/40"
-                }`}
-              />
-            ))}
-          </div>
-          <button
-            onClick={() => cambiaColore.mutate(null)}
-            className="mt-2 text-[11px] text-muted-foreground hover:text-foreground underline"
-          >
-            {t("Rimuovi colore")}
-          </button>
+    <div className="flex-1 space-y-3 overflow-y-auto p-4">
+      <p className="text-xs text-muted-foreground">{t("Un promemoria per chi lavora su questa automazione. Il cliente non lo vede.")}</p>
+      <Textarea aria-label={t("Nota dell'automazione")} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={t("Aggiungi una nota...")}
+        rows={8} maxLength={5000} style={flow?.note_color ? { backgroundColor: flow.note_color, color: "#0f172a" } : undefined} className="text-sm" />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-1">
+          {COLORI_NOTE.map(({ colore, nome }) => (
+            <button key={colore} type="button" aria-label={t(nome)} title={t(nome)} aria-pressed={flow?.note_color === colore} style={{ backgroundColor: colore }}
+              onClick={() => cambiaColore.mutate(flow?.note_color === colore ? null : colore)}
+              className={`h-7 w-7 rounded-full border ${flow?.note_color === colore ? "ring-2 ring-ring ring-offset-1 ring-offset-background" : ""}`} />
+          ))}
         </div>
-
-        {/* Workflow note */}
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-              {t("Nota Flusso")}
-            </label>
-          </div>
-          <textarea
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            placeholder={t("Aggiungi una nota...")}
-            rows={6}
-            maxLength={5000}
-            style={{ backgroundColor: flow?.note_color || undefined }}
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg focus:ring-2 focus:ring-primary focus:outline-none resize-none bg-background"
-          />
-          <div className="flex items-center justify-between mt-1">
-            <span className="text-[10px] text-muted-foreground">{nota.length}/5000</span>
-            <button
-              onClick={() => salvaNota.mutate(nota)}
-              className="text-xs text-primary hover:underline font-medium"
-            >
-              {salvata ? t("Salvato!") : t("Salva nota")}
-            </button>
-          </div>
-        </div>
-
-        {/* Action note placeholder */}
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <StickyNote className="h-3.5 w-3.5 text-muted-foreground" />
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-              {t("Note Azione")}
-            </label>
-          </div>
-          <p className="text-sm text-muted-foreground italic py-4 text-center border border-dashed border-border rounded-lg">
-            {t("Seleziona un'azione per aggiungere note specifiche")}
-          </p>
-        </div>
+        <Button size="sm" variant="outline" className="h-8 text-xs" disabled={salvaNota.isPending || nota === (flow?.note ?? "")} onClick={() => salvaNota.mutate(nota)}>{t("Salva nota")}</Button>
       </div>
-    </ScrollArea>
+      {(salvaNota.isError || cambiaColore.isError) && <p role="alert" className="text-xs text-destructive">{t("La nota non è stata salvata. Riprova.")}</p>}
+      {salvata && <p role="status" className="text-xs text-muted-foreground">{t("Salvato!")}</p>}
+    </div>
   );
 }

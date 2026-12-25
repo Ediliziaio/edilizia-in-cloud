@@ -1,5 +1,5 @@
 import {
-  MessageSquare, AlertCircle, Clock, BarChart2, Sparkles, Search, X,
+  MessageSquare, AlertCircle, Clock, BarChart2, Lightbulb, Search, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -29,12 +29,11 @@ interface FlowBuilderSidebarProps {
   nodes?: Node[];
   onFocusNode?: (id: string) => void;
   errors?: WorkflowError[];
-  readinessChecks?: { label: string; ok: boolean }[];
   onVersionRestored?: (snapshot: RestoredAutomationGraph) => void;
   isSaving?: boolean;
 }
 
-export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors = [], readinessChecks = [], onVersionRestored, isSaving, companyId, nodes = [], onFocusNode }: FlowBuilderSidebarProps) {
+export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors = [], onVersionRestored, isSaving, companyId, nodes = [], onFocusNode }: FlowBuilderSidebarProps) {
   const t = useT();
   const toggle = (key: LeftPanel) => onPanelChange(activePanel === key ? "none" : key);
 
@@ -43,10 +42,10 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
   const ITEMS: SidebarItem[] = [
     { key: "search", icon: <Search className="h-4 w-4" />, label: t("Cerca passi") },
     { key: "notes", icon: <MessageSquare className="h-4 w-4" />, label: t("Note") },
-    { key: "errors", icon: <AlertCircle className="h-4 w-4" />, label: t("Errori"), badgeCount: erroriCount },
+    { key: "errors", icon: <AlertCircle className="h-4 w-4" />, label: t("Cosa manca"), badgeCount: erroriCount },
     { key: "versions", icon: <Clock className="h-4 w-4" />, label: t("Versioni") },
     { key: "stats", icon: <BarChart2 className="h-4 w-4" />, label: t("Statistiche") },
-    { key: "ai", icon: <Sparkles className="h-4 w-4" />, label: "AI" },
+    { key: "ai", icon: <Lightbulb className="h-4 w-4" />, label: t("Consigli") },
   ];
 
   return (
@@ -55,13 +54,14 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
       <div className="flex w-12 flex-col items-center gap-1 border-r bg-muted/30 py-2">
         {ITEMS.map((item) => (
           <button
+            type="button"
             key={item.key}
             onClick={() => toggle(item.key)}
             title={item.label}
             aria-label={item.label}
             aria-pressed={activePanel === item.key}
             className={cn(
-              "relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors",
+              "relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activePanel === item.key
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -79,12 +79,12 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
 
       {/* Sliding panel */}
       {activePanel !== "none" && (
-        <div className="w-[280px] border-r bg-background flex flex-col max-md:fixed max-md:inset-y-0 max-md:left-12 max-md:z-40 max-md:w-[min(80vw,300px)] max-md:shadow-2xl">
+        <div className="w-[280px] border-r bg-background flex flex-col max-lg:absolute max-lg:inset-y-0 max-lg:left-12 max-lg:z-30 max-lg:shadow-xl max-md:w-[min(80vw,300px)]">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <h3 className="text-sm font-semibold">
               {ITEMS.find((i) => i.key === activePanel)?.label}
             </h3>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onPanelChange("none")} aria-label={t("Chiudi pannello")}>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onPanelChange("none")} aria-label={t("Chiudi pannello")}>
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -94,7 +94,7 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
             <WorkflowNotesPanel flowId={flowId} />
           )}
           {activePanel === "errors" && (
-            <WorkflowErrorsPanel errors={errors} readinessChecks={readinessChecks} />
+            <WorkflowErrorsPanel errors={errors} onFocusNode={onFocusNode} />
           )}
           {activePanel === "versions" && flowId && (
             <WorkflowVersionsPanel flowId={flowId} onRestored={onVersionRestored} isSaving={isSaving} />
@@ -103,28 +103,16 @@ export function FlowBuilderSidebar({ activePanel, onPanelChange, flowId, errors 
           {activePanel === "stats" && <WorkflowStatsPanel flowId={flowId} companyId={companyId} />}
           {activePanel === "ai" && (
             <div className="flex-1 space-y-3 p-4 text-sm">
-              <div className="rounded-lg border bg-primary/5 p-3">
-                <div className="mb-1 flex items-center gap-2 font-semibold text-primary">
-                  <Sparkles className="h-4 w-4" />
-                  {t("Assistente workflow")}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("Usa questo pannello come promemoria mentre costruisci l'automazione: punto di partenza, condizioni, azioni e controlli finali.")}
-                </p>
-              </div>
-              <div className="space-y-2 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">{t("Sequenza consigliata")}</p>
-                <ol className="list-decimal space-y-1 pl-4">
-                  <li>{t("Scegli un solo punto di partenza, chiaro.")}</li>
-                  <li>{t("Aggiungi condizioni prima delle azioni critiche.")}</li>
-                  <li>{t("Configura mittenti, modelli e dati da inserire.")}</li>
-                  <li>{t("Controlla il pannello Errori prima di pubblicare.")}</li>
-                  <li>{t("Verifica i filtri in anteprima. Collauda gli invii separatamente, con destinatari di prova.")}</li>
-                </ol>
-              </div>
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                {t("Per generare un intero flusso da una descrizione, usa il pulsante “Crea tramite AI” nella lista automazioni: l’AI prepara una bozza completa che poi rifinisci qui.")}
-              </div>
+              <ol className="list-decimal space-y-2 pl-4">
+                <li>{t("Scegli da cosa parte: una cosa sola, chiara.")}</li>
+                <li>{t("Se non vale per tutti, metti la condizione prima del messaggio.")}</li>
+                <li>{t("Scrivi il messaggio e inserisci i dati per nome.")}</li>
+                <li>{t("Guarda il percorso con «Prova»: non parte niente.")}</li>
+                <li>{t("Accendi quando «Cosa manca» è vuoto.")}</li>
+              </ol>
+              <p className="border-t pt-3 text-xs text-muted-foreground">
+                {t("Per avere una bozza già scritta partendo da una descrizione, usa «Crea con AI» nell'elenco delle automazioni.")}
+              </p>
             </div>
           )}
           {/* Fallback for panels without flowId */}

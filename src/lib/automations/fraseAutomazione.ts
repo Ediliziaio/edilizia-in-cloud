@@ -7,6 +7,7 @@
  */
 import { ACTION_MAP, TRIGGER_MAP, campiObbligatoriMancanti } from "@/lib/flow-node-catalog";
 import { getFieldsForCategory } from "@/types/automationBuilder";
+import { CONTACT_VARIABLES, OTHER_VARIABLES } from "./datiDaInserire";
 import { AZIONE_IN_FRASE, INIZIO_IN_FRASE } from "./parolePerFrase";
 
 export type NodoFrase = { id?: string; node_type: string; label?: string | null; config_json: Record<string, unknown> | null };
@@ -56,10 +57,12 @@ export function idVoce(config: Record<string, unknown> | null | undefined): stri
 let nomiCampi: Map<string, string> | null = null;
 export function nomeCampo(campo: string): string {
   if (!nomiCampi) {
-    nomiCampi = new Map();
+    // {{nome}} da solo è la persona: senza questo prenderebbe il nome che ha nelle partenze della piattaforma.
+    nomiCampi = new Map([["nome", "Nome"]]);
     for (const cat of ["contact", "opportunity", "appointment", "communication", "system"]) {
       for (const f of getFieldsForCategory(cat)) if (!nomiCampi.has(f.key)) nomiCampi.set(f.key, f.label);
     }
+    for (const v of [...CONTACT_VARIABLES, ...OTHER_VARIABLES]) if (!nomiCampi.has(v.key)) nomiCampi.set(v.key, v.label);
     for (const t of Object.values(TRIGGER_MAP)) for (const v of t.outputVariables ?? []) if (!nomiCampi.has(v.id)) nomiCampi.set(v.id, v.label);
   }
   const pulito = campo.replace(/^\{\{\s*|\s*\}\}$/g, "").trim();
@@ -221,7 +224,7 @@ export function leggiAutomazione(nodi: NodoFrase[], collegamenti: CollegamentoFr
   const ordine: { nodo: NodoFrase; no: boolean; dopo?: string }[] = [];
   const visti = new Set<NodoFrase>();
   const segui = (nodo: NodoFrase | undefined, no: boolean, attesa: string | undefined) => {
-    if (!nodo || visti.has(nodo) || nodo.node_type === "note" || nodo.node_type === "end") return;
+    if (!nodo || visti.has(nodo) || nodo.node_type === "note" || idVoce(nodo.config_json) === "note" || nodo.node_type === "end") return;
     visti.add(nodo);
     ordine.push({ nodo, no, dopo: attesa });
     const poi = nodo.node_type === "delay" ? durataAttesa(nodo.config_json, t) : nodo.node_type === "action" ? undefined : attesa;
@@ -256,6 +259,35 @@ export function leggiAutomazione(nodi: NodoFrase[], collegamenti: CollegamentoFr
     quando: partenze.length ? partenze.map((n) => partenza(n, t)) : null,
     se: [...new Set(se)], fai: raggruppa(fai), altrimenti: raggruppa(altrimenti), messaggi, attenzioni,
   };
+}
+
+/**
+ * La riga sotto il nome di un passo, nel disegno e nella vista da telefono: cosa farà, coi valori scelti. Vuota se
+ * non c'è ancora niente da dire.
+ */
+export function riassuntoPasso(nodo: NodoFrase, t: Traduci): string {
+  const c = nodo.config_json ?? {};
+  const id = idVoce(c) ?? "";
+  if (nodo.node_type === "trigger") return restrizioni(id, nodo, t).join(", ");
+  if (nodo.node_type === "delay") return minuscola(durataAttesa(c, t));
+  if (nodo.node_type === "condition") return Array.isArray(c.condizioni) || c.variabile || c.condition_field ? condizione(nodo, t) : "";
+  if (nodo.node_type === "split") return String(c.percentuali || "50,50").split(",").map((p, i) => `${String.fromCharCode(65 + i)}: ${p.trim()}%`).join(" · ");
+  const m = messaggioDi(nodo, "", undefined, t);
+  if (m) {
+    const cosa = m.oggetto || m.testo?.split("\n").find((r) => r.trim());
+    if (!cosa) return "";
+    return m.a === destinatario("", t) ? `«${cosa.trim()}»` : t("A {chi}: «{testo}»", { chi: m.a, testo: cosa.trim() });
+  }
+  const scelte: string[] = [];
+  for (const campo of ACTION_MAP[id]?.configSchema ?? []) {
+    const v = c[campo.id];
+    const scritto = campo.options?.find((o) => o.value === v)?.label;
+    const leggibile = scritto ? t(scritto) : Array.isArray(v) ? v.filter((x) => typeof x === "string" && !eUuid(x)).join(", ") : conSegnaposto(testo(v), t);
+    if (!leggibile || eUuid(leggibile) || (campo.defaultValue !== undefined && v === campo.defaultValue)) continue;
+    scelte.push(leggibile);
+    if (scelte.length === 2) break;
+  }
+  return scelte.join(" · ");
 }
 
 /** «Quando» che apre la frase (non la domanda «Quando?», che in altre lingue è un'altra parola). */

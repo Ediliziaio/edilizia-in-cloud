@@ -1,0 +1,99 @@
+// Map flow-node-catalog itemId → TriggerConditionBuilder category
+export const TRIGGER_CATEGORY_MAP: Record<string, string> = {
+  // CRM / Contatti
+  contatto_creato: "contact",
+  contatto_aggiornato: "contact",
+  contatto_assegnato: "contact",
+  tag_aggiunto: "contact",
+  tag_rimosso: "contact",
+  campo_custom_aggiornato: "contact",
+  webhook_in: "contact",
+  compleanno_contatto: "contact",
+  data_personalizzata: "contact",
+  form_compilato: "contact",
+  // Opportunità
+  opportunita_creata: "opportunity",
+  opportunita_stage_cambiato: "opportunity",
+  opportunita_vinta: "opportunity",
+  opportunita_persa: "opportunity",
+  opportunita_stale: "opportunity",
+  // Appuntamenti
+  appuntamento_creato: "appointment",
+  appuntamento_confermato: "appointment",
+  appuntamento_completato: "appointment",
+  appuntamento_no_show: "appointment",
+  appuntamento_annullato: "appointment",
+  appuntamento_imminente: "appointment",
+  // Comunicazione
+  email_aperta: "communication",
+  email_cliccata: "communication",
+  whatsapp_ricevuto: "communication",
+  whatsapp_meta_ricevuto: "communication",
+  whatsapp_locale_azienda_ricevuto: "communication",
+  email_ricevuta: "communication",
+  // Il lead Facebook iscrive un CONTATTO (meta-process-leads → entity_type
+  // 'contact'): categoria "contact" così i filtri offrono i campi contatto e
+  // le azioni sanno che il contatto arriva dal trigger (badge verde, niente
+  // campo "ID Contatto" da compilare a mano).
+  campagna_facebook_lead: "contact",
+  // Ordini
+  ordine_creato: "order",
+  ordine_stato_cambiato: "order",
+  commessa_data_installazione: "order",
+  ordine_in_ritardo: "order",
+  // Fatturazione
+  fattura_creata: "invoice",
+  fattura_scaduta: "invoice",
+  pagamento_ricevuto: "invoice",
+  costo_registrato: "invoice",
+  // Preventivi
+  preventivo_creato: "quote",
+  preventivo_accettato: "quote",
+  preventivo_rifiutato: "quote",
+  preventivo_in_scadenza: "quote",
+  // Ticket
+  ticket_creato: "ticket",
+  ticket_stato_cambiato: "ticket",
+  ticket_senza_risposta: "ticket",
+  // Task
+  task_creato: "task",
+  task_completato: "task",
+  task_scaduto: "task",
+  // Cantiere
+  cantiere_creato: "construction",
+  cantiere_fase_completata: "construction",
+  cantiere_in_ritardo: "construction",
+  // Magazzino
+  scorta_minima: "warehouse",
+  prodotto_esaurito: "warehouse",
+  carico_magazzino: "warehouse_movement",
+  // HR
+  dipendente_creato: "employee",
+  contratto_in_scadenza: "employee",
+  ferie_richiesta: "leave_request",
+  // Schedulati
+  cron_giornaliero: "system",
+  situazione_che_dura: "system",
+  commessa_margine_sotto_soglia: "order",
+  commessa_margine_in_calo: "order",
+  commessa_budget_soglia: "order",
+  commessa_costi_avanti_ai_lavori: "order",
+  sal_non_fatturato: "order",
+  costi_non_attribuiti: "system",
+  incasso_scaduto: "system",
+  controllo_acquisti_eccezione: "order",
+  controllo_acquisti_risolto: "order",
+  cron_settimanale: "system",
+  cron_mensile: "system",
+  manuale: "system",
+  // Sistema
+  webhook_ricevuto: "system",
+  scheduler_cron: "system",
+  modulo_inviato: "system",
+  // AI
+  conversazione_ai_terminata: "contact",
+  // Iscritto sul CONTATTO (elevenlabs-webhook): un filtro sull'appuntamento non avrebbe un record.
+  appuntamento_prenotato_da_ai: "contact",
+  chiamata_registrata: "contact",
+  task_riaperto: "task",
+};
