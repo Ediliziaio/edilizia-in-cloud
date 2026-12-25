@@ -82515,5 +82515,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "حتى {giorno}",
   "Per {n} giorni, fino a {giorno}": "لمدة {n} أيام، حتى {giorno}",
   "Fino a fine lavori, {giorno}": "حتى يسالاو الأشغال، {giorno}",
+  "I miei cantieri": "الشانطيات ديالي",
+  "Periodo dei miei cantieri": "الفترة ديال الشانطيات ديالي",
+  "Caricamento dei tuoi incarichi…": "كنحملو الشانطيات ديالك…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "ما قدرتش نقرا الشانطيات ديالك. عاود.",
+  "Programma del {data}": "البرنامج ديال {data}",
+  "si apre il giorno del lavoro": "كيتحل نهار الخدمة",
+  "Due lavori alla stessa ora: senti l'ufficio.": "جوج خدمات فنفس الوقت: سول المكتب.",
+  "Doveva essere già finito: senti l'ufficio.": "كان خاصو يكون سالا: سول المكتب.",
+  "Vedi altri {n}": "شوف {n} خرين",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "ما كاين حتى شانطي ليوم. شوف غدا ولا المعينة.",
+  "Niente da verificare.": "ما كاين ما يتشاف.",
+  "Nessun cantiere qui.": "ما كاين حتى شانطي هنا.",
 };
 export default dizionario;

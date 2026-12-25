@@ -82515,5 +82515,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "Auch {giorno}",
   "Per {n} giorni, fino a {giorno}": "Für {n} Tage, bis {giorno}",
   "Fino a fine lavori, {giorno}": "Bis Bauende, {giorno}",
+  "I miei cantieri": "Meine Baustellen",
+  "Periodo dei miei cantieri": "Zeitraum meiner Baustellen",
+  "Caricamento dei tuoi incarichi…": "Deine Baustellen werden geladen…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "Deine Baustellen konnten nicht geladen werden. Versuch es noch einmal.",
+  "Programma del {data}": "Programm vom {data}",
+  "si apre il giorno del lavoro": "öffnet am Arbeitstag",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Zwei Arbeiten zur selben Zeit: Frag im Büro nach.",
+  "Doveva essere già finito: senti l'ufficio.": "Sollte schon fertig sein: Frag im Büro nach.",
+  "Vedi altri {n}": "{n} weitere anzeigen",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Heute keine Baustelle. Sieh bei Morgen oder Zugewiesen nach.",
+  "Niente da verificare.": "Nichts zu prüfen.",
+  "Nessun cantiere qui.": "Keine Baustelle hier.",
 };
 export default dizionario;

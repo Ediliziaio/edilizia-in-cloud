@@ -82515,5 +82515,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "{giorno} too",
   "Per {n} giorni, fino a {giorno}": "For {n} days, until {giorno}",
   "Fino a fine lavori, {giorno}": "Until works end, {giorno}",
+  "I miei cantieri": "My sites",
+  "Periodo dei miei cantieri": "Period for my sites",
+  "Caricamento dei tuoi incarichi…": "Loading your sites…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "Can't load your sites. Try again.",
+  "Programma del {data}": "Schedule for {data}",
+  "si apre il giorno del lavoro": "opens on the day of the job",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Two jobs at the same time: check with the office.",
+  "Doveva essere già finito: senti l'ufficio.": "Should be finished already: check with the office.",
+  "Vedi altri {n}": "Show {n} more",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "No site for today. Check Tomorrow or Assigned.",
+  "Niente da verificare.": "Nothing to check.",
+  "Nessun cantiere qui.": "No sites here.",
 };
 export default dizionario;

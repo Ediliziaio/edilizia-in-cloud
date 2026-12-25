@@ -15,15 +15,15 @@ import { cn } from "@/lib/utils";
 import { gruppoViste, pillola, taskViewButton } from "./taskViewStyles";
 
 /** Quello che la pagina mette nella barra di qualunque elenco mostri: come guardarlo e di chi sono le righe. */
-export const BarraDellaPagina = createContext<{ viste?: ReactNode; filtri?: ReactNode }>({});
+export const BarraDellaPagina = createContext<{ viste?: ReactNode; filtri?: ReactNode; /** Le viste stanno accanto alla ricerca anche da telefono. */ vistePiccole?: boolean }>({});
 
 export type VistaBarra = { id: string; etichetta: string; icona: LucideIcon; descrizione?: string; soloComputer?: boolean };
 
-export function SelettoreViste({ viste, scelta, scegli }: { viste: readonly VistaBarra[]; scelta?: string; scegli: (id: string) => void }) {
+export function SelettoreViste({ viste, scelta, scegli, compatto }: { /** Da telefono solo le icone, accanto alla ricerca: una riga in meno prima dell'elenco. */ compatto?: boolean; viste: readonly VistaBarra[]; scelta?: string; scegli: (id: string) => void }) {
   const t = useT();
-  return <div role="group" aria-label={t("Vista")} className={cn(gruppoViste, "shrink-0 overflow-x-auto scrollbar-hide max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden")}>
+  return <div role="group" aria-label={t("Vista")} className={cn(gruppoViste, "shrink-0 overflow-x-auto scrollbar-hide", compatto ? "max-sm:[&>button]:h-10 max-sm:[&>button]:w-11 max-sm:[&>button]:justify-center max-sm:[&>button]:px-0 max-sm:[&>button>svg]:size-5" : "max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden")}>
     {viste.map(({ id, etichetta, icona: Icona, descrizione, soloComputer }) => <button key={id} type="button" aria-pressed={scelta === id} title={descrizione && t(descrizione)}
-      onClick={() => scegli(id)} className={cn(taskViewButton, soloComputer && scelta !== id && "max-sm:hidden")}><Icona aria-hidden />{t(etichetta)}</button>)}
+      onClick={() => scegli(id)} className={cn(taskViewButton, soloComputer && scelta !== id && "max-sm:hidden")}><Icona aria-hidden />{compatto ? <span className="max-sm:sr-only">{t(etichetta)}</span> : t(etichetta)}</button>)}
   </div>;
 }
 
@@ -60,12 +60,12 @@ export function BarraAttivita({ ricerca, children, destra }: {
   /** Prima del selettore delle viste, che è sempre l'ultimo. */
   destra?: ReactNode;
 }) {
-  const { viste, filtri } = useContext(BarraDellaPagina);
+  const { viste, filtri, vistePiccole } = useContext(BarraDellaPagina);
   return <div data-barra-attivita className="flex flex-wrap items-center gap-2">
     {ricerca}
     {filtri}
     {children}
-    {(destra || viste) && <div className="ms-auto flex min-w-0 max-w-full items-center gap-2 max-sm:w-full">{destra}{viste}</div>}
+    {(destra || viste) && <div className={cn("ms-auto flex min-w-0 max-w-full items-center gap-2", !vistePiccole && "max-sm:w-full")}>{destra}{viste}</div>}
   </div>;
 }
 
@@ -75,7 +75,7 @@ export type Pillola<K extends string> = { chiave: K; etichetta: string; numero?:
 export function PilloleQuando<K extends string>({ pillole, scelta, scegli, etichetta }: { pillole: readonly Pillola<K>[]; scelta?: K; scegli: (chiave: K) => void; etichetta: string }) {
   const t = useT();
   return <div role="group" aria-label={t(etichetta)} className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide sm:flex-wrap sm:gap-1 sm:overflow-visible">
-    {pillole.map(({ chiave, etichetta: nome, numero, allarme }) => <button type="button" key={chiave} aria-pressed={scelta === chiave} onClick={() => scegli(chiave)} className={cn(pillola, "max-sm:h-8 max-sm:px-3")}>
+    {pillole.map(({ chiave, etichetta: nome, numero, allarme }) => <button type="button" key={chiave} aria-pressed={scelta === chiave} onClick={() => scegli(chiave)} className={cn(pillola, "max-sm:h-10 max-sm:px-3.5")}>
       {t(nome)}{!!numero && <> <span className={cn("tabular-nums", allarme && scelta !== chiave ? "font-semibold text-destructive" : "opacity-80")}>{numero}</span></>}
     </button>)}
   </div>;

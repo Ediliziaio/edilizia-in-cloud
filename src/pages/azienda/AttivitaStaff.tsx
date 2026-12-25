@@ -1821,9 +1821,10 @@ export function TabAttivita({ openTeam, teamContent }: {
   }, []);
   useEffect(() => { preparaVista(vista); }, [vista, preparaVista]);
   const barra = useMemo(() => ({
+    vistePiccole: true,
     viste: ambito === "progetti"
-      ? openTeam && <SelettoreViste viste={VISTE_DI_PROGETTI} scelta={vista} scegli={mode => cambiaProgetti(mode, diTutti)} />
-      : <SelettoreViste viste={VISTE_MIE} scelta={vista} scegli={mode => { const next = new URLSearchParams(paramsVista); if (mode === "agenda") next.delete("vista"); else next.set("vista", mode); cambiaVista(next); }} />,
+      ? openTeam && <SelettoreViste compatto viste={VISTE_DI_PROGETTI} scelta={vista} scegli={mode => cambiaProgetti(mode, diTutti)} />
+      : <SelettoreViste compatto viste={VISTE_MIE} scelta={vista} scegli={mode => { const next = new URLSearchParams(paramsVista); if (mode === "agenda") next.delete("vista"); else next.set("vista", mode); cambiaVista(next); }} />,
     filtri: ambito === "progetti" && openTeam ? <select aria-label={tr("Di chi")} value={diTutti ? "tutti" : "mie"} onChange={e => cambiaProgetti(vista, e.target.value === "tutti")}
       className={cn(tendina, "h-9 min-w-0 rounded-md border bg-background px-2 text-[13px] max-sm:flex-1 sm:h-8 sm:text-xs", !diTutti && filtroScelto)}>
       <option value="tutti">{tr(telefono ? "Team" : "Tutto il team")}</option><option value="mie">{tr("Solo le mie")}</option>
@@ -1861,8 +1862,8 @@ export function TabAttivita({ openTeam, teamContent }: {
       </>} />}
       </div>
       {/* Una riga che dice cosa si sta guardando; a destra, solo in «Le mie», quello che aspetta una risposta. */}
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:min-h-0">
-        <p className="text-xs text-muted-foreground">{tr(AMBITI.find(([key]) => key === ambito)![3])}</p>
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:!mt-0 max-sm:min-h-0">
+        <p className="text-xs text-muted-foreground max-sm:sr-only">{tr(AMBITI.find(([key]) => key === ambito)![3])}</p>
         {vista === "agenda" && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="ms-auto flex flex-wrap items-center gap-1.5 empty:hidden max-sm:ms-0">
           <DocumentiDaConfermareBox compatto />
           <ScadenzeDittaBox compatto />

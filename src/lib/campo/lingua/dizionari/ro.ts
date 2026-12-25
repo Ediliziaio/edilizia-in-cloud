@@ -82797,5 +82797,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "Și {giorno}",
   "Per {n} giorni, fino a {giorno}": "Timp de {n} zile, până {giorno}",
   "Fino a fine lavori, {giorno}": "Până la finalul lucrărilor, {giorno}",
+  "I miei cantieri": "Șantierele mele",
+  "Periodo dei miei cantieri": "Perioada șantierelor mele",
+  "Caricamento dei tuoi incarichi…": "Se încarcă șantierele tale…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "Nu pot citi șantierele tale. Încearcă din nou.",
+  "Programma del {data}": "Programul din {data}",
+  "si apre il giorno del lavoro": "se deschide în ziua lucrării",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Două lucrări la aceeași oră: sună la birou.",
+  "Doveva essere già finito: senti l'ufficio.": "Trebuia să fie deja gata: sună la birou.",
+  "Vedi altri {n}": "Vezi încă {n}",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Niciun șantier pentru azi. Vezi Mâine sau Alocate.",
+  "Niente da verificare.": "Nimic de verificat.",
+  "Nessun cantiere qui.": "Niciun șantier aici.",
 };
 export default dizionario;

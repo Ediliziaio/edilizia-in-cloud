@@ -82515,5 +82515,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "También {giorno}",
   "Per {n} giorni, fino a {giorno}": "Durante {n} días, hasta {giorno}",
   "Fino a fine lavori, {giorno}": "Hasta el final de la obra, {giorno}",
+  "I miei cantieri": "Mis obras",
+  "Periodo dei miei cantieri": "Período de mis obras",
+  "Caricamento dei tuoi incarichi…": "Cargando tus obras…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "No puedo leer tus obras. Prueba otra vez.",
+  "Programma del {data}": "Programa del {data}",
+  "si apre il giorno del lavoro": "se abre el día del trabajo",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Dos trabajos a la misma hora: pregunta a la oficina.",
+  "Doveva essere già finito: senti l'ufficio.": "Ya debería estar terminado: pregunta a la oficina.",
+  "Vedi altri {n}": "Ver {n} más",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Ninguna obra para hoy. Mira Mañana o Asignadas.",
+  "Niente da verificare.": "Nada que comprobar.",
+  "Nessun cantiere qui.": "Ninguna obra aquí.",
 };
 export default dizionario;

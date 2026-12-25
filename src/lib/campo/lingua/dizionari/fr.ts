@@ -82515,5 +82515,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "{giorno} aussi",
   "Per {n} giorni, fino a {giorno}": "Pendant {n} jours, jusqu'au {giorno}",
   "Fino a fine lavori, {giorno}": "Jusqu'à la fin des travaux, {giorno}",
+  "I miei cantieri": "Mes chantiers",
+  "Periodo dei miei cantieri": "Période de mes chantiers",
+  "Caricamento dei tuoi incarichi…": "Chargement de tes chantiers…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "Impossible de lire tes chantiers. Réessaie.",
+  "Programma del {data}": "Programme du {data}",
+  "si apre il giorno del lavoro": "s'ouvre le jour du travail",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Deux travaux à la même heure : appelle le bureau.",
+  "Doveva essere già finito: senti l'ufficio.": "Aurait dû être fini : appelle le bureau.",
+  "Vedi altri {n}": "Voir {n} autres",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Aucun chantier aujourd'hui. Regarde Demain ou Attribués.",
+  "Niente da verificare.": "Rien à vérifier.",
+  "Nessun cantiere qui.": "Aucun chantier ici.",
 };
 export default dizionario;

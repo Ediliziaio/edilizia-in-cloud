@@ -253,6 +253,29 @@ describe("riposi, feste e chiusure (PRG-07)", () => {
     } finally { Object.defineProperty(window, "innerWidth", largo); }
   });
 
+  it("dal telefono si programma in quattro mosse, e si salva solo alla fine", async () => {
+    const largo = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    try {
+      dati({ interventi: [] });
+      pagina();
+      fireEvent.click((await screen.findAllByRole("button", { name: "Programma un lavoro" }))[0]);
+      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/ }));
+      expect(await screen.findByRole("heading", { name: "Quando?" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Avanti" }));
+      expect(await screen.findByRole("heading", { name: "Chi ci va?" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: /Luca/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Avanti con 1 persona" }));
+      expect(s.dati.cambia).not.toHaveBeenCalled();
+      const salva = await screen.findByRole("button", { name: "Salva il programma" });
+      await waitFor(() => expect(salva).toBeEnabled());
+      fireEvent.click(salva);
+      await waitFor(() => expect(s.dati.cambia).toHaveBeenCalledTimes(1));
+      const f = vi.mocked(s.dati.cambia as (f: (g: Giornata) => Giornata) => void).mock.calls[0][0];
+      expect(f({ giorno: G, interventi: [ASSISTENZA] }).interventi).toMatchObject([{ orderId: "tigli", persone: ["luca"], inizio: "08:00" }, { titolo: "Assistenza Rossi" }]);
+    } finally { Object.defineProperty(window, "innerWidth", largo); }
+  });
+
   it("la settimana di Natale: il venerdì si salta e si legge nell'elenco", async () => {
     s.archivio = Object.fromEntries(["2026-12-14", "2026-12-17"].map((giorno) => [giorno, { giorno, versione: 1, interventi: [lavoro({ id: giorno })] }]));
     pagina();

@@ -1509,7 +1509,8 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
           checked={isSelected}
           onCheckedChange={onToggleSelect}
           aria-label={t("Seleziona {name}", { name: String(item.name ?? "") })}
-          className="shrink-0"
+          // Il quadratino resta piccolo, ma si prende col pollice.
+          className="relative shrink-0 before:absolute before:-inset-3.5 before:content-['']"
         />
       )}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>

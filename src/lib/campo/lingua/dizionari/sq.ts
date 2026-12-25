@@ -82777,5 +82777,17 @@ const dizionario: Dizionario = {
   "Anche {giorno}": "Edhe {giorno}",
   "Per {n} giorni, fino a {giorno}": "Për {n} ditë, deri {giorno}",
   "Fino a fine lavori, {giorno}": "Deri në fund të punimeve, {giorno}",
+  "I miei cantieri": "Kantieret e mia",
+  "Periodo dei miei cantieri": "Periudha e kantiereve të mia",
+  "Caricamento dei tuoi incarichi…": "Po ngarkohen kantieret e tua…",
+  "Non riesco a leggere i tuoi cantieri. Riprova.": "Nuk arrij të lexoj kantieret e tua. Provo përsëri.",
+  "Programma del {data}": "Programi i datës {data}",
+  "si apre il giorno del lavoro": "hapet ditën e punës",
+  "Due lavori alla stessa ora: senti l'ufficio.": "Dy punë në të njëjtën orë: pyet zyrën.",
+  "Doveva essere già finito: senti l'ufficio.": "Duhej të kishte mbaruar: pyet zyrën.",
+  "Vedi altri {n}": "Shiko edhe {n}",
+  "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Asnjë kantier për sot. Shiko Nesër ose Të caktuara.",
+  "Niente da verificare.": "Asgjë për të verifikuar.",
+  "Nessun cantiere qui.": "Asnjë kantier këtu.",
 };
 export default dizionario;
