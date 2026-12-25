@@ -1,6 +1,7 @@
 import { useCruscottoProgrammazione } from "@/hooks/useCruscottoProgrammazione";
 import { oreCruscotto } from "@/lib/programmazione/cruscotto";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -95,6 +96,7 @@ function Disponibilita({
 }
 export function CalendarioOperativo(p: {
   modo: "settimana" | "mese";
+  postoNumeri?: HTMLElement | null;
   giorni: Lettura[];
   oggi: string;
   companyId: string | null;
@@ -241,6 +243,17 @@ export function CalendarioOperativo(p: {
       })
     : breve(dal) + " – " + breve(al) + " " + al.slice(0, 4);
   const celle = "grid grid-cols-7 gap-1 sm:gap-2";
+  const scoperte = righe.filter(senza).length;
+  const numeri = (
+    <p className="text-xs text-slate-600">
+      {righe.length} attività salvate ·{" "}
+      <span className={cn(scoperte > 0 && "font-semibold text-orange-700")}>
+        {scoperte} da assegnare
+      </span>{" "}
+      · {new Set(righe.flatMap((r) => r.intervento.persone)).size} persone ·{" "}
+      {conflitti.size} attività sovrapposte nel periodo
+    </p>
+  );
   return (
     <section
       className="min-w-0 space-y-2.5 rounded-2xl border bg-white p-2 sm:p-3"
@@ -313,11 +326,7 @@ export function CalendarioOperativo(p: {
             />
           )}
       </details>
-      <p className="text-xs text-slate-600">
-        {righe.length} attività salvate · {righe.filter(senza).length} da
-        assegnare · {new Set(righe.flatMap((r) => r.intervento.persone)).size}{" "}
-        persone · {conflitti.size} attività sovrapposte nel periodo
-      </p>
+      {p.postoNumeri ? createPortal(numeri, p.postoNumeri) : numeri}
       {p.giorni.some((g) => g.errore) && (
         <p role="alert">
           Alcune giornate non sono disponibili. Ricarica prima di modificare.
@@ -429,9 +438,9 @@ export function CalendarioOperativo(p: {
           ) : (
             <p className="text-xs text-slate-600">
               {p.modifica
-                ? "Tocca una scheda per spostare una persona o copiare il lavoro. Puoi anche trascinare la scheda su un altro giorno. "
+                ? "Tocca un lavoro per copiarlo o spostare una persona, trascinalo per cambiargli giorno. "
                 : ""}
-              Apri una data per vedere la giornata.
+              Tocca una data per aprirla.
             </p>
           )}
           <div className="space-y-2">

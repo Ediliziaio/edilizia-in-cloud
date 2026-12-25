@@ -4,12 +4,13 @@ import {
   DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
 } from "@dnd-kit/core";
 import { format, parseISO } from "date-fns";
-import { ArrowRightLeft, Plus } from "lucide-react";
+import { ArrowRightLeft, ChevronsLeftRight, ChevronsRightLeft, Plus } from "lucide-react";
 import type { Field } from "@/lib/attivita/editSubtask";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
 import { campoWorkDay, shiftWorkDay } from "@/lib/campo/workDay";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { isTaskDoneStatus, TASK_STATUS_TONE_CLASSES } from "@/lib/taskStatuses";
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { cn } from "@/lib/utils";
 import { CampoRapido, opzioniStato } from "./CampoRapido";
 import { CellaPriorita, CellaScadenza, Iniziali } from "./CelleAttivita";
@@ -24,11 +25,11 @@ export type Destinazioni = {
   consentita: (row: DashboardTask, meta: Meta) => boolean;
 };
 
-function Colonna({ id, attiva, vuota, nascosta, bordo, children, nome }: { id: string; attiva: boolean; vuota: boolean; nascosta: boolean; bordo: string; nome: string; children: ReactNode }) {
+function Colonna({ id, attiva, vuota, stretta, nascosta, bordo, children, nome }: { id: string; attiva: boolean; vuota: boolean; stretta: boolean; nascosta: boolean; bordo: string; nome: string; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: "stato:" + id, disabled: !attiva });
-  return <section ref={setNodeRef} aria-label={nome} className={cn("min-h-40 flex-1 snap-start rounded-xl border-t-2 bg-muted/50 p-1.5 transition-colors", bordo,
+  return <section ref={setNodeRef} aria-label={nome} className={cn("min-h-40 snap-start rounded-xl border-t-2 bg-muted/50 p-1.5 transition-colors", bordo,
     // Dove lo spazio manca, una colonna vuota si stringe e lascia il posto a quelle piene.
-    vuota ? "min-w-[8.75rem]" : "min-w-[12.25rem] max-sm:min-w-[74vw]", nascosta && "max-sm:hidden",
+    stretta ? "w-11 flex-none" : vuota ? "w-[8.75rem] flex-none" : "min-w-[12.25rem] flex-1 max-sm:min-w-[74vw]", nascosta && "max-sm:hidden",
     isOver && "bg-primary/10 ring-2 ring-inset ring-primary/40")}>{children}</section>;
 }
 function Scheda({ id, ferma, apri, children }: { id: string; ferma: boolean; apri: () => void; children: ReactNode }) {
@@ -59,6 +60,8 @@ export function ProgettiBacheca({ righe, riga, progetto, destinazioni, aggiungi,
     useSensor(TouchSensor, { activationConstraint: { delay: 230, tolerance: 7 } }),
   );
   const stati = opzioniStato(riga.statuses, t);
+  // Le chiuse sono passate: la loro colonna nasce ripiegata, col numero, e resta come la lascia chi guarda.
+  const [chiuseAperte, setChiuseAperte] = useViewPreference<boolean>("attivita.bacheca-chiuse", false);
   const trascinata = righe.find(row => row.id === presa);
   const giorni = Array.from({ length: 7 }, (_, i) => shiftWorkDay(campoWorkDay(), i));
   const mete: [Meta, string, [string, string][]][] = !destinazioni ? [] : [
@@ -84,15 +87,25 @@ export function ProgettiBacheca({ righe, riga, progetto, destinazioni, aggiungi,
         const visibili = tutte.slice(0, quante[stato.value] ?? PASSO), restano = tutte.length - visibili.length;
         const totale = Math.max(tutte.length, totali?.[stato.value] ?? 0);
         const settimana = !!chiuseSettimana && stato.stage === "done";
-        return <Colonna key={stato.value} id={stato.value} nome={t(stato.label)} bordo={tono.column} attiva={stato.stage !== "blocked" && trascinata?.status !== stato.value} vuota={!tutte.length}
+        const stretta = stato.stage === "done" && !chiuseAperte;
+        return <Colonna key={stato.value} stretta={stretta} id={stato.value} nome={t(stato.label)} bordo={tono.column} attiva={stato.stage !== "blocked" && trascinata?.status !== stato.value} vuota={!tutte.length}
           // Sul telefono una colonna vuota compare solo mentre si trascina, per poterci lasciare la scheda.
-          nascosta={!tutte.length && (!trascinata || stato.stage === "blocked")}>
+          nascosta={!tutte.length && !stretta && (!trascinata || stato.stage === "blocked")}>
+          {stretta ? <button type="button" aria-expanded={false} onClick={() => setChiuseAperte(true)} title={t("Mostra completate ({n})", { n: totale })} aria-label={t("Mostra completate ({n})", { n: totale })}
+            className="flex h-full min-h-40 w-full flex-col items-center gap-2 rounded-lg py-1 text-sm font-semibold text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tono.dot)} />
+            <span className="text-xs tabular-nums">{totale}</span>
+            <span className="[writing-mode:vertical-rl]">{t(stato.label)}</span>
+            <ChevronsLeftRight aria-hidden className="size-3.5" />
+          </button> : <>
           <h3 className="flex items-center gap-2 px-1.5 pb-2 pt-1 text-sm font-semibold">
             <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tono.dot)} />
             <span className="truncate">{t(stato.label)}</span>
             <span className="text-xs font-normal tabular-nums text-muted-foreground">{totale}</span>
             {aggiungi && stato.stage !== "blocked" && !!tutte.length && <button type="button" onClick={() => aggiungi(stato.value)} aria-label={t("Nuova attività") + " · " + t(stato.label)} title={t("Nuova attività")}
               className="tap-compact -my-1 ms-auto grid size-7 !min-h-0 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Plus aria-hidden className="size-4" /></button>}
+            {stato.stage === "done" && <button type="button" aria-expanded onClick={() => setChiuseAperte(false)} aria-label={t("Nascondi completate")} title={t("Nascondi completate")}
+              className={cn("tap-compact -my-1 grid size-7 !min-h-0 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", !(aggiungi && tutte.length) && "ms-auto")}><ChevronsRightLeft aria-hidden className="size-3.5" /></button>}
           </h3>
           {visibili.map(row => {
             const fatta = isTaskDoneStatus(row.status, riga.statuses), puo = riga.gestibile(row);
@@ -129,6 +142,7 @@ export function ProgettiBacheca({ righe, riga, progetto, destinazioni, aggiungi,
             {apriStato && <button type="button" className="tap-compact !min-h-0 py-1 font-medium text-primary hover:underline" onClick={() => apriStato(stato.value)}>{t("Vedi tutte")}</button>}</p>
             : !restano && totale > tutte.length && apriStato && <button type="button" className="mt-1 w-full rounded-md px-2 py-1.5 text-xs font-medium text-primary hover:bg-card"
               onClick={() => apriStato(stato.value)}>{t("Vedi {n}", { n: totale })}</button>}
+          </>}
         </Colonna>;
       })}
     </div>

@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { ripetiNota } from "@/lib/programmazione/ripetiNota";
-import type { Giornata } from "@/lib/programmazione/giornata";
+import { giornoBreve, type Giornata } from "@/lib/programmazione/giornata";
 import {
   etichettaProblema,
   type AnteprimaGiornate,
@@ -107,8 +107,8 @@ export function RipetiNota({
   }
   const nomeDi: NomeDi = (id) => ops?.nomeDi?.(id);
   return (
-    <div className="space-y-2">
-      <p>
+    <div className="basis-full space-y-2 rounded-lg border bg-card p-3">
+      <p className="text-xs leading-5 text-slate-600">
         Ripeti la giornata salvata dal giorno successivo. “Feriali” include
         lunedì–venerdì. Le date già preparate e gli appuntamenti collegati
         vengono esclusi.
@@ -124,14 +124,14 @@ export function RipetiNota({
           ))}
           <p>
             Nuove bozze ({piano.nuove.length}) ·{" "}
-            {piano.nuove.map((g) => g.giorno).join(", ")}
+            {piano.nuove.map((g) => giornoBreve(g.giorno)).join(", ")}
           </p>
           {!!piano.saltate.length && (
-            <p>Già preparate · {piano.saltate.join(", ")}</p>
+            <p>Già preparate · {piano.saltate.map(giornoBreve).join(", ")}</p>
           )}
           <ElencoFuori fuori={piano.fuori} nomeDi={nomeDi} />
           {[...piano.restano, ...piano.avvisi].map((x, i) => (
-            <p role="alert" key={i}>
+            <p role="alert" key={i} className="text-orange-800 dark:text-orange-300">
               {etichettaProblema(x, nomeDi)}
             </p>
           ))}
