@@ -100,10 +100,10 @@ la forma giuridica la mette il legale.
    nominati nell'atto.
 3. Gli **account sviluppatore** Apple e Google, e i ventidue servizi esterni:
    intestati a chi, pagati da chi? Si aggiunge l'account GitHub `venditaedile`,
-   registrato su `f.andriciuc@overthemol.com`, con cui sono stati fatti 3.493
+   registrato su `f.andriciuc@overthemol.com`, con cui sono stati fatti 3.566
    commit.
 3-bis. **La visura storica della società cessata** il cui indirizzo di posta
-   compare in 3.493 revisioni. Serve la data di cessazione e il tuo ruolo:
+   compare in 3.566 revisioni. Serve la data di cessazione e il tuo ruolo:
    se la società era già cessata al 6 febbraio 2026 la visura da sola chiude la
    questione; se è cessata dopo, serve anche una liberatoria (o, se non c'è più
    nessuno che possa firmarla, la visura di cancellazione fa lo stesso lavoro).
