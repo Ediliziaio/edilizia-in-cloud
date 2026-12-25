@@ -161,7 +161,9 @@ BEGIN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_NATIVE_EVENT_DUPLICATED';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_progress_context) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_PROGRESS_CONTEXT_LEAKED';END IF;
  IF EXISTS(SELECT 1 FROM private.authorization_field_mutation_frames) THEN RAISE EXCEPTION 'EIC_AUTH_FIELD_MUTATION_CONTEXT_LEAKED';END IF;
- IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_scope_guard()'::regprocedure)<>'918c5409374176d8e2e1c8fbf9e12052' THEN
+ -- A fine replay la guardia globale deve corrispondere esattamente a main 20291229190000.
+ IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='private.commercial_scope_guard()'::regprocedure) IS DISTINCT FROM '4098f954e53476670f8bc37f7c8b47a8'
+ OR (SELECT strpos(prosrc,'email_cambia_solo_esito') FROM pg_proc WHERE oid='private.authorization_orders_field_progress_scope_guard()'::regprocedure) IS DISTINCT FROM 0 THEN
   RAISE EXCEPTION 'EIC_AUTH_FIELD_GLOBAL_GUARD_CHANGED';END IF;
 END $stored_complete$;
 SET LOCAL ROLE authenticated;

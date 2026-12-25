@@ -38,11 +38,26 @@ $function$;
 REVOKE ALL ON FUNCTION private.authorization_field_progress_open(uuid,uuid,uuid),private.authorization_field_progress_close(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 
 DO $binding$
-DECLARE guard record;command record;order_trigger record;definition text;body text;prefix text;old_text text;
+DECLARE
+ -- Main 20291229190000 ha aggiunto solo questo ramo per due tabelle email.
+ -- Il lettore delle commesse deve essere identico nei due ordini di installazione.
+ email_only CONSTANT text := $email$ -- Esito di un'email già spedita: vedi commercial_email_record_source.
+ IF TG_OP='UPDATE' AND TG_TABLE_NAME IN('email_delivery_log','email_logs') AND private.commercial_system_writer()
+  AND private.email_cambia_solo_esito(to_jsonb(OLD),d) THEN RETURN NEW;END IF;
+$email$;
+ order_source text;
+ guard record;command record;order_trigger record;definition text;body text;prefix text;old_text text;
 BEGIN
  SELECT p.* INTO STRICT guard FROM pg_proc p WHERE p.oid='private.commercial_scope_guard()'::regprocedure;
  SELECT p.* INTO STRICT command FROM pg_proc p WHERE p.oid='public.authorization_field_state_override(text,uuid,boolean)'::regprocedure;
- IF md5(guard.prosrc)<>'918c5409374176d8e2e1c8fbf9e12052' OR NOT guard.prosecdef OR guard.pronargs<>0
+ order_source:=guard.prosrc;
+ IF md5(guard.prosrc)='4098f954e53476670f8bc37f7c8b47a8' THEN
+  IF cardinality(string_to_array(guard.prosrc, 'BEGIN'||chr(10)||email_only))<>2 THEN
+   RAISE EXCEPTION 'Unexpected email outcome branch in commercial guard.';
+  END IF;
+  order_source:=replace(guard.prosrc,'BEGIN'||chr(10)||email_only,'BEGIN'||chr(10));
+ END IF;
+ IF md5(order_source)<>'918c5409374176d8e2e1c8fbf9e12052' OR NOT guard.prosecdef OR guard.pronargs<>0
  OR guard.prorettype<>'trigger'::regtype OR guard.prokind<>'f' OR guard.proowner<>command.proowner THEN
   RAISE EXCEPTION 'Unreviewed commercial order guard; field rollup binding stopped.';END IF;
  SELECT * INTO STRICT order_trigger FROM pg_trigger WHERE tgrelid='public.orders'::regclass AND tgname='a_commercial_scope_guard';
@@ -60,8 +75,8 @@ BEGIN
   AND c.transaction_id=txid_current() AND c.actor_id=auth.uid() AND c.company_id=OLD.company_id AND c.order_id=OLD.id)
  THEN RETURN NEW;END IF;
 $prefix$;
- IF strpos(guard.prosrc,'BEGIN')=0 THEN RAISE EXCEPTION 'Commercial order guard entry missing.';END IF;
- body:=overlay(guard.prosrc placing prefix from strpos(guard.prosrc,'BEGIN') for 5);
+ IF strpos(order_source,'BEGIN')=0 THEN RAISE EXCEPTION 'Commercial order guard entry missing.';END IF;
+ body:=overlay(order_source placing prefix from strpos(order_source,'BEGIN') for 5);
  definition:=pg_get_functiondef(guard.oid);
  definition:=replace(definition,'FUNCTION private.commercial_scope_guard()','FUNCTION private.authorization_orders_field_progress_scope_guard()');
  IF strpos(definition,'FUNCTION private.authorization_orders_field_progress_scope_guard()')=0 THEN RAISE EXCEPTION 'Commercial order guard declaration missing.';END IF;
