@@ -18,9 +18,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCorsiAzienda } from "@/hooks/useCorsiAzienda";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useStatisticheIscrizioniCorsi } from "@/hooks/useStatisticheIscrizioniCorsi";
+import { oggiLocale, useStatisticheIscrizioniCorsi } from "@/hooks/useStatisticheIscrizioniCorsi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { AREE, PER_CHI, corsoDuplicato, eEsempio, filtraCorsi, pubblicato, type Corso, type FiltroStato } from "@/lib/formazione/corsi";
+import { AREE, PER_CHI, corsoDuplicato, eEsempio, filtraCorsi, pubblicato, puntoIscrizione, type Corso, type FiltroStato } from "@/lib/formazione/corsi";
 import type { PortalArea } from "@/lib/portalLearningApi";
 import { cn } from "@/lib/utils";
 
@@ -38,13 +38,22 @@ export default function CreaCorsiPage() {
   return effectiveCompany?.id ? <ElencoCorsi key={effectiveCompany.id} companyId={effectiveCompany.id} userId={user?.id ?? null} /> : null;
 }
 
-const COLONNE = "grid grid-cols-[minmax(0,1fr)_7rem_6.5rem_9rem_2.25rem] items-center gap-3 px-4";
+const COLONNE = "grid grid-cols-[minmax(0,1fr)_7rem_6rem_9rem_7rem_2.25rem] items-center gap-3 px-4";
 
 function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string | null }) {
   const t = useT();
   const { query, corsi, stato, modifica, salva, crea, elimina } = useCorsiAzienda(companyId);
   const ids = useMemo(() => corsi.map((c) => c.id), [corsi]);
-  const { metrics } = useStatisticheIscrizioniCorsi(companyId, ids);
+  const { metrics, query: iscrizioni } = useStatisticheIscrizioniCorsi(companyId, ids);
+  // La prima scadenza ancora aperta di ogni corso: chi l'ha già finito non conta.
+  const entro = useMemo(() => {
+    const mappa = new Map<string, string>(), oggi = oggiLocale();
+    for (const e of iscrizioni.data ?? []) {
+      const data = e.dueAt?.slice(0, 10);
+      if (data && puntoIscrizione(e, oggi) !== "finito" && data < (mappa.get(e.courseId) ?? "9999")) mappa.set(e.courseId, data);
+    }
+    return mappa;
+  }, [iscrizioni.data]);
   const [testo, setTesto] = useState("");
   const [filtro, setFiltro] = useState<FiltroStato>("tutti");
   const [area, setArea] = useState<PortalArea | "tutte">("tutte");
@@ -99,7 +108,7 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
       : !visti.length ? <p className="rounded-xl border px-6 py-10 text-center text-sm text-muted-foreground">{t("Nessun corso trovato.")}</p>
       : <div className="overflow-hidden rounded-xl border bg-card">
         <div className={cn(COLONNE, "border-b bg-muted/40 py-2 text-xs font-medium text-muted-foreground")}>
-          <span>{t("Corso")}</span><span>{t("Per chi")}</span><span>{t("Stato")}</span><span>{t("Persone")}</span><span />
+          <span>{t("Corso")}</span><span>{t("Per chi")}</span><span>{t("Stato")}</span><span>{t("Persone")}</span><span>{t("Entro il")}</span><span />
         </div>
         <ul className="divide-y">{visti.map((corso) => {
           const suo = corso.sourceType !== "platform", n = corso.assets.length;
@@ -111,8 +120,9 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
               <span className="block truncate text-xs text-muted-foreground">{t(AREE[corso.area])} · {n === 1 ? t("1 contenuto") : t("{n} contenuti", { n })}</span>
             </button>
             <span>{t(PER_CHI[corso.audience])}</span>
-            <span className={cn("text-xs font-medium", pubblicato(corso) ? "text-emerald-700" : "text-muted-foreground")}>{pubblicato(corso) ? t("Pubblicato") : t("Bozza")}</span>
+            <span className={cn("text-xs font-medium", pubblicato(corso) ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{pubblicato(corso) ? t("Pubblicato") : t("Bozza")}</span>
             <button type="button" className="rounded text-left hover:underline" onClick={() => apri(corso, "persone")} aria-label={t("Persone di «{title}»", { title: corso.title })}>{persone(corso)}</button>
+            <span className={cn("whitespace-nowrap tabular-nums", (entro.get(corso.id) ?? "9999") < oggiLocale() && "text-destructive")}>{entro.has(corso.id) ? entro.get(corso.id)!.split("-").reverse().join("/") : <span className="text-muted-foreground">—</span>}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Altro su «{title}»", { title: corso.title })}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -127,7 +137,7 @@ function ElencoCorsi({ companyId, userId }: { companyId: string; userId: string 
       </div>}
 
     {finestra?.tipo === "nuovo" && <NuovoCorsoDialog onClose={chiudi} onCrea={async (corso) => { await crea(corso); apri(corso); }} />}
-    {finestra?.tipo === "corso" && inFinestra && <CorsoDialog key={`${inFinestra.sourceType}-${inFinestra.id}`} companyId={companyId} userId={userId} corso={inFinestra} scheda={finestra.scheda} stato={stato(inFinestra.id)}
+    {finestra?.tipo === "corso" && inFinestra && <CorsoDialog key={`${inFinestra.sourceType}-${inFinestra.id}`} companyId={companyId} userId={userId} corso={inFinestra} scheda={finestra.scheda} stato={stato(inFinestra.id)} assegnati={metrics?.get(inFinestra.id)?.assegnati ?? 0}
       onCambia={(cambia) => modifica(inFinestra.id, cambia)} onRiprova={() => void salva(inFinestra.id)} onDuplica={() => duplica(inFinestra)}
       onClose={() => { void salva(inFinestra.id); chiudi(); }} />}
     {finestra?.tipo === "elimina" && inFinestra && <EliminaCorsoDialog corso={inFinestra} assegnati={metrics?.get(inFinestra.id)?.assegnati ?? null} onClose={chiudi} onElimina={() => elimina(inFinestra.id)}

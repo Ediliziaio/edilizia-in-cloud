@@ -654,7 +654,7 @@ export function DocumentiSicurezza({
               id: "in_scadenza",
               label: tr("Entro 30 giorni"),
               hint: tr("Scadenza vicina"),
-              accent: "border-t-amber-500",
+              accent: "border-t-orange-500",
             },
             {
               id: "ok",
@@ -801,7 +801,7 @@ export function DocumentiSicurezza({
                       </Badge>
                     )}
                     {stato === "in_scadenza" && (
-                      <Badge className="bg-amber-100 text-[11px] text-amber-800 hover:bg-amber-100">
+                      <Badge className="bg-orange-100 dark:bg-orange-500/15 text-[11px] text-orange-800 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-500/15">
                         {tr("In scadenza")}
                       </Badge>
                     )}

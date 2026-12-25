@@ -171,14 +171,14 @@ export function RiferimentiSchedaPos({ fonti, superato = false, usaPrescrizione,
       </div>}
       {fonti.psc && <div className="mt-2 space-y-1">
         <p className="font-medium">{t("PSC · revisione {revisione}", { revisione: String(fonti.psc.revisione ?? "") })}</p>
-        {superato && <p className="text-amber-800">{t("Gli estratti si riferiscono a un PSC diverso. Riesamina questa scheda con il documento corrente.")}</p>}
+        {superato && <p className="text-orange-800 dark:text-orange-300">{t("Gli estratti si riferiscono a un PSC diverso. Riesamina questa scheda con il documento corrente.")}</p>}
         {apriOriginale && !superato && <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => apriOriginale()}>{t("Apri PSC originale")}</Button>}
         <ul className="space-y-1.5">
           {fonti.psc.estratti.map((v, i) => <li key={`${v.pagina}-${i}`} className="border-l-2 border-muted pl-2">
             <p>{apriOriginale && !superato ? <Button type="button" variant="link" className="h-auto p-0 text-xs font-semibold"
               onClick={() => apriOriginale(v.pagina)}>{t("Pagina {n}", { n: String(v.pagina ?? "") })}</Button> : <strong>{t("Pagina {n}", { n: String(v.pagina ?? "") })}</strong>} · {v.testo}</p>
             {v.metodo === "ocr" && <div className="my-1.5 space-y-1">
-              <p className={v.confermato ? "text-muted-foreground" : "text-amber-800"}>
+              <p className={v.confermato ? "text-muted-foreground" : "text-orange-800 dark:text-orange-300"}>
                 {v.confermato ? t("OCR · confrontato con l’originale") : t("OCR · da confrontare con l’originale")}
               </p>
               {confermaOcr && !superato && <label className="flex items-center gap-2">

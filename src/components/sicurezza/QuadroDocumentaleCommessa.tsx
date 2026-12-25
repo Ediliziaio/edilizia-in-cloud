@@ -100,7 +100,7 @@ export function QuadroDocumentaleCommessa({
         {parziale && (
           <p
             role="alert"
-            className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+            className="rounded-md border border-orange-300 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-3 text-sm text-orange-800 dark:text-orange-300"
           >
             {t("Fonti parziali o non disponibili: i conteggi non confermano la completezza. Consulta gli avvisi e riprova il caricamento della fonte.")}
           </p>
@@ -216,7 +216,7 @@ export function QuadroDocumentaleCommessa({
                         variant="outline"
                         className={
                           ["scaduto", "integrazione"].includes(r.stato)
-                            ? "border-amber-300 text-amber-900"
+                            ? "border-orange-300 dark:border-orange-500/30 text-orange-800 dark:text-orange-300"
                             : ""
                         }
                       >
@@ -228,7 +228,7 @@ export function QuadroDocumentaleCommessa({
                           : t("Archivio precedente")}
                       </p>
                       {r.origineDaChiarire && (
-                        <p className="mt-1 text-xs text-amber-800">
+                        <p className="mt-1 text-xs text-orange-800 dark:text-orange-300">
                           {t("Origine / applicabilità da verificare")}
                         </p>
                       )}

@@ -62,7 +62,7 @@ export const statToneClass = (tone: string) => {
     case "green":
       return "border-green-200 bg-green-50/70 text-green-700";
     case "amber":
-      return "border-amber-200 bg-amber-50/70 text-amber-700";
+      return "border-orange-200 dark:border-orange-500/30 bg-orange-50/70 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300";
     case "indigo":
       return "border-indigo-200 bg-indigo-50/70 text-indigo-700";
     default:

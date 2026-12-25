@@ -236,7 +236,7 @@ export function ProdottiSdsCommessa({
                             </td>
                             <td className="min-w-56 p-3">
                               {avvisi.length ? (
-                                <ul className="space-y-1 text-xs text-amber-800">
+                                <ul className="space-y-1 text-xs text-orange-800 dark:text-orange-300">
                                   {avvisi.map((a) => (
                                     <li key={a}>{a}</li>
                                   ))}

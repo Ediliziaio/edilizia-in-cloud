@@ -331,7 +331,7 @@ export function TecnicaLavorazionePos({
         </span>
       </label>
       {!!errori.length && (
-        <details className="text-xs text-amber-900">
+        <details className="text-xs text-orange-800 dark:text-orange-300">
           <summary className="cursor-pointer">{tr("{n} elementi del dettaglio tecnico da completare o riesaminare", { n: errori.length })}</summary>
           <ul className="mt-2 list-disc pl-4">
             {errori.map((e, i) => (

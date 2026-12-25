@@ -51,6 +51,7 @@ import {
   AlertTriangle,
   Loader2,
   HardHat,
+  ListTodo,
   Users,
   ClipboardList,
   Building2,
@@ -88,6 +89,7 @@ import type {
   AdempimentoSicurezza,
   PrintableSafetyDoc,
 } from "./SicurezzaCantiere/types";
+import { QuadroSicurezza } from "@/components/sicurezza/quadro/QuadroSicurezza";
 import { PosElencoTab } from "@/components/sicurezza/PosElencoTab";
 import { FigureSicurezzaTab } from "@/components/sicurezza/FigureSicurezzaTab";
 import { corpoDuvriHtml } from "@/lib/sicurezza/duvriHtml";
@@ -108,6 +110,7 @@ const nomeTipoAdempimento = (tipo: string | null | undefined) =>
   (tipo && NOME_TIPO_SICUREZZA[tipo]) || tipo?.replace(/_/g, " ") || "";
 
 const SCHEDE = [
+  "quadro",
   "pos",
   "documenti",
   "sds",
@@ -125,7 +128,7 @@ export default function SicurezzaCantiere() {
   const [searchParams, setSearchParams] = useSearchParams();
   const schedaAttiva = SCHEDE.includes(searchParams.get("tab") ?? "")
     ? searchParams.get("tab")!
-    : "pos";
+    : "quadro";
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const permissions = usePermissions();
@@ -890,6 +893,8 @@ export default function SicurezzaCantiere() {
         label: t("Sicurezza cantiere"),
         fitta: true,
         voci: [
+          // La prima che si apre: cosa non è in regola, con chi e dove si risolve (25/12/2026).
+          { id: "quadro", label: t("Da sistemare"), icon: ListTodo },
           { id: "pos", label: "POS", icon: HardHat },
           { id: "documenti", label: t("Documenti"), icon: FileText },
           { id: "sds", label: t("SDS prodotti"), icon: FileText },
@@ -909,7 +914,7 @@ export default function SicurezzaCantiere() {
         onCambia: vaiAllaScheda,
       }}
     >
-      {telefono ? (
+      {schedaAttiva === "quadro" ? null : telefono ? (
         <KpiMobili voci={safetyStats.filter((s) => s.daFare).map((s) => ({
           label: s.label, valore: s.value, tono: s.value > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
@@ -921,6 +926,10 @@ export default function SicurezzaCantiere() {
           ))}
         </OperationalSummary>
       )}
+
+        <TabsContent value="quadro" className="mt-0 space-y-3">
+          {companyId && <QuadroSicurezza companyId={companyId} vedePersone={!!permissions.canViewPersone || permissions.isAdmin} />}
+        </TabsContent>
 
         {/* ───── DOCUMENTI: archivio di tutti i cantieri (PSC, notifica, PiMUS, DURC…) ───── */}
         <TabsContent value="documenti" className="mt-0 space-y-3">
@@ -1487,7 +1496,6 @@ export default function SicurezzaCantiere() {
           {companyId && <BriefingSicurezzaUfficio companyId={companyId} />}
         </TabsContent>
 
-      {/* ───── Dialog Genera POS ───── */}
       {/* ───── Dialog Genera DUVRI ───── */}
       <Dialog open={duvriDialogOpen} onOpenChange={setDuvriDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -1521,9 +1529,9 @@ export default function SicurezzaCantiere() {
               </Select>
             </div>
             {selectedOrderId && hasSubappaltatori === false && (
-              <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-700">
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-orange-50 border border-orange-200 dark:border-orange-500/30 dark:bg-orange-500/10">
+                <AlertTriangle className="h-4 w-4 text-orange-700 shrink-0 dark:text-orange-300 mt-0.5" />
+                <p className="text-xs text-orange-800 dark:text-orange-300">
                   {t("Nessun subappaltatore registrato per questo ordine. Il DUVRI è richiesto quando ci sono subappaltatori. Puoi comunque generarlo come documento preventivo.")}
                 </p>
               </div>

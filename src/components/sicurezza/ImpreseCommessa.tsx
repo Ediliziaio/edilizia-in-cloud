@@ -131,7 +131,7 @@ export function ImpreseCommessa({
                   <div>
                     <h4 className="text-sm font-medium">{t("Addetti assegnati · {n}", { n: ids.length })}</h4>
                     {!assegnati.length && (
-                      <p className="mt-2 text-sm text-amber-700">
+                      <p className="mt-2 text-sm text-orange-800 dark:text-orange-300">
                         {t("Nessun addetto assegnato per questa data. Completa l’organico dalla scheda impresa.")}
                       </p>
                     )}
@@ -165,7 +165,7 @@ export function ImpreseCommessa({
                   <div>
                     <h4 className="text-sm font-medium">{t("Evidenze pertinenti · {n}", { n: documenti.length })}</h4>
                     {!gestionePos && !documenti.some((d) => d.tipo === "pos") && (
-                      <p className="mt-2 text-sm text-amber-700">
+                      <p className="mt-2 text-sm text-orange-800 dark:text-orange-300">
                         {t("POS di questa impresa per questo cantiere non presente nel nuovo fascicolo.")}
                       </p>
                     )}

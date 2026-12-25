@@ -366,7 +366,7 @@ export function ModuloConsegnaDpi({
                 (dati.evidenza_attesa !== verbale.updated_at ||
                   dati.evidenza_impronta !== verbale.impronta) && (
                   <div className="space-y-2">
-                    <p role="alert" className="text-sm text-amber-800">
+                    <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                       {tr("Il riferimento salvato è cambiato. Consulta il fascicolo e conferma esplicitamente la versione letta per ricollegarlo.")}
                     </p>
                     <Button

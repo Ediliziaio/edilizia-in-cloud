@@ -37,7 +37,7 @@ export function RiesameProprioPos({
       ) : q.isError ? (
         <div
           role="alert"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+          className="rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-4 text-sm text-orange-800 dark:text-orange-300"
         >
           <p className="font-medium">{t("Riesame da aggiornare")}</p>
           <p>{q.error.message}</p>

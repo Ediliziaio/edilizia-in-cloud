@@ -89,11 +89,11 @@ export interface ScadenzaAzienda {
   file_path: string | null;
 }
 
-export function useHrScadenzeAzienda() {
+export function useHrScadenzeAzienda(enabled = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["hr-scadenze-azienda", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")

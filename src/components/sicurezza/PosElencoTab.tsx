@@ -68,7 +68,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
     );
     if (p.daCompilare) return null;
     if (avvii.errore) return p.status === "approvato" ? (
-      <p className="text-xs font-medium text-amber-800">
+      <p className="text-xs font-medium text-orange-800 dark:text-orange-300">
         {t("Stato rispetto alla commessa non disponibile.")}{" "}
         <button type="button" className="underline" onClick={(e) => { e.stopPropagation(); avvii.riprova(); }}>{t("Riprova")}</button>
       </p>
@@ -76,7 +76,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
     if (!avvii.pronto) return null;
     if (stato.livello === "da_fare") return (
       <p data-stato-pos="da_fare" className="text-xs text-muted-foreground">
-        <span className="font-medium text-amber-700">{t("Da fare:")}</span> {t(stato.prossimoPasso ?? "")}
+        <span className="font-medium text-orange-800 dark:text-orange-300">{t("Da fare:")}</span> {t(stato.prossimoPasso ?? "")}
       </p>
     );
     if (stato.livello === "a_posto") return (
@@ -199,7 +199,7 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
               {fasePos(p) === "compilare" && (
                 <details
                   open={expandedMissing.has(p.id)}
-                  className="text-xs text-amber-800"
+                  className="text-xs text-orange-800 dark:text-orange-300"
                 >
                   <summary
                     className="cursor-pointer"

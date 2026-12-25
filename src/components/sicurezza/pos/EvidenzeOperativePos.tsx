@@ -146,7 +146,7 @@ export function ConsegneDpiLavorazionePos({ l, companyId, orderId, ro, aggiungi,
     {!!consegne.length && <ul className="divide-y rounded-md border bg-background">
       {consegne.map(r => <li key={JSON.stringify([r.previsto, r.consegna_id])} className="flex items-center justify-between gap-2 px-2 py-1 text-xs">
         <span><strong>{r.previsto}</strong> · {r.addetto} · {TIPI_DPI[r.tipo] ? t(TIPI_DPI[r.tipo]) : r.tipo} · {r.data}
-          {!previsti.includes(r.previsto) && <span className="block text-amber-800">{t("DPI previsto modificato. Riesamina il collegamento.")}</span>}
+          {!previsti.includes(r.previsto) && <span className="block text-orange-800 dark:text-orange-300">{t("DPI previsto modificato. Riesamina il collegamento.")}</span>}
         </span>
         {!ro && <Button type="button" size="icon" variant="ghost" className="size-7" aria-label={t("Togli la consegna di {addetto}", { addetto: String(r.addetto ?? "") })} onClick={() => togli(r)}><Trash2 className="size-3.5" /></Button>}
       </li>)}

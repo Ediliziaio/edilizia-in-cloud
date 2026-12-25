@@ -12,6 +12,8 @@
  * - createPortalMaterialSignedUrl(path)     → apre materiali su storage
  */
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { parseISO } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -27,7 +29,6 @@ import {
   FileText,
   GraduationCap,
   Image as ImageIcon,
-  Layers,
   Link2,
   Loader2,
   PlayCircle,
@@ -38,6 +39,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { oggiLocale } from "@/hooks/useStatisticheIscrizioniCorsi";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -74,7 +76,7 @@ import { TIPI_CONTENUTO, contenutiGenerali, corsoVisibile, gruppoPersona, haFile
 
 const AREA_META: Record<PortalArea, { label: string; className: string }> = {
   sicurezza: { label: "Sicurezza", className: "border-red-200 bg-red-50 text-red-700" },
-  procedure: { label: "Procedure", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  procedure: { label: "Procedure", className: "border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 text-orange-800 dark:text-orange-300" },
   commerciale: { label: "Commerciale", className: "border-violet-200 bg-violet-50 text-violet-700" },
   onboarding: { label: "Nuovi assunti", className: "border-blue-200 bg-blue-50 text-blue-700" },
   tecnica: { label: "Tecnica", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
@@ -130,16 +132,6 @@ function saveViewed(companyId: string | null, userId: string | null, courseId: s
   }
 }
 
-function statusTone(progress: number, enrollment?: PortalLearningEnrollment): { label: string; className: string } {
-  if (progress >= 100 || enrollment?.status === "completato") {
-    return { label: "Completato", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
-  }
-  if (progress > 0 || enrollment?.status === "in_corso") {
-    return { label: "In corso", className: "border-blue-200 bg-blue-50 text-blue-700" };
-  }
-  return { label: "Da iniziare", className: "border-slate-200 bg-slate-50 text-slate-600" };
-}
-
 function ctaLabel(progress: number): string {
   if (progress >= 100) return "Rivedi";
   if (progress > 0) return "Riprendi";
@@ -158,8 +150,6 @@ export default function FormazioneDipendente() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  // "Ora" calcolata una sola volta (evita Date.now() impuro in render — react-hooks/purity).
-  const [nowTs] = useState(() => Date.now());
 
   const coursesQuery = useQuery({
     queryKey: ["formazione-courses", companyId],
@@ -183,7 +173,7 @@ export default function FormazioneDipendente() {
 
   // «Per chi» di un corso (operai, ufficio…) prima si sceglieva ma non cambiava niente: ognuno vedeva tutto. La propria
   // mansione ognuno la può leggere; se manca, o se la lettura fallisce, non si nasconde nulla.
-  const { canManagePortal, canCreateCourses } = usePermissions();
+  const { canManagePortal, canCreateCourses, canViewPersone } = usePermissions();
   const gestisce = canManagePortal || canCreateCourses;
   const gruppoQuery = useQuery({
     queryKey: ["formazione-gruppo", companyId, userId],
@@ -294,6 +284,13 @@ export default function FormazioneDipendente() {
       return a.title.localeCompare(b.title);
     });
 
+  // Una cosa per volta: prima quella assegnata che scade prima, poi un corso già cominciato, poi un obbligatorio.
+  const daFare = [...assignedTodo, ...rest.filter((c) => { const n = avanzamentoDi(c.id); return n > 0 && n < 100; }), ...mandatoryTodo];
+  const adesso = search.trim() ? null : daFare[0] ?? null;
+  const finiti = rest.filter((c) => avanzamentoDi(c.id) >= 100);
+  const senza = (corsi: PortalLearningCourse[]) => corsi.filter((c) => c.id !== adesso?.id);
+  const inRitardo = daFare.filter((c) => c.id !== adesso?.id && scaduto(enrollmentByCourse.get(c.id)?.dueAt, avanzamentoDi(c.id))).length;
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
       {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
@@ -354,15 +351,24 @@ export default function FormazioneDipendente() {
           </p>
         </div>
       ) : (
-        <div className="space-y-6 max-sm:space-y-4">
+        <div className="space-y-5 max-sm:space-y-4">
+          {adesso ? (
+            <CorsoAdesso course={adesso} enrollment={enrollmentByCourse.get(adesso.id)} progress={avanzamentoDi(adesso.id)}
+              altri={daFare.length - 1} inRitardo={inRitardo} onOpen={() => setSelectedId(adesso.id)} />
+          ) : !search.trim() && finiti.length > 0 && daFare.length === 0 && (
+            <p className="flex items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" /> {t("Non hai corsi da finire.")}
+            </p>
+          )}
           {[
-            { titolo: t("Assegnati a te"), corsi: assignedTodo },
-            { titolo: t("Obbligatori da completare"), corsi: mandatoryTodo },
-            { titolo: assignedTodo.length + mandatoryTodo.length > 0 ? t("Altri corsi") : null, corsi: rest },
+            { titolo: t("Assegnati a te"), corsi: senza(assignedTodo) },
+            { titolo: t("Obbligatori da completare"), corsi: senza(mandatoryTodo) },
+            { titolo: t("Altri corsi"), corsi: senza(rest.filter((c) => avanzamentoDi(c.id) < 100)) },
+            { titolo: t("Finiti"), corsi: finiti },
           ].filter((sezione) => sezione.corsi.length > 0).map((sezione) => (
             <section key={sezione.titolo ?? "corsi"}>
               {sezione.titolo && (
-                <h2 className="mb-2 text-sm font-semibold">
+                <h2 className="mb-1.5 text-sm font-semibold">
                   {sezione.titolo} <span className="font-normal text-muted-foreground">{sezione.corsi.length}</span>
                 </h2>
               )}
@@ -373,14 +379,18 @@ export default function FormazioneDipendente() {
                     course={course}
                     enrollment={enrollmentByCourse.get(course.id)}
                     progress={avanzamentoDi(course.id)}
-                    mandatory={isMandatoryArea(course.area)}
-                    now={nowTs}
                     onOpen={() => setSelectedId(course.id)}
                   />
                 ))}
               </div>
             </section>
           ))}
+          {canViewPersone && (
+            <p className="text-xs text-muted-foreground">
+              {t("Gli attestati dei corsi di legge (sicurezza, primo soccorso, antincendio) stanno nei documenti delle persone.")}{" "}
+              <Link to="/azienda/personale?tab=documenti" className="font-medium text-primary underline-offset-2 hover:underline">{t("Apri gli attestati")}</Link>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -389,98 +399,79 @@ export default function FormazioneDipendente() {
 
 // ─── Sotto-componenti ─────────────────────────────────────────────────────────
 
-/** Griglia di schede; da telefono un elenco a righe dentro un unico riquadro. */
-const ELENCO_CORSI =
-  "grid gap-4 md:grid-cols-2 max-sm:gap-0 max-sm:divide-y max-sm:divide-border max-sm:overflow-hidden max-sm:rounded-xl max-sm:border max-sm:border-border max-sm:bg-card";
+const ELENCO_CORSI = "divide-y overflow-hidden rounded-xl border bg-card";
 
-function CourseCard({
-  course,
-  enrollment,
-  progress,
-  mandatory,
-  now,
-  onOpen,
-}: {
+/** Scaduto dal giorno dopo, come in «Crea corsi»: il giorno della scadenza c'è ancora tempo. */
+const scaduto = (dueAt: string | null | undefined, progress: number) => !!dueAt && progress < 100 && dueAt.slice(0, 10) < oggiLocale();
+
+function Scadenza({ dueAt, progress }: { dueAt: string | null; progress: number }) {
+  const t = useT();
+  if (!dueAt || progress >= 100) return null;
+  const tardi = scaduto(dueAt, progress);
+  const data = parseISO(dueAt.slice(0, 10)).toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: "numeric" });
+  return (
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", tardi ? "font-medium text-red-700 dark:text-red-300" : "text-orange-800 dark:text-orange-300")}>
+      <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {tardi ? t("era da finire entro il {data}", { data }) : t("entro il {data}", { data })}
+    </span>
+  );
+}
+
+/** Il corso da guardare adesso: uno solo, col punto in cui si è arrivati. È l'unico bottone pieno della pagina. */
+function CorsoAdesso({ course, enrollment, progress, altri, inRitardo, onOpen }: {
+  course: PortalLearningCourse; enrollment?: PortalLearningEnrollment; progress: number; altri: number; inRitardo: number; onOpen: () => void;
+}) {
+  const t = useT();
+  return (
+    <section aria-label={t("Da guardare adesso")}>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-sm font-semibold">{t("Da guardare adesso")}</h2>
+        {altri > 0 && <p className="text-xs text-muted-foreground">
+          {altri === 1 ? t("poi ancora 1 corso") : t("poi ancora {n} corsi", { n: altri })}
+          {inRitardo > 0 && <span className="text-red-700 dark:text-red-300"> · {t("{n} in ritardo", { n: inRitardo })}</span>}
+        </p>}
+      </div>
+      <div className="flex items-center gap-4 rounded-xl border bg-card p-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:p-3">
+        <span className="min-w-0 flex-1 space-y-1.5">
+          <h3 className="text-base font-semibold leading-snug">{course.title}</h3>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <span>{t(AREA_META[course.area]?.label ?? course.area)}</span>
+            <span>{course.modules.length === 1 ? t("1 modulo") : t("{n} moduli", { n: course.modules.length })}</span>
+            <Scadenza dueAt={enrollment?.dueAt ?? null} progress={progress} />
+          </span>
+          <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+            <Progress value={progress} className="h-2 max-w-sm flex-1" aria-label={t("Avanzamento")} />{progress}%
+          </span>
+        </span>
+        <Button type="button" className="shrink-0" onClick={onOpen}>{t(ctaLabel(progress))}</Button>
+      </div>
+    </section>
+  );
+}
+
+/** Una riga: titolo, a che punto è, entro quando. */
+function CourseCard({ course, enrollment, progress, onOpen }: {
   course: PortalLearningCourse;
   enrollment?: PortalLearningEnrollment;
   /** Avanzamento con la regola comune (avanzamentoCorso), non solo il database. */
   progress: number;
-  mandatory?: boolean;
-  now: number;
   onOpen: () => void;
 }) {
   const t = useT();
-  const area = AREA_META[course.area];
-  const st = statusTone(progress, enrollment);
-  const materials = course.assets.length;
-  const dueAt = enrollment?.dueAt ?? null;
-  const overdue = !!dueAt && progress < 100 && new Date(dueAt).getTime() < now;
+  const finito = progress >= 100;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:px-3 max-sm:py-2.5 max-sm:shadow-none"
-    >
-      {/* Mobile: una riga dell'elenco (titolo, moduli, avanzamento, scadenza). */}
-      <span
-        className={cn(
-          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:hidden",
-          mandatory ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600",
-        )}
-        aria-hidden="true"
-      >
-        <GraduationCap className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1 sm:hidden">
-        <span className="block truncate text-sm font-medium text-slate-950">{course.title}</span>
-        <span className={cn("block truncate text-xs text-slate-500", overdue && "font-medium text-red-600")}>
-          {t("{n} moduli · {percentuale}%", { n: course.modules.length, percentuale: progress })}
-          {dueAt &&
-            ` · ${overdue ? t("Scaduto") : t("Scadenza")} ${new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short" })}`}
+    <button type="button" onClick={onOpen} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:px-4">
+      {finito ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /> : <Circle className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />}
+      <span className="min-w-0 flex-1">
+        <h3 className="truncate font-medium" title={course.title}>{course.title}</h3>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+          <span>{t(AREA_META[course.area]?.label ?? course.area)}</span>
+          <span>{finito ? enrollment?.completedAt ? t("Finito il {data}", { data: new Date(enrollment.completedAt).toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: "numeric" }) }) : t("Finito")
+            : progress > 0 ? t("Fatto al {n}%", { n: progress }) : t("Da iniziare")}</span>
+          <Scadenza dueAt={enrollment?.dueAt ?? null} progress={progress} />
         </span>
       </span>
-      <span className="shrink-0 text-xs font-semibold text-blue-700 sm:hidden">{t(ctaLabel(progress))}</span>
-      <div className="flex flex-wrap items-center justify-between gap-2 max-sm:hidden">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline" className={cn("w-fit", area?.className)}>
-            {area?.label ? t(area.label) : course.area}
-          </Badge>
-          {mandatory && (
-            <Badge variant="outline" className="w-fit border-red-200 bg-red-50 text-red-700">
-              {t("Obbligatorio")}
-            </Badge>
-          )}
-        </div>
-        <Badge variant="outline" className={cn("w-fit", st.className)}>
-          {t(st.label)}
-        </Badge>
-      </div>
-      <h3 className="mt-3 line-clamp-2 font-bold text-slate-950 max-sm:hidden">{course.title}</h3>
-      <p className="mt-1 line-clamp-2 text-sm text-slate-500 max-sm:hidden">{course.description || "—"}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-slate-500 max-sm:hidden">
-        <span className="inline-flex items-center gap-1">
-          <Layers className="h-3.5 w-3.5" /> {course.modules.length} {t("moduli")}
-        </span>
-        {materials > 0 && (
-          <span className="inline-flex items-center gap-1">
-            <BookOpen className="h-3.5 w-3.5" /> {t(materials === 1 ? "{n} materiale" : "{n} materiali", { n: materials })}
-          </span>
-        )}
-        {dueAt && (
-          <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-red-600")}>
-            <CalendarClock className="h-3.5 w-3.5" />
-            {overdue ? `${t("Scaduto")} ` : `${t("Scadenza")} `}
-            {new Date(dueAt).toLocaleDateString(intlCampo(), { day: "2-digit", month: "short", year: "numeric" })}
-          </span>
-        )}
-      </div>
-      <div className="mt-auto pt-4 max-sm:hidden">
-        <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-          <span>{progress}%</span>
-          <span className="font-medium text-blue-700">{t(ctaLabel(progress))} →</span>
-        </div>
-        <Progress value={progress} className="h-2 bg-slate-200" />
-      </div>
+      <span className="shrink-0 text-xs font-semibold text-primary">{t(ctaLabel(progress))}</span>
     </button>
   );
 }
@@ -530,6 +521,11 @@ function CoursePlayer({
 
   const area = AREA_META[course.area];
   const courseAssets = contenutiGenerali(course);
+
+  // Da dove si riprende: il primo materiale non visto del primo modulo non fatto.
+  const moduloAdesso = course.modules.find((m) => !completed.includes(m.id)) ?? null;
+  const daVedere = moduloAdesso ? course.assets.filter((a) => a.moduleId === moduloAdesso.id) : totalModules === 0 && progress < 100 ? courseAssets : [];
+  const prossimo = daVedere.find((a) => !viewed.includes(a.id) && siApre(a)) ?? null;
 
   const persist = async (ids: string[]) => {
     salvaModuliSpuntati(companyId, userId, course.id, ids);
@@ -659,6 +655,12 @@ function CoursePlayer({
           </div>
           <Progress value={progress} className="h-2.5 bg-slate-200" />
         </div>
+        {prossimo && progress < 100 && (
+          <Button type="button" className="mt-3 max-w-full max-sm:w-full" onClick={() => void openAsset(prossimo, daVedere)}>
+            <PlayCircle className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">{t("Continua con «{titolo}»", { titolo: prossimo.title })}</span>
+          </Button>
+        )}
       </header>
 
       {totalModules === 0 ? (
@@ -690,12 +692,12 @@ function CoursePlayer({
                 key={module.id}
                 className={cn(
                   "rounded-2xl border bg-white p-5 shadow-sm transition max-sm:rounded-xl max-sm:p-3",
-                  done ? "border-emerald-200" : "border-slate-200",
+                  module.id === moduloAdesso?.id ? "border-orange-300 dark:border-orange-500/40" : done ? "border-emerald-200" : "border-slate-200",
                 )}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 max-sm:hidden">{t("Modulo {index}", { index: idx + 1 })}</p>
+                    <p className="text-xs font-medium text-muted-foreground max-sm:hidden">{t("Modulo {index}", { index: idx + 1 })}</p>
                     <h3 className="mt-0.5 font-bold text-slate-950 max-sm:mt-0 max-sm:text-sm">
                       <span className="sm:hidden">{idx + 1}. </span>
                       {module.title}
@@ -718,7 +720,7 @@ function CoursePlayer({
                   </div>
                   <Button
                     type="button"
-                    variant={done ? "outline" : "default"}
+                    variant={!done && module.id === moduloAdesso?.id && !prossimo ? "default" : "outline"}
                     size="sm"
                     onClick={() => toggleModule(module.id)}
                     className={cn("tap-compact shrink-0 gap-2", done && "border-emerald-200 text-emerald-700")}
@@ -764,7 +766,7 @@ function CoursePlayer({
             <CheckCircle2 className="h-4 w-4" /> {t("Corso completato — ottimo lavoro!")}
           </span>
         ) : (
-          <Button type="button" onClick={completeCourse} className="gap-2 bg-emerald-600 hover:bg-emerald-700 max-sm:flex-1">
+          <Button type="button" variant={totalModules === 0 && !prossimo ? "default" : "outline"} onClick={completeCourse} className="gap-2 max-sm:flex-1">
             <CheckCircle2 className="h-4 w-4" /> {t("Segna corso come completato")}
           </Button>
         )}
@@ -776,7 +778,7 @@ function CoursePlayer({
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2 text-base">
-                  <AssetTypeIcon type={viewer.asset.type} className="h-4 w-4 shrink-0 text-blue-600" />
+                  <AssetTypeIcon type={viewer.asset.type} className="h-4 w-4 shrink-0 text-primary" />
                   <span className="truncate">{viewer.asset.title}</span>
                 </DialogTitle>
               </DialogHeader>
@@ -859,13 +861,13 @@ function AssetRow({
       className={cn(
         "flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition",
         viewed ? "border-emerald-200 bg-emerald-50/40" : "border-slate-200 bg-slate-50/60",
-        canOpen ? "hover:border-blue-300 hover:bg-blue-50/50" : "cursor-default opacity-80",
+        canOpen ? "hover:border-primary/40 hover:bg-muted" : "cursor-default opacity-80",
       )}
     >
       {viewed ? (
         <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
       ) : (
-        <AssetTypeIcon type={type} className="h-4 w-4 shrink-0 text-blue-600" />
+        <AssetTypeIcon type={type} className="h-4 w-4 shrink-0 text-primary" />
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-slate-900">{asset.title}</p>
@@ -877,7 +879,7 @@ function AssetRow({
         </p>
       </div>
       {canOpen && (
-        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-blue-700">
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-primary">
           {type === "video" ? <PlayCircle className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           {viewed ? t("Rivedi") : type === "video" ? t("Guarda") : t("Apri")}
         </span>

@@ -61,7 +61,7 @@ export default function CampoBriefingSicurezza() {
   if (fatto) {
     return (
       <div className="mx-auto max-w-lg space-y-3 pb-24">
-        <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950">
+        <div role="status" className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
           <p className="flex items-center gap-2 text-base font-semibold"><CheckCircle2 className="size-5" aria-hidden="true" />{t("5 minuti di sicurezza registrati")}</p>
         </div>
         <button type="button" onClick={() => navigate(-1)} className="min-h-12 w-full rounded-2xl bg-primary text-base font-semibold text-primary-foreground">{t("Fatto")}</button>
@@ -71,14 +71,14 @@ export default function CampoBriefingSicurezza() {
 
   const nFirme = persone.filter(p => firme[p.chiave]).length;
   return (
-    <div className="mx-auto max-w-lg space-y-3 pb-24">
+    <div className="mx-auto max-w-lg space-y-3 pb-32">
       <h1 className="flex items-center gap-2 text-lg font-semibold"><HardHat className="size-5 text-primary" aria-hidden="true" />{t("5 minuti di sicurezza")}</h1>
       <div className={`${RIQUADRO} space-y-2`}>
         <p className="text-sm font-semibold">{t("Di cosa parlate oggi")}</p>
         <div className="flex flex-wrap gap-1.5">
           {ARGOMENTI.map(a => (
             <button key={a} type="button" aria-pressed={argomento === a} onClick={() => setArgomento(a)}
-              className={cn("min-h-10 rounded-full border px-3 text-sm", argomento === a && "border-primary bg-primary/10 font-semibold text-primary")}>{t(a)}</button>
+              className={cn("min-h-11 rounded-full border px-3 text-sm", argomento === a && "border-primary bg-primary/10 font-semibold text-primary")}>{t(a)}</button>
           ))}
         </div>
       </div>
@@ -91,8 +91,8 @@ export default function CampoBriefingSicurezza() {
               <div className="flex items-center justify-between gap-2">
                 <span dir="auto" className="min-w-0 truncate text-sm">{p.nome}</span>
                 {firme[p.chiave]
-                  ? <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="size-4" aria-hidden="true" />{t("Firmato")}</span>
-                  : <button type="button" onClick={() => setFirmaDi(p.chiave)} className="flex min-h-10 items-center gap-1 rounded-full border px-3 text-sm font-semibold"><PenLine className="size-4" aria-hidden="true" />{t("Firma")}</button>}
+                  ? <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="size-4" aria-hidden="true" />{t("Firmato")}</span>
+                  : <button type="button" onClick={() => setFirmaDi(p.chiave)} className="flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-semibold"><PenLine className="size-4" aria-hidden="true" />{t("Firma")}</button>}
               </div>
               {firmaDi === p.chiave && (
                 <FirmaDito onAnnulla={() => setFirmaDi(null)} onConferma={png => { setFirme(f => ({ ...f, [p.chiave]: png })); setFirmaDi(null); }} />
@@ -104,10 +104,12 @@ export default function CampoBriefingSicurezza() {
         <span>{t("Note (facoltativo)")}</span>
         <textarea value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={1000} className="w-full rounded-xl border bg-background px-3 py-2 text-base" />
       </label>
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
       <button type="button" disabled={nFirme === 0 || registra.isPending} onClick={() => registra.mutate()}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50">
-        {registra.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{t("Registra ({n} firme)", { n: nFirme })}
+        className="mx-auto flex min-h-14 w-full max-w-lg items-center justify-center gap-2 rounded-2xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-50">
+        {registra.isPending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{nFirme === 0 ? t("Fai firmare chi c'era") : t("Registra ({n} firme)", { n: nFirme })}
       </button>
+      </div>
     </div>
   );
 }

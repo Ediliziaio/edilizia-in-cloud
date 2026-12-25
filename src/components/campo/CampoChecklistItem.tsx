@@ -21,6 +21,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import type { ChecklistItemDef } from "@/lib/campo/checklist-items";
 import type { JSX } from "react";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const ICON_MAP: Record<string, LucideIcon> = {
@@ -57,58 +58,33 @@ export default function CampoChecklistItem({
   const Icon = ICON_MAP[item.iconKey] ?? ShieldAlert;
 
   return (
-    <div
-      onClick={onToggle}
-      role="button"
-      aria-pressed={checked}
-      className={`
-        flex cursor-pointer items-center gap-3 rounded-xl border-2 p-4 transition-all active:scale-[0.99]
-        ${checked
-          ? "border-emerald-500 bg-emerald-50"
-          : item.critico
-            ? "border-border bg-muted"
-            : "border-border bg-muted/50"
-        }
-      `}
-    >
+    <div className={cn("flex items-stretch", checked && "bg-emerald-50 dark:bg-emerald-500/10")}>
+      {/* La riga intera è il pulsante: si spunta col pollice, anche coi guanti. */}
       <button
         type="button"
-        onClick={(e) => { e.stopPropagation(); onToggle(); }}
+        onClick={onToggle}
         aria-pressed={checked}
         aria-label={checked ? t("Togli spunta: {voce}", { voce: t(item.label) }) : t("Spunta: {voce}", { voce: t(item.label) })}
-        className={`
-          flex-none w-12 h-12 rounded-xl flex items-center justify-center
-          transition-all active:scale-95
-          ${checked
-            ? "bg-emerald-500 text-white"
-            : "bg-background text-muted-foreground border border-border"
-          }
-        `}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-start active:bg-muted/60"
       >
-        {checked ? <Check className="w-6 h-6" strokeWidth={3} /> : <Icon className="w-6 h-6" />}
+        <span aria-hidden="true" className={cn("flex size-8 flex-none items-center justify-center rounded-full border-2",
+          checked ? "border-emerald-600 bg-emerald-600 text-white" : "border-muted-foreground/40 bg-background text-transparent")}>
+          <Check className="size-5" strokeWidth={3} />
+        </span>
+        <Icon aria-hidden="true" className="size-5 flex-none text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium leading-tight text-foreground">{t(item.label)}</span>
+          {!item.critico && <span className="mt-0.5 block text-xs text-muted-foreground">{t("Facoltativo")}</span>}
+          {fotoUrl && <span className="mt-0.5 block truncate text-xs text-emerald-700 dark:text-emerald-400">{t("Foto allegata")}</span>}
+        </span>
       </button>
-
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground leading-tight">
-          {t(item.label)}
-        </p>
-        {item.critico && !checked && (
-          <p className="text-[11px] text-primary mt-0.5">{t("Obbligatorio")}</p>
-        )}
-        {fotoUrl && (
-          <p className="text-[11px] text-emerald-600 mt-0.5 truncate">
-            {t("Foto allegata")}
-          </p>
-        )}
-      </div>
-
       {item.fotoRichiesta && onFotoClick && (
         <button
           type="button"
-          onClick={(e) => { e.stopPropagation(); onFotoClick(); }}
+          onClick={onFotoClick}
           aria-label={t("Scatta foto")}
           className={`
-            flex-none w-12 h-12 rounded-xl flex items-center justify-center
+            my-1 me-2 flex-none w-12 h-12 rounded-xl flex items-center justify-center
             transition-all active:scale-95
             ${fotoUrl
               ? "bg-emerald-50 border border-emerald-500 text-emerald-600"
