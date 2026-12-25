@@ -15,6 +15,7 @@ import { cgRpc } from "@/hooks/controlloGestione/cgRpc";
 import { supabase } from "@/integrations/supabase/client";
 import { leggiEconomiaCommesse } from "@/lib/economiaCommesse";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
+import { oreCommesse } from "@/lib/orders/rateEOre";
 import { pesoMediaValido } from "@/lib/orders/avanzamentoCommessa";
 import { avanzamentoMedioFasi, type FaseAvanzamento } from "@/lib/controlloGestione/avanzamentoFasi";
 
@@ -55,10 +56,9 @@ export function useMarginalitaCommesse(
       const avanzamento = new Map<string, number>();
       if (pesoLetto.error) throw pesoLetto.error;
       const peso = pesoMediaValido(pesoLetto.data?.peso_media);
+      const ore = await oreCommesse(companyId!, ids, signal);
       // A blocchi di id e a pagine di righe: PostgREST taglia a mille righe
-      // anche dentro un blocco (2.184 righe di manodopera su Demo 2).
-      // I controlli RLS delle ore vengono applicati prima del limite di righe:
-      // 200 cantieri su Demo2 superavano gli 8 secondi anche nella prima pagina.
+      // anche dentro un blocco.
       for (let i = 0; i < ids.length; i += 50) {
         const chunk = ids.slice(i, i + 50);
         // Prima del rilascio SQL il campo è assente. Un null esplicito, invece,
@@ -68,25 +68,19 @@ export function useMarginalitaCommesse(
           if (r.costo_manodopera === undefined) mancanti.push(r.id);
           else labById.set(r.id, { costo: Number(r.costo_manodopera ?? 0), ore: 0 });
         }
-        const [costi, ore, fasi] = await Promise.all([
+        const [costi, fasi] = await Promise.all([
           mancanti.length ? leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(mancanti, {
             companyId: companyId!, colonne: "id,costo_manodopera", signal,
           }) : [],
-          allPaymentRows<{ id: string; order_id: string; hours_worked: number | string | null }>((from, to) =>
-            db.from("order_employees").select("id,order_id,hours_worked").in("order_id", chunk).order("id").abortSignal(signal).range(from, to)),
           peso === "uguale"
             ? allPaymentRows<FaseAvanzamento & { id: string }>((from, to) =>
                 db.from("order_work_phases").select("id,order_id,status,percentuale").in("order_id", chunk).order("id").abortSignal(signal).range(from, to))
             : Promise.resolve([] as (FaseAvanzamento & { id: string })[]),
         ]);
         for (const v of costi) labById.set(v.id, { costo: Number(v.costo_manodopera ?? 0), ore: 0 });
-        for (const e of ore) {
-          const cur = labById.get(e.order_id) ?? { costo: 0, ore: 0 };
-          cur.ore += Number(e.hours_worked ?? 0);
-          labById.set(e.order_id, cur);
-        }
         for (const [orderId, pct] of avanzamentoMedioFasi(fasi)) avanzamento.set(orderId, pct);
       }
+      for (const [id, oreLavorate] of ore) labById.set(id, { costo: labById.get(id)?.costo ?? 0, ore: oreLavorate });
       const conAvanzamento: MarginalitaCommesseResult = {
         ...result,
         righe: righe.map((r) => (avanzamento.has(r.id) ? { ...r, pct_avanzamento: avanzamento.get(r.id)! } : r)),
