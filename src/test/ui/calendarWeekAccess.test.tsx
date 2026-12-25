@@ -33,6 +33,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
+  useQuery: () => ({ data: undefined }),
 }));
 vi.mock("@/components/calendar/EditOrderDatesDialog", () => ({
   EditOrderDatesDialog: (): null => null,
@@ -41,6 +42,11 @@ vi.mock("@/components/appointments/AppointmentDialog", () => ({
   AppointmentDialog: (): null => null,
 }));
 vi.mock("@dnd-kit/core", () => ({
+  useSensor: vi.fn(),
+  useSensors: vi.fn(),
+  MouseSensor: vi.fn(),
+  TouchSensor: vi.fn(),
+  pointerWithin: vi.fn(),
   DndContext: ({
     children,
     onDragEnd,
@@ -97,7 +103,6 @@ function page() {
       <CalendarWeekView
         orders={[order]}
         currentDate={new Date(2026, 9, 14)}
-        onDateChange={vi.fn()}
       />
     </MemoryRouter>,
   );

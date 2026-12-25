@@ -41,6 +41,7 @@ import {
   type WeatherDay,
 } from "@/hooks/useWeatherForecast";
 import { CalendarMonthView } from "@/components/calendar/CalendarMonthView";
+import { LegendaCalendario, type VoceLegenda } from "@/components/calendar/LegendaCalendario";
 import { CalendarWeekView } from "@/components/calendar/CalendarWeekView";
 import { campoDayWindow } from "@/lib/campo/timeSummary";
 import { CalendarDayView } from "@/components/calendar/CalendarDayView";
@@ -118,6 +119,7 @@ import {
   DEFAULT_CALENDAR_EVENT_COLORS,
   mapAppointmentToEditData,
   normalizeCalendarEventColors,
+  ORDER_COLOR_PALETTE,
   orderColor,
   type CalendarEventColorKey,
   type CalendarColorMode,
@@ -125,7 +127,7 @@ import {
 } from "@/lib/calendarUtils";
 import { messaggioRata } from "@/lib/orders/rateEventi";
 import { CalendarPlanningResourcePanel } from "@/components/calendar/CalendarPlanningResourcePanel";
-import { PeriodoCalendario, schedeCalendario, type SchedaCalendario } from "@/components/calendar/CalendarViewNavigation";
+import { PeriodoCalendario, VistaCalendario, schedeCalendario, type SchedaCalendario } from "@/components/calendar/CalendarViewNavigation";
 import {
   isCalendarPlanningView,
   normalizeCalendarView,
@@ -1341,10 +1343,6 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
     return map;
   }, [warehouseItems, orders, tr]);
 
-  const goToToday = () => {
-    setCurrentDate(new Date());
-  };
-
   const { data: assignableUsers = [] } = useCompanyStaffUsers(
     effectiveCompany?.id,
   );
@@ -1683,6 +1681,36 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       showAppuntamentoCommerciale: mode !== "work",
     }));
 
+  // Cosa vuol dire ogni colore, e cosa è spento. Gli appuntamenti commerciali hanno lo stesso colore degli altri.
+  const vociLegenda: VoceLegenda[] = [
+    { id: "appuntamenti", nome: tr("Appuntamenti"), colori: [eventColors.appuntamento], acceso: showAppuntamento || showAppuntamentoCommerciale,
+      onCambia: (v) => setLayerVisibility((prev) => ({ ...prev, showAppuntamento: v, showAppuntamentoCommerciale: v })) },
+    { id: "lavoro", nome: tr("Lavori"), acceso: showLavoro, onCambia: (v) => setLayer("showLavoro", v),
+      colori: colorMode === "tipo" ? [eventColors.lavoro] : ORDER_COLOR_PALETTE.slice(0, 3),
+      spiega: colorMode === "commessa" ? tr("Lavori: ogni commessa ha il suo colore. Si cambia in «Fonti».") : colorMode === "squadra" ? tr("Lavori: ogni squadra ha il suo colore. Si cambia in «Fonti».") : undefined },
+    { id: "posa", nome: tr("Posa"), colori: [eventColors.posa], acceso: showPosa, onCambia: (v) => setLayer("showPosa", v) },
+    { id: "merce", nome: tr("Arrivo merce"), colori: [eventColors.merce], acceso: showMerce, onCambia: (v) => setLayer("showMerce", v) },
+    ...(permissions.canViewTickets || permissions.canViewInterventi
+      ? [{ id: "interventi", nome: tr("Interventi"), colori: [eventColors.intervento], acceso: showInterventi, onCambia: (v: boolean) => setLayer("showInterventi", v) }] : []),
+    ...(permissions.canViewManutenzione && calendarData.scope === "team"
+      ? [{ id: "manutenzioni", nome: tr("Manutenzioni"), colori: [eventColors.manutenzione], acceso: showManutenzioni, onCambia: (v: boolean) => setLayer("showManutenzioni", v) }] : []),
+    { id: "assenze", nome: tr("Assenze"), colori: [eventColors.leave], acceso: showLeaves, onCambia: (v) => setLayer("showLeaves", v) },
+    { id: "esterni", nome: tr("Calendari esterni"), colori: [eventColors.google_busy], acceso: showGoogleBusy, onCambia: (v) => setLayer("showGoogleBusy", v) },
+  ];
+  // Quanti impegni del periodo spariscono per ricerca, filtri e risorse spente (i tipi spenti li dice la legenda).
+  const nascosti = useMemo(() => {
+    const nelPeriodo = (elenco: CalendarOrder[]) => elenco.filter((o) => orderInCalendarPeriod(o, visiblePeriod.from, visiblePeriod.to, { work: showLavoro, installation: showPosa, warehouse: showMerce })).length;
+    const appuntamenti = filterPlanningAppointments(enrichedAppointments, showAppuntamento, showAppuntamentoCommerciale)
+      .filter((a) => a.appointment_date >= visiblePeriod.from && a.appointment_date <= visiblePeriod.to).length;
+    return Math.max(0, nelPeriodo(orders) - nelPeriodo(scheduledOrders)) + Math.max(0, appuntamenti - viewStats.appointments);
+  }, [orders, scheduledOrders, enrichedAppointments, visiblePeriod, showLavoro, showPosa, showMerce, showAppuntamento, showAppuntamentoCommerciale, viewStats.appointments]);
+  const mostraTutto = () => {
+    resetFilters();
+    setVisibleEmployeeIds(null);
+    setVisibleTeamIds(null);
+    statoMappa.onState({ cantiere: "", stato: "", risorsa: "" });
+  };
+
   const isStatsLoading = isLoading || (!planningView && isAppointmentsLoading);
 
   const giornoMappa = format(currentDate, "yyyy-MM-dd");
@@ -1867,8 +1895,75 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       )}
       <BarraElenco
         label={tr("Comandi del calendario")}
-        destra={<PeriodoCalendario view={view} onViewChange={setView} isMobile={isMobile} onToday={goToToday} senzaPeriodo={planningView} />}
+        destra={!planningView && <VistaCalendario className="max-md:hidden" view={view} onViewChange={setView} isMobile={isMobile} />}
         sotto={<>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <CercaConFiltri
+          className="w-full md:hidden"
+          valore={search}
+          onCambia={setSearch}
+          segnaposto={tr("Cerca nel calendario")}
+          filtriAttivi={activeFilterCount + Number(!planningView && sourceMode !== "work")}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        <div className={cn(RICERCA_ELENCO, "max-md:hidden")}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="h-8 bg-background pl-8 pr-8 text-xs"
+            aria-label={tr("Cerca nel calendario")}
+            placeholder={planningView ? tr("Cerca cliente o commessa…") : tr("Cerca cliente, commessa o appuntamento…")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              aria-label={tr("Cancella ricerca")}
+              onClick={() => setSearch("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        {!planningView && (
+          <VisteElenco
+            className="max-md:hidden"
+            label={tr("Contenuto del calendario")}
+            valore={sourceMode}
+            onCambia={(mode) => { if (mode !== "custom") selectSourceMode(mode); }}
+            viste={[
+              { id: "work", nome: tr("Cantieri") },
+              { id: "appointments", nome: tr("Appuntamenti") },
+              { id: "all", nome: tr("Tutto") },
+            ]}
+          />
+        )}
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
+          aria-label={planningView ? tr("Risorse e colori") : tr("Fonti e risorse")}
+          onClick={() => isMobile ? setMobileLayerOpen(true) : setLayerPanelOpen(true)}
+        >
+          <Eye className="h-3.5 w-3.5" />
+          {planningView ? tr("Risorse") : tr("Fonti")}
+          {!planningView && sourceMode === "custom" && (
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" title={tr("Fonti personalizzate")} />
+          )}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-expanded={filtersOpen}
+          className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
+          onClick={() => setFiltersOpen(!filtersOpen)}
+        >
+          <SlidersHorizontal />
+          {tr("Filtri")}
+          {hasActiveFilters && <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{activeFilterCount}</Badge>}
+        </Button>
+        </div>
       {/* Filtri attivi come chip (mobile: il numero è sul bottone dei filtri) */}
       {hasActiveFilters && !filtersOpen && (
         <div className="mt-2 flex flex-wrap gap-1.5 max-md:hidden">
@@ -1878,6 +1973,9 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               {statuses.find((s) => s.id === statusFilter)?.name ??
                 statusFilter}
               <button
+                type="button"
+                aria-label={tr("Togli il filtro")}
+                title={tr("Togli il filtro")}
                 onClick={() => setStatusFilter("all")}
                 className="tap-compact ml-0.5 p-1 -m-1 hover:text-destructive"
               >
@@ -1891,6 +1989,9 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               {uniqueCustomers.find((c) => c.id === customerFilter)
                 ?.last_name ?? customerFilter}
               <button
+                type="button"
+                aria-label={tr("Togli il filtro")}
+                title={tr("Togli il filtro")}
                 onClick={() => setCustomerFilter("all")}
                 className="tap-compact ml-0.5 p-1 -m-1 hover:text-destructive"
               >
@@ -1904,6 +2005,9 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               {workEmployees.find((e) => e.id === employeeFilter)?.last_name ??
                 employeeFilter}
               <button
+                type="button"
+                aria-label={tr("Togli il filtro")}
+                title={tr("Togli il filtro")}
                 onClick={() => setEmployeeFilter("all")}
                 className="tap-compact ml-0.5 p-1 -m-1 hover:text-destructive"
               >
@@ -1917,6 +2021,9 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               {externalTeams.find((t) => t.id === externalTeamFilter)?.name ??
                 externalTeamFilter}
               <button
+                type="button"
+                aria-label={tr("Togli il filtro")}
+                title={tr("Togli il filtro")}
                 onClick={() => setExternalTeamFilter("all")}
                 className="tap-compact ml-0.5 p-1 -m-1 hover:text-destructive"
               >
@@ -1930,6 +2037,9 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               {assignableWorkUsers.find((u) => u.id === assignedToFilter)
                 ?.last_name ?? assignedToFilter}
               <button
+                type="button"
+                aria-label={tr("Togli il filtro")}
+                title={tr("Togli il filtro")}
                 onClick={() => setAssignedToFilter("all")}
                 className="tap-compact ml-0.5 p-1 -m-1 hover:text-destructive"
               >
@@ -2047,72 +2157,10 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
           )}
         </>}
       >
-        <CercaConFiltri
-          className="w-full md:hidden"
-          valore={search}
-          onCambia={setSearch}
-          segnaposto={tr("Cerca nel calendario")}
-          filtriAttivi={activeFilterCount + Number(!planningView && sourceMode !== "work")}
-          onApriFiltri={() => setFiltriMobileAperti(true)}
-        />
-        <div className={cn(RICERCA_ELENCO, "max-md:hidden")}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-8 bg-background pl-8 pr-8 text-xs"
-            aria-label={tr("Cerca nel calendario")}
-            placeholder={planningView ? tr("Cerca cliente o commessa…") : tr("Cerca cliente, commessa o appuntamento…")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {search && (
-            <button
-              type="button"
-              aria-label={tr("Cancella ricerca")}
-              onClick={() => setSearch("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-        {!planningView && (
-          <VisteElenco
-            className="max-md:hidden"
-            label={tr("Contenuto del calendario")}
-            valore={sourceMode}
-            onCambia={(mode) => { if (mode !== "custom") selectSourceMode(mode); }}
-            viste={[
-              { id: "work", nome: tr("Cantieri") },
-              { id: "appointments", nome: tr("Appuntamenti") },
-              { id: "all", nome: tr("Tutto") },
-            ]}
-          />
-        )}
-        <Button
-          variant="outline"
-          size="sm"
-          className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
-          aria-label={planningView ? tr("Risorse e colori") : tr("Fonti e risorse")}
-          onClick={() => isMobile ? setMobileLayerOpen(true) : setLayerPanelOpen(true)}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          {planningView ? tr("Risorse") : tr("Fonti")}
-          {!planningView && sourceMode === "custom" && (
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" title={tr("Fonti personalizzate")} />
-          )}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-expanded={filtersOpen}
-          className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
-          onClick={() => setFiltersOpen(!filtersOpen)}
-        >
-          <SlidersHorizontal />
-          {tr("Filtri")}
-          {hasActiveFilters && <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{activeFilterCount}</Badge>}
-        </Button>
+        <PeriodoCalendario view={view} giorno={currentDate} onGiorno={setCurrentDate} senzaPeriodo={planningView} breve={isMobile} />
+        {isMobile && !planningView && <VistaCalendario className="md:hidden" view={view} onViewChange={setView} isMobile />}
       </BarraElenco>
+      {!planningView && <LegendaCalendario className="max-md:hidden" voci={vociLegenda} nascosti={nascosti} onMostraTutto={mostraTutto} />}
       {isError && (
         <div
           role="alert"
@@ -2427,11 +2475,15 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
             />
           ) : view === "week" ? (
             <CalendarWeekView
+              calendarScope={calendarData.scope}
+              onOpenDay={(date) => {
+                setCurrentDate(date);
+                setView("day");
+              }}
               orders={scheduledOrders}
               appointments={filteredAppointments}
               busySlots={showGoogleBusy ? busySlots : []}
               currentDate={currentDate}
-              onDateChange={setCurrentDate}
               syncedAppointmentIds={syncedAppointmentIds?.synced}
               hiddenEventTypes={hiddenEventTypes}
               approvedLeaves={showLeaves ? approvedLeaves : []}
@@ -2464,7 +2516,6 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               appointments={filteredAppointments}
               busySlots={showGoogleBusy ? busySlots : []}
               currentDate={currentDate}
-              onDateChange={setCurrentDate}
               syncedAppointmentIds={syncedAppointmentIds?.synced}
               hiddenEventTypes={hiddenEventTypes}
               approvedLeaves={showLeaves ? approvedLeaves : []}
@@ -2520,6 +2571,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               calendarScope={calendarData.scope}
             />
           )}
+          {isMobile && !planningView && <LegendaCalendario className="mt-3" voci={vociLegenda} nascosti={nascosti} onMostraTutto={mostraTutto} />}
         </div>
 
         {!isMobile && (
@@ -2531,8 +2583,8 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
               <SheetHeader>
                 <SheetTitle>
                   {planningView
-                    ? "Risorse della pianificazione"
-                    : "Fonti e risorse"}
+                    ? tr("Risorse della pianificazione")
+                    : tr("Fonti e risorse")}
                 </SheetTitle>
                 <SheetDescription>
                   {tr("Scegli cosa mostrare. I filtri rispettano sempre i tuoi permessi.")}

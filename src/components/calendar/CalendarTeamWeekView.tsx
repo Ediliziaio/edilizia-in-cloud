@@ -295,7 +295,7 @@ export function CalendarTeamWeekView({
                       >
                         <div className="space-y-2">
                           {count > 1 && (
-                            <span className="block text-[10px] font-medium text-amber-700">
+                            <span className="block text-[10px] font-medium text-orange-700">
                               {t("{n} cantieri assegnati", { n: count })}
                             </span>
                           )}

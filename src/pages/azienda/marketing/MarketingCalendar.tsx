@@ -13,6 +13,7 @@ import { useOutlookCalendarSync } from "@/hooks/useOutlookCalendarSync";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { ApiHealthBanner } from "@/components/marketing/ApiHealthBanner";
 import { toast } from "sonner";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useIsAdminMarketing } from "@/hooks/useMarketingRoutePrefix";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,8 +35,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  ChevronLeft,
-  ChevronRight,
   Settings,
   Calendar as CalendarIcon,
   CalendarDays,
@@ -62,18 +61,22 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { supabase } from "@/integrations/supabase/client";
+import { dataRomaISO } from "@/lib/oraLocaleCalendario";
 import { commercialRpc } from "@/lib/commercial/api";
 import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { usePermissions } from "@/hooks/usePermissions";
 import { rollbackAppointmentTiming } from "@/lib/marketing/appointmentEdit";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
+import { ComandiPeriodo } from "@/components/calendar/ComandiPeriodo";
+import { etichettaPeriodo } from "@/components/calendar/CalendarViewNavigation";
+import { LegendaCalendario } from "@/components/calendar/LegendaCalendario";
+import { useAvvisoImpegnato } from "@/components/calendar/AvvisoImpegnato";
+import { AgendaGiorno } from "@/components/marketing/AgendaGiorno";
 import MarketingCalendarWeekView from "@/components/marketing/MarketingCalendarWeekView";
 import MarketingCalendarDayView from "@/components/marketing/MarketingCalendarDayView";
 import type { TravelLeg } from "@/types/marketingCalendar";
-import { timeToMin, addMinutesToTimeStr, buildColorMapForCalendars } from "@/lib/marketingCalendarConstants";
+import { timeToMin, addMinutesToTimeStr, buildColorMapForCalendars, CALENDAR_COLOR_PRESETS } from "@/lib/marketingCalendarConstants";
 import { getRoute, formatDurationText, formatDistanceText } from "@/lib/routing";
 import { useCompanyBase } from "@/hooks/useCompanyBase";
 import MarketingCalendarMonthView from "@/components/marketing/MarketingCalendarMonthView";
@@ -224,7 +227,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches ? "day" : "month", ["day","week","month"]);
   const [currentDate, setCurrentDate] = useDataMappaCalendario(companyId, user?.id, "vendite");
   const statoMappa = useMappaCalendario(companyId, user?.id, permissions.onlyAssigned ? "vendite:personale" : "vendite:team");
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [oreTelefono, setOreTelefono] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAppointment, setEditingAppointment] = useState<MarketingAppointmentData | null>(null);
   const [propostaMappa, setPropostaMappa] = useState<PropostaAppuntamentoMappa>();
@@ -762,25 +765,18 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     else setCurrentDate((d) => addMonths(d, 1));
   };
 
-  const handleDateSelect = (date: Date | undefined) => {
-    if (date) {
-      setCurrentDate(date);
-      setDatePickerOpen(false);
-    }
-  };
-
   const strettissimo = useIsMobile(380);
   const dateLabel = useMemo(() => {
     if (calendarView === "day") return format(currentDate, strettissimo ? "d MMM yyyy" : "d MMMM yyyy", { locale: dateFnsCampo() });
     if (calendarView === "week") {
-      const end = addDays(weekStart, 6);
-      return `${format(weekStart, "d MMM", { locale: dateFnsCampo() })} – ${format(end, "d MMM yyyy", { locale: dateFnsCampo() })}`;
+      return etichettaPeriodo(weekStart, "week", strettissimo);
     }
     return format(currentDate, "MMMM yyyy", { locale: dateFnsCampo() });
   }, [calendarView, currentDate, weekStart, strettissimo]);
 
-  // True solo se currentDate è oggi (feedback visivo bottone "Oggi")
-  const isCurrentDateToday = useMemo(() => isSameDay(currentDate, new Date()), [currentDate]);
+  const oggiInVista = calendarView === "day" ? isSameDay(currentDate, new Date())
+    : calendarView === "week" ? isSameDay(weekStart, startOfWeek(new Date(), { weekStartsOn: 1 }))
+    : format(currentDate, "yyyy-MM") === format(new Date(), "yyyy-MM");
 
   // KPI header: appuntamenti visibili / oggi / settimana / da assegnare /
   // conflitti. 2026-05-27 (UX request): allineato al pattern del Calendario
@@ -858,6 +854,9 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     }
     return condivisi;
   }, [sharedAppointments, kpiFilter, headerStats.conflictIds]);
+
+  // Quanti appuntamenti caricati non si vedono per i filtri (gli operativi spenti non contano: hanno il loro pulsante).
+  const nascosti = appointments.filter((a: { calendar_id?: string | null }) => a.calendar_id || showOperativi).length - sharedAppointments.length;
 
   const openNewDialog = (date?: Date, hour?: number, minute?: number, proposta?: PropostaAppuntamentoMappa) => {
     // In sola lettura clic su slot e giorni non aprono un modulo che non salverebbe.
@@ -1089,6 +1088,24 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     // senza, dopo un toggle il drop scriveva sulla cache key VECCHIA e l'item
     // "rimbalzava" alla posizione precedente fino al refetch.
   }, [appointments, refetchAppointments, queryClient, companyId, dateRange.start, dateRange.end, permissions.solaLettura, permissions.onlyAssigned, user?.id, showOperativi, sharedCalendarIds, syncExternalCalendarsForAppointment, tr]);
+
+  // Prima di spostare: se la persona è già impegnata a quell'ora lo dice, con che cosa, e chiede.
+  const { via, avviso } = useAvvisoImpegnato();
+  const spostaSeLibera = async (id: string, data: string, ora?: string) => {
+    const a = appointments.find((x: { id: string }) => x.id === id);
+    const inizio = ora ?? a?.appointment_time?.slice(0, 5);
+    if (a && companyId && !a.is_blocked_slot && (a.appointment_date !== data || a.appointment_time?.slice(0, 5) !== inizio)) {
+      const durata = a.appointment_time && a.appointment_end_time ? timeToMin(a.appointment_end_time) - timeToMin(a.appointment_time) : 0;
+      try {
+        if (!(await via({ companyId, persona: a.assigned_to, nome: a.assigned_name ?? undefined, giorno: data, inizio,
+          fine: inizio && durata > 0 ? addMinutesToTimeStr(inizio, durata) : null, escludi: id }))) return;
+      } catch (e) {
+        toast.error(tr("Errore nello spostamento"), { description: messaggioErrore(e) });
+        return;
+      }
+    }
+    await handleDropAppointment(id, data, ora);
+  };
 
   // ── Resize handler ── (stesso pattern optimistic update)
   const handleResizeAppointment = useCallback(async (appointmentId: string, newEndTime: string) => {
@@ -1325,8 +1342,8 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
 
       {/* Perché la griglia mostra meno appuntamenti, con l'uscita a un clic. */}
       {(kpiFilter !== "all" || filtriScelti) && (
-        <p className={cn("flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground", kpiFilter === "all" && activeTab === "calendar" && !hideFilters && "xl:hidden")}>
-          {kpiFilter === "all" ? tr("Filtri attivi") : (
+        <p className={"flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"}>
+          {kpiFilter === "all" ? (nascosti === 0 ? tr("Filtri attivi") : nascosti === 1 ? tr("I filtri nascondono 1 impegno") : tr("I filtri nascondono {n} impegni", { n: nascosti })) : (
             <span title={kpiFilter === "conflicts" ? tr("Un conflitto è una persona con due appuntamenti che si accavallano negli orari, lo stesso giorno. Senza ora di fine, l'appuntamento conta per {slotDurationMinutes} minuti.", { slotDurationMinutes: String(slotDurationMinutes ?? "") }) : undefined}>
               {tr("Stai vedendo solo")} <strong className="text-foreground">{kpiFilter === "unassigned" ? tr("gli appuntamenti da assegnare") : tr("gli appuntamenti in conflitto")}</strong>
             </span>
@@ -1410,11 +1427,11 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
       {activeTab === "calendar" && (
         <div className={wide ? "fixed inset-0 z-40 flex flex-col gap-3 bg-background p-3" : "space-y-3"}>
           <BarraElenco
+            classeFiltri="max-sm:flex-wrap"
             label={tr("Comandi del calendario")}
             destra={<>
               <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "hidden md:inline-flex")} aria-pressed={wide}
                 onClick={() => setWide(v=>!v)}>{wide ? <Minimize2/> : <Maximize2/>}{wide ? tr("Riduci") : tr("Espandi")}</Button>
-              {/* Telefono: resta il mese con l'elenco del giorno sotto; giorno e settimana a colonne orarie al computer. */}
               <VisteElenco className="max-sm:hidden" label={tr("Periodo del calendario")} valore={calendarView} onCambia={setCalendarView} viste={[
                 { id: "day", nome: tr("Giorno") }, { id: "week", nome: tr("Settimana") }, { id: "month", nome: tr("Mese") },
               ]} />
@@ -1425,36 +1442,12 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 <PanelRightOpen/></Button>}
             </>}
           >
-              <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")} onClick={goToday} aria-pressed={isCurrentDateToday} aria-label={tr("Vai a oggi")}>{tr("Oggi")}</Button>
-              <div className="flex h-8 shrink-0 items-center rounded-md border max-sm:h-9">
-                <Button variant="ghost" size="icon" className="h-full w-8 rounded-r-none" onClick={goPrev} aria-label={tr("Periodo precedente")}>
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <div className="h-5 w-px bg-border" />
-                <Button variant="ghost" size="icon" className="h-full w-8 rounded-l-none" onClick={goNext} aria-label={tr("Periodo successivo")}>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                <PopoverTrigger asChild>
-                  <button
-                    className="flex h-8 min-w-0 max-w-[160px] items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-muted/50 hover:text-primary max-sm:h-9 max-sm:max-w-none max-sm:flex-1 md:max-w-none"
-                    aria-label={tr("Apri selezione data")}
-                  >
-                    <CalendarIcon className="h-3.5 w-3.5 opacity-60 shrink-0 max-[379px]:hidden" />
-                    <span className="truncate">{dateLabel}</span>
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={currentDate}
-                    onSelect={handleDateSelect}
-                    locale={dateFnsCampo()}
-                    className="p-3 pointer-events-auto"
-                  />
-                </PopoverContent>
-              </Popover>
+              <ComandiPeriodo giorno={currentDate} etichetta={dateLabel} oggi={oggiInVista} onOggi={goToday} onIndietro={goPrev} onAvanti={goNext} onGiorno={setCurrentDate} />
+              <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:contents">
+              {/* Da telefono: prima l'elenco della giornata, poi le ore e il mese. */}
+              {telefono && <VisteElenco label={tr("Periodo del calendario")} valore={calendarView === "month" ? "month" : oreTelefono ? "ore" : "day"}
+                onCambia={(v) => { setOreTelefono(v === "ore"); setCalendarView(v === "month" ? "month" : "day"); }}
+                viste={[{ id: "day", nome: tr("Elenco") }, { id: "ore", nome: tr("Orari") }, { id: "month", nome: tr("Mese") }]} />}
               <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -1498,6 +1491,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                   </div>
                 </SheetContent>
               </Sheet>
+              </div>
               {/* 2026-05-27: toggle "Lavori operativi" — quando ON, mostra
                   anche gli appuntamenti operativi (legati a un ordine,
                   senza calendar_id marketing) nel calendario marketing.
@@ -1524,6 +1518,12 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 </button>
               )}
           </BarraElenco>
+          {calendars.length > 0 && (
+            <LegendaCalendario voci={calendars.map((c, i) => ({
+              id: c.id, nome: c.name, acceso: selectedCalendarIds.includes(c.id), onCambia: () => handleToggleCalendar(c.id),
+              colori: [(CALENDAR_COLOR_PRESETS.find((p) => p.token === c.color) ?? CALENDAR_COLOR_PRESETS[i % 6]).swatch],
+            }))} />
+          )}
           {/* Colonna dei filtri a destra solo da 1280: tra 768 e 1280 lasciava al calendario 436px. Lì i filtri si
               aprono dal bottone «Filtri», come sul telefono. */}
           <div className={cn("grid grid-cols-1 gap-3 overflow-hidden",
@@ -1549,7 +1549,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                         {tr("Crea calendari per singolo commerciale, team o evento. Ogni calendario genera un link pubblico da inviare al cliente o embeddare nel sito.")}
                       </p>
-                      <div className="mt-4 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-left text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                      <div className="mt-4 flex items-start gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-left text-xs text-orange-800 dark:bg-orange-950/30 dark:text-orange-200">
                         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{tr("Prima crea almeno un calendario attivo, poi imposta disponibilità e collegamenti Google/Apple.")}</span>
                       </div>
@@ -1592,13 +1592,19 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 onClickAppointment={openEditDialog}
                 onClickSlot={(date, hour, minute) => openNewDialog(date, hour, minute)}
                 travelLegs={weekTravelLegs}
-                onDropAppointment={permissions.solaLettura ? undefined : (id, date, time) => handleDropAppointment(id, date, time)}
+                onDropAppointment={permissions.solaLettura ? undefined : spostaSeLibera}
                 slotDurationMinutes={slotDurationMinutes}
                 onResizeAppointment={permissions.solaLettura ? undefined : handleResizeAppointment}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
+                conflitti={headerStats.conflictIds}
               />
+            ) : calendarView === "day" && telefono && !oreTelefono ? (
+              <AgendaGiorno giorno={currentDate} colorMap={calendarColorMap} conflitti={headerStats.conflictIds}
+                appuntamenti={displayAppointments.filter((a) => a.appointment_date === format(currentDate, "yyyy-MM-dd"))}
+                occupati={filteredBusySlots.filter((o) => dataRomaISO(o.start_at) === format(currentDate, "yyyy-MM-dd"))}
+                onApri={openEditDialog} onNuovo={permissions.solaLettura ? undefined : () => openNewDialog(currentDate)} onApriOccupato={handleClickBusySlot} />
             ) : calendarView === "day" ? (
               <MarketingCalendarDayView
                 date={currentDate}
@@ -1607,12 +1613,13 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 onClickAppointment={openEditDialog}
                 onClickSlot={(date, hour, minute) => openNewDialog(date, hour, minute)}
                 travelLegs={travelLegs}
-                onDropAppointment={permissions.solaLettura ? undefined : (id, date, time) => handleDropAppointment(id, date, time)}
+                onDropAppointment={permissions.solaLettura ? undefined : spostaSeLibera}
                 slotDurationMinutes={slotDurationMinutes}
                 onResizeAppointment={permissions.solaLettura ? undefined : handleResizeAppointment}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
+                conflitti={headerStats.conflictIds}
               />
             ) : (
               <MarketingCalendarMonthView
@@ -1621,10 +1628,11 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                 calendarIds={calendars.map((c) => c.id)}
                 onClickAppointment={openEditDialog}
                 onClickDay={(date) => openNewDialog(date)}
-                onDropAppointment={permissions.solaLettura ? undefined : (id, date) => handleDropAppointment(id, date)}
+                onDropAppointment={permissions.solaLettura ? undefined : spostaSeLibera}
                 busySlots={filteredBusySlots}
                 onClickBusySlot={handleClickBusySlot}
                 colorMap={calendarColorMap}
+                conflitti={headerStats.conflictIds}
               />
             )}
           </div>
@@ -1690,6 +1698,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
         defaultTime={defaultTime}
       />
 
+      {avviso}
       <BusySlotDetailsDialog
         slot={busySlotDetail}
         open={!!busySlotDetail}
