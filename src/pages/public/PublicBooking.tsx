@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock, ExternalLink, Loader2, Mail, Phone, ShieldCheck, User, Video } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock, ExternalLink, Loader2, Mail, Phone, User, Video } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +26,17 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * (src/integrations/supabase/types.ts) non la conoscono — senza, il risultato
  * della query e' `never` e ogni `calendar.qualcosa` diventa un errore.
  */
+/** Il fuso come lo direbbe una persona: «Ora italiana», «Ora di New York». */
+const nomeFuso = (fuso: string) =>
+  fuso === "Europe/Rome" ? "Ora italiana" : `Ora di ${(fuso.split("/").pop() ?? fuso).replace(/_/g, " ")}`;
+
+/** Gli orari divisi come li si pensa: mattina, pomeriggio, sera. */
+const fasceOrarie = (orari: string[]) => [
+  { nome: "Mattina", orari: orari.filter((o) => o < "13:00") },
+  { nome: "Pomeriggio", orari: orari.filter((o) => o >= "13:00" && o < "18:00") },
+  { nome: "Sera", orari: orari.filter((o) => o >= "18:00") },
+].filter((f) => f.orari.length > 0);
+
 interface CalendarioPubblico {
   id: string;
   name: string;
@@ -417,6 +428,14 @@ function PublicBookingForm() {
 
   const slotsLoading = !!selectedDate && serverSlotsFetching;
   const canSubmit = selectedDate && selectedSlot && form.first_name.trim() && hasContactMethod && emailIsValid && slots.includes(selectedSlot) && !slotsLoading && !serverSlotsError && (!advanced||!settings?.privacy.required||privacyAccepted) && validateBookingCustomFields(settings?.form_fields??[],customFields);
+  // Cosa manca perché il pulsante si accenda: un pulsante grigio senza spiegazione lascia il dubbio.
+  const manca = [
+    !form.first_name.trim() && "il nome",
+    !hasContactMethod && "email o telefono",
+    hasContactMethod && !emailIsValid && "un'email valida",
+    !validateBookingCustomFields(settings?.form_fields??[],customFields) && "i campi con l'asterisco",
+    advanced&&settings?.privacy.required&&!privacyAccepted && "la spunta sulla privacy",
+  ].filter(Boolean);
   // Due passi veri: prima quando, poi chi sei. Su telefono il secondo passo
   // prende tutto lo schermo — il calendario resta solo da tablet in su.
   const passo = selectedSlot ? 2 : 1;
@@ -471,11 +490,7 @@ function PublicBookingForm() {
                 )}
                 <span className="inline-flex items-center gap-1.5">
                   <CalendarDays className="h-3.5 w-3.5 shrink-0 lg:h-4 lg:w-4" />
-                  {fusoDiverso ? <>{bookingTimezone} · tu su {fusoVisitatore}</> : <>{bookingTimezone}</>}
-                </span>
-                <span className="hidden items-center gap-1.5 lg:inline-flex">
-                  <ShieldCheck className="h-4 w-4 shrink-0" />
-                  Conferma immediata
+                  {nomeFuso(bookingTimezone)}{fusoDiverso && <> · accanto trovi l'ora da te</>}
                 </span>
               </div>
 
@@ -524,6 +539,8 @@ function PublicBookingForm() {
                   className="w-full rounded-xl border p-2 sm:p-3"
                   classNames={{
                     month: "w-full space-y-4",
+                    // Le frecce stanno alla stessa altezza del mese, non sopra i giorni.
+                    nav: "absolute inset-x-0 top-0 z-10 !h-7 !min-h-0 flex max-md:!h-8 items-center justify-between",
                     month_grid: "w-full border-collapse",
                     weekdays: "flex justify-between",
                     weekday: "w-full max-w-10 rounded-md text-[0.8rem] font-normal text-muted-foreground",
@@ -602,28 +619,35 @@ function PublicBookingForm() {
                         Nessun orario libero in questa data. Prova con un altro giorno.
                       </div>
                     ) : (
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">
-                        {slots.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() => setSelectedSlot(slot)}
-                            className="flex h-12 flex-col items-center justify-center rounded-lg border bg-background text-sm font-medium tabular-nums transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                          >
-                            {slot}
-                            {fusoDiverso && (
-                              <span className="text-[10px] font-normal text-muted-foreground">
-                                {oraLocale(selectedDate, slot)} da te
-                              </span>
-                            )}
-                          </button>
+                      <div className="space-y-4">
+                        {fasceOrarie(slots).map((fascia) => (
+                          <div key={fascia.nome} role="group" aria-label={fascia.nome}>
+                            <p className="mb-1.5 text-xs font-medium text-muted-foreground">{fascia.nome}</p>
+                            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-3">
+                              {fascia.orari.map((slot) => (
+                                <button
+                                  key={slot}
+                                  type="button"
+                                  onClick={() => setSelectedSlot(slot)}
+                                  className="flex h-12 flex-col items-center justify-center rounded-lg border bg-background text-sm font-medium tabular-nums transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                                >
+                                  {slot}
+                                  {fusoDiverso && (
+                                    <span className="text-[10px] font-normal text-muted-foreground">
+                                      {oraLocale(selectedDate, slot)} da te
+                                    </span>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         ))}
                       </div>
                     )}
                   </>
                 ) : (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/30 p-3 md:hidden">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 lg:hidden">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium first-letter:uppercase">
                           {format(selectedDate, "EEEE d MMMM", { locale: it })} · {selectedSlot}
@@ -711,7 +735,7 @@ function PublicBookingForm() {
                     {/* L'avviso arriva quando serve — all'apertura del modulo
                         sarebbe un rimprovero a chi non ha ancora scritto nulla. */}
                     {!hasContactMethod && !!form.first_name.trim() && (
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-200">
                         Lascia almeno email o telefono: servono all'azienda per confermarti l'appuntamento.
                       </p>
                     )}
@@ -751,8 +775,11 @@ function PublicBookingForm() {
                         {bookMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         Conferma prenotazione
                       </Button>
+                      <p className="mt-2 text-center text-xs text-muted-foreground">
+                        {canSubmit ? `${format(selectedDate, "EEEE d MMMM", { locale: it })} alle ${selectedSlot}, ${durata} minuti` : manca.length > 0 ? `Per prenotare manca: ${manca.join(", ")}.` : "L'orario non è più libero: scegline un altro."}
+                      </p>
                     </div>
-                    {!dentroIframe && <div className="h-16 md:hidden" aria-hidden />}
+                    {!dentroIframe && <div className="h-24 md:hidden" aria-hidden />}
                   </div>
                 )}
               </div>

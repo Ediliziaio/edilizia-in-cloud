@@ -25,6 +25,8 @@ interface Props {
   onClickBusySlot?: (slot: GoogleBusySlot) => void;
   /** Colori per calendario calcolati a monte (rispettano marketing_calendars.color) */
   colorMap?: Record<string, string>;
+  /** Appuntamenti della stessa persona che si accavallano: segnati in arancio. */
+  conflitti?: Set<string>;
 }
 
 const SLOT_HEIGHT: Record<number, { className: string; px: number }> = {
@@ -51,6 +53,7 @@ export default function MarketingCalendarDayView({
   busySlots = [],
   onClickBusySlot,
   colorMap: colorMapProp,
+  conflitti,
 }: Props) {
   const tr = useT();
   const internalColorMap = useMemo(() => buildColorMap(calendarIds), [calendarIds]);
@@ -174,6 +177,15 @@ export default function MarketingCalendarDayView({
   const isNowInRange = todayFlag && nowMinutes >= firstSlotMinutes && nowMinutes <= firstSlotMinutes + totalSlotMinutes;
   const nowTopPx = isNowInRange ? (nowMinutes - firstSlotMinutes) * pxPerMinute : -1;
 
+  // Si apre sull'ora di adesso; negli altri giorni sulle 7:30. Poi non si muove più da solo.
+  const riquadro = useRef<HTMLDivElement>(null);
+  const periodo = format(date, "yyyy-MM-dd");
+  useEffect(() => {
+    const da = todayFlag ? nowMinutes - 60 : 450;
+    if (riquadro.current) riquadro.current.scrollTop = Math.max(0, (da - firstSlotMinutes) * pxPerMinute);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodo, slotDurationMinutes]);
+
   const handleDragStart = (event: DragStartEvent) => {
     const apt = (event.active.data.current as any)?.appointment as MarketingAppointment;
     setActiveApt(apt || null);
@@ -195,10 +207,10 @@ export default function MarketingCalendarDayView({
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="flex-1 overflow-auto border rounded-lg bg-background">
+      <div ref={riquadro} className="relative isolate flex-1 overflow-auto rounded-lg border bg-background">
         {/* Header */}
-        <div className="grid grid-cols-[60px_1fr] border-b sticky top-0 z-10 bg-background">
-          <div className="p-2 border-r text-xs text-muted-foreground" />
+        <div className="grid grid-cols-[60px_1fr] border-b sticky top-0 z-30 bg-background">
+          <div className="sticky left-0 z-10 border-r bg-background" />
           <div className={cn("p-2 text-center", todayFlag && "bg-primary/5")}>
             <div className={cn(
               "text-[10px] uppercase tracking-wide font-medium",
@@ -210,7 +222,7 @@ export default function MarketingCalendarDayView({
               className={cn(
                 "text-base font-semibold mt-0.5 w-9 h-9 flex items-center justify-center mx-auto rounded-full transition-colors",
                 todayFlag
-                  ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
+                  ? "bg-orange-600 text-white"
                   : "text-foreground"
               )}
             >
@@ -225,7 +237,7 @@ export default function MarketingCalendarDayView({
           {isNowInRange && (
             <>
               <div
-                className="absolute pointer-events-none z-20"
+                className="absolute pointer-events-none z-[15]"
                 style={{
                   top: `${nowTopPx}px`,
                   left: "60px",
@@ -236,13 +248,13 @@ export default function MarketingCalendarDayView({
                 <div className="relative h-full">
                   <span
                     aria-hidden
-                    className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_0_2px_rgba(239,68,68,0.25)]"
+                    className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-600"
                   />
-                  <div className="h-full w-full bg-red-500" />
+                  <div className="h-full w-full bg-orange-600" />
                 </div>
               </div>
               <div
-                className="absolute pointer-events-none z-20 text-[10px] font-semibold text-red-500 tabular-nums bg-background px-1 rounded"
+                className="absolute pointer-events-none z-[25] rounded bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white"
                 style={{
                   top: `${nowTopPx - 7}px`,
                   left: "2px",
@@ -261,10 +273,10 @@ export default function MarketingCalendarDayView({
             return (
               <div key={slotTime} className="contents">
                 <div className={cn(
-                  "p-1 pr-2 text-right text-xs text-muted-foreground border-r flex items-start justify-end pt-0",
+                  "sticky left-0 z-20 flex items-start justify-end border-r bg-background p-1 pr-2 pt-0 text-right text-xs tabular-nums text-muted-foreground",
                   slotInfo.className,
                 )}>
-                  {showLabel && <span className="-mt-2">{slotTime}</span>}
+                  {showLabel && !(isNowInRange && Math.abs(timeToMin(slotTime) - nowMinutes) < 12) && <span className={cn(slotTime !== timeSlots[0] && "-mt-2")}>{slotTime}</span>}
                 </div>
                 <DroppableSlot
                   id={`slot-${dateStr}-${slotTime}`}
@@ -389,7 +401,8 @@ export default function MarketingCalendarDayView({
                                   ? colorMap[apt.calendar_id]
                                   : "bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-900 dark:text-blue-100",
                               // Annullato: spento e barrato — vedi WeekView.
-                              apt.status === "annullato" && "opacity-50 saturate-50 line-through"
+                              apt.status === "annullato" && "opacity-50 saturate-50 line-through",
+                              conflitti?.has(apt.id) && "ring-1 ring-inset ring-orange-500"
                             )}
                             title={
                               isVideocall
@@ -403,7 +416,7 @@ export default function MarketingCalendarDayView({
                               {isVideocall ? (
                                 <Video className="h-3 w-3 shrink-0 text-blue-600 dark:text-blue-400" />
                               ) : hasNoCoords && !apt.is_blocked_slot ? (
-                                <MapPinOff className="h-3 w-3 shrink-0 text-amber-500" />
+                                <MapPinOff className="h-3 w-3 shrink-0 text-orange-600" />
                               ) : null}
                               <span className="truncate min-w-0 flex-1">
                                 {apt.appointment_time && (

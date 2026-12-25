@@ -67,11 +67,11 @@ describe("appuntamento annullato", () => {
 
   it("nel calendario si vede barrato", () => {
     for (const vista of [
-      "src/components/calendar/CalendarDayView.tsx",
-      "src/components/calendar/CalendarWeekView.tsx",
+      // Giorno e settimana sono la stessa griglia.
+      "src/components/calendar/GrigliaOraria.tsx",
       "src/components/calendar/CalendarMonthView.tsx",
     ]) {
-      expect(leggi(vista), vista).toMatch(/appuntamentoAnnullato\((?:apt|event\.appointment)\.status\)[\s\S]{0,120}"line-through opacity-70"/);
+      expect(leggi(vista), vista).toMatch(/appuntamentoAnnullato\((?:a|event\.appointment)\.status\)[\s\S]{0,120}"line-through opacity-70"/);
     }
   });
 });

@@ -26,6 +26,8 @@ interface Props {
   onClickBusySlot?: (slot: GoogleBusySlot) => void;
   /** Colori per calendario calcolati a monte (rispettano marketing_calendars.color) */
   colorMap?: Record<string, string>;
+  /** Appuntamenti della stessa persona che si accavallano: segnati in arancio. */
+  conflitti?: Set<string>;
 }
 
 const SLOT_HEIGHT: Record<number, { className: string; px: number }> = {
@@ -52,6 +54,7 @@ export default function MarketingCalendarWeekView({
   busySlots = [],
   onClickBusySlot,
   colorMap: colorMapProp,
+  conflitti,
 }: Props) {
   const tr = useT();
   const justDragged = useRef(false);
@@ -180,6 +183,15 @@ export default function MarketingCalendarWeekView({
   const nowTopPx = isNowInRange ? (nowMinutes - firstSlotMinutes) * pxPerMinute : -1;
   const todayColumnIndex = useMemo(() => days.findIndex((d) => isSameDay(d, nowTick)), [days, nowTick]);
 
+  // Si apre sull'ora di adesso; negli altri giorni sulle 7:30. Poi non si muove più da solo.
+  const riquadro = useRef<HTMLDivElement>(null);
+  const periodo = format(weekStart, "yyyy-MM-dd");
+  useEffect(() => {
+    const da = todayColumnIndex >= 0 ? nowMinutes - 60 : 450;
+    if (riquadro.current) riquadro.current.scrollTop = Math.max(0, (da - firstSlotMinutes) * pxPerMinute);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodo, slotDurationMinutes]);
+
   const handleDragStart = (event: DragStartEvent) => {
     const apt = (event.active.data.current as any)?.appointment as MarketingAppointment;
     setActiveApt(apt || null);
@@ -201,11 +213,11 @@ export default function MarketingCalendarWeekView({
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="flex-1 overflow-auto border rounded-lg bg-background relative isolate">
-        <div className="min-w-[900px]">
+      <div ref={riquadro} className="relative isolate flex-1 overflow-auto rounded-lg border bg-background">
+        <div className="min-w-[42rem]">
           {/* Header */}
-          <div className="grid grid-cols-[60px_repeat(7,minmax(0,1fr))] border-b sticky top-0 z-10 bg-background">
-            <div className="p-2 border-r text-xs text-muted-foreground" />
+          <div className="grid grid-cols-[60px_repeat(7,minmax(0,1fr))] border-b sticky top-0 z-30 bg-background">
+            <div className="sticky left-0 z-10 border-r bg-background" />
             {days.map((day) => (
               <div
                 key={day.toISOString()}
@@ -224,7 +236,7 @@ export default function MarketingCalendarWeekView({
                   className={cn(
                     "text-base font-semibold mt-0.5 w-9 h-9 flex items-center justify-center mx-auto rounded-full transition-colors",
                     isSameDay(day, today)
-                      ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
+                      ? "bg-orange-600 text-white"
                       : "text-foreground hover:bg-muted/60"
                   )}
                 >
@@ -241,7 +253,7 @@ export default function MarketingCalendarWeekView({
               <>
                 {/* Linea orizzontale rossa solo nella colonna oggi */}
                 <div
-                  className="absolute pointer-events-none z-20"
+                  className="absolute pointer-events-none z-[15]"
                   style={{
                     top: `${nowTopPx}px`,
                     left: `calc(60px + ${todayColumnIndex} * ((100% - 60px) / 7))`,
@@ -252,14 +264,14 @@ export default function MarketingCalendarWeekView({
                   <div className="relative h-full">
                     <span
                       aria-hidden
-                      className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-red-500 shadow-[0_0_0_2px_rgba(239,68,68,0.25)]"
+                      className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-600"
                     />
-                    <div className="h-full w-full bg-red-500" />
+                    <div className="h-full w-full bg-orange-600" />
                   </div>
                 </div>
                 {/* Etichetta ora corrente a sinistra */}
                 <div
-                  className="absolute pointer-events-none z-20 text-[10px] font-semibold text-red-500 tabular-nums bg-background px-1 rounded"
+                  className="absolute pointer-events-none z-[25] rounded bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white"
                   style={{
                     top: `${nowTopPx - 7}px`,
                     left: "2px",
@@ -276,10 +288,10 @@ export default function MarketingCalendarWeekView({
               return (
                 <div key={slotTime} className="contents">
                   <div className={cn(
-                    "p-1 pr-2 text-right text-xs text-muted-foreground border-r flex items-start justify-end pt-0",
+                    "sticky left-0 z-20 flex items-start justify-end border-r bg-background p-1 pr-2 pt-0 text-right text-xs tabular-nums text-muted-foreground",
                     slotInfo.className,
                   )}>
-                    {showLabel && <span className="-mt-2">{slotTime}</span>}
+                    {showLabel && !(isNowInRange && Math.abs(timeToMin(slotTime) - nowMinutes) < 12) && <span className={cn(slotTime !== timeSlots[0] && "-mt-2")}>{slotTime}</span>}
                   </div>
                   {days.map((day) => {
                     const slotApts = getAppointmentsForSlot(day, slotTime);
@@ -360,19 +372,20 @@ export default function MarketingCalendarWeekView({
                           const tooltipLines: string[] = [apt.title];
                           if (apt.appointment_time) tooltipLines.unshift(apt.appointment_time.slice(0, 5));
                           if (apt.appointment_end_time) tooltipLines[0] += ` – ${apt.appointment_end_time.slice(0, 5)}`;
-                          if ((apt as any).contact_name) tooltipLines.push(`👤 ${tr("Cliente: {nome}", { nome: (apt as any).contact_name })}`);
-                          if ((apt as any).assigned_name) tooltipLines.push(`🧑‍💼 ${tr("Venditore: {nome}", { nome: (apt as any).assigned_name })}`);
-                          if (apt.formatted_address) tooltipLines.push(`📍 ${apt.formatted_address}`);
+                          if ((apt as any).contact_name) tooltipLines.push(`${tr("Cliente: {nome}", { nome: (apt as any).contact_name })}`);
+                          if ((apt as any).assigned_name) tooltipLines.push(`${tr("Venditore: {nome}", { nome: (apt as any).assigned_name })}`);
+                          if (apt.formatted_address) tooltipLines.push(`${apt.formatted_address}`);
                           if (leg) {
-                            tooltipLines.push(`🚗 ${leg.duration_text} • ${leg.distance_text}`);
-                            if (leg.isLate) tooltipLines.push(`⚠️ ${tr("Ritardo stimato: +{n} min", { n: leg.delayMinutes })}`);
+                            tooltipLines.push(`${leg.duration_text} • ${leg.distance_text}`);
+                            if (leg.isLate) tooltipLines.push(`${tr("Ritardo stimato: +{n} min", { n: leg.delayMinutes })}`);
                           }
                           if (isVideocall) {
-                            tooltipLines.push(`💻 ${tr("Videochiamata (Google Meet)")}`);
+                            tooltipLines.push(`${tr("Videochiamata (Google Meet)")}`);
                           } else if (hasNoCoords && !apt.is_blocked_slot && !leg) {
-                            tooltipLines.push(`📍 ${tr("Indirizzo mancante")}`);
+                            tooltipLines.push(`${tr("Indirizzo mancante")}`);
                           }
-                          if (apt.status === "annullato") tooltipLines.push(`❌ ${tr("Annullato")}`);
+                          if (conflitti?.has(apt.id)) tooltipLines.push(tr("Si accavalla con un altro impegno della stessa persona"));
+                          if (apt.status === "annullato") tooltipLines.push(`${tr("Annullato")}`);
                           const clientName = (apt as any).contact_name as string | null;
                           const sellerName = (apt as any).assigned_name as string | null;
                           // Mostra dettagli solo se l'altezza della card è sufficiente
@@ -410,7 +423,8 @@ export default function MarketingCalendarWeekView({
                                       // Annullato: visivamente spento e barrato (stile Google
                                       // Calendar) — prima era identico a un confermato e il
                                       // venditore rischiava di presentarsi a una visita annullata.
-                                      apt.status === "annullato" && "opacity-50 saturate-50 line-through"
+                                      apt.status === "annullato" && "opacity-50 saturate-50 line-through",
+                              conflitti?.has(apt.id) && "ring-1 ring-inset ring-orange-500"
                                     )}
                                   >
                                     {/* Riga 1: orario + titolo + travel/alert */}
@@ -418,7 +432,7 @@ export default function MarketingCalendarWeekView({
                                       {isVideocall ? (
                                         <Video className="h-2.5 w-2.5 shrink-0 text-blue-600 dark:text-blue-400" />
                                       ) : hasNoCoords && !apt.is_blocked_slot && !leg ? (
-                                        <MapPinOff className="h-2.5 w-2.5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+                                        <MapPinOff className="h-2.5 w-2.5 shrink-0 text-orange-600 dark:text-orange-400" />
                                       ) : null}
                                       <span className="truncate min-w-0 flex-1">
                                         {apt.appointment_time && (
@@ -466,7 +480,7 @@ export default function MarketingCalendarWeekView({
                                   {tooltipLines.map((line, i) => (
                                     <p key={line.slice(0, 30)} className={cn(
                                       i === 0 && "font-semibold text-sm",
-                                      line.startsWith("⚠️") && "text-destructive font-medium"
+                                      line === tr("Si accavalla con un altro impegno della stessa persona") && "font-medium text-orange-700 dark:text-orange-300"
                                     )}>{line}</p>
                                   ))}
                                 </TooltipContent>

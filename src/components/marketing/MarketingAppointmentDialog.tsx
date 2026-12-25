@@ -1,3 +1,4 @@
+import { elencoImpegni, impegniAccavallati } from "@/lib/appuntamenti/impegniPersona";
 import { suggerimentiContatto } from "@/lib/marketing/agendaCommerciale";
 import { bookingEditQueuesOutbox } from '@/lib/commercial/booking';
 import { commercialRpc, enrichCommercialOpportunities } from "@/lib/commercial/api";
@@ -18,7 +19,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Calendar } from "@/components/ui/calendar";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { numeroWhatsApp } from "@/lib/subappaltatori/gruppi";
-import { CalendarDays, Trash2, Plus, Clock, Ban, Car, Loader2, ChevronsUpDown, Check, AlertCircle, Sparkles, ListChecks, Video, ExternalLink, Copy } from "lucide-react";
+import { CalendarDays, Trash2, Plus, Clock, Ban, Car, Loader2, ChevronsUpDown, Check, AlertCircle, AlertTriangle, Sparkles, ListChecks, Video, ExternalLink, Copy } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { it } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -279,6 +280,21 @@ function SchedaAppuntamento({
     setEndTime(proposta.fine);
     setViciniAperti(false);
   };
+
+  // Con chi si accavalla: lo si dice mentre si sceglie l'ora, non dopo aver salvato.
+  const giornoScelto = appointmentDate ? format(appointmentDate, "yyyy-MM-dd") : "";
+  const { data: impegni = [] } = useQuery({
+    queryKey: ["appointments_for_slot", "accavallati", companyId, assignedTo, giornoScelto, startTime, endTime, appointment?.id],
+    enabled: open && !!companyId && !!giornoScelto && !!startTime && !!assignedTo && assignedTo !== "none",
+    queryFn: () => impegniAccavallati({ companyId: companyId!, persona: assignedTo, giorno: giornoScelto, inizio: startTime, fine: endTime, escludi: appointment?.id }),
+  });
+  const occupato = users.find((u) => u.id === assignedTo);
+  const avvisoOccupato = impegni.length > 0 && (
+    <p role="status" className="flex items-start gap-1.5 rounded-md bg-allerta-50 px-2.5 py-1.5 text-xs text-allerta-900">
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{t("{persona} ha già: {elenco}.", { persona: [occupato?.first_name, occupato?.last_name].filter(Boolean).join(" ") || t("La persona"), elenco: elencoImpegni(impegni) })}</span>
+    </p>
+  );
 
   const timeError = useMemo(() => {
     if (!startTime || !endTime) return t("Inserisci ora di inizio e ora di fine.");
@@ -888,7 +904,7 @@ function SchedaAppuntamento({
               {/* Left column */}
               <div className="space-y-4">
                 {calendars.length === 0 && (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+                  <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/30 dark:text-orange-100">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>
                       <p className="font-medium">{t("Nessun calendario CRM configurato")}</p>
@@ -1159,6 +1175,7 @@ function SchedaAppuntamento({
                   {timeError && (
                     <p className="text-xs font-medium text-destructive">{timeError}</p>
                   )}
+                  {avvisoOccupato}
                 </div>
               </div>
 
@@ -1476,6 +1493,7 @@ function SchedaAppuntamento({
                 {timeError && (
                   <p className="text-xs font-medium text-destructive">{timeError}</p>
                 )}
+                {avvisoOccupato}
               </div>
             </div>
           </TabsContent>
