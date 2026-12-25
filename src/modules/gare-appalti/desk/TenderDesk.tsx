@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
 import { AIActivity } from '../ai/AIActivity';
 import { Notice, Panel } from '../components';
+import { Consegna } from './Consegna';
+import { Esito } from './Esito';
 import { LotDelivery } from './LotDelivery';
 import { LotAssessment } from './LotAssessment';
 import { OpenDocumentItems } from './OpenDocumentItems';
@@ -42,7 +44,7 @@ interface Props {
  onAI: (category: string) => void; documentList: (category?: string, onlyOffer?: boolean) => ReactNode;
 }
 export function TenderDesk({ participation: p, tender, documents, blockers, busy, run, onModal, onTab, onAI, onRequirement, documentList, daDecidere }: Props) {
- const { api, data, canEdit, canApprove, refresh } = useWorkspace();
+ const { api, data, canEdit, canApprove, consegna, refresh } = useWorkspace();
  const [params, setParams] = useSearchParams(), navigate = useNavigate();
  const [starting, setStarting] = useState(false), [error, setError] = useState('');
  const plan = useQuery({ queryKey: ['gare', api.companyId, 'office-plan', p.id], queryFn: () => api.local<OfficePlan>('office', 'plan', { participation_id: p.id }), refetchInterval: q => q.state.data?.latest_run && ['queued', 'running'].includes(q.state.data.latest_run.status) ? 2000 : 15000 });
@@ -87,11 +89,12 @@ export function TenderDesk({ participation: p, tender, documents, blockers, busy
  const nextTarget: DeskTarget = desk.next?.target || (desk.recommended === 'esito'
   ? { phase: 'esito', label: 'Apri comunicazioni ed esito' } : { phase: 'presenta', label: 'Apri checklist per lotto' });
  const nextTitle = pending ? 'Aggiorno il lavoro da completare…' : hasErrors ? 'Alcuni controlli non sono disponibili' : desk.next?.title || (desk.closed ? 'Consulta la conclusione della partecipazione' : p.stage === 'presentata' ? 'Segui comunicazioni ed esito' : 'Rivedi il fascicolo prima della presentazione');
+ const controlli = <RevisionPanel participation={p} tender={tender} blockers={blockers} busy={busy} run={run} onModal={onModal} onTab={onTab} hideCommunications/>;
  const manca = <WorkList items={desk.items} phase={phase} loading={pending||starting} onOpen={execute}/>;
  return <div className="ga-work-desk space-y-3">
   <h2 id="ga-operating-title" className="sr-only">{phase==='prepara'?'Preparazione dell’offerta':phase==='revisiona'?'Revisione dei documenti':phase==='valuta'?'Valuta la partecipazione':phase==='esito'?'Comunicazioni ed esito':'Checklist per lotto'}</h2>
   <nav className="ga-desk-phases" aria-label="Passi della pratica">{deskPhases.map((s, i) => { const n = phaseCount(s.id); return <button key={s.id} type="button" aria-current={phase === s.id ? 'step' : undefined} onClick={() => go(s.id)}><span className="ga-desk-phase-number" data-chiuso={!pending && !hasErrors && !n && deskPhases.findIndex(f => f.id === desk.recommended) > i}>{i + 1}</span><span><strong>{s.id === 'presenta' ? 'Consegna' : s.id === 'esito' ? 'Esito' : s.label}</strong><small>{n ? `${n} ${n === 1 ? 'cosa' : 'cose'} da fare` : s.description}</small></span></button>; })}</nav>
-  {!focused&&(phase!=='esito'||hasErrors)&&<section className="ga-desk-next" aria-label="Prossima azione consigliata"><div><p>Adesso{desk.next && !pending && <span> · {deskPhases.find(s => s.id === desk.next!.phase)?.label}</span>}</p><h3>{nextTitle}</h3><small>{pending ? 'Dai dati e dai controlli salvati, senza modificare lo stato della gara.' : hasErrors ? 'Puoi consultare gli strumenti e riprovare il caricamento.' : desk.next ? `Se ne occupa ${desk.next.owner}${desk.next.due ? ' · entro ' + dateLabel(desk.next.due) : ''}` : 'Il pacchetto esportato e la presentazione sul portale restano operazioni distinte.'}</small>{(plan.isError||reviews.isError)&&<p role="alert" className="ga-desk-error-detail">{[plan.isError&&`Piano non disponibile: ${plan.error.message}`,reviews.isError&&`Consegne da ricontrollare: ${reviews.error.message}`].filter(Boolean).join(' · ')}</p>}</div><Button size="sm" variant={daDecidere || desk.next && desk.next.phase !== phase && !hasErrors ? 'outline' : 'default'} disabled={pending || starting} onClick={() => hasErrors ? void reloadChecks() : void execute(nextTarget)}>{starting && <Loader2 className="animate-spin"/>}{hasErrors ? 'Ricarica controlli' : nextTarget.label}<ArrowRight size={15}/></Button></section>}
+  {!focused&&(phase!=='esito'||hasErrors)&&!(consegna&&phase==='presenta'&&!desk.next&&!hasErrors)&&<section className="ga-desk-next" aria-label="Prossima azione consigliata"><div><p>Adesso{desk.next && !pending && <span> · {deskPhases.find(s => s.id === desk.next!.phase)?.label}</span>}</p><h3>{nextTitle}</h3><small>{pending ? 'Dai dati e dai controlli salvati, senza modificare lo stato della gara.' : hasErrors ? 'Puoi consultare gli strumenti e riprovare il caricamento.' : desk.next ? `Se ne occupa ${desk.next.owner}${desk.next.due ? ' · entro ' + dateLabel(desk.next.due) : ''}` : 'Il pacchetto esportato e la presentazione sul portale restano operazioni distinte.'}</small>{(plan.isError||reviews.isError)&&<p role="alert" className="ga-desk-error-detail">{[plan.isError&&`Piano non disponibile: ${plan.error.message}`,reviews.isError&&`Consegne da ricontrollare: ${reviews.error.message}`].filter(Boolean).join(' · ')}</p>}</div><Button size="sm" variant={daDecidere || desk.next && desk.next.phase !== phase && !hasErrors ? 'outline' : 'default'} disabled={pending || starting} onClick={() => hasErrors ? void reloadChecks() : void execute(nextTarget)}>{starting && <Loader2 className="animate-spin"/>}{hasErrors ? 'Ricarica controlli' : nextTarget.label}<ArrowRight size={15}/></Button></section>}
   {error && <Notice alert>{error}</Notice>}
   {starting && !showsPreparation && <AIActivity compact status="queued" labels={['Originali','Analisi','Proposte']} message="Avvio della preparazione locale."/>}
   {desk.aiActive && !showsPreparation && latestRun && <div className="ga-ai-follow">
@@ -123,9 +126,9 @@ export function TenderDesk({ participation: p, tender, documents, blockers, busy
     {prepareView === 'buste' && <OfferWorkspace participation={p} tender={tender} category={params.get('busta') || 'amministrativa'} onCategory={category => setParams(tenderParams(params, { tab: 'panoramica', fase_lavoro: 'prepara', prepara_vista: 'buste', busta: category }))} onAI={onAI} onUpload={category => onModal(`document:${category}`)} documents={documentList}/>}
    </>}
    {phase === 'revisiona' && <><ReviewDesk participation={p} onPrepare={() => go('prepara', 'moduli')}/>{canApprove && desk.output.some(d => d.status !== 'approvato') && <FoldPanel title="Approvazione delle versioni" hint={`${desk.approved}/${desk.output.length} approvate`}>{documentList(undefined,true)}</FoldPanel>}</>}
-   {phase === 'presenta' && <><LotDelivery participation={p} tender={tender} onLots={() => onModal('lots')}/><RevisionPanel participation={p} tender={tender} blockers={blockers} busy={busy} run={run} onModal={onModal} onTab={onTab} hideCommunications/></>}
+   {phase === 'presenta' && <>{consegna && <Consegna participation={p} tender={tender} blockers={blockers} busy={busy} run={run}/>}<LotDelivery participation={p} tender={tender} onLots={() => onModal('lots')}/>{consegna ? <FoldPanel title="Bozze esportate e registro" hint="Controlli, versioni e storico">{controlli}</FoldPanel> : controlli}</>}
    {phase === 'esito' && <>
-    {desk.closed && <Panel title={stageLabels[p.stage]}>{(p.outcome||p.decision_reason)&&<p className="whitespace-pre-wrap text-sm">{p.outcome||p.decision_reason}</p>}</Panel>}
+    {consegna ? <Esito participation={p}/> : desk.closed && <Panel title={stageLabels[p.stage]}>{(p.outcome||p.decision_reason)&&<p className="whitespace-pre-wrap text-sm">{p.outcome||p.decision_reason}</p>}</Panel>}
     <JourneyCommunications participation={p}/>
    </>}
   </section>
@@ -146,7 +149,7 @@ function WorkList({ items, phase, loading, onOpen }: { items: DeskItem[]; phase:
    <small className="text-xs text-muted-foreground">{item.owner}{item.due && <span className={item.due < oggi ? 'font-semibold text-red-700 dark:text-red-300' : undefined}> · entro {dateLabel(item.due)}</span>}</small>
    <button type="button" className="inline-flex min-h-8 items-center gap-1 text-left text-xs font-semibold underline-offset-2 hover:underline sm:justify-end" disabled={loading} onClick={() => void onOpen(item.target)}>{item.target.label || 'Apri attività'}<ArrowRight size={13}/></button>
   </article>)}
-  {!loading && !filtered.length && <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">{items.length ? <p>Niente di suo in questo passo, ma prima vanno chiuse le {items.length} voci degli altri passi. <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setOnlyPhase(false)}>Mostrale</button></p> : <><CheckCircle2 size={16} className="text-emerald-700 dark:text-emerald-300"/><p>Niente di aperto nei dati caricati. Il controllo finale e lo stato sul portale restano da verificare.</p></>}</div>}
+  {!loading && !filtered.length && <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">{items.length ? <p>Niente di suo in questo passo, ma {items.length === 1 ? 'resta 1 voce' : `restano ${items.length} voci`} negli altri passi. <button type="button" className="font-semibold underline underline-offset-2" onClick={() => setOnlyPhase(false)}>Mostrale</button></p> : <><CheckCircle2 size={16} className="text-emerald-700 dark:text-emerald-300"/><p>Niente di aperto nei dati caricati. Il controllo finale e lo stato sul portale restano da verificare.</p></>}</div>}
   {filtered.length > 5 && <button type="button" className="w-full border-t px-3 py-2 text-left text-xs font-semibold underline-offset-2 hover:underline" onClick={() => setAll(!all)}>{all ? 'Mostra meno' : `Mostra tutte le ${filtered.length} voci`}</button>}
  </section>;
 }

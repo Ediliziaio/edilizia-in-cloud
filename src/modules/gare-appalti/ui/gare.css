@@ -10,7 +10,6 @@
 .gare-app .ga-panel { overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 13px; background: hsl(var(--card)); }
 .gare-app .ga-panel-heading { border-color: hsl(var(--border)); align-items: flex-start; }
 .gare-app .ga-panel-heading h2 { color: hsl(var(--foreground)); }
-.gare-app .ga-title h2 { font-size: 21px; letter-spacing: -.035em; }
 .gare-app .ga-status { border: 1px solid transparent; }
 .gare-app .ga-status[data-tone=success] { color: hsl(var(--gare-verde)); background: hsl(var(--gare-verde) / .1); border-color: hsl(var(--gare-verde) / .3); }
 .gare-app .ga-status[data-tone=warning] { color: hsl(var(--gare-avviso)); background: var(--scelta-fondo); border-color: var(--scelta-bordo); }
@@ -204,108 +203,12 @@
   .gare-app .ga-prep-questions { grid-template-columns: 1fr; }
   .gare-app .ga-prep-steps { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-.gare-app .ga-review-desk { color: hsl(var(--foreground)); font-size: 14px; line-height: 1.5; }
-.gare-app .ga-review-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .gare-app .ga-review-eyebrow { font-size: 11px; font-weight: 650; letter-spacing: .1em; color: hsl(var(--muted-foreground)); margin-bottom: 4px; }
-.gare-app .ga-review-heading h2 { color: hsl(var(--foreground)); font-size: 22px; font-weight: 650; line-height: 1.3; letter-spacing: -.03em; }
-.gare-app .ga-review-heading>button { color: hsl(var(--foreground)); border-color: hsl(var(--border)); background: hsl(var(--card)); font-size: 12px; }
-.gare-app .ga-review-summary { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 16px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-summary>span { display: flex; align-items: center; gap: 7px; }
-.gare-app .ga-review-summary strong { color: hsl(var(--foreground)); font-size: 14px; }
-.gare-app .ga-review-summary svg { width: 16px; height: 16px; color: hsl(var(--muted-foreground)); flex-shrink: 0; }
-.gare-app .ga-review-delivery { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-left: auto; }
-.gare-app .ga-review-delivery>svg { color: hsl(var(--gare-verde)); }
-.gare-app .ga-review-track { width: 105px; height: 5px; margin-left: 4px; background: hsl(var(--muted) / .7); border-radius: 9px; overflow: hidden; }
-.gare-app .ga-review-track i { display: block; height: 100%; background: hsl(var(--gare-verde)); border-radius: 9px; }
-.gare-app .ga-review-list { border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--card)); overflow: hidden; }
-.gare-app .ga-review-toolbar { display: flex; flex-wrap: wrap; align-items: center; }
-.gare-app .ga-review-search { position: relative; display: block; flex: 1; min-width: 210px; }
-.gare-app .ga-review-search>svg { position: absolute; left: 12px; top: 12px; width: 16px; height: 16px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-search input { width: 100%; height: 40px; border: 1px solid hsl(var(--border)); border-radius: 7px; padding: 0 12px 0 37px; background: hsl(var(--muted) / .4); color: hsl(var(--foreground)); font-size: 13px; }
-.gare-app .ga-review-toolbar select { height: 40px; max-width: 100%; border: 1px solid hsl(var(--border)); border-radius: 7px; padding: 0 30px 0 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); font-size: 12px; }
-.gare-app .ga-review-reset { font-size: 12px; color: var(--blu, hsl(var(--primary))); text-decoration: underline; text-underline-offset: 3px; }
-.gare-app .ga-review-results { padding: 0 18px 13px; color: hsl(var(--muted-foreground)); font-size: 12px; }
-.gare-app .ga-review-message { padding: 8px 18px; font-size: 12px; }
-.gare-app .ga-review-group { border-top: 1px solid hsl(var(--border)); }
-.gare-app .ga-review-group-heading { display: flex; align-items: center; gap: 10px; background: hsl(var(--muted) / .4); }
-.gare-app .ga-review-operator-icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-operator-icon svg { width: 16px; height: 16px; }
-.gare-app .ga-review-group-heading>div { min-width: 0; }
-.gare-app .ga-review-group-heading h3 { color: hsl(var(--foreground)); overflow-wrap: anywhere; }
-.gare-app .ga-review-group-heading p { font-size: 12px; color: hsl(var(--muted-foreground)); margin-top: 1px; overflow-wrap: anywhere; }
-.gare-app .ga-review-group-count { font-size: 12px; color: hsl(var(--muted-foreground)); margin-left: auto; flex-shrink: 0; }
-.gare-app .ga-review-row { display: flex; align-items: flex-start; border-top: 1px solid hsl(var(--border)); }
-.gare-app .ga-review-row:hover { background: hsl(var(--muted) / .4); }
-.gare-app .ga-review-file-icon { display: flex; align-items: center; flex-direction: column; gap: 3px; width: 38px; min-height: 42px; padding: 7px 3px 4px; border: 1px solid hsl(var(--border)); border-radius: 7px; background: hsl(var(--muted) / .7); color: hsl(var(--muted-foreground)); flex-shrink: 0; }
-.gare-app .ga-review-file-icon svg { width: 17px; height: 17px; }
-.gare-app .ga-review-file-icon span { font-size: 11px; font-weight: 700; letter-spacing: .03em; }
-.gare-app .ga-review-file-icon.is-xml { color: hsl(var(--gare-verde)); background: hsl(var(--gare-verde) / .1); border-color: hsl(var(--gare-verde) / .3); }
-.gare-app .ga-review-document { min-width: 0; flex: 1; }
-.gare-app .ga-review-document-title { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
-.gare-app .ga-review-document h4 { font-size: 14px; line-height: 1.4; font-weight: 650; color: hsl(var(--foreground)); }
-.gare-app .ga-review-desk .ga-status { font-size: 12px; padding: 2px 7px; }
-.gare-app .ga-review-file-name { margin-top: 3px; overflow-wrap: anywhere; }
-.gare-app .ga-review-document-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 13px; margin-top: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-check { display: inline-flex; align-items: center; gap: 4px; }
-.gare-app .ga-review-check svg { width: 12px; height: 12px; }
-.gare-app .ga-review-check[data-tone=success] { color: hsl(var(--gare-verde)); }
-.gare-app .ga-review-check[data-tone=warning], .gare-app .ga-review-portal { color: hsl(var(--gare-avviso)); }
-.gare-app .ga-review-check[data-tone=danger] { color: hsl(var(--gare-rosso)); }
-.gare-app .ga-review-open { flex-shrink: 0; margin-top: 4px; color: hsl(var(--foreground)); background: hsl(var(--card)); border-color: hsl(var(--border)); font-size: 12px; }
-.gare-app .ga-review-open:hover { color: hsl(var(--foreground)); background: hsl(var(--muted) / .7); border-color: hsl(var(--input)); }
-.gare-app .ga-review-note { margin-top: 7px; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-note summary { display: inline list-item; cursor: pointer; color: hsl(var(--muted-foreground)); text-underline-offset: 3px; }
-.gare-app .ga-review-note[open] summary { margin-bottom: 7px; color: hsl(var(--foreground)); }
-.gare-app .ga-review-note>div { padding: 10px 12px; border-left: 2px solid hsl(var(--border)); background: hsl(var(--muted) / .4); color: hsl(var(--muted-foreground)); border-radius: 0 6px 6px 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
-.gare-app .ga-review-note>div p+p { margin-top: 5px; }
-.gare-app .ga-review-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .4); font-size: 12px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--blu, hsl(var(--primary))); font-size: 12px; font-weight: 550; }
-.gare-app .ga-review-footer a svg { width: 13px; height: 13px; }
-.gare-app .ga-review-empty { padding: 35px 18px; text-align: center; color: hsl(var(--muted-foreground)); font-size: 13px; }
-.gare-app .ga-review-empty>svg { width: 28px; height: 28px; margin: 0 auto 10px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-empty h3 { font-weight: 600; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-empty p { margin: 6px 0 14px; }
-.gare-app .ga-review-tools { margin-top: 14px; padding: 13px 16px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); font-size: 12px; }
-.gare-app .ga-review-tools>summary { cursor: pointer; font-weight: 600; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-tool-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-.gare-app .ga-review-tool-links :is(a,button) { font-size: 12px; }
-.gare-app .ga-review-support { padding: 12px 0; border-top: 1px solid hsl(var(--border)); }
-.gare-app .ga-review-support>summary { color: hsl(var(--muted-foreground)); cursor: pointer; }
-.gare-app .ga-review-support>p { margin: 10px 0; color: hsl(var(--muted-foreground)); line-height: 1.7; }
-.gare-app .ga-review-source { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 12px; }
-.gare-app .ga-review-source>span { min-width: 0; overflow-wrap: anywhere; }
-.gare-app .ga-review-working { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; padding: 13px 16px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--muted) / .4); font-size: 12px; color: hsl(var(--muted-foreground)); }
-@media (max-width:760px) {
-  .gare-app .ga-review-heading { gap: 12px; padding-top: 4px; }
-  .gare-app .ga-review-heading h2 { font-size: 20px; }
-  .gare-app .ga-review-heading>button { min-height: 40px; }
-  .gare-app .ga-review-summary { gap: 10px 18px; padding: 12px 14px; }
-  .gare-app .ga-review-delivery { width: 100%; margin-left: 0; padding-top: 9px; border-top: 1px solid hsl(var(--border)); }
-  .gare-app .ga-review-track { flex: 1; max-width: 105px; margin-left: auto; }
-  .gare-app .ga-review-toolbar { padding: 13px 13px 9px; }
-  .gare-app .ga-review-search { min-width: 100%; }
-  .gare-app .ga-review-toolbar>label:not(.ga-review-search) { flex: 1; }
-  .gare-app .ga-review-toolbar select { width: 100%; height: 44px; }
-  .gare-app .ga-review-search input { height: 44px; }
-  .gare-app .ga-review-search>svg { top: 14px; }
-  .gare-app .ga-review-results { padding-left: 14px; }
-  .gare-app .ga-review-group-heading { padding: 12px 13px; align-items: flex-start; }
-  .gare-app .ga-review-group-heading h3 { font-size: 13px; }
-  .gare-app .ga-review-group-count { font-size: 11px; }
-  .gare-app .ga-review-row { flex-wrap: wrap; gap: 10px; }
-  .gare-app .ga-review-file-icon { width: 32px; }
-  .gare-app .ga-review-document { flex-basis: calc(100% - 45px); }
-  .gare-app .ga-review-document h4 { font-size: 14px; }
-  .gare-app .ga-review-open { margin-left: 42px; min-height: 40px; }
-  .gare-app .ga-review-note>div { margin-left: -42px; }
-  .gare-app .ga-review-footer { padding: 13px 14px; font-size: 12px; }
-  .gare-app .ga-review-tool-links :is(a,button) { min-height: 42px; white-space: normal; height: auto; text-align: left; }
-}
 .gare-app .ga-details-help { margin: 9px 0; font-size: 12px; line-height: 1.65; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-details-help>summary { cursor: pointer; width: fit-content; color: hsl(var(--muted-foreground)); font-weight: 500; }
+.gare-app .ga-details-help>summary { cursor: pointer; width: fit-content; font-weight: 500; }
 .gare-app .ga-details-help>div { margin-top: 8px; max-width: 85ch; }
 .gare-app .ga-details-section { border: 1px solid hsl(var(--border)); border-radius: 9px; background: hsl(var(--card)); padding: 12px 14px; }
-.gare-app .ga-details-section>summary { cursor: pointer; font-size: 12px; font-weight: 600; color: hsl(var(--foreground)); }
+.gare-app .ga-details-section>summary { cursor: pointer; font-weight: 600; color: hsl(var(--foreground)); }
 .gare-app .ga-details-section[open]>summary { margin-bottom: 12px; }
 .gare-app .ga-next-action { display: flex; justify-content: space-between; align-items: center; border: 1px solid hsl(var(--border)); border-left: 3px solid rgb(var(--brand-accent, 249 115 22)); border-radius: 10px; background: hsl(var(--card)); }
 .gare-app .ga-next-action h2 { color: hsl(var(--foreground)); letter-spacing: -.025em; }
@@ -404,12 +307,6 @@
 @media (prefers-reduced-motion: reduce) {
   .gare-app [id] { scroll-behavior: auto; }
 }
-.gare-app .ga-office-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-.gare-app .ga-office-heading>h2 { font-size: 20px; font-weight: 650; color: hsl(var(--foreground)); letter-spacing: -.025em; }
-.gare-app .ga-office-heading>details { flex: 1; max-width: 850px; }
-.gare-app .ga-office-phases { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 8px; }
-.gare-app .ga-office-phases>a, .gare-app .ga-office-phases>button { border: 1px solid hsl(var(--border)); border-radius: 7px; padding: 10px; font-size: 12px; text-align: left; background: hsl(var(--muted) / .4); }
-.gare-app .ga-office-phases small { display: block; margin-top: 5px; font-size: 12px; line-height: 1.6; color: hsl(var(--muted-foreground)); }
 .gare-app .ga-result-text { font-size: 14px; line-height: 1.8; color: hsl(var(--foreground)); white-space: pre-wrap; }
 .gare-app .ga-review-provenance { color: hsl(var(--muted-foreground)); line-height: 1.7; border: 1px solid hsl(var(--border)); }
 .gare-app .ga-review-provenance>summary { cursor: pointer; }
@@ -431,19 +328,12 @@
 .gare-app .ga-panel-heading h2 { letter-spacing: -.015em; }
 .gare-app .ga-panel-heading p { color: hsl(var(--muted-foreground)); }
 .gare-app .ga-status { font-size: 12px; font-weight: 650; line-height: 1.45; padding: 3px 8px; border-radius: 5px; }
-.gare-app .ga-title h2, .gare-app .ga-review-heading h2, .gare-app .ga-office-heading>h2 { font-size: 23px; font-weight: 750; letter-spacing: -.035em; }
-.gare-app .ga-review-heading>div>p:last-child { font-size: 13px; color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-document-title h4 { font-size: 14px; font-weight: 720; letter-spacing: -.01em; }
-.gare-app .ga-review-file-name { color: hsl(var(--muted-foreground)); }
-.gare-app .ga-review-document-meta, .gare-app .ga-review-group-heading p, .gare-app .ga-review-group-count { font-size: 12px; }
-.gare-app .ga-review-group-heading h3 { font-size: 13.5px; font-weight: 720; }
-.gare-app .ga-review-row { padding-top: 15px; padding-bottom: 15px; }
-.gare-app .ga-review-summary strong { font-weight: 750; }
-.gare-app .ga-review-note>summary, .gare-app .ga-details-help>summary { font-size: 12px; color: hsl(var(--muted-foreground)); }
+.gare-app .ga-title h2 { font-size: 23px; font-weight: 750; letter-spacing: -.035em; }
+.gare-app .ga-details-help>summary { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .gare-app .ga-chart-note { font-size: 12px; line-height: 1.55; }
 .gare-app .ga-legend button, .gare-app .ga-text-action { font-size: 12px; }
 .gare-app .ga-ring-center span { font-size: 11px; }
-.gare-app .ga-details-section>summary, .gare-app .ga-review-tools>summary { font-size: 13px; }
+.gare-app .ga-details-section>summary { font-size: 13px; }
 .gare-app .ga-section-nav button { font-size: 13px; font-weight: 650; }
 .gare-app .ga-next-action h2 { font-weight: 750; }
 .gare-app .ga-next-action-meta { font-size: 13px; }
@@ -512,7 +402,6 @@
 @media (max-width:600px) {
   .gare-app :where(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px; }
   .gare-app .ga-next-action h2 { font-size: 19px; }
-  .gare-app .ga-review-heading h2 { font-size: 22px; }
 }
 .gare-app .ga-panel-heading p { margin-top: 3px; }
 .gare-app .ga-empty { padding: 24px 18px; background: var(--scelta-fondo); border-color: var(--scelta-bordo); }
@@ -583,8 +472,6 @@
 .gare-app .ga-desk-error-detail { margin-top: 4px; font-size: 12px; color: hsl(var(--gare-rosso)); line-height: 1.5; }
 .gare-app .ga-desk-work { min-width: 0; }
 .gare-app .ga-desk-work>.ga-panel { margin-bottom: 12px; }
-.gare-app .ga-desk-work .ga-review-heading h2, .gare-app .ga-desk-work .ga-office-heading>h2 { font-size: 19px; }
-.gare-app .ga-desk-work .ga-review-heading { padding-top: 3px; }
 .gare-app .ga-desk-work .ga-revision-workspace { grid-template-columns: minmax(0,1fr); }
 .gare-app .ga-desk-work .ga-revision-workspace>div { grid-column: auto; }
 .gare-app .ga-feasibility-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 18px; }
@@ -608,11 +495,6 @@
   .gare-app .ga-desk-next { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
   .gare-app .ga-desk-next h3 { font-size: 15px; }
   .gare-app .ga-desk-next button { align-self: flex-start; }
-  .gare-app .ga-desk-work .ga-review-summary { gap: 9px; }
-  .gare-app .ga-desk-work .ga-review-heading { flex-wrap: wrap; }
-  .gare-app .ga-desk-work .ga-review-heading h2 { font-size: 18px; }
-  .gare-app .ga-desk-work .ga-review-group-heading { flex-wrap: wrap; }
-  .gare-app .ga-desk-work .ga-review-group-count { margin-left: 0; }
 }
 .gare-app :is(.ga-lot-assessment,.ga-source-updates,.ga-open-documents) { min-width: 0; }
 .gare-app .ga-lot-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: 7px; margin-bottom: 12px; }
@@ -842,7 +724,7 @@
 .gare-app :where(button,input,select,textarea) { line-height: 1.4; }
 .gare-app :where(h1,h2,h3,h4) { text-wrap: pretty; }
 .gare-app .ga-local-trial-banner { padding: 6px 10px; font-size: 12px; line-height: 1.45; }
-.gare-app :is(.ga-title,.ga-review-heading,.ga-office-heading)>h2, .gare-app .ga-title h2, .gare-app .ga-review-heading h2 { font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -.025em; }
+.gare-app :is(.ga-title)>h2, .gare-app .ga-title h2 { font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -.025em; }
 .gare-app .ga-desk-delivery { padding: 8px 2px; gap: 6px 16px; }
 .gare-app .ga-panel-heading { padding: 12px 14px 10px; gap: 8px; }
 .gare-app .ga-panel-heading h2 { font-size: 15px; line-height: 1.35; font-weight: 700; }
@@ -866,15 +748,6 @@
 .gare-app .ga-crm-card-actions { gap: 4px; padding-top: 6px; }
 .gare-app .ga-crm-card-actions>:is(a,button) { min-width: 28px; min-height: 28px; }
 .gare-app .ga-crm-card-actions b { font-size: 11px; }
-.gare-app .ga-review-heading { height: auto; min-height: 0; padding: 0; gap: 10px; margin-bottom: 12px; }
-.gare-app .ga-desk-work .ga-review-heading h2 { font-size: 18px; }
-.gare-app .ga-review-heading>div>p:last-child { max-width: 72ch; margin-top: 4px; }
-.gare-app .ga-review-summary { padding: 10px 12px; font-size: 13px; gap: 8px 16px; }
-.gare-app .ga-review-toolbar { padding: 12px; gap: 8px; }
-.gare-app .ga-review-row { padding: 12px 14px; gap: 12px; }
-.gare-app .ga-review-file-name { font-size: 12px; line-height: 1.45; }
-.gare-app .ga-review-group-heading { padding: 10px 14px; }
-.gare-app .ga-review-footer { padding: 10px 14px; gap: 8px; line-height: 1.5; }
 .gare-app .ga-office-fields { padding: 14px; }
 .gare-app .ga-office-fields h4 { font-size: 15px; line-height: 1.4; font-weight: 650; }
 .gare-app .ga-saved-forms { padding: 12px; border: 1px solid hsl(var(--gare-verde) / .3); border-radius: 9px; background: hsl(var(--gare-verde) / .1); }
@@ -911,8 +784,6 @@
 .gare-app .ga-review-control-pane { gap: 12px; }
 @media (max-width:760px) {
   .gare-app .ga-panel-body { padding: 12px; }
-  .gare-app .ga-review-summary { flex-wrap: wrap; }
-  .gare-app .ga-review-row { padding: 12px; }
   .gare-app.ga-dialog { padding: 16px; }
 }
 @media (max-width:600px) {

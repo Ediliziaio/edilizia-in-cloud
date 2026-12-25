@@ -17649,6 +17649,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Job created, bill of quantities to upload in the Bill of quantities tab",
   "Commessa creata, collegamento fattura da completare": "Job created, invoice link to complete",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "Don't create another job. Open the invoice details and link the one you just saved.",
+  "Commessa creata, ma non è collegata alla gara": "Job created, but it isn't linked to the tender",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "Don't create another one: link it from the tender, in the «Esito» step. {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Job created, but it wasn't added to the master job",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "Don't create another one: open it from the master job with «Link jobs».",
   "Commessa creata, dati appalto da completare": "Job created, contract data to complete",

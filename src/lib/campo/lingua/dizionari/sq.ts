@@ -17851,6 +17851,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Porosia u krijua, preventivi metrik për t'u ngarkuar te kartela Preventivi metrik",
   "Commessa creata, collegamento fattura da completare": "Porosia u krijua, lidhja me faturën për t'u përfunduar",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "Mos krijo një porosi tjetër. Hap detajet e faturës dhe lidh atë që sapo u ruajt.",
+  "Commessa creata, ma non è collegata alla gara": "Porosia u krijua, por nuk është e lidhur me tenderin",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "Mos krijo një tjetër: lidhe nga tenderi, te hapi «Esito». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Porosia u krijua, por nuk hyri në porosinë e përgjithshme",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "Mos krijo një tjetër: hape nga e përgjithshmja me «Lidh porositë».",
   "Commessa creata, dati appalto da completare": "Porosia u krijua, të dhënat e sipërmarrjes për t'u plotësuar",

@@ -1,4 +1,5 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { collegaCommessaAllaGara, leggiGaraVinta } from "@/lib/orders/commessaDaGara";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import {StatoPipelineIniziale} from "@/components/orders/StatoPipelineIniziale";
 import {usePipelineLocali,richiestaPipelineLocale,type PipelineLocale} from "@/lib/orders/pipelineLocali";
@@ -398,7 +399,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     indirizzoContrattoRef.current = null;
     lastCantiereCustomerRef.current = null;
     // Un ordine creato da una commessa generale parte pulito: la bozza è di un'altra commessa nuova.
-    const draft = searchParams.get("generale") ? null : loadDraft();
+    const draft = searchParams.get("generale") || searchParams.get("gara") ? null : loadDraft();
     if (!draft || !bozzaHaContenuto(draft)) return;
     reset({
       customer_id: draft.customerId || "",
@@ -887,6 +888,19 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       return data ? [data.order_code, data.description].filter(Boolean).join(" · ") : null;
     },
   });
+  // «Crea la commessa» da una gara vinta: si parte dal nome della gara, e alla fine la gara apre la sua commessa.
+  const garaDaUrl = searchParams.get("gara");
+  const { data: garaVinta } = useQuery({
+    queryKey: ["gara-vinta-per-commessa", effectiveCompany?.id, garaDaUrl], enabled: !!effectiveCompany?.id && !!garaDaUrl, staleTime: 60_000,
+    queryFn: () => leggiGaraVinta(effectiveCompany!.id, garaDaUrl!),
+  });
+  const garaApplicataRef = useRef(false);
+  useEffect(() => {
+    if (!garaVinta || garaApplicataRef.current) return;
+    garaApplicataRef.current = true;
+    if (!getValues("description")?.trim()) setValue("description", garaVinta.titolo);
+    if (!getValues("internal_notes")?.trim()) setValue("internal_notes", garaVinta.nota);
+  }, [garaVinta, getValues, setValue]);
   const customerDaUrlApplicatoRef = useRef(false);
   useEffect(() => {
     if (!customerIdDaUrl || customerDaUrlApplicatoRef.current) return;
@@ -1580,6 +1594,10 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         } else {
           queryClient.invalidateQueries({ queryKey: ["commessa-generale-riepilogo", generaleDaUrl] });
         }
+      }
+      if (garaDaUrl) {
+        try { await collegaCommessaAllaGara(garaDaUrl, order.id); queryClient.invalidateQueries({ queryKey: ["gare"] }); }
+        catch (e) { toast.error(t("Commessa creata, ma non è collegata alla gara"), { description: t("Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}", { errore: messaggioErrore(e) }), duration: 15000 }); }
       }
       if (bozzeRiferimentiPa.length || riferimentiPaAttivi) {
         try {

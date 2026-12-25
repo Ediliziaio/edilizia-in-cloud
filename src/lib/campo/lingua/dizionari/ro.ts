@@ -17851,6 +17851,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Lucrare creată, antemăsurătoare de încărcat în fișa Antemăsurătoare",
   "Commessa creata, collegamento fattura da completare": "Lucrare creată, legătura cu factura de finalizat",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "Nu crea o altă lucrare. Deschide detaliul facturii și leag-o pe cea abia salvată.",
+  "Commessa creata, ma non è collegata alla gara": "Lucrare creată, dar nu este legată de licitație",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "Nu crea alta: leag-o din licitație, la pasul «Esito». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Lucrare creată, dar nu a intrat în lucrarea generală",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "Nu crea alta: deschide-o din cea generală cu «Leagă lucrări».",
   "Commessa creata, dati appalto da completare": "Lucrare creată, date de antrepriză de completat",

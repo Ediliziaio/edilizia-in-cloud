@@ -101,6 +101,10 @@ export class GareApi {
   }
   return existing;
  }
+ /** Il pilota nasce «solo bozze»: la funzione esiste solo dopo la migrazione che accende la consegna. */
+ async consegnaAttiva():Promise<boolean>{
+  try{const {data,error}=await this.client.rpc('gare_consegna_attiva');return !error&&data===true;}catch{return false;}
+ }
  private async uploadPath(table:UploadTable,previousId:unknown,id:string,hash:string) {
   const prefix=`${this.companyId}/upload-${table}/`;
   let family=id;

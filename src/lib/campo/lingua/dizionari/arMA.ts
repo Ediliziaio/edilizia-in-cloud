@@ -17649,6 +17649,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "الكوميسا تدارت، الميتري خاصو يتشارجا فالفيش ديال الميتري",
   "Commessa creata, collegamento fattura da completare": "الكوميسا تدارت، الربط مع الفاكتورة باقي خاصو يكمل",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "ما تديرش كوميسا أخرى. حل التفاصيل ديال الفاكتورة وربطها باللي يالاه تسجلات.",
+  "Commessa creata, ma non è collegata alla gara": "الكوميسا تدارت، ولكن ما مربوطاش بالمناقصة",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "ما تديرش وحدة أخرى: ربطها من المناقصة، فالخطوة «Esito». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "الكوميسا تدارت، ولكن ما دخلاتش فالكوميسا العامة",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "ما تديرش وحدة أخرى: حلها من العامة بـ«ربط الكوميسات».",
   "Commessa creata, dati appalto da completare": "الكوميسا تدارت، المعطيات ديال الصفقة باقي خاصها تكمل",

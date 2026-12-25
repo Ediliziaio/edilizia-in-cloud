@@ -17649,6 +17649,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Auftrag erstellt, Mengenermittlung noch in der Karte Mengenermittlung zu laden",
   "Commessa creata, collegamento fattura da completare": "Auftrag erstellt, Rechnungsverknüpfung noch abzuschließen",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "Leg keinen weiteren Auftrag an. Öffne die Rechnungsdetails und verknüpfe die gerade gespeicherte.",
+  "Commessa creata, ma non è collegata alla gara": "Auftrag erstellt, aber nicht mit der Ausschreibung verknüpft",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "Leg keinen weiteren an: verknüpfe ihn in der Ausschreibung im Schritt «Esito». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Auftrag erstellt, aber nicht in den Gesamtauftrag aufgenommen",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "Leg keinen weiteren an: öffne ihn aus dem Gesamtauftrag mit «Aufträge verknüpfen».",
   "Commessa creata, dati appalto da completare": "Auftrag erstellt, Ausschreibungsdaten noch zu vervollständigen",

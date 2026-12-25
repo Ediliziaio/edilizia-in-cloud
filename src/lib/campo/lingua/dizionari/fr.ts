@@ -17649,6 +17649,8 @@ const dizionario: Dizionario = {
   "Commessa creata, computo da caricare nella scheda Computo": "Affaire créée, métré à charger dans l’onglet Métré",
   "Commessa creata, collegamento fattura da completare": "Affaire créée, liaison de la facture à finaliser",
   "Non creare un'altra commessa. Apri il dettaglio della fattura e collega quella appena salvata.": "Ne crée pas une autre affaire. Ouvre le détail de la facture et lie celle que tu viens d’enregistrer.",
+  "Commessa creata, ma non è collegata alla gara": "Affaire créée, mais elle n’est pas liée à l’appel d’offres",
+  "Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}": "N’en crée pas une autre : lie-la depuis l’appel d’offres, à l’étape « Esito ». {errore}",
   "Commessa creata, ma non è entrata nella commessa generale": "Affaire créée, mais elle n’est pas entrée dans l’affaire générale",
   "Non crearne un'altra: aprila dalla generale con «Collega commesse».": "N’en crée pas une autre : ouvre-la depuis l’affaire générale avec « Lier des affaires ».",
   "Commessa creata, dati appalto da completare": "Affaire créée, données du marché à compléter",
