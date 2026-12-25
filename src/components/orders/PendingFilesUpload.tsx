@@ -4,7 +4,7 @@
  */
 import { useRef, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Paperclip, Upload, X, Eye, EyeOff } from "lucide-react";
@@ -21,6 +21,7 @@ import {
   contaPerCartella,
   problemaFile,
 } from "@/lib/commesse/documentiCommessa";
+import { TitoloRiquadro } from "./TitoloRiquadro";
 import { fmtBytes } from "./filePreviewUtils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -110,12 +111,11 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
       onDrop={(e) => handleDrop(e)}
       className={`relative transition-colors ${isDragging ? "border-dashed border-2 border-primary/50 bg-primary/5" : ""}`}
     >
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3 sm:p-6 sm:pb-3">
-        <CardTitle className="flex min-w-0 items-center gap-2 text-base sm:text-lg">
-          <Paperclip className="h-4 w-4 shrink-0 sm:h-5 sm:w-5" />
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3 sm:px-6">
+        <TitoloRiquadro icona={<Paperclip className="h-4 w-4" />}>
           <span>{t("Documenti commessa")}</span>
           {files.length > 0 && <span className="text-sm font-normal tabular-nums text-muted-foreground">{files.length}</span>}
-        </CardTitle>
+        </TitoloRiquadro>
         <div>
           <input
             ref={fileInputRef}
@@ -130,13 +130,13 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
             className="hidden"
             accept={ACCEPT_INPUT}
           />
-          <Button type="button" size="sm" variant="outline" className="min-h-10 shrink-0" disabled={disabled || isLoading || !!error} onClick={() => fileInputRef.current?.click()}>
+          <Button type="button" size="sm" variant="outline" className="shrink-0" disabled={disabled || isLoading || !!error} onClick={() => fileInputRef.current?.click()}>
             <Upload className="h-4 w-4 mr-2" />
             {t("Carica file")}
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3 px-4 pb-4 pt-0 sm:px-6 sm:pb-6">
+      <CardContent className="space-y-3 px-4 pb-4 pt-0 sm:px-6">
         {isDragging && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-primary/5 border-2 border-dashed border-primary/50 pointer-events-none">
             <Upload className="h-10 w-10 text-primary/60 mb-2" />
@@ -145,10 +145,6 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
         )}
 
         {error && <p role="alert" className="text-sm text-destructive">{t("Cartelle non disponibili. Ricarica la pagina prima di aggiungere i documenti.")}</p>}
-        {/* A pagina vuota erano un quarto del modulo: si aprono col primo file, o per scegliere prima dove metterlo. */}
-        {files.length === 0 && !cartelleAperte && (
-          <button type="button" onClick={() => setCartelleAperte(true)} className="text-xs font-medium text-primary hover:underline">{t("Mostra cartelle")}</button>
-        )}
         {(files.length > 0 || cartelleAperte) && <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(180px,240px)_minmax(0,1fr)]">
           <DocumentFoldersNavigation
             cartelle={cartelle} conteggi={conteggi} totale={files.length} senzaCartella={senzaCartella}
@@ -222,7 +218,13 @@ export function PendingFilesUpload({ files, onFilesChange, disabled = false }: P
             })}
           </div>
         </div>}
-        <p className="text-xs text-muted-foreground">{files.length ? t("{n} file · Massimo {mb} MB per file.", { n: files.length, mb: MAX_MB_PER_FILE }) : t("Massimo {mb} MB per file.", { mb: MAX_MB_PER_FILE })}</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {/* A pagina vuota le cartelle erano un quarto del modulo: si aprono col primo file, o per scegliere prima dove metterlo. */}
+          {files.length === 0 && !cartelleAperte && (
+            <button type="button" onClick={() => setCartelleAperte(true)} className="font-medium text-primary hover:underline">{t("Mostra cartelle")}</button>
+          )}
+          <span>{files.length ? t("{n} file · Massimo {mb} MB per file.", { n: files.length, mb: MAX_MB_PER_FILE }) : t("Massimo {mb} MB per file.", { mb: MAX_MB_PER_FILE })}</span>
+        </p>
       </CardContent>
     </Card>
   );

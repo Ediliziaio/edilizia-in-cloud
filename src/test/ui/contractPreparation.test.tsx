@@ -15,7 +15,7 @@ describe("conferme del contratto nel modulo", () => {
   });
   it("mostra il saldo dichiarato nel contratto senza sostituirlo con il residuo calcolato", () => {
     render(<FinancialSummary daContratto nuova totalAmount="1000" vatRate="0" paymentType="standard" installments={[{position:0,label:"Saldo",type:"balance",amount:700,is_paid:false,amount_from_contract:true}]} numInstallments={1} balance={1000} onInstallmentsChange={vi.fn()} onNumInstallmentsChange={vi.fn()} onTotalAmountChange={vi.fn()} onVatRateChange={vi.fn()} onPaymentTypeChange={vi.fn()} />);
-    expect(screen.getByText("Saldo da Pagare").parentElement).toHaveTextContent("700,00");
+    expect(screen.getByText("Saldo da Pagare").closest('[data-testid="riga-rata"]')).toHaveTextContent("700,00");
     expect(screen.getByRole("combobox",{name:"Aliquota IVA"})).toHaveTextContent("0%");
   });
   it("segnala la rata omessa e usa lo stesso saldo dichiarato nel riepilogo",()=>{

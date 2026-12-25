@@ -8694,6 +8694,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "when it happens",
   "Data prevista": "Expected date",
   "Si incassa": "Collected when",
+  "Importo di {nome}": "Amount of {nome}",
   "Quando si incassa {label}": "When {label} is collected",
   "Stato che fa scadere {label}": "Status that makes {label} due",
   "scegli lo stato": "choose the status",

@@ -9654,6 +9654,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "când se va întâmpla",
   "Data prevista": "Data prevăzută",
   "Si incassa": "Se încasează",
+  "Importo di {nome}": "Suma pentru {nome}",
   "Quando si incassa {label}": "Când se încasează {label}",
   "Stato che fa scadere {label}": "Starea care face scadentă {label}",
   "scegli lo stato": "alege starea",

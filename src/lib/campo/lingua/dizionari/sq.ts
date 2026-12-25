@@ -9654,6 +9654,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "kur të ndodhë",
   "Data prevista": "Data e parashikuar",
   "Si incassa": "Arkëtohet",
+  "Importo di {nome}": "Shuma e {nome}",
   "Quando si incassa {label}": "Kur arkëtohet {label}",
   "Stato che fa scadere {label}": "Gjendja që e bën të skadojë {label}",
   "scegli lo stato": "zgjidh gjendjen",

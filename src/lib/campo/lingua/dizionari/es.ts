@@ -8694,6 +8694,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "cuando ocurra",
   "Data prevista": "Fecha prevista",
   "Si incassa": "Se cobra",
+  "Importo di {nome}": "Importe de {nome}",
   "Quando si incassa {label}": "Cuándo se cobra {label}",
   "Stato che fa scadere {label}": "Estado que hace vencer {label}",
   "scegli lo stato": "elige el estado",

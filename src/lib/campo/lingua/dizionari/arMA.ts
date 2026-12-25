@@ -8694,6 +8694,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "ملي يوقع",
   "Data prevista": "التاريخ المتوقع",
   "Si incassa": "كيدخل",
+  "Importo di {nome}": "مبلغ {nome}",
   "Quando si incassa {label}": "إمتى كيدخل {label}",
   "Stato che fa scadere {label}": "الحالة اللي كتخلي {label} يستحق",
   "scegli lo stato": "ختار الحالة",
