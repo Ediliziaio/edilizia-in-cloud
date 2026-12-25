@@ -82363,5 +82363,8 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: forse volevi {giusta} {unita}?": "{valore} {unita} janë {metri} metra: mos doje {giusta} {unita}?",
   "Misura (con unità)": "Masë (me njësi)",
   "In ordine (bozza)": "Në porosi (draft)",
+  "Dal preventivo al saldo, in un posto solo": "Nga preventivi te pagesa përfundimtare, në një vend të vetëm",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Porosi pune, skuadra, materiale, SAL dhe fatura: zyra dhe kantieri punojnë mbi të njëjtat të dhëna.",
+  "Crea la tua azienda gratis": "Krijo firmën tënde falas",
 };
 export default dizionario;

@@ -1,0 +1,35 @@
+/* Scena della pagina d'accesso: vedi ScenaAccesso.tsx. Si muovono solo `transform` e `opacity`. */
+.scena-accesso { --grandezza: 0.8; --mx: 0; --my: 0; position: absolute; inset: 0; --vista: 42deg; perspective: 1900px; animation: scena-entra 0.7s ease-out both; }
+.scena-accesso *, .scena-accesso { transform-style: preserve-3d; }
+.scena-accesso__piano {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+  transform: scale3d(var(--grandezza), var(--grandezza), var(--grandezza)) rotateX(calc(var(--vista) * -1 - var(--my) * 9deg)) rotateY(calc(var(--mx) * 22deg)) rotateZ(calc(var(--mx) * 5deg));
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.scena-accesso__orbita { --raggio: 204px; position: absolute; }
+.scena-accesso__orbita[data-orbita="1"] { --raggio: 316px; }
+.scena-accesso__anello {
+  position: absolute; width: calc(var(--raggio) * 2); height: calc(var(--raggio) * 2); margin: calc(var(--raggio) * -1); border-radius: 50%;
+  border: 1.5px dashed rgb(255 255 255 / 0.28); transform: rotateX(90deg);
+}
+.scena-accesso__orbita[data-orbita="0"] .scena-accesso__anello { border: 2px solid rgb(var(--brand-accent, 249 115 22) / 0.75); }
+.scena-accesso__giro, .scena-accesso__contro { animation: scena-gira 100s linear infinite; }
+.scena-accesso__contro { animation-name: scena-contro; }
+/* Si arriva al posto girando e poi ci si rimette dritti: la scheda guarda sempre chi legge, e solo il mouse la inclina. */
+.scena-accesso__posto { position: absolute; transform: rotateY(var(--angolo)) translateZ(var(--raggio)) rotateY(calc(var(--angolo) * -1)); }
+.scena-accesso__scheda {
+  position: absolute; width: 128px; height: 84px; margin: -42px 0 0 -64px; transform: rotateX(var(--vista)) translateZ(50px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  border-radius: 14px; background: #fff; color: #1e3a5f; box-shadow: 0 10px 24px rgb(6 16 32 / 0.35); backface-visibility: hidden;
+}
+.scena-accesso__scheda svg { width: 30px; height: 30px; color: #ea580c; }
+.scena-accesso__scheda span { font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+.scena-accesso__centro {
+  position: absolute; width: 136px; height: 136px; margin: -68px; transform: rotateX(var(--vista)) translateZ(50px); display: grid; place-items: center; border-radius: 31px; background: #fff; box-shadow: 0 18px 44px rgb(6 16 32 / 0.45);
+}
+.scena-accesso__centro img { width: 130px; height: 130px; }
+.scena-accesso[data-ferma] *, .scena-accesso[data-nascosta] * { animation-play-state: paused; }
+.scena-accesso[data-ferma] .scena-accesso__piano { transition: none; }
+@keyframes scena-gira { to { transform: rotateY(360deg); } }
+@keyframes scena-contro { to { transform: rotateY(-360deg); } }
+@keyframes scena-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .scena-accesso, .scena-accesso * { animation: none; transition: none; } }

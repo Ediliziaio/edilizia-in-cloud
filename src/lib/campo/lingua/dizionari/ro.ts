@@ -82383,5 +82383,8 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: forse volevi {giusta} {unita}?": "{valore} {unita} înseamnă {metri} metri: ai vrut {giusta} {unita}?",
   "Misura (con unità)": "Măsură (cu unitate)",
   "In ordine (bozza)": "În comandă (ciornă)",
+  "Dal preventivo al saldo, in un posto solo": "De la ofertă la plata finală, într-un singur loc",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Lucrări, echipe, materiale, SAL și facturi: biroul și șantierul lucrează pe aceleași date.",
+  "Crea la tua azienda gratis": "Creează-ți firma gratuit",
 };
 export default dizionario;

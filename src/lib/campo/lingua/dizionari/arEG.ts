@@ -82101,5 +82101,8 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: forse volevi {giusta} {unita}?": "{valore} {unita} يعني {metri} متر: تقصد {giusta} {unita}؟",
   "Misura (con unità)": "مقاس (مع الوحدة)",
   "In ordine (bozza)": "في الطلب (مسودة)",
+  "Dal preventivo al saldo, in un posto solo": "من عرض السعر لحد آخر دفعة، في مكان واحد",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "الشغلانات والفرق والخامات وSAL والفواتير: المكتب والموقع شغالين على نفس البيانات.",
+  "Crea la tua azienda gratis": "اعمل شركتك مجانًا",
 };
 export default dizionario;

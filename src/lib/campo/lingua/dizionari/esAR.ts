@@ -13536,5 +13536,7 @@ const dizionario: Dizionario = {
   "Scegli a cosa servono le misure e la scheda da compilare sul posto.": "Elegí para qué sirven las medidas y la ficha que se completa en el lugar.",
   "Sei senza linea. Le misure che scrivi restano su questo dispositivo: salvale quando la linea torna. Le foto invece non sono protette, tienile anche nella galleria.": "Estás sin conexión. Las medidas que escribís quedan en este dispositivo: guardalas cuando vuelva la conexión. Las fotos no están protegidas, conservalas también en la galería.",
   "{valore} {unita} sono {metri} metri: controlla la misura.": "{valore} {unita} son {metri} metros: revisá la medida.",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
+  "Crea la tua azienda gratis": "Creá tu empresa gratis",
 };
 export default dizionario;

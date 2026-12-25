@@ -82101,5 +82101,8 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: forse volevi {giusta} {unita}?": "{valore} {unita} son {metri} metros: ¿querías decir {giusta} {unita}?",
   "Misura (con unità)": "Medida (con unidad)",
   "In ordine (bozza)": "En pedido (borrador)",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo sitio",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Obras, cuadrillas, materiales, SAL y facturas: la oficina y la obra trabajan con los mismos datos.",
+  "Crea la tua azienda gratis": "Crea tu empresa gratis",
 };
 export default dizionario;

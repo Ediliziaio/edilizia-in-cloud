@@ -4100,5 +4100,6 @@ const dizionario: Dizionario = {
   "Inseriscila nel profilo": "Agrégala en el perfil",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribe para encontrar los demás.",
   "Vostro": "Suyo",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
 };
 export default dizionario;

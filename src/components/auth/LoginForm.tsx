@@ -1,61 +1,40 @@
+import { apriVerifica, chiudiVerifica } from "@/lib/auth/verificaInSospeso";
 import { useState, useEffect, forwardRef } from "react";
-import { prioritaCaricamento } from "@/lib/immagini/prioritaCaricamento";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Loader2,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  ArrowLeft,
-  CheckCircle2,
-  AlertCircle,
-  ClipboardList,
-  TrendingUp,
-  Users,
-  Star,
-} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { TwoFactorVerify } from "./TwoFactorVerify";
 import { SSOButtons } from "./SSOButtons";
 import { EmailOTPLogin } from "./EmailOTPLogin";
+import { GuscioAccesso } from "./accesso/GuscioAccesso";
+import { BottoneAccesso, CampoEmail, CampoPassword, EsitoAccesso, STILE_LINK, TestataAccesso, TornaAccesso } from "./accesso/pezzi";
+import { useMarchioAccesso } from "./accesso/useMarchioAccesso";
 import { markSessionStarted } from "@/hooks/useSessionTimeout";
-import { useBrandingByDomain } from "@/hooks/useBrandingByDomain";
-import { applyBrandTheme, clearBrandTheme, isValidHexColor } from "@/lib/brandTheme";
 import { isMobileAppRuntime } from "@/lib/mobile/platform";
-import { cn } from "@/lib/utils";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { submitPublicLeadToCrm } from "@/lib/publicLeadSubmit";
 import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { leggiAccountSenzaAzienda, MESSAGGIO_ACCOUNT_SENZA_AZIENDA, registraContattoSenzaAzienda } from "@/lib/auth/accountSenzaAzienda";
-import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type ViewMode = "login" | "forgot" | "2fa" | "email-otp";
-
-const features = [
-  { icon: TrendingUp, text: "Tieni sotto controllo margini e utili in tempo reale" },
-  { icon: ClipboardList, text: "Gestisci ordini, cantieri e scadenzari" },
-  { icon: Users, text: "Team, dipendenti e venditori sempre aggiornati" },
-];
 
 function isLocalDevOrigin(): boolean {
   if (typeof window === "undefined") return false;
   return window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
 }
 
-export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, ref) {
+/** `registrazione`: la porta per chi non ha ancora un'azienda, solo dove la prova gratuita è accesa. */
+export const LoginForm = forwardRef<HTMLDivElement, { registrazione?: boolean }>(function LoginForm({ registrazione = false }, ref) {
   const t = useT();
   const [view, setView] = useState<ViewMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [resetSent, setResetSent] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,19 +63,12 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
       setInvioProva("errore");
     }
   };
-  const { signIn } = useAuth();
+  const { signIn, user } = useAuth();
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
 
-  // Domain-based branding for white-label login
-  const { data: domainBranding } = useBrandingByDomain();
-
-  const platformName = domainBranding?.platform_name || domainBranding?.login_title || "Edilizia in Cloud";
-  const loginSubtitle = domainBranding?.login_subtitle || "La piattaforma per l'edilizia moderna";
-  const loginBgColor = domainBranding?.login_bg_color || undefined;
-  const loginLogoUrl = domainBranding?.login_logo_url || domainBranding?.logo_url || null;
-  const isWhiteLabel = !!domainBranding;
+  // Sull'indirizzo web di un'azienda: logo, testi e colori suoi.
+  const marchio = useMarchioAccesso();
 
   // Chi è stato disconnesso perché senza azienda arriva qui: glielo diciamo.
   useEffect(() => {
@@ -106,30 +78,6 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
     setSenzaAzienda(true);
     setFormError(MESSAGGIO_ACCOUNT_SENZA_AZIENDA);
   }, []);
-
-  // Bottoni, link e cerchio di luce nei colori dell'azienda, come nell'anteprima «Accesso» di
-  // Personalizzazione. All'uscita si pulisce: dopo l'accesso il tema lo mette il layout.
-  useEffect(() => {
-    if (!domainBranding || !isValidHexColor(domainBranding.primary_color)) return;
-    applyBrandTheme({
-      primaryColor: domainBranding.primary_color,
-      secondaryColor: domainBranding.secondary_color,
-      accentColor: domainBranding.accent_color ?? "#DBEAFE",
-      textOnPrimary: "#FFFFFF",
-    });
-    return clearBrandTheme;
-  }, [domainBranding]);
-
-  // Apply favicon from branding
-  useEffect(() => {
-    if (domainBranding?.favicon_url) {
-      const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
-      if (link) link.href = domainBranding.favicon_url;
-    }
-    if (domainBranding?.platform_name) {
-      document.title = domainBranding.platform_name;
-    }
-  }, [domainBranding]);
 
   // Warmup dell'endpoint /auth/v1/token mentre l'utente digita le credenziali.
   // Su Supabase free tier l'endpoint auth può andare in cold-start (10-20s).
@@ -200,6 +148,8 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
     // 20 s e l'utente possa riprovare. Senza questo, in produzione mobile il
     // login restava bloccato per sempre dopo un sign-in con credenziali valide.
     const hardStopId = setTimeout(() => setIsLoading(false), 20_000);
+    let serveCodice = false;
+    apriVerifica();
     try {
       const { error } = await signIn(email, password);
       if (error) {
@@ -304,6 +254,7 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
         ]);
         const totpStatus = (result as { data: { enabled?: boolean; require_2fa?: boolean } | null }).data;
         if (totpStatus?.enabled) {
+          serveCodice = true;
           setView("2fa");
           return;
         }
@@ -324,6 +275,7 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
       // L'utente è già signed-in, ma forziamo la verifica via codice email.
       // setView("email-otp") rende montato EmailOTPLogin che invia il codice
       // e blocca l'UI finché non viene verificato.
+      serveCodice = true;
       setView("email-otp");
       return;
     } catch {
@@ -335,6 +287,7 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
       });
     } finally {
       clearTimeout(hardStopId);
+      if (!serveCodice) chiudiVerifica();
       setIsLoading(false);
     }
   };
@@ -380,15 +333,15 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
     setFormError(null);
   };
 
+  // Codice giusto: si apre il cancello e Login.tsx porta alla pagina del ruolo (o al cambio della password provvisoria).
+  const entra = () => {
+    chiudiVerifica();
+    if (!user) window.location.href = COMPANY_APP_HOME;
+  };
+
   const handle2FAVerified = () => {
     toast({ title: t("Accesso effettuato"), description: t("Benvenuto!") });
-    // navigate invece di window.location.reload(): il reload forzava
-    // re-fetch HTML + re-parse bundle JS + re-init React + re-bootstrap
-    // auth (5-15s percepiti). La sessione Supabase è già attiva post-2FA
-    // → AuthContext.onAuthStateChange ha già emesso SIGNED_IN → user è
-    // nello state → navigate("/") delega a SubdomainRedirect che instrada
-    // al dashboard giusto per il ruolo. Tempo: <100ms.
-    navigate("/", { replace: true });
+    entra();
   };
 
   const handle2FACancel = async () => {
@@ -397,371 +350,134 @@ export const LoginForm = forwardRef<HTMLDivElement>(function LoginForm(_props, r
     toast({ title: t("Accesso annullato"), description: t("Verifica 2FA richiesta.") });
   };
 
-  const gradientStyle = loginBgColor
-    ? { background: loginBgColor }
-    : undefined;
-
-  const gradientClass = !loginBgColor
-    ? ""  // niente gradient, usiamo bg-[#0a0a0a] direttamente
-    : "";
+  const cambia = (scrivi: (v: string) => void) => (v: string) => { setFormError(null); scrivi(v); };
 
   return (
-    <div ref={ref} className="min-h-dvh flex flex-col lg:flex-row bg-[#0a0a0a]">
-      {/* ─── Left branding panel (desktop only) ─── */}
-      <div
-        className={cn(
-          "hidden lg:flex lg:w-[45%] items-center justify-center p-12 shrink-0 bg-[#0a0a0a] relative overflow-hidden",
-          gradientClass
+    <div ref={ref}>
+      <GuscioAccesso porta="azienda" marchio={marchio}>
+        {view === "2fa" && <TwoFactorVerify onVerified={handle2FAVerified} onCancel={handle2FACancel} />}
+
+        {/* Email OTP MFA view (v8.6.99 — 2-step verification post-login) */}
+        {view === "email-otp" && (
+          <EmailOTPLogin
+            email={email}
+            onCancel={async () => {
+              await supabase.auth.signOut();
+              setView("login");
+            }}
+            onVerified={() => {
+              markSessionStarted(); // v8.6.99 — session TTL 45gg parte da ora
+              toast({ title: t("Accesso confermato"), description: t("Benvenuto!") });
+              entra();
+            }}
+          />
         )}
-        style={gradientStyle}
-      >
-        {/* Orange ambient orb */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[300px] rounded-full bg-eic-orange/20 blur-[100px] pointer-events-none" />
 
-        <div className="max-w-sm w-full text-center space-y-10 animate-in fade-in-0 slide-in-from-bottom-4 duration-500 relative z-10">
-          {/* Logo — è l'elemento LCP della pagina di accesso: niente lazy
-              (rimandava il download a dopo il layout, priorità Low) e
-              fetchpriority alto per farlo partire con gli altri critici. */}
-          {loginLogoUrl ? (
-            <img
-              src={loginLogoUrl}
-              alt={platformName}
-              {...prioritaCaricamento("high")}
-              decoding="async"
-              className="h-14 mx-auto object-contain"
-            />
-          ) : (
-            <img
-              src={ediliziaLogo}
-              alt="EdiliziaInCloud"
-              {...prioritaCaricamento("high")}
-              decoding="async"
-              width={720}
-              height={174}
-              className="h-14 w-auto mx-auto brightness-0 invert"
-            />
-          )}
+        {view === "login" && (
+          <div className="space-y-5">
+            <TestataAccesso titolo={t("Accedi al gestionale")} errore={formError}
+              nota={t("Imprese, collaboratori e clienti: inserisci le tue credenziali per accedere")} />
 
-          {/* Headline */}
-          <div className="space-y-3">
-            <h1 className="text-3xl font-bold text-white leading-tight">
-              {isWhiteLabel ? platformName : t("Il tuo gestionale per l'edilizia")}
-            </h1>
-            <p className="text-white/60 text-base leading-relaxed">
-              {isWhiteLabel
-                ? loginSubtitle
-                : t("Controlla margini, cantieri e clienti — tutto in un unico posto.")}
-            </p>
-          </div>
-
-          {/* Feature bullets */}
-          {!isWhiteLabel && (
-            <div className="space-y-4 text-left">
-              {features.map(({ icon: Icon, text }) => (
-                <div key={text} className="flex items-center gap-3 text-white/80">
-                  <div className="rounded-full bg-eic-orange/20 p-2 shrink-0">
-                    <Icon className="h-4 w-4 text-eic-orange" />
-                  </div>
-                  <span className="text-sm">{t(text)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Social proof */}
-          {!isWhiteLabel && (
-            <div className="flex items-center justify-center gap-2 pt-2">
-              <div className="flex items-center gap-0.5">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-eic-orange text-eic-orange" />
-                ))}
-              </div>
-              <span className="text-white/60 text-xs">{t("4.9/5 da 142 imprese edili")}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ─── Right form panel — always light ─── */}
-      <div
-        className={cn(
-          "flex-1 flex items-start justify-center overflow-y-auto bg-background px-4 py-5 pb-[calc(env(safe-area-inset-bottom,0px)+1.25rem)]",
-          "sm:items-center sm:py-10 lg:py-12 lg:px-12"
-        )}
-      >
-        {/* Card — white on mobile, transparent on desktop */}
-        <div
-          className={cn(
-            "w-full max-w-sm",
-            "rounded-2xl bg-white dark:bg-zinc-900 border border-border shadow-xl p-5 sm:p-8",
-            "lg:rounded-none lg:bg-transparent lg:dark:bg-transparent lg:border-0 lg:shadow-none lg:p-0",
-            "animate-in fade-in-0 slide-in-from-bottom-4 duration-500"
-          )}
-        >
-          {/* Mobile logo (inside card) */}
-          <div className="lg:hidden mb-5 sm:mb-8 text-center">
-            {loginLogoUrl ? (
-              <img loading="lazy" src={loginLogoUrl} alt={platformName} className="h-9 sm:h-11 mx-auto object-contain" />
-            ) : (
-              <img loading="lazy" src={ediliziaLogo} alt="EdiliziaInCloud" className="h-9 sm:h-11 mx-auto" />
-            )}
-          </div>
-
-          {/* ── 2FA view ── */}
-          {view === "2fa" && (
-            <div className="animate-in fade-in-0 duration-300">
-              <TwoFactorVerify onVerified={handle2FAVerified} onCancel={handle2FACancel} />
-            </div>
-          )}
-
-          {/* ── Email OTP MFA view (v8.6.99 — 2-step verification post-login) ── */}
-          {view === "email-otp" && (
-            <EmailOTPLogin
-              email={email}
-              onCancel={async () => {
-                await supabase.auth.signOut();
-                setView("login");
-              }}
-              onVerified={() => {
-                markSessionStarted(); // v8.6.99 — session TTL 45gg parte da ora
-                toast({ title: t("Accesso confermato"), description: t("Benvenuto!") });
-                // AuthContext rileva la sessione già attiva e ridirige automaticamente.
-                // Forziamo un reload per assicurarsi che la dashboard si carichi pulita.
-                window.location.href = COMPANY_APP_HOME;
-              }}
-            />
-          )}
-
-          {/* ── Login view ── */}
-          {view === "login" && (
-            <div className="animate-in fade-in-0 duration-300 space-y-5 sm:space-y-6">
-              <div className="text-center space-y-1">
-                <h2 className="text-xl sm:text-2xl font-bold text-foreground">{t("Accedi al gestionale")}</h2>
-                <p className="text-muted-foreground text-sm">{t("Imprese, collaboratori e clienti: inserisci le tue credenziali per accedere")}</p>
-              </div>
-
-              <form onSubmit={handleLogin} className="space-y-4 sm:space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="nome@tuaazienda.it"
-                      value={email}
-                      onChange={(e) => { setFormError(null); setEmail(e.target.value); }}
-                      required
-                      disabled={isLoading}
-                      autoComplete="email"
-                      autoFocus={!isMobileAppRuntime}
-                      className="pl-10 h-12 sm:h-11 focus-visible:ring-eic-orange"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="password">{t("Password")}</Label>
-                    <button
-                      type="button"
-                      onClick={switchToForgot}
-                      className="text-xs text-eic-orange hover:text-eic-orange/80 font-medium transition-colors"
-                    >
-                      {t("Password dimenticata?")}
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                    <Input
-                      id="password"
-                      type={showPassword ? "text" : "password"}
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => { setFormError(null); setPassword(e.target.value); }}
-                      required
-                      disabled={isLoading}
-                      autoComplete="current-password"
-                      className="pl-10 pr-12 h-12 sm:h-11 focus-visible:ring-eic-orange"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 p-2 text-muted-foreground hover:text-foreground transition-colors"
-                      tabIndex={-1}
-                      aria-label={showPassword ? t("Nascondi password") : t("Mostra password")}
-                    >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Inline error */}
-                {formError && (
-                  <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>
-                      {formError}
-                    </span>
-                  </div>
-                )}
-
-                {/* Account senza azienda: lascia il numero, lo ricontattiamo noi. */}
-                {senzaAzienda && (
-                  <div className="space-y-2 p-3 rounded-lg border bg-muted/40 text-sm">
-                    {invioProva === "ok" ? (
-                      <p className="font-medium text-foreground">Grazie! Ti ricontattiamo a breve per darti l'accesso alla prova.</p>
-                    ) : (
-                      <>
-                        <Label htmlFor="telefono-prova">Inserisci qui il tuo numero: verrai ricontattato per ricevere l'accesso alla prova.</Label>
-                        <div className="flex gap-2">
-                          <Input
-                            id="telefono-prova"
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel"
-                            placeholder="Es. 333 123 4567"
-                            value={telefonoProva}
-                            onChange={(e) => { setTelefonoProva(e.target.value); if (invioProva === "errore") setInvioProva("idle"); }}
-                            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void inviaTelefonoProva(); } }}
-                          />
-                          <Button
-                            type="button"
-                            onClick={() => void inviaTelefonoProva()}
-                            disabled={invioProva === "invio" || telefonoProva.replace(/\D/g, "").length < 6}
-                            className="bg-eic-orange hover:bg-eic-orange/90 text-white shrink-0"
-                          >
-                            {invioProva === "invio" ? "Invio…" : "Invia"}
-                          </Button>
-                        </div>
-                        {invioProva === "errore" && (
-                          <p className="text-destructive">Invio non riuscito. Riprova o scrivici dalla pagina della demo.</p>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  className="w-full h-12 sm:h-11 bg-eic-orange hover:bg-eic-orange/90 text-white font-semibold transition-all"
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {t("Accesso in corso...")}
-                    </>
-                  ) : (
-                    t("Accedi al gestionale")
-                  )}
-                </Button>
-              </form>
-
-              {/* ── SSO providers (v8.6.92) ────────────────────────────── */}
-              <SSOButtons disabled={isLoading} onError={(msg) => setFormError(msg)} />
-
-              {/* v8.6.99 — Magic-link rimosso: l'OTP email è 2FA automatico
-                  dopo signInWithPassword. Niente più login senza password. */}
-
-              <p className="text-center text-xs text-muted-foreground leading-relaxed">
-                {t("L'accesso è riservato agli utenti registrati.")}
-                {/* App Store Guideline 3.1.1: nell'app mobile (iOS/Android) NON deve
-                    comparire alcun link al sito/marketing — Apple lo considera un
-                    accesso indiretto a meccanismi di acquisto esterni. Usiamo
-                    isMobileAppRuntime, che include il flag BUILD-TIME
-                    VITE_APP_MODE=mobile (mobile:build): affidabile a prescindere dal
-                    runtime Capacitor — il link non viene MAI renderizzato nell'app.
-                    Prima si usava isIOS (rilevamento runtime) → fragile, motivo dei
-                    rifiuti ripetuti. Sul WEB il link resta visibile. */}
-                {!isMobileAppRuntime && (
+            {/* Account senza azienda: lascia il numero, lo ricontattiamo noi. */}
+            {senzaAzienda && (
+              <div className="space-y-2 rounded-lg bg-muted/60 p-3 text-sm">
+                {invioProva === "ok" ? (
+                  <p role="status" className="font-medium text-foreground">Grazie! Ti ricontattiamo a breve per darti l'accesso alla prova.</p>
+                ) : (
                   <>
-                    <br />
-                    <a href="https://www.ediliziaincloud.com" className="text-eic-orange hover:text-eic-orange/80 font-medium transition-colors" target="_blank" rel="noopener noreferrer">
-                      {t("Scopri Edilizia in Cloud →")}
-                    </a>
+                    <Label htmlFor="telefono-prova">Inserisci qui il tuo numero: verrai ricontattato per ricevere l'accesso alla prova.</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="telefono-prova"
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        placeholder="Es. 333 123 4567"
+                        className="h-11 text-base md:text-sm"
+                        value={telefonoProva}
+                        onChange={(e) => { setTelefonoProva(e.target.value); if (invioProva === "errore") setInvioProva("idle"); }}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void inviaTelefonoProva(); } }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void inviaTelefonoProva()}
+                        disabled={invioProva === "invio" || telefonoProva.replace(/\D/g, "").length < 6}
+                        className="h-11 shrink-0"
+                      >
+                        {invioProva === "invio" ? "Invio…" : "Invia"}
+                      </Button>
+                    </div>
+                    {invioProva === "errore" && (
+                      <p role="alert" className="text-destructive">Invio non riuscito. Riprova o scrivici dalla pagina della demo.</p>
+                    )}
                   </>
                 )}
-              </p>
-            </div>
-          )}
-
-          {/* ── Forgot password view ── */}
-          {view === "forgot" && (
-            <div className="animate-in fade-in-0 duration-300 space-y-5 sm:space-y-6">
-              <div className="text-center space-y-1">
-                <h2 className="text-xl sm:text-2xl font-bold text-foreground">{t("Reimposta la password")}</h2>
-                <p className="text-muted-foreground text-sm">
-                  {t("Ti invieremo un link via email per reimpostare la password")}
-                </p>
               </div>
+            )}
 
-              {resetSent ? (
-                <div className="text-center space-y-4 py-4">
-                  <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
-                  <p className="text-foreground font-medium">{t("Controlla la tua email")}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {t("Abbiamo inviato le istruzioni per reimpostare la password al tuo indirizzo email.")}
-                  </p>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <CampoEmail id="email" valore={email} onCambia={cambia(setEmail)} occupato={isLoading} errore={!!formError} autoFocus />
+              <div>
+                <CampoPassword id="password" valore={password} onCambia={cambia(setPassword)} occupato={isLoading} errore={!!formError} />
+                {/* Dopo il campo: col tasto Tab dall'email si arriva subito alla password. */}
+                <div className="mt-1 flex justify-end">
+                  <button type="button" onClick={switchToForgot} className={`${STILE_LINK} py-1.5 text-sm`}>{t("Password dimenticata?")}</button>
                 </div>
-              ) : (
-                <form onSubmit={handleForgotPassword} className="space-y-5">
-                  <div className="space-y-2">
-                    <Label htmlFor="reset-email">Email</Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-                      <Input
-                        id="reset-email"
-                        type="email"
-                        placeholder="nome@azienda.it"
-                        value={email}
-                        onChange={(e) => { setFormError(null); setEmail(e.target.value); }}
-                        required
-                        disabled={isLoading}
-                        autoComplete="email"
-                        autoFocus={!isMobileAppRuntime}
-                        className="pl-10 h-12 sm:h-11 focus-visible:ring-eic-orange"
-                      />
-                    </div>
-                  </div>
+              </div>
+              <BottoneAccesso occupato={isLoading} testo={t("Accedi al gestionale")} inCorso={t("Accesso in corso...")} />
+            </form>
 
-                  {/* Inline error */}
-                  {formError && (
-                    <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      {formError}
-                    </div>
-                  )}
+            {/* SSO providers (v8.6.92) */}
+            <SSOButtons disabled={isLoading} onError={(msg) => setFormError(msg)} />
 
-                  <Button
-                    type="submit"
-                    className="w-full h-12 sm:h-11 bg-eic-orange hover:bg-eic-orange/90 text-white font-semibold transition-all"
-                    disabled={isLoading}
-                  >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        {t("Invio in corso...")}
-                      </>
-                    ) : (
-                      t("Invia link di reset")
-                    )}
-                  </Button>
-                </form>
+            {/* v8.6.99 — Magic-link rimosso: l'OTP email è 2FA automatico
+                dopo signInWithPassword. Niente più login senza password. */}
+
+            {registrazione && (
+              <p className="text-center text-sm text-muted-foreground"><Link to="/registrati" className={STILE_LINK}>{t("Crea la tua azienda gratis")}</Link></p>
+            )}
+            <p className="text-center text-[13px] leading-relaxed text-muted-foreground">
+              {t("L'accesso è riservato agli utenti registrati.")}
+              {/* App Store Guideline 3.1.1: nell'app mobile (iOS/Android) NON deve
+                  comparire alcun link al sito/marketing — Apple lo considera un
+                  accesso indiretto a meccanismi di acquisto esterni. Usiamo
+                  isMobileAppRuntime, che include il flag BUILD-TIME
+                  VITE_APP_MODE=mobile (mobile:build): affidabile a prescindere dal
+                  runtime Capacitor — il link non viene MAI renderizzato nell'app.
+                  Prima si usava isIOS (rilevamento runtime) → fragile, motivo dei
+                  rifiuti ripetuti. Sul WEB il link resta visibile. */}
+              {!isMobileAppRuntime && (
+                <>
+                  <br />
+                  <a href="https://www.ediliziaincloud.com" className={STILE_LINK} target="_blank" rel="noopener noreferrer">
+                    {t("Scopri Edilizia in Cloud →")}
+                  </a>
+                </>
               )}
+            </p>
+          </div>
+        )}
 
-              <Button
-                variant="ghost"
-                className="w-full"
-                onClick={switchToLogin}
-              >
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                {t("Torna al login")}
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+        {view === "forgot" && (
+          <div className="space-y-5">
+            {resetSent ? (
+              <EsitoAccesso titolo={t("Controlla la tua email")}>
+                {t("Abbiamo inviato le istruzioni per reimpostare la password al tuo indirizzo email.")}
+              </EsitoAccesso>
+            ) : (
+              <>
+                <TestataAccesso titolo={t("Reimposta la password")} errore={formError} nota={t("Ti invieremo un link via email per reimpostare la password")} />
+                <form onSubmit={handleForgotPassword} className="space-y-5">
+                  <CampoEmail id="reset-email" valore={email} onCambia={cambia(setEmail)} occupato={isLoading} errore={!!formError} autoFocus />
+                  <BottoneAccesso occupato={isLoading} testo={t("Invia link di reset")} inCorso={t("Invio in corso...")} />
+                </form>
+              </>
+            )}
+            <TornaAccesso onClick={switchToLogin} testo={t("Torna al login")} />
+          </div>
+        )}
+      </GuscioAccesso>
     </div>
   );
 });

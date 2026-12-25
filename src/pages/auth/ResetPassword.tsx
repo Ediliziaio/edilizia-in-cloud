@@ -4,10 +4,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Lock, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { AttesaAccesso, GuscioAccesso } from "@/components/auth/accesso/GuscioAccesso";
+import { BottoneAccesso, EsitoAccesso, STILE_BOTTONE } from "@/components/auth/accesso/pezzi";
+import type { Porta } from "@/components/auth/accesso/porte";
+import { useMarchioAccesso } from "@/components/auth/accesso/useMarchioAccesso";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { motivoPasswordRifiutata } from "@/lib/auth/cambioPassword";
 import { logger } from "@/utils/logger";
-import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 
 function getLoginPathForCurrentDomain() {
   const hostname = window.location.hostname;
@@ -17,7 +20,16 @@ function getLoginPathForCurrentDomain() {
   return "/login";
 }
 
+/** La stessa porta da cui è partita la richiesta: ci si ritrova nella pagina che si conosce. */
+function portaDelDominio(): Porta {
+  const sotto = window.location.hostname.split(".")[0];
+  if (sotto === "referral") return "partner";
+  return sotto === "admin" || sotto === "commercialista" || sotto === "lavori" || sotto === "clienti" || sotto === "produttore" ? sotto : "azienda";
+}
+
 export default function ResetPassword() {
+  const marchio = useMarchioAccesso();
+  const porta = portaDelDominio();
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(true);
   const [errore, setErrore] = useState<string | null>(null);
@@ -72,52 +84,42 @@ export default function ResetPassword() {
     }
   };
 
-  if (isValidSession === null) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  if (isValidSession === null) return <AttesaAccesso />;
 
   if (!isValidSession) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-6">
-        <div className="text-center space-y-4 max-w-sm">
-          <img loading="lazy" src={ediliziaLogo} alt="EdiliziaInCloud" className="h-12 mx-auto mb-6" />
-          <h2 className="text-xl font-bold text-foreground">Questo link non vale più</h2>
-          <p className="text-muted-foreground text-sm">
-            È scaduto o è già stato usato. Torna all'accesso, scegli «Password dimenticata?» e te ne mandiamo uno nuovo.
-          </p>
-          <Button onClick={() => navigate(getLoginPathForCurrentDomain())} className="mt-4">
-            Torna all'accesso
-          </Button>
+      <GuscioAccesso porta={porta} marchio={marchio}>
+        <div className="space-y-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Questo link non vale più</h1>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              È scaduto o è già stato usato. Torna all'accesso, scegli «Password dimenticata?» e te ne mandiamo uno nuovo.
+            </p>
+          </div>
+          <Button onClick={() => navigate(getLoginPathForCurrentDomain())} className={STILE_BOTTONE}>Torna all'accesso</Button>
         </div>
-      </div>
+      </GuscioAccesso>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-6">
-      <div className="w-full max-w-sm space-y-8">
-        <div className="text-center">
-          <img loading="lazy" src={ediliziaLogo} alt="EdiliziaInCloud" className="h-12 mx-auto mb-6" />
-          <h2 className="text-2xl font-bold text-foreground">Nuova password</h2>
-          <p className="text-muted-foreground mt-2">Scrivila e salvala: la userai dal prossimo accesso.</p>
+    <GuscioAccesso porta={porta} marchio={marchio}>
+      {isSuccess ? (
+        <div className="space-y-6">
+          <EsitoAccesso titolo="Password aggiornata">Dal prossimo accesso usi questa.</EsitoAccesso>
+          <Button className={STILE_BOTTONE} onClick={() => navigate(getLoginPathForCurrentDomain(), { replace: true })}>Continua</Button>
         </div>
-
-        {isSuccess ? (
-          <div className="text-center space-y-4 py-4">
-            <CheckCircle2 className="h-12 w-12 text-green-500 mx-auto" />
-            <p className="text-foreground font-medium">Password aggiornata!</p>
-            <Button className="h-11 w-full" onClick={() => navigate(getLoginPathForCurrentDomain(), { replace: true })}>Continua</Button>
+      ) : (
+        <div className="space-y-6">
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Nuova password</h1>
+            <p className="text-sm text-muted-foreground">Scrivila e salvala: la userai dal prossimo accesso.</p>
           </div>
-        ) : (
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div className="space-y-2">
               <Label htmlFor="new-password">Nuova password</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Lock className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="new-password"
                   type={showPassword ? "text" : "password"}
@@ -129,12 +131,12 @@ export default function ResetPassword() {
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setErrore(null); }}
                   disabled={isLoading}
-                  className="pl-10 pr-10 h-11"
+                  className="h-12 rounded-lg pl-11 pr-12 text-base md:text-[15px] focus-visible:border-eic-orange focus-visible:ring-1 focus-visible:ring-eic-orange focus-visible:ring-offset-0"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-eic-orange"
                   aria-label={showPassword ? "Nascondi password" : "Mostra password"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -142,20 +144,10 @@ export default function ResetPassword() {
               </div>
               <p id="new-password-nota" role={errore ? "alert" : undefined} className={errore ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"}>{errore ?? "Almeno 8 caratteri"}</p>
             </div>
-
-            <Button type="submit" className="w-full h-11" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Aggiornamento...
-                </>
-              ) : (
-                "Aggiorna password"
-              )}
-            </Button>
+            <BottoneAccesso occupato={isLoading} testo="Aggiorna password" inCorso="Aggiornamento..." />
           </form>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </GuscioAccesso>
   );
 }
