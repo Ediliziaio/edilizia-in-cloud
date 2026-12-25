@@ -13,6 +13,7 @@ import {
   anagraficaEPa, COLONNE_RIFERIMENTO_PA, fonteGiaPresente, ordinaRiferimenti, pianoSalvataggio, problemiFonte,
   type BozzaRiferimentoPa, type FonteRiferimentoEsistente, type RiferimentoPa,
 } from "@/lib/orders/riferimentiPa";
+import { leggiSchedeFiscali, risolviSchedaFiscale } from "../../supabase/functions/_shared/schedaFiscale";
 
 export const chiaveRiferimentiPa = (orderId?: string | null) => ["order-riferimenti-pa", orderId] as const;
 
@@ -27,14 +28,8 @@ export interface DatiRiferimentiPaCommessa {
 /** Il cliente (profilo) è una PA secondo la sua anagrafica di fatturazione? */
 export async function clienteEPa(companyId: string, customerId: string | null | undefined): Promise<boolean> {
   if (!customerId) return false;
-  const { data, error } = await supabase
-    .from("anagrafiche_native")
-    .select("tipo_cliente, tipo_soggetto")
-    .eq("company_id", companyId)
-    .eq("cliente_id", customerId)
-    .maybeSingle();
-  if (error) throw error;
-  return anagraficaEPa(data);
+  // Con più schede diverse basta che una sia PA: la sezione dei riferimenti si mostra, non si nasconde.
+  return risolviSchedaFiscale(await leggiSchedeFiscali(supabase, companyId, customerId)).schede.some((s) => anagraficaEPa({ tipo_cliente: s.tipo_cliente ?? null, tipo_soggetto: s.tipo_soggetto ?? null }));
 }
 
 interface CommessaPerPa { id: string; company_id: string; customer_id: string | null; riferimenti_pa_attivi: boolean | null }

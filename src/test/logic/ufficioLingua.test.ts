@@ -222,6 +222,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/programmazione/ProgrammazioneGiornata.tsx",
     "src/components/programmazione/VistaLavagna.tsx",
   ],
+  "Scelta della scheda fiscale": ["src/components/fatturazione/SceltaSchedaFiscale.tsx"],
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
     "src/components/ui/table-pagination.tsx",

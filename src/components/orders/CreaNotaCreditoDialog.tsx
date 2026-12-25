@@ -16,6 +16,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreateDocumento } from "@/hooks/useDocumentiFiscali";
 import { useLinkFatturaOrdine } from "@/hooks/billing/useFatturaOrdineLink";
+import { useSchedaFiscaleCliente } from "@/hooks/useSchedaFiscaleCliente";
+import { SceltaSchedaFiscale } from "@/components/fatturazione/SceltaSchedaFiscale";
 import type { ClienteSnapshot } from "@/types/fatturazione";
 import { useRigheComposer, type RigaComposerItem } from "@/components/orders/RigheComposer";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -77,34 +79,9 @@ export function CreaNotaCreditoDialog({
   });
 
   // ── Fetch matching anagrafica ────────────────────────────────
-  const { data: matchedAnagrafica } = useQuery({
-    queryKey: ["anagrafica-match", customerId, companyId],
-    enabled: open && !!customerId && !!companyId,
-    queryFn: async () => {
-      const { data: byClienteId } = await (supabase as any)
-        .from("anagrafiche_native")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("cliente_id", customerId!)
-        .maybeSingle();
-      if (byClienteId) return byClienteId;
-
-      if (customerName) {
-        const parts = customerName.trim().split(/\s+/);
-        if (parts.length >= 2) {
-          const { data: byName } = await (supabase as any)
-            .from("anagrafiche_native")
-            .select("*")
-            .eq("company_id", companyId!)
-            .or(`ragione_sociale.ilike.%${customerName}%,and(nome.ilike.%${parts[0]}%,cognome.ilike.%${parts[parts.length - 1]}%)`)
-            .limit(1)
-            .maybeSingle();
-          if (byName) return byName;
-        }
-      }
-      return null;
-    },
-  });
+  // Mai per nome: un omonimo intesterebbe il documento alla persona sbagliata.
+  const schedaFiscale = useSchedaFiscaleCliente(companyId, customerId, open);
+  const matchedAnagrafica = schedaFiscale.scheda;
 
   // ── Composizione righe flessibile (articoli selezionabili + righe libere) ──
   const { righe: previewRighe, totals, node: composerNode } = useRigheComposer({
@@ -117,6 +94,7 @@ export function CreaNotaCreditoDialog({
   const linkMutation = useLinkFatturaOrdine();
 
   const handleCreaNotaCredito = () => {
+    if (schedaFiscale.ferma) return;
     // Blocca la creazione di una nota di credito senza righe.
     if (previewRighe.length === 0) {
       toast.error(t("Nessuna riga da fatturare"), {
@@ -204,6 +182,7 @@ export function CreaNotaCreditoDialog({
           <User className="h-4 w-4 text-muted-foreground shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{customerName}</p>
+            <SceltaSchedaFiscale stato={schedaFiscale} />
             {matchedAnagrafica ? (
               <div className="flex items-center gap-1.5 mt-0.5">
                 <Check className="h-3 w-3 text-green-600" />
@@ -212,7 +191,7 @@ export function CreaNotaCreditoDialog({
                   {matchedAnagrafica.partita_iva && ` · P.IVA ${matchedAnagrafica.partita_iva}`}
                 </span>
               </div>
-            ) : (
+            ) : !schedaFiscale.ferma && (
               <span className="text-xs text-amber-600">
                 {t("Anagrafica non trovata — potrai selezionarla nell'editor")}
               </span>
@@ -232,7 +211,7 @@ export function CreaNotaCreditoDialog({
           <Button
             variant="destructive"
             onClick={handleCreaNotaCredito}
-            disabled={createMutation.isPending || previewRighe.length === 0}
+            disabled={createMutation.isPending || schedaFiscale.ferma || previewRighe.length === 0}
           >
             {createMutation.isPending ? (
               <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />

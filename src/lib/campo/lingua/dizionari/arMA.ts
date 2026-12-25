@@ -81334,5 +81334,8 @@ const dizionario: Dizionario = {
   "dal {da}, in corso": "من {da}، خدامة",
   "dal {da}, senza chiusura registrata": "من {da}، بلا إغلاق مسجّل",
   "in ritardo di {durata}": "معطّلة ب {durata}",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "هاد الكليان عندو بزاف ديال البطاقات الضريبية بمعطيات مختلفة. ختار الصحيحة:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "الكليان عندو بزاف ديال البطاقات الضريبية بمعطيات مختلفة: ختار الصحيحة فالفاتورة.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "الفاتورات ما تحمّلوش. شوف الكونيكسيون وعاود جرّب.",
 };
 export default dizionario;

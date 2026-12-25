@@ -81596,5 +81596,8 @@ const dizionario: Dizionario = {
   "dal {da}, in corso": "nga {da}, në vazhdim",
   "dal {da}, senza chiusura registrata": "nga {da}, pa mbyllje të regjistruar",
   "in ritardo di {durata}": "me vonesë {durata}",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Ky klient ka disa skeda fiskale me të dhëna të ndryshme. Zgjidh atë të saktën:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Klienti ka disa skeda fiskale me të dhëna të ndryshme: zgjidh atë të saktën në faturë.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Faturat nuk u ngarkuan. Kontrollo lidhjen dhe provo përsëri.",
 };
 export default dizionario;

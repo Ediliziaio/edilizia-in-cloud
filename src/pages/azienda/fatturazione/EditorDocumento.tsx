@@ -481,7 +481,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
 
   // Controlli PA con il contesto (commesse collegate, cliente della commessa, ufficio): gli
   // stessi che fa invia-sdi prima di trasmettere.
-  const contestoPa = useContestoControlliPa(state.id ? { id: state.id, ordine_id: state.ordine_id ?? null, ufficio_pa_id: state.ufficio_pa_id ?? null } : undefined);
+  const contestoPa = useContestoControlliPa(state.id ? { id: state.id, ordine_id: state.ordine_id ?? null, anagrafica_id: state.anagrafica_id ?? null, ufficio_pa_id: state.ufficio_pa_id ?? null } : undefined);
   const validationErrors = useMemo(
     () => controllaDocumento(state, contestoPa),
     [state, contestoPa]

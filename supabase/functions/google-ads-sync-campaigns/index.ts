@@ -12,6 +12,7 @@
  * Richiede google_ads_developer_token approvato Google.
  */
 
+import { rigaCampagnaGoogle, type CampagnaGoogle, type RisultatiCampagna } from "../_shared/googleAdsCampagne.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getPlatformSetting } from "../_shared/getPlatformSetting.ts";
 import { getEncryptionKey, encrypt, decrypt } from "../_shared/encryption.ts";
@@ -199,20 +200,11 @@ Deno.serve(async (req) => {
       WHERE campaign.status != 'REMOVED'
     `;
 
-    interface CampaignRow {
-      campaign?: {
-        id?: string; name?: string; status?: string;
-        advertisingChannelType?: string; biddingStrategyType?: string;
-        startDate?: string; endDate?: string;
-      };
-      campaignBudget?: { amountMicros?: string; totalAmountMicros?: string };
-    }
-
     const campaignsRes = await searchStream(
       conn.customer_id, campaignsQuery,
       accessToken, developerToken, conn.manager_customer_id,
     );
-    const campaigns = campaignsRes.flatMap((chunk) => (chunk.results ?? []) as CampaignRow[]);
+    const campaigns = campaignsRes.flatMap((chunk) => (chunk.results ?? []) as CampagnaGoogle[]);
 
     // Query 2: insights last N days
     const insightsQuery = `
@@ -232,10 +224,7 @@ Deno.serve(async (req) => {
       };
     }
 
-    let insightsByCampaign = new Map<string, {
-      impressions: bigint; clicks: bigint; costMicros: bigint;
-      conversions: number; conversionsValue: number;
-    }>();
+    let insightsByCampaign = new Map<string, RisultatiCampagna>();
 
     try {
       const insightsRes = await searchStream(
@@ -263,53 +252,34 @@ Deno.serve(async (req) => {
       insightsByCampaign = new Map();
     }
 
-    // Upsert
-    if (campaigns.length > 0) {
-      const rows = campaigns.map((c) => {
-        const camp = c.campaign;
-        const budget = c.campaignBudget;
-        const ins = camp?.id ? insightsByCampaign.get(camp.id) : undefined;
-        return {
-          connection_id: conn.id,
-          company_id: companyId,
-          google_campaign_id: camp?.id ?? "",
-          google_customer_id: conn.customer_id,
-          name: camp?.name ?? null,
-          status: camp?.status ?? null,
-          advertising_channel_type: camp?.advertisingChannelType ?? null,
-          bidding_strategy_type: camp?.biddingStrategyType ?? null,
-          start_date: camp?.startDate ?? null,
-          end_date: camp?.endDate ?? null,
-          daily_budget_micros: budget?.amountMicros ? Number(budget.amountMicros) : null,
-          total_budget_micros: budget?.totalAmountMicros ? Number(budget.totalAmountMicros) : null,
-          last30_impressions: ins ? Number(ins.impressions) : 0,
-          last30_clicks: ins ? Number(ins.clicks) : 0,
-          last30_cost_micros: ins ? Number(ins.costMicros) : 0,
-          last30_conversions: ins?.conversions ?? 0,
-          last30_conversion_value_micros: ins ? Math.round(ins.conversionsValue * 1_000_000) : 0,
-          insights_updated_at: new Date().toISOString(),
-          raw: c,
-        };
-      });
+    const adesso = new Date().toISOString();
+    const righe = campaigns
+      .map((c) => rigaCampagnaGoogle(c, c.campaign?.id ? insightsByCampaign.get(c.campaign.id) : undefined, { companyId, adesso, giorni: days }))
+      .filter((riga) => riga !== null);
+    // Canali che la tabella non prevede (Demand Gen, Smart…): si dice quante, invece di far fallire tutte.
+    const saltate = campaigns.length - righe.length;
+    if (saltate > 0) console.warn(`[google-ads-sync-campaigns] ${saltate} campagne di un canale non previsto, non salvate`);
 
-      const { error: upsertErr } = await db.from("google_ads_campaigns").upsert(rows, {
-        onConflict: "connection_id,google_campaign_id",
+    if (righe.length > 0) {
+      const { error: upsertErr } = await db.from("google_ads_campaigns").upsert(righe, {
+        onConflict: "company_id,google_campaign_id",
       });
       if (upsertErr) {
         console.error("[google-ads-sync-campaigns] upsert error:", upsertErr);
-        throw upsertErr;
+        throw new Error(`Campagne non salvate: ${upsertErr.message}`);
       }
     }
 
     await db.from("google_ads_connections").update({
       last_sync_at: new Date().toISOString(),
-      last_sync_campaign_count: campaigns.length,
+      last_sync_campaign_count: righe.length,
       last_error: null,
     }).eq("id", conn.id);
 
     return new Response(JSON.stringify({
       ok: true,
-      campaigns: campaigns.length,
+      campaigns: righe.length,
+      saltate,
       insights_window_days: days,
     }), {
       headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },

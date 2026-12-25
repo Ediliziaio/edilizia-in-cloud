@@ -36,6 +36,7 @@ import {
   proponiDallaCommessa, riferimentoManuale, togliCommessa, codice,
   type CambioRiferimento, type ConflittoRiferimento, type RiferimentoPaFattura,
 } from "../../../../../supabase/functions/_shared/riferimentiPaFattura";
+import { leggiSchedeFiscali, schedaPerConfronto } from "../../../../../supabase/functions/_shared/schedaFiscale";
 import type { EditorState } from "./useEditorState";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -130,7 +131,8 @@ export function EditorCommessaRiferimentiSection({ state, dispatch, disabled }: 
 
   async function clienteDellaCommessa(c: CommessaBreve): Promise<string | null> {
     if (!c.customer_id || !companyId) return null;
-    const { data } = await supabase.from("anagrafiche_native").select("id, ragione_sociale").eq("company_id", companyId).eq("cliente_id", c.customer_id).maybeSingle();
+    // L'avviso è un aiuto: se le schede non si leggono, la commessa si collega lo stesso.
+    const data = schedaPerConfronto(await leggiSchedeFiscali(supabase, companyId, c.customer_id).catch((): never[] => []), state.anagrafica_id);
     if (!data || !state.anagrafica_id || data.id === state.anagrafica_id) return null;
     return tr("La commessa {commessa} è intestata a {cliente}, la fattura a {destinatario}. Se non è voluto, cambia il cliente o scegli un'altra commessa.", { commessa: c.order_code ?? "", cliente: data.ragione_sociale ?? tr("un altro cliente"), destinatario: snap?.ragione_sociale ?? tr("un altro") });
   }

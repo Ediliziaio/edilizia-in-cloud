@@ -81334,5 +81334,8 @@ const dizionario: Dizionario = {
   "dal {da}, in corso": "seit {da}, in Arbeit",
   "dal {da}, senza chiusura registrata": "seit {da}, ohne erfassten Abschluss",
   "in ritardo di {durata}": "{durata} im Verzug",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Dieser Kunde hat mehrere Steuerdatensätze mit unterschiedlichen Daten. Wähle den richtigen:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Der Kunde hat mehrere Steuerdatensätze mit unterschiedlichen Daten: Wähle den richtigen in der Rechnung.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Die Rechnungen wurden nicht geladen. Prüfe die Verbindung und versuche es erneut.",
 };
 export default dizionario;

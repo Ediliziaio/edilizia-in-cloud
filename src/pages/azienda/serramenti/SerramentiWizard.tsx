@@ -416,15 +416,14 @@ export default function SerramentiWizard() {
         }
         if (urlOpportunityId) {
           patch.opportunita_id = urlOpportunityId;
-          const { data: opp } = await sb
+          const { data: opp, error: oppError } = await sb
             .from("marketing_opportunities")
-            .select("id, title, description")
+            .select("id, name")
             .eq("id", urlOpportunityId)
             .maybeSingle();
-          if (opp) {
-            patch.intervento_titolo = opp.title ?? null;
-            patch.intervento_sintesi = opp.description ?? null;
-          }
+          if (oppError) console.warn("[serramenti] opportunità non letta", oppError.message);
+          // Solo il nome: le note dell'opportunità sono interne e la sintesi si stampa sul preventivo.
+          if (opp?.name) patch.intervento_titolo = opp.name;
         }
         setForm((prev) => ({ ...prev, ...patch }));
         setDirty(Object.keys(patch).length > 0);

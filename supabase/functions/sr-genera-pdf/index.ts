@@ -394,15 +394,16 @@ Deno.serve(async (req: Request) => {
     // recapito dell'azienda, e nel documento non si stampa (richiesta di Renova, 05/10/2026).
     let consulente: { nome: string; ruolo: string | null; telefono: string | null; foto: string | null } | null = null;
     if (prog.consulente_id) {
-      const { data: cons } = await supabaseAdmin
+      const { data: cons, error: consError } = await supabaseAdmin
         .from("profiles")
-        .select("first_name, last_name, phone, role_interno, avatar_url")
+        .select("first_name, last_name, phone, avatar_url")
         .eq("id", prog.consulente_id)
         .maybeSingle();
+      if (consError) console.error("[sr-genera-pdf] consulente non leggibile:", consError.message);
       if (cons) {
         consulente = {
           nome: [cons.first_name, cons.last_name].filter(Boolean).join(" ") || "Consulente",
-          ruolo: cons.role_interno || "Consulente tecnico",
+          ruolo: "Consulente tecnico",
           telefono: cons.phone,
           foto: cons.avatar_url,
         };

@@ -14,6 +14,7 @@ import { sendSystemEmail, getCompanyAdminContact, formatEur, formatDateIt } from
 import { notificaInterna } from "../_shared/notificaInterna.ts";
 import { conMetriche } from "../_shared/withMetrics.ts";
 import { confermaPagamentoSms, SMS_CHECKOUT_TYPE } from "../_shared/smsCheckout.ts";
+import { abbonamentoFinito, registraAbbonamento } from "../_shared/registraAbbonamento.ts";
 
 const APP_BASE = "https://app.ediliziaincloud.com";
 
@@ -63,7 +64,7 @@ async function getCompanyByStripeCustomer(
   supabase: SupabaseClient,
   stripeCustomerId: string
 ) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("companies")
     // `name` serve a TUTTI gli avvisi che questa funzione alimenta: senza,
     // l'avviso di incasso arrivava con "Azienda: —" e oggetto "Incasso 127,00
@@ -72,7 +73,24 @@ async function getCompanyByStripeCustomer(
     .select("id, name, status, stripe_subscription_status")
     .eq("stripe_customer_id", stripeCustomerId)
     .maybeSingle();
+  // Una lettura fallita non è «azienda inesistente»: l'evento verrebbe archiviato come elaborato.
+  if (error) throw new Error(`Azienda del cliente Stripe non leggibile: ${error.message}`);
   return data;
+}
+
+/** Aggiorna l'azienda; se il database rifiuta, l'evento fallisce e Stripe lo riconsegna. */
+async function aggiornaAzienda(supabase: SupabaseClient, companyId: string, modifica: Record<string, unknown>) {
+  const { error } = await supabase.from("companies").update(modifica).eq("id", companyId);
+  if (error) throw new Error(`Aggiornamento dell'azienda fallito: ${error.message}`);
+}
+
+/** L'abbonamento com'è adesso su Stripe. Una risposta d'errore non è un abbonamento. */
+async function leggiAbbonamentoStripe(subscriptionId: string, stripeSecretKey: string) {
+  const res = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+    headers: { Authorization: `Bearer ${stripeSecretKey}` },
+  });
+  if (!res.ok) throw new Error(`Abbonamento non leggibile da Stripe (${res.status})`);
+  return await res.json();
 }
 
 async function upsertSubscriptionInvoice(
@@ -480,22 +498,21 @@ async function handleCheckoutCompleted(
       trial_ends_at: null,
     };
     if (planId) update.subscription_plan_id = planId;
-    await supabase.from("companies").update(update).eq("id", companyId);
+    await aggiornaAzienda(supabase, companyId, update);
 
     // Registro abbonamento canonico (pannello Abbonamento, MRR, cancellazione).
-    // Una riga attiva per azienda: pulisco le attive/in-prova e ne creo una.
+    // Una riga per azienda: si aggiorna quella che c'è, o si crea.
     if (planId) {
       const isYearly = session.metadata?.billing_period === "yearly";
       // Rinnovo provvisorio: +1 mese/anno da adesso. Il valore reale arriva subito
       // dopo via customer.subscription.created/updated (extractPeriod da Stripe) e
       // sovrascrive questo; nel frattempo la card Abbonamento mostra già la data.
-      const periodStart = new Date();
+      // Si parte dalla data della sessione, che è la stessa a ogni riconsegna dell'evento.
+      const periodStart = typeof session.created === "number" ? new Date(session.created * 1000) : new Date();
       const periodEnd = new Date(periodStart);
       if (isYearly) periodEnd.setFullYear(periodEnd.getFullYear() + 1);
       else periodEnd.setMonth(periodEnd.getMonth() + 1);
-      await supabase.from("company_subscriptions").delete()
-        .eq("company_id", companyId).in("status", ["active", "trialing"]);
-      await supabase.from("company_subscriptions").insert({
+      await registraAbbonamento(supabase, {
         company_id: companyId,
         plan_id: planId,
         billing_period: isYearly ? "yearly" : "monthly",
@@ -503,7 +520,8 @@ async function handleCheckoutCompleted(
         stripe_subscription_id: (session.subscription as string | null) ?? null,
         current_period_start: periodStart.toISOString(),
         current_period_end: periodEnd.toISOString(),
-      });
+        canceled_at: null,
+      }, { periodoProvvisorio: true });
     }
 
     // Salva la carta come default del customer (pmId null → la funzione la recupera).
@@ -789,57 +807,57 @@ async function handleCheckoutCompleted(
   const stripeCustomerId = session.customer;
   const stripeSubscriptionId = session.subscription;
 
-  await supabase
-    .from("companies")
-    .update({
-      stripe_customer_id: stripeCustomerId,
-      status: "active",
-      payment_method: "stripe",
-      stripe_subscription_status: "active",
-      payment_failure_count: 0,
-      dunning_status: "none",
-    })
-    .eq("id", companyId);
+  // Prima si legge l'abbonamento, poi si scrive: se Stripe non risponde l'evento si ripete da capo.
+  const sub = planId && stripeSubscriptionId
+    ? await leggiAbbonamentoStripe(stripeSubscriptionId, stripeSecretKey) : null;
+  // Evento riconsegnato quando l'abbonamento è già stato disdetto: non lo si riattiva.
+  if (abbonamentoFinito(sub?.status)) {
+    console.log(`[STRIPE] checkout ${session.id}: abbonamento ${stripeSubscriptionId} già finito, non riattivato`);
+    return;
+  }
 
-  if (planId && stripeSubscriptionId) {
-    const subRes = await fetch(
-      `https://api.stripe.com/v1/subscriptions/${stripeSubscriptionId}`,
-      { headers: { Authorization: `Bearer ${stripeSecretKey}` } }
-    );
-    const sub = await subRes.json();
+  await aggiornaAzienda(supabase, companyId, {
+    stripe_customer_id: stripeCustomerId,
+    status: "active",
+    payment_method: "stripe",
+    stripe_subscription_status: "active",
+    payment_failure_count: 0,
+    dunning_status: "none",
+  });
 
+  if (planId && stripeSubscriptionId && sub) {
     const period = getSubscriptionPeriod(sub);
-    await supabase.from("company_subscriptions").upsert(
-      {
-        company_id: companyId,
-        plan_id: planId,
-        status: "active",
-        stripe_subscription_id: stripeSubscriptionId,
-        billing_period: sub.items?.data?.[0]?.price?.recurring?.interval === "year" ? "yearly" : "monthly",
-        current_period_start: period.start,
-        current_period_end: period.end,
-        // Chi torna dopo una disdetta riusa la stessa riga: la vecchia data la farebbe sembrare ancora disdetta.
-        canceled_at: disdettaProgrammata(sub),
-      },
-      { onConflict: "company_id" }
-    );
+    await registraAbbonamento(supabase, {
+      company_id: companyId,
+      plan_id: planId,
+      status: "active",
+      stripe_subscription_id: stripeSubscriptionId,
+      billing_period: sub.items?.data?.[0]?.price?.recurring?.interval === "year" ? "yearly" : "monthly",
+      current_period_start: period.start,
+      current_period_end: period.end,
+      // Chi torna dopo una disdetta riusa la stessa riga: la vecchia data la farebbe sembrare ancora disdetta.
+      canceled_at: disdettaProgrammata(sub),
+    });
 
-    await supabase
-      .from("companies")
-      .update({ subscription_plan_id: planId })
-      .eq("id", companyId);
+    await aggiornaAzienda(supabase, companyId, { subscription_plan_id: planId });
   }
 
   // Unifica la carta: la stessa carta dell'abbonamento serve all'auto-ricarica crediti.
   await saveCardForAutoTopup(supabase, stripeSecretKey, companyId, (stripeCustomerId as string | null) ?? null, null);
 
-  await supabase.from("subscription_logs").insert({
-    company_id: companyId,
-    event_type: "payment_completed",
-    new_status: "active",
-    plan_id: planId || null,
-    notes: `Pagamento Stripe completato (${stripeSubscriptionId})`,
-  });
+  // Una riga sola nello storico, anche se l'evento viene riconsegnato.
+  const notaPagamento = `Pagamento Stripe completato (${stripeSubscriptionId})`;
+  const { data: giaScritto } = await supabase.from("subscription_logs").select("id")
+    .eq("company_id", companyId).eq("event_type", "payment_completed").eq("notes", notaPagamento).limit(1);
+  if (!giaScritto?.length) {
+    await supabase.from("subscription_logs").insert({
+      company_id: companyId,
+      event_type: "payment_completed",
+      new_status: "active",
+      plan_id: planId || null,
+      notes: notaPagamento,
+    });
+  }
 }
 
 async function syncWholesaleInvoice(supabase: SupabaseClient, stripe: Stripe, invoice: Stripe.Invoice) {
@@ -883,11 +901,7 @@ async function handleInvoicePaid(
     return;
   }
 
-  const subRes = await fetch(
-    `https://api.stripe.com/v1/subscriptions/${stripeSubscriptionId}`,
-    { headers: { Authorization: `Bearer ${stripeSecretKey}` } }
-  );
-  const sub = await subRes.json();
+  const sub = await leggiAbbonamentoStripe(stripeSubscriptionId, stripeSecretKey);
 
   // Rinnovo dell'add-on WhatsApp: periodo del piano e solleciti non c'entrano.
   const eAddon = await eAddonWhatsApp(supabase, company.id, stripeSubscriptionId, sub?.metadata ?? null);
@@ -901,7 +915,7 @@ async function handleInvoicePaid(
       ...(period.end ? { current_period_end: period.end } : {}),
     });
   } else if (!eAddon) {
-    await supabase
+    const { error: rinnovoError } = await supabase
       .from("company_subscriptions")
       .update({
         status: "active",
@@ -909,18 +923,16 @@ async function handleInvoicePaid(
         current_period_end: period.end,
       })
       .eq("company_id", company.id);
+    if (rinnovoError) throw new Error(`Rinnovo dell'abbonamento non registrato: ${rinnovoError.message}`);
 
     // Reset dunning on successful payment
-    await supabase
-      .from("companies")
-      .update({
-        stripe_subscription_status: "active",
-        payment_failure_count: 0,
-        dunning_status: "none",
-        last_payment_failure_at: null,
-        dunning_started_at: null,
-      })
-      .eq("id", company.id);
+    await aggiornaAzienda(supabase, company.id, {
+      stripe_subscription_status: "active",
+      payment_failure_count: 0,
+      dunning_status: "none",
+      last_payment_failure_at: null,
+      dunning_started_at: null,
+    });
   }
 
   const descrizioneFattura = eAddon
@@ -1224,19 +1236,17 @@ async function handleSubscriptionDeleted(
     return;
   }
 
-  await supabase
-    .from("companies")
-    .update({
-      status: "expired",
-      stripe_subscription_status: "canceled",
-      dunning_status: "churned",
-    })
-    .eq("id", company.id);
+  await aggiornaAzienda(supabase, company.id, {
+    status: "expired",
+    stripe_subscription_status: "canceled",
+    dunning_status: "churned",
+  });
 
-  await supabase
+  const { error: disdettaError } = await supabase
     .from("company_subscriptions")
     .update({ status: "canceled", canceled_at: new Date().toISOString() })
     .eq("company_id", company.id);
+  if (disdettaError) throw new Error(`Disdetta non registrata: ${disdettaError.message}`);
 
   await supabase.from("subscription_logs").insert({
     company_id: company.id,
@@ -1294,10 +1304,7 @@ async function handleSubscriptionUpdated(
   const previousStatus = (company as { stripe_subscription_status?: string })
     .stripe_subscription_status;
 
-  await supabase
-    .from("companies")
-    .update({ stripe_subscription_status: stripeStatus })
-    .eq("id", company.id);
+  await aggiornaAzienda(supabase, company.id, { stripe_subscription_status: stripeStatus });
 
   // Il piano segue il prezzo pagato, ma solo quando il prezzo cambia davvero: chi passa a un altro piano dal
   // portale Stripe deve ritrovarselo nell'app, chi rinnova un piano concordato a mano deve tenerselo.
@@ -1315,7 +1322,7 @@ async function handleSubscriptionUpdated(
   const period = getSubscriptionPeriod(subscription);
   const ciclo = cicloDellAbbonamento(subscription);
   if (period.end || period.start) {
-    await supabase
+    const { error: aggiornaError } = await supabase
       .from("company_subscriptions")
       .update({
         status: stripeStatus === "active" ? "active" : stripeStatus,
@@ -1327,6 +1334,7 @@ async function handleSubscriptionUpdated(
         ...(piano ? { plan_id: piano.id } : {}),
       })
       .eq("company_id", company.id);
+    if (aggiornaError) throw new Error(`Aggiornamento dell'abbonamento fallito: ${aggiornaError.message}`);
   }
 
   if (piano) {
@@ -1635,7 +1643,15 @@ Deno.serve(conMetriche("stripe-webhook", async (req) => {
       "customer.subscription.deleted",
     ];
     if (!wholesaleInvoice && CUSTOMER_SCOPED_EVENTS.includes(event.type) && customerId) {
-      const scopedCompany = await getCompanyByStripeCustomer(supabase, customerId);
+      let scopedCompany: Awaited<ReturnType<typeof getCompanyByStripeCustomer>>;
+      try {
+        scopedCompany = await getCompanyByStripeCustomer(supabase, customerId);
+      } catch (e) {
+        // Segnato «error», non lasciato «processing»: così la riconsegna di Stripe lo rilavora.
+        const motivo = (e as Error).message;
+        await logStripeEvent(supabase, event.id, event.type, companyId, event.data, "error", motivo);
+        return new Response(JSON.stringify({ received: false, error: motivo }), { status: 500, headers: secureHeaders });
+      }
       if (!scopedCompany) {
         await logStripeEvent(
           supabase, event.id, event.type, null, event.data,

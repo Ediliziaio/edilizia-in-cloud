@@ -41,138 +41,22 @@ async function fetchDestinatariReinvio(
   return { contacts, error: null };
 }
 
-async function claimCampaignOutboxJob(
-  adminClient: any,
-  job: {
-    companyId: string;
-    campaignId: string;
-    contactId: string;
-    recipient: string;
-    subject: string;
-    html: string;
-    fromAddress: string;
-    providerDomain: string | null;
-    headers: Record<string, string>;
-    metadata: Record<string, unknown>;
-    idempotencyKey: string;
-  },
-): Promise<{ id: string | null; shouldSend: boolean; attempts: number; maxAttempts: number }> {
-  const { data: existing } = await adminClient
-    .from("email_outbox")
-    .select("id, status, attempts, max_attempts, lease_until")
-    .eq("idempotency_key", job.idempotencyKey)
-    .maybeSingle();
-
-  if (existing?.status === "sent") {
-    return { id: existing.id, shouldSend: false, attempts: existing.attempts ?? 0, maxAttempts: existing.max_attempts ?? 5 };
+/**
+ * Chi ha già ricevuto la campagna sta in `email_logs`: è quello che la ripresa rilegge per non rispedire.
+ *
+ * Fino al 25/12/2026 c'era anche una presa in carico su `email_outbox`, scritta per una tabella che in
+ * produzione non è mai nata (colonne e stati diversi): falliva a ogni destinatario e l'invio partiva lo stesso,
+ * quindi non proteggeva da niente. Il doppio invio lo fermano il blocco sulla campagna e questo registro:
+ * per questo, se la riga non si scrive, si riprova e poi lo si dice.
+ */
+async function registraEsitoInvio(adminClient: any, riga: Record<string, unknown>): Promise<void> {
+  let motivo = "";
+  for (let tentativo = 0; tentativo < 2; tentativo++) {
+    const { error } = await adminClient.from("email_logs").insert(riga);
+    if (!error) return;
+    motivo = error.message;
   }
-
-  const nextAttempts = Number(existing?.attempts ?? 0) + 1;
-  const leaseUntil = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-  const payload = {
-    company_id: job.companyId,
-    stream: "marketing",
-    campaign_id: job.campaignId,
-    contact_id: job.contactId,
-    recipient: job.recipient,
-    subject: job.subject,
-    html: job.html,
-    template_name: "campaign_send",
-    sender_from: job.fromAddress,
-    provider_domain: job.providerDomain,
-    headers: job.headers,
-    metadata: job.metadata,
-    status: "processing",
-    attempts: nextAttempts,
-    max_attempts: Number(existing?.max_attempts ?? 5),
-    lease_until: leaseUntil,
-    locked_by: "send-email-campaign",
-    scheduled_at: new Date().toISOString(),
-    idempotency_key: job.idempotencyKey,
-  };
-
-  if (!existing?.id) {
-    const { data, error } = await adminClient
-      .from("email_outbox")
-      .insert(payload)
-      .select("id, attempts, max_attempts")
-      .single();
-    if (error) {
-      console.error("[send-email-campaign] email_outbox insert error:", error);
-      // 23505 = violazione UNIQUE su idempotency_key → un'invocazione
-      // concorrente ha già in carico questo destinatario: NON inviare (prima
-      // shouldSend=true vanificava l'idempotenza e produceva email doppie).
-      // Altri errori (transitori) restano shouldSend=true: meglio un raro
-      // duplicato che un'email persa.
-      const isDuplicate = (error as { code?: string }).code === "23505";
-      return { id: null, shouldSend: !isDuplicate, attempts: nextAttempts, maxAttempts: 5 };
-    }
-    return { id: data.id, shouldSend: true, attempts: data.attempts ?? nextAttempts, maxAttempts: data.max_attempts ?? 5 };
-  }
-
-  const { data, error } = await adminClient
-    .from("email_outbox")
-    .update(payload)
-    .eq("id", existing.id)
-    .neq("status", "sent")
-    .select("id, attempts, max_attempts")
-    .maybeSingle();
-  if (error) {
-    console.error("[send-email-campaign] email_outbox claim error:", error);
-  }
-  return {
-    id: data?.id ?? existing.id,
-    shouldSend: true,
-    attempts: data?.attempts ?? nextAttempts,
-    maxAttempts: data?.max_attempts ?? Number(existing?.max_attempts ?? 5),
-  };
-}
-
-async function finishCampaignOutboxJob(
-  adminClient: any,
-  job: {
-    id: string | null;
-    ok: boolean;
-    provider: string;
-    providerMessageId?: string | null;
-    errorMessage?: string | null;
-    attempts: number;
-    maxAttempts: number;
-    companyId: string;
-    campaignId: string;
-    recipient: string;
-    subject: string;
-    metadata: Record<string, unknown>;
-  },
-) {
-  if (!job.id) return;
-  const dead = !job.ok && job.attempts >= job.maxAttempts;
-  await adminClient
-    .from("email_outbox")
-    .update({
-      status: job.ok ? "sent" : dead ? "dead" : "failed",
-      provider: job.provider,
-      provider_message_id: job.providerMessageId ?? null,
-      last_error: job.errorMessage ?? null,
-      lease_until: null,
-      locked_by: null,
-      sent_at: job.ok ? new Date().toISOString() : null,
-    })
-    .eq("id", job.id);
-
-  if (dead) {
-    await adminClient.from("email_dead_letter").insert({
-      outbox_id: job.id,
-      company_id: job.companyId,
-      stream: "marketing",
-      campaign_id: job.campaignId,
-      recipient: job.recipient,
-      subject: job.subject,
-      attempts: job.attempts,
-      last_error: job.errorMessage ?? "Provider failure",
-      payload: job.metadata,
-    });
-  }
+  console.error(`[send-email-campaign] esito non registrato (campagna ${riga.campaign_id}, contatto ${riga.contact_id}, ${riga.status}): ${motivo}`);
 }
 
 Deno.serve(async (req) => {
@@ -574,7 +458,6 @@ Deno.serve(async (req) => {
     const BATCH_SIZE = Math.max(1, Math.min(Math.floor(Number(Deno.env.get("EMAIL_MARKETING_BATCH_SIZE")) || 50), 100, capacity));
 
     async function sendToContact(contact: any, abVariant?: string) {
-      let claimedOutbox: { id: string | null; attempts: number; maxAttempts: number } | null = null;
       try {
         // Determine subject based on variant
         const rawSubject = abVariant === "B" && campaign.ab_subject_b
@@ -628,24 +511,6 @@ Deno.serve(async (req) => {
           "List-Unsubscribe": unsubHeader,
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         };
-        const outbox = await claimCampaignOutboxJob(adminClient, {
-          companyId,
-          campaignId,
-          contactId: contact.id,
-          recipient: contact.email,
-          subject: emailSubject,
-          html,
-          fromAddress,
-          providerDomain: providerDomainForCampaign ?? customDomainForCampaign ?? settings.domain ?? null,
-          headers,
-          metadata: { ab_variant: abVariant ?? null, contact_id: contact.id },
-          idempotencyKey: `campaign:${campaignId}:contact:${contact.id}:variant:${abVariant ?? "A"}`,
-        });
-        claimedOutbox = outbox;
-        if (!outbox.shouldSend) {
-          return true;
-        }
-
         const result = await sendViaProviderWithFailover("marketing", settings, {
           from: fromAddress,
           replyTo: replyRoutes.get(contact.id) ?? campaignReplyTo,
@@ -662,23 +527,8 @@ Deno.serve(async (req) => {
         const providerUsed = result.providerUsed ?? settings.provider;
         const providerError = result.ok ? null : JSON.stringify(result.body);
 
-        await finishCampaignOutboxJob(adminClient, {
-          id: outbox.id,
-          ok: result.ok,
-          provider: providerUsed,
-          providerMessageId: result.providerMessageId ?? null,
-          errorMessage: providerError,
-          attempts: outbox.attempts,
-          maxAttempts: outbox.maxAttempts,
-          companyId,
-          campaignId,
-          recipient: contact.email,
-          subject: emailSubject,
-          metadata: { ab_variant: abVariant ?? null, contact_id: contact.id },
-        });
-
         // Log the send with A/B variant (email_logs tracks campaign open/click)
-        await adminClient.from("email_logs").insert({
+        await registraEsitoInvio(adminClient, {
           campaign_id: campaignId,
           contact_id: contact.id,
           company_id: companyId,
@@ -711,7 +561,7 @@ Deno.serve(async (req) => {
 
         return result.ok;
       } catch (err: any) {
-        await adminClient.from("email_logs").insert({
+        await registraEsitoInvio(adminClient, {
           campaign_id: campaignId,
           contact_id: contact.id,
           company_id: companyId,
@@ -723,21 +573,6 @@ Deno.serve(async (req) => {
           ...(abVariant ? { ab_variant: abVariant } : {}),
         });
         const fallbackSubject = abVariant === "B" && campaign.ab_subject_b ? campaign.ab_subject_b : campaign.subject || "Senza oggetto";
-        if (claimedOutbox?.id) {
-          await finishCampaignOutboxJob(adminClient, {
-            id: claimedOutbox.id,
-            ok: false,
-            provider: settings.provider,
-            errorMessage: err.message,
-            attempts: claimedOutbox.attempts,
-            maxAttempts: claimedOutbox.maxAttempts,
-            companyId,
-            campaignId,
-            recipient: contact.email,
-            subject: fallbackSubject,
-            metadata: { ab_variant: abVariant ?? null, contact_id: contact.id, provider_exception: true },
-          });
-        }
         await logEmailDelivery(adminClient, {
           company_id: companyId,
           recipient: contact.email,

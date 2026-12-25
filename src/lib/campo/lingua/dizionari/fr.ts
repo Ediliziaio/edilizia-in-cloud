@@ -81334,5 +81334,8 @@ const dizionario: Dizionario = {
   "dal {da}, in corso": "depuis le {da}, en cours",
   "dal {da}, senza chiusura registrata": "depuis le {da}, sans clôture enregistrée",
   "in ritardo di {durata}": "en retard de {durata}",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Ce client a plusieurs fiches fiscales avec des données différentes. Choisis la bonne :",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Le client a plusieurs fiches fiscales avec des données différentes : choisis la bonne dans la facture.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Les factures n'ont pas été chargées. Vérifiez la connexion et réessayez.",
 };
 export default dizionario;

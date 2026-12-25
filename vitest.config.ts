@@ -25,6 +25,6 @@ export default defineConfig({
   resolve: {
     dedupe: ["@radix-ui/react-focus-scope", "@radix-ui/react-dismissable-layer"],
     alias: { "https://esm.sh/@supabase/supabase-js@2": "@supabase/supabase-js", "https://esm.sh/pdf-lib@1.17.1": "pdf-lib",
-      "https://esm.sh/fontkit@2.0.4": "fontkit", "npm:jspdf@4.2.1": "jspdf", "@": path.resolve(__dirname, "./src") },
+      "https://esm.sh/fontkit@2.0.4": "fontkit", "npm:jspdf@4.2.1": "jspdf", "npm:stripe@14": path.resolve(__dirname, "./src/test/helpers/stripeFinto.ts"), "@": path.resolve(__dirname, "./src") },
   },
 });

@@ -20,6 +20,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreateDocumento } from "@/hooks/useDocumentiFiscali";
 import { useLinkFatturaOrdine } from "@/hooks/billing/useFatturaOrdineLink";
+import { useSchedaFiscaleCliente } from "@/hooks/useSchedaFiscaleCliente";
+import { SceltaSchedaFiscale } from "@/components/fatturazione/SceltaSchedaFiscale";
 import type { ClienteSnapshot } from "@/types/fatturazione";
 import { useRigheComposer, type RigaComposerItem } from "@/components/orders/RigheComposer";
 import { CAUSALI_TRASPORTO } from "@/lib/ddt/causaliTrasporto";
@@ -99,34 +101,9 @@ export function CreaDDTDialog({
   });
 
   // ── Fetch matching anagrafica ────────────────────────────────
-  const { data: matchedAnagrafica } = useQuery({
-    queryKey: ["anagrafica-match", customerId, companyId],
-    enabled: open && !!customerId && !!companyId,
-    queryFn: async () => {
-      const { data: byClienteId } = await supabase
-        .from("anagrafiche_native")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("cliente_id", customerId!)
-        .maybeSingle();
-      if (byClienteId) return byClienteId;
-
-      if (customerName) {
-        const parts = customerName.trim().split(/\s+/);
-        if (parts.length >= 2) {
-          const { data: byName } = await supabase
-            .from("anagrafiche_native")
-            .select("*")
-            .eq("company_id", companyId!)
-            .or(`ragione_sociale.ilike.%${customerName}%,and(nome.ilike.%${parts[0]}%,cognome.ilike.%${parts[parts.length - 1]}%)`)
-            .limit(1)
-            .maybeSingle();
-          if (byName) return byName;
-        }
-      }
-      return null;
-    },
-  });
+  // Mai per nome: un omonimo intesterebbe il documento alla persona sbagliata.
+  const schedaFiscale = useSchedaFiscaleCliente(companyId, customerId, open);
+  const matchedAnagrafica = schedaFiscale.scheda;
 
   // ── Composizione righe flessibile (articoli selezionabili + righe libere) ──
   const { righe: previewRighe, totals, node: composerNode } = useRigheComposer({
@@ -139,6 +116,7 @@ export function CreaDDTDialog({
   const linkMutation = useLinkFatturaOrdine();
 
   const handleCreaDDT = () => {
+    if (schedaFiscale.ferma) return;
     // P2 FIX: blocca creazione DDT vuoto (non conforme normativo).
     if (previewRighe.length === 0) {
       toast.error(t("Impossibile creare una bolla senza righe"), {
@@ -238,6 +216,7 @@ export function CreaDDTDialog({
           <User className="h-4 w-4 text-muted-foreground shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium truncate">{customerName}</p>
+            <SceltaSchedaFiscale stato={schedaFiscale} />
             {matchedAnagrafica ? (
               <div className="flex items-center gap-1.5 mt-0.5">
                 <Check className="h-3 w-3 text-green-600" />
@@ -246,7 +225,7 @@ export function CreaDDTDialog({
                   {matchedAnagrafica.partita_iva && ` · P.IVA ${matchedAnagrafica.partita_iva}`}
                 </span>
               </div>
-            ) : (
+            ) : !schedaFiscale.ferma && (
               <span className="text-xs text-orange-800">
                 {t("Anagrafica non trovata — potrai selezionarla nell'editor")}
               </span>
@@ -335,7 +314,7 @@ export function CreaDDTDialog({
           </Button>
           <Button
             onClick={handleCreaDDT}
-            disabled={createMutation.isPending || previewRighe.length === 0}
+            disabled={createMutation.isPending || schedaFiscale.ferma || previewRighe.length === 0}
           >
             {createMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
