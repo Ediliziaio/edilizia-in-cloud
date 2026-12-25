@@ -50,7 +50,7 @@ export function PreparaGiornata({ voci }: { voci: VocePrepara[] }) {
           <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />Prepara<span className="-ml-0.5 max-sm:sr-only"> la giornata</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64" onCloseAutoFocus={(e) => {
+      <DropdownMenuContent align="start" collisionPadding={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto" onCloseAutoFocus={(e) => {
         const esegui = dopo.current;
         dopo.current = null;
         if (esegui) { e.preventDefault(); esegui(); }
