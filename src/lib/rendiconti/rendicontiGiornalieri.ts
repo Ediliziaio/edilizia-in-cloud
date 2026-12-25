@@ -507,10 +507,14 @@ const numeroIt = (n: number) => String(Math.round(n * 100) / 100).replace(".", "
  * Le ore digitate nella quantità dell'unità della voce, come fa il database (`private.quantita_per_unita`):
  * giornata e uomo_giorno 0,5 fino a 4 h, 1 oltre; ora = le ore; altre unità 1 da controllare.
  */
+const UNITA_ORE = new Set(["ora", "ore", "h", "hh", "nore", "nr ore", "ora/e", "oreuomo", "ore uomo", "h uomo"]);
+const UNITA_GIORNATE = new Set(["giornata", "giornate", "giorno", "giorni", "gg", "g", "uomo_giorno", "uomo/giorno", "uomogiorno", "ug"]);
+
 export function oreInUnitaVoce(ore: number, unita: string | null | undefined): { unita: string; quantita: number; avviso: string | null } {
   const u = (unita || "ora").trim();
-  if (unitaLavoro(u) === "ora") return { unita: "ora", quantita: ore, avviso: null };
-  if (unitaLavoro(u) === "giornata") {
+  const chiave = u.toLowerCase().replace(/\./g, "").trim();
+  if (UNITA_ORE.has(chiave) || unitaLavoro(u) === "ora") return { unita: "ora", quantita: ore, avviso: null };
+  if (UNITA_GIORNATE.has(chiave) || unitaLavoro(u) === "giornata") {
     const quantita = ore <= 4 ? 0.5 : 1;
     return { unita: u, quantita, avviso: `Nel listino è a ${u}: ${numeroIt(ore)} h = ${numeroIt(quantita)}` };
   }

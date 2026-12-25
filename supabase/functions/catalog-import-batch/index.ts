@@ -360,6 +360,8 @@ async function importFamilies(
       prezzo_base_acquisto: num(r.cost),
       vat_rate: num(r.vat_rate),
       unit_of_measure: str(r.unit),
+      // La colonna che la ricerca e il rendiconto leggono; vuota = non si tocca.
+      codice: codice || null,
     };
     const match = riconosci(nome, codice);
     if (match.ambiguo) {
