@@ -22,7 +22,7 @@ export function TestataPlanimetrie({ indietro, titolo, sottotitolo, azioni, comp
   if (telefono) return <TestataScheda titolo={titolo} azioni={azioni} sotto={!compatta && sottotitolo ? <span>{sottotitolo}</span> : undefined}
     indietro={indietro ? { etichetta: t("Indietro"), onClick: () => naviga(indietro) } : undefined} />;
   return (
-    <div className={`flex flex-wrap items-start gap-3${compatta ? " max-md:flex-nowrap max-md:items-center max-md:gap-1.5" : ""}`}>
+    <div className={`flex flex-wrap ${compatta ? "items-center gap-x-1.5 gap-y-1 max-md:flex-nowrap" : "items-start gap-3"}`}>
       {indietro && <Button asChild variant="ghost" size="icon" className={`shrink-0${frecciaSoloComputer ? " max-md:hidden" : ""}`} aria-label={t("Indietro")}>
         <Link to={indietro}>
           <ArrowLeft className="h-5 w-5" />
@@ -30,9 +30,9 @@ export function TestataPlanimetrie({ indietro, titolo, sottotitolo, azioni, comp
       </Button>}
       {/* Larghezza minima del titolo: sotto, i pulsanti vanno a capo. Senza, a ~800 px
           i cinque pulsanti lo schiacciavano a «Dem / o ·…» (23/11/2026). */}
-      <div className={`min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:min-w-[18rem] sm:basis-0${compatta ? " max-md:basis-auto" : ""}${titoloSoloComputer ? " max-md:sr-only" : ""}`}>
-        <h1 className={`break-words text-2xl font-bold leading-tight text-foreground max-md:text-lg${compatta ? " line-clamp-1" : " line-clamp-2"}`}>{titolo}</h1>
-        {sottotitolo && <p className={`text-sm text-muted-foreground max-md:text-xs${compatta ? " max-md:hidden" : ""}`}>{sottotitolo}</p>}
+      <div className={`min-w-0 flex-1 ${compatta ? "basis-0 sm:min-w-[9rem] max-md:basis-auto" : "basis-[calc(100%-3.5rem)] sm:min-w-[18rem] sm:basis-0"}${titoloSoloComputer ? " max-md:sr-only" : ""}`}>
+        <h1 className={`break-words font-bold leading-tight text-foreground ${compatta ? "line-clamp-1 text-base" : "line-clamp-2 text-2xl max-md:text-lg"}`}>{titolo}</h1>
+        {sottotitolo && <p className={`text-muted-foreground ${compatta ? "truncate text-xs max-md:hidden" : "text-sm max-md:text-xs"}`}>{sottotitolo}</p>}
       </div>
       {azioni && <div className={`flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0${compatta ? " max-md:w-auto max-md:shrink-0 max-md:flex-nowrap" : ""}${titoloSoloComputer ? " max-md:min-w-0 max-md:flex-1" : ""}`}>{azioni}</div>}
     </div>

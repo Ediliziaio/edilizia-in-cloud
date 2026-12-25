@@ -152,7 +152,7 @@ export function PiantaProgettoWorkspace({ documento, titolo, livello, ambito, no
         <div className="min-w-0">
           <h2 className="text-base font-semibold leading-tight">{vista === "3d" && inVisita ? t("Visita dell’edificio") : livelloVista.nome}</h2>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{mostraBozza ? mostraBozza.nomeVariante : nomeAmbito}</p>
-          {bozzaInterni && !mostraBozza && <span role="status" className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900 dark:bg-amber-950/35 dark:text-amber-200 motion-safe:animate-in motion-safe:fade-in-0">
+          {bozzaInterni && !mostraBozza && <span role="status" className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-orange-50 px-2 py-1 text-xs font-medium text-orange-900 dark:bg-orange-950/35 dark:text-orange-200 motion-safe:animate-in motion-safe:fade-in-0">
             <PenLine aria-hidden className="size-3"/>{t("Modifiche 3D da salvare")}
           </span>}
         </div>

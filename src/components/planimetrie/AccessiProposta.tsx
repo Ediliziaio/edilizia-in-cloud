@@ -11,7 +11,7 @@ export function AccessiProposta({accessi,className}: {accessi:Array<EsitoAccesso
     <ul className="mt-2 divide-y text-xs">
       {accessi.map(a=><li key={a.localeId} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 py-1.5">
         <span className="font-medium">{a.nome}{(a.dettaglio || a.piano) && <span className="ml-1 font-normal text-muted-foreground">· {[a.dettaglio, a.piano].filter(Boolean).join(" · ")}</span>}</span>
-        <span className={cn("font-medium",a.esito==="collegato" ? "text-teal-800 dark:text-teal-200" : "text-amber-800 dark:text-amber-200")}>{nomeEsitoAccesso(a.esito)}</span>
+        <span className={cn("font-medium",a.esito==="collegato" ? "text-teal-800 dark:text-teal-200" : "text-orange-800 dark:text-orange-200")}>{nomeEsitoAccesso(a.esito)}</span>
       </li>)}
     </ul>
     <p className="mt-1 text-[11px] text-muted-foreground">{t("Le porte e i varchi disegnati mostrano i collegamenti interni. Registra il percorso dalla strada e gli eventuali passaggi tra piani nel fascicolo.")}</p>

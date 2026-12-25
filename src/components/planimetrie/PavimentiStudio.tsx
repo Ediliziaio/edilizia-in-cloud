@@ -116,7 +116,7 @@ function Dettaglio({
     limite = leggiPrezzoEuro(budget);
   if (r.quantita === null || r.riscontroScaduto || r.quantificazioneSospesa)
     return (
-      <p className="mt-3 text-amber-800">
+      <p className="mt-3 text-orange-800">
         {t("Verifica prima la misura di posa.")}
       </p>
     );
@@ -193,7 +193,7 @@ function Dettaglio({
         {t("Lo sfrido è il materiale in più per tagli e scarti. Si applica solo all’acquisto.")}{" "}
         {mostra(mq)} m² + {mostra(sfrido!)}% = {mostra(quantita)} m².
       </p>}
-      {(fornitura?.misuraConfermata || fornitura?.riscontroScaduto) && <p className="text-xs text-amber-800">{conservaMisura
+      {(fornitura?.misuraConfermata || fornitura?.riscontroScaduto) && <p className="text-xs text-orange-800">{conservaMisura
         ? t("La fornitura usa la quantità confermata manualmente.")
         : t("La quantità manuale resta nello storico. Verifica la nuova quantità calcolata prima di emettere il preventivo.")}</p>}
       {!valido ? (
@@ -227,7 +227,7 @@ function Dettaglio({
           </div>
           {limite !== null && quotato && (
             <p
-              className={`border-t pt-2 font-medium sm:col-span-3 ${totale > limite ? "text-amber-800 dark:text-amber-300" : "text-foreground"}`}
+              className={`border-t pt-2 font-medium sm:col-span-3 ${totale > limite ? "text-orange-800 dark:text-orange-300" : "text-foreground"}`}
             >
               {totale > limite
                 ? t("Oltre budget di")
@@ -265,7 +265,7 @@ function Dettaglio({
         </details>
       )}
       {parziale && (
-        <p className="text-xs text-amber-800 dark:text-amber-300">
+        <p className="text-xs text-orange-800 dark:text-orange-300">
           {t("Il totale è incompleto.")} {acquisto === null && t("Manca il prezzo del materiale.")}{" "}
           {lavoro === null && t("Manca il prezzo della posa.")}{" "}
           {t("Altre voci da quotare")} · {altre.daQuotare} · {t("Da misurare")}{" "}

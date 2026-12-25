@@ -409,7 +409,7 @@ function EditorRenderStanza() {
         currentStep={passo}
         accent="blue"
       />
-      {renderDaVerificare && <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+      {renderDaVerificare && <p className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-950">
         {t("L’inquadratura è pronta da esplorare. Verifica la tavola prima di generare il render.")}{" "}
         <Link to={percorsoPianta + "&sezione=verifica"} className="font-semibold underline underline-offset-2">{t("Apri le verifiche")}</Link>
       </p>}

@@ -21,7 +21,7 @@ export function UltimePiante({ companyId }: { companyId: string }) {
     </div>
     <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4">{ultime.map((p) => <li key={p.id}>
       <Link to={percorsiPlanimetrie.modifica(p.id)} className="block overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <AnteprimaPianta anteprima={anteprime.data?.[p.id]} titolo={p.titolo} caricando={anteprime.isLoading} compact className="h-24 p-2" />
+        <AnteprimaPianta anteprima={anteprime.data?.[p.id]} titolo={p.titolo} caricando={anteprime.isLoading} vuota={!p.stanze && !p.tavola} compact className="h-24 p-2" />
         <span className="block border-t px-3 py-2">
           <span className="block truncate text-sm font-medium">{p.titolo}</span>
           <span className="block text-xs text-muted-foreground">{new Date(p.updated_at).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" })}</span>

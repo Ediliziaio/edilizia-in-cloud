@@ -138,6 +138,17 @@ export default function RenderPlanimetrieHub() {
     }
   };
 
+  const sceltaVista = (
+    <div className="inline-flex gap-0.5 rounded-lg border bg-background p-0.5" role="group" aria-label={t("Visualizzazione dell'archivio")}>
+      {([["griglia", "Vista griglia", Grid2X2], ["elenco", "Vista elenco", List]] as const).map(([id, nome, Icona]) => (
+        <button key={id} type="button" aria-label={t(nome)} title={t(nome)} aria-pressed={vista === id} onClick={() => cambiaVista(id)}
+          className={cn("flex h-8 w-9 items-center justify-center rounded-md transition-colors", vista === id ? "bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-200" : "text-muted-foreground hover:text-foreground")}>
+          <Icona className="h-4 w-4" />
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <PaginaAzienda titolo={t("Planimetrie")} icona={LayoutPanelTop}
       azioni={<>
@@ -154,38 +165,7 @@ export default function RenderPlanimetrieHub() {
       )}>
       <p className="sr-only">{t("Disegni 2D, viste 3D e render organizzati per progetto.")}</p>
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">{t("I tuoi progetti")}</h2>
-          </div>
-          <div
-            className="inline-flex gap-0.5 rounded-lg bg-muted/60 p-0.5"
-            aria-label={t("Visualizzazione dell'archivio")}
-          >
-            <Button
-              variant={vista === "griglia" ? "secondary" : "ghost"}
-              size="sm"
-              aria-label={t("Vista griglia")}
-              aria-pressed={vista === "griglia"}
-              onClick={() => cambiaVista("griglia")}
-              className={cn(BOTTONE_SECONDARIO, "h-7")}
-            >
-              <Grid2X2 />
-              {t("Griglia")}
-            </Button>
-            <Button
-              variant={vista === "elenco" ? "secondary" : "ghost"}
-              size="sm"
-              aria-label={t("Vista elenco")}
-              aria-pressed={vista === "elenco"}
-              onClick={() => cambiaVista("elenco")}
-              className={cn(BOTTONE_SECONDARIO, "h-7")}
-            >
-              <List />
-              {t("Elenco")}
-            </Button>
-          </div>
-        </div>
+        <h2 className="sr-only">{t("I tuoi progetti")}</h2>
         {piante.length > 0 && (
           <FiltriPiante
             value={filtri}
@@ -196,6 +176,7 @@ export default function RenderPlanimetrieHub() {
             companyId={effectiveCompany?.id}
             accessi={accessiCollegamenti(permessi)}
             risultati={filtrate.length}
+            fine={sceltaVista}
           />
         )}
         {anteprime.isError && (
@@ -225,9 +206,9 @@ export default function RenderPlanimetrieHub() {
           </div>
         )}
         {isLoading ? (
-          <div className="space-y-2">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-24 w-full" />
+          <div className={vista === "griglia" ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : "space-y-2"}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Skeleton key={i} className={vista === "griglia" ? "h-[340px] w-full rounded-xl" : "h-24 w-full"} />
             ))}
           </div>
         ) : error ? (
@@ -276,8 +257,8 @@ export default function RenderPlanimetrieHub() {
             <div
               className={
                 vista === "griglia"
-                  ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-                  : "space-y-3"
+                  ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                  : "divide-y overflow-hidden rounded-xl border bg-card"
               }
             >
               {visibili.map((p) => (

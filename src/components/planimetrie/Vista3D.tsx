@@ -987,7 +987,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
           <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={occupato || !!errore} onClick={() => videoGiro()}
             title={tr("Un giro intorno di 12 secondi, da questa inquadratura")}><Clapperboard className="size-4" />{occupato ? tr("Registro…") : tr("Video del giro")}</Button>
         </>}
-        {avvisoMedia && <p role="status" className="basis-full text-xs text-amber-800 dark:text-amber-200">{avvisoMedia}</p>}
+        {avvisoMedia && <p role="status" className="basis-full text-xs text-orange-800 dark:text-orange-200">{avvisoMedia}</p>}
         {!inVisita && !schemaCanali && !!pianta.pavimentoRadiante?.length &&
           <Button type="button" size="sm" variant={impianti ? "secondary" : "outline"} aria-pressed={impianti}
             className="gap-1.5" onClick={() => setImpianti(v => !v)}><Cable className="size-4" />{tr("Impianti")}</Button>}
@@ -1264,7 +1264,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
         </Button>}
       </div>
       {scena.avvisi.length > 0 && <details className="rounded-lg border bg-muted/30 px-3 py-2 text-xs">
-        <summary className="cursor-pointer font-medium text-amber-800 dark:text-amber-200">{tr("Verifiche sul modello · {n}", { n: scena.avvisi.length })}</summary>
+        <summary className="cursor-pointer font-medium text-orange-800 dark:text-orange-200">{tr("Verifiche sul modello · {n}", { n: scena.avvisi.length })}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
           {scena.avvisi.map((a, i) => <li key={i}>{a}</li>)}
         </ul>

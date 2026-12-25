@@ -113,7 +113,7 @@ function ConfrontoFoto({ lavoro, esito }: { lavoro: Inquadratura; esito?: Esito 
         {esito.riscontri.map(r => <li key={r.nome + r.dato} className="min-w-0 text-sm">
           <span className="font-medium">{r.nome}</span>
           <span className="block text-muted-foreground">{r.dato}</span>
-          {r.avviso && <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">{r.avviso}</p>}
+          {r.avviso && <p className="mt-1 text-xs text-orange-800 dark:text-orange-300">{r.avviso}</p>}
         </li>)}
       </ul>
     </section>}
@@ -330,7 +330,7 @@ export default function RenderCasaDialog({ documento, vista, propostaId, modo = 
             : <Button size="sm" disabled={!letto || !daFare.length} onClick={avvia}>{t("Genera viste")} · {daFare.length} · {costo} {t("crediti")}</Button>}
           {pronte > 0 && <Button size="sm" variant="outline" disabled={scaricando} onClick={() => void scaricaConfronti()}><Download className="size-4" />{scaricando ? t("Preparo i file…") : t("Scarica viste pronte")}</Button>}
         </div>
-        {avviso && <p role="alert" className="text-sm text-amber-800">{avviso} {!letto && <Button variant="outline" onClick={()=>{avvisa("");riprovaLettura(n=>n+1)}}>{t("Rileggi archivio")}</Button>}</p>}
+        {avviso && <p role="alert" className="text-sm text-orange-800">{avviso} {!letto && <Button variant="outline" onClick={()=>{avvisa("");riprovaLettura(n=>n+1)}}>{t("Rileggi archivio")}</Button>}</p>}
         {!occupato && pronte < lavori.length && <details open={!pronte} className="max-h-[28dvh] shrink-0 overflow-auto rounded-lg border p-3 text-sm">
           <summary className="cursor-pointer font-medium">{t("Scegli le viste da generare")} · {daFare.length}</summary>
           <div className="my-2 flex flex-wrap gap-2">

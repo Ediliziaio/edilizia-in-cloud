@@ -42,7 +42,7 @@ export function RilievoGuidatoDialog({ documento, livelloId, onChiudi, onApplica
       {righe.length === 3 && <Button size="sm" variant="ghost" onClick={() => setRighe(v => v.slice(0, 2))}>{t("Rimuovi terza misura")}</Button>}
       {risultato && ("errore" in risultato ? <p role="alert" className="text-sm text-destructive">{t(risultato.errore)}</p> : <div className="space-y-2 rounded border p-3 text-sm" role="status">
         <p>{t("Fattore di scala")} × {numero(risultato.fattore)}</p>
-        {risultato.confronti.map((c,i) => <p key={c.muroId} className={c.coerente ? "" : "font-medium text-amber-800"}>
+        {risultato.confronti.map((c,i) => <p key={c.muroId} className={c.coerente ? "" : "font-medium text-orange-800"}>
           {t("Misura")} {i+1} · {numero(c.previstaCm/100)} m · {t("scarto")} {numero(c.scartoCm)} cm
         </p>)}
         {!risultato.documento && <p>{t("Le misure non concordano. Controlla i riferimenti o la deformazione della foto prima di applicare una scala unica.")}</p>}

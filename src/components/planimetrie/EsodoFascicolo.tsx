@@ -44,7 +44,7 @@ export function EsodoFascicolo(props: Props) {
           p.livello.id === piano.livello.id && "border-primary/70 bg-primary/10 text-primary hover:bg-primary/10")}
         onClick={() => setLivelloId(p.livello.id)}>
         <span className="flex flex-col"><span>{p.livello.nome}</span>
-          <span className={cn("text-xs font-normal text-muted-foreground", p.stato === "da_rinnovare" && "font-medium text-amber-800 dark:text-amber-200")}>{STATI_ESODO[p.stato]}</span>
+          <span className={cn("text-xs font-normal text-muted-foreground", p.stato === "da_rinnovare" && "font-medium text-orange-800 dark:text-orange-200")}>{STATI_ESODO[p.stato]}</span>
         </span>
       </Button>)}
     </div>
@@ -140,7 +140,7 @@ function EsodoPiano({ documento, dati, varianteId, oggi, onModifica, onPdf, pian
         esodo={{ tracciati: modifica ? tracciati : prima?.tracciati ?? [], daRinnovare: !modifica && stato === "da_rinnovare" }}
         onPunto={modifica ? aggiungiPunto : undefined} />
       <div className="space-y-2 border-t p-3 text-sm">
-        {stato === "da_rinnovare" && <p className="font-medium text-amber-800 dark:text-amber-200">{tr("Verifica riaperta · la traccia in arancione viene dal riscontro precedente.")}</p>}
+        {stato === "da_rinnovare" && <p className="font-medium text-orange-800 dark:text-orange-200">{tr("Verifica riaperta · la traccia in arancione viene dal riscontro precedente.")}</p>}
         {prima?.simulazione && <p className="text-muted-foreground">{tr("Tracciato di simulazione · da verificare sulle tavole e sul posto.")}</p>}
         {fonte && <div className="flex flex-wrap items-center gap-x-2">
           <span>{fonte.url ? <FonteLink url={fonte.url}>{fonte.titolo}</FonteLink> : fonte.titolo}</span>

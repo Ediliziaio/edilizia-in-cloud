@@ -35,10 +35,10 @@ export function LegendaImpianti({ metri, radianteMq, mancano, mancanoPerUnita, n
       </button>;
     })}
     {!reti.length && !mancano.length && <p className="flex h-7 items-center px-2 text-muted-foreground">{t("Posa simboli impianto o aggiungi un pavimento radiante.")}</p>}
-    {mancano.length > 0 && <p className="shrink-0 px-2 py-1 text-amber-800">{t("Da aggiungere:")} {mancano.map((m, i) => {
+    {mancano.length > 0 && <p className="shrink-0 px-2 py-1 text-orange-800">{t("Da aggiungere:")} {mancano.map((m, i) => {
       const unita = mancanoPerUnita.filter(v => v.partenza === m).map(v => v.unita);
       return <Fragment key={m}>{i > 0 && ", "}{CATALOGO.filter(v => PEZZI_PARTENZA[m].includes(v.tipo)).map((voce, j) => <Fragment key={voce.tipo}>
-        {j > 0 && ` ${t("oppure")} `}{onPosa ? <button type="button" className="font-medium underline underline-offset-2 hover:text-amber-950"
+        {j > 0 && ` ${t("oppure")} `}{onPosa ? <button type="button" className="font-medium underline underline-offset-2 hover:text-orange-950"
           title={t("Scegli e poi clicca sul foglio per posarlo.")} onClick={() => onPosa(voce)}>{t(voce.nome)}</button> : t(voce.nome)}
       </Fragment>)}{unita.length > 0 && ` (${unita.join(", ")})`}</Fragment>;
     })}</p>}

@@ -62,13 +62,13 @@ export function RiepilogoProgetto({ documento, ambito, companyId, onStudio }: {
             {conLegenda && <th className="text-right font-medium">{t("Legenda S.U.")}</th>}</tr></thead>
           <tbody className="divide-y">{r.unita.map((u) => <tr key={u.nome}>
             <td className="py-1.5 font-medium">{u.nome}</td>
-            <td className={u.tipo === "Da completare" ? "text-amber-800 dark:text-amber-200" : undefined}>{t(u.tipo)}<span className="block text-xs text-muted-foreground">{u.bagni === 1 ? t("1 bagno") : t("{n} bagni", { n: u.bagni })} · {t("{n} stanze", { n: u.stanze })}
+            <td className={u.tipo === "Da completare" ? "text-orange-800 dark:text-orange-200" : undefined}>{t(u.tipo)}<span className="block text-xs text-muted-foreground">{u.bagni === 1 ? t("1 bagno") : t("{n} bagni", { n: u.bagni })} · {t("{n} stanze", { n: u.stanze })}
               {u.dichiarata?.tipo && u.dichiarata.tipo.toLowerCase() !== u.tipo.toLowerCase() && <> · {t("legenda: {tipo}", { tipo: u.dichiarata.tipo })}</>}</span></td>
             <td className="text-xs">{u.piani.join(", ") || "—"}</td>
             <td className="text-right tabular-nums">{mq(u.nettaMq)}</td>
             {conLegenda && <td className="text-right tabular-nums">{u.dichiarata?.suMq !== undefined ? <>
               {mq(u.dichiarata.suMq)}
-              {u.scartoMq !== undefined && <span className={`block text-xs ${u.torna ? "text-emerald-700 dark:text-emerald-300" : "text-amber-800 dark:text-amber-200"}`}>
+              {u.scartoMq !== undefined && <span className={`block text-xs ${u.torna ? "text-emerald-700 dark:text-emerald-300" : "text-orange-800 dark:text-orange-200"}`}>
                 {u.torna ? t("torna") : u.scartoMq < 0 ? t("mancano {mq}", { mq: mq(-u.scartoMq) }) : t("{mq} in più", { mq: mq(u.scartoMq) })}</span>}
             </> : "—"}</td>}
           </tr>)}</tbody>

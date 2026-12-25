@@ -171,7 +171,7 @@ export function PercorsoProgetto(p: Props) {
         : k === "disegno" || k === "impianti"
           ? !!p.editor
           : true;
-  function comando(k: Passo, primario = false) {
+  function comando(k: Passo, primario = false, nelMenu = false) {
     const [Icona, titolo] = etichette[k];
     const correggi = primario && k === "disegno" && verifica.correzioni.length > 0;
     const nome = correggi ? t("Correggi il disegno") : titolo;
@@ -194,7 +194,7 @@ export function PercorsoProgetto(p: Props) {
         type="button"
         className={primario ? "gap-2" : "justify-start gap-2"}
         size="sm"
-        variant={primario ? "default" : "outline"}
+        variant={primario ? "default" : nelMenu ? "ghost" : "outline"}
         asChild={!!link}
         disabled={impedito(k)}
         onClick={link ? undefined : () => p.azione(k)}
@@ -206,9 +206,8 @@ export function PercorsoProgetto(p: Props) {
   return (
     <section
       aria-label={t("Guida al progetto")}
-      className="rounded-xl border bg-card p-3 sm:p-4"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border bg-card p-2 sm:pr-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
         <div
           role="group"
           aria-label={t("Obiettivo")}
@@ -235,6 +234,26 @@ export function PercorsoProgetto(p: Props) {
               </Button>
             ))}
         </div>
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className="sr-only">
+            {p.nomeAmbito} · {ambito}
+          </h3>
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {motivo}
+          </p>
+          {presentazione && disponibili && p.render && (
+            <p className="text-xs text-muted-foreground">
+              {t("Render AI del piano")} · {p.render.pronti}/{p.interni.length}{" "}
+              {t("ambienti pronti")} · {p.render.attivi} {t("in corso")}
+            </p>
+          )}
+          {n > 0 && (
+            <p className="text-xs text-orange-700 dark:text-orange-400">
+              {n} {t("controlli aperti per il computo e il PDF definitivo")}
+            </p>
+          )}
+        </div>
+      <div className="flex flex-wrap items-center gap-2">
         {costi && unica && !p.variante && (
           <Button type="button" size="sm" className="gap-2" disabled={p.bozza} onClick={() => p.scegliVariante(unica[0])}>
             {t("Passa a {nome}", { nome: unica[1] })}<ArrowRight className="size-4" />
@@ -243,7 +262,7 @@ export function PercorsoProgetto(p: Props) {
         {costi && varianti && !unica && !p.variante && (
           <select
             aria-label={t("Variante per il computo")}
-            className="max-w-full rounded-lg border bg-background p-2 text-sm"
+            className="max-w-full h-9 rounded-md border bg-background px-2 text-sm"
             value=""
             disabled={p.bozza}
             onChange={(e) => p.scegliVariante(e.target.value)}
@@ -258,10 +277,10 @@ export function PercorsoProgetto(p: Props) {
             ))}
           </select>
         )}
-        {disponibili && (!costi || p.variante) && (
+        {disponibili && (presentazione || (costi && p.variante)) && (
           <select
             aria-label={costi ? t("Ambiente da preventivare") : t("Ambiente per 3D e riprese")}
-            className="max-w-full rounded-lg border bg-background p-2 text-sm"
+            className="max-w-full h-9 rounded-md border bg-background px-2 text-sm"
             value={scelta ? p.locale : ""}
             onChange={(e) => p.seleziona(e.target.value)}
           >
@@ -275,27 +294,6 @@ export function PercorsoProgetto(p: Props) {
             ))}
           </select>
         )}
-      </div>
-      <div className="my-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-60">
-          <h3 className="break-words text-sm font-semibold">
-            {p.nomeAmbito} · {ambito}
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-            {motivo}
-          </p>
-          {p.media && !costi && disponibili && p.render && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("Render AI del piano")} · {p.render.pronti}/{p.interni.length}{" "}
-              {t("ambienti pronti")} · {p.render.attivi} {t("in corso")}
-            </p>
-          )}
-          {n > 0 && (
-            <p className="text-xs text-amber-800 dark:text-amber-300">
-              {n} {t("controlli aperti per il computo e il PDF definitivo")}
-            </p>
-          )}
-        </div>
         {costi && p.computoPiano && !bloccoCosti && !p.bozza && <Button asChild size="sm">
           <Link to={p.computoPiano}><ClipboardList className="size-4"/>{t("Apri computo del piano")}</Link>
         </Button>}
@@ -312,19 +310,22 @@ export function PercorsoProgetto(p: Props) {
         {!(costi && !p.variante && varianti && verifica.ok) &&
           !impedito(prossimo) &&
           comando(prossimo, !(prossimo === "computo" && p.computoPiano))}
-      </div>
-      <details className="border-t pt-2" key={attivo}>
-        <summary className="cursor-pointer text-sm font-medium">
+      {/* Si apre sopra la pagina: il disegno sotto non si sposta. Si chiude scegliendo, o uscendo dal riquadro. */}
+      <details className="relative" key={attivo}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false; }}
+        onKeyDown={(e) => { if (e.key === "Escape") e.currentTarget.open = false; }}>
+        <summary className="flex h-9 cursor-pointer list-none items-center rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
           {t("Altre azioni")}
           <ChevronDown className="ml-1 inline size-4" />
         </summary>
+        <div tabIndex={-1} className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-3rem)] rounded-lg border bg-popover p-2 shadow-lg outline-none max-sm:left-0 max-sm:right-auto">
         <nav
           aria-label={t("Fasi del progetto")}
-          className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-0.5"
         >
           {percorsi[attivo]
             .filter((k) => mostra(k) && (k !== prossimo || impedito(k)))
-            .map((k) => comando(k))}
+            .map((k) => comando(k, false, true))}
         </nav>
         {scelta && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -333,7 +334,9 @@ export function PercorsoProgetto(p: Props) {
             )}
           </p>
         )}
+        </div>
       </details>
+      </div>
     </section>
   );
 }

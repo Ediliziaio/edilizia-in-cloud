@@ -76,9 +76,10 @@ describe("Archivio planimetrie con anteprime e azioni contestuali", () => {
           .getByRole("link", { name: "Apri Villa Rossi" })
           .getAttribute("href"),
       ).toContain("torna=");
-      fireEvent.click(
-        screen.getByRole("button", { name: "Associa Villa Rossi" }),
-      );
+      // Il cliente c'è già: i collegamenti si cambiano dal menu, senza un secondo invito.
+      expect(screen.queryByRole("button", { name: "Associa Villa Rossi" })).not.toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni per Villa Rossi" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "Collegamenti" }));
       expect(onAssocia).toHaveBeenCalledOnce();
       expect(
         screen.queryByText(/Crea cliente|Crea preventivo|Crea commessa/),
@@ -99,10 +100,20 @@ describe("Archivio planimetrie con anteprime e azioni contestuali", () => {
     expect(screen.getByText("Versione 3")).toBeInTheDocument();
     expect(screen.queryByText(/m²/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Apri progetto Villa Rossi" }),
+      screen.getByRole("link", { name: "Apri Villa Rossi" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Associa Villa Rossi" }),
     ).not.toBeInTheDocument();
+  });
+  it("senza cliente né commessa invita a collegarla", () => {
+    const onAssocia = vi.fn();
+    render(
+      <MemoryRouter>
+        <PlanimetriaProjectCard pianta={{ ...pianta, customer_id: null }} anteprima={preview} loading={false} list={false} returnTo="/azienda/planimetrie" onAssocia={onAssocia} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Associa Villa Rossi" }));
+    expect(onAssocia).toHaveBeenCalledOnce();
   });
 });

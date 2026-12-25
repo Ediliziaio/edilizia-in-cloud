@@ -12,7 +12,7 @@ import { confrontaSuperficiLegenda, leggiSuperficiLegenda, type SuperficieLegend
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ClipboardList, Crop, FileUp, Loader2, MessageSquareText, PenLine, Ruler, ScanLine, Wand2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, Crop, FileUp, LayoutPanelTop, Loader2, MessageSquareText, PenLine, Ruler, ScanLine, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { cn } from "@/lib/utils";
 import { scalaDalleSuperfici } from "@/lib/planimetrie/scalaDalleSuperfici";
+import { ModelliPianta } from "@/components/planimetrie/ModelliPianta";
 import { EditorConSalvataggio } from "@/components/planimetrie/editor/EditorConSalvataggio";
 import { TestataPlanimetrie } from "@/components/planimetrie/render/TestataPlanimetrie";
 import { leggiMisura } from "@/components/planimetrie/editor/misure";
@@ -108,11 +109,13 @@ function quotaInCentimetri(testo: string): number | null {
   return Number.isSafeInteger(cm) ? cm : null;
 }
 
+// Prima le tre strade di sempre, poi le due per chi ha già le misure. «costo» si legge prima di scegliere.
 const ORIGINI = [
-  {modo:"documento",titolo:"Una foto o un PDF",icona:FileUp},
-  {modo:"testo",titolo:"Le misure delle stanze",icona:MessageSquareText},
-  {modo:"sopralluogo",titolo:"Un sopralluogo",icona:ClipboardList},
-  {modo:"disegno",titolo:"Niente: disegno da zero",icona:PenLine},
+  {modo:"documento",titolo:"Una foto o un PDF",icona:FileUp,costo:"1 credito con l’AI, gratis se la ricalchi tu"},
+  {modo:"disegno",titolo:"Niente: disegno da zero",icona:PenLine,costo:"Gratis"},
+  {modo:"modello",titolo:"Un modello da adattare",icona:LayoutPanelTop,costo:"Gratis"},
+  {modo:"testo",titolo:"Le misure delle stanze",icona:MessageSquareText,costo:"Gratis, 1 credito se la prepara l’AI"},
+  {modo:"sopralluogo",titolo:"Un sopralluogo",icona:ClipboardList,costo:"Gratis, 1 credito se la prepara l’AI"},
 ] as const;
 
 const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -201,8 +204,8 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
   return <div className="mx-auto max-w-5xl space-y-5 pb-12 sm:space-y-6">
     <TestataPlanimetrie frecciaSoloComputer indietro={modo ? per.percorso() : per.indietro} titolo={t(TITOLO_NUOVA)}
       sottotitolo={modo ? undefined : t("Che cosa hai in mano?")}/>
-    <nav aria-label={t("Origine della planimetria")} className={modo ? "flex gap-1.5 overflow-x-auto pb-1" : "grid gap-2.5 md:grid-cols-4"}>
-      {ORIGINI.map(({modo:valore,titolo,icona:Icona})=>{
+    <nav aria-label={t("Origine della planimetria")} className={modo ? "flex gap-1.5 overflow-x-auto pb-1" : "grid gap-2.5 md:grid-cols-6"}>
+      {ORIGINI.map(({modo:valore,titolo,icona:Icona,costo})=>{
         const attiva=modo===valore;
         if (modo) return <Link key={valore} to={per.percorso(valore)} aria-current={attiva ? "page" : undefined}
           className={cn("flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -211,16 +214,19 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
         </Link>;
         const descrizione=valore==="documento" ? (dwgDisponibile() ? t("Anche un DWG. L’AI legge la pianta e prepara la bozza.") : t("L’AI legge la pianta e prepara la bozza."))
           : valore==="disegno" ? t("Apri il foglio bianco e traccia muri e stanze.")
+          : valore==="modello" ? t("Parti da un appartamento già disegnato e cambia muri e misure.")
           : valore==="testo" ? t("Scrivile come in un messaggio: «Cucina 3,20 × 4,10».") : t("Rilievo, schizzo o scheda salvata");
         return <Link key={valore} to={per.percorso(valore)}
-          className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex-col md:items-start md:p-4">
+          className={cn("flex min-w-0 items-start gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:p-4",
+            valore==="testo" || valore==="sopralluogo" ? "md:col-span-3" : "md:col-span-2 md:flex-col")}>
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <Icona className="h-5 w-5" aria-hidden="true"/>
           </span>
           <span className="min-w-0">
             <span className="block text-sm font-semibold">{t(titolo)}</span>
             <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{descrizione}</span>
-            {per.intervento?.[3]===valore && <span className="text-xs font-medium text-primary">{t("Consigliato")}</span>}
+            <span className="mt-1.5 block text-xs font-medium text-foreground/70">{t(costo)}</span>
+            {per.intervento?.[3]===valore && <span className="mt-1 block text-xs font-semibold text-orange-700 dark:text-orange-300">{t("Consigliato per questo lavoro")}</span>}
           </span>
         </Link>;
       })}
@@ -235,7 +241,9 @@ function NuovaPiantaAzienda({ companyId, modo, per, fileIniziale, onSalvata }: {
     </div>}
     {!modo && <UltimePiante companyId={companyId} />}
     {modo && per.collega && <ContestoNuovaPianta companyId={companyId} commessa={per.collegamenti?.orderId ?? null} cliente={per.collegamenti?.customerId ?? null} onCambia={per.collega} />}
-    {modo && <ChiediPianta companyId={companyId} modo={modo} orderId={per.collegamenti?.orderId} sopralluogo={per.sopralluogo}
+    {modo === "modello" && <ModelliPianta onScegli={(titolo, documento) => setImportata({ documento, origine: "manuale", titolo,
+      sottotitolo: t("Editor · Da un modello"), avvisi: [t("Le misure sono quelle del modello: correggile con quelle vere prima di usare le quantità.")] })} />}
+    {modo && modo !== "modello" && <ChiediPianta companyId={companyId} modo={modo} orderId={per.collegamenti?.orderId} sopralluogo={per.sopralluogo}
       percorsoDisegno={per.percorso("disegno")} onPronta={setGenerata} onImportata={setImportata} />}
   </div>;
 }

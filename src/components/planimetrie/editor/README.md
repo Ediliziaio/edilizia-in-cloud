@@ -41,7 +41,7 @@ Ingresso e uscita del componente sono il documento della fase 1:
   `calcolaQuantita` (fase 1): gli stessi che userà il computo.
 - **Stanze che si chiudono da sole**: tre o quattro pareti che fanno un giro diventano
   una stanza; una parete che taglia una stanza la divide in due.
-- **Da controllare**: i problemi di `controllaPlanimetria` in parole semplici; un clic
+- **Da sistemare** (`DaSistemare.tsx`, anche in basso a sinistra sul disegno): i problemi di `controllaPlanimetria` in parole semplici; un clic
   porta all'oggetto.
 - **Com'è oggi / Progetto**: nel progetto le pareti di oggi non si spostano: si
   demoliscono (gialle, un secondo clic le rimette) e quelle nuove nascono rosse.

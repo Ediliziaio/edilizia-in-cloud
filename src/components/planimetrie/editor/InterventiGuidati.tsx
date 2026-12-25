@@ -82,7 +82,7 @@ export function InterventiGuidati({documento, variante, locali, iniziale, costi,
       {costi && studio && studio.righe.length>0 && <section className="space-y-2 border-t pt-3 text-sm">
         <p className="font-semibold">{t("Lavorazioni della variante")} · {studio.righe.length}</p>
         <p>{t("Da misurare")} · {studio.righe.filter(r=>r.quantita===null).length} · {t("Da quotare")} · {(fonti ? conPrezziProposti(studio.righe,fonti) : studio.righe).filter(r=>r.prezzo?.unita!==r.unita).length}</p>
-        {!!sospeso && <p className="text-amber-800">{t("Verifica scala, contorni e spostamenti nello studio prima del computo.")}</p>}
+        {!!sospeso && <p className="text-orange-800">{t("Verifica scala, contorni e spostamenti nello studio prima del computo.")}</p>}
         {costi.blocco && <p role="status">{t(costi.blocco)}</p>}
         {!modifica && <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={!!costi.blocco} onClick={()=>avanti("studio")}>{t("Salva e verifica i costi")} <ArrowRight/></Button>

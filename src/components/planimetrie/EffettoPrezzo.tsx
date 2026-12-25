@@ -20,7 +20,7 @@ export function EffettoPrezzo({ effetti, collegati }: { effetti: EffettoComputo[
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className={cambia ? (totale >= 0 ? "border-amber-400 text-amber-800" : "border-emerald-400 text-emerald-800") : ""}>
+        <Button variant="outline" size="sm" className={cambia ? (totale >= 0 ? "border-orange-400 text-orange-800" : "border-emerald-400 text-emerald-800") : ""}>
           <Calculator className="mr-1.5 h-4 w-4" />
           {cambia ? tr("Prezzo {voce}", { voce: euro(totale) }) : tr("Computo invariato")}
         </Button>
@@ -40,7 +40,7 @@ export function EffettoPrezzo({ effetti, collegati }: { effetti: EffettoComputo[
               <span className="truncate font-medium">{e.computo.titolo}</span>
               <span className="shrink-0 font-semibold tabular-nums">{euro(e.totale)}</span>
             </div>
-            {e.computo.stato === "contrattuale" && <p className="text-[11px] text-amber-700">{tr("Contrattuale: la differenza andrà in una perizia di variante.")}</p>}
+            {e.computo.stato === "contrattuale" && <p className="text-[11px] text-orange-700">{tr("Contrattuale: la differenza andrà in una perizia di variante.")}</p>}
             <ul className="space-y-0.5 text-xs">
               {e.righe.slice(0, 12).map((r) => (
                 <li key={r.riga.id} className="flex justify-between gap-2">

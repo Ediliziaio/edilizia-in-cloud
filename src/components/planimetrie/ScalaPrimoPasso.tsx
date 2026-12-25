@@ -38,10 +38,10 @@ export function ScalaPrimoPasso({ documento, livelloId, solaLettura, onAggiorna,
       }) } : calibraDaMisuraLocale(documento, piano.id, locale.id, asse, cm).documento);
     } catch (e) { setErrore(e instanceof Error ? e.message : t("Misura non valida.")); }
   };
-  return <section aria-label={t("Prima cosa: la scala")} className="space-y-2 rounded-lg border border-amber-300 bg-white p-3 text-xs">
+  return <section aria-label={t("Prima cosa: la scala")} className="space-y-2 rounded-lg border border-orange-300 bg-white p-3 text-xs">
     <p className="text-sm font-semibold">{t("Prima cosa: la scala")}{documento.livelli.length > 1 && piano ? ` · ${piano.nome}` : ""}</p>
     {/* Scritta la misura, qui si legge cosa cambia: sotto il pulsante finirebbe fuori dallo schermo. */}
-    <p aria-live="polite" className={!valida ? "text-muted-foreground" : uguale ? "font-medium text-emerald-800" : "font-medium text-amber-900"}>{!valida || !locale ? t("Scrivi una misura che conosci: da quella dipendono tutte le altre.") : uguale ? t("Torna: il disegno resta com’è.")
+    <p aria-live="polite" className={!valida ? "text-muted-foreground" : uguale ? "font-medium text-emerald-800" : "font-medium text-orange-900"}>{!valida || !locale ? t("Scrivi una misura che conosci: da quella dipendono tutte le altre.") : uguale ? t("Torna: il disegno resta com’è.")
       : t("Tutto il piano si ridimensiona: {nome} passa da {prima} a {dopo} mq.", { nome: locale.nome, prima: numero(areaPoligono(locale.contorno) / 10000), dopo: numero(areaPoligono(locale.contorno) / 10000 * (cm / attuale) ** 2) })}</p>
     {!sulPosto ? onVerificaScala && <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={onVerificaScala}>{t("Verifica scala del modello")}</Button> : !solaLettura && <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (valida) conferma(); }}>
       {locali.length > 1 && <label className="block">{t("Stanza")}<select className="mt-1 block h-8 w-full rounded border bg-white px-1.5" value={locale.id} onChange={e => { setLocaleId(e.target.value); setErrore(null); }}>{locali.map(l => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>}

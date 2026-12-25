@@ -166,7 +166,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-semibold">{t("Verifica tavola · {nome}", { nome: String(livello.nome ?? "") })}</h2>
-          <span className={cn("rounded-full px-2 py-0.5 text-xs", calibrata ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-950")}>{calibrata ? t("Scala impostata") : bozzaIndicativa || piano.riscontroScala?.stato === "da_verificare" ? t("Scala indicativa") : t("Scala da impostare")}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs", calibrata ? "bg-emerald-50 text-emerald-800" : "bg-orange-50 text-orange-950")}>{calibrata ? t("Scala impostata") : bozzaIndicativa || piano.riscontroScala?.stato === "da_verificare" ? t("Scala indicativa") : t("Scala da impostare")}</span>
         </div>
         <p className="mt-0.5 text-sm text-muted-foreground">{lettura ? t("{daVerificare} da verificare · {inseriti} aggiunti al disegno", { daVerificare, inseriti })
           : t("Evidenzia possibili muri, aperture, scale ed etichette sulla tavola originale.")}</p>
@@ -235,7 +235,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
             <img src={tavola} alt={t("Tavola originale · {nome}", { nome: String(livello.nome ?? "") })} className="block h-auto w-full" draggable={false}/>
             {visibili.filter(e => !strumento || e.stato === "inserito").map((e) => <button key={e.id} type="button" onClick={() => seleziona(e)} aria-label={t("Mostra sulla tavola {e}", { e: String(nomeProposta(e) ?? "") })} aria-pressed={e.id === attiva} tabIndex={strumento ? -1 : undefined}
               className={cn("absolute min-h-2 min-w-2 rounded-sm border transition-colors focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white",
-                e.stato === "inserito" ? "border-emerald-700 bg-emerald-400/15 hover:bg-emerald-400/40" : "border-amber-700/80 bg-amber-300/20 hover:bg-amber-400/45",
+                e.stato === "inserito" ? "border-emerald-700 bg-emerald-400/15 hover:bg-emerald-400/40" : "border-orange-700/80 bg-orange-300/20 hover:bg-orange-400/45",
                 e.id === attiva && "z-10 border-2 ring-2 ring-blue-700 ring-offset-1", strumento && "pointer-events-none")}
               style={{ left: `${e.zona.x * 100}%`, top: `${e.zona.y * 100}%`, width: `${e.zona.larghezza * 100}%`, height: `${e.zona.altezza * 100}%` }} />)}
             {strumento && <button type="button" className="absolute inset-0 z-30 cursor-crosshair focus-visible:outline focus-visible:outline-primary"
@@ -268,7 +268,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
               onClick={() => setFiltro(tipo)}>{t(FILTRI[tipo])} {quanti}</Button>;
           })}
         </div>
-        {!calibrata && puoScrivere && <p className="rounded-lg bg-amber-50 p-2.5 text-xs text-amber-950">{bozzaIndicativa
+        {!calibrata && puoScrivere && <p className="rounded-lg bg-orange-50 p-2.5 text-xs text-orange-950">{bozzaIndicativa
           ? t("Per usare le quantità, prima verifica la scala della bozza.")
           : t("Puoi impostare una quota nota nell’editor o iniziare una bozza in scala indicativa.")}</p>}
         {selezionata && <div className="space-y-2 rounded-lg border bg-muted/35 p-2.5">
@@ -288,7 +288,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
               : selezionata.tipo === "terrazzo" ? t("Controlla che il contorno delimiti uno spazio esterno praticabile. Confermandolo aggiungi un terrazzo modificabile alla pianta.")
               : selezionata.tipo === "scala" ? t("Verifica rampa, verso e dislivello sul disegno.")
               : t("Verifica posizione e dimensioni rispetto alla tavola.")}</p>
-            {localeSuperficie?.superficieDichiarataMq != null && localeSuperficie.superficieDichiarataMq !== selezionata.superficieMq && <p className="text-xs text-amber-800">{t("Sostituisce la superficie indicata di {mq} m².", { mq: localeSuperficie.superficieDichiarataMq.toLocaleString("it-IT") })}</p>}
+            {localeSuperficie?.superficieDichiarataMq != null && localeSuperficie.superficieDichiarataMq !== selezionata.superficieMq && <p className="text-xs text-orange-800">{t("Sostituisce la superficie indicata di {mq} m².", { mq: localeSuperficie.superficieDichiarataMq.toLocaleString("it-IT") })}</p>}
             {puoScrivere && <div className="flex flex-wrap gap-1.5">
               <Button type="button" size="sm" onClick={() => esamina("inserito")} disabled={(selezionata.tipo === "superficie" ? !localeSuperficie : !puoTracciare) || occupato}>{selezionata.tipo === "superficie" ? t("Conferma superficie") : bozzaIndicativa ? t("Aggiungi alla bozza") : t("Conferma e aggiungi")}</Button>
               <Button type="button" size="sm" variant="outline" onClick={() => esamina("scartato")} disabled={occupato}>{t("Scarta")}</Button>
@@ -298,7 +298,7 @@ export function LetturaAssistitaTavola({ documento, livello, tavola, id, version
         <ul className="max-h-64 space-y-1 overflow-y-auto" aria-label={t("Proposte sulla tavola")}>
           {visibili.map((e) => <li key={e.id}>
             <Button type="button" size="sm" variant={attiva === e.id ? "secondary" : "ghost"} className="h-auto min-h-8 w-full justify-start gap-2 whitespace-normal px-2 py-1.5 text-left" onClick={() => seleziona(e)} aria-pressed={attiva === e.id}>
-              {e.stato === "inserito" ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />}
+              {e.stato === "inserito" ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" /> : <span className="h-2 w-2 shrink-0 rounded-full bg-orange-500" aria-hidden="true" />}
               {nomeProposta(e)}
             </Button>
           </li>)}
