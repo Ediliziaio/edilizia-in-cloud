@@ -4,13 +4,15 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const crediti = vi.hoisted(() => ({ saldo: 12 as number | null, illimitati: false, esauriti: false }));
+const schermo = vi.hoisted(() => ({ telefono: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => schermo.telefono }));
 vi.mock("@/components/render/guscio/useCreditiRender", () => ({ useCreditiRender: () => crediti }));
 
 import { AvvisoCrediti, PiedeScelte, RiepilogoScelte, SezioniScelte } from "@/components/render/guscio/GuscioRender";
 import { ErroreRender } from "@/components/render/guscio/EsitoRender";
 
 afterEach(cleanup);
-beforeEach(() => Object.assign(crediti, { saldo: 12, illimitati: false, esauriti: false }));
+beforeEach(() => { schermo.telefono = false; Object.assign(crediti, { saldo: 12, illimitati: false, esauriti: false }); });
 
 const piede = (motivo: string | null = null) => {
   const onGenera = vi.fn();
@@ -70,4 +72,23 @@ it("l'attesa scaduta non promette il credito indietro: il render può ancora arr
   rerender(<ErroreRender scaduto messaggio="Troppo tempo" onRiprova={vi.fn()} onScelte={vi.fn()} />);
   expect(screen.getByRole("alert")).toHaveTextContent("guarda in Archivio prima di riprovare");
   expect(screen.getByRole("alert")).not.toHaveTextContent("non consuma il credito");
+});
+
+it("da telefono c'è un pulsante pieno per volta: «Avanti», e «Genera» all'ultima sezione", () => {
+  schermo.telefono = true;
+  const avanti = vi.fn(), genera = vi.fn();
+  const { rerender } = render(<PiedeScelte onIndietro={vi.fn()} onGenera={genera} avanti={{ nome: "Riepilogo", onClick: avanti }} />);
+  expect(screen.queryByRole("button", { name: /Genera render/ })).toBeNull();
+  expect(screen.getByText("Costa 1 credito, ne hai 12")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Avanti: Riepilogo" }));
+  expect(avanti).toHaveBeenCalledTimes(1);
+  expect(genera).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Genera subito" }));
+  expect(genera).toHaveBeenCalledTimes(1);
+  // Manca una scelta: si va avanti, ma non si genera.
+  rerender(<PiedeScelte onIndietro={vi.fn()} onGenera={genera} motivo="Scegli il colore del telaio." avanti={{ nome: "Riepilogo", onClick: avanti }} />);
+  expect(screen.queryByRole("button", { name: "Genera subito" })).toBeNull();
+  rerender(<PiedeScelte onIndietro={vi.fn()} onGenera={genera} />);
+  expect(screen.getByRole("button", { name: /Genera render/ })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: /Avanti/ })).toBeNull();
 });

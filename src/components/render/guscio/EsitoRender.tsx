@@ -56,7 +56,7 @@ export function ErroreRender({ titolo, messaggio, scaduto, onRiprova, onScelte }
       <p className="text-xs text-muted-foreground">{scaduto
         ? t("Foto e scelte sono ancora qui. Il render può ancora arrivare: guarda in Archivio prima di riprovare, così non usi un altro credito.")
         : t("Foto e scelte sono ancora qui. Un render non riuscito non consuma il credito.")}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 max-md:flex-col max-md:[&>button]:h-11">
         <Button onClick={onRiprova} className="gap-2 bg-orange-600 text-white hover:bg-orange-700"><RefreshCw className="h-4 w-4" />{t("Riprova")}</Button>
         <Button variant="outline" onClick={onScelte} className="gap-2"><SlidersHorizontal className="h-4 w-4" />{t("Modifica scelte")}</Button>
         <Button variant="ghost" size="sm" onClick={() => void copia()}>{t("Copia dettagli")}</Button>
@@ -105,17 +105,17 @@ export function AzioniRisultato({ prima, dopo, nome, titolo, contatto, sessioneI
   };
   const pieno = !telefono && !dopoErrore && !!contactId;
   const preventivo = (
-    <Button onClick={inPreventivo} disabled={!contactId} variant={pieno ? "default" : "outline"} className={pieno ? "w-full gap-2 bg-orange-600 text-white hover:bg-orange-700" : "w-full gap-2"}>
+    <Button onClick={inPreventivo} disabled={!contactId} variant={pieno ? "default" : "outline"} className={pieno ? "w-full gap-2 bg-orange-600 text-white hover:bg-orange-700" : "w-full gap-2 max-md:h-11"}>
       <FileText className="h-4 w-4" />{contactId ? t("Metti nel preventivo") : t("Collega un contatto per il preventivo")}
     </Button>
   );
   return (
     <>
       {!dopoErrore && <p role="status" className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="h-4 w-4 text-green-600" />{t("Render completato")}</p>}
-      {telefono && <MandaRenderMobile resultUrl={dopo} nomeFile={nome} className="w-full" />}
+      {telefono && <MandaRenderMobile resultUrl={dopo} nomeFile={nome} className="h-12 w-full text-base" />}
       <RenderCrmLinker contactId={contactId} opportunityId={contatto.opportunityId} onContactChange={contatto.onContactChange} onOpportunityChange={contatto.onOpportunityChange} />
       {preventivo}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 max-md:[&_button]:h-11">
         <Button variant="outline" className="gap-2" onClick={() => void scarica()} disabled={scarico}>
           {scarico ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica")}
         </Button>

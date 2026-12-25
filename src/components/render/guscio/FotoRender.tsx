@@ -75,7 +75,7 @@ export function FotoRender({ anteprima, meta, titolo, suggerimento, onFoto, disa
             <img src={anteprima} alt={titolo} className="mx-auto block max-h-[36dvh] w-full rounded-xl border bg-muted object-contain md:max-h-[68dvh]" />
           )}
           {!disabled && (
-            <Button type="button" variant="outline" size="sm" className="mt-2 h-8 gap-1.5 text-xs" onClick={() => galleria.current?.click()} disabled={leggo}>
+            <Button type="button" variant="outline" size="sm" className="mt-2 h-8 gap-1.5 text-xs max-md:h-11 max-md:text-sm" onClick={() => galleria.current?.click()} disabled={leggo}>
               {leggo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}{t("Cambia foto")}
             </Button>
           )}
@@ -102,7 +102,7 @@ export function FotoRender({ anteprima, meta, titolo, suggerimento, onFoto, disa
             </span>
           </button>
           {telefono && (
-            <Button type="button" variant="outline" className="w-full gap-2" onClick={() => galleria.current?.click()} disabled={leggo}>
+            <Button type="button" variant="outline" className="w-full gap-2 max-md:h-12" onClick={() => galleria.current?.click()} disabled={leggo}>
               <Images className="h-4 w-4" />{t("Scegli dalla galleria")}
             </Button>
           )}
@@ -142,7 +142,7 @@ export function InizioRender({ titolo, consigli, onAvanti, pronto, inCorso, chil
           </ul>
         </div>
       )}
-      <Button className="w-full gap-2 bg-orange-600 text-white hover:bg-orange-700" onClick={onAvanti} disabled={!pronto || inCorso}>
+      <Button className="w-full gap-2 bg-orange-600 text-white hover:bg-orange-700 max-md:h-12 max-md:text-base" onClick={onAvanti} disabled={!pronto || inCorso}>
         {inCorso && <Loader2 className="h-4 w-4 animate-spin" />}
         {inCorso ? t("Carico la foto…") : t("Vai alle scelte")}
       </Button>
@@ -159,7 +159,7 @@ export function StatoLettura({ inCorso, errore, pronta, onRiprova }: { inCorso: 
   if (errore) return (
     <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
       <span className="min-w-0 flex-1" title={errore}>{t("Non ho letto bene la foto. Puoi generare lo stesso, oppure riprovare.")}</span>
-      {onRiprova && <Button variant="outline" size="sm" className="h-7 text-xs" onClick={onRiprova}>{t("Riprova analisi")}</Button>}
+      {onRiprova && <Button variant="outline" size="sm" className="h-7 text-xs max-md:h-11 max-md:text-sm" onClick={onRiprova}>{t("Riprova analisi")}</Button>}
     </div>
   );
   return pronta ? <p className="text-xs text-muted-foreground">{pronta}</p> : null;

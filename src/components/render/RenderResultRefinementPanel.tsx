@@ -141,7 +141,7 @@ export function RenderResultRefinementPanel({
   const groups = useMemo(() => Array.from(new Set(choices.map((item) => item.group))), [choices]);
 
   const [history,remember]=useState<string[]>([])
-  const suggestions=noteValue!==undefined&&onNoteChange&&<div className="flex flex-wrap gap-1">
+  const suggestions=noteValue!==undefined&&onNoteChange&&<div className="flex flex-wrap gap-1 max-md:gap-2 max-md:[&_button]:h-11">
     {["Schiarisci la finitura","Rendi la superficie più opaca","Mantieni i colori originali","Ripristina gli elementi sullo sfondo"].map(request=><Button key={request} type="button" size="sm" variant="outline" disabled={disabled||noteValue.includes(request)} onClick={()=>{
       remember([...history.slice(-9),noteValue])
       onNoteChange([noteValue.trim(),request+". Lascia invariato il resto."].filter(Boolean).join(" "))}}>{t(request)}</Button>)}
