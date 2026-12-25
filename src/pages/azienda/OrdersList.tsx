@@ -172,7 +172,7 @@ function OrdersListInner() {
   const orderPerms = usePermissions();
   const { isNative } = useBillingMode();
   const { toast } = useToast();
-  const { remainingOrders, currentPlan } = useSubscriptionLimits();
+  const { remainingOrders, currentPlan } = useSubscriptionLimits({ includeUsageCounts: "orders" });
   const [searchParams, setSearchParams] = useSearchParams();
   const isCommercialistaMode = searchParams.get("commercialistaMode") === "1";
   const appaltatoreEnabled = useAppaltatoreModuleEnabled();

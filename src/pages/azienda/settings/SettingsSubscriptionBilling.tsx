@@ -1011,7 +1011,7 @@ function AutoTopupFailureBanner() {
 
 export default function SettingsSubscriptionBilling() {
   const t = useT();
-  const { isScopriPlan, isLoading: limitsLoading } = useSubscriptionLimits();
+  const { isScopriPlan, isLoading: limitsLoading } = useSubscriptionLimits({ includeUsageCounts: false });
   const permissions = usePermissions();
   const canManagePlan = permissions.isAdmin;
   // Dal telefono l'abbonamento non si attiva, non si paga e non si rinnova:

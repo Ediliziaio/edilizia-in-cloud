@@ -140,7 +140,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const queryClient = useQueryClient();
   const permessi = usePermissions();
   const { onlyAssignedWork: onlyAssigned, canViewCosts } = permessi;
-  const { canCreateOrder, isScopriPlan, currentPlan, remainingOrders } = useSubscriptionLimits();
+  const { canCreateOrder, isScopriPlan, currentPlan, remainingOrders } = useSubscriptionLimits({ includeUsageCounts: "orders" });
   const track = useTrack();
 
   // ── Prefill da preventivo (?quote_id): additivo, attivo solo se presente ──

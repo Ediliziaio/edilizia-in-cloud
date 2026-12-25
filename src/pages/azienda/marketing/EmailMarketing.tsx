@@ -27,7 +27,7 @@ const EmailMarketing = () => {
   // Default = "campagne" (primo tab): all'apertura si atterra sulla lista
   // campagne, non sulle statistiche (ora ultimo tab, dopo Modelli).
   const activeTab = requestedTab === "modelli" || requestedTab === "statistiche" ? requestedTab : "campagne";
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const domainGate = useMarketingDomainGate();
   const isMobile = useIsMobile();
   const schedaVisibile = !domainGate.allowed

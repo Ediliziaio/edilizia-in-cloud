@@ -333,7 +333,7 @@ function DocumentiFiscaliListInner() {
   // Mobile: tipo di documento e stato in un pannello dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
 
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const { data: azienda } = useAnagraficaAzienda();
   const deleteMutation = useDeleteDocumento();
   const updateMutation = useUpdateDocumento();

@@ -691,8 +691,8 @@ export default function CompanyCostsManager({
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
     queryFn: async () => {
-      const data=await leggiTutteLeRighe((da,a)=>supabase.from("v_uscite_stato")
-        .select("id, data_pagamento, giorni_al_pagamento, stato_uscita",{count:"exact"})
+      const data=await leggiTutteLeRighe((da,a, opzioniPagina)=>supabase.from("v_uscite_stato")
+        .select("id, data_pagamento, giorni_al_pagamento, stato_uscita",opzioniPagina)
         .eq("company_id",companyId!).eq("is_paid",false).order("id").range(da,a));
       const mappa = new Map<string, { data_pagamento: string | null; giorni: number | null; stato: string }>();
       for (const r of (data ?? []) as Array<{ id: string; data_pagamento: string | null; giorni_al_pagamento: number | null; stato_uscita: string }>) {

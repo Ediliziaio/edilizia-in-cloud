@@ -38,7 +38,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
   const qc = useQueryClient();
   const { effectiveCompany } = useAuth();
   const permessi = usePermissions();
-  const limiti = useSubscriptionLimits();
+  const limiti = useSubscriptionLimits({ includeUsageCounts: "orders" });
   const [scelta, setContesto] = useState<ContestoDocumento>(contestoIniziale);
   // Tornando a Lavori si ritrova l’intervento, senza applicarlo a un trasporto.
   const contesto = trasporti && (scelta === "assistenza" || scelta === "manutenzione") ? "commessa" : scelta;

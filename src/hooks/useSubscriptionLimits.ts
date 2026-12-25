@@ -1,3 +1,4 @@
+import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,15 +29,17 @@ export type ModuleKey =
 
 interface UseSubscriptionLimitsOptions {
   /**
+   * Con "orders" si legge solo il numero delle commesse.
    * I conteggi di ordini/utenti servono solo nelle pagine dove mostriamo
    * limiti o CTA di creazione. La shell del gestionale usa il piano solo per
    * abilitare i moduli, quindi può saltare i COUNT(*) e partire più veloce.
    */
-  includeUsageCounts?: boolean;
+  includeUsageCounts?: boolean | "orders";
 }
 
 export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}) {
-  const includeUsageCounts = options.includeUsageCounts ?? true;
+  const countOrders = options.includeUsageCounts !== false;
+  const countUsers = countOrders && options.includeUsageCounts !== "orders";
   const {
     effectiveCompany,
     isImpersonating,
@@ -94,7 +97,7 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
         timeout.dispose();
       }
     },
-    enabled: !!companyId && includeUsageCounts,
+    enabled: !!companyId && countOrders,
     staleTime: 5 * 60 * 1000,
     meta: BACKGROUND_PLAN_QUERY_META,
   });
@@ -116,7 +119,7 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
         timeout.dispose();
       }
     },
-    enabled: !!companyId && includeUsageCounts,
+    enabled: !!companyId && countUsers,
     staleTime: 5 * 60 * 1000,
     meta: BACKGROUND_PLAN_QUERY_META,
   });
@@ -139,9 +142,10 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
   //     finché non abbiamo dati, così la UI non mostra moduli che l'utente non ha)
   const rawModules = currentPlan?.included_modules;
   const moduleListResolved: boolean = !!currentPlan && planFetched;
-  const includedModules: string[] = moduleListResolved
-    ? (Array.isArray(rawModules) ? (rawModules as string[]) : [])
-    : [];
+  const includedModules = useMemo<string[]>(
+    () => moduleListResolved && Array.isArray(rawModules) ? (rawModules as string[]) : [],
+    [moduleListResolved, rawModules],
+  );
 
   // Super admin bypass hardened: serve `isImpersonationReady` (confermato server-side
   // via fetchUserData in AuthContext:567-572) oltre a tutti gli altri gate — così un
@@ -176,7 +180,7 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
   const remainingOrders = maxOrders === -1 ? -1 : Math.max(0, maxOrders - orderCount);
   const remainingUsers = maxUsers === -1 ? -1 : Math.max(0, maxUsers - userCount);
 
-  const isModuleEnabled = (moduleKey: ModuleKey): boolean => {
+  const isModuleEnabled = useCallback((moduleKey: ModuleKey): boolean => {
     if (bypass) return true;
     // Finché il plan non è stato risolto definitivamente restituiamo false
     // (fail-closed): è la controparte del fix al fail-open sopra. Le UI che
@@ -184,7 +188,7 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
     // "disabilitato" da "in caricamento".
     if (!moduleListResolved) return false;
     return includedModules.includes(moduleKey);
-  };
+  }, [bypass, moduleListResolved, includedModules]);
 
   const isFullyOperational = bypass || companyStatus === "active" || companyStatus === "free" || (companyStatus === "trial" && !trialExpired);
 
@@ -202,6 +206,6 @@ export function useSubscriptionLimits(options: UseSubscriptionLimitsOptions = {}
     isFullyOperational,
     isScopriPlan,
     maxCampoOperai,
-    isLoading: planLoading || (includeUsageCounts && (ordersLoading || usersLoading)),
+    isLoading: planLoading || (countOrders && ordersLoading) || (countUsers && usersLoading),
   };
 }

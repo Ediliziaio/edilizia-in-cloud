@@ -8,8 +8,10 @@ const retirement = readFileSync(resolve("supabase/migrations/20261027131446_reti
 describe("Ritiro del vecchio connettore senza cancellazioni contabili", () => {
   it("non nasconde la tesoreria delle connessioni precedenti", () => {
     const treasury = readFileSync(resolve("src/pages/azienda/Tesoreria.tsx"), "utf8");
-    const connectionCheck = treasury.slice(treasury.indexOf('from("bank_connections")'), treasury.indexOf('if (error)', treasury.indexOf('from("bank_connections")')));
-    expect(connectionCheck).toContain('.eq("company_id", effectiveCompany.id)');
+    const connectionCheck = treasury.slice(treasury.indexOf('from("bank_connections")'), treasury.indexOf('.abortSignal(', treasury.indexOf('from("bank_connections")')));
+    expect(treasury).toContain("const companyId = effectiveCompany?.id;");
+    expect(connectionCheck).toContain('.eq("company_id", companyId)');
+    expect(connectionCheck).toContain('.limit(1)');
     expect(connectionCheck).not.toContain('.eq("provider_slug", "saltedge")');
   });
   it("funziona anche senza pg_cron", async () => {

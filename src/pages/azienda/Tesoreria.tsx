@@ -75,12 +75,12 @@ function TesoreriaAzienda() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [syncing, setSyncing] = useState(false);
-  const [activeTab, setActiveTab] = useState(() => permessi.canViewBankBalances ? getSafeTab(searchParams) : "transazioni");
+  const activeTab = getSafeTab(searchParams);
   const [refreshKey, setRefreshKey] = useState(0);
   // I salvataggi invalidano già il registro. Cambiare anche la chiave avvia una seconda lettura.
   const [connectionVersion, setConnectionVersion] = useState(0);
-  const { isScopriPlan } = useSubscriptionLimits();
-  const lastCheck = useRef(0);
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
+  const lastCheck = useRef<AbortController | null>(null);
   const [checkFailed, setCheckFailed] = useState(false);
   const [hasConnections, setHasConnections] = useState<boolean | null>(null);
   // Tesoreria manuale: conti/casse creati a mano (senza Open Banking).
@@ -91,7 +91,6 @@ function TesoreriaAzienda() {
   const handleTabChange = useCallback((value: string) => {
     if(value==="connessioni")value="conti";
     if (!TREASURY_TABS.has(value)) return;
-    setActiveTab(value);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("apertiAl");
@@ -101,28 +100,29 @@ function TesoreriaAzienda() {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const companyId = effectiveCompany?.id;
   const checkConnections = useCallback(async () => {
-    if (!effectiveCompany?.id) {
-      setHasConnections(false);
-      return;
-    }
-
-    const sequence = ++lastCheck.current;
+    if (!companyId) return;
+    lastCheck.current?.abort();
+    const controller = new AbortController();
+    lastCheck.current = controller;
     try {
-      const { count, error } = await supabase
+      const { data, error } = await supabase
         .from("bank_connections")
-        .select("id", { count: "exact", head: true })
-        .eq("company_id", effectiveCompany.id)
+        .select("id")
+        .eq("company_id", companyId)
         .eq("provider_slug", "distyra")
-        .neq("status", "disconnected");
-      if (sequence !== lastCheck.current) return;
-      if (error || count == null) throw new Error();
+        .neq("status", "disconnected")
+        .limit(1)
+        .abortSignal(controller.signal);
+      if (controller.signal.aborted) return;
+      if (error || !data) throw new Error();
       setCheckFailed(false);
-      setHasConnections(count > 0);
+      setHasConnections(data.length > 0);
     } catch {
-      if (sequence === lastCheck.current) setCheckFailed(true);
+      if (!controller.signal.aborted) setCheckFailed(true);
     }
-  }, [effectiveCompany?.id]);
+  }, [companyId]);
 
   const handleConnectionChanged = useCallback(async () => {
     await checkConnections();
@@ -133,14 +133,15 @@ function TesoreriaAzienda() {
   const distyraFinalizing = useDistyraReturn(effectiveCompany?.id, handleConnectionChanged, permessi.canEditSettingsIntegrations && permessi.canViewBankBalances);
 
   useEffect(() => {
-    if (effectiveCompany?.id && !isScopriPlan) void checkConnections();
-    return () => { lastCheck.current++; };
-  }, [effectiveCompany?.id, checkConnections, isScopriPlan]);
-
-  useEffect(() => {
-    const safeTab = getSafeTab(searchParams);
-    setActiveTab((current) => (current === safeTab ? current : safeTab));
-  }, [searchParams]);
+    if (!companyId || isScopriPlan) return;
+    // Evita la doppia richiesta se React smonta e rimonta subito la pagina.
+    let active = true;
+    queueMicrotask(() => { if (active) void checkConnections(); });
+    return () => {
+      active = false;
+      lastCheck.current?.abort();
+    };
+  }, [companyId, checkConnections, isScopriPlan]);
 
   useEffect(() => {
     const refresh = () => setRefreshKey(value => value + 1);

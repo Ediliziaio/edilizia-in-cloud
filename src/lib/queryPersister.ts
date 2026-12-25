@@ -36,6 +36,8 @@ export function bindQueryCacheIdentity(userId:string|null) {
   cacheIdentity=userId;identityGeneration++;
 }
 export async function removeIdentityQueryCache(userId:string|null): Promise<boolean> {
+  // Invalida anche un salvataggio accodato prima della revoca.
+  if (userId && userId === cacheIdentity) identityGeneration++;
   // Anche lo scarto di una cache scaduta/versionata viene atteso dal provider:
   // se IndexedDB resta bloccato, nessuna pagina può iniziare le sue query.
   // La cache è facoltativa; identità/generazione continuano a impedire ripristini
@@ -66,22 +68,35 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
 }
 
 export function createIdbPersister(resolveOwner:()=>string|null=storedQueryCacheIdentity): Persister {
+  // React Query invia uno snapshot completo per ogni evento. Nello stesso
+  // turno basta l'ultimo, anche quando si svuota la cache. Nessun timer:
+  // una scrittura isolata parte già nella prossima microtask.
+  let pending: { client: PersistedClient; generation: number; saved: Promise<void> } | undefined;
   return {
-    persistClient: async (client: PersistedClient) => {
-      const owner=resolveOwner();
-      if(!owner || owner!==cacheIdentity)return;
-      try {
-        await set(`${KEY}:${owner}`, {owner,client});
-      } catch (err) {
-        // Difesa: se lo snapshot contiene dati non clonabili (DataCloneError —
-        // es. una Promise nei dati di una query), idb-keyval lancia. La persistenza
-        // è best-effort: saltiamo senza rompere il flusso. Log UNA volta per non
-        // spammare la console (l'errore si ripeteva ad ogni ciclo di persist).
-        if (!persistErrorLogged) {
-          persistErrorLogged = true;
-          console.warn("[queryPersister] snapshot non serializzabile — persistenza saltata", err);
-        }
+    persistClient(client: PersistedClient) {
+      const owner = resolveOwner();
+      if (!owner || owner !== cacheIdentity) return Promise.resolve();
+      if (pending && pending.generation === identityGeneration) {
+        pending.client = client;
+        return pending.saved;
       }
+      const generation = identityGeneration;
+      const saved = Promise.resolve().then(async () => {
+        if (pending?.generation !== generation) return;
+        const latest = pending.client;
+        pending = undefined;
+        if (generation !== identityGeneration || owner !== cacheIdentity || owner !== resolveOwner()) return;
+        try {
+          await set(`${KEY}:${owner}`, { owner, client: latest });
+        } catch (err) {
+          if (!persistErrorLogged) {
+            persistErrorLogged = true;
+            console.warn("[queryPersister] snapshot non serializzabile — persistenza saltata", err);
+          }
+        }
+      });
+      pending = { client, generation, saved };
+      return saved;
     },
     restoreClient: async () => {
       // Timeout 3s: se IndexedDB si blocca all'apertura (WKWebView iOS), riparti
@@ -179,9 +194,12 @@ const PERSIST_WHITELIST = new Set<string>([
 
 export function shouldPersistQuery(queryKey: readonly unknown[]): boolean {
   const root = Array.isArray(queryKey) && typeof queryKey[0] === "string" ? queryKey[0] : null;
-  if (!root || isCommercialQuery(queryKey)) return false;
-  return PERSIST_WHITELIST.has(root);
+  return !!root && PERSIST_WHITELIST.has(root) && !isCommercialQuery(queryKey);
 }
+
+// TanStack sostituisce lo stato a ogni aggiornamento. La validazione vale
+// solo per quello stato, senza trattenere i dati dopo la garbage collection.
+const cloneableStates = new WeakMap<object, boolean>();
 
 /**
  * Filtro per dehydrateOptions.shouldDehydrateQuery: persiste solo le query in
@@ -203,10 +221,14 @@ export function shouldPersistQuerySafe(query: {
   // (visto ×15 su platform-feature-flags ad ogni load).
   if (query.state.status !== "success") return false;
   if (typeof structuredClone !== "function") return true; // ambiente legacy: comportamento precedente
+  const checked = cloneableStates.get(query.state);
+  if (checked !== undefined) return checked;
   try {
     structuredClone(query.state.data);
+    cloneableStates.set(query.state, true);
     return true;
   } catch {
+    cloneableStates.set(query.state, false);
     return false;
   }
 }

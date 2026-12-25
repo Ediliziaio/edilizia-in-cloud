@@ -160,7 +160,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   /** Il rapportino che si sta per cancellare, in attesa di conferma. */
   const [daCancellare, setDaCancellare] = useState<any | null>(null);
   const queryClient = useQueryClient();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const [searchParams] = useSearchParams();
   const paginaDaAprire = searchParams.get("pagina");
   // Dentro Commesse → Rapportini vale il periodo della scheda, lo stesso di Rapportini e Rendiconti.

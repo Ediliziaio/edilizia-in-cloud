@@ -233,7 +233,7 @@ export default function RenderCategoryHub() {
   const permessi = usePermissions();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const categorySearchRef = useRef<HTMLInputElement>(null);
   const [modulePicker, setModulePicker] = useState(false);
   const [categorySearch, setCategorySearch] = useState("");

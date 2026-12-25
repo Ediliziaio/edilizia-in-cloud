@@ -133,7 +133,7 @@ export default function SicurezzaCantiere() {
     (permissions.canViewSicurezzaCantiere || permissions.isAdmin) &&
     !permissions.solaLettura;
   const queryClient = useQueryClient();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
 
   const [duvriDialogOpen, setDuvriDialogOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState("");

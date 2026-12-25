@@ -335,7 +335,7 @@ function WarehousePage() {
     warehouses,
     isLoading: warehousesLoading,
   } = useWarehouses(true);
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const { data: tuttiSottoScorta = [] } = useLowStockAlerts(effectiveCompany?.id ?? null);
   // Con un magazzino scelto il riquadro «sotto scorta» conta solo i suoi
   // articoli: banner e riordino lo stesso (prima dicevano 7 contro 2).

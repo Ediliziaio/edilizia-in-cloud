@@ -42,7 +42,7 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
   const tr = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const isMobile = useIsMobile();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const permissions = usePermissions();
   const salesOs = useFeatureAccess("sales_os");
 

@@ -84,7 +84,7 @@ export default function SmsPage({ defaultTab = "panoramica", platformMode = fals
   const sessionId = params.get("session_id");
   const sessioneValida = esitoRicarica === "in_attesa" && sessionId && /^cs_(test|live)_[a-zA-Z0-9_]+$/.test(sessionId);
   const ricevuta = useSmsRicaricaEsito(sessioneValida ? sessionId : null);
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
 
   const { config, isLoading: isLoadingConfig } = useSmsProviderConfig();
   const { isOnboardingCompleto, isLoading: isLoadingTelnyx } = useTelnyxSetup();

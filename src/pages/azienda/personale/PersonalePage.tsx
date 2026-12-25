@@ -78,7 +78,7 @@ export default function PersonalePage() {
 function PersonaleContent() {
   const t = useT();
   const hasFleetTrack = useFleetTrackAccess();
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
 

@@ -131,7 +131,7 @@ export default function RapportiniCommesse() {
   const { canViewOrderAmounts, canViewGiornaleLavori, canViewTickets, canViewCosts, canViewManutenzione } = usePermissions();
   const [params, setParams] = useSearchParams();
   const accessoGiornale = useFeatureAccess("cantieri_avanzati");
-  const { isScopriPlan } = useSubscriptionLimits();
+  const { isScopriPlan } = useSubscriptionLimits({ includeUsageCounts: false });
   // I filtri di questa scheda stavano già tutti nell'indirizzo (`rap_*`), quindi il tasto
   // indietro li ritrovava; mancava il ritorno dal menu, che va all'indirizzo nudo
   // (01/12/2026). «Rap_id» non si ricorda: è il rapportino aperto, non un filtro, e

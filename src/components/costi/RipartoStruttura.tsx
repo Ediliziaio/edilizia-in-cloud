@@ -74,12 +74,12 @@ function RipartoAzienda({
       for (let i = 0; i < ids.length; i += 20) {
         const blocco = ids.slice(i, i + 20);
         if (criterio === "ore") {
-          const righe = await leggiTutteLeRighe((da, a) =>
+          const righe = await leggiTutteLeRighe((da, a, opzioniPagina) =>
             supabase
               .from("order_employees")
               .select(
                 "id,order_id,hours_worked,orders!inner(company_id,deleted_at)",
-                { count: "exact" },
+                opzioniPagina,
               )
               .eq("orders.company_id", company)
               .is("orders.deleted_at", null)
@@ -113,10 +113,10 @@ function RipartoAzienda({
     enabled: usaRicavi && !!dati?.activeOrders,
     retry: false,
     queryFn: async () => {
-      const rows = await leggiTutteLeRighe((da, a) =>
+      const rows = await leggiTutteLeRighe((da, a, opzioniPagina) =>
         supabase
           .from("v_cg_ricavi_classificati")
-          .select("order_id,importo_imponibile", { count: "exact" })
+          .select("order_id,importo_imponibile", opzioniPagina)
           .eq("company_id", company)
           .not("order_id", "is", null)
           .lte("data", dati!.today)
