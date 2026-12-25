@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OfficeTaskList } from "@/components/orders/OfficeTaskList";
 import { DEFAULT_TASK_STATUS_DEFINITIONS as statuses } from "@/lib/taskStatuses";
 import type { OfficeRow } from "@/components/orders/OfficeWorkspace";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "c1" } }) }));
 vi.mock("@/hooks/useTaskSignals", () => ({ useTaskSignals: () => new Map() }));
 const row = (id: string, over: Partial<OfficeRow> = {}): OfficeRow => ({
   id,

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +41,7 @@ afterEach(async()=>{cleanup();client.clear();vi.restoreAllMocks();await act(asyn
 
 const cantiere:CommessaGiorno={id:O,codice:"DEMO",cliente:"Cantiere di prova con un titolo leggibile per intero",descrizione:null,indirizzo:"Via dimostrativa",inizio:null,dal:DAY,al:null,avanzamento:0};
 function ultimaModifica(base:Giornata):Giornata { const fn=mocks.change.mock.calls.at(-1)?.[0] as (g:Giornata)=>Giornata; expect(fn).toBeTypeOf("function");return fn(base); }
+async function prepara(nome:string){fireEvent.keyDown(screen.getByRole("button",{name:/^Prepara/}),{key:"Enter"});fireEvent.click(await screen.findByRole("menuitem",{name:nome}));}
 function confermaAggiunta(){fireEvent.click(within(screen.getByRole("form",{name:"Prepara intervento"})).getByRole("button",{name:"Aggiungi alla giornata"}));}
 describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=>{
  it("mantiene risorse a sinistra e un solo punto di aggiunta anche con giornata vuota",()=>{
@@ -88,8 +89,9 @@ describe("Workspace giornata: cantieri e risorse senza duplicare il planner",()=
   mocks.readonly=true;app.rerender(<Shell/>);
   expect(screen.queryByRole("textbox",{name:"Cerca cantiere da programmare"})).toBeNull();expect(mocks.change).not.toHaveBeenCalled();
  });
- it("senza la personalizzazione un indirizzo Settimana continua ad aprire Pianifica",()=>{
-  render(<Shell view="settimana"/>);expect(screen.getByRole("tab",{name:"Pianifica"})).toHaveAttribute("aria-selected","true");expect(screen.queryByRole("tab",{name:"Settimana"})).toBeNull();
+ it("anche senza la personalizzazione ci sono le stesse quattro voci, e Settimana si apre",()=>{
+  render(<Shell view="settimana"/>);const nav=within(screen.getByRole("navigation",{name:"Viste della programmazione"}));
+  expect(nav.getByRole("button",{name:"Settimana"})).toHaveAttribute("aria-pressed","true");for(const nome of ["Giorno","Mese","Incarichi"])expect(nav.getByRole("button",{name:nome})).toBeVisible();
  });
  it("il titolo dell'intervento è completo e apre un controllo accessibile da tastiera",()=>{
   mocks.local=[intervention(cantiere.cliente!)];mocks.registered=mocks.local;render(<Shell/>);
@@ -122,16 +124,14 @@ it("N apre lo stesso catalogo senza duplicare i comandi di aggiunta",()=>{
  expect(screen.getAllByRole("button",{name:"Aggiungi alla giornata"})).toHaveLength(1);
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
 });
-it("il riepilogo e gli strumenti sono progressivi ma gli avvisi restano visibili",()=>{
+it("un solo «Da controllare» raccoglie i problemi, e i comandi stanno in «Prepara la giornata»",async()=>{
  mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:"Ferie"}];
  mocks.local=[{...intervention(),persone:["p"]}];mocks.registered=mocks.local;render(<Shell/>);
- const summary=screen.getByText("Riepilogo giornata");const tools=screen.getByText("Strumenti");
- expect(summary.closest("details")).not.toHaveAttribute("open");expect(tools.closest("details")).not.toHaveAttribute("open");
- expect(screen.getAllByText(/da controllare/).some(e=>e.closest("details")===null)).toBe(true);
  expect(screen.getByText("Luca è ferie")).toBeVisible();
- fireEvent.click(summary);expect(summary.closest("details")).toHaveAttribute("open");
- expect(within(summary.closest("details")!).getByText(/persone impegnate/)).toBeVisible();
- fireEvent.click(tools);expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeVisible();
+ const controlli=screen.getByRole("button",{name:/^Da controllare/});expect(controlli).toHaveAttribute("aria-expanded","false");
+ fireEvent.click(controlli);expect(controlli).toHaveAttribute("aria-expanded","true");
+ expect(screen.getByText(/Fermano la pubblicazione/)).toBeVisible();
+ fireEvent.keyDown(screen.getByRole("button",{name:/^Prepara/}),{key:"Enter"});expect(await screen.findByRole("menuitem",{name:"Riempi i buchi"})).toBeVisible();
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
 });
 it("la nota resta visibile sulla carta e «Dettagli» apre la scheda completa senza assegnare la risorsa scelta",()=>{
@@ -144,13 +144,13 @@ it("la nota resta visibile sulla carta e «Dettagli» apre la scheda completa se
  fireEvent.click(within(scheda).getByRole("button",{name:"Modifica intervento"}));
  expect(screen.getByRole("dialog",{name:"Scheda intervento completa"})).toBeVisible();expect(mocks.change).not.toHaveBeenCalled();
 });
-it("in sola lettura i dettagli restano consultabili e gli strumenti non modificano il piano",()=>{
+it("in sola lettura i dettagli restano consultabili e gli strumenti non modificano il piano",async()=>{
  mocks.readonly=true;mocks.local=[{...intervention(),note:"Nota consultabile"}];mocks.registered=mocks.local;render(<Shell/>);
  expect(screen.getByDisplayValue("Nota consultabile")).toBeDisabled();
  fireEvent.click(screen.getByRole("button",{name:"Dettagli Cantiere locale"}));const scheda=screen.getByRole("dialog",{name:"Cantiere locale"});
  expect(within(scheda).getByText("Nota consultabile")).toBeVisible();expect(within(scheda).queryByRole("button",{name:"Modifica intervento"})).toBeNull();fireEvent.keyDown(scheda,{key:"Escape"});
- fireEvent.click(screen.getByText("Strumenti"));expect(screen.getByRole("button",{name:"Riempi i buchi"})).toBeDisabled();
  expect(screen.getByRole("button",{name:"Annulla (Ctrl+Z)"})).toBeDisabled();
+ fireEvent.keyDown(screen.getByRole("button",{name:/^Prepara/}),{key:"Enter"});expect(await screen.findByRole("menuitem",{name:"Riempi i buchi"})).toHaveAttribute("aria-disabled","true");
  expect(mocks.change).not.toHaveBeenCalled();expect(mocks.publish).not.toHaveBeenCalled();
 });
 
@@ -365,13 +365,13 @@ describe("Catalogo cantieri: filtri e pagine server",()=>{
  });
 });
 
-describe("Pianifica: giorni a sinistra, lavagna dei cantieri, risorse a destra",()=>{
+describe("Schede: giorni a sinistra, lavagna dei cantieri, risorse a destra",()=>{
  const luca:PersonaGiorno={id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null} as PersonaGiorno;
  const furgone:MezzoGiorno={id:"m",nome:"Furgone",targa:"AB123CD",orderId:null};
  const betoniera:MezzoGiorno={id:"b",nome:"Betoniera",targa:null,orderId:null,attrezzatura:true};
  it("si apre di default, con i giorni, la carta del cantiere e un solo pulsante per aggiungere",()=>{
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
-  expect(screen.getByRole("tab",{name:"Pianifica"})).toHaveAttribute("aria-selected","true");
+  expect(screen.getByRole("button",{name:"Schede"})).toHaveAttribute("aria-pressed","true");
   const giorni=screen.getByRole("navigation",{name:"Giorni"});
   expect(within(giorni).getAllByRole("button",{name:/cantier/})).toHaveLength(14);
   expect(within(giorni).getByRole("button",{current:"date"})).toHaveAccessibleName(/Venerdì 4 dicembre: 1 cantiere/);
@@ -448,17 +448,16 @@ it("apre la vista scelta dall’azienda e permette di passare alle schede senza 
   expect(await screen.findByDisplayValue("Appunti per la squadra",{}, {timeout:8000})).toBeVisible();
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   expect(screen.getByRole("navigation",{name:"Giorni"})).toBeVisible();
-  fireEvent.click(screen.getByText("Scrivi"));
-  expect(screen.getByDisplayValue("Appunti per la squadra")).toHaveFocus();
-  fireEvent.click(screen.getAllByText("Detta")[0]);
-  const voce=screen.getByText("Detta a voce");
-  expect(voce.closest("details")).toHaveAttribute("open");
+  await prepara("Scrivi gli appunti");
+  await waitFor(()=>expect(screen.getByDisplayValue("Appunti per la squadra")).toHaveFocus());
+  await prepara("Detta a voce");
+  const voce=(await screen.findAllByText("Detta a voce")).find(e=>e.closest("details"))!;
+  await waitFor(()=>expect(voce.closest("details")).toHaveAttribute("open"));
   fireEvent.click(voce);
   expect(voce.closest("details")).not.toHaveAttribute("open");
-  fireEvent.click(screen.getByText("Organizza"));
-  expect(screen.getByDisplayValue("Appunti per la squadra")).toBeVisible();
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   fireEvent.click(within(screen.getByRole("navigation",{name:"Viste della programmazione"})).getByRole("button",{name:"Giorno"}));
+  fireEvent.click(screen.getByRole("button",{name:"Schede"}));
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
   expect(mocks.change).not.toHaveBeenCalled();
   expect(mocks.vistaAzienda).toBe("note");
@@ -484,12 +483,11 @@ it("in manuale mantiene affiancati appunti, giorni e schede mentre si scrive", a
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/azienda/ordini?tab=programmazione&giorno=${DAY}`]}><ProgrammazioneGiornata/></MemoryRouter></QueryClientProvider>);
   const campo = await screen.findByLabelText("Nota della giornata");
   fireEvent.change(campo, {target:{value:"Ritiro materiali alle 8"}});
-  fireEvent.click(screen.getByText("Organizza"));
   fireEvent.click(screen.getByText("Appunti privati"));
   expect(campo).not.toBeVisible();
-  fireEvent.click(screen.getByText("Scrivi"));
-  expect(campo).toBeVisible();
-  expect(campo).toHaveFocus();
+  await prepara("Scrivi gli appunti");
+  await waitFor(()=>expect(campo).toBeVisible());
+  await waitFor(()=>expect(campo).toHaveFocus());
   expect(campo).toHaveValue("Ritiro materiali alle 8");
   expect(screen.getByRole("navigation",{name:"Giorni"})).toBeVisible();
   expect(screen.getByRole("region",{name:"Lavagna del giorno"})).toBeVisible();
@@ -535,4 +533,17 @@ it("ripubblicando una giornata passata non promette avvisi",async()=>{
  const riuscita=vi.spyOn(toast,"success");mocks.publish.mockResolvedValue({avvisati:0,tolti:0,senza_app:2,persone:2});render(<Shell/>);
  fireEvent.click(screen.getByRole("button",{name:"Giorno prima"}));fireEvent.click(screen.getByRole("button",{name:"Pubblica"}));
  await vi.waitFor(()=>expect(riuscita).toHaveBeenCalledWith("Giornata pubblicata",expect.objectContaining({description:"Giornata passata: nessun avviso agli operai"})));
+});
+
+it("i lavori si vedono anche in tabella, una riga ciascuno, con la stessa assegnazione delle schede",()=>{
+ mocks.people=[{id:"p",nome:"Luca",cognome:"Test",colore:null,mansione:null,operaio:true,ruolo:"operaio",squadraId:null,previstoOrderId:null,assenza:null}];
+ mocks.local=[intervention(),{...intervention("Secondo lavoro"),id:"i2"}];mocks.registered=mocks.local;render(<Shell view="lavagna"/>);
+ fireEvent.click(screen.getByRole("button",{name:"Lavori in tabella"}));
+ const righe=within(screen.getByRole("table")).getAllByRole("row");expect(righe).toHaveLength(3);
+ expect(within(righe[0]).getAllByRole("columnheader").map(c=>c.textContent).slice(0,4)).toEqual(["Lavoro","Stato","Persone","Orario"]);
+ fireEvent.keyDown(screen.getAllByRole("button",{name:/Luca Test/}).at(-1)!,{key:"Enter"});
+ fireEvent.click(within(righe[2]).getByRole("button",{name:"Assegna a Secondo lavoro"}));
+ const next=ultimaModifica({giorno:DAY,interventi:mocks.local});
+ expect(next.interventi.map(i=>i.persone)).toEqual([[],["p"]]);
+ fireEvent.click(screen.getByRole("button",{name:"Lavori in schede"}));expect(screen.getByRole("article",{name:"Secondo lavoro"})).toBeVisible();
 });

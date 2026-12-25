@@ -52,6 +52,7 @@ import {
   type ForecastScenario,
 } from "@/lib/finance/forecastLedger";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
+import { conRigheNascoste, fontiNonLette } from "@/lib/finance/caricaPrevisionale";
 import { incassiScaduti } from "@/lib/finance/incassiScaduti";
 import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,12 @@ const fullDate = (date: string): string =>
   });
 const sum = (rows: ForecastMovement[]) =>
   rows.reduce((total, m) => total + m.cents, 0);
+/** Il totale di un elenco: «—» se comprende una rata che chi guarda non può vedere in euro. */
+const totale = (rows: ForecastMovement[]) =>
+  rows.some((m) => m.importoNascosto) ? "—" : money(sum(rows));
+/** L'importo di una riga, col suo segno. */
+const importoRiga = (m: ForecastMovement) =>
+  m.importoNascosto ? "—" : `${m.direction === "in" ? "+" : "−"}${money(m.cents)}`;
 const section = "rounded-xl border bg-card text-card-foreground";
 const selectClass = "h-8 min-w-0 rounded-md border bg-background px-2 text-xs";
 const filtroEtichetta =
@@ -299,7 +306,7 @@ const VIEWS: [MovementView, string][] = [
 ];
 
 export function ForecastWorkspace({
-  data,
+  data: letto,
   onRefresh,
   refreshing = false,
 }: {
@@ -308,6 +315,7 @@ export function ForecastWorkspace({
   refreshing?: boolean;
 }) {
   const tr = useT();
+  const data = useMemo(() => conRigheNascoste(letto), [letto]);
   const telefono = useIsMobile(640);
   const schermoStretto = useIsMobile(1024);
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
@@ -429,11 +437,16 @@ export function ForecastWorkspace({
       ),
     [data.movements, f.order, f.category, f.source],
   );
+  // Senza il permesso sugli importi le rate delle commesse sono senza cifra (24/12/2026): entrate, saldi e fabbisogno
+  // verrebbero sbagliati e non si calcolano. Restano le uscite, la disponibilità di oggi, date e conteggi.
+  const riservato = !!data.importiNascosti;
+  const partenza = riservato ? null : data.opening.cents;
+  const visibile = (cents: number | null) => (riservato ? "—" : money(cents));
   const projection = useMemo(
     () =>
       projectForecast(
         movements,
-        data.opening.cents,
+        partenza,
         data.today,
         f.horizon,
         f.threshold,
@@ -441,7 +454,7 @@ export function ForecastWorkspace({
       ),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -465,7 +478,7 @@ export function ForecastWorkspace({
     () =>
       compareForecastScenarios({
         movements,
-        opening: data.opening.cents,
+        opening: partenza,
         today: data.today,
         horizon: f.horizon,
         threshold: f.threshold,
@@ -474,7 +487,7 @@ export function ForecastWorkspace({
       }),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -486,7 +499,7 @@ export function ForecastWorkspace({
     () =>
       projectForecast(
         movements,
-        data.opening.cents,
+        partenza,
         data.today,
         f.horizon,
         f.threshold,
@@ -494,7 +507,7 @@ export function ForecastWorkspace({
       ),
     [
       movements,
-      data.opening.cents,
+      partenza,
       data.today,
       f.horizon,
       f.threshold,
@@ -548,10 +561,11 @@ export function ForecastWorkspace({
         ? tr("Un conto non ha la data di aggiornamento del saldo: verificalo in Tesoreria.")
         : tr("{n} conti non hanno la data di aggiornamento del saldo: verificalo in Tesoreria.", { n: undatedAccounts })
       : null;
-  const incomplete = data.issues.length > 0;
+  const nonLette = fontiNonLette(data);
+  const incomplete = nonLette.length > 0;
   const issues = (
     <SourceIssues
-      issues={data.issues}
+      issues={nonLette}
       onRefresh={onRefresh}
       refreshing={refreshing}
     />
@@ -567,7 +581,7 @@ export function ForecastWorkspace({
   const exportPlan = () => {
     const rows = forecastExportRows(
       projection,
-      data.opening.cents,
+      partenza,
       f.threshold,
       scenario,
     ).map((row) => ({
@@ -582,7 +596,7 @@ export function ForecastWorkspace({
       ]
         .filter(Boolean)
         .join(" · "),
-      qualita_dati: incomplete
+      qualita_dati: data.issues.length
         ? `Incompleto: ${data.issues.join(", ")}`
         : `Fonti caricate; ${projection.undated.length} senza data; ${projection.possibleDuplicates.length} possibili doppioni; ${projection.included.filter((m) => m.estimated).length} stime incluse`,
       iva_stimata:
@@ -712,7 +726,7 @@ export function ForecastWorkspace({
       rows: projection.undated,
       hint: tr("Non entrano nel saldo: aggiungi la scadenza nel documento di origine.") + (projection.undated.length ? " " + tr(
         "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.",
-        { in: money(movementTotals(projection.undated).in), out: money(movementTotals(projection.undated).out) },
+        { in: visibile(movementTotals(projection.undated).in), out: money(movementTotals(projection.undated).out) },
       ) : ""),
       fix: null,
     },
@@ -721,7 +735,7 @@ export function ForecastWorkspace({
       title: tr("Stime incluse"),
       rows: estimatesIncluded,
       hint: tr("Stipendi, ricorrenze, ODA, IVA: verifica importi e date.") + (estimatesIncluded.length ? " " + tr("Stime nel piano: entrate {in} · uscite {out}.", {
-        in: money(movementTotals(estimatesIncluded).in), out: money(movementTotals(estimatesIncluded).out),
+        in: visibile(movementTotals(estimatesIncluded).in), out: money(movementTotals(estimatesIncluded).out),
       }) : ""),
       fix: null,
     },
@@ -773,6 +787,7 @@ export function ForecastWorkspace({
         : null;
   const daSistemare = projection.undated.length + projection.possibleDuplicates.length;
   const apriDaSistemare = () => setFilter({ scheda: "da-sistemare" });
+  const nascosto = riservato ? tr("Importi non visibili con i tuoi permessi") : undefined;
   const numeri = [
     {
       label: tr("Disponibilità oggi"),
@@ -790,7 +805,8 @@ export function ForecastWorkspace({
     },
     {
       label: tr("Entrate"),
-      value: projection.income,
+      value: riservato ? null : projection.income,
+      manca: nascosto,
       hint: countLabel(projection.included.filter((m) => m.direction === "in").length),
       vista: "entrate-piano" as MovementView,
     },
@@ -800,10 +816,11 @@ export function ForecastWorkspace({
       hint: countLabel(projection.included.filter((m) => m.direction === "out").length),
       vista: "uscite-piano" as MovementView,
     },
-    { label: tr("Saldo finale"), value: projection.finalBalance, hint: fullDate(endDate), vista: "piano" as MovementView },
+    { label: tr("Saldo finale"), value: projection.finalBalance, manca: nascosto, hint: fullDate(endDate), vista: "piano" as MovementView },
     {
       label: tr("Ti mancano"),
       value: projection.need,
+      manca: nascosto,
       hint: tr("per restare sopra {soglia}", { soglia: money(f.threshold) }),
       daFare: !!projection.need,
     },
@@ -815,7 +832,7 @@ export function ForecastWorkspace({
   const ritardoIgnoto = f.scenario === "reale" && delay.days === null;
   // Chi non vede i costi non riceve i prezzi d'acquisto: ordini e materiali senza fattura mancano dalle uscite, e lo si dice.
   const senzaAcquisti = letturaSenzaPrezzi();
-  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti) ? (
+  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti || riservato) ? (
     <AvvisoInRiga testo={incomplete ? <span role="alert">{tr("Previsione incompleta.")}</span> : tr("Dati parziali")}>
       {(bankNote || data.opening.warning) && (
         <p>
@@ -837,6 +854,11 @@ export function ForecastWorkspace({
           {tr("Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».")}
         </p>
       )}
+      {riservato && (
+        <p>
+          {nascosto}: {data.issues.filter((fonte) => !nonLette.includes(fonte)).join(", ")}
+        </p>
+      )}
       {issues}
     </AvvisoInRiga>
   ) : null;
@@ -853,7 +875,7 @@ export function ForecastWorkspace({
   ) : (
     <OperationalSummary compatto fascia label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
       {numeri.map((n) => (
-        <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null ? tr("Non disponibile") : [money(n.value), n.hint].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
+        <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null && !n.manca ? tr("Non disponibile") : [n.value == null ? null : money(n.value), n.hint, n.value == null && n.manca].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
           onClick={n.vista ? () => openMovements(n.vista) : undefined} />
       ))}
       <OperationalSummaryMetric label={tr("Da sistemare")} value={daSistemare} tone="orange" hint={tr("Previsione da verificare")} onClick={apriDaSistemare} active={f.tab === "da-sistemare"} />
@@ -1092,6 +1114,11 @@ export function ForecastWorkspace({
 
         {/* ── Panoramica ── */}
         <TabsContent value="panoramica" className="mt-0 space-y-3">
+          {riservato ? (
+            <div className={section}>
+              <EmptyState title={tr("Importi non visibili con i tuoi permessi")} hint={tr("Entrate e saldi non si calcolano. Le uscite restano qui sotto.")} />
+            </div>
+          ) : <>
           <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
             partial={filtered || !!data.issues.length || !!projection.undated.length}
             select={(days)=>{
@@ -1318,6 +1345,7 @@ export function ForecastWorkspace({
               });
             }}
           />
+          </>}
           <div className="grid gap-3 lg:grid-cols-2">
             <section
               aria-label={tr("Composizione delle uscite")}
@@ -1460,8 +1488,7 @@ export function ForecastWorkspace({
                                   : "text-destructive",
                               )}
                             >
-                              {m.direction === "in" ? "+" : "−"}
-                              {money(m.cents)}
+                              {importoRiga(m)}
                             </span>
                           </li>
                         ))}
@@ -1550,7 +1577,7 @@ export function ForecastWorkspace({
                         "text-destructive",
                     )}
                   >
-                    {money(c.projection?.finalBalance ?? null)}
+                    {visibile(c.projection?.finalBalance ?? null)}
                   </strong>
                 </button>
               ))}
@@ -1599,7 +1626,7 @@ export function ForecastWorkspace({
                         )}
                       </th>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.minimum ?? null)}
+                        {visibile(c.projection?.minimum ?? null)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
                         {c.projection
@@ -1607,17 +1634,17 @@ export function ForecastWorkspace({
                           : tr("Storico insufficiente")}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.need ?? null)}
+                        {visibile(c.projection?.need ?? null)}
                       </td>
                       <td className="px-3 py-2 tabular-nums">
                         {c.risk?.daysBelow ?? "—"}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
-                        {money(c.projection?.finalBalance ?? null)}
+                        {visibile(c.projection?.finalBalance ?? null)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                         {c.projection
-                          ? money(movementTotals(c.projection.outside).in)
+                          ? visibile(movementTotals(c.projection.outside).in)
                           : tr("Non disponibile")}
                       </td>
                       <td className="px-3 py-2">
@@ -1702,7 +1729,7 @@ export function ForecastWorkspace({
                           )}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-success">
-                          {money(w.income)}
+                          {visibile(w.income)}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums text-destructive">
                           {money(w.expense)}
@@ -1713,10 +1740,10 @@ export function ForecastWorkspace({
                             below && "text-destructive",
                           )}
                         >
-                          {money(w.minimum)}
+                          {visibile(w.minimum)}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">
-                          {money(w.balance)}
+                          {visibile(w.balance)}
                         </td>
                         <td className="pr-2">
                           <Button
@@ -1766,7 +1793,7 @@ export function ForecastWorkspace({
                       />
                     </span>
                     <span className="mt-1 grid grid-cols-3 gap-2 text-xs tabular-nums">
-                      <span className="text-success">+{money(w.income)}</span>
+                      <span className="text-success">{riservato ? "" : "+"}{visibile(w.income)}</span>
                       <span className="text-destructive">
                         −{money(w.expense)}
                       </span>
@@ -1776,7 +1803,7 @@ export function ForecastWorkspace({
                           below && "text-destructive",
                         )}
                       >
-                        {money(w.balance)}
+                        {visibile(w.balance)}
                       </span>
                     </span>
                   </button>
@@ -1877,7 +1904,7 @@ export function ForecastWorkspace({
                     <p className="text-sm font-medium">
                       {t.title}{" "}
                       <span className="tabular-nums text-muted-foreground">
-                        · {t.rows.length} · {money(sum(t.rows))}
+                        · {t.rows.length} · {totale(t.rows)}
                       </span>
                     </p>
                     <p className="text-xs text-muted-foreground">{t.hint}</p>
@@ -2078,13 +2105,14 @@ function NumeriIncassato({
     collected.filter((m) => m.date?.slice(0, 7) === data.today.slice(0, 7)),
   );
   const ritardo = delay.days == null ? t("Non disponibile") : t("{days} giorni", { days: delay.days });
+  const nelMese = data.importiNascosti ? "—" : money(month);
   if (telefono) return <KpiMobili voci={[
-    { label: t("Incassato nel mese"), valore: money(month), tono: "text-[color:var(--blu)]" },
+    { label: t("Incassato nel mese"), valore: nelMese, tono: "text-[color:var(--blu)]" },
     { label: t("Ritardo medio reale"), valore: ritardo, tono: "text-[color:var(--blu)]" },
   ]} coda={avvisi} />;
   return (
     <OperationalSummary compatto fascia label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
-      <OperationalSummaryMetric label={t("Incassato nel mese")} value={money(month)} tone="blue" hint={t("Importi registrati, senza ripetere lo stesso pagamento")} />
+      <OperationalSummaryMetric label={t("Incassato nel mese")} value={nelMese} tone="blue" hint={data.importiNascosti ? t("Importi non visibili con i tuoi permessi") : t("Importi registrati, senza ripetere lo stesso pagamento")} />
       <OperationalSummaryMetric label={t("Ritardo medio reale")} value={ritardo} tone="blue" hint={t("{n} incassi con scadenza collegata · ultimi 12 mesi", { n: delay.samples })} />
       {avvisi}
     </OperationalSummary>
@@ -2141,8 +2169,8 @@ function MovementList({
   const pages = Math.max(1, Math.ceil(filtered.length / 25));
   const currentPage = Math.min(page, pages);
   const visible = filtered.slice((currentPage - 1) * 25, currentPage * 25);
-  const income = sum(filtered.filter((m) => m.direction === "in"));
-  const expenses = sum(filtered.filter((m) => m.direction === "out"));
+  const income = totale(filtered.filter((m) => m.direction === "in"));
+  const expenses = totale(filtered.filter((m) => m.direction === "out"));
   const viewport = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
   const measure = useCallback(() => {
@@ -2203,7 +2231,7 @@ function MovementList({
         fonte: m.source,
         stato: status(m),
         direzione: m.direction === "in" ? "Entrata" : "Uscita",
-        importo: (m.cents / 100).toFixed(2),
+        importo: m.importoNascosto ? "" : (m.cents / 100).toFixed(2),
         data_attesa: m.expectedDate ?? "",
         note: m.note ?? "",
       })),
@@ -2310,13 +2338,13 @@ function MovementList({
         <span>{t("{n} movimenti", { n: filtered.length })}</span>
         <span>
           {t("Entrate:")}{" "}
-          <strong className="tabular-nums text-success">{money(income)}</strong>
+          <strong className="tabular-nums text-success">{income}</strong>
         </span>
         {!collected && (
           <span>
             {t("Uscite:")}{" "}
             <strong className="tabular-nums text-destructive">
-              {money(expenses)}
+              {expenses}
             </strong>
           </span>
         )}
@@ -2373,7 +2401,7 @@ function MovementList({
                     </td>
                     <td className={cn("text-right text-sm font-semibold tabular-nums",
                       m.direction === "in" ? "text-success" : "text-destructive")}>
-                      {m.direction === "in" ? "+" : "−"}{money(m.cents)}
+                      {importoRiga(m)}
                     </td>
                     <td>{m.counterparty || "—"}</td>
                     <td>{order || "—"}</td>

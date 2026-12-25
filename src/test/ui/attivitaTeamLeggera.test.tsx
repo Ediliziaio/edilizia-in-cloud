@@ -36,7 +36,7 @@ describe("Attività del team: meno rumore, stessi dati", () => {
     monta(<TaskStatCards activeFilter="active" onFilterClick={filtra}
       active={144} inReview={0} expiring={5} overdue={127} completedThisWeek={1} />);
     const scadute = screen.getByRole("button", { name: "Scadute 127" });
-    expect(screen.getByRole("button", { name: "Attive 144" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Aperte 144" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(scadute);
     expect(filtra).toHaveBeenCalledWith("overdue");
   });

@@ -5,8 +5,9 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { RiepilogoDirezione, RiepilogoPeriodo as Riepilogo } from "@/lib/finance/riepilogoPeriodoTipi";
 import { saldoNettoAtteso, type SettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
 
-const eur = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true }).format(n);
+const eur = (n: number | null) => n === null ? "—" : new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true }).format(n);
 const segno = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + eur(Math.abs(n));
+const corto = (n: number | null) => n === null ? "—" : formatCurrencyCompact(n);
 
 export type RiquadroPeriodo = "incassare" | "pagare" | "saldo" | "arretrato" | "settimana";
 
@@ -32,11 +33,11 @@ interface Props {
 const ROSSO = "text-rose-600 dark:text-rose-400";
 
 /** Le due direzioni in due righe piccole: «incassare 700 €» e «pagare 90 €». */
-function Coppia({ incassare, pagare, rosso }: { incassare: number; pagare: number; rosso?: boolean }) {
+function Coppia({ incassare, pagare, rosso }: { incassare: number | null; pagare: number | null; rosso?: boolean }) {
   const t = useT();
-  const riga = (nome: string, n: number, segno: "+" | "−", colore: string) => (
+  const riga = (nome: string, n: number | null, segno: "+" | "−", colore: string) => (
     <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] max-sm:justify-start max-sm:gap-0 sm:gap-1.5 sm:text-xs">
-      <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>
+      {n !== null && <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>}
       <span className="min-w-0 truncate text-[10px] text-muted-foreground max-sm:sr-only sm:text-[11px]">{nome}</span>
       <span className={cn("shrink-0 font-bold tabular-nums", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
     </span>
@@ -71,16 +72,17 @@ export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato,
   const direzione = (id: "incassare" | "pagare", titolo: string, d: RiepilogoDirezione | undefined) => {
     // Si premono anche senza cifre (in arrivo o in errore): sono l'unico modo di filtrare incassi e pagamenti.
     if (!d) return voce(id, titolo, attesa);
-    const fatto = id === "incassare"
+    const riservato = d.aperto.importo === null;
+    const fatto = riservato ? t("Importi non visibili con i tuoi permessi") : id === "incassare"
       ? t("Incassati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) })
       : t("Pagati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) });
     const scaduto = d.scaduto.importo > 0 ? t("{importo} scaduti", { importo: eur(d.scaduto.importo) }) : null;
     // Da telefono la colonna è stretta: cifre abbreviate, invece di una riga tagliata a metà.
-    const breve = d.scaduto.importo > 0
-      ? t("{importo} scaduti", { importo: formatCurrencyCompact(d.scaduto.importo) })
+    const breve = riservato ? fatto : d.scaduto.importo > 0
+      ? t("{importo} scaduti", { importo: corto(d.scaduto.importo) })
       : id === "incassare"
-        ? t("{fatto} incassati", { fatto: formatCurrencyCompact(d.saldato.importo) })
-        : t("{fatto} pagati", { fatto: formatCurrencyCompact(d.saldato.importo) });
+        ? t("{fatto} incassati", { fatto: corto(d.saldato.importo) })
+        : t("{fatto} pagati", { fatto: corto(d.saldato.importo) });
     const effetti = d.coperto && d.coperto.importo > 0 ? t("{importo} in assegni", { importo: eur(d.coperto.importo) }) : null;
     return voce(id, titolo, <>
       <span className="flex min-w-0 items-baseline gap-1.5">
@@ -93,16 +95,16 @@ export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato,
     </>, { avviso, spiega: [t("{n} scadenze aperte", { n: d.aperto.n }), scaduto, effetti, fatto].filter(Boolean).join(" · ") });
   };
 
-  const saldo = r ? saldoNettoAtteso(r) : null;
+  const saldo = r ? saldoNettoAtteso(r) : undefined;
   const conLimite = r && conArretrato && r.arretrato;
   return (
     <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-[1fr_1fr_1.3fr] max-[379px]:grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-[1.35fr_1.35fr_0.9fr_1fr_1fr]", className)}>
       {direzione("incassare", t("Da incassare"), r?.entrate)}
       {direzione("pagare", t("Da pagare"), r?.uscite)}
-      {voce("saldo", t("Saldo netto atteso"), saldo === null ? attesa : <>
-        <span className={cn("text-base font-bold leading-5 tabular-nums", saldo < 0 && ROSSO)}>{segno(saldo)}</span>
+      {voce("saldo", t("Saldo netto atteso"), saldo === undefined ? attesa : <>
+        <span className={cn("text-base font-bold leading-5 tabular-nums", saldo !== null && saldo < 0 && ROSSO)}>{saldo === null ? "—" : segno(saldo)}</span>
         <span className="truncate text-[11px] leading-[14px] text-muted-foreground">{t("incassi meno pagamenti")}</span>
-      </>, { spento: saldo === null, soloGrande: true, avviso,
+      </>, { spento: saldo === undefined, soloGrande: true, avviso,
         spiega: t("Da incassare meno da pagare, nel periodo e con i filtri scelti. Le rate di commessa non ancora fatturate non ci sono: stanno nel Previsionale.") })}
       {voce("arretrato", t("Arretrato"), !r ? attesa
         : conLimite ? <Coppia incassare={r.arretrato!.entrate.importo} pagare={r.arretrato!.uscite.importo} rosso />
