@@ -141,9 +141,9 @@ export function areeDeiBlocchi(blocchi: readonly Blocco[]): Set<IdScheda> {
   return aree;
 }
 
-/** I widget che chiedono un calcolo al database: quelli dei blocchi e quelli in mostra prima di aggiungerli. */
-export function widgetDeiBlocchi(blocchi: readonly Blocco[], inPiu: readonly DashboardWidget[] = []): DashboardWidget[] {
-  const tutti = [...blocchi.flatMap((b) => (b.tipo === "widget" ? [b.widget] : b.tipo === "numeri" ? b.voci.flatMap((v) => ("widget" in v ? [v.widget] : [])) : [])), ...inPiu];
+/** I widget che chiedono un calcolo al database. */
+export function widgetDeiBlocchi(blocchi: readonly Blocco[]): DashboardWidget[] {
+  const tutti = blocchi.flatMap((b) => (b.tipo === "widget" ? [b.widget] : b.tipo === "numeri" ? b.voci.flatMap((v) => ("widget" in v ? [v.widget] : [])) : []));
   return [...new Map(tutti.filter((w) => w.config?.metric || w.config?.formula).map((w) => [w.id, w] as const)).values()];
 }
 
@@ -164,13 +164,9 @@ export const seguonoIlPeriodo = (blocchi: readonly Blocco[]) => blocchi.some((b)
   return b.tipo === "numeri" && b.voci.some((v) => ("widget" in v ? widgetSegueIlPeriodo(v.widget) : !definizioneNumero(v.area, v.numero)?.aOggi));
 });
 
-/** Come sta un blocco nella pagina. `quanti` = i numeri che si vedono davvero. */
-export function formaBlocco(b: Blocco, quanti = b.tipo === "numeri" ? b.voci.length : 0): DefPannello {
-  if (b.tipo === "titolo") return { id: b.id, nome: b.titolo, largo: true };
-  if (b.tipo === "numeri") {
-    const area = b.id === "sintesi" && b.voci[0] && "area" in b.voci[0] ? b.voci[0].area : null;
-    return { id: b.id, nome: b.titolo, largo: !!b.largo || quanti > 4, stira: area ? !!definizioneRiquadro(area, "sintesi")?.stira : quanti > 2, basso: quanti <= 2 };
-  }
+/** Come sta un blocco nella pagina. I numeri sono una fascia: sempre a tutta riga. */
+export function formaBlocco(b: Blocco): DefPannello {
+  if (b.tipo === "titolo" || b.tipo === "numeri") return { id: b.id, nome: b.titolo, largo: true };
   if (b.tipo === "area") {
     const d = definizioneRiquadro(b.area, b.riquadro)!;
     return { ...d, id: b.id, largo: !!d.largo || !!b.largo };

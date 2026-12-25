@@ -88,7 +88,7 @@ const apri = (altro?: Partial<Regia>) => {
   render(<MemoryRouter><CompanyDashboard /></MemoryRouter>);
 };
 const riquadro = (nome: string) => screen.getByRole("region", { name: new RegExp(`^${nome}`) });
-const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".riquadro-numero")!;
+const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".dato")!;
 
 beforeEach(() => {
   vi.clearAllMocks();

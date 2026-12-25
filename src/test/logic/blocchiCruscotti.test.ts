@@ -81,12 +81,8 @@ describe("i blocchi delle quattro aree", () => {
 describe("come sta un blocco nella pagina", () => {
   const numeri = (quanti: number): Blocco => ({ tipo: "numeri", id: "n", titolo: "", voci: Array.from({ length: quanti }, (_, i) => ({ id: String(i), area: "economico", numero: "incassato" })) });
 
-  it("fino a quattro numeri stanno in mezza riga accanto a un grafico, di più la prendono tutta", () => {
-    expect(formaBlocco(numeri(4), 4)).toMatchObject({ stira: true });
-    expect(formaBlocco(numeri(4), 4).largo).toBeFalsy();
-    expect(formaBlocco(numeri(5), 5).largo).toBe(true);
-    // Contano quelli che si vedono: chi non ha il permesso ne vede meno.
-    expect(formaBlocco(numeri(6), 3).largo).toBeFalsy();
+  it("i numeri sono una fascia: sempre a tutta riga, quanti che siano", () => {
+    for (const quanti of [1, 4, 8]) expect(formaBlocco(numeri(quanti)).largo, String(quanti)).toBe(true);
   });
 
   it("una tabella resta larga anche se nessuno l'ha allargata, un riquadro si allarga su richiesta", () => {

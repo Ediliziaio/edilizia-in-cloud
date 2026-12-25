@@ -1,12 +1,13 @@
 /**
  * I pezzi comuni delle quattro dashboard (23/12/2026), nello stile del «Riepilogo commesse»:
- * pannello bianco con titolo, riquadro di un numero, elenco delle cose da guardare.
+ * pannello bianco con titolo, numero della fascia, elenco delle cose da guardare.
  * Il colore di una cifra dice solo lo stato; il periodo a cui si riferisce è sempre scritto.
  */
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle2, ChevronRight, Info, RefreshCw, type LucideIcon } from "lucide-react";
 import { PillolaVariazione } from "@/components/charts/grafici/comune";
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -73,62 +74,34 @@ export function ApriDettaglio({ nome, children }: { nome: string; children: Reac
 }
 
 export type TonoCifra = "neutro" | "buono" | "attenzione" | "male";
-const TONO: Record<TonoCifra, string> = {
-  neutro: "text-[color:var(--blu)]",
-  buono: "text-emerald-700 dark:text-emerald-400",
-  attenzione: "text-amber-700 dark:text-amber-400",
-  male: "text-red-700 dark:text-red-400",
-};
-/** Uno zero è solo uno zero: né una buona né una cattiva notizia. */
-export const tonoCifra = (valore: string, tono: TonoCifra) => TONO[/^\D*0([.,]0+)?\D*$/.test(valore) ? "neutro" : tono];
+const TONO: Partial<Record<TonoCifra, "fare" | "urgente">> = { attenzione: "fare", male: "urgente" };
 
-export function NumeroChiave({ icona: Icona, nome, valore, nota, tono = "neutro", tinta, variazione, to, onClick, attesa, children }: {
+/** Un numero dei cruscotti: una voce della fascia comune (`FasciaNumeri`), con quanto è cambiato accanto alla cifra. */
+export function NumeroChiave({ icona, nome, valore, nota, tono = "neutro", tinta, variazione, to, onClick, attesa }: {
   icona: LucideIcon;
   nome: string;
   valore: string;
   /** Il periodo e, se serve, su cosa è contato. */
   nota?: ReactNode;
   tono?: TonoCifra;
-  /** Il colore dell'argomento: fondo, bordo e icona. La cifra resta del colore dello stato. */
+  /** Il colore dell'argomento, sull'icona: lo stesso dei grafici sotto. */
   tinta?: Tinta;
-  variazione?: { pct: number | null; piuEMeglio?: boolean; nota?: string };
+  /** `prima` = com'era: si scrive quando la percentuale non si può dire (prima era zero). */
+  variazione?: { pct: number | null; piuEMeglio?: boolean; nota?: string; prima?: string };
   /** La pagina con le righe che fanno il numero. */
   to?: string;
   /** In alternativa, un pannello con quelle righe. */
   onClick?: () => void;
   attesa?: boolean;
-  /** A destra della cifra: un cerchio o una mini-linea. */
-  children?: ReactNode;
 }) {
-  const siApre = !!(to || onClick);
-  const classi = cn(
-    "riquadro-riepilogo riquadro-numero",
-    siApre && "transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  const t = useT();
+  return (
+    <Dato
+      icona={icona} nome={nome} valore={valore} nota={attesa ? undefined : nota} tono={TONO[tono]} inAttesa={attesa} to={to} onClick={onClick}
+      className={tinta && `tinta-di-${tinta}`} spiega={variazione?.nota}
+      extra={variazione && (variazione.pct === null ? variazione.prima && variazione.prima !== valore && t("prima {valore}", { valore: variazione.prima }) : <PillolaVariazione pct={variazione.pct} piuEMeglio={variazione.piuEMeglio ?? true} titolo={variazione.nota} />)}
+    />
   );
-  const corpo = (
-    <>
-      <span className="riquadro-numero-nome flex items-center gap-2 text-[11px] font-bold uppercase leading-tight tracking-wide text-muted-foreground max-sm:gap-1.5 max-sm:normal-case max-sm:tracking-normal">
-        <span className="riquadro-riepilogo-icona"><Icona aria-hidden="true" /></span>
-        <span className="min-w-0">{nome}</span>
-        {siApre && <ChevronRight aria-hidden="true" className="-ml-1 h-3.5 w-3.5 shrink-0 opacity-60 max-sm:hidden" />}
-      </span>
-      {attesa ? (
-        <span className="riquadro-numero-cifra mt-1.5 block"><Skeleton className="h-6 w-24" /></span>
-      ) : (
-        <>
-          <span className="riquadro-numero-cifra mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={cn("break-words text-lg font-extrabold leading-tight tabular-nums max-sm:text-base", tonoCifra(valore, tono))}>{valore}</span>
-            {variazione && <PillolaVariazione pct={variazione.pct} piuEMeglio={variazione.piuEMeglio ?? true} titolo={variazione.nota} />}
-          </span>
-          {nota && <span className="riquadro-numero-nota mt-0.5 block text-[11px] leading-snug text-muted-foreground">{nota}</span>}
-        </>
-      )}
-      {children}
-    </>
-  );
-  if (to) return <Link to={to} data-tinta={tinta} className={classi}>{corpo}</Link>;
-  if (onClick) return <button type="button" data-tinta={tinta} onClick={onClick} className={classi}>{corpo}</button>;
-  return <div data-tinta={tinta} className={classi}>{corpo}</div>;
 }
 
 export interface RigaDaGuardare {
@@ -140,7 +113,7 @@ export interface RigaDaGuardare {
   /** Sotto la riga: le singole voci, quando si possono sistemare da qui. */
   sotto?: ReactNode;
 }
-const PUNTO = { urgente: "bg-red-500", attenzione: "bg-amber-500", informativa: "bg-muted-foreground/40" } as const;
+const PUNTO = { urgente: "bg-red-500", attenzione: "bg-orange-500", informativa: "bg-muted-foreground/40" } as const;
 
 /** Un elenco solo, in ordine di urgenza: ogni riga porta dove si rimedia. Dal telefono le prime tre. */
 export function DaGuardare({ voci, vuoto, attesa }: { voci: readonly RigaDaGuardare[]; vuoto?: string; attesa?: boolean }) {
@@ -259,7 +232,7 @@ export function DatoNonLetto({ testo, onRiprova, giaDetto }: { testo: string; on
 export function AvvisoDati({ grave, children, onRiprova }: { grave?: boolean; children: ReactNode; onRiprova: () => void }) {
   const t = useT();
   return (
-    <Alert role={grave ? "alert" : "status"} variant={grave ? "destructive" : "default"} className={cn(!grave && "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200")}>
+    <Alert role={grave ? "alert" : "status"} variant={grave ? "destructive" : "default"} className={cn(!grave && "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200")}>
       <AlertCircle className="h-4 w-4" />
       <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <span>{children}</span>

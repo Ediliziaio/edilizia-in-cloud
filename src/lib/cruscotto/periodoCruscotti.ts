@@ -98,3 +98,7 @@ export function usePeriodoCruscotti(): PeriodoCruscotti {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset, dal, al, oggi, scegli, scegliGiorni]);
 }
+
+/** La Reportistica aperta sullo stesso periodo: tornando indietro il Cruscotto è ancora su quello. */
+export const urlReportistica = (scheda: "crm-vendite" | "calls", { da, a }: { da: Date; a: Date }) =>
+  `/azienda/marketing/reportistica?tab=${scheda}&intervallo=custom&da=${format(da, "yyyy-MM-dd")}&a=${format(a, "yyyy-MM-dd")}`;

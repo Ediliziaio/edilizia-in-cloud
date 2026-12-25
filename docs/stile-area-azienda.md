@@ -30,7 +30,8 @@ e `FiscalMetric` la usano già: si sceglie il più comodo, l'aspetto non cambia.
 - **Colore**: `fare` = arancio, `urgente` = rosso, solo per ciò che va guardato. Lo zero resta blu da solo. Mai verde.
 - **In attesa** (`inAttesa`) la voce c'è già, senza cifra: niente si sposta. Un numero non letto è «—», mai 0.
 - **Fanno eccezione**, perché sono quadri e non fasce: il riepilogo della singola commessa (bianco, uguale ridotto e
-  aperto), quello dell'elenco Commesse e i riquadri dei cruscotti.
+  aperto), quello dell'elenco Commesse. I numeri dei cruscotti usano la fascia comune dal 25/12/2026
+  (`NumeroChiave`, `components/dashboard/PezziCruscotti.tsx`): nel riquadro resta solo la variazione sul periodo prima.
 
 **Pannelli.** Bianchi, bordo sottile, `rounded-xl`, niente ombre e niente riquadri dentro riquadri inutili.
 **Telefono.** Denso, pochi pulsanti, niente esporta/importa. Si controlla anche a 390px e nel tema scuro.

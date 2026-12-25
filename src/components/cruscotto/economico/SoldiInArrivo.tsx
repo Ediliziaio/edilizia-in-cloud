@@ -62,7 +62,7 @@ export function SoldiInArrivo({ colonne, attesa, nonLetto, onRiprova, url }: {
                   ))}
                 </span>
                 <span className="w-24 text-right">
-                  <span className={cn("block text-sm font-bold tabular-nums", c.resta !== null && c.resta < 0 ? "text-red-700 dark:text-red-400" : "text-foreground")}>
+                  <span className={cn("block whitespace-nowrap text-sm font-bold tabular-nums", c.resta !== null && c.resta < 0 ? "text-red-700 dark:text-red-400" : "text-foreground")}>
                     {c.resta !== null && c.resta > 0 ? "+" : ""}{formatEuroRiquadro(c.resta)}
                   </span>
                   {c.saldo !== null && <span className="block text-[11px] leading-tight text-muted-foreground">{t("in banca {importo}", { importo: formatEuroRiquadro(c.saldo) })}</span>}
