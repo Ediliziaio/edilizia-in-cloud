@@ -15,13 +15,18 @@
  */
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { chargeAndLogDirect, estimateTokenCostUsd } from "../_shared/ai-provider/directApi.ts";
-import { precallCheck } from "../_shared/ai-provider/billing.ts";
-import type { TaskKind } from "../_shared/ai-provider/types.ts";
+import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
+import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
-import { claudeMessages, hasClaudeProvider, type ClaudeMessagesBody } from "../_shared/claudeProxy.ts";
+import { base64ToBytes, bytesToBase64 } from "../_shared/base64.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { tipoFileDdt } from "../_shared/tipoFileDdt.ts";
+import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
+import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { jsonOErrore } from "../_shared/letturaAPagine.ts";
+import { num } from "../_shared/controlliDocumento.ts";
 
-const AI_MODEL = "claude-sonnet-4-20250514";
+const TASK = "rdo_estrai_offerta";
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 const LIMITE_GIORNALIERO = 20;
 
@@ -125,31 +130,19 @@ Deno.serve(async (req) => {
     // ── Tetto giornaliero per azienda (stessa logica della Verifica AI) ─
     const oggi = new Date().toISOString().slice(0, 10);
     const { count: usiOggi } = await supabaseAdmin
-      .from("ai_model_usage_log")
+      .from("ai_call_ledger")
       .select("id", { count: "exact", head: true })
       .eq("company_id", rs.company_id)
-      .eq("task_kind", "rdo_estrai_offerta")
-      .gte("ts", `${oggi}T00:00:00Z`);
+      .eq("task_key", TASK)
+      .eq("status", "success")
+      .gte("created_at", `${oggi}T00:00:00Z`);
     if ((usiOggi ?? 0) >= LIMITE_GIORNALIERO) {
       return errorResponse(`Limite giornaliero raggiunto (${LIMITE_GIORNALIERO} letture/giorno). Riprova domani.`, 429, corsH);
     }
 
-    // ── Crediti PRIMA della chiamata ──────────────────────────────────
-    // Il pattern addebita-dopo lascia un buco: a saldo zero l'AI girerebbe
-    // gratis (provato in test: insufficient_credits e la piattaforma paga).
-    // Qui si controlla prima, e a saldo zero si dice chiaramente cosa fare.
-    const pre = await precallCheck(supabaseAdmin, {
-      company_id: rs.company_id,
-      task_kind: "rdo_estrai_offerta" as TaskKind,
-      estimated_tokens_total: 4000,
-    });
-    if (!pre.allow) {
-      return errorResponse(
-        pre.user_message_it || "Crediti AI esauriti: ricarica il borsellino per usare la lettura AI.",
-        402,
-        corsH,
-      );
-    }
+    // Carta e abbonamento qui; saldo e budget li controlla il router prima di chiamare il modello.
+    const paymentBlock = await gateAiPayment(supabaseAdmin, rs.company_id, corsH);
+    if (paymentBlock) return paymentBlock;
 
     // ── Il documento: caricato ora, oppure l'allegato dell'email ──────
     let base64 = documentBase64 ?? "";
@@ -177,14 +170,7 @@ Deno.serve(async (req) => {
         .from("email-attachments")
         .download(buono.storage_path);
       if (dlErr || !blob) return errorResponse("Allegato non scaricabile dallo storage", 502, corsH);
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      let bin = "";
-      const CHUNK = 0x8000;
-      for (let i = 0; i < buf.length; i += CHUNK) {
-        bin += String.fromCharCode(...buf.subarray(i, i + CHUNK));
-      }
-      base64 = btoa(bin);
-      if (buono.mime_type?.startsWith("image/")) base64 = `data:${buono.mime_type};base64,${base64}`;
+      base64 = bytesToBase64(await blob.arrayBuffer());
       nomeFile = buono.filename ?? nomeFile;
     }
 
@@ -193,10 +179,28 @@ Deno.serve(async (req) => {
       return errorResponse("Documento troppo grande (max 10MB)", 400, corsH);
     }
 
-    const isImage = base64.startsWith("data:image/") || base64.startsWith("/9j/") || base64.startsWith("iVBOR");
-    const pulito = base64
-      .replace(/^data:application\/pdf;base64,/, "")
-      .replace(/^data:image\/[^;]+;base64,/, "");
+    // Il tipo lo dicono i byte: una foto PNG dichiarata JPEG veniva rifiutata dal modello.
+    let bytes: Uint8Array;
+    try {
+      bytes = base64ToBytes(base64.replace(/^data:[^,]*,/, ""));
+    } catch {
+      return errorResponse("Il file non è leggibile. Carica un PDF o una foto.", 400, corsH);
+    }
+    let mime = tipoFileDdt(bytes);
+    const impronta = await sha256Hex(bytes);
+    if (mime === "image/heic") {
+      const { heicInJpeg } = await import("../_shared/conversioneHeic.ts");
+      bytes = await heicInJpeg(bytes);
+      mime = "image/jpeg";
+    } else if (mime === "image/bmp") {
+      const { bmpInPng } = await import("../_shared/conversioneBmp.ts");
+      bytes = await bmpInPng(bytes);
+      mime = "image/png";
+    }
+    if (!mime || !["application/pdf", "image/png", "image/jpeg", "image/webp"].includes(mime)) {
+      return errorResponse("Carica un PDF o una foto JPEG, PNG, WebP o HEIC.", 400, corsH);
+    }
+    const dataUrl = `data:${mime};base64,${bytesToBase64(bytes)}`;
 
     // ── Prompt ────────────────────────────────────────────────────────
     const voci = items.map((it, idx) => ({
@@ -208,92 +212,51 @@ Deno.serve(async (req) => {
     const fornitoreNome = (rs.suppliers as { name?: string } | null)?.name ?? "Fornitore";
     const rfqInfo = rs.supplier_rfqs as { rfq_number?: string } | null;
 
-    const messages = [{
-      role: "user",
-      content: [
-        isImage
-          ? { type: "image", source: { type: "base64", media_type: "image/jpeg", data: pulito } }
-          : { type: "document", source: { type: "base64", media_type: "application/pdf", data: pulito } },
-        { type: "text", text: buildPrompt(fornitoreNome, rfqInfo?.rfq_number ?? "", voci) },
+    const aiResult = await aiRouterComplete({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      supabase: supabaseAdmin as any,
+      taskKey: TASK,
+      messages: [
+        { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: buildPrompt(fornitoreNome, rfqInfo?.rfq_number ?? "", voci) },
+            mime === "application/pdf"
+              ? { type: "file", file: { filename: "offerta.pdf", file_data: dataUrl } }
+              : { type: "image_url", image_url: { url: dataUrl, detail: "high" } },
+          ],
+        },
       ],
-    }];
-
-    if (!hasClaudeProvider()) {
-      return errorResponse("AI provider missing (OPENROUTER_API_KEY)", 500, corsH);
-    }
-
-    const aiResponse = await claudeMessages({
-      model: AI_MODEL,
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      messages,
-    } as ClaudeMessagesBody);
-
-    if (!aiResponse.ok) {
-      const errText = await aiResponse.text();
-      console.error("[rdo-ai-estrai-offerta] Claude error:", aiResponse.status, errText.slice(0, 300));
-      return errorResponse(`Errore nell'analisi AI: ${aiResponse.status}`, 502, corsH);
-    }
-
-    const aiData = await aiResponse.json();
-    const inputTokens = Number(aiData.usage?.input_tokens ?? 0);
-    const outputTokens = Number(aiData.usage?.output_tokens ?? 0);
-
-    // ── Addebito crediti (stesso binario della Verifica AI) ───────────
-    const chargeKey = await buildStableAiIdempotencyKey("rdo_estrai_offerta", [{
-      company_id: rs.company_id,
-      rfq_supplier_id: rfqSupplierId,
-      doc_len: pulito.length,
-      doc_head: pulito.slice(0, 64),
-    }]);
-    await chargeAndLogDirect({
-      supabase: supabaseAdmin,
-      company_id: rs.company_id,
-      task_kind: "rdo_estrai_offerta",
-      model_used: `anthropic/${AI_MODEL}`,
-      cost_usd_real: estimateTokenCostUsd({
-        provider: "anthropic",
-        model: AI_MODEL,
-        inputTokens,
-        outputTokens,
-        fallbackCostUsd: 0.01,
-      }),
-      cost_is_estimated: true,
-      tokens_prompt: inputTokens,
-      tokens_completion: outputTokens,
-      metadata: {
-        user_id: userId,
-        rfq_supplier_id: rfqSupplierId,
-        rfq_id: rs.rfq_id,
-        idempotency_key: chargeKey,
-      },
+      params: { temperature: 0, max_tokens: 12000 },
+      responseFormat: { type: "json_object" },
+      companyId: rs.company_id,
+      userId,
+      // Anche le voci fanno parte della richiesta: cambiate quelle, è un'altra lettura.
+      idempotencyKey: await buildStableAiIdempotencyKey(TASK, [rs.company_id, userId, rfqSupplierId, impronta, voci]),
     });
+    const grezza = jsonOErrore(aiResult) as Partial<Proposta>;
 
-    // ── Parse + ritraduzione numeri → id ──────────────────────────────
-    const testo = aiData.content?.find((c: { type?: string }) => c.type === "text")?.text ?? "";
-    const match = testo.match(/\{[\s\S]*\}/);
-    if (!match) return errorResponse("Risposta AI non interpretabile", 502, corsH);
-
-    let grezza: Proposta;
-    try {
-      grezza = JSON.parse(match[0]);
-    } catch {
-      return errorResponse("JSON della risposta AI non valido", 502, corsH);
-    }
-
-    const righe = (Array.isArray(grezza.righe) ? grezza.righe : []).map((r) => {
+    const lette = (Array.isArray(grezza.righe) ? grezza.righe : []).filter((r) => r && typeof r === "object");
+    const righe = lette.map((r) => {
+      const prezzo = num(r.prezzo_unitario);
+      // Dubbi che si vedono senza AI: la riga resta, ma sotto il 60% parte deselezionata e una persona la guarda.
+      const doppia = typeof r.voce_numero === "number" && lette.filter((x) => x.voce_numero === r.voce_numero).length > 1;
+      const dubbio = prezzo !== null && prezzo < 0 ? "Prezzo negativo: controlla sul documento."
+        : doppia ? "Più righe del documento abbinate alla stessa voce: scegli quella giusta." : null;
+      const confidenza = Math.max(0, Math.min(100, num(r.confidenza) ?? 0));
       const idx = typeof r.voce_numero === "number" ? r.voce_numero - 1 : -1;
       const item = idx >= 0 && idx < items.length ? items[idx] : null;
       return {
         rfq_item_id: item?.id ?? null,
         voce_richiesta: item?.descrizione ?? null,
         voce_documento: String(r.voce_documento ?? ""),
-        prezzo_unitario: r.prezzo_unitario == null ? null : Number(r.prezzo_unitario),
-        sconto_percentuale: Number(r.sconto_percentuale ?? 0),
-        aliquota_iva: Number(r.aliquota_iva ?? 22),
+        prezzo_unitario: prezzo !== null && prezzo < 0 ? null : prezzo,
+        sconto_percentuale: num(r.sconto_percentuale) ?? 0,
+        aliquota_iva: num(r.aliquota_iva) ?? 22,
         disponibile: r.disponibile !== false,
-        confidenza: Math.max(0, Math.min(100, Number(r.confidenza ?? 0))),
-        nota: r.nota ?? null,
+        confidenza: dubbio ? Math.min(50, confidenza) : confidenza,
+        nota: [dubbio, r.nota].filter(Boolean).join(" ") || null,
       };
     });
 
@@ -301,15 +264,17 @@ Deno.serve(async (req) => {
       ok: true,
       file: nomeFile,
       righe,
-      totale_documento: grezza.totale_documento == null ? null : Number(grezza.totale_documento),
-      giorni_consegna: grezza.giorni_consegna == null ? null : Number(grezza.giorni_consegna),
+      totale_documento: num(grezza.totale_documento),
+      giorni_consegna: num(grezza.giorni_consegna),
       validita_offerta: grezza.validita_offerta ?? null,
       condizioni_pagamento: grezza.condizioni_pagamento ?? null,
       note_generali: grezza.note_generali ?? null,
-      tokens: inputTokens + outputTokens,
+      tokens: aiResult.totalTokens,
     }, 200, corsH);
   } catch (err) {
     if (err instanceof Response) return err;
+    const noto = erroreAiPerUtente(err);
+    if (noto) return jsonResponse(noto.body, noto.status, corsH);
     const msg = err instanceof Error ? err.message : "Errore interno";
     console.error("[rdo-ai-estrai-offerta]", msg);
     return errorResponse(msg, 500, corsH);

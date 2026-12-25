@@ -21,8 +21,8 @@ import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
-import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
-import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
+import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { jsonOErrore } from "../_shared/letturaAPagine.ts";
 import { elencoPerPrompt, mappaRapportini, type Cataloghi } from "./mappa.ts";
 
 const MAX_FILE = 5;
@@ -152,18 +152,14 @@ Deno.serve(async (req: Request) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         { role: "user", content: contenuto as any },
       ],
-      params: { temperature: 0.05, max_tokens: 6000 },
+      params: { temperature: 0.05, max_tokens: 14000 },
       responseFormat: { type: "json_object" },
       companyId: company_id,
       userId,
       idempotencyKey: await buildStableAiIdempotencyKey("rapportini_doc", [company_id, userId, order_id, impronta]),
       estimatedCostEur: 0.1,
     });
-    const letto = leggiJsonDalModello(aiResult.content);
-    if (!letto) {
-      const e = letturaNonRiuscita();
-      return jsonResponse(e.body, e.status, cors);
-    }
+    const letto = jsonOErrore(aiResult);
     const { rapportini, avvisi } = mappaRapportini(letto, cat, oggi);
     return jsonResponse({
       rapportini,

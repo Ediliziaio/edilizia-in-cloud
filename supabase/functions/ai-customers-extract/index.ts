@@ -27,6 +27,11 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { bytesToBase64 } from "../_shared/base64.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
+
+const PAGINE_BLOCCO = 3;
 
 interface ExtractPayload {
   storage_path: string;
@@ -46,21 +51,10 @@ function estimateCostCents(tokensIn: number, tokensOut: number): number {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // deno-lint-ignore no-explicit-any
-async function downloadBase64(supabaseAdmin: any, storagePath: string): Promise<{ base64: string; contentType: string; bytes: number }> {
+async function scarica(supabaseAdmin: any, storagePath: string): Promise<{ bytes: Uint8Array; contentType: string }> {
   const { data, error } = await supabaseAdmin.storage.from("contacts-tmp").download(storagePath);
   if (error || !data) throw new Error(`Download storage error: ${error?.message ?? "empty"}`);
-  const buf = new Uint8Array(await data.arrayBuffer());
-  let bin = "";
-  // chunked to avoid call-stack blow-up on big files
-  const CHUNK = 0x8000;
-  for (let i = 0; i < buf.length; i += CHUNK) {
-    bin += String.fromCharCode.apply(null, buf.subarray(i, i + CHUNK) as unknown as number[]);
-  }
-  return {
-    base64: btoa(bin),
-    contentType: (data as Blob).type || "application/octet-stream",
-    bytes: buf.length,
-  };
+  return { bytes: new Uint8Array(await data.arrayBuffer()), contentType: (data as Blob).type || "application/octet-stream" };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -107,94 +101,57 @@ ALTRE REGOLE:
 - Ogni riga deve avere almeno 1 tra: email, phone, fiscal_code (altrimenti scarta la riga).
 - Se una riga ha un nome che è CHIARAMENTE un numero di telefono, ricomponi: mettilo in phone e ricostruisci il nome dai dati vicini (righe adiacenti, colonne precedenti). Se non è possibile, lascia first_name="" e metti comunque il numero in phone.`;
 
-// deno-lint-ignore no-explicit-any
-async function callOpenAI(
-  fileBase64: string,
+async function leggiAnagrafiche(
+  bytes: Uint8Array,
   contentType: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // deno-lint-ignore no-explicit-any
   supabaseAdmin: any,
-  companyId: string | null,
-  userId: string | null,
-  sourceKey: string,
-): Promise<{
-  rows: any[];
-  detected_context: string | null;
-  warnings: string[];
-  tokensIn: number;
-  tokensOut: number;
-}> {
-  const userText = `Estrai gli anagrafica clienti dal documento allegato. Ritorna SOLO JSON valido.`;
-
-  // GPT-4o accetta PDF/immagini come image_url con data URI.
-  // Per file non PDF/immagine (es. Excel) l'estrazione via Vision è sconsigliata —
-  // in quel caso il client dovrebbe usare exceljs lato frontend e non questa function.
-  const isVisionInput = contentType.startsWith("image/") || contentType === "application/pdf";
-  if (!isVisionInput) {
+  companyId: string,
+  userId: string,
+) {
+  // Per i fogli Excel il client usa exceljs: qui arrivano solo PDF e immagini.
+  const isPdf = contentType === "application/pdf";
+  if (!isPdf && !contentType.startsWith("image/")) {
     throw new Error(`Tipo file non supportato per estrazione AI: ${contentType}. Carica PDF o immagini.`);
   }
-
-  // Migrato ad aiRouter — routing OpenRouter + ledger SuperAdmin
   const { aiRouterComplete } = await import("../_shared/aiRouter.ts");
-  const idempotencyKey = await buildStableAiIdempotencyKey("customers_extract", [
-    companyId,
-    userId,
-    sourceKey,
-    contentType,
-  ]);
-  const result = await aiRouterComplete({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase: supabaseAdmin as any,
-    taskKey: "customers_extract",
-
-    messages: [
-      { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
-      {
-        role: "user",
-
-        content: [
-          { type: "text", text: userText },
-          // PDF → formato nativo type:file (image_url non legge i PDF in modo
-          // affidabile). Immagini (biz card/foto) → image_url come prima.
-          contentType === "application/pdf"
-            ? {
-                type: "file",
-                file: {
-                  filename: "documento.pdf",
-                  file_data: `data:application/pdf;base64,${fileBase64}`,
-                },
-              }
-            : {
-                type: "image_url",
-                image_url: { url: `data:${contentType};base64,${fileBase64}`, detail: "high" },
-              },
-        ] as any,
-      },
-    ],
-    params: { temperature: 0.1, max_tokens: 8000 },
-    responseFormat: { type: "json_object" },
-    companyId,
-    userId,
-    idempotencyKey,
+  const idempotencyKey = await buildStableAiIdempotencyKey("customers_extract", [companyId, userId, await sha256Hex(bytes), contentType]);
+  const pdf = isPdf ? await preparaPdfAPagine(bytes, PAGINE_BLOCCO) : null;
+  const esito = await leggiAPagine({
+    pagine: pdf?.pagine ?? null,
+    pagineBlocco: PAGINE_BLOCCO,
+    elenco: "rows",
+    leggi: async (b) => await aiRouterComplete({
+      supabase: supabaseAdmin,
+      taskKey: "customers_extract",
+      messages: [
+        { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Estrai le anagrafiche dei clienti dal documento allegato. Ritorna SOLO JSON valido.${notaPagine(b, pdf?.pagine ?? null)}` },
+            // PDF → type:file (image_url non legge i PDF in modo affidabile). Immagini → image_url.
+            pdf
+              ? { type: "file", file: { filename: "documento.pdf", file_data: `data:application/pdf;base64,${await pdf.parte(b.dal, b.al)}` } }
+              : { type: "image_url", image_url: { url: `data:${contentType};base64,${bytesToBase64(bytes)}`, detail: "high" } },
+          ],
+        },
+      ],
+      params: { temperature: 0.1, max_tokens: 12000, timeoutMs: b.timeoutMs },
+      responseFormat: { type: "json_object" },
+      companyId,
+      userId,
+      idempotencyKey: `${idempotencyKey}${b.suffisso}`,
+    }),
   });
-  const content = result.content || "{}";
-  const json = { usage: { prompt_tokens: result.promptTokens, completion_tokens: result.completionTokens } };
-  const tokensIn = json.usage?.prompt_tokens ?? 0;
-  const tokensOut = json.usage?.completion_tokens ?? 0;
-
-  // deno-lint-ignore no-explicit-any
-  let parsed: any = {};
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = { rows: [], detected_context: null, warnings: ["Risposta AI non parseabile come JSON"] };
-  }
-
+  const token = sommaToken(esito.risposte);
   return {
-    rows: Array.isArray(parsed.rows) ? parsed.rows : [],
-    detected_context: parsed.detected_context ?? null,
-    warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
-    tokensIn,
-    tokensOut,
+    rows: righeLette(esito, "rows"),
+    detected_context: esito.blocchi.map((b) => b.dati.detected_context).find((v): v is string => typeof v === "string" && !!v.trim()) ?? null,
+    warnings: [...new Set(esito.blocchi.flatMap((b) => Array.isArray(b.dati.warnings) ? b.dati.warnings : []).filter((w): w is string => typeof w === "string"))],
+    lettura: riepilogoLettura(esito),
+    tokensIn: token.prompt,
+    tokensOut: token.risposta,
   };
 }
 
@@ -271,19 +228,12 @@ serve(async (req: Request) => {
       return errorResponse("storage_path fuori scope utente", 403, corsHeaders);
     }
 
-    const { base64, contentType, bytes } = await downloadBase64(supabaseAdmin, storagePath);
-    if (bytes > 20 * 1024 * 1024) {
+    const { bytes, contentType } = await scarica(supabaseAdmin, storagePath);
+    if (bytes.length > 20 * 1024 * 1024) {
       return errorResponse("File troppo grande (>20MB)", 413, corsHeaders);
     }
 
-    const extracted = await callOpenAI(
-      base64,
-      body.mime_type || contentType,
-      supabaseAdmin,
-      companyId,
-      userId,
-      storagePath,
-    );
+    const extracted = await leggiAnagrafiche(bytes, body.mime_type || contentType, supabaseAdmin, companyId, userId);
     const costCents = estimateCostCents(extracted.tokensIn, extracted.tokensOut);
 
     await logAiUsage(
@@ -309,6 +259,7 @@ serve(async (req: Request) => {
         rows: extracted.rows,
         detected_context: extracted.detected_context,
         warnings: extracted.warnings,
+        lettura: extracted.lettura,
         tokens: { input: extracted.tokensIn, output: extracted.tokensOut },
         cost_cents: costCents,
       },

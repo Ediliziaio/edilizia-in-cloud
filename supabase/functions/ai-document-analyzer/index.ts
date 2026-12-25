@@ -55,6 +55,8 @@ interface AnalyzeRequest {
   hint?: string;
   /** Soltanto lettura RLS del risultato richiesto: nessun claim, file o provider. */
   cached_only_analysis_id?: string;
+  /** La persona ha chiesto di ripetere una lettura rimasta senza esito, sapendo che può costare di nuovo. */
+  ripeti_esito_incerto?: boolean;
 }
 
 type AnyRecord = Record<string, unknown>;
@@ -427,6 +429,12 @@ function rispostaRiconciliazione(analysisId: string, cors: Record<string, string
   return jsonResponse({ analysis_id: analysisId, status: "processing", code: "analysis_reconciliation_required",
     error: "L'esito della lettura precedente non è ancora certo. Verifica l'analisi prima di ripeterla: non sono state avviate altre chiamate AI." }, 409, cors);
 }
+/** Il lavoro si è chiuso senza sapere com'è andata, oppure è fermo da più tempo di quanto una funzione possa vivere. */
+function senzaEsito(row: AnyRecord): boolean {
+  if (row.status !== "processing") return false;
+  const age = Date.now() - Date.parse(String(row.updated_at ?? ""));
+  return !Number.isFinite(age) || age >= ATTESA_ANALISI_MS || row.error_message === "analysis_outcome_uncertain";
+}
 function rispostaAnalisiEsistente(row: AnyRecord, cors: Record<string, string>): Response | null {
   if (row.status === "success" || row.status === "review_required") {
     const segmentiDaRivedere = richiedeRevisioneSegmenti(row.structured_fields as AnyRecord | null);
@@ -461,8 +469,7 @@ function rispostaAnalisiEsistente(row: AnyRecord, cors: Record<string, string>):
     }, 200, cors);
   }
   if (row.status !== "processing") return null;
-  const age = Date.now() - Date.parse(String(row.updated_at ?? ""));
-  if (!Number.isFinite(age) || age >= ATTESA_ANALISI_MS || row.error_message === "analysis_outcome_uncertain") return rispostaRiconciliazione(String(row.id), cors);
+  if (senzaEsito(row)) return rispostaRiconciliazione(String(row.id), cors);
   return jsonResponse({ analysis_id: row.id, status: "processing", retry_after_seconds: 3 }, 202, { ...cors, "Retry-After": "3" });
 }
 
@@ -574,9 +581,12 @@ serve(async (req) => {
         if (visibilityError) return errorResponse("Lettura dell'analisi non disponibile.", visibilityError.code === "42501" ? 403 : 503, cors);
         if (!visible) return errorResponse("Analisi non disponibile o non accessibile.", 404, cors);
         existing = visible;
-        const response = rispostaAnalisiEsistente(existing, cors);
+        // «Ripeti la lettura» lo decide una persona, e solo su un'analisi senza esito: mai un retry automatico, e mai
+        // sopra un lavoro ancora vivo. Il confronto su updated_at qui sotto lascia passare una sola richiesta.
+        const ripeti = body.ripeti_esito_incerto === true && senzaEsito(existing);
+        const response = ripeti ? null : rispostaAnalisiEsistente(existing, cors);
         if (response) return response;
-        if (!["pending", "failed"].includes(existing.status) || typeof existing.updated_at !== "string") return rispostaRiconciliazione(existing.id, cors);
+        if (!ripeti && !["pending", "failed"].includes(existing.status) || typeof existing.updated_at !== "string") return rispostaRiconciliazione(existing.id, cors);
       }
       if (!scritturaVerificata) {
         // Il worker usa service_role per l'audit, quindi la sola RLS non basta.

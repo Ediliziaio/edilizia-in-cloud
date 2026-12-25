@@ -99,3 +99,24 @@ it("la medesima lettura resta distinta per conto, azienda e utente", async () =>
   expect(state.access).toHaveBeenCalledWith(state.db, "user-a", "company-a", {});
   expect(state.access).toHaveBeenCalledWith(state.db, "user-b", "company-a", {});
 });
+
+it("un estratto di cinque pagine si legge a blocchi, col periodo passato avanti, e i saldi vengono controllati", async () => {
+  const { PDFDocument } = await import("pdf-lib");
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 5; i++) pdf.addPage();
+  const blocco = (dati: unknown) => ({ content: JSON.stringify(dati), modelUsed: "test-model", totalTokens: 20 });
+  state.router
+    .mockResolvedValueOnce(blocco({ transactions: [{ date: "2026-12-01", description: "Bonifico", amount: 100 }], saldo_iniziale: 50, periodo: "01/12/2026 - 31/12/2026", confidenza_estrazione: "alta" }))
+    .mockResolvedValueOnce(blocco({ transactions: [{ date: "2026-12-20", description: "Spesa", amount: "30,00-" }, { date: null, description: "Macchiata", amount: 5 }], saldo_finale: 120, confidenza_estrazione: "media" }));
+  await import("../../../supabase/functions/ai-bank-statement-parser/index.ts");
+  const r = await state.handler!(new Request("http://localhost/bank-statement", { method: "POST",
+    body: JSON.stringify({ account_id: "account-a", file_base64: Buffer.from(await pdf.save()).toString("base64"), mime_type: "application/pdf" }) }));
+  expect(await r.json()).toMatchObject({
+    transactions: [{ amount: 100 }, { date: "2026-12-20", amount: -30 }], confidenza_estrazione: "media",
+    lettura: { pagine_totali: 5, pagine_mancanti: [], righe_scartate: 1 }, quadratura: { quadra: true, differenza: 0 },
+  });
+  const [primo, secondo] = state.router.mock.calls.map(([c]) => c);
+  expect(secondo.messages[1].content[0].text).toContain("pagine 4-5 di 5");
+  expect(secondo.messages[1].content[0].text).toContain("01/12/2026 - 31/12/2026");
+  expect(primo.idempotencyKey).not.toBe(secondo.idempotencyKey);
+});

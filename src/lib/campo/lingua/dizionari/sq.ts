@@ -81173,5 +81173,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Kontrollo dhe konfirmo para se të paguash",
   "Sollecita il fornitore": "Kontakto furnitorin",
   "Ordina il materiale": "Porosit materialin",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Faqe të palexuara: {pagine}. Rreshtat e tyre mungojnë në listë.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Faqe të lexuara vetëm pjesërisht: {pagine}. Krahasoji me origjinalin.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "Leximi u ndërpre: mungojnë rreshtat e fundit të dokumentit.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Intervale shumash të palexuara plotësisht: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 rresht i palexueshëm mbeti jashtë: shtoje me dorë.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} rreshta të palexueshëm mbetën jashtë: shtoji me dorë.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "Lëvizjet e lexuara nuk përputhen me gjendjet e ekstraktit: diferencë {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Kontrollo nëse është hyrje apo dalje: {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "Lëvizjet e lexuara përputhen me gjendjet e ekstraktit.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Mund ta përsërisësh leximin e të njëjtit skedar. Nëse i mëparshmi kishte përfunduar, mund të harxhosh kredit AI dy herë.",
+  "Ripeti comunque la lettura": "Përsërite leximin gjithsesi",
 };
 export default dizionario;

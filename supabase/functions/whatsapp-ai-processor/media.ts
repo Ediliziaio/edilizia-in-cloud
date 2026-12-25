@@ -27,6 +27,7 @@ import { tipoDocumento } from "../_shared/documentoInGingresso.ts";
 import { PROMPT_LETTORE_DDT, parteFileDdt } from "../_shared/lettoreDdt.ts";
 import { acquisisciDdtWhatsapp } from "../_shared/ddtWhatsappPersistente.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
+import { jsonOErrore, rispostaInterrotta } from "../_shared/letturaAPagine.ts";
 import { contaPaginePdfCompleto } from "../_shared/sceltaModelloLettura.ts";
 
 /** Quanto vale il link a un file salvato: basta per registrare DDT e foto nei giorni seguenti. */
@@ -213,6 +214,9 @@ const SCONTRINO_DICHIARATO = /\b(?:scontrino|ricevuta fiscale)\b/i;
 // strutturata a parte, ma un testo naturale che il bot tratta come se l'operaio l'avesse
 // scritto o dettato — così passa dagli stessi strumenti (campi_rapportino, crea_rapportino,
 // la conferma prima di scrivere) già collaudati per il rapportino a voce o a testo.
+/** Una trascrizione tagliata a metà sembrerebbe un rapportino completo, con meno ore e meno persone. */
+const AVVISO_INTERROTTO = ", LETTURA INTERROTTA: manca la parte finale, chiedi all'utente di completarla prima di salvare";
+
 const PROMPT_LETTORE_RAPPORTINO = conRegoleDocumento(
   "Sei un assistente che legge un modulo cartaceo di rapportino giornaliero di cantiere, scritto a mano, e lo " +
   "trascrive in una frase naturale in italiano, come se l'operaio la stesse dettando a voce. " +
@@ -334,11 +338,11 @@ export async function leggiFotoOperativa(
             { type: "image_url", image_url: { url: immagine } },
           ] },
         ],
-        params: { temperature: 0.05, max_tokens: 1200 },
+        params: { temperature: 0.05, max_tokens: 6000 },
       });
       const trascrizione = (letto.content ?? "").trim();
       if (trascrizione) {
-        return `[Rapportino cartaceo — trascritto dalla foto]: ${trascrizione}\n\nTesto dell'utente: ${didascalia ?? "(nessuno)"}`;
+        return `[Rapportino cartaceo — trascritto dalla foto${rispostaInterrotta(letto) ? AVVISO_INTERROTTO : ""}]: ${trascrizione}\n\nTesto dell'utente: ${didascalia ?? "(nessuno)"}`;
       }
     } catch (e) {
       console.error(JSON.stringify({ level: "error", fn: "leggi_rapportino_foto", error: String(e) }));
@@ -362,13 +366,13 @@ export async function leggiFotoOperativa(
             ],
           },
         ],
-        params: { temperature: 0.05, max_tokens: 4500 },
+        params: { temperature: 0.05, max_tokens: 10000 },
         responseFormat: { type: "json_object" },
         companyId: opts.companyId,
         userId: opts.userId,
         idempotencyKey: `wa_ddt_${opts.messageId}`,
       });
-      const raw = JSON.parse(letto.content);
+      const raw = jsonOErrore(letto);
       const documentoLetto = normalizzaDdtLetto(raw);
       // Chi l'ha mandata ha detto «scontrino»: decide la sua parola, non il lettore (07/12/2026: un
       // documento commerciale con «DOC.N.» veniva letto come bolla e il rimborso diventava una nota).
@@ -479,7 +483,7 @@ export async function leggiDocumentoOperativo(
         }).catch((): null => null);
         const trascrizione = (trascritto?.content ?? "").trim();
         if (trascrizione) {
-          return `[Rapportino cartaceo — trascritto dal PDF]: ${trascrizione}\n\nTesto dell'utente: ${opts.didascalia ?? "(nessuno)"}`;
+          return `[Rapportino cartaceo — trascritto dal PDF${trascritto && rispostaInterrotta(trascritto) ? AVVISO_INTERROTTO : ""}]: ${trascrizione}\n\nTesto dell'utente: ${opts.didascalia ?? "(nessuno)"}`;
         }
       }
       const letto = await aiRouterComplete({
@@ -492,9 +496,9 @@ export async function leggiDocumentoOperativo(
             parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
           ] },
         ],
-        params: { temperature: 0.05, max_tokens: 4500 }, responseFormat: { type: "json_object" },
+        params: { temperature: 0.05, max_tokens: 10000 }, responseFormat: { type: "json_object" },
       });
-      const raw = JSON.parse(letto.content);
+      const raw = jsonOErrore(letto);
       const documento = normalizzaDdtLetto(raw);
       if (documento.tipo === "ddt") {
         const pagine = await contaPaginePdfCompleto(bytes);

@@ -16,6 +16,7 @@
  *   {
  *     rows: Array<{ code, name, unit, cost, list_price, ...}>,
  *     confidence: number,
+ *     lettura: { pagine_mancanti, pagine_parziali, … },   // cosa NON è stato letto
  *     tokens: { input, output },
  *     cost_cents: number
  *   }
@@ -30,6 +31,11 @@ import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { percorsoStorageSicuro } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
+
+/** Un listino fitto riempie da solo una risposta: due pagine per volta. */
+const PAGINE_BLOCCO = 2;
 
 interface ExtractPayload {
   storage_path: string;
@@ -50,14 +56,10 @@ function estimateCostCents(tokensIn: number, tokensOut: number): number {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function downloadPdfBase64(supabaseAdmin: any, storagePath: string): Promise<string> {
+async function downloadPdf(supabaseAdmin: any, storagePath: string): Promise<Uint8Array> {
   const { data, error } = await supabaseAdmin.storage.from("listini-tmp").download(storagePath);
   if (error || !data) throw new Error(`Download storage error: ${error?.message ?? "empty"}`);
-  const buf = new Uint8Array(await data.arrayBuffer());
-  // base64 encode
-  let bin = "";
-  for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-  return btoa(bin);
+  return new Uint8Array(await data.arrayBuffer());
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -89,84 +91,58 @@ REGOLE:
 - Non inventare codici o prezzi: se non leggibile → null.
 - Usa "." come separatore decimale.
 - Se il PDF non è un listino o non è leggibile → rows: [], confidence: 0.
-- Limita a max 500 righe per chiamata.
+- Estrai TUTTE le righe con un articolo, senza riassumere né saltarne.
 - Rispondi SOLO con JSON valido. Nessun testo aggiuntivo.`;
 
-async function callOpenAI(
-  pdfBase64: string,
+async function leggiListino(
+  bytes: Uint8Array,
   objectType: string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   supabaseAdmin: any,
   companyId: string | null,
   userId: string | null,
-  sourceKey: string,
-): Promise<{
-  rows: any[];
-  confidence: number;
-  detected_supplier: string | null;
-  tokensIn: number;
-  tokensOut: number;
-}> {
-  const userPrompt = `Estrai gli articoli da questo PDF (tipo: ${objectType}). Ritorna solo JSON.`;
-
-  // PDF input: passato come immagine multimodale (formato OpenAI vision-style).
-  // OpenRouter mappa automaticamente al formato del modello scelto.
-  const messages = [
-    { role: "system" as const, content: conRegoleDocumento(SYSTEM_PROMPT) },
-    {
-      role: "user" as const,
-      content: [
-        { type: "text", text: userPrompt },
+) {
+  const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
+  // L'impronta è del contenuto: il percorso cambia a ogni caricamento dello stesso file.
+  const idempotencyKey = await buildStableAiIdempotencyKey("listino_extract", [companyId, userId, await sha256Hex(bytes), objectType]);
+  const pdf = await preparaPdfAPagine(bytes, PAGINE_BLOCCO);
+  const esito = await leggiAPagine({
+    pagine: pdf.pagine,
+    pagineBlocco: PAGINE_BLOCCO,
+    elenco: "rows",
+    parallelo: 6,
+    leggi: async (b) => await aiRouterComplete({
+      supabase: supabaseAdmin,
+      taskKey: "listino_extract",
+      messages: [
+        { role: "system" as const, content: conRegoleDocumento(SYSTEM_PROMPT) },
         {
-          // PDF nativo (formato OpenRouter type:file). Inviarlo come image_url
-          // non è affidabile e i modelli text-only non lo leggono affatto →
-          // prima output vuoto/spazzatura sui listini PDF.
-          type: "file",
-          file: {
-            filename: "listino.pdf",
-            file_data: `data:application/pdf;base64,${pdfBase64}`,
-          },
+          role: "user" as const,
+          content: [
+            { type: "text", text: `Estrai gli articoli da questo PDF (tipo: ${objectType}). Ritorna solo JSON.${notaPagine(b, pdf.pagine)}` },
+            // PDF nativo (type:file): come image_url i modelli non lo leggono in modo affidabile.
+            { type: "file", file: { filename: "listino.pdf", file_data: `data:application/pdf;base64,${await pdf.parte(b.dal, b.al)}` } },
+          ],
         },
       ],
-    },
-  ];
-
-  const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
-  const idempotencyKey = await buildStableAiIdempotencyKey("listino_extract", [
-    companyId,
-    userId,
-    sourceKey,
-    objectType,
-  ]);
-  const result = await aiRouterComplete({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    supabase: supabaseAdmin as any,
-    taskKey: "listino_extract",
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    messages: messages as any,
-    params: { temperature: 0.1, max_tokens: 8000 },
-    responseFormat: { type: "json_object" },
-    companyId,
-    userId,
-    idempotencyKey,
+      params: { temperature: 0.1, max_tokens: 14000, timeoutMs: b.timeoutMs },
+      responseFormat: { type: "json_object" },
+      companyId,
+      userId,
+      idempotencyKey: `${idempotencyKey}${b.suffisso}`,
+    }),
   });
-  const content = result.content || "{}";
-  const tokensIn = result.promptTokens;
-  const tokensOut = result.completionTokens;
-
-  let parsed: any = {};
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = { rows: [], confidence: 0, detected_supplier: null };
-  }
-
+  // Una copertina senza articoli risponde «affidabilità 0»: non abbassa quella delle pagine lette.
+  const conRighe = esito.blocchi.filter((b) => Array.isArray(b.dati.rows) && b.dati.rows.length);
+  const confidenze = conRighe.map((b) => Number(b.dati.confidence)).filter((n) => n > 0);
+  const token = sommaToken(esito.risposte);
   return {
-    rows: Array.isArray(parsed.rows) ? parsed.rows : [],
-    confidence: Number(parsed.confidence) || 0,
-    detected_supplier: parsed.detected_supplier ?? null,
-    tokensIn,
-    tokensOut,
+    rows: righeLette(esito, "rows"),
+    confidence: confidenze.length ? confidenze.reduce((s, n) => s + n, 0) / confidenze.length : 0,
+    detected_supplier: esito.blocchi.map((b) => b.dati.detected_supplier).find((v): v is string => typeof v === "string" && !!v.trim()) ?? null,
+    lettura: riepilogoLettura(esito),
+    tokensIn: token.prompt,
+    tokensOut: token.risposta,
   };
 }
 
@@ -244,9 +220,7 @@ serve(async (req: Request) => {
       return errorResponse("storage_path non valido", 400, corsHeaders);
     }
 
-    const pdfBase64 = await downloadPdfBase64(supabaseAdmin, storagePath);
-
-    const extracted = await callOpenAI(pdfBase64, objectType, supabaseAdmin, companyId, userId, storagePath);
+    const extracted = await leggiListino(await downloadPdf(supabaseAdmin, storagePath), objectType, supabaseAdmin, companyId, userId);
     const costCents = estimateCostCents(extracted.tokensIn, extracted.tokensOut);
 
     await logAiUsage(
@@ -267,6 +241,7 @@ serve(async (req: Request) => {
         rows: extracted.rows,
         confidence: extracted.confidence,
         detected_supplier: extracted.detected_supplier,
+        lettura: extracted.lettura,
         tokens: { input: extracted.tokensIn, output: extracted.tokensOut },
         cost_cents: costCents,
       },

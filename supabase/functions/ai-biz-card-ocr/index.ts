@@ -18,6 +18,7 @@ import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { jsonOErrore } from "../_shared/letturaAPagine.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -90,9 +91,7 @@ Deno.serve(async (req: Request) => {
       imageFingerprint,
     ]);
 
-    let aiResult;
-    try {
-      aiResult = await aiRouterComplete({
+    const aiResult = await aiRouterComplete({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         supabase: supabaseAdmin as any,
         taskKey: "biz_card_ocr",
@@ -107,23 +106,14 @@ Deno.serve(async (req: Request) => {
             ] as any,
           },
         ],
-        params: { temperature: 0.05, max_tokens: 600 },
+        params: { temperature: 0.05, max_tokens: 1500 },
         responseFormat: { type: "json_object" },
         companyId: company_id,
         userId,
         idempotencyKey,
       });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return errorResponse(`AI Router error: ${msg}`, 502, cors);
-    }
 
-    let extracted: AnyObj;
-    try {
-      extracted = JSON.parse(aiResult.content);
-    } catch {
-      return errorResponse("AI ha restituito JSON non valido", 502, cors);
-    }
+    const extracted: AnyObj = jsonOErrore(aiResult);
 
     let contactCreatedId: string | null = null;
     if (auto_create_contact) {

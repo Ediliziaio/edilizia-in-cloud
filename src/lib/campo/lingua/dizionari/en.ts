@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Check and confirm before paying",
   "Sollecita il fornitore": "Chase the supplier",
   "Ordina il materiale": "Order the material",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Pages not read: {pagine}. Their rows are missing from the list.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Pages only partly read: {pagine}. Compare them with the original.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "Reading was interrupted: the last rows of the document are missing.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Amount ranges not fully read: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 unreadable row was left out: add it by hand.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} unreadable rows were left out: add them by hand.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "The transactions read do not match the statement balances: difference of {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Check whether this is money in or out: {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "The transactions read match the statement balances.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "You can read the same file again. If the previous reading had finished, you may use AI credit twice.",
+  "Ripeti comunque la lettura": "Read again anyway",
 };
 export default dizionario;

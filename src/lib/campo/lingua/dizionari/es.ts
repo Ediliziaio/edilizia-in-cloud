@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Comprueba y confirma antes de pagar",
   "Sollecita il fornitore": "Reclama al proveedor",
   "Ordina il materiale": "Pide el material",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Páginas no leídas: {pagine}. Sus líneas faltan en la lista.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Páginas leídas solo en parte: {pagine}. Compáralas con el original.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "La lectura se interrumpió: faltan las últimas líneas del documento.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Tramos de importe no leídos por completo: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 línea ilegible ha quedado fuera: añádela a mano.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} líneas ilegibles han quedado fuera: añádelas a mano.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "Los movimientos leídos no cuadran con los saldos del extracto: diferencia de {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Comprueba si es una entrada o una salida: {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "Los movimientos leídos cuadran con los saldos del extracto.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Puedes repetir la lectura del mismo archivo. Si la anterior había terminado, podrías gastar crédito de IA dos veces.",
+  "Ripeti comunque la lettura": "Repetir la lectura de todos modos",
 };
 export default dizionario;

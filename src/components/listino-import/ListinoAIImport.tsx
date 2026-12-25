@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Upload, Sparkles, AlertTriangle, CheckCircle2, Loader2, Trash2 } from "lucide-react";
 import type { CatalogObjectType } from "@/hooks/useCompanyCustomFields";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisiLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
 const EXTRACT_TIMEOUT_MS = 180_000;
 
@@ -53,6 +54,7 @@ interface ExtractResult {
   rows: AiExtractedRow[];
   confidence: number;
   detected_supplier: string | null;
+  lettura?: RiepilogoLettura;
   tokens: { input: number; output: number };
   cost_cents: number;
 }
@@ -314,6 +316,8 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
             </AlertDescription>
           </Alert>
         )}
+
+        <AvvisiLettura lettura={result?.lettura} />
 
         {/* Editable rows table */}
         {rows.length > 0 && (

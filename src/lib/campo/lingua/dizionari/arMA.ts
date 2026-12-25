@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "راجع وأكّد قبل ما تخلّص",
   "Sollecita il fornitore": "تاصل بالمورّد",
   "Ordina il materiale": "دير كوموند ديال المواد",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "صفحات ما تقراوش: {pagine}. السطور ديالهم ناقصين من اللائحة.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "صفحات تقرا غير جزء منهم: {pagine}. قارنهم مع الأصل.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "القراية توقفات: السطور اللخرين ديال الوثيقة ناقصين.",
+  "Fasce d'importo non lette per intero: {fasce}.": "شرائح ديال المبالغ ما تقراوش كاملين: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "سطر واحد ما كيتقراش بقى برا: زيدو بيدك.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} سطور ما كيتقراوش بقاو برا: زيدهم بيدك.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "الحركات اللي تقراو ما كيطابقوش الأرصدة ديال الكشف: فرق {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "شوف واش هادي فلوس داخلة ولا خارجة: {data}، {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "الحركات اللي تقراو كيطابقو الأرصدة ديال الكشف.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "تقدر تعاود القراية ديال نفس الملف. إلا كانت القراية اللي فاتت سالات، تقدر تستهلك رصيد الذكاء الاصطناعي جوج مرات.",
+  "Ripeti comunque la lettura": "عاود القراية على أي حال",
 };
 export default dizionario;

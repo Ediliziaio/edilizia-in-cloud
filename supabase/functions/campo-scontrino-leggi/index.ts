@@ -16,8 +16,8 @@ import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
-import { erroreAiPerUtente, letturaNonRiuscita } from "../_shared/erroriAi.ts";
-import { leggiJsonDalModello } from "../_shared/rispostaModello.ts";
+import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { jsonOErrore } from "../_shared/letturaAPagine.ts";
 import { pulisciScontrino } from "../../../src/lib/campo/scontrinoLetto.ts";
 
 const MAX_BASE64 = 8 * 1024 * 1024;
@@ -70,18 +70,14 @@ Deno.serve(async (req: Request) => {
           ] as any,
         },
       ],
-      params: { temperature: 0, max_tokens: 300 },
+      params: { temperature: 0, max_tokens: 1000 },
       responseFormat: { type: "json_object" },
       companyId,
       userId,
       idempotencyKey: await buildStableAiIdempotencyKey("campo_scontrino", [companyId, userId, impronta]),
       estimatedCostEur: 0.01,
     });
-    const letto = leggiJsonDalModello(aiResult.content);
-    if (!letto) {
-      const e = letturaNonRiuscita();
-      return jsonResponse(e.body, e.status, cors);
-    }
+    const letto = jsonOErrore(aiResult);
     const s = pulisciScontrino(letto, oggi);
     return jsonResponse({
       ...s,

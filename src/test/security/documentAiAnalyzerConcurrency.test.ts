@@ -82,7 +82,7 @@ function bench() {
     controllaDocumento: () => ({ valid: true, score: 1, warnings: [] as unknown[] }), statoAnalisi: () => ({ mostrato: "success", salvato: "success" }),
     bytesToBase64: (b: ArrayBuffer) => Buffer.from(b).toString("base64"),
   });
-  const call = (companyId = company, cachedOnlyId?: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ storage_bucket: "documenti-smart", storage_path: `${companyId}/ddt.pdf`, file_name: "ddt.pdf", company_id: companyId, ...(cachedOnlyId ? { cached_only_analysis_id: cachedOnlyId } : {}) }) }));
+  const call = (companyId = company, cachedOnlyId?: string, extra: Row = {}) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ storage_bucket: "documenti-smart", storage_path: `${companyId}/ddt.pdf`, file_name: "ddt.pdf", company_id: companyId, ...(cachedOnlyId ? { cached_only_analysis_id: cachedOnlyId } : {}), ...extra }) }));
   const readOnly = (id: string) => handler(new Request("https://local.test/analyzer", { method: "POST", body: JSON.stringify({ company_id: company, cached_only_analysis_id: id }) }));
   return { call, readOnly, permissionCheck, setReadOnly: (value: boolean) => { onlyRead = value; }, blockUser: () => { blocked = true; }, fieldOnlyUser: () => { fieldOnly = true; }, portalCustomerUser: () => { portalCustomer = true; }, failPermission: () => { permissionError = true; }, download, paymentGate, hideFromUser: () => { visibleToUser = false; }, rows, writes, invoke, routerEntered: routerEntered.promise, release: () => releaseRouter.resolve(), block: () => { blockRouter = true; }, advance: (ms: number) => { now += ms; }, fail: (f: string | null) => { failure = f; }, router: (data: Row, error: unknown = null) => { routerData = data; routerError = error; }, parserError: (e: unknown) => { parserError = e; }, linker: (righe: Row[]) => { proposte = righe; } };
 }
@@ -146,6 +146,24 @@ describe("Analyzer: retry, isolamento e PDF multipli", () => {
     const first = await b.call(); expect(first.status).toBe(409); expect(await first.json()).toMatchObject({ code: "analysis_reconciliation_required" });
     expect(b.rows[0]).toMatchObject({ status: "processing", error_message: "analysis_outcome_uncertain" });
     expect((await b.call()).status).toBe(409); expect(b.invoke).toHaveBeenCalledTimes(1);
+  });
+  it("esito incerto: solo la ripetizione chiesta dalla persona riparte, una volta sola anche con due clic", async () => {
+    const b = bench(); b.router(routed); b.parserError({ message: "request timed out" });
+    expect((await b.call()).status).toBe(409); expect((await b.call()).status).toBe(409);
+    b.parserError(null); b.block();
+    const ripeti = () => b.call(company, undefined, { ripeti_esito_incerto: true });
+    const pending = [ripeti(), ripeti()]; await b.routerEntered; const attesa = await Promise.race(pending); b.release();
+    expect(attesa.status).toBe(202); expect((await Promise.all(pending)).map(r => r.status).sort()).toEqual([200, 202]);
+    expect(b.invoke.mock.calls.filter(([n]) => n === "document-ai-router")).toHaveLength(2); expect(b.rows).toHaveLength(1);
+  });
+  it("la ripetizione non scavalca un lavoro vivo, la sola lettura né un risultato pronto", async () => {
+    const b = bench(); const ripeti = () => b.call(company, undefined, { ripeti_esito_incerto: true });
+    b.block(); const first = b.call(); await b.routerEntered;
+    expect((await ripeti()).status).toBe(202); b.release(); await first;
+    const chiamate = b.invoke.mock.calls.length;
+    expect(await (await ripeti()).json()).toMatchObject({ cached: true });
+    Object.assign(b.rows[0], { status: "processing", error_message: "analysis_outcome_uncertain" }); b.setReadOnly(true);
+    expect((await ripeti()).status).toBe(403); expect(b.invoke).toHaveBeenCalledTimes(chiamate);
   });
   it("timeout parser non diventa failed riciclabile con un nuovo addebito", async () => {
     const b = bench(); b.router(routed); b.parserError({ message: "request timed out" });

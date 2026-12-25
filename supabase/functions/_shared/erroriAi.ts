@@ -19,6 +19,7 @@
  *   carta mancante / abbonamento sospeso o scaduto → 402, code payment_method_required
  *   credito del provider       → 503, servizio_non_disponibile, senza parole di credito
  *   modelli tutti falliti      → 502, lettura_non_riuscita
+ *   risposta interrotta a metà → 422, documento_troppo_lungo
  *   esito della richiesta incerto → 409, esito_incerto
  */
 
@@ -31,6 +32,7 @@ export interface ErroreAiPerUtente {
 const MESSAGGI = {
   servizio_non_disponibile: "La lettura dei documenti è momentaneamente ferma. Riprova tra qualche minuto; se resta ferma, scrivi all'assistenza.",
   lettura_non_riuscita: "Non sono riuscito a leggere il documento. Riprova tra poco; se il problema resta, scrivici indicando il nome del file.",
+  documento_troppo_lungo: "Il documento è troppo lungo per una lettura sola. Dividilo in più file e riprova.",
   esito_incerto: "L'esito della lettura precedente non è ancora certo. Aspetta un minuto e riprova.",
 } as const;
 
@@ -39,6 +41,7 @@ const STATO_PER_CODICE: Record<string, number> = {
   payment_method_required: 402,
   servizio_non_disponibile: 503,
   lettura_non_riuscita: 502,
+  documento_troppo_lungo: 422,
   esito_incerto: 409,
 };
 
@@ -94,6 +97,9 @@ export function erroreAiPerUtente(err: unknown): ErroreAiPerUtente | null {
 
   // 4. Nessun modello ha risposto.
   if (nome === "AiRouterError" && /^Tutti i modelli falliti/i.test(messaggio)) return risposta("lettura_non_riuscita");
+
+  // La risposta c'è ma non si legge (`letturaAPagine.ts`): interrotta a metà, o non è un JSON.
+  if (nome === "LetturaNonLeggibile") return risposta((err as { troncata?: unknown }).troncata === true ? "documento_troppo_lungo" : "lettura_non_riuscita");
 
   // 5. Una richiesta precedente potrebbe essere andata a buon fine: non si rilancia alla cieca.
   if (nome === "AiRequestGuardError" && /provider_outcome_unknown/.test(messaggio)) return risposta("esito_incerto");

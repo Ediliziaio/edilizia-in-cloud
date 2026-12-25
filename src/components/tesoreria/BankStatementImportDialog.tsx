@@ -11,6 +11,7 @@ import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { formatCurrency } from "@/lib/formatters";
 import { useManualTreasury, type ManualAccount, type ManualTxInput } from "@/hooks/useManualTreasury";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisiLettura, type QuadraturaLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
 // "1.234,56" (IT) o "1234.56" → number
 function parseAmount(v: unknown): number {
@@ -70,6 +71,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
   const [map, setMap] = useState({ date: "__none__", desc: "__none__", amount: "__none__", entrate: "__none__", uscite: "__none__" });
   const [amountMode, setAmountMode] = useState<"single" | "split">("single");
   const [aiRows, setAiRows] = useState<ManualTxInput[]>([]);
+  const [avvisiAi, setAvvisiAi] = useState<{ lettura?: RiepilogoLettura; quadratura?: QuadraturaLettura | null } | null>(null);
   const [busy, setBusy] = useState(false);
   const [erroreImport, setErroreImport] = useState<string | null>(null);
 
@@ -141,6 +143,8 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
 
   async function handleAiFile(f: File) {
     setBusy(true);
+    // Le righe del documento prima non restano sotto gli avvisi di quello nuovo.
+    setAiRows([]); setAvvisiAi(null);
     try {
       const b64 = await new Promise<string>((res, rej) => { const rd = new FileReader(); rd.onload = () => res(String(rd.result).split(",")[1] || ""); rd.onerror = rej; rd.readAsDataURL(f); });
       const { data, error } = await supabase.functions.invoke("ai-bank-statement-parser", {
@@ -148,6 +152,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
       });
       if (error) throw new Error(await edgeErrorMessage(error, "Errore AI"));
       if (data?.error) throw new Error(String(data.error));
+      setAvvisiAi({ lettura: data?.lettura, quadratura: data?.quadratura });
       const occAi = new Map<string, number>();
       const rows: ManualTxInput[] = (data?.transactions ?? []).map((t: { date: string; description: string; amount: number }) => {
         const base = `ai:${t.date}:${t.amount}:${(t.description || "").slice(0, 40)}`;
@@ -171,7 +176,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
     try {
       await bulkInsert.mutateAsync({ account_id: account.id, rows, source: rows[0].source === "import_ai" ? "import_ai" : "import_csv" });
       onImported(); onOpenChange(false);
-      setRawRows([]); setHeaders([]); setAiRows([]);
+      setRawRows([]); setHeaders([]); setAiRows([]); setAvvisiAi(null);
     } catch (error) {
       setErroreImport(tr("Importazione non completata: {errore}. I dati restano disponibili per riprovare.", { errore: error instanceof Error ? error.message : tr("controlla la connessione e riprova") }));
     }
@@ -238,6 +243,7 @@ export function BankStatementImportDialog({ account, open, onOpenChange, onImpor
             <Button variant="outline" className="w-full" onClick={() => document.getElementById("ai-file")?.click()} disabled={busy}>
               {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />} {tr("Carica foto o PDF dell'estratto conto")}
             </Button>
+            {avvisiAi && <AvvisiLettura {...avvisiAi} />}
             {aiRows.length > 0 && (
               <div className="space-y-3 rounded-lg border p-3">
                 <PreviewList rows={aiRows} />

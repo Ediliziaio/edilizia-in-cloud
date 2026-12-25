@@ -81193,5 +81193,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Verifică și confirmă înainte de plată",
   "Sollecita il fornitore": "Contactează furnizorul",
   "Ordina il materiale": "Comandă materialul",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Pagini necitite: {pagine}. Rândurile lor lipsesc din listă.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Pagini citite doar parțial: {pagine}. Compară-le cu originalul.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "Citirea s-a întrerupt: lipsesc ultimele rânduri ale documentului.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Intervale de sume necitite complet: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 rând ilizibil a rămas pe dinafară: adaugă-l manual.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} rânduri ilizibile au rămas pe dinafară: adaugă-le manual.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "Tranzacțiile citite nu corespund cu soldurile extrasului: diferență de {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Verifică dacă este o încasare sau o plată: {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "Tranzacțiile citite corespund cu soldurile extrasului.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Poți repeta citirea aceluiași fișier. Dacă precedenta se încheiase, este posibil să consumi credit AI de două ori.",
+  "Ripeti comunque la lettura": "Repetă oricum citirea",
 };
 export default dizionario;

@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Vérifie et confirme avant de payer",
   "Sollecita il fornitore": "Relance le fournisseur",
   "Ordina il materiale": "Commande le matériel",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Pages non lues : {pagine}. Leurs lignes manquent dans la liste.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Pages lues en partie seulement : {pagine}. Comparez-les avec l’original.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "La lecture s’est interrompue : les dernières lignes du document manquent.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Tranches de montant non lues en entier : {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 ligne illisible a été laissée de côté : ajoutez-la à la main.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} lignes illisibles ont été laissées de côté : ajoutez-les à la main.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "Les mouvements lus ne correspondent pas aux soldes du relevé : écart de {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Vérifiez s’il s’agit d’une entrée ou d’une sortie : {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "Les mouvements lus correspondent aux soldes du relevé.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Vous pouvez relire le même fichier. Si la lecture précédente était terminée, du crédit IA peut être consommé deux fois.",
+  "Ripeti comunque la lettura": "Relire quand même",
 };
 export default dizionario;

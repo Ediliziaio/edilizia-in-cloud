@@ -36,6 +36,8 @@ import { percorsoStorageSicuro } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { sha256Hex } from "../_shared/improntaDocumento.ts";
+import { jsonOErrore, righeComplete } from "../_shared/letturaAPagine.ts";
 
 interface Hint {
   finanziaria?: string;
@@ -126,6 +128,7 @@ async function callOpenAIChunk(
   confidence: number;
   tokensIn: number;
   tokensOut: number;
+  incompleta: boolean;
 }> {
   const userTextParts = ["Estrai le righe della tabella finanziaria da questo PDF. Ritorna SOLO JSON valido."];
   if (range) {
@@ -137,61 +140,55 @@ async function callOpenAIChunk(
   if (hint?.nome_prodotto) userTextParts.push(`Prodotto atteso: ${hint.nome_prodotto}`);
   if (hint?.subtariffa_default) userTextParts.push(`Subtariffa default: ${hint.subtariffa_default}`);
 
-  // Migrato ad aiRouter — task tabella_finanziamento_extract (gpt-4o-mini, ~85% saving vs gpt-4o)
-  let content = "{}";
-  let tokensIn = 0, tokensOut = 0;
-  try {
-    const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
-    const idempotencyKey = await buildStableAiIdempotencyKey("tabella_finanziamento_extract", [
-      companyId ?? null,
-      userId ?? null,
-      sourceKey ?? filename,
-      range?.label ?? "all",
-      hint ?? null,
-    ]);
-    const result = await aiRouterComplete({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      supabase: supabaseAdmin as any,
-      taskKey: "tabella_finanziamento_extract",
+  const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
+  const idempotencyKey = await buildStableAiIdempotencyKey("tabella_finanziamento_extract", [
+    companyId ?? null,
+    userId ?? null,
+    sourceKey ?? filename,
+    range?.label ?? "all",
+    hint ?? null,
+  ]);
+  const result = await aiRouterComplete({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    supabase: supabaseAdmin as any,
+    taskKey: "tabella_finanziamento_extract",
 
-      messages: [
-        { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userTextParts.join("\n") },
-            // PDF nativo (type:file): image_url non legge i PDF in modo affidabile.
-            { type: "file", file: { filename: "tabella.pdf", file_data: `data:application/pdf;base64,${pdfBase64}` } },
-          ] as any,
-        },
-      ],
-      // 2026-05-27 (AI cost audit): 16000 → 6000. Tabelle finanziamento
-      // reali producono <1500 token output. 16k era un soffitto inutile che
-      // spingeva il modello a "tirare" lunghezza. 6k ha margine x4 vs reale.
-      params: { temperature: 0.1, max_tokens: 6000 },
-      responseFormat: { type: "json_object" },
-      companyId: companyId ?? null,
-      userId: userId ?? null,
-      idempotencyKey,
-    });
-    content = result.content || "{}";
-    tokensIn = result.promptTokens;
-    tokensOut = result.completionTokens;
-  } catch (err) {
-    throw new Error(`AI Router error: ${err instanceof Error ? err.message : String(err)}`);
-  }
-  let parsed: Record<string, unknown> = {};
+    messages: [
+      { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: userTextParts.join("\n") },
+          // PDF nativo (type:file): image_url non legge i PDF in modo affidabile.
+          { type: "file", file: { filename: "tabella.pdf", file_data: `data:application/pdf;base64,${pdfBase64}` } },
+        ] as any,
+      },
+    ],
+    // Il tetto non si paga: si pagano i token scritti. Con 6000 una fascia fitta si interrompeva.
+    params: { temperature: 0.1, max_tokens: 12000 },
+    responseFormat: { type: "json_object" },
+    companyId: companyId ?? null,
+    userId: userId ?? null,
+    idempotencyKey,
+  });
+  // Una fascia interrotta tiene le righe complete ed è dichiarata: prima diventava una fascia vuota, in silenzio.
+  let parsed: Record<string, unknown>;
+  let incompleta = false;
   try {
-    parsed = JSON.parse(content);
-  } catch {
-    parsed = { rows: [], confidence: 0, detected: null };
+    parsed = jsonOErrore(result);
+  } catch (e) {
+    const rows = righeComplete(result.content, "rows");
+    if (!rows.length) throw e;
+    parsed = { rows };
+    incompleta = true;
   }
   return {
     rows: Array.isArray(parsed.rows) ? parsed.rows : [],
     detected: (parsed.detected as never) ?? null,
     confidence: Number(parsed.confidence) || 0,
-    tokensIn,
-    tokensOut,
+    tokensIn: result.promptTokens,
+    tokensOut: result.completionTokens,
+    incompleta,
   };
 }
 
@@ -210,9 +207,11 @@ async function callOpenAI(
   confidence: number;
   tokensIn: number;
   tokensOut: number;
+  fasceMancanti: string[];
 }> {
   // Strategia: chiamate parallele su 4 range di importo per evitare il limite
   // di 16k token output di gpt-4o. Ogni range estrae solo le sue righe.
+  let errore: unknown = null;
   const results = await Promise.all(
     CHUNK_RANGES.map((range) =>
       callOpenAIChunk(pdfBase64, filename, range, hint, supabaseAdmin, companyId, userId, sourceKey).then((result) => ({
@@ -220,14 +219,17 @@ async function callOpenAI(
         failed: false,
       })).catch((err) => {
         console.error(`[chunk ${range.label}] ${err}`);
-        return { rows: [], detected: null, confidence: 0, tokensIn: 0, tokensOut: 0, failed: true };
+        errore ??= err;
+        return { rows: [], detected: null, confidence: 0, tokensIn: 0, tokensOut: 0, incompleta: true, failed: true };
       }),
     ),
   );
   const successfulChunks = results.filter((r) => !r.failed).length;
   if (successfulChunks === 0) {
-    throw new Error("AI Router non ha restituito nessun chunk valido per la tabella finanziaria");
+    // L'errore vero: credito finito, servizio fermo o documento illeggibile hanno risposte diverse.
+    throw errore;
   }
+  const fasceMancanti = results.flatMap((r, i) => r.incompleta ? [CHUNK_RANGES[i].label] : []);
 
   // Aggrega: rows concatenati, detected dal primo che lo trova, confidence media
   const allRows: unknown[] = [];
@@ -289,6 +291,7 @@ async function callOpenAI(
     confidence: Number(parsed.confidence) || 0,
     tokensIn,
     tokensOut,
+    fasceMancanti,
   };
 }
 
@@ -378,14 +381,14 @@ Deno.serve(async (req: Request) => {
 
     // Call OpenAI
     const filename = storagePath.split("/").pop() ?? "tabella.pdf";
-    const { rows, detected, confidence, tokensIn, tokensOut } = await callOpenAI(
+    const { rows, detected, confidence, tokensIn, tokensOut, fasceMancanti } = await callOpenAI(
       pdfBase64,
       filename,
       payload.hint,
       supabaseAdmin,
       companyId,
       userId,
-      storagePath,
+      await sha256Hex(new TextEncoder().encode(pdfBase64)),
     );
     const costCents = estimateCostCents(tokensIn, tokensOut);
 
@@ -400,6 +403,7 @@ Deno.serve(async (req: Request) => {
         rows,
         detected,
         confidence,
+        fasce_mancanti: fasceMancanti,
         tokens: { input: tokensIn, output: tokensOut },
         cost_cents: costCents,
       },

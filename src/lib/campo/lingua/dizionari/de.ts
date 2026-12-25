@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Vor dem Bezahlen prüfen und bestätigen",
   "Sollecita il fornitore": "Beim Lieferanten nachhaken",
   "Ordina il materiale": "Material bestellen",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "Nicht gelesene Seiten: {pagine}. Ihre Zeilen fehlen in der Liste.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "Nur teilweise gelesene Seiten: {pagine}. Mit dem Original vergleichen.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "Das Lesen wurde unterbrochen: Die letzten Zeilen des Dokuments fehlen.",
+  "Fasce d'importo non lette per intero: {fasce}.": "Nicht vollständig gelesene Betragsbereiche: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "1 unlesbare Zeile fehlt: Bitte von Hand ergänzen.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} unlesbare Zeilen fehlen: Bitte von Hand ergänzen.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "Die gelesenen Buchungen stimmen nicht mit den Salden des Auszugs überein: Differenz {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "Prüfen, ob es ein Eingang oder Ausgang ist: {data}, {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "Die gelesenen Buchungen stimmen mit den Salden des Auszugs überein.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Du kannst dieselbe Datei erneut lesen. War das vorige Lesen abgeschlossen, wird KI-Guthaben eventuell doppelt verbraucht.",
+  "Ripeti comunque la lettura": "Trotzdem erneut lesen",
 };
 export default dizionario;

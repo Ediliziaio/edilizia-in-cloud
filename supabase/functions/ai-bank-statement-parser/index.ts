@@ -16,7 +16,7 @@
  *
  * Output:
  *   { transactions: [{ date: "YYYY-MM-DD", description: string, amount: number }],
- *     confidenza_estrazione, ai_meta }
+ *     confidenza_estrazione, lettura: { pagine_mancanti, righe_scartate… }, quadratura, ai_meta }
  *   amount > 0 = entrata/accredito, amount < 0 = uscita/addebito.
  */
 
@@ -27,12 +27,14 @@ import { aiOcrComplete as aiRouterComplete } from "../_shared/modelloOcr.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { base64ToBytes } from "../_shared/base64.ts";
+import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
+import { movimentiLetti, quadraturaEstratto } from "../_shared/controlliEstrattoConto.ts";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyObj = Record<string, any>;
+const PAGINE_BLOCCO = 3;
 
 const SYSTEM_PROMPT = `Sei un assistente esperto di contabilità italiana che legge gli ESTRATTI CONTO bancari (o liste movimenti) da foto o PDF.
-Estrai TUTTI i movimenti in JSON STRUTTURATO. Non inventare: se un dato non è leggibile scarta la riga.
+Estrai TUTTI i movimenti in JSON STRUTTURATO. Non inventare: se data o importo non sono leggibili includi comunque la riga con quel valore null, così si sa che manca.
 
 REGOLE FONDAMENTALI:
 - "date": data contabile del movimento in formato ISO "YYYY-MM-DD". Gli estratti italiani usano spesso GG/MM/AAAA: convertila. Se manca l'anno usa quello indicato in intestazione.
@@ -45,11 +47,17 @@ REGOLE FONDAMENTALI:
 - Il "saldo progressivo" NON è un movimento: non estrarlo come riga.
 - Includi UNA riga per ogni singolo movimento elencato, nell'ordine in cui appaiono.
 
+- "saldo_iniziale" e "saldo_finale": i saldi del PERIODO dell'estratto, con segno (negativo se a debito), solo se stampati in queste pagine. Un "riporto" di pagina non è un saldo del periodo: null.
+- "periodo": le date di inizio e fine dell'estratto come stampate, altrimenti null.
+
 OUTPUT JSON ESATTO (nessun markdown, nessun testo fuori dal JSON):
 {
   "transactions": [
     { "date": "YYYY-MM-DD", "description": "string", "amount": number }
   ],
+  "saldo_iniziale": number | null,
+  "saldo_finale": number | null,
+  "periodo": "string | null",
   "confidenza_estrazione": "alta" | "media" | "bassa"
 }`;
 
@@ -113,86 +121,55 @@ Deno.serve(async (req: Request) => {
       ...(isPdf ? ["pdf-file-v2"] : []),
     ]);
 
-    let aiResult;
-    try {
-      aiResult = await aiRouterComplete({
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        supabase: supabaseAdmin as any,
-        taskKey: "bank_statement_ocr",
-        messages: [
-          { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Estrai tutti i movimenti (data, descrizione, importo con segno) da questo estratto conto." },
-              isPdf
-                ? { type: "file", file: { filename: "estratto-conto.pdf", file_data: fileContent } }
-                : { type: "image_url", image_url: { url: fileContent } },
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ] as any,
-          },
-        ],
-        params: { temperature: 0.05, max_tokens: 4000 },
-        responseFormat: { type: "json_object" },
-        companyId: company_id,
-        userId,
-        idempotencyKey,
-      });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      return errorResponse(`AI Router error: ${msg}`, 502, cors);
-    }
+    const pdf = isPdf && file_base64 ? await preparaPdfAPagine(base64ToBytes(file_base64), PAGINE_BLOCCO) : null;
+    const esito = await leggiAPagine({
+      pagine: pdf?.pagine ?? null,
+      pagineBlocco: PAGINE_BLOCCO,
+      elenco: "transactions",
+      // Le pagine dopo la prima non ripetono l'anno: senza, «12/03» non è una data.
+      contesto: (d) => typeof d.periodo === "string" && d.periodo.trim() ? `Periodo dell'estratto conto: ${d.periodo.trim().slice(0, 80)}.` : null,
+      leggi: async (b) => {
+        const contenuto = pdf && b.dal !== null ? `data:application/pdf;base64,${await pdf.parte(b.dal, b.al)}` : fileContent;
+        return await aiRouterComplete({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          supabase: supabaseAdmin as any,
+          taskKey: "bank_statement_ocr",
+          messages: [
+            { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: `Estrai tutti i movimenti (data, descrizione, importo con segno) da questo estratto conto.${notaPagine(b, pdf?.pagine ?? null)}` },
+                isPdf
+                  ? { type: "file", file: { filename: "estratto-conto.pdf", file_data: contenuto } }
+                  : { type: "image_url", image_url: { url: contenuto } },
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              ] as any,
+            },
+          ],
+          params: { temperature: 0.05, max_tokens: 10000, timeoutMs: b.timeoutMs },
+          responseFormat: { type: "json_object" },
+          companyId: company_id,
+          userId,
+          idempotencyKey: `${idempotencyKey}${b.suffisso}`,
+        });
+      },
+    });
 
-    let extracted: AnyObj;
-    try {
-      extracted = JSON.parse(aiResult.content);
-    } catch {
-      return errorResponse("AI ha restituito JSON non valido", 502, cors);
-    }
-
-    // Normalizza: accetta sia { transactions:[...] } sia un array diretto.
-    const rawList: AnyObj[] = Array.isArray(extracted.transactions)
-      ? extracted.transactions
-      : Array.isArray(extracted.movimenti)
-        ? extracted.movimenti
-        : Array.isArray(extracted)
-          ? (extracted as unknown as AnyObj[])
-          : [];
-
-    const isoDate = /^\d{4}-\d{2}-\d{2}$/;
-    const transactions = rawList
-      .map((r) => {
-        // data: accetta date, data; prova a normalizzare GG/MM/AAAA se sfugge
-        let date = String(r.date ?? r.data ?? "").trim().slice(0, 10);
-        if (!isoDate.test(date)) {
-          const m = date.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
-          if (m) {
-            const [, d, mo, y] = m;
-            const yyyy = y.length === 2 ? `20${y}` : y;
-            date = `${yyyy}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
-          }
-        }
-        // amount: pulisci eventuali simboli/separatori se è stringa
-        let amount: number;
-        if (typeof r.amount === "number") amount = r.amount;
-        else {
-          const s = String(r.amount ?? r.importo ?? "")
-            .replace(/[^\d,.-]/g, "")
-            .replace(/\.(?=\d{3}(\D|$))/g, "") // migliaia con punto
-            .replace(",", ".");
-          amount = Number(s);
-        }
-        const description = String(r.description ?? r.causale ?? r.descrizione ?? "Movimento").slice(0, 300);
-        return { date, description, amount };
-      })
-      .filter((t) => isoDate.test(t.date) && Number.isFinite(t.amount) && t.amount !== 0);
+    const grezze = righeLette(esito, "transactions");
+    const { movimenti: transactions, scartate } = movimentiLetti(grezze.length ? grezze : righeLette(esito, "movimenti"));
+    // Coi soli movimenti di metà documento i saldi non possono tornare: si dice cosa manca, non che i conti sono sbagliati.
+    const completa = !esito.pagineMancanti.length && !esito.parziale;
+    const confidenze = esito.blocchi.map((b) => b.dati.confidenza_estrazione);
 
     return jsonResponse({
       transactions,
-      confidenza_estrazione: extracted.confidenza_estrazione ?? null,
+      confidenza_estrazione: ["bassa", "media", "alta"].find((c) => confidenze.includes(c)) ?? null,
+      lettura: riepilogoLettura(esito, scartate),
+      quadratura: completa ? quadraturaEstratto(esito.blocchi.map((b) => b.dati), transactions) : null,
       ai_meta: {
-        model: aiResult.modelUsed,
-        tokens: aiResult.totalTokens,
+        model: esito.risposte[0]?.modelUsed ?? null,
+        tokens: sommaToken(esito.risposte).totale,
         count: transactions.length,
       },
     }, 200, cors);

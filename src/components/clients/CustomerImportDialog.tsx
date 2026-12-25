@@ -28,6 +28,7 @@ import { logger } from "@/utils/logger";
 import { sanitizeCustomerInput } from "@/lib/customerDataSanitizer";
 import { matchCustomerImportHeaders } from "@/lib/clienti/customerImportMapping";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisiLettura, type RiepilogoLettura } from "@/components/documenti/AvvisiLettura";
 
 /* ─── Field schema ──────────────────────────────────────────────── */
 export interface CustomerImportField {
@@ -162,6 +163,7 @@ export function CustomerImportDialog({
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState<string>("");
   const [aiContext, setAiContext] = useState<string | null>(null);
+  const [letturaAi, setLetturaAi] = useState<RiepilogoLettura | null>(null);
   const [aiWarnings, setAiWarnings] = useState<string[]>([]);
   const [aiCost, setAiCost] = useState<number | null>(null);
   const [importResult, setImportResult] = useState<{ success: number; errors: string[] } | null>(null);
@@ -192,7 +194,7 @@ export function CustomerImportDialog({
     setAiBusy(false);
     setAiProgress("");
     setAiContext(null);
-    setAiWarnings([]);
+    setAiWarnings([]); setLetturaAi(null);
     setAiCost(null);
     setImportResult(null);
     setFileError(null);
@@ -262,6 +264,7 @@ export function CustomerImportDialog({
       setMapping(m);
       setAiContext(data.detected_context ?? null);
       setAiWarnings(Array.isArray(data.warnings) ? data.warnings : []);
+      setLetturaAi(data.lettura ?? null);
       setAiCost(typeof data.cost_cents === "number" ? data.cost_cents : null);
       setStep("preview");
     } catch (e) {
@@ -567,6 +570,7 @@ export function CustomerImportDialog({
             {aiCost !== null && (
               <p className="text-xs text-muted-foreground">{t("Costo stimato di questa estrazione: {costo} centesimi di euro.", { costo: aiCost.toFixed(4) })}</p>
             )}
+            <AvvisiLettura lettura={letturaAi} />
             {aiWarnings.length > 0 && (
               <Alert variant="default" className="border-amber-400 bg-amber-50 dark:bg-amber-900/10">
                 <AlertCircle className="h-4 w-4" />

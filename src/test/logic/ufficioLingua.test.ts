@@ -995,6 +995,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/documenti/DocumentiList.tsx",
     "src/components/documenti/PdfToolkitDialog.tsx",
     "src/components/documenti/SmartDocumentImportModal.tsx",
+    "src/components/documenti/AvvisiLettura.tsx",
     "src/components/documenti/SmartDocumentInboxDialog.tsx",
     "src/components/documenti/TemplateDocumentUse.tsx",
     "src/components/documenti/TemplateFieldEditor.tsx",

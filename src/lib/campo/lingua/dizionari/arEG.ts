@@ -80910,5 +80910,16 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "راجع وأكّد قبل ما تدفع",
   "Sollecita il fornitore": "كلّم المورّد واستعجله",
   "Ordina il materiale": "اطلب الخامات",
+  "Pagine non lette: {pagine}. Le loro righe mancano dall'elenco.": "صفحات ما اتقرتش: {pagine}. سطورها ناقصة من القايمة.",
+  "Pagine lette solo in parte: {pagine}. Confrontale con l'originale.": "صفحات اتقرا جزء منها بس: {pagine}. قارنها بالأصل.",
+  "La lettura si è interrotta: mancano le ultime righe del documento.": "القراءة وقفت: آخر سطور المستند ناقصة.",
+  "Fasce d'importo non lette per intero: {fasce}.": "شرايح مبالغ ما اتقرتش بالكامل: {fasce}.",
+  "1 riga illeggibile è rimasta fuori: aggiungila a mano.": "سطر واحد مش مقروء ما دخلش: ضيفه بإيدك.",
+  "{n} righe illeggibili sono rimaste fuori: aggiungile a mano.": "{n} سطور مش مقروءة ما دخلتش: ضيفها بإيدك.",
+  "I movimenti letti non tornano con i saldi dell'estratto: differenza di {importo}.": "الحركات المقروءة مش مطابقة لأرصدة الكشف: فرق {importo}.",
+  "Controlla se è un'entrata o un'uscita: {data}, {descrizione}.": "راجع إذا كانت دي فلوس داخلة ولا خارجة: {data}، {descrizione}.",
+  "I movimenti letti tornano con i saldi dell'estratto.": "الحركات المقروءة مطابقة لأرصدة الكشف.",
+  "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "ممكن تعيد قراية نفس الملف. لو القراية اللي فاتت كانت خلصت، ممكن تستهلك رصيد الذكاء الاصطناعي مرتين.",
+  "Ripeti comunque la lettura": "عيد القراية برضه",
 };
 export default dizionario;
