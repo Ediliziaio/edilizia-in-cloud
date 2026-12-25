@@ -121,7 +121,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 const db = supabase as any;
 
 // «always»: in italiano 4000 resterebbe senza il punto delle migliaia.
-const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
+const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(Math.abs(n) < 0.005 ? 0 : n);
 const dataIt = (d: string) => d.split("-").reverse().join("/");
 const oggi = () => new Date().toLocaleDateString("en-CA");
 /** Il giorno in Italia di un'ora scritta in UTC: chiuso alle 00:30 del 16, il primo pezzo del testo dice ancora 15. */

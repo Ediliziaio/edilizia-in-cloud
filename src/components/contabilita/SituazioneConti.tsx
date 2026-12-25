@@ -52,7 +52,7 @@ function Quadro({ companyId, anno, conti, puoScrivere, saldiIniziali, scritture 
   const completa = !s.inLettura && s.nonLetti.length === 0;
   const quante = s.voci.length;
   useEffect(() => { if (completa) qc.setQueryData(nomeConteggio(companyId, anno), quante); }, [completa, quante, qc, companyId, anno]);
-  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
+  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(Math.abs(n) < 0.005 ? 0 : n);
   const bilancio = (vista: string) => () => set({ vista: "bilancio", bi_vista: vista });
 
   return (

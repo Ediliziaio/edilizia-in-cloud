@@ -28,7 +28,7 @@ export function RiepilogoConti({ scritture, conti, anno, onRiprova }: { scrittur
   const { testo: cerca, scriviTesto: setCerca } = useRicercaUrl(params.get("ri_cerca") ?? "", (v) => scrivi({ ri_cerca: v }));
   const dati = useMemo(() => riepilogoConti(scritture, conti), [scritture, conti]);
   // «always»: in italiano 2200 resterebbe senza il punto delle migliaia.
-  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(n);
+  const euro = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions).format(Math.abs(n) < 0.005 ? 0 : n);
   const q = useDeferredValue(cerca).trim().toLocaleLowerCase();
   const righe = dati[gruppo].filter(s => `${s.conto.codice} ${s.conto.descrizione}`.toLocaleLowerCase().includes(q));
   const totali = righe.reduce((n, s) => ({ dare: n.dare + Math.round(s.dare * 100), avere: n.avere + Math.round(s.avere * 100), saldo: n.saldo + Math.round(s.saldo * 100) }), { dare: 0, avere: 0, saldo: 0 });
