@@ -415,7 +415,7 @@ export default function SettingsAIAutomazioni() {
           <SalvaImpostazioni
             modificato={daSalvare.length > 0}
             inCorso={setMutation.isPending}
-            descrizione={daSalvare.length === 0 ? undefined : daSalvare.length === 1 ? tr("1 scelta da salvare") : tr("{n} scelte da salvare", { n: daSalvare.length })}
+            avviso={daSalvare.length === 1 ? tr("1 scelta da salvare") : tr("{n} scelte da salvare", { n: daSalvare.length })}
             onSalva={() => void salva(daSalvare)}
             onAnnulla={() => setDrafts({})}
             annulla={tr("Annulla modifiche")}

@@ -437,9 +437,9 @@ export default function SettingsEmailPreferences({
     <div className="space-y-3">
       <BarraImpostazioni>
         {puoModificare && (
-          <SalvaImpostazioni modificato={dirty} inCorso={saveMutation.isPending} descrizione={dirty ? motivoNonSalva ?? undefined : undefined}
+          <SalvaImpostazioni modificato={dirty} inCorso={saveMutation.isPending} avviso={motivoNonSalva ?? undefined}
             onSalva={() => saveMutation.mutate(form)} onAnnulla={() => setModifiche({})} annulla={t("Annulla modifiche")}
-            etichetta={t("Salva preferenze")} disabled={!canSave || saveMutation.isPending} />
+            etichetta={t("Salva preferenze")} disabled={!dirty || !canSave || saveMutation.isPending} />
         )}
       </BarraImpostazioni>
       <p className="text-xs text-muted-foreground max-sm:hidden">

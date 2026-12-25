@@ -181,7 +181,7 @@ function FormsList({
           <CardContent className="py-12 text-center">
             <FileText className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
             <p className="text-sm text-muted-foreground">{t("Nessun modulo creato. Crea il primo per cominciare a raccogliere contatti dal tuo sito.")}</p>
-            <Button size="sm" className="mt-4 gap-1.5 max-md:h-11" onClick={onCreate} disabled={!canEdit}>
+            <Button size="sm" variant="outline" className="mt-4 gap-1.5 max-md:h-11" onClick={onCreate} disabled={!canEdit}>
               <Plus className="h-3.5 w-3.5" /> {t("Crea un modulo")}
             </Button>
           </CardContent>

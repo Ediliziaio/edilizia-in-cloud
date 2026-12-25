@@ -137,7 +137,7 @@ export function SottoSchede({ label, voci, className }: { label: string; voci: r
 }
 
 /** Stato e «Salva», uguali in ogni pagina: prima lo stato, poi «Annulla» se c'è, per ultimo il salvataggio. */
-export function SalvaImpostazioni({ modificato, inCorso, onSalva, onAnnulla, etichetta, annulla, descrizione, disabled, title, form, prima }: {
+export function SalvaImpostazioni({ modificato, inCorso, onSalva, onAnnulla, etichetta, annulla, descrizione, avviso, disabled, title, form, prima }: {
   modificato: boolean;
   inCorso: boolean;
   onSalva?: () => void;
@@ -147,6 +147,8 @@ export function SalvaImpostazioni({ modificato, inCorso, onSalva, onAnnulla, eti
   annulla?: string;
   /** Al posto di «Nessuna modifica da salvare». */
   descrizione?: string;
+  /** Al posto di «Modifiche non salvate»: quante sono, o perché «Salva» è spento. */
+  avviso?: string;
   /** Di serie si salva solo se c'è una modifica. */
   disabled?: boolean;
   title?: string;
@@ -158,7 +160,7 @@ export function SalvaImpostazioni({ modificato, inCorso, onSalva, onAnnulla, eti
   const t = useT();
   return <>
     {prima}
-    <StatoSalvataggio modificato={modificato} inCorso={inCorso} descrizione={descrizione} />
+    <StatoSalvataggio modificato={modificato} inCorso={inCorso} descrizione={descrizione} avviso={avviso} />
     {onAnnulla && <Button type="button" variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-md:disabled:hidden")} disabled={!modificato || inCorso} onClick={onAnnulla}>{annulla ?? t("Annulla")}</Button>}
     <Button type={form ? "submit" : "button"} form={form} size="sm" className={BOTTONE_NUOVO} title={title} disabled={disabled ?? (!modificato || inCorso)} onClick={onSalva}>
       {inCorso ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}

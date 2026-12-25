@@ -101,7 +101,7 @@ describe("Contratti e condizioni", () => {
 
   it("la libreria vuota offre le clausole di partenza, e le scrive tutte in un colpo", () => {
     disegna();
-    fireEvent.click(screen.getByRole("tab", { name: /Clausole/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Clausole/ }));
     fireEvent.click(screen.getByRole("button", { name: /Parti dalle clausole di base/ }));
     const mutate = (archivio.valore.clausoleDiPartenza as { mutate: ReturnType<typeof vi.fn> }).mutate;
     expect(mutate).toHaveBeenCalledTimes(1);
@@ -118,7 +118,7 @@ describe("Contratti e condizioni", () => {
       ],
     };
     disegna();
-    fireEvent.click(screen.getByRole("tab", { name: /Clausole/ }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Clausole/ }));
     expect(screen.getByText("in 1 modello")).toBeInTheDocument();
     expect(screen.getByText("non è in nessun modello")).toBeInTheDocument();
     expect(screen.getByText("da approvare a parte")).toBeInTheDocument();

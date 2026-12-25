@@ -64,7 +64,7 @@ import { campiMarginiModificati } from "@/lib/impostazioni/salvataggioMargini";
 import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
 import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
-import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { BarraImpostazioni, BarraInCima, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -892,6 +892,8 @@ export default function SettingsBranding() {
 
   return (
     <div className="space-y-4">
+     {/* Le schede del marchio stanno in cima, sopra il logo, come in ogni altra pagina. */}
+     <BarraInCima>
       {!permissions.isAdmin && (
         <Alert>
           <Lock className="h-4 w-4" />
@@ -1474,6 +1476,7 @@ export default function SettingsBranding() {
         benefits={COSA_SI_OTTIENE.map((b) => t(b))}
         chiudiLabel={t("Non ora")}
       />
+     </BarraInCima>
     </div>
   );
 }
