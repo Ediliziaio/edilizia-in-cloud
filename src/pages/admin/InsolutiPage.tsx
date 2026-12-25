@@ -1,29 +1,33 @@
+/**
+ * Insoluti degli abbonamenti: chi non ha pagato, quanto deve, da quando, cosa è già partito e cosa succede adesso.
+ * Le posizioni sono raggruppate per ultimo tentativo, per motivo o per importo.
+ */
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { AlertTriangle, Gift, ExternalLink, CheckCircle2, Clock, Ban, Search, Wallet } from "lucide-react";
-import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { formatInsolutiEuro as euro, paymentStatusLabel, reminderStatusLabel, paymentFailureLabel, plannedRecoveryAction } from "@/lib/adminInsoluti";
+import { AlertTriangle, Ban, CheckCircle2, Clock, Gift, Mail, Search, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { cn } from "@/lib/utils";
+import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { isSuperAdminEmailAllowed } from "@/config/superAdmin";
+import {
+  GIORNI_TOLLERANZA, fasciaImporto, formatInsolutiEuro as euro, giornoSospensione, nomeSollecito, paymentFailureLabel, paymentStatusLabel, plannedRecoveryAction,
+} from "@/lib/adminInsoluti";
 import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
-import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
 
 interface RigaInsoluto {
   azienda_id: string;
@@ -33,121 +37,99 @@ interface RigaInsoluto {
   piano: string | null;
   canone_mensile: number | null;
   stato_stripe: string | null;
-  stato_solleciti: string | null;
   pagamenti_falliti: number | null;
+  /** Il nome della vista inganna: è l'ULTIMO pagamento non riuscito (last_payment_failure_at). */
   primo_fallimento: string | null;
   motivo_fallimento: string | null;
   giorni_scaduto: number | null;
   fascia_anzianita: string;
   fatture_aperte: number;
-  importo_dovuto: number;
+  importo_dovuto: number | null;
   prossima_azione: string;
   in_omaggio: boolean | null;
 }
+interface Sollecito { id: string; company_id: string; dunning_day: string; status: string; sent_at: string | null; created_at: string; error_message: string | null }
+interface Storia { inizio: Map<string, string | null>; solleciti: Map<string, Sollecito[]> }
 
-const COLORE_FASCIA: Record<string, string> = {
-  "0-7 giorni": "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
-  "8-14 giorni": "bg-allerta-100 text-allerta-800 dark:bg-allerta-950 dark:text-allerta-200",
-  "15-30 giorni": "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
-  "oltre 30 giorni": "bg-red-200 text-red-900 dark:bg-red-900 dark:text-red-100",
-};
-
-/**
- * Cruscotto insoluti (F2-08).
- *
- * Risponde alle quattro domande del recupero crediti che prima richiedevano una
- * query SQL a mano: chi non ha pagato, quanto deve, da quanti giorni, e cosa
- * succede adesso.
- */
-/**
- * Nome dell'azienda come link alla scheda solo per chi la può aprire: la rotta
- * /admin/aziende/:id è riservata al super admin (RequireSuperAdmin, stessa
- * regola qui). Per gli altri ruoli con billing_read resta testo.
- */
-function NomeAzienda({ r, puoAprire }: { r: RigaInsoluto; puoAprire: boolean }) {
-  if (!puoAprire) return <span className="text-sm font-medium">{r.azienda}</span>;
-  return (
-    <Link to={`/admin/aziende/${r.azienda_id}`} className="font-medium text-sm hover:underline underline-offset-2">
-      {r.azienda}
-    </Link>
-  );
-}
-
-function CosaSuccede({ r }: { r: RigaInsoluto }) {
-  if (r.in_omaggio) {
-    return (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
-        <Gift className="h-3 w-3" /> in omaggio
-      </span>
-    );
-  }
-  return (
-    <span className={r.prossima_azione?.startsWith("sospensione") ? "text-destructive font-medium" : ""}>
-      {plannedRecoveryAction(r.prossima_azione)}
-    </span>
-  );
-}
-
-type Raggruppa = "eta" | "motivo" | "importo";
-
+type Raggruppa = "tentativo" | "motivo" | "importo";
 const ORDINE_FASCE = ["oltre 30 giorni", "15-30 giorni", "8-14 giorni", "0-7 giorni"];
+const OLTRE_30 = "oltre 30 giorni";
+
+const giorno = (d: string | Date) => format(new Date(d), "d MMM", { locale: it });
+const giorniDa = (d: string) => Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000));
+const quanti = (n: number, uno: string, tanti: string) => `${n} ${n === 1 ? uno : tanti}`;
+const canone = (r: RigaInsoluto) => r.canone_mensile != null ? Number(r.canone_mensile).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : null;
+const sommaDi = (rs: RigaInsoluto[]) => rs.reduce((s, r) => s + (r.importo_dovuto ?? 0), 0);
 
 /** Il motivo, in parole semplici: carta rifiutata (col perché) o fatture aperte. */
 function motivoDi(r: RigaInsoluto): string {
-  if (r.in_omaggio) return "In omaggio (escluse dal recupero)";
   if (r.motivo_fallimento) return paymentFailureLabel(r.motivo_fallimento);
-  if (r.fatture_aperte > 0) return "Fatture aperte non pagate";
+  if (r.fatture_aperte > 0) return "Fattura aperta, nessun addebito fallito";
   return "Abbonamento non in regola";
 }
-
-function fasciaImporto(r: RigaInsoluto): string {
-  const v = Number(r.importo_dovuto) || 0;
-  if (v >= 500) return "Da 500 € in su";
-  if (v >= 100) return "Da 100 a 500 €";
-  return "Sotto i 100 €";
-}
-
 function gruppoDi(r: RigaInsoluto, per: Raggruppa): string {
+  if (r.in_omaggio) return "In omaggio, fuori dal recupero";
   if (per === "motivo") return motivoDi(r);
-  if (per === "importo") return fasciaImporto(r);
-  return r.in_omaggio ? "In omaggio" : (r.fascia_anzianita || "Senza data");
+  if (per === "importo") return fasciaImporto(r.importo_dovuto);
+  return ORDINE_FASCE.includes(r.fascia_anzianita) ? `Ultimo tentativo: ${r.fascia_anzianita} fa` : "Nessun tentativo non riuscito";
 }
 
-/**
- * Cruscotto insoluti (F2-08).
- *
- * Risponde alle quattro domande del recupero crediti: chi non ha pagato,
- * quanto deve, da quanti giorni, e cosa succede adesso. Le posizioni sono
- * raggruppate per età del credito (default), per motivo o per importo; la
- * tendina e i numeri in alto filtrano per età.
- */
+/** Cosa succede adesso, con la data quando è prevista. */
+function prossimoPasso(r: RigaInsoluto): { testo: string; tono: "critico" | "attenzione" | "spento" | "neutro"; spiega?: string } {
+  if (r.in_omaggio) return { testo: "Niente: è in omaggio", tono: "spento" };
+  if (r.stato_azienda === "suspended") return { testo: "Già sospesa: da sentire", tono: "critico", spiega: "L'accesso è chiuso. Si riapre dalla scheda azienda" };
+  if (r.prossima_azione?.startsWith("sospensione")) return { testo: "Si sospende stanotte", tono: "critico", spiega: plannedRecoveryAction(r.prossima_azione) };
+  const quando = r.prossima_azione?.startsWith("in tolleranza") ? giornoSospensione(r.primo_fallimento) : null;
+  if (quando) return { testo: `Si sospende dopo il ${giorno(quando)}`, tono: "attenzione", spiega: `${GIORNI_TOLLERANZA} giorni dall'ultimo tentativo: se si ritenta la carta e non va, la data si sposta` };
+  return { testo: plannedRecoveryAction(r.prossima_azione), tono: "neutro" };
+}
+
+const TONO_SOLLECITO = (s: Sollecito) => (s.status === "sent" ? "buono" as const : s.status === "failed" ? "critico" as const : "spento" as const);
+const esitoSollecito = (s: Sollecito) => (s.status === "sent" ? "mandato" : s.status === "failed" ? "non partito" : "saltato");
+
 export default function InsolutiPage() {
   const { user, role } = useAuth();
+  const { permissions } = useSuperAdminPermissions();
+  // La scheda dell'azienda la apre solo il super admin (stessa regola di RequireSuperAdmin).
   const puoAprireScheda = role === "super_admin" && isSuperAdminEmailAllowed(user?.email);
-  const [per, setPer] = useState<Raggruppa>("eta");
+  const [per, setPer] = useState<Raggruppa>("tentativo");
   const [fascia, setFascia] = useState<string | null>(null);
   const [cerca, setCerca] = useState("");
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-insoluti", "readable-v2"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("v_insoluti" as never)
-        .select("*")
-        .order("giorni_scaduto", { ascending: false, nullsFirst: false });
+      const { data, error } = await supabase.from("v_insoluti" as never).select("*").order("giorni_scaduto", { ascending: false, nullsFirst: false });
       if (error) throw error;
       return (data ?? []) as unknown as RigaInsoluto[];
     },
     staleTime: 60_000,
   });
-
   const righe = useMemo(() => data ?? [], [data]);
+  const ids = useMemo(() => righe.map((r) => r.azienda_id).sort(), [righe]);
+
+  // Da quando non pagano davvero e cosa è già partito: la vista non li dice.
+  const storia = useQuery({
+    queryKey: ["admin-insoluti", "storia", ids],
+    enabled: ids.length > 0,
+    staleTime: 60_000,
+    queryFn: async (): Promise<Storia> => {
+      const [aziende, tentativi] = await Promise.all([
+        supabase.from("companies").select("id, dunning_started_at").in("id", ids),
+        supabase.from("dunning_attempts" as never).select("id, company_id, dunning_day, status, sent_at, created_at, error_message").in("company_id" as never, ids as never).order("created_at", { ascending: false }).limit(500),
+      ]);
+      if (aziende.error) throw aziende.error;
+      if (tentativi.error) throw tentativi.error;
+      const solleciti = new Map<string, Sollecito[]>();
+      for (const s of (tentativi.data ?? []) as unknown as Sollecito[]) solleciti.set(s.company_id, [...(solleciti.get(s.company_id) ?? []), s]);
+      return { inizio: new Map((aziende.data ?? []).map((a) => [a.id, a.dunning_started_at])), solleciti };
+    },
+  });
+  const storiaLetta = storia.data;
+
   const daRecuperare = righe.filter((r) => !r.in_omaggio);
-  const totaleDovuto = daRecuperare.reduce((s, r) => s + (r.importo_dovuto ?? 0), 0);
-  const inSospensione = daRecuperare.filter((r) =>
-    r.prossima_azione?.startsWith("sospensione automatica"),
-  ).length;
+  const inSospensione = daRecuperare.filter((r) => r.prossima_azione?.startsWith("sospensione automatica")).length;
+  const sospese = daRecuperare.filter((r) => r.stato_azienda === "suspended").length;
   const perFascia = (f: string) => daRecuperare.filter((r) => r.fascia_anzianita === f);
-  const sommaDi = (rs: RigaInsoluto[]) => rs.reduce((s, r) => s + (r.importo_dovuto ?? 0), 0);
 
   const visibili = useMemo(() => {
     const testo = cerca.trim().toLowerCase();
@@ -155,185 +137,128 @@ export default function InsolutiPage() {
       && (!testo || [r.azienda, r.email, r.piano].some((v) => v?.toLowerCase().includes(testo))));
   }, [righe, fascia, cerca]);
 
-  // Gruppi ordinati: per età dal più vecchio, per importo/motivo dal più pesante.
+  // Per tentativo dal più vecchio, per motivo e importo dal più pesante; gli omaggi sempre in fondo.
   const gruppi = useMemo(() => {
     const m = new Map<string, RigaInsoluto[]>();
-    for (const r of visibili) {
-      const g = gruppoDi(r, per);
-      m.set(g, [...(m.get(g) ?? []), r]);
-    }
-    const lista = [...m.entries()].map(([nome, rs]) => ({ nome, righe: rs, totale: sommaDi(rs) }));
-    if (per === "eta") {
-      const pos = (n: string) => { const i = ORDINE_FASCE.indexOf(n); return i < 0 ? 99 : i; };
-      return lista.sort((a, b) => pos(a.nome) - pos(b.nome));
-    }
-    return lista.sort((a, b) => b.totale - a.totale);
+    for (const r of visibili) { const g = gruppoDi(r, per); m.set(g, [...(m.get(g) ?? []), r]); }
+    const pos = (rs: RigaInsoluto[]) => { const i = ORDINE_FASCE.indexOf(rs[0].fascia_anzianita); return i < 0 ? 98 : i; };
+    return [...m.entries()].map(([nome, rs]) => ({ nome, righe: rs, totale: sommaDi(rs) }))
+      .sort((a, b) => Number(!!a.righe[0].in_omaggio) - Number(!!b.righe[0].in_omaggio) || (per === "tentativo" ? pos(a.righe) - pos(b.righe) : b.totale - a.totale));
   }, [visibili, per]);
 
-  const caricoOErrore = (v: React.ReactNode) => (isLoading ? "…" : error ? "—" : v);
+  const caricoOErrore = (v: ReactNode) => (isLoading ? "…" : error ? "—" : v);
+
+  const daQuando = (r: RigaInsoluto) => {
+    const inizio = storiaLetta?.inizio.get(r.azienda_id);
+    if (inizio) return <>{giorno(inizio)} <span className="text-muted-foreground">· {quanti(giorniDa(inizio), "giorno", "giorni")}</span></>;
+    if (r.primo_fallimento && storiaLetta) return <span title="L'inizio non è registrato: questo è l'ultimo tentativo">almeno dal {giorno(r.primo_fallimento)}</span>;
+    return storia.isLoading ? "…" : "—";
+  };
+  const giaFatto = (r: RigaInsoluto) => {
+    if (r.in_omaggio) return "—";
+    if (!storiaLetta) return storia.isLoading ? "…" : <span className="text-muted-foreground">Non disponibile</span>;
+    const s = (storiaLetta.solleciti.get(r.azienda_id) ?? []).find((x) => !x.dunning_day.startsWith("dunning_admin"));
+    if (!s) return "Nessuna email";
+    return <span className={s.status === "failed" ? "text-destructive" : undefined}>{nomeSollecito(s.dunning_day)} {esitoSollecito(s)} · {giorno(s.sent_at ?? s.created_at)}</span>;
+  };
+  const passo = (r: RigaInsoluto) => { const p = prossimoPasso(r); return <Stato tono={p.tono} title={p.spiega}>{p.testo}</Stato>; };
+
+  const dettaglio = (r: RigaInsoluto) => {
+    const solleciti = storiaLetta?.solleciti.get(r.azienda_id) ?? [];
+    return (
+      <div className="grid gap-x-8 gap-y-3 p-3 text-xs md:grid-cols-2">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 gap-y-1">
+          {([
+            ["Email", r.email ? <a href={`mailto:${r.email}`} className="underline underline-offset-2">{r.email}</a> : "—"],
+            ["Piano", `${r.piano ?? "—"}${canone(r) ? ` · ${canone(r)} al mese` : ""}`],
+            ["Fatture aperte", r.fatture_aperte],
+            ["Su Stripe", paymentStatusLabel(r.stato_stripe)],
+            ["Addebiti non riusciti", r.pagamenti_falliti ?? "—"],
+            ["Ultimo tentativo", r.primo_fallimento ? giorno(r.primo_fallimento) : "—"],
+          ] as [string, ReactNode][]).map(([nome, valore]) => <div key={nome} className="contents"><dt className="text-muted-foreground">{nome}</dt><dd className="min-w-0 break-words">{valore}</dd></div>)}
+        </dl>
+        <div>
+          <p className="mb-1 font-semibold">Cosa è già partito</p>
+          {!storiaLetta ? <p className="text-muted-foreground">{storia.isLoading ? "Lettura in corso…" : "Non disponibile"}</p>
+            : solleciti.length === 0 ? <p className="text-muted-foreground">Nessuna email registrata.</p>
+            : <ul className="space-y-1">{solleciti.slice(0, 8).map((s) => (
+              <li key={s.id} className="flex flex-wrap gap-x-2"><span className="w-12 tabular-nums text-muted-foreground">{giorno(s.sent_at ?? s.created_at)}</span><span>{nomeSollecito(s.dunning_day)}</span><Stato tono={TONO_SOLLECITO(s)}>{esitoSollecito(s)}</Stato>{s.error_message && <span className="text-muted-foreground">{s.error_message}</span>}</li>
+            ))}</ul>}
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <PaginaAzienda titolo="Insoluti" icona={AlertTriangle} azioni={<BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />}>
+    <PaginaAzienda titolo="Insoluti" icona={AlertTriangle} azioni={<>
+      {permissions?.billing_write && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/admin/fatturato?tab=dunning"><Mail />Solleciti</Link></Button>}
+      <BottoneAggiorna inCorso={isFetching} onClick={() => { void refetch(); if (ids.length) void storia.refetch(); }} />
+    </>}>
       <NumeriPagina titolo="Crediti da recuperare" inAttesa={isLoading} numeri={[
         {
-          nome: "Da recuperare", icona: Wallet, valore: caricoOErrore(euro(totaleDovuto)),
-          dettaglio: isLoading ? undefined : error ? "Dati non disponibili" : `${daRecuperare.length} ${daRecuperare.length === 1 ? "azienda" : "aziende"}`,
+          nome: "Da recuperare", icona: Wallet, valore: caricoOErrore(euro(sommaDi(daRecuperare))),
+          dettaglio: isLoading ? undefined : error ? "Dati non disponibili" : quanti(daRecuperare.length, "azienda", "aziende"),
           tono: daRecuperare.length > 0 ? "critico" : "neutro", onClick: fascia ? () => setFascia(null) : undefined,
+          spiega: "Somma delle fatture di abbonamento aperte, omaggi esclusi",
         },
-        { nome: "Sospensione prevista", icona: Ban, valore: caricoOErrore(inSospensione), spiega: "Secondo le regole di recupero", tono: inSospensione > 0 ? "attenzione" : "neutro" },
+        { nome: "Sospese stanotte", icona: Ban, valore: caricoOErrore(inSospensione), spiega: `Oltre ${GIORNI_TOLLERANZA} giorni dall'ultimo tentativo: il controllo delle 4 chiude l'accesso`, tono: inSospensione > 0 ? "critico" : "neutro" },
+        { nome: "Già sospese", valore: caricoOErrore(sospese), spiega: "Non entrano più: si recuperano solo sentendole", tono: sospese > 0 ? "attenzione" : "neutro" },
         {
-          nome: "Oltre 30 giorni", icona: Clock, valore: caricoOErrore(perFascia("oltre 30 giorni").length),
-          dettaglio: isLoading || error ? undefined : euro(sommaDi(perFascia("oltre 30 giorni"))),
-          tono: perFascia("oltre 30 giorni").length > 0 ? "critico" : "neutro",
-          onClick: () => setFascia((f) => (f === "oltre 30 giorni" ? null : "oltre 30 giorni")), attivo: fascia === "oltre 30 giorni",
+          nome: "Ferme da oltre 30 giorni", icona: Clock, valore: caricoOErrore(perFascia(OLTRE_30).length),
+          dettaglio: isLoading || error ? undefined : euro(sommaDi(perFascia(OLTRE_30))), spiega: "Dall'ultimo tentativo di addebito",
+          tono: perFascia(OLTRE_30).length > 0 ? "critico" : "neutro",
+          onClick: () => setFascia((f) => (f === OLTRE_30 ? null : OLTRE_30)), attivo: fascia === OLTRE_30,
         },
-        { nome: "In omaggio", icona: Gift, valore: caricoOErrore(righe.filter((r) => r.in_omaggio).length), spiega: "Escluse dal recupero" },
+        { nome: "In omaggio", icona: Gift, valore: caricoOErrore(righe.filter((r) => r.in_omaggio).length), spiega: "Hanno una fattura aperta ma non si sollecitano" },
       ]} />
 
       <BarraElenco label="Cerca e filtra gli insoluti" destra={
-        <VisteElenco label="Raggruppa per" valore={per} onCambia={setPer} viste={[{ id: "eta", nome: "Per età" }, { id: "motivo", nome: "Per motivo" }, { id: "importo", nome: "Per importo" }]} />
+        <VisteElenco label="Raggruppa per" valore={per} onCambia={setPer} viste={[{ id: "tentativo", nome: "Per tentativo" }, { id: "motivo", nome: "Per motivo" }, { id: "importo", nome: "Per importo" }]} />
       }>
         <div className={RICERCA_ELENCO}>
           <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label="Cerca azienda" placeholder="Cerca azienda, email o piano…" value={cerca} onChange={(e) => setCerca(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
         <Select value={fascia ?? "tutte"} onValueChange={(v) => setFascia(v === "tutte" ? null : v)}>
-          <SelectTrigger aria-label="Età del credito" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Ultimo tentativo" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="tutte">Tutte le età</SelectItem>
-            {ORDINE_FASCE.map((f) => <SelectItem key={f} value={f}>{f} ({perFascia(f).length})</SelectItem>)}
+            <SelectItem value="tutte">Tutte le aziende</SelectItem>
+            {ORDINE_FASCE.map((f) => <SelectItem key={f} value={f}>{f} fa ({perFascia(f).length})</SelectItem>)}
           </SelectContent>
         </Select>
       </BarraElenco>
 
-      <Card className="overflow-hidden">
-        <CardContent className="p-0">
-          {error && (
-            <div role="alert" className="p-6 space-y-3"><p className="text-sm text-destructive">Impossibile caricare le posizioni insolute.</p><Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>Riprova</Button></div>
-          )}
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        {error && (
+          <div role="alert" className="space-y-3 p-6"><p className="text-sm text-destructive">Impossibile caricare le posizioni insolute.</p><Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>Riprova</Button></div>
+        )}
+        {isLoading && <div className="space-y-2 p-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>}
+        {!isLoading && !error && data && righe.length === 0 && (
+          <StatoVuoto icona={CheckCircle2} titolo="Nessuna posizione insoluta" testo="Tutti gli abbonamenti risultano pagati. Se un pagamento non va a buon fine, la posizione compare qui da sola." />
+        )}
+        {!isLoading && !error && righe.length > 0 && visibili.length === 0 && (
+          <StatoVuoto icona={Search} titolo="Nessuna azienda con questi filtri" azione={<Button variant="outline" size="sm" onClick={() => { setCerca(""); setFascia(null); }}>Mostra tutte</Button>} />
+        )}
+        {!isLoading && !error && visibili.length > 0 && (
+          <ElencoTabella
+            nome="Aziende che non hanno pagato" righe={gruppi.flatMap((g) => g.righe)} chiave={(r) => r.azienda_id} dettaglio={dettaglio}
+            gruppo={(r) => { const g = gruppi.find((x) => x.righe.includes(r)); return { nome: `${g?.nome} · ${g?.righe.length}`, totale: euro(g?.totale) }; }}
+            classeRiga={(r) => !!r.in_omaggio && "opacity-60"}
+            colonne={[
+              { titolo: "Azienda", classe: "max-w-72 truncate", suggerimento: (r) => r.azienda, cella: (r) => puoAprireScheda ? <Link to={`/admin/aziende/${r.azienda_id}`} className="hover:underline">{r.azienda}</Link> : r.azienda },
+              { titolo: "Deve", numero: true, telefono: "destra", cella: (r) => <span className="text-sm font-semibold tabular-nums">{euro(r.importo_dovuto)}</span> },
+              { titolo: "Non paga dal", cella: daQuando },
+              { titolo: "Adesso", telefono: "intera", cella: passo },
+              { titolo: "Perché", classe: "max-w-52 truncate", suggerimento: motivoDi, cella: motivoDi },
+              { titolo: "Già fatto", classe: "max-w-64 truncate", cella: giaFatto },
+            ]}
+          />
+        )}
+      </CardContent></Card>
 
-          {isLoading && (
-            <div className="p-4 space-y-2">
-              {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-            </div>
-          )}
-
-          {!isLoading && !error && righe.length === 0 && (
-            <StatoVuoto
-              icona={CheckCircle2}
-              titolo="Nessuna posizione insoluta"
-              testo="Tutti gli abbonamenti risultano pagati. Se un pagamento non va a buon fine, la posizione compare qui da sola."
-            />
-          )}
-
-          {!isLoading && !error && righe.length > 0 && visibili.length === 0 && (
-            <StatoVuoto icona={Search} titolo="Nessuna posizione con questi filtri" />
-          )}
-
-          {/* Da telefono: card dense al posto della tabella larga. */}
-          {!isLoading && !error && visibili.length > 0 && (
-            <div className="md:hidden">
-              {gruppi.map((g) => (
-                <section key={g.nome}>
-                  <h2 className="flex items-baseline justify-between gap-2 bg-muted/50 px-3 py-1.5 text-xs font-semibold">
-                    <span className="truncate">{g.nome} · {g.righe.length}</span>
-                    <span className="shrink-0 tabular-nums">{euro(g.totale)}</span>
-                  </h2>
-                  <ul className="divide-y">
-                    {g.righe.map((r) => (
-                      <li key={r.azienda_id} className={`space-y-1 px-3 py-2.5 ${r.in_omaggio ? "opacity-60" : ""}`}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <NomeAzienda r={r} puoAprire={puoAprireScheda} />
-                            <p className="truncate text-xs text-muted-foreground">{r.piano ?? "—"}{r.email ? ` · ${r.email}` : ""}</p>
-                          </div>
-                          <div className="shrink-0 text-right">
-                            <p className="text-sm font-semibold tabular-nums">{euro(r.importo_dovuto)}</p>
-                            {r.giorni_scaduto != null && (
-                              <Badge variant="secondary" className={`text-[11px] ${COLORE_FASCIA[r.fascia_anzianita] ?? ""}`}>
-                                {r.giorni_scaduto} {r.giorni_scaduto === 1 ? "giorno" : "giorni"}
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                        <p className="text-xs">
-                          <span className="font-medium">{paymentStatusLabel(r.stato_stripe)}</span>
-                          {" · "}
-                          <CosaSuccede r={r} />
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
-
-          {!isLoading && !error && visibili.length > 0 && (
-            <Table wrapperClassName="hidden md:block">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Azienda</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Piano</TableHead>
-                  <TableHead className="text-right">Canone/mese</TableHead>
-                  <TableHead className="text-right">Dovuto</TableHead>
-                  <TableHead className="text-right">Fatture</TableHead>
-                  <TableHead>Scaduto da</TableHead>
-                  <TableHead>Dal</TableHead>
-                  <TableHead>Stato pagamento</TableHead>
-                  <TableHead>Motivo</TableHead>
-                  <TableHead className="text-right">Tentativi</TableHead>
-                  <TableHead>Solleciti</TableHead>
-                  <TableHead>Cosa succede</TableHead>
-                  <TableHead><span className="sr-only">Apri azienda</span></TableHead>
-                </TableRow>
-              </TableHeader>
-              {gruppi.map((g) => (
-                <TableBody key={g.nome}>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell colSpan={4} className="py-1.5 text-xs font-semibold">{g.nome} · {g.righe.length} {g.righe.length === 1 ? "posizione" : "posizioni"}</TableCell>
-                    <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">{euro(g.totale)}</TableCell>
-                    <TableCell colSpan={9} className="py-1.5" />
-                  </TableRow>
-                  {g.righe.map((r) => (
-                    <TableRow key={r.azienda_id} className={cn("whitespace-nowrap", r.in_omaggio && "opacity-60")}>
-                      <TableCell><NomeAzienda r={r} puoAprire={puoAprireScheda} /></TableCell>
-                      <TableCell>{r.email ?? "—"}</TableCell>
-                      <TableCell>{r.piano ?? "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.canone_mensile != null ? Number(r.canone_mensile).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "—"}</TableCell>
-                      <TableCell className="text-right font-medium tabular-nums">{euro(r.importo_dovuto)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.fatture_aperte}</TableCell>
-                      <TableCell>
-                        {r.giorni_scaduto != null
-                          ? <Badge variant="secondary" className={cn("text-xs", COLORE_FASCIA[r.fascia_anzianita])}>{r.giorni_scaduto} {r.giorni_scaduto === 1 ? "giorno" : "giorni"}</Badge>
-                          : "—"}
-                      </TableCell>
-                      <TableCell>{r.primo_fallimento ? format(new Date(r.primo_fallimento), "d MMM", { locale: it }) : "—"}</TableCell>
-                      <TableCell title={`Stripe: ${r.stato_stripe ?? "non disponibile"}`}>{paymentStatusLabel(r.stato_stripe)}</TableCell>
-                      <TableCell className="max-w-60 truncate" title={r.motivo_fallimento ?? undefined}>{r.motivo_fallimento ? paymentFailureLabel(r.motivo_fallimento) : "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{r.pagamenti_falliti ?? "—"}</TableCell>
-                      <TableCell>{r.stato_solleciti && r.stato_solleciti !== "none" ? reminderStatusLabel(r.stato_solleciti) : "—"}</TableCell>
-                      <TableCell><CosaSuccede r={r} /></TableCell>
-                      <TableCell>
-                        {puoAprireScheda && (
-                          <Button asChild variant="ghost" size="icon" className="h-7 w-7">
-                            <Link aria-label={`Apri azienda ${r.azienda}`} to={`/admin/aziende/${r.azienda_id}`}><ExternalLink className="h-3.5 w-3.5" /></Link>
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              ))}
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <p className="hidden text-xs text-muted-foreground sm:block">
-        Gli importi derivano dalle fatture aperte. Le azioni indicate sono quelle previste dalle regole di recupero:
-        verifica lo stato effettivo nella scheda azienda e l’esecuzione delle automazioni in Operazioni.
+      {storia.isError && <p className="text-xs text-destructive">Le email già partite e la data d'inizio non sono state lette: usa «Aggiorna» per riprovare.</p>}
+      <p className="text-xs text-muted-foreground">
+        La sospensione conta {GIORNI_TOLLERANZA} giorni dall'ultimo tentativo di addebito, non dal primo: chi ha la carta ritentata spesso resta attivo più a lungo.
       </p>
     </PaginaAzienda>
   );

@@ -23,7 +23,7 @@ export interface ColonnaElenco<T> {
   soloLargo?: boolean;
 }
 
-export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettaglio, aperte, onApri, classeRiga, onRiga, scelta }: {
+export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettaglio, aperte, onApri, classeRiga, onRiga, scelta, gruppo }: {
   /** Nome della tabella per i lettori di schermo. */
   nome: string;
   colonne: readonly (ColonnaElenco<NoInfer<T>> | false | null | undefined)[];
@@ -40,23 +40,29 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
   /** Toccando la riga (non i suoi pulsanti). */
   onRiga?: (riga: NoInfer<T>) => void;
   scelta?: string | null;
+  /** Righe già in ordine di gruppo: il titolo compare quando cambia, con un totale a destra. */
+  gruppo?: (riga: NoInfer<T>) => { nome: string; totale?: ReactNode };
 }) {
   const [aperta, setAperta] = useState<string | null>(null);
   const eAperta = (id: string) => aperte ? aperte.has(id) : aperta === id;
   const apri = (id: string) => onApri ? onApri(id) : setAperta(aperta === id ? null : id);
   const viste = colonne.filter((c): c is ColonnaElenco<T> => !!c);
   const [prima, ...altre] = viste;
+  const apreGruppo = (i: number) => { const g = gruppo?.(righe[i]); return g && (i === 0 || gruppo?.(righe[i - 1]).nome !== g.nome) ? g : null; };
   const freccia = (id: string) => <ApriRiga aperta={eAperta(id)} nome="dettagli" onClick={() => apri(id)} />;
   const tocco = (riga: T) => onRiga && ((e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest("a, button, input, [role=dialog], [role=switch]")) onRiga(riga); });
 
   return (
     <>
       <ul aria-label={nome} className="divide-y md:hidden">
-        {righe.map((riga) => {
+        {righe.map((riga, i) => {
           const id = chiave(riga);
           const extra = dettaglio?.(riga);
+          const nuovo = apreGruppo(i);
           return (
-            <li key={id} data-riga={id} onClick={tocco(riga)} className={cn("space-y-1.5 px-3 py-2.5 text-xs", onRiga && "cursor-pointer", scelta === id && "bg-orange-50/60 dark:bg-white/5", classeRiga?.(riga))}>
+            <Fragment key={id}>
+            {nuovo && <li className="flex items-baseline justify-between gap-2 bg-muted/50 px-3 py-1.5 text-xs font-semibold"><span className="min-w-0 truncate">{nuovo.nome}</span><span className="shrink-0 tabular-nums">{nuovo.totale}</span></li>}
+            <li data-riga={id} onClick={tocco(riga)} className={cn("space-y-1.5 px-3 py-2.5 text-xs", onRiga && "cursor-pointer", scelta === id && "bg-orange-50/60 dark:bg-white/5", classeRiga?.(riga))}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 break-words text-sm font-medium">{prima.cella(riga)}</div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -73,6 +79,7 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
               </div>
               {eAperta(id) && extra}
             </li>
+            </Fragment>
           );
         })}
       </ul>
@@ -85,11 +92,19 @@ export function ElencoTabella<T>({ nome, colonne, righe, chiave, comandi, dettag
           </TableRow>
         </TableHeader>
         <TableBody>
-          {righe.map((riga) => {
+          {righe.map((riga, i) => {
             const id = chiave(riga);
             const extra = dettaglio?.(riga);
+            const nuovo = apreGruppo(i);
             return (
               <Fragment key={id}>
+                {nuovo && (
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableCell colSpan={viste.length + (dettaglio ? 1 : 0) + (comandi ? 1 : 0)} className="py-1.5 text-xs font-semibold">
+                      <span className="flex justify-between gap-4"><span>{nuovo.nome}</span><span className="tabular-nums">{nuovo.totale}</span></span>
+                    </TableCell>
+                  </TableRow>
+                )}
                 <TableRow data-riga={id} onClick={tocco(riga)} data-state={scelta === id ? "selected" : undefined} className={cn("whitespace-nowrap", onRiga && "cursor-pointer", classeRiga?.(riga))}>
                   {dettaglio && <TableCell className="py-2 pr-0">{extra && freccia(id)}</TableCell>}
                   {viste.map((c, i) => (

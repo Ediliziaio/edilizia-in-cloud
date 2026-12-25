@@ -1,11 +1,13 @@
 import { FreeMetrics } from "@/components/billing/FreeMetrics";
-import { Fragment, useEffect, useState, useMemo } from "react";
+import { Fragment, useEffect, useState, useMemo, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { modifichePiano, type DatiPiano } from "@/lib/modifichePiano";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,6 +77,18 @@ const emptyForm: PlanForm = {
   stripe_price_yearly_id: "",
 };
 
+function Sezione({ titolo, nota, children }: { titolo: string; nota?: string; children: ReactNode }) {
+  return <section className="space-y-3"><div><h3 className="text-sm font-semibold">{titolo}</h3>{nota && <p className="text-xs text-muted-foreground">{nota}</p>}</div>{children}</section>;
+}
+function Campo({ id, nome, aiuto, children }: { id: string; nome: string; aiuto?: string; children: ReactNode }) {
+  return <div className="space-y-1"><Label htmlFor={id} className="text-xs">{nome}</Label>{children}{aiuto && <p className="text-xs text-muted-foreground">{aiuto}</p>}</div>;
+}
+function Interruttore({ id, nome, aiuto, acceso, onCambia }: { id: string; nome: string; aiuto: string; acceso: boolean; onCambia: (v: boolean) => void }) {
+  return <div className="flex items-start gap-3"><Switch id={id} checked={acceso} onCheckedChange={onCambia} className="mt-0.5" /><div><Label htmlFor={id} className="cursor-pointer text-sm">{nome}</Label><p className="text-xs text-muted-foreground">{aiuto}</p></div></div>;
+}
+const STATO_FUNZIONE = { disabled: "spenta", preview: "demo", enabled: "accesa" } as const;
+const PESO_FUNZIONE = { disabled: 0, preview: 1, enabled: 2 } as const;
+
 interface PlanUsageStats {
   assignedCompanies: number;
   accessCompanies: number;
@@ -115,13 +129,13 @@ function parseNumberInput(value: string, fallback: number) {
 function validatePlanForm(plan: PlanForm, cleanSlug: string): string[] {
   const errors: string[] = [];
   if (!plan.name.trim()) errors.push("Il nome del piano è obbligatorio.");
-  if (!cleanSlug) errors.push("Lo slug del piano è obbligatorio.");
+  if (!cleanSlug) errors.push("Il codice interno del piano è obbligatorio.");
   if (!Number.isFinite(plan.price_monthly) || plan.price_monthly < 0) errors.push("Il prezzo mensile non può essere negativo.");
   if (!Number.isFinite(plan.price_yearly) || plan.price_yearly < 0) errors.push("Il prezzo annuale non può essere negativo.");
   if (!Number.isInteger(plan.max_orders) || plan.max_orders < -1) errors.push("Il limite ordini deve essere -1 oppure un numero positivo.");
   if (!Number.isInteger(plan.max_users) || plan.max_users < -1) errors.push("Il limite utenti deve essere -1 oppure un numero positivo.");
-  if (!Number.isInteger(plan.max_storage_mb) || plan.max_storage_mb < 0) errors.push("Lo storage non può essere negativo.");
-  if (!Number.isInteger(plan.trial_days) || plan.trial_days < 0 || plan.trial_days > 365) errors.push("Il trial deve essere compreso tra 0 e 365 giorni.");
+  if (!Number.isInteger(plan.max_storage_mb) || plan.max_storage_mb < 0) errors.push("Lo spazio non può essere negativo.");
+  if (!Number.isInteger(plan.trial_days) || plan.trial_days < 0 || plan.trial_days > 365) errors.push("La prova deve durare tra 0 e 365 giorni.");
   if (!Number.isInteger(plan.position) || plan.position < 0) errors.push("La posizione deve essere un numero positivo.");
   // NB: zero moduli inclusi è una configurazione legittima (es. piano
   // "Marketing": solo CRM/feature, tutto il gestionale core nascosto).
@@ -165,7 +179,7 @@ export default function SubscriptionPlans() {
   });
 
   // v8.6.77 — Lista flag piattaforma per il selettore tri-state nel dialog
-  const { data: platformFlags = [] } = useQuery({
+  const { data: platformFlags = [], isLoading: caricoFlag, isError: erroreFlag } = useQuery({
     queryKey: ["platform-feature-flags-all"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -190,7 +204,7 @@ export default function SubscriptionPlans() {
   });
 
   // v8.6.77 — Defaults attuali per il piano in editing
-  const { data: existingDefaults = [], isLoading: caricoDefaults } = useQuery({
+  const { data: existingDefaults = [], isLoading: caricoDefaults, isError: erroreDefaults } = useQuery({
     queryKey: ["plan-feature-defaults", editingId],
     queryFn: async () => {
       if (!editingId) return [];
@@ -225,7 +239,7 @@ export default function SubscriptionPlans() {
   const conRiga = new Set(existingDefaults.map(d => d.feature_key));
   const featureDefaults = { ...statoIniziale, ...featureEdits };
 
-  const { data: companyCounts } = useQuery({
+  const { data: companyCounts, refetch: rileggiConteggi } = useQuery({
     queryKey: ["admin-plan-usage"],
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_plan_company_counts");
@@ -239,7 +253,7 @@ export default function SubscriptionPlans() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: planRevenue = {} } = useQuery({
+  const { data: ricavi, isError: erroreRicavi, refetch: rileggiRicavi } = useQuery({
     queryKey: ["admin-plan-paid-revenue"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -271,6 +285,9 @@ export default function SubscriptionPlans() {
     staleTime: 5 * 60 * 1000,
   });
 
+  const planRevenue = useMemo(() => ricavi ?? {}, [ricavi]);
+  const funzioniNonLette = erroreFlag || erroreDefaults;
+
   const stats = useMemo(() => {
     if (!plans) return { totalPlans: 0, activePlans: 0, inactivePlans: 0, subscribedCompanies: 0, payingCompanies: 0, paidMrr: 0 };
     const activePlans = plans.filter((p: any) => p.is_active).length;
@@ -301,7 +318,7 @@ export default function SubscriptionPlans() {
       const { count: duplicateCount, error: duplicateError } = await duplicateSlugQuery;
       if (duplicateError) throw duplicateError;
       if ((duplicateCount ?? 0) > 0) {
-        throw new Error("Esiste già un piano con questo slug. Usa uno slug univoco.");
+        throw new Error("Esiste già un piano con questo codice interno: scegline un altro.");
       }
       // Shape del record da persistere su subscription_plans.
       // Manteniamo il tipo esplicito per evitare `any` e allinearci alla
@@ -545,8 +562,32 @@ export default function SubscriptionPlans() {
     });
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pianoOriginale = editingId ? (plans as any[] | undefined)?.find((p) => p.id === editingId) ?? null : null;
+  // Senza conteggio non si sa: «—», non zero. Un piano assente dall'elenco letto ha davvero zero aziende.
+  const aziendeInModifica = editingId && companyCounts ? companyCounts[editingId] ?? 0 : null;
+  const pagantiInModifica = editingId && ricavi ? ricavi[editingId]?.payingCompanies ?? 0 : null;
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [pendingSave, setPendingSave] = useState<(PlanForm & { id?: string }) | null>(null);
+
+  function differenze(nuovo: PlanForm) {
+    if (!pianoOriginale) return [];
+    const o = pianoOriginale;
+    const prima: DatiPiano = {
+      ...o, description: o.description || "", trial_days: o.trial_days ?? 31, is_full_plan: o.is_full_plan === true,
+      features: Array.isArray(o.features) ? o.features : [], included_modules: Array.isArray(o.included_modules) ? o.included_modules : ALL_MODULES.map((m) => m.key),
+      stripe_product_id: o.stripe_product_id || "", stripe_price_monthly_id: o.stripe_price_monthly_id || "", stripe_price_yearly_id: o.stripe_price_yearly_id || "",
+    };
+    return modifichePiano(prima, { ...nuovo, name: nuovo.name.trim(), description: nuovo.description.trim() }, {
+      aziende: aziendeInModifica,
+      nomeModulo: (k) => ALL_MODULES.find((m) => m.key === k)?.label ?? k,
+      funzioni: platformFlags.map((f) => {
+        const a = statoIniziale[f.key] ?? "disabled", b = featureDefaults[f.key] ?? "disabled";
+        return { nome: f.name, prima: STATO_FUNZIONE[a], dopo: STATO_FUNZIONE[b], toglie: PESO_FUNZIONE[b] < PESO_FUNZIONE[a] };
+      }),
+    });
+  }
+  const modifiche = pendingSave ? differenze(pendingSave) : [];
 
   const handleSave = () => {
     const cleanSlug = slugifyPlan(form.slug || form.name);
@@ -562,9 +603,9 @@ export default function SubscriptionPlans() {
     const features = featuresText.split("\n").map((f) => f.trim()).filter(Boolean);
     const payload = { ...form, slug: cleanSlug, features, id: editingId || undefined };
 
-    // If editing an existing plan with active companies, show confirmation
-    const usageCount = editingId ? (companyCounts?.[editingId] ?? 0) : 0;
-    if (editingId && usageCount > 0) {
+    // Chi ha già il piano (o non si sa se qualcuno ce l'ha) e chi paga su Stripe: prima si legge cosa cambia.
+    const cambia = differenze(payload);
+    if (editingId && cambia.length > 0 && (aziendeInModifica !== 0 || cambia.some((g) => g.id === "prezzo"))) {
       setPendingSave(payload);
       setConfirmSaveOpen(true);
     } else {
@@ -625,7 +666,7 @@ export default function SubscriptionPlans() {
   const dentro = ({ plan, moduli, features }: Riga) => (
     <div className="space-y-1.5 whitespace-normal text-sm">
       <p className="text-muted-foreground">{plan.description || plan.slug}</p>
-      <p><b className="font-medium">Moduli:</b> {moduli.length ? moduli.map((m) => m.label).join(", ") : <span className="text-muted-foreground">nessun modulo core — piano solo CRM/Marketing/feature</span>}</p>
+      <p><b className="font-medium">Moduli:</b> {moduli.length ? moduli.map((m) => m.label).join(", ") : <span className="text-muted-foreground">nessuno: il piano dà solo vendite, marketing o singole funzioni</span>}</p>
       {features.length > 0 && <p><b className="font-medium">Comprende:</b> {features.join(" · ")}</p>}
     </div>
   );
@@ -637,12 +678,15 @@ export default function SubscriptionPlans() {
 
       {import.meta.env.VITE_FREE_SIGNUP === "true" && <FreeMetrics />}
       <NumeriPagina titolo="Piani" icona={Package} numeri={[
-        { nome: "Attivi", valore: stats.activePlans, dettaglio: `${stats.inactivePlans} disattivi su ${stats.totalPlans}` },
-        { nome: "Aziende con accesso", icona: Building2, valore: stats.subscribedCompanies },
-        { nome: "Aziende paganti", icona: Users, valore: stats.payingCompanies },
-        { nome: "MRR pagante", icona: TrendingUp, valore: formatCurrency(stats.paidMrr) },
+        { nome: "Attivi", valore: stats.activePlans, dettaglio: `${stats.inactivePlans} ${stats.inactivePlans === 1 ? "disattivo" : "disattivi"} su ${stats.totalPlans}` },
+        { nome: "Aziende con accesso", icona: Building2, valore: ricavi || companyCounts ? stats.subscribedCompanies : "—" },
+        { nome: "Aziende paganti", icona: Users, valore: ricavi ? stats.payingCompanies : "—" },
+        { nome: "Al mese, a listino", icona: TrendingUp, valore: ricavi ? formatCurrency(stats.paidMrr) : "—", spiega: "Aziende paganti per il prezzo del loro piano. In «Ricavi» si contano anche i prezzi personalizzati e gli abbonamenti annuali: può essere diverso", to: "/admin/fatturato" },
       ]} />
 
+      {erroreRicavi && (
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { void rileggiRicavi(); void rileggiConteggi(); }}>Riprova</Button>}>Non so quante aziende hanno ogni piano: i numeri mancanti sono segnati con «—».</Avviso>
+      )}
       <Card className="overflow-hidden"><CardContent className="p-0">
         {righe.length === 0 ? (
           <StatoVuoto icona={Package} titolo="Nessun piano configurato" testo="Crea il primo piano tariffario per abilitarlo in piattaforma."
@@ -658,8 +702,8 @@ export default function SubscriptionPlans() {
                     {menu(r)}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    <span className={tinta(r.plan.is_active)}>{r.plan.is_active ? "Attivo" : "Disattivo"}</span> · {formatCurrency(r.plan.price_yearly)}/anno · {r.usage.assignedCompanies} assegnate · {r.usage.payingCompanies} paganti
-                    {r.usage.complimentaryCompanies > 0 && <> · {r.usage.complimentaryCompanies} accessi non paganti</>} · MRR {formatCurrency(r.usage.paidMrr)}
+                    <span className={tinta(r.plan.is_active)}>{r.plan.is_active ? "Attivo" : "Disattivo"}</span> · {formatCurrency(r.plan.price_yearly)}/anno · {companyCounts || ricavi ? r.usage.assignedCompanies : "—"} aziende · {ricavi ? r.usage.payingCompanies : "—"} paganti
+                    {r.usage.complimentaryCompanies > 0 && <> · {r.usage.complimentaryCompanies} non paganti</>} · {ricavi ? formatCurrency(r.usage.paidMrr) : "—"} al mese
                   </p>
                   <p className="text-xs text-muted-foreground">Ordini {limite(r.plan.max_orders).toLowerCase()} · utenti {limite(r.plan.max_users).toLowerCase()} · {spazio(r.plan.max_storage_mb)} · prova {prova(r.plan.trial_days).toLowerCase()}</p>
                   <details className="text-xs"><summary className="cursor-pointer py-1 text-muted-foreground">Moduli e contenuto</summary>{dentro(r)}</details>
@@ -673,10 +717,10 @@ export default function SubscriptionPlans() {
                   <TableHead>Stato</TableHead>
                   <TableHead className="text-right">Al mese</TableHead>
                   <TableHead className="text-right">All'anno</TableHead>
-                  <TableHead className="text-right">Assegnate</TableHead>
+                  <TableHead className="text-right">Aziende</TableHead>
                   <TableHead className="text-right">Paganti</TableHead>
                   <TableHead className="text-right" title="Accessi attivi che non pagano">Non paganti</TableHead>
-                  <TableHead className="text-right">MRR pagante</TableHead>
+                  <TableHead className="text-right" title="Paganti per il prezzo di listino">Entra al mese</TableHead>
                   <TableHead className="text-right">Ordini</TableHead>
                   <TableHead className="text-right">Utenti</TableHead>
                   <TableHead className="text-right">Spazio</TableHead>
@@ -705,15 +749,15 @@ export default function SubscriptionPlans() {
                         <TableCell className={tinta(plan.is_active)}>{plan.is_active ? "Attivo" : "Disattivo"}</TableCell>
                         <TableCell className="text-right font-medium tabular-nums">{plan.price_monthly === 0 ? "Gratis" : formatCurrency(plan.price_monthly)}</TableCell>
                         <TableCell className="text-right tabular-nums">{formatCurrency(plan.price_yearly)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{usage.assignedCompanies}</TableCell>
-                        <TableCell className="text-right tabular-nums">{usage.payingCompanies}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", usage.complimentaryCompanies > 0 && "font-medium text-orange-700 dark:text-orange-300")}>{usage.complimentaryCompanies}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatCurrency(usage.paidMrr)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{companyCounts || ricavi ? usage.assignedCompanies : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{ricavi ? usage.payingCompanies : "—"}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", usage.complimentaryCompanies > 0 && "font-medium text-orange-700 dark:text-orange-300")}>{ricavi ? usage.complimentaryCompanies : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{ricavi ? formatCurrency(usage.paidMrr) : "—"}</TableCell>
                         <TableCell className="text-right tabular-nums">{limite(plan.max_orders)}</TableCell>
                         <TableCell className="text-right tabular-nums">{limite(plan.max_users)}</TableCell>
                         <TableCell className="text-right tabular-nums">{spazio(plan.max_storage_mb)}</TableCell>
                         <TableCell>{prova(plan.trial_days)}</TableCell>
-                        <TableCell className="text-right tabular-nums" title={moduli.map((m) => m.label).join(", ") || "Nessun modulo core"}>{moduli.length}</TableCell>
+                        <TableCell className="text-right tabular-nums" title={moduli.map((m) => m.label).join(", ") || "Nessun modulo"}>{moduli.length}</TableCell>
                         <TableCell className="py-1 text-right">{menu(r)}</TableCell>
                       </TableRow>
                       {aperto && <TableRow className="hover:bg-transparent"><TableCell colSpan={14} className="bg-muted/20 pl-12">{dentro(r)}</TableCell></TableRow>}
@@ -726,229 +770,108 @@ export default function SubscriptionPlans() {
         )}
       </CardContent></Card>
 
-      {/* Dialog Create/Edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Modifica Piano" : "Nuovo Piano"}</DialogTitle>
-            <DialogDescription>Configura i dettagli del piano tariffario</DialogDescription>
+        <DialogContent className="flex max-h-[90dvh] max-w-3xl flex-col gap-0 p-0">
+          <DialogHeader className="border-b px-4 py-3 text-left sm:px-5">
+            <DialogTitle>{editingId ? `Modifica ${pianoOriginale?.name ?? "piano"}` : "Nuovo piano"}</DialogTitle>
+            <DialogDescription>
+              {!editingId ? "Compare subito tra i piani che si possono assegnare, se è attivo."
+                : aziendeInModifica == null ? "Non so quante aziende lo usano: la lettura non è riuscita."
+                : aziendeInModifica === 0 ? "Nessuna azienda lo usa adesso."
+                : `Lo ${aziendeInModifica === 1 ? "usa 1 azienda" : `usano ${aziendeInModifica} aziende`}${pagantiInModifica == null ? "" : `, ${pagantiInModifica} ${pagantiInModifica === 1 ? "paga" : "pagano"}`}. Prima di salvare vedi cosa cambia per loro.`}
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Nome *</Label>
-                <Input value={form.name} onChange={(e) => handleNameChange(e.target.value)} placeholder="Es. Pro" />
-              </div>
-              <div className="space-y-2">
-                <Label>Slug *</Label>
-                <Input value={form.slug} onChange={(e) => setForm({ ...form, slug: slugifyPlan(e.target.value) })} placeholder="Es. pro" />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Descrizione</Label>
-              <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Descrizione del piano" />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Prezzo Mensile (€)</Label>
-                <Input type="number" min="0" step="0.01" value={form.price_monthly} onChange={(e) => setForm({ ...form, price_monthly: parseNumberInput(e.target.value, 0) })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Prezzo Annuale (€)</Label>
-                <Input type="number" min="0" step="0.01" value={form.price_yearly} onChange={(e) => setForm({ ...form, price_yearly: parseNumberInput(e.target.value, 0) })} />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Max Ordini (-1 = illimitati)</Label>
-                <Input type="number" value={form.max_orders} onChange={(e) => setForm({ ...form, max_orders: parseNumberInput(e.target.value, -1) })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Max Utenti (-1 = illimitati)</Label>
-                <Input type="number" value={form.max_users} onChange={(e) => setForm({ ...form, max_users: parseNumberInput(e.target.value, -1) })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Max Storage (MB)</Label>
-                <Input type="number" value={form.max_storage_mb} onChange={(e) => setForm({ ...form, max_storage_mb: parseNumberInput(e.target.value, 500) })} />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Giorni di Trial</Label>
-                <Input type="number" min="0" max="365" value={form.trial_days} onChange={(e) => setForm({ ...form, trial_days: parseNumberInput(e.target.value, 0) })} />
-                <p className="text-xs text-muted-foreground">Giorni di prova gratuita per nuove aziende</p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Features (una per riga)</Label>
-              <Textarea value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} placeholder={"Gestione ordini\nSupporto prioritario\nReport avanzati"} rows={4} />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Posizione</Label>
-                <Input type="number" min="0" value={form.position} onChange={(e) => setForm({ ...form, position: parseNumberInput(e.target.value, 0) })} />
-              </div>
-              <div className="flex items-center gap-3 pt-6">
-                <Switch checked={form.is_active} onCheckedChange={(checked) => setForm({ ...form, is_active: checked })} />
-                <Label>Piano attivo</Label>
-              </div>
-            </div>
-
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-start gap-3">
-                <Switch
-                  checked={form.is_full_plan}
-                  onCheckedChange={(checked) => setForm({ ...form, is_full_plan: checked })}
-                />
-                <div className="space-y-1">
-                  <Label className="text-sm font-semibold cursor-pointer">
-                    Piano completo (full plan)
-                  </Label>
-                  <p className="text-xs text-muted-foreground">
-                    Attivo → la sidebar del cliente mostra tutti i moduli core <strong>senza badge DEMO</strong> (consigliato per starter / pro / enterprise).
-                    Disattivo → i moduli NON in &quot;Moduli inclusi&quot; sotto appaiono con badge <strong>DEMO</strong> (consigliato per scopri / pacchetti / piani parziali → upselling).
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Moduli inclusi */}
-            <div className="space-y-3 pt-2 border-t">
-              <Label className="text-base font-semibold">Moduli inclusi nel piano</Label>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
+            <Sezione titolo="Come si presenta">
               <div className="grid gap-3 sm:grid-cols-2">
+                <Campo id="piano-nome" nome="Nome"><Input id="piano-nome" className="h-9" value={form.name} onChange={(e) => handleNameChange(e.target.value)} placeholder="Es. Pro" /></Campo>
+                <Campo id="piano-codice" nome="Codice interno" aiuto="Lo usa il programma per riconoscere il piano: meglio non cambiarlo"><Input id="piano-codice" className="h-9" value={form.slug} onChange={(e) => setForm({ ...form, slug: slugifyPlan(e.target.value) })} placeholder="Es. pro" /></Campo>
+              </div>
+              <Campo id="piano-descrizione" nome="Descrizione"><Textarea id="piano-descrizione" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Campo>
+              <Campo id="piano-voci" nome="Voci mostrate, una per riga"><Textarea id="piano-voci" value={featuresText} onChange={(e) => setFeaturesText(e.target.value)} placeholder={"Gestione ordini\nSupporto prioritario"} rows={3} /></Campo>
+              <div className="grid items-end gap-3 sm:grid-cols-2">
+                <Campo id="piano-posizione" nome="Posizione nell'elenco"><Input id="piano-posizione" className="h-9" type="number" min="0" value={form.position} onChange={(e) => setForm({ ...form, position: parseNumberInput(e.target.value, 0) })} /></Campo>
+                <Interruttore id="piano-attivo" nome="Si può scegliere" aiuto="Spento: chi ce l'ha lo tiene, gli altri non lo vedono" acceso={form.is_active} onCambia={(v) => setForm({ ...form, is_active: v })} />
+              </div>
+            </Sezione>
+
+            <Sezione titolo="Prezzo" nota="Chi paga già con Stripe tiene il prezzo del suo abbonamento.">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Campo id="piano-mese" nome="Al mese, €"><Input id="piano-mese" className="h-9" type="number" min="0" step="0.01" value={form.price_monthly} onChange={(e) => setForm({ ...form, price_monthly: parseNumberInput(e.target.value, 0) })} /></Campo>
+                <Campo id="piano-anno" nome="All'anno, €"><Input id="piano-anno" className="h-9" type="number" min="0" step="0.01" value={form.price_yearly} onChange={(e) => setForm({ ...form, price_yearly: parseNumberInput(e.target.value, 0) })} /></Campo>
+                <Campo id="piano-prova" nome="Giorni di prova" aiuto="Per le aziende nuove"><Input id="piano-prova" className="h-9" type="number" min="0" max="365" value={form.trial_days} onChange={(e) => setForm({ ...form, trial_days: parseNumberInput(e.target.value, 0) })} /></Campo>
+              </div>
+              {(form.stripe_price_monthly_id || form.stripe_price_yearly_id) && (
+                <Avviso>Questo piano ha un prezzo registrato su Stripe: chi si abbona paga quello, non il prezzo scritto qui. Se cambi il prezzo, cambialo anche su Stripe.</Avviso>
+              )}
+              <details>
+                <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Collegamento a Stripe{form.stripe_product_id || form.stripe_price_monthly_id || form.stripe_price_yearly_id ? " · collegato" : " · non collegato"}</summary>
+                <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                  <Campo id="piano-stripe-prodotto" nome="Prodotto"><Input id="piano-stripe-prodotto" className="h-9" value={form.stripe_product_id} onChange={(e) => setForm({ ...form, stripe_product_id: e.target.value })} placeholder="prod_…" /></Campo>
+                  <Campo id="piano-stripe-mese" nome="Prezzo mensile"><Input id="piano-stripe-mese" className="h-9" value={form.stripe_price_monthly_id} onChange={(e) => setForm({ ...form, stripe_price_monthly_id: e.target.value })} placeholder="price_…" /></Campo>
+                  <Campo id="piano-stripe-anno" nome="Prezzo annuale"><Input id="piano-stripe-anno" className="h-9" value={form.stripe_price_yearly_id} onChange={(e) => setForm({ ...form, stripe_price_yearly_id: e.target.value })} placeholder="price_…" /></Campo>
+                </div>
+              </details>
+            </Sezione>
+
+            <Sezione titolo="Limiti" nota="Valgono da subito per tutte le aziende del piano. -1 vuol dire illimitati.">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Campo id="piano-ordini" nome="Ordini"><Input id="piano-ordini" className="h-9" type="number" value={form.max_orders} onChange={(e) => setForm({ ...form, max_orders: parseNumberInput(e.target.value, -1) })} /></Campo>
+                <Campo id="piano-utenti" nome="Utenti"><Input id="piano-utenti" className="h-9" type="number" value={form.max_users} onChange={(e) => setForm({ ...form, max_users: parseNumberInput(e.target.value, -1) })} /></Campo>
+                <Campo id="piano-spazio" nome="Spazio, MB" aiuto={form.max_storage_mb >= 1024 ? `Sono ${Math.round(form.max_storage_mb / 1024)} GB` : undefined}><Input id="piano-spazio" className="h-9" type="number" value={form.max_storage_mb} onChange={(e) => setForm({ ...form, max_storage_mb: parseNumberInput(e.target.value, 500) })} /></Campo>
+              </div>
+            </Sezione>
+
+            <Sezione titolo={`Moduli inclusi · ${form.included_modules.length} su ${ALL_MODULES.length}`}>
+              <ul className="grid gap-x-6 sm:grid-cols-2">
                 {ALL_MODULES.map((mod) => (
-                  <div key={mod.key} className="flex items-center justify-between rounded-lg border p-3">
-                    <div className="flex items-center gap-2">
-                      <mod.icon className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm font-medium">{mod.label}</span>
-                    </div>
-                    <Switch
-                      checked={form.included_modules.includes(mod.key)}
-                      onCheckedChange={(checked) => {
-                        setForm({
-                          ...form,
-                          included_modules: checked
-                            ? [...form.included_modules, mod.key]
-                            : form.included_modules.filter((k) => k !== mod.key),
-                        });
-                      }}
-                    />
+                  <li key={mod.key} className="flex items-center justify-between gap-3 border-b py-1.5">
+                    <Label htmlFor={`modulo-${mod.key}`} className="flex min-w-0 cursor-pointer items-center gap-2 text-sm font-normal"><mod.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{mod.label}</Label>
+                    <Switch id={`modulo-${mod.key}`} checked={form.included_modules.includes(mod.key)}
+                      onCheckedChange={(checked) => setForm({ ...form, included_modules: checked ? [...form.included_modules, mod.key] : form.included_modules.filter((k) => k !== mod.key) })} />
+                  </li>
+                ))}
+              </ul>
+              <Interruttore id="piano-completo" nome="Nascondi la scritta DEMO" aiuto="Acceso: il cliente vede tutti i moduli senza scritta. Spento: quelli esclusi restano nel menu con «DEMO», per invogliare a passare a un piano più alto"
+                acceso={form.is_full_plan} onCambia={(v) => setForm({ ...form, is_full_plan: v })} />
+            </Sezione>
+
+            <Sezione titolo="Funzioni" nota="Spenta: non si vede. Demo: si vede ma non si usa. Accesa: si usa.">
+              {funzioniNonLette ? <Avviso critico>Le funzioni del piano non sono state lette. Chiudi e riapri la finestra prima di salvare.</Avviso>
+                : platformFlags.length === 0 ? <p className="text-xs text-muted-foreground">Nessuna funzione configurata.</p>
+                : [...new Set(platformFlags.map((f) => f.category || "Altro"))].map((categoria) => (
+                  <div key={categoria}>
+                    <p className="pb-1 text-xs font-semibold text-muted-foreground">{categoria}</p>
+                    <ul>
+                      {platformFlags.filter((f) => (f.category || "Altro") === categoria).map((flag) => (
+                        <li key={flag.key} className="flex items-center justify-between gap-3 border-b py-1.5">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm" title={flag.name}>{flag.name}{flag.is_beta && <span className="text-xs text-orange-700 dark:text-orange-300"> · in prova</span>}</span>
+                            {flag.description && <span className="block truncate text-xs text-muted-foreground" title={flag.description}>{flag.description}</span>}
+                          </span>
+                          <Select value={featureDefaults[flag.key] ?? "disabled"} onValueChange={(v) => setFeatureDefaults((prev) => ({ ...prev, [flag.key]: v as PlanFeatureAccess }))}>
+                            <SelectTrigger aria-label={flag.name} className="h-8 w-28 shrink-0 text-xs"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="disabled">Spenta</SelectItem>
+                              <SelectItem value="preview" disabled={!(flag.supports_preview ?? true)}>Demo{flag.supports_preview === false ? " (non c'è: costa a ogni uso)" : ""}</SelectItem>
+                              <SelectItem value="enabled">Accesa</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            {/* v8.6.77 — Feature flags granulari con tri-state.
-                Per ogni feature: Off (disabled) | Demo (preview UI bloccata) | On (enabled).
-                Una company sottoscrivendo questo piano eredita questi defaults
-                (sovrascrivibili poi da override per singola company). */}
-            <div className="space-y-3 pt-2 border-t">
-              <div>
-                <Label className="text-base font-semibold">Funzioni del piano (tri-state)</Label>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Per ogni funzione: <strong>Off</strong> nascosta · <strong>Demo</strong> UI demo
-                  con click bloccato · <strong>On</strong> uso pieno.
-                </p>
-              </div>
-              {platformFlags.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Nessun flag piattaforma configurato.</p>
-              ) : (
-                <div className="space-y-2 max-h-96 overflow-y-auto rounded-lg border p-2">
-                  {(() => {
-                    // Raggruppa per categoria per leggibilità
-                    const byCategory: Record<string, typeof platformFlags> = {};
-                    platformFlags.forEach(f => {
-                      const cat = f.category || "Altro";
-                      if (!byCategory[cat]) byCategory[cat] = [];
-                      byCategory[cat].push(f);
-                    });
-                    return Object.entries(byCategory).map(([cat, flags]) => (
-                      <div key={cat} className="space-y-1">
-                        <p className="text-xs font-semibold px-2 pt-2">
-                          {cat}
-                        </p>
-                        {flags.map((flag) => {
-                          const current = featureDefaults[flag.key] ?? "disabled";
-                          const supportsPreview = flag.supports_preview ?? true;
-                          return (
-                            <div key={flag.key} className="flex items-center justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-muted/50">
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm font-medium truncate">{flag.name}</span>
-                                  {flag.is_beta && <Badge variant="outline" className="text-[9px] h-4 px-1 text-orange-600 border-orange-300">BETA</Badge>}
-                                </div>
-                                {flag.description && <p className="text-xs text-muted-foreground truncate">{flag.description}</p>}
-                              </div>
-                              <div className="inline-flex rounded-md border bg-background p-0.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setFeatureDefaults(prev => ({ ...prev, [flag.key]: "disabled" }))}
-                                  className={`px-2 py-0.5 text-[11px] rounded-sm transition-colors ${
-                                    current === "disabled" ? "bg-slate-200 text-slate-900 font-medium" : "text-muted-foreground hover:text-foreground"
-                                  }`}
-                                >Off</button>
-                                <button
-                                  type="button"
-                                  disabled={!supportsPreview}
-                                  title={!supportsPreview ? "Questa funzione consuma API a pagamento — niente demo gratis" : "Modalità demo: UI visibile ma azioni bloccate"}
-                                  onClick={() => setFeatureDefaults(prev => ({ ...prev, [flag.key]: "preview" }))}
-                                  className={`px-2 py-0.5 text-[11px] rounded-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                                    current === "preview" ? "bg-orange-100 font-medium text-orange-800" : "text-muted-foreground hover:text-foreground"
-                                  }`}
-                                >Demo</button>
-                                <button
-                                  type="button"
-                                  onClick={() => setFeatureDefaults(prev => ({ ...prev, [flag.key]: "enabled" }))}
-                                  className={`px-2 py-0.5 text-[11px] rounded-sm transition-colors ${
-                                    current === "enabled" ? "bg-emerald-200 text-emerald-900 font-medium" : "text-muted-foreground hover:text-foreground"
-                                  }`}
-                                >On</button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ));
-                  })()}
-                </div>
-              )}
-            </div>
-
-            {/* Stripe IDs - hidden for now but editable */}
-            <details className="pt-2">
-              <summary className="text-sm text-muted-foreground cursor-pointer">Configurazione Stripe (opzionale)</summary>
-              <div className="grid gap-4 mt-3">
-                <div className="space-y-2">
-                  <Label>Stripe Product ID</Label>
-                  <Input value={form.stripe_product_id} onChange={(e) => setForm({ ...form, stripe_product_id: e.target.value })} placeholder="prod_..." />
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label>Stripe Price Monthly ID</Label>
-                    <Input value={form.stripe_price_monthly_id} onChange={(e) => setForm({ ...form, stripe_price_monthly_id: e.target.value })} placeholder="price_..." />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Stripe Price Yearly ID</Label>
-                    <Input value={form.stripe_price_yearly_id} onChange={(e) => setForm({ ...form, stripe_price_yearly_id: e.target.value })} placeholder="price_..." />
-                  </div>
-                </div>
-              </div>
-            </details>
+            </Sezione>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="border-t px-4 py-3 max-sm:!mx-0 max-sm:!px-4 sm:px-5">
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Annulla</Button>
-            {/* finché le funzionalità del piano non sono lette, salvare le scriverebbe sbagliate */}
-            <Button onClick={handleSave} disabled={saveMutation.isPending || (!!editingId && caricoDefaults)}>
-              {saveMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {editingId ? "Salva Modifiche" : "Crea Piano"}
+            {/* finché le funzioni del piano non sono lette, salvare le scriverebbe sbagliate */}
+            <Button onClick={handleSave} disabled={saveMutation.isPending || caricoFlag || funzioniNonLette || (!!editingId && caricoDefaults)}>
+              {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {editingId ? "Controlla e salva" : "Crea piano"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -960,7 +883,8 @@ export default function SubscriptionPlans() {
             <AlertDialogTitle>Disattivare il piano «{daDisattivare?.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
               Non si potrà più scegliere per le aziende nuove né per i cambi di piano.
-              {(daDisattivare && (companyCounts?.[daDisattivare.id] ?? 0) > 0)
+              {!companyCounts ? " Quante aziende lo usano non è stato letto: chi ce l'ha resta su questo piano finché non lo sposti."
+                : (daDisattivare && (companyCounts[daDisattivare.id] ?? 0) > 0)
                 ? ` Le ${companyCounts?.[daDisattivare.id]} aziende che lo usano oggi restano su questo piano finché non le sposti.`
                 : " Nessuna azienda lo usa oggi."}
             </AlertDialogDescription>
@@ -974,22 +898,32 @@ export default function SubscriptionPlans() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Confirm save for plan with active companies */}
       <AlertDialog open={confirmSaveOpen} onOpenChange={setConfirmSaveOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="flex max-h-[90dvh] max-w-xl flex-col">
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma modifica piano</AlertDialogTitle>
+            <AlertDialogTitle>Cosa cambia in «{pianoOriginale?.name}»</AlertDialogTitle>
             <AlertDialogDescription>
-              Questo piano è attualmente usato da{" "}
-              <strong>{editingId ? (companyCounts?.[editingId] ?? 0) : 0} aziende</strong>.
-              Le modifiche ai limiti e ai prezzi avranno effetto immediato su tutte.
+              {aziendeInModifica == null ? "Il numero di aziende che lo usano non è stato letto: potrebbero essercene di paganti."
+                : aziendeInModifica === 0 ? "Nessuna azienda lo usa adesso."
+                : <>Lo {aziendeInModifica === 1 ? "usa" : "usano"} <b className="text-foreground">{aziendeInModifica} {aziendeInModifica === 1 ? "azienda" : "aziende"}</b>{pagantiInModifica != null && <>, <b className="text-foreground">{pagantiInModifica}</b> {pagantiInModifica === 1 ? "paga" : "pagano"}</>}.</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="min-h-0 space-y-3 overflow-y-auto text-sm">
+            {modifiche.map((g) => (
+              <section key={g.id} className="border-t pt-2">
+                <h3 className="font-semibold">{g.titolo}</h3>
+                <ul className="my-1 space-y-0.5">
+                  {g.voci.map((v) => (
+                    <li key={v.nome} className="flex flex-wrap justify-between gap-x-4"><span>{v.nome}</span><span className="tabular-nums"><span className="text-muted-foreground">{v.prima}</span> → <b className={cn("font-medium", v.toglie && "text-destructive")}>{v.dopo}</b></span></li>
+                  ))}
+                </ul>
+                <p className="text-xs text-muted-foreground">{g.nota}</p>
+              </section>
+            ))}
+          </div>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPendingSave(null)}>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (pendingSave) saveMutation.mutate(pendingSave); setPendingSave(null); setConfirmSaveOpen(false); }}>
-              Conferma modifica
-            </AlertDialogAction>
+            <AlertDialogCancel onClick={() => setPendingSave(null)}>Torna alla modifica</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (pendingSave) saveMutation.mutate(pendingSave); setPendingSave(null); setConfirmSaveOpen(false); }}>Salva</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
