@@ -42,6 +42,17 @@
 .dark .menu-voce:hover { background: rgb(255 255 255 / 0.06); }
 .dark .menu-voce:hover > svg { color: rgb(var(--tono-ardesia-200)); }
 .dark .menu-voce.menu-voce-attiva { color: #fff; }
+/* La stella dei preferiti: piena e arancione quando c'è; altrimenti compare passando sulla voce o arrivandoci con la
+   tastiera. Dove non c'è il mouse resta in vista, tenue. */
+.menu-stella { color: rgb(var(--tono-ardesia-400)); transition: color 120ms ease, opacity 120ms ease; }
+.menu-stella:hover, .menu-stella[aria-pressed="true"] { color: rgb(var(--brand-accent, 249 115 22)); }
+.menu-stella[aria-pressed="true"] > svg { fill: currentColor; }
+@media (hover: hover) {
+  .menu-stella[aria-pressed="false"] { opacity: 0; }
+  :is(:hover, :focus-within) > .menu-stella[aria-pressed="false"] { opacity: 1; }
+  /* Finché la stella non si vede il nome usa anche il suo posto; con un'etichetta in fondo alla riga no, o si sposterebbe. */
+  :not(:hover, :focus-within) > .menu-voce:not(:has(> .ml-auto)):has(+ .menu-stella[aria-pressed="false"]) { padding-inline-end: 0.5rem !important; }
+}
 /* Titolo di sezione: icona, nome e freccia; il fondo tinto della sezione aperta sta sul gruppo (CompanyLayout). */
 .menu-area-titolo { color: rgb(var(--tono-ardesia-600)); font-size: 0.71875rem; font-weight: 700; letter-spacing: 0.035em; line-height: 1.25rem; text-transform: uppercase; transition: color 120ms ease; }
 .menu-area-titolo:hover, .menu-area-titolo[data-accesa] { color: var(--testo-titolo); }

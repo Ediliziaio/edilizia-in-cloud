@@ -81187,5 +81187,9 @@ const dizionario: Dizionario = {
   "Lavorazione da scegliere": "اختار الشغلانة",
   "Cosa vuol dire": "يعني إيه",
   "Squadre degli ultimi 7 giorni": "فرق آخر 7 أيام",
+  "Aperti di recente": "اتفتحت مؤخرًا",
+  "Preferiti e recenti": "المفضلة والأحدث",
+  "Puoi tenere al massimo {n} preferiti": "تقدر تحتفظ بـ {n} مفضلة بالكتير",
+  "Tocca le app da tenere in cima": "دوس على التطبيقات اللي عايزها تفضل فوق",
 };
 export default dizionario;

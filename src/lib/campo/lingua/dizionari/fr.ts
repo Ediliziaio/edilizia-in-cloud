@@ -81187,5 +81187,9 @@ const dizionario: Dizionario = {
   "Lavorazione da scegliere": "Travail à choisir",
   "Cosa vuol dire": "Ce que cela veut dire",
   "Squadre degli ultimi 7 giorni": "Équipes des 7 derniers jours",
+  "Aperti di recente": "Ouverts récemment",
+  "Preferiti e recenti": "Favoris et récents",
+  "Puoi tenere al massimo {n} preferiti": "Vous pouvez garder {n} favoris au maximum",
+  "Tocca le app da tenere in cima": "Touchez les apps à garder en haut",
 };
 export default dizionario;

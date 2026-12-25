@@ -81469,5 +81469,9 @@ const dizionario: Dizionario = {
   "Lavorazione da scegliere": "Alege lucrarea",
   "Cosa vuol dire": "Ce înseamnă",
   "Squadre degli ultimi 7 giorni": "Echipele din ultimele 7 zile",
+  "Aperti di recente": "Deschise recent",
+  "Preferiti e recenti": "Favorite și recente",
+  "Puoi tenere al massimo {n} preferiti": "Poți păstra cel mult {n} favorite",
+  "Tocca le app da tenere in cima": "Atinge aplicațiile de ținut sus",
 };
 export default dizionario;

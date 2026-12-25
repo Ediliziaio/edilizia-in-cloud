@@ -13528,5 +13528,7 @@ const dizionario: Dizionario = {
   "Per confrontarti col costo ufficiale della manodopera manca la provincia dell'azienda.": "Para comparar con el costo oficial de la mano de obra falta la provincia de la empresa.",
   "Inseriscila nel profilo": "Agregala en el perfil",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribí para encontrar los demás.",
+  "Puoi tenere al massimo {n} preferiti": "Podés tener como máximo {n} favoritos",
+  "Tocca le app da tenere in cima": "Tocá las apps que querés tener arriba",
 };
 export default dizionario;

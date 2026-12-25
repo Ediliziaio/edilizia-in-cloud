@@ -75698,7 +75698,7 @@ const dizionario: Dizionario = {
   "Pulisci filtri e ricerca": "Hap filtre dhe kërkim",
   "Nascondi cartelle": "Fshij fushat",
   "Tutto il Drive": "Të gjitha Drive",
-  "Preferiti": "Përdoruesit e preferuar",
+  "Preferiti": "Të preferuarat",
   "Possibili copie": "Kopje të mundshme",
   "Tempo di lettura dei dati, esclusa la visualizzazione": "Koha e leximit të të dhënave, pa shikim",
   "Primi allegati": "Përdoruesit e parashëm",
@@ -81449,5 +81449,9 @@ const dizionario: Dizionario = {
   "Lavorazione da scegliere": "Zgjidh punimin",
   "Cosa vuol dire": "Çfarë do të thotë",
   "Squadre degli ultimi 7 giorni": "Ekipet e 7 ditëve të fundit",
+  "Aperti di recente": "Hapur së fundi",
+  "Preferiti e recenti": "Të preferuarat dhe të fundit",
+  "Puoi tenere al massimo {n} preferiti": "Mund të mbash deri në {n} të preferuara",
+  "Tocca le app da tenere in cima": "Prek aplikacionet që do të mbash lart",
 };
 export default dizionario;
