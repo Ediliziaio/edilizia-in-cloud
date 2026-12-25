@@ -487,7 +487,7 @@ export default function BlogPost() {
             {post.slug === "come-organizzare-cantiere-edile" && (
               <aside className="mb-6 rounded-xl border border-gray-200 p-5">
                 <p>Prima di convocare la squadra, assegna a ogni attività un responsabile e una data. Se manca la conferma di una consegna, annota quale lavorazione rischia di fermarsi.</p>
-                <a className="mt-3 block font-semibold underline" href="/checklist-apertura-cantiere/">Apri e stampa la checklist di avvio cantiere</a>
+                <a className="mt-3 block font-semibold underline" href="/checklist-apertura-cantiere.pdf" type="application/pdf">Apri e stampa la checklist di avvio cantiere</a>
                 <Link className="mt-2 block underline" to="/funzionalita/gestione-cantieri/">Organizza le attività nel gestionale di cantiere</Link>
               </aside>
             )}
