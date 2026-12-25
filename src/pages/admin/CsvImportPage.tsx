@@ -1,7 +1,7 @@
 import { useState, useRef, type ReactNode } from "react";
 import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { Card, CardContent } from "@/components/ui/card";
@@ -379,6 +379,8 @@ interface Step4Props {
   importedRows: number;
   failedRows: number;
   errori: ImportError[];
+  /** Perché l'import si è fermato prima di lavorare le righe. */
+  motivoErrore?: string;
   inProgress: boolean;
   onNuovoImport: () => void;
 }
@@ -388,6 +390,7 @@ function Step4Risultato({
   importedRows,
   failedRows,
   errori,
+  motivoErrore,
   inProgress,
   onNuovoImport,
 }: Step4Props) {
@@ -425,15 +428,27 @@ function Step4Risultato({
 
   return (
     <div className="space-y-3">
-      <p className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-        <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span>
-          <strong className="font-semibold">Import completato</strong>{" "}
-          <span className="tabular-nums text-muted-foreground">
-            {importedRows} {importedRows === 1 ? "riga importata" : "righe importate"}, {failedRows} {failedRows === 1 ? "saltata" : "saltate"}
+      {motivoErrore ? (
+        <Alert variant="destructive" className="p-3 [&>svg]:left-3 [&>svg]:top-3">
+          <AlertCircle aria-hidden="true" className="h-4 w-4" />
+          <AlertTitle className="text-sm leading-snug">Import non riuscito</AlertTitle>
+          <AlertDescription className="text-xs">{motivoErrore}</AlertDescription>
+        </Alert>
+      ) : importedRows === 0 ? (
+        <AvvisoArancio titolo="Nessuna riga importata">
+          {failedRows} {failedRows === 1 ? "riga saltata" : "righe saltate"}{errori.length > 0 && ": il motivo è nel dettaglio qui sotto"}.
+        </AvvisoArancio>
+      ) : (
+        <p role="status" className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+          <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span>
+            <strong className="font-semibold">Import completato</strong>{" "}
+            <span className="tabular-nums text-muted-foreground">
+              {importedRows} {importedRows === 1 ? "riga importata" : "righe importate"}, {failedRows} {failedRows === 1 ? "saltata" : "saltate"}
+            </span>
           </span>
-        </span>
-      </p>
+        </p>
+      )}
 
       {errori.length > 0 && (
         <>
@@ -492,6 +507,7 @@ export default function CsvImportPage() {
     importedRows: number;
     failedRows: number;
     errors: ImportError[];
+    motivoErrore?: string;
   } | null>(null);
 
   const { mutate: avviaImport, isPending: inProgress } = useRunCsvImport();
@@ -526,8 +542,8 @@ export default function CsvImportPage() {
         onSuccess: (res) => {
           setRisultato(res);
         },
-        onError: () => {
-          setRisultato({ importedRows: 0, failedRows: datiCsv.totalRows, errors: [] });
+        onError: (err) => {
+          setRisultato({ importedRows: 0, failedRows: datiCsv.totalRows, errors: [], motivoErrore: err.message });
         },
       }
     );
@@ -576,7 +592,9 @@ export default function CsvImportPage() {
             importedRows={risultato?.importedRows ?? 0}
             failedRows={risultato?.failedRows ?? 0}
             errori={risultato?.errors ?? []}
-            inProgress={inProgress}
+            motivoErrore={risultato?.motivoErrore}
+            // Finché non c'è un esito l'import è in corso: mai un «nessuna riga» di passaggio
+            inProgress={inProgress || !risultato}
             onNuovoImport={resetWizard}
           />
         )}
