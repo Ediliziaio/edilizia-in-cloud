@@ -13,7 +13,7 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => s.stretto }));
 vi.mock("@/integrations/supabase/client", () => {
   const q: Record<string, unknown> = {};
   for (const m of ["select", "eq", "order"]) q[m] = () => q;
-  q.maybeSingle = async () => ({ data: null });
+  q.maybeSingle = async () => ({ data: null as unknown });
   q.then = (ok: (v: unknown) => void) => ok({ data: [] });
   return { supabase: { from: () => q } };
 });

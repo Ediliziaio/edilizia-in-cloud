@@ -26,7 +26,7 @@ describe("ricerca degli articoli", () => {
 });
 
 describe("ordine delle giacenze", () => {
-  const altri = { magazzino: () => undefined, zona: (a: StockItem) => ({ a: "Corsia 10", b: "Corsia 2" })[a.id], fornitore: () => undefined, inArrivo: () => 0 };
+  const altri = { magazzino: (): string | undefined => undefined, zona: (a: StockItem) => ({ a: "Corsia 10", b: "Corsia 2" })[a.id], fornitore: (): string | undefined => undefined, inArrivo: () => 0 };
   it("i numeri partono dal più grande, il terzo clic rimette com'era", () => {
     const uno = prossimoOrdine(null, "available"), due = prossimoOrdine(uno, "available");
     expect([uno?.verso, due?.verso, prossimoOrdine(due, "available")]).toEqual(["desc", "asc", null]);

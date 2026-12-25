@@ -52,9 +52,9 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(nativa).toHaveTextContent('20,00');
     expect(importata).toHaveTextContent('Nessuna rata collegata');
     const summary = screen.getByLabelText('Riepilogo fatture della commessa');
-    expect(summary).toHaveTextContent('Fatturato emesso122,00');
-    expect(summary).toHaveTextContent('Incassato sulle fatture27,00');
-    expect(summary).toHaveTextContent('Da incassare sulle fatture115,00');
+    expect(summary).toHaveTextContent('Fatturato emesso 122,00');
+    expect(summary).toHaveTextContent('Incassato sulle fatture 27,00');
+    expect(summary).toHaveTextContent('Da incassare sulle fatture 115,00');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fattura della commessa' }), { target: { value: 'Acconto 30%' } });
     expect(screen.queryByRole('link', { name: 'FT-IMP' })).toBeNull();
   });
@@ -79,7 +79,7 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(incompleta).toHaveTextContent('7,00');
     expect(incompleta).not.toHaveTextContent(/\b0,00/);
     const totali = screen.getByLabelText('Riepilogo fatture della commessa');
-    expect(totali).toHaveTextContent('Incassato sulle fatture27,00');
+    expect(totali).toHaveTextContent('Incassato sulle fatture 27,00');
     expect(totali).not.toHaveTextContent(/\b0,00/);
   });
   it('le copie con incassi discordanti hanno un avviso e conservano gli originali',()=>{
@@ -98,5 +98,5 @@ describe('Fatture e incassi nella commessa',()=>{
 it('distingue l’arrotondamento del piano dal denaro effettivamente registrato sulle fatture',()=>{
  show({documents:[doc()],incassatoPiano:122.01});
  expect(screen.getByText(/Il piano rate include 0,01/)).toBeInTheDocument();
- expect(screen.getByLabelText('Riepilogo fatture della commessa')).toHaveTextContent('Incassato sulle fatture122,00');
+ expect(screen.getByLabelText('Riepilogo fatture della commessa')).toHaveTextContent('Incassato sulle fatture 122,00');
 });

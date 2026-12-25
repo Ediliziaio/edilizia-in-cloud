@@ -51,21 +51,21 @@ it('una sola fattura, tre versamenti e una rata senza fattura: totali e residui 
  const riepilogo=()=>screen.getByLabelText('Riepilogo fatture e incassi');
  const statiScadenze = () => within(screen.getByRole('list',{name:'Scadenze fattura FT-1'}))
   .getAllByRole('listitem').map(rata => rata.querySelector('[data-status]')?.textContent);
- expect(riepilogo()).toHaveTextContent('Incassato0,00');
+ expect(riepilogo()).toHaveTextContent('Incassato 0,00');
  expect(statiScadenze()).toEqual(['Da incassare', 'Da incassare', 'Da incassare']);
  await incassa('3000');
- await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato3.000,00'));
+ await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato 3.000,00'));
  expect(screen.getByLabelText('Incassi fattura FT-1')).toHaveTextContent('Residuo7.000,00');
- expect(riepilogo()).toHaveTextContent('Da incassare sul piano7.220,00');
+ expect(riepilogo()).toHaveTextContent('Da incassare sul piano 7.220,00');
  expect(statiScadenze()).toEqual(['Pagata', 'Da incassare', 'Da incassare']);
  await incassa('3000');
- await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato6.000,00'));
+ await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato 6.000,00'));
  expect(screen.getByLabelText('Incassi fattura FT-1')).toHaveTextContent('Residuo4.000,00');
- expect(riepilogo()).toHaveTextContent('Da incassare sul piano4.220,00');
+ expect(riepilogo()).toHaveTextContent('Da incassare sul piano 4.220,00');
  expect(statiScadenze()).toEqual(['Pagata', 'Pagata', 'Da incassare']);
  await incassa('4000');
- await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato10.000,00'));
- expect(riepilogo()).toHaveTextContent('Da incassare sul piano220,00');
+ await waitFor(()=>expect(riepilogo()).toHaveTextContent('Incassato 10.000,00'));
+ expect(riepilogo()).toHaveTextContent('Da incassare sul piano 220,00');
  expect(screen.getByLabelText('Incassi fattura FT-1')).toHaveTextContent('Residuo0,00');
  expect(statiScadenze()).toEqual(['Pagata', 'Pagata', 'Pagata']);
  expect(screen.getByRole('list',{name:'Rate e fatture del cliente'}).children).toHaveLength(2);

@@ -15,8 +15,8 @@ function prepara(invio: Riga = {}, persone: Riga[] = [{}, {}, {}], destinatari: 
     }],
     ai_whatsapp_numbers: [{ id: "num", company_id: "az", stato: "active", deleted_at: null }],
     wa_meta_templates: [{ company_id: "az", wa_number_id: "num", template_name: "promo", template_language: "it_IT", variables_count: 1, status: "APPROVED" }],
-    marketing_contacts: persone.map((p, i) => ({ id: `c${i}`, company_id: "az", first_name: `Cliente ${i}`, opt_out: false, optout_whatsapp: false, unsubscribed: false, deleted_at: null, ...p })),
-    whatsapp_broadcast_recipients: persone.map((_, i) => ({ id: `d${i}`, broadcast_id: "inv", contact_id: `c${i}`, phone: `+39000000000${i}`, status: "pending", sent_at: null, meta_message_id: null, error_message: null, ...destinatari[i] })),
+    marketing_contacts: persone.map((p, i) => ({ id: `c${i}`, company_id: "az", first_name: `Cliente ${i}`, opt_out: false, optout_whatsapp: false, unsubscribed: false, deleted_at: null as string | null, ...p })),
+    whatsapp_broadcast_recipients: persone.map((_, i) => ({ id: `d${i}`, broadcast_id: "inv", contact_id: `c${i}`, phone: `+39000000000${i}`, status: "pending", sent_at: null as string | null, meta_message_id: null as string | null, error_message: null as string | null, ...destinatari[i] })),
   });
   let ora = ADESSO;
   const spediti: Record<string, unknown>[] = [];

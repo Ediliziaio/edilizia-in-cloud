@@ -77,7 +77,7 @@ describe("codici promo su Stripe", () => {
 
   it("un codice già creato a mano vale se sconta uguale, altrimenti si ferma", async () => {
     const amano = (percent_off: number, duration = "once") => {
-      const coupon = { id: "amano", percent_off, amount_off: null, currency: null, duration };
+      const coupon: FintoCoupon = { id: "amano", percent_off, amount_off: null, currency: null, duration };
       return { coupon: [coupon], codici: [{ id: "promo_x", code: "FIERA20", active: true, times_redeemed: 7, coupon }] };
     };
     const uguale = stripeFinto(amano(20));

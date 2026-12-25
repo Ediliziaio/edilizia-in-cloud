@@ -119,9 +119,9 @@ describe("Stato funzionalità azienda", () => {
   it("distingue funzionalità attive e moduli in arrivo dalle personalizzazioni manuali", async () => {
     open();
     await screen.findByRole("switch", { name: "Disponibilità Bagni" });
-    expect(screen.getByText("Attive").parentElement).toHaveTextContent("1");
-    expect(screen.getByText("In arrivo / non disponibili").parentElement).toHaveTextContent("1");
-    expect(screen.getByText("Nel catalogo").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Attive").closest(".dato")).toHaveTextContent("1");
+    expect(screen.getByText("In arrivo / non disponibili").closest(".dato")).toHaveTextContent("1");
+    expect(screen.getByText("Nel catalogo").closest(".dato")).toHaveTextContent("2");
     expect(screen.getByText("0 personalizzazioni manuali")).toBeInTheDocument();
     expect(screen.queryByText(/override attivi/)).not.toBeInTheDocument();
   });

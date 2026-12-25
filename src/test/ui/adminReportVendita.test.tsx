@@ -109,7 +109,7 @@ it("le trattative dicono chi c'è, chi è fermo e chi è passato", async () => {
   // Adesso, ferme, di solito, entrate, uscite, %
   expect(celle(t, "Lead Nuovo").slice(0, 6)).toEqual(["1", "1", "20 giorni", "2", "1", "50%"]);
   expect(celle(t, "Demo Fissata").slice(0, 6)).toEqual(["2", "1", "152,5 giorni", "1", "0", "0%"]);
-  expect(screen.getByText("Vinte nel periodo").parentElement).toHaveTextContent("1");
+  expect(screen.getByText("Vinte nel periodo").closest(".dato")).toHaveTextContent("1");
   fireEvent.click(within(t).getByRole("button", { name: "Lead Nuovo · poi uscite: 1" }));
   expect(within(screen.getByRole("dialog")).getByRole("link", { name: "Apri la trattativa di Bruno" })).toBeInTheDocument();
 });

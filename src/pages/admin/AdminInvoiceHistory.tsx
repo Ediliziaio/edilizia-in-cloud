@@ -61,12 +61,12 @@ function useDocumenti(enabled: boolean) {
       if (abbonamenti.error) throw abbonamenti.error;
       if (ricariche.error) throw ricariche.error;
       const righe: Riga[] = [
-        ...(abbonamenti.data ?? []).map((r) => {
+        ...(abbonamenti.data ?? []).map((r): Riga => {
           const a = r.company as unknown as Azienda | null, pagata = r.status === "paid";
           // Su Stripe gli importi sono in centesimi. Si conta il giorno in cui i soldi sono entrati.
           return { id: r.id, tipo: "abbonamento" as const, azienda: a?.name ?? "—", piva: a?.vat_number ?? null, numero: null, quando: new Date((pagata && r.paid_at) || r.period_start || r.created_at), importo: (pagata ? r.amount_paid : r.amount_due) / 100, stato: r.status, documento: r.invoice_pdf ?? r.invoice_url };
         }),
-        ...(ricariche.data ?? []).map((r) => {
+        ...(ricariche.data ?? []).map((r): Riga => {
           const a = r.company as unknown as Azienda | null;
           return { id: r.id, tipo: "ricarica" as const, azienda: a?.name ?? "—", piva: a?.vat_number ?? null, numero: r.invoice_number, quando: new Date(r.created_at ?? 0), importo: Number(r.amount_eur) || 0, stato: "paid", documento: null };
         }),
