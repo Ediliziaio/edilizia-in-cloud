@@ -21,6 +21,9 @@ import { regioneDaProvincia } from "../../../shared/piano-cantiere/regioni.ts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Una voce del computo del modulo: i campi sono gli stessi negli otto preventivatori. */
+/** Il consigliato, in contorno: il pulsante pieno del passo è «Salva e continua». */
+const CONSIGLIATO = "border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:border-orange-500/40 dark:text-orange-300 dark:hover:bg-orange-500/10";
+
 export interface RigaPerCrono {
   capitolo_nome?: string | null; descrizione?: string | null; unita_misura?: string | null; quantita?: number | string | null;
   importo?: number | string | null; costo_manodopera?: number | string | null; costo_materiali?: number | string | null; ore_previste?: number | string | null; opzionale?: boolean | null;
@@ -74,7 +77,7 @@ export function CronoprogrammaCard({ fasi: raw, onChange, fasiDelModello, modulo
     }
   };
   const pulsanteCalcola = puoCalcolare && (
-    <Button type="button" size="sm" variant="default" disabled={calcolando} className="gap-1" onClick={() => { void calcola(); }}>
+    <Button type="button" size="sm" variant="outline" disabled={calcolando} className={cn("gap-1", CONSIGLIATO)} onClick={() => { void calcola(); }}>
       {calcolando ? <Loader2 className="h-3 w-3 animate-spin" /> : <Calculator className="h-3 w-3" />}{t("Calcola dalle voci del computo")}
     </Button>
   );
@@ -102,11 +105,11 @@ export function CronoprogrammaCard({ fasi: raw, onChange, fasiDelModello, modulo
         <div className="mt-2 flex flex-wrap gap-1.5">
           {pulsanteCalcola}
           {delModello && (
-            <Button type="button" size="sm" variant={puoCalcolare ? "outline" : "default"} onClick={() => onChange(delModello)}>
+            <Button type="button" size="sm" variant="outline" className={cn(!puoCalcolare && CONSIGLIATO)} onClick={() => onChange(delModello)}>
               {t("Parti da quelle del modello")}
             </Button>
           )}
-          <Button type="button" size="sm" variant={delModello || puoCalcolare ? "outline" : "default"} onClick={() => onChange(fasiDiPartenza(modulo))}>
+          <Button type="button" size="sm" variant="outline" className={cn(!(delModello || puoCalcolare) && CONSIGLIATO)} onClick={() => onChange(fasiDiPartenza(modulo))}>
             {t("Fasi tipiche di questo lavoro")}
           </Button>
         </div>

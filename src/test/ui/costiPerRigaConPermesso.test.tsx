@@ -114,8 +114,8 @@ describe.each(MODULI)("computo di $slug: costi e margine per riga", ({ slug }) =
     fireEvent.click(apri);
     expect(screen.getByText("Materiali")).toBeInTheDocument();
     expect(screen.getByText("Manodopera")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("200")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("100")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("200,00")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("100,00")).toBeInTheDocument();
   });
 
   it("con il permesso sui margini (anche solo quello): lo stesso", async () => {

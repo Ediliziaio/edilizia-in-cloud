@@ -49,6 +49,8 @@ const eventiDelModo = (modo: ModoPagamento) =>
 
 const arrotonda2 = (n: number) => Math.round(n * 100) / 100;
 
+const CONSIGLIATO = "border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:border-orange-500/40 dark:text-orange-300 dark:hover:bg-orange-500/10";
+
 export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModello, modulo }: Props) {
   const tr = useT();
   const piano = leggiPianoPagamento(raw);
@@ -76,9 +78,9 @@ export function PianoPagamentoCard({ piano: raw, onChange, totale, testoDelModel
             : tr("Nel PDF esce la frase scritta nel modello. Qui puoi fare le rate di questo preventivo, con gli importi.")}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {/* I modi di pagare che si usano in questo mestiere: il primo è quello consigliato. */}
+          {/* I modi di pagare che si usano in questo mestiere: il primo è quello consigliato (contorno arancio: il pulsante pieno del passo è «Salva e continua»). */}
           {partenzeDelModulo(modulo).map((p, i) => (
-            <Button key={p.chiave} type="button" size="sm" variant={i === 0 ? "default" : "outline"} title={p.descrizione} onClick={() => scrivi(p.piano)}>
+            <Button key={p.chiave} type="button" size="sm" variant="outline" className={cn(i === 0 && CONSIGLIATO)} title={p.descrizione} onClick={() => scrivi(p.piano)}>
               {p.nome}
             </Button>
           ))}

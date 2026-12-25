@@ -11,7 +11,7 @@ import { readLocalQuoteCatalogue } from "@/lib/preventivi/quoteLocalCatalogue";
 import type { QuoteChatReference } from "../../../../supabase/functions/_shared/quoteConversation";
 import { applicaAbbinamentiPrezziPav, guidaAbbinamentoPav, problemiAbbinamentoPav, propostaAbbinamentoPav } from "@/lib/pavimenti/abbinaPrezziPav";
 import { leggiPrezziAziendaPav } from "@/lib/pavimenti/leggiPrezziAziendaPav";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import PropostaPrezzoCard from "@/components/computo/PropostaPrezzoCard";
 import type { PavComputoVoce } from "@/types/pavimenti";
 import type { ReactNode } from "react";
@@ -47,6 +47,7 @@ function AbbinamentoPrezzi({ companyId, voci, onChange, azioni }: { companyId: s
   const fonti = usePrezzarioFonti(!!companyId);
   const [scelta, setScelta] = useState<Scelta>({ mode: "regional", region: "", source: "" });
   const { mode, region, source } = scelta;
+  const [sceltaAperta, setSceltaAperta] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [results, setResults] = useState<Result[]>([]);
@@ -125,6 +126,11 @@ function AbbinamentoPrezzi({ companyId, voci, onChange, azioni }: { companyId: s
   return (
     <section aria-label="Prezzario" className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
       <div className="flex flex-wrap items-end gap-2 text-xs">
+        {/* Telefono: chi scrive le voci a mano non deve scorrere mezzo schermo di prezzari. */}
+        <button type="button" aria-expanded={sceltaAperta} className="inline-flex h-11 w-full items-center justify-between rounded-lg px-1 text-sm font-medium text-slate-900 sm:hidden dark:text-slate-100" onClick={() => setSceltaAperta((v) => !v)}>
+          Abbina prezzi <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${sceltaAperta ? "rotate-180" : ""}`} />
+        </button>
+        <div className={`contents ${sceltaAperta || busy ? "" : "max-sm:hidden"}`}>
         <SceltaPrezzi label="Fonte prezzi" value={mode} onChange={(mode) => cambiaScelta({ mode, region: "", source: "" })} placeholder="Scegli fonte" width="w-56" items={[{ value: "regional", label: "Prezzario regionale" }, { value: "company", label: "Il mio listino" }]} />
         {mode === "regional" && (
           <>
@@ -136,6 +142,7 @@ function AbbinamentoPrezzi({ companyId, voci, onChange, azioni }: { companyId: s
           {busy ? `Ricerca ${done}/${voci.length}` : "Abbina prezzi"}
         </button>
         {busy && <button type="button" className="h-9 text-xs" onClick={() => request.current?.abort()}>Interrompi</button>}
+        </div>
         {azioni && <div role="group" aria-label="Azioni del computo" className="ml-auto flex flex-wrap items-center gap-1.5 max-xl:ml-0 max-xl:basis-full [&>button]:h-9 [&>button]:px-2 [&>button]:text-xs">{azioni}</div>}
       </div>
       {fonti.isError && mode === "regional" && <p role="alert" className="text-xs text-red-700">Prezzari non disponibili. <button type="button" className="underline" onClick={() => void fonti.refetch()}>Riprova</button></p>}

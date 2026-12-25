@@ -18,9 +18,17 @@ interface Props extends Omit<ComponentProps<typeof CampoNumeroIT>, "testo" | "on
   value: number | null | undefined;
   /** A ogni tasto. `null` se il campo è vuoto o se quello che c'è scritto non si legge (`illeggibile`). */
   onCommit: (valore: number | null, illeggibile: boolean) => void;
+  /** Decimali da mostrare almeno, a riposo: un prezzo si legge «18,30», non «18,3». Solo l'aspetto: non arrotonda. */
+  decimaliMinimi?: number;
 }
 
-export function CampoDecimale({ value, onCommit, leggi = numeroConSegno, ...rest }: Props) {
+function conDecimali(testo: string, minimi: number): string {
+  if (!minimi || !testo) return testo;
+  const [intero, decimali = ""] = testo.split(",");
+  return `${intero},${decimali.padEnd(minimi, "0")}`;
+}
+
+export function CampoDecimale({ value, onCommit, leggi = numeroConSegno, decimaliMinimi = 0, ...rest }: Props) {
   const [bozza, setBozza] = useState<string | null>(null);
   const [visto, setVisto] = useState(value);
   if (!Object.is(value, visto)) {
@@ -41,7 +49,7 @@ export function CampoDecimale({ value, onCommit, leggi = numeroConSegno, ...rest
   const daRiscrivere = bozza === null && Number.isNaN(value);
   return (
     <CampoNumeroIT {...rest} leggi={(testo) => (daRiscrivere ? Number.NaN : leggi(testo))}
-      testo={bozza ?? testoDelNumero(Number.isNaN(value) ? null : value)}
+      testo={bozza ?? conDecimali(testoDelNumero(Number.isNaN(value) ? null : value), decimaliMinimi)}
       onTesto={(testo) => {
         const n = leggi(testo);
         const illeggibile = Number.isNaN(n);
