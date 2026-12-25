@@ -63,6 +63,8 @@ interface Props {
    * e una fattura ricevuta non si poteva mettere su tutta l'operazione senza cercarla per nome.
    */
   generaliSempre?: boolean;
+  /** Davanti al codice, quando il campo non ha un nome a fianco. */
+  icona?: React.ReactNode;
   /** In una riga di campi: alto come gli altri, codice e nome su una riga sola. */
   compatto?: boolean;
 }
@@ -113,7 +115,7 @@ function relativeBadge(workStart: string | null, workEnd: string | null, expecte
 
 export function OrderSelectCombobox({
   id, soloOperative = false, generaliSempre = false, companyId, value, onChange, disabled,
-  placeholder, filtroIniziale, esclusi, ariaLabel, compatto = false,
+  placeholder, filtroIniziale, esclusi, ariaLabel, compatto = false, icona,
 }: Props) {
   const tr = useT();
   const [open, setOpen] = useState(false);
@@ -334,6 +336,7 @@ export function OrderSelectCombobox({
             !selectedOrder && "text-muted-foreground",
           )}
         >
+          {icona}
           {selectedOrder && compatto ? (
             <span className="min-w-0 flex-1 truncate text-sm" title={[selectedOrder.order_code, nomeCommessa(selectedOrder)].filter(Boolean).join(" · ")}>
               {selectedOrder.order_code}
@@ -353,7 +356,7 @@ export function OrderSelectCombobox({
               </span>
             </div>
           ) : (
-            <span className="truncate">{placeholder ?? tr("Scegli un ordine...")}</span>
+            <span className={cn("truncate", compatto && "flex-1")}>{placeholder ?? tr("Scegli un ordine...")}</span>
           )}
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </Button>

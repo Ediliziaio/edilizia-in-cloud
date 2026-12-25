@@ -83289,5 +83289,7 @@ const dizionario: Dizionario = {
   "{ore} ore": "{ore} ore",
   "Obbligatori solo nome e cognome. Se hai già contratto e documenti, passa dalle altre voci e salvi tutto insieme.": "Obligatorii sunt doar numele și prenumele. Dacă ai deja contractul și documentele, treci prin celelalte secțiuni și salvezi totul odată.",
   "Persona creata, ma manca ancora: {nomi}. Aggiungi il resto dalla sua pagina.": "Persoana a fost creată, dar mai lipsesc: {nomi}. Adaugă restul din pagina ei.",
+  "Crea e aggiungi un’altra": "Creează și adaugă alta",
+  "Salva questa e ne apri subito un’altra": "O salvează pe aceasta și deschide imediat alta",
 };
 export default dizionario;

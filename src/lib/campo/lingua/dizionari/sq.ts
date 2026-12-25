@@ -83269,5 +83269,7 @@ const dizionario: Dizionario = {
   "{ore} ore": "{ore} orë",
   "Obbligatori solo nome e cognome. Se hai già contratto e documenti, passa dalle altre voci e salvi tutto insieme.": "Të detyrueshme vetëm emri dhe mbiemri. Nëse ke tashmë kontratën dhe dokumentet, kalo te zërat e tjerë dhe ruaji të gjitha bashkë.",
   "Persona creata, ma manca ancora: {nomi}. Aggiungi il resto dalla sua pagina.": "Personi u krijua, por ende mungon: {nomi}. Shto pjesën tjetër nga faqja e tij.",
+  "Crea e aggiungi un’altra": "Krijo dhe shto një tjetër",
+  "Salva questa e ne apri subito un’altra": "E ruan këtë dhe hap menjëherë një tjetër",
 };
 export default dizionario;

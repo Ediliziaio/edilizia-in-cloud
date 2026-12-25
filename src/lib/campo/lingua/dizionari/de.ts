@@ -83007,5 +83007,7 @@ const dizionario: Dizionario = {
   "{ore} ore": "{ore} Std.",
   "Obbligatori solo nome e cognome. Se hai già contratto e documenti, passa dalle altre voci e salvi tutto insieme.": "Pflicht sind nur Vor- und Nachname. Wenn Vertrag und Dokumente schon da sind, geh die anderen Bereiche durch und speichere alles zusammen.",
   "Persona creata, ma manca ancora: {nomi}. Aggiungi il resto dalla sua pagina.": "Person angelegt, es fehlt aber noch: {nomi}. Ergänze den Rest auf der Personenseite.",
+  "Crea e aggiungi un’altra": "Erstellen und weitere",
+  "Salva questa e ne apri subito un’altra": "Speichert diese und öffnet sofort eine neue",
 };
 export default dizionario;

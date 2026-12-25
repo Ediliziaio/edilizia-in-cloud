@@ -83007,5 +83007,7 @@ const dizionario: Dizionario = {
   "{ore} ore": "{ore} سوايع",
   "Obbligatori solo nome e cognome. Se hai già contratto e documenti, passa dalle altre voci e salvi tutto insieme.": "ضروري غير السمية والكنية. إلا عندك العقد والوثائق، دوز على الأقسام الأخرى وسجل كلشي مرة وحدة.",
   "Persona creata, ma manca ancora: {nomi}. Aggiungi il resto dalla sua pagina.": "الشخص تزاد، ولكن مازال ناقص: {nomi}. زيد الباقي من الصفحة ديالو.",
+  "Crea e aggiungi un’altra": "دير وزيد وحدة خرى",
+  "Salva questa e ne apri subito un’altra": "كيسجل هادي وكيحل وحدة خرى دغيا",
 };
 export default dizionario;

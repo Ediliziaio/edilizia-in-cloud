@@ -802,7 +802,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
           {showTeam ? <BarraDellaPagina.Provider value={{ viste: selettore }}>{teamView}</BarraDellaPagina.Provider> : <div ref={cima} className="scroll-mt-20 space-y-3">
 
             <div className={nellArea ? "space-y-3" : "sm:space-y-2"}>
-              <div className={cn("flex items-center gap-2 sm:flex-wrap", nellArea && "max-sm:flex-wrap")}>
+              <div className={cn("flex items-center gap-2 sm:flex-wrap", nellArea && "barra-attivita")}>
               {(!crmIndex || isMobile) && <div className={nellArea ? RICERCA_BARRA : "relative min-w-0 flex-1 sm:min-w-[220px] sm:max-w-md"}>
                 <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -912,7 +912,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                 {nellArea && !isMobile && selettore}
               </div>
               </div>
-              {nellArea && isMobile && <div className="w-full">{selettore}</div>}
+              {nellArea && isMobile && selettore}
               </div>
               <div className="mt-2 min-w-0">
                 {!isError && vista !== "stats" && <TaskStatCards {...stats}
