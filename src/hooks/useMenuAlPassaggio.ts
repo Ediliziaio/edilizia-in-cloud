@@ -50,7 +50,8 @@ export function useMenuAlPassaggio({ attivo, pagina, fermoRef }: {
     // Con una tendina o la tastiera ancora dentro si riprova, finché non si può chiudere.
     timer.current = window.setInterval(() => {
       if (dentro.current) annulla();
-      else if (!fuoco.current && !tendinaAperta()) chiudi();
+      // Una riga tolta dai preferiti si porta via il fuoco senza dirlo: si guarda dov'è davvero.
+      else if (!(fuoco.current && pannello.current?.contains(document.activeElement)) && !tendinaAperta()) chiudi();
     }, ATTESA_CHIUSURA);
   }, [annulla, chiudi]);
 
@@ -69,15 +70,18 @@ export function useMenuAlPassaggio({ attivo, pagina, fermoRef }: {
     chiudi();
   }, [pagina, chiudi]);
 
-  // Da che cosa arriva il fuoco: solo quello della tastiera apre il menu.
+  // Solo chi si sposta con Tab apre il menu. Non chi torna da un'altra finestra: il browser ridà il fuoco all'ultima voce
+  // cliccata, e il menu si aprirebbe da solo.
   useEffect(() => {
-    const tasto = () => { daTastiera.current = true; };
+    const tasto = (e: KeyboardEvent) => { if (e.key === "Tab" && !e.metaKey && !e.ctrlKey && !e.altKey) daTastiera.current = true; };
     const mouse = () => { daTastiera.current = false; };
+    window.addEventListener("blur", mouse);
     document.addEventListener("keydown", tasto, true);
     document.addEventListener("pointerdown", mouse, true);
     return () => {
       document.removeEventListener("keydown", tasto, true);
       document.removeEventListener("pointerdown", mouse, true);
+      window.removeEventListener("blur", mouse);
     };
   }, []);
 
