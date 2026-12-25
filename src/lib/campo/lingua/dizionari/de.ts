@@ -39130,7 +39130,7 @@ const dizionario: Dizionario = {
   "Resta anche {nomi}.": "Bleibt auch {nomi}.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "Darf diesen Bereich ansehen. Zum Erstellen oder Ändern aktiviere auch «Bearbeiten».",
   "Accesso e autorizzazioni": "Zugang und Berechtigungen",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "Wähle, wie diese Person zugreift und welche Daten sie nutzen darf. Änderungen an den Berechtigungen werden gemeinsam mit der Schaltfläche unten gespeichert.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "Wähle, wie diese Person zugreift und welche Daten sie nutzen darf. Änderungen an den Berechtigungen werden gemeinsam mit «Berechtigungen speichern» gespeichert.",
   "1. Tipo di accesso": "1. Zugangsart",
   "Determina l’area di ingresso. Per gli utenti d’ufficio, i dati consentiti si configurano nei permessi.": "Bestimmt den Einstiegsbereich. Für Büronutzer werden die erlaubten Daten in den Berechtigungen festgelegt.",
   "Accesso alla piattaforma": "Zugang zur Plattform",

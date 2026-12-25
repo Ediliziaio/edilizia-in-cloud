@@ -56,7 +56,7 @@ export default function SettingsCatalogImport() {
         </TabsContent>
       </Tabs>
 
-      <p className="max-w-5xl text-xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {t("Excel o CSV: scarica il modello e compila le colonne con l'asterisco; i campi personalizzati si configurano in Impostazioni → Campi personalizzati. PDF: funziona meglio con listini a tabelle; l'AI mostra sempre un'anteprima che puoi correggere prima di importare.")}
       </p>
     </div>

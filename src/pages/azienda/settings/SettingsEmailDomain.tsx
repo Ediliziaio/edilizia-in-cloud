@@ -247,10 +247,10 @@ function DnsRow({ record, dominio }: { record: DnsRecord; dominio: string }) {
       )}
 
       {diagnosi && (
-        <p className={cn("mt-1 text-sm", daCorreggere ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>{diagnosi}</p>
+        <p className={cn("mt-1 text-sm", daCorreggere ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>{diagnosi}</p>
       )}
       {record.nota && !record.verified && (
-        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">{record.nota}</p>
+        <p className="mt-1 text-sm text-orange-800 dark:text-orange-300">{record.nota}</p>
       )}
 
       {aperta && (
@@ -593,7 +593,7 @@ export default function SettingsEmailDomain({
 
   if (isLoading) {
     return (
-      <div className="max-w-[1600px] space-y-4" role="status" aria-label={t("Caricamento…")}>
+      <div className="space-y-4" role="status" aria-label={t("Caricamento…")}>
         <Skeleton className="h-24 w-full rounded-lg" />
         <Skeleton className="h-40 w-full rounded-lg" />
       </div>
@@ -661,7 +661,7 @@ export default function SettingsEmailDomain({
           : null;
 
     return (
-      <div className="max-w-[1600px] space-y-4">
+      <div className="space-y-4">
         {avvisoConsulta}
         {!aggiungeUnAltro && (
           <SchedaCollegamento
@@ -789,7 +789,7 @@ export default function SettingsEmailDomain({
     : erroreControllo ?? (!completo && controllato?.isSuccess ? t("Controllato: manca ancora qualcosa. Guarda le righe in attesa e riprova più tardi.") : null);
 
   return (
-    <div className="max-w-[1600px] space-y-4 [&_h3]:[overflow-wrap:anywhere]">
+    <div className="space-y-4 [&_h3]:[overflow-wrap:anywhere]">
       {avvisoConsulta}
       {tuttiIDomini.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("I tuoi domini")}>

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { FEABannerEsVsFea } from "@/components/fea/FEABannerEsVsFea";
@@ -20,9 +19,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { cn } from "@/lib/utils";
 import { TESTO_RECESSO_DI_LEGGE, eLaFraseSalvataPerSbaglio } from "@/lib/fea/testoRecessoDiLegge";
 import { userErrorMessage } from "@/lib/userErrorMessage";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // livello_firma è un text col CHECK («semplice», «avanzata»): qui si confronta solo con «avanzata».
@@ -169,7 +168,7 @@ export default function SettingsFirmaElettronica() {
 
   if (isErrorConfig) {
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-3">
         <Alert variant="destructive">
           <AlertTitle>{t("Non riesco a leggere le impostazioni della firma")}</AlertTitle>
           <AlertDescription className="flex flex-wrap items-center gap-3">
@@ -186,7 +185,13 @@ export default function SettingsFirmaElettronica() {
   const comandiSpenti = isLoading || !puoModificare || saveMutation.isPending;
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-3">
+      <BarraImpostazioni>
+        {puoModificare && (
+          <SalvaImpostazioni modificato={isDirty} inCorso={saveMutation.isPending} onSalva={() => saveMutation.mutate()}
+            etichetta={t("Salva impostazioni")} disabled={isLoading || saveMutation.isPending || !isDirty} />
+        )}
+      </BarraImpostazioni>
       {!puoModificare && (
         <Alert>
           <AlertDescription>
@@ -195,6 +200,8 @@ export default function SettingsFirmaElettronica() {
         </Alert>
       )}
 
+      <div className="grid items-start gap-3 xl:grid-cols-2">
+      <div className="space-y-3">
       <SezioneImpostazione
         id="firma-sul-preventivo"
         titolo={t("Firma dei preventivi")}
@@ -242,6 +249,8 @@ export default function SettingsFirmaElettronica() {
         </RigaInterruttore>
       </SezioneImpostazione>
 
+      </div>
+
       <SezioneImpostazione
         id="ripensamento"
         titolo={t("Firma con il codice")}
@@ -286,6 +295,7 @@ export default function SettingsFirmaElettronica() {
           </div>
         </RigaImpostazione>
       </SezioneImpostazione>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-sm text-muted-foreground">
         <span>{t("Le firme non partono da questa pagina: partono dal preventivo, dall'ordine o dal documento.")}</span>
@@ -303,26 +313,6 @@ export default function SettingsFirmaElettronica() {
           <FEABannerEsVsFea dismissible={false} />
         </div>
       </details>
-
-      {puoModificare ? (
-        <div className="sticky bottom-4 z-10 flex justify-end">
-          <div className="flex items-center gap-3 rounded-lg border bg-card/95 px-3 py-2 shadow-lg backdrop-blur">
-            <p
-              role="status"
-              className={cn(
-                "text-xs",
-                isDirty && !saveMutation.isPending ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground max-sm:sr-only",
-              )}
-            >
-              {saveMutation.isPending ? t("Salvataggio…") : isDirty ? t("Modifiche non salvate") : t("Nessuna modifica da salvare")}
-            </p>
-            <Button className="gap-2" onClick={() => saveMutation.mutate()} disabled={isLoading || saveMutation.isPending || !isDirty}>
-              <Save className="h-4 w-4" aria-hidden="true" />
-              {saveMutation.isPending ? t("Salvataggio...") : isDirty ? t("Salva impostazioni") : t("Impostazioni salvate")}
-            </Button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

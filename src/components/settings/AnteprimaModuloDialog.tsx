@@ -91,7 +91,7 @@ function Telefono({ viaggi, setViaggi, scenario, aziendaProva, prova, setProva, 
       <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Rapportino di oggi")}</p>
       {computo && (schema.blocchi.fasi && schema.blocchi.avanzamento
         ? <ProvaComputo fasi={scenario === "fasi"} key={scenario} companyId={scenario === "commessa" ? aziendaProva : undefined} />
-        : <p className="text-sm text-amber-700">{t("Attiva Fasi e lavorazioni e Avanzamento per provare le misure.")}</p>)}
+        : <p className="text-sm text-orange-700">{t("Attiva Fasi e lavorazioni e Avanzamento per provare le misure.")}</p>)}
       {scenario === "trasporto" && (schema.blocchi.mezzi ?
         <ArrivoRapportino valore={viaggi} onChange={setViaggi}
           mezzi={[{id:furgoneProva,nome:t("Furgone")},{id:autocarroProva,nome:t("Autocarro")}]} suggeriti={[furgoneProva,autocarroProva]} />

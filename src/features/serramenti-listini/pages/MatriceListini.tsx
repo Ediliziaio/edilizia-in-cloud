@@ -129,18 +129,13 @@ export default function MatriceListiniPage() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="container mx-auto p-3 sm:p-4 md:p-6 space-y-3 sm:space-y-4 max-w-6xl">
-      <header className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
-          Listini Serramenti — Matrice prezzi
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground">
+    <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
           Compila la matrice prezzi per la combinazione{" "}
           <strong>famiglia × fornitore × linea prodotto</strong>. Inserisci i
           prezzi di <em>listino</em>: acquisto e vendita sono calcolati
           automaticamente dalla formula (sconto fornitore + ricarico azienda).
         </p>
-      </header>
 
       {/* Pannello selettori */}
       <Card className="sticky top-0 z-20 shadow-sm">

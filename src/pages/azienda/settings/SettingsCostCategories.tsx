@@ -492,7 +492,7 @@ export default function SettingsCostCategories() {
 
       {!categoriesIsError && usageKnown && historicalMissingCategories.length > 0 && (
         <Alert>
-          <AlertTriangle className="h-4 w-4 text-amber-500" />
+          <AlertTriangle className="h-4 w-4 text-orange-500" />
           <AlertTitle>{t("Categorie usate nei costi ma non nell'elenco")}</AlertTitle>
           <AlertDescription>
             {historicalMissingCategories.length === 1
@@ -758,7 +758,7 @@ export default function SettingsCostCategories() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              {deleteUsage > 0 && <AlertTriangle className="h-5 w-5 text-amber-500" />}
+              {deleteUsage > 0 && <AlertTriangle className="h-5 w-5 text-orange-500" />}
               {t("Elimina categoria")}
             </AlertDialogTitle>
             <AlertDialogDescription>

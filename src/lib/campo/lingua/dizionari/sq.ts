@@ -39223,7 +39223,7 @@ const dizionario: Dizionario = {
   "Resta anche {nomi}.": "Mbetet edhe {nomi}.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "Mund ta shohë këtë zonë. Për të krijuar ose ndryshuar, aktivizo edhe «Ndryshim».",
   "Accesso e autorizzazioni": "Qasja dhe autorizimet",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "Zgjidh si hyn ky person dhe cilat të dhëna mund të përdorë. Ndryshimet e lejeve ruhen së bashku nga butoni poshtë.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "Zgjidh si hyn ky person dhe cilat të dhëna mund të përdorë. Ndryshimet e lejeve ruhen së bashku me «Ruaj lejet».",
   "1. Tipo di accesso": "1. Lloji i qasjes",
   "Determina l’area di ingresso. Per gli utenti d’ufficio, i dati consentiti si configurano nei permessi.": "Përcakton zonën e hyrjes. Për përdoruesit e zyrës, të dhënat e lejuara konfigurohen te lejet.",
   "Accesso alla piattaforma": "Qasja në platformë",

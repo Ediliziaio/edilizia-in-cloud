@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { ListiniModuliDaPortare } from "@/components/listino/ListiniModuliDaPortare";
 import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
@@ -222,7 +223,7 @@ function tipoBadgeClass(tipo: string) {
     nolo: "bg-yellow-100 text-yellow-700",
     sopralluogo: "bg-cyan-100 text-cyan-700",
     progettazione: "bg-tinta-indigo-100 text-tinta-indigo-700",
-    ponteggio: "bg-amber-100 text-amber-700",
+    ponteggio: "bg-orange-100 text-orange-700",
     lattoneria: "bg-slate-100 text-slate-700",
     sigillatura: "bg-rose-100 text-rose-700",
     contorno: "bg-lime-100 text-lime-700",
@@ -256,7 +257,7 @@ function RicaricoVoce({ t, pv, pc, sg, inRiga = false }: { t: Tariffa; pv: numbe
   if (t.prezzo_modo === "dal_costo" && t.ricarico_pct != null) {
     const daAggiornare = prezzoDaRiallineare(t, pc, sg);
     return (
-      <span className={`${forma} ${daAggiornare ? "font-semibold text-amber-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
+      <span className={`${forma} ${daAggiornare ? "font-semibold text-orange-700" : "text-blue-700"}`} title={daAggiornare ? tr("Il costo è cambiato: il prezzo non segue più il ricarico. Usa «Ricalcola dai costi».") : tr("Prezzo calcolato dal costo")}>
         {tr("dal costo")} {formatRicarico(Number(t.ricarico_pct))}{daAggiornare ? ` ${tr("· da aggiornare")}` : ""}
       </span>
     );
@@ -364,7 +365,7 @@ function RigaNumeri({
           type="button"
           onClick={onShowSottoSoglia}
           title={tr("Filtra le voci con margine sotto la soglia minima del {soglia}%", { soglia: String(soglia ?? "") })}
-          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:hover:bg-amber-950/70"
+          className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-400 dark:hover:bg-orange-950/70"
         >
           <AlertTriangle className="h-3 w-3" aria-hidden />
           {kpi.sottoSoglia} {tr("sotto soglia (")}{soglia}%)
@@ -380,8 +381,8 @@ function RigaNumeri({
           {kpi.daAggiornare} {kpi.daAggiornare === 1 ? tr("prezzo da ricalcolare") : tr("prezzi da ricalcolare")} {tr("dal costo")}
         </button>
       )}
-      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
-      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
+      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
       {/* Le basi da completare: un bottone come gli altri (prima una frase con un pulsante dentro, che andava a capo). */}
       {kpi.basi > 0 && (
         <>
@@ -1022,7 +1023,7 @@ export function TariffaDialog({
                 </div>
               )}
               {isAdmin && prezzoMinimo != null && pvNum < prezzoMinimo && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:bg-orange-950 dark:text-orange-200">
                   <span>
                     {tr("Per il margine minimo del")} {sogliaMinima}%{ricaricoMinimo != null ? tr(" serve un ricarico di almeno {ricaricoMinimo}", { ricaricoMinimo: formatRicarico(ricaricoMinimo) }) : ""}: {formatPrezzoUnitario(prezzoMinimo)} / {umLabel}.
                   </span>
@@ -1094,8 +1095,8 @@ export function TariffaDialog({
 
           {/* Warnings */}
           {warnings.length > 0 && (
-            <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
-              <ul className="space-y-1 text-xs text-amber-800">
+            <div className="rounded-lg bg-orange-50 border border-orange-200 p-3">
+              <ul className="space-y-1 text-xs text-orange-800">
                 {warnings.map((w, i) => (
                   <li key={i} className="flex items-start gap-1.5">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -2629,13 +2630,9 @@ export default function SettingsTariffe() {
                 </DropdownMenuContent>
               </DropdownMenu>
               {isAdmin && (
-                <Button
-                  size="sm"
-                  onClick={openNew}
-                  className="bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 text-white shadow-sm"
-                >
-                  <Plus className="h-4 w-4 mr-1.5" aria-hidden />{tr("Nuova voce")}
-                </Button>
+                <NuovoInTestata sempre dati={{ etichetta: tr("Nuova voce"), onClick: openNew }}>
+                  <Button size="sm" onClick={openNew}><Plus className="h-4 w-4 mr-1.5" aria-hidden />{tr("Nuova voce")}</Button>
+                </NuovoInTestata>
               )}
             </div>
           )}
@@ -2862,7 +2859,7 @@ export default function SettingsTariffe() {
                     <Button variant="outline" onClick={() => setImportOpen(true)}>
                       <FileSpreadsheet className="h-4 w-4 mr-2" />{tr("Importa prezziario")}
                     </Button>
-                    <Button onClick={openNew}>
+                    <Button variant="outline" onClick={openNew}>
                       <Plus className="h-4 w-4 mr-2" />{tr("Nuova voce")}
                     </Button>
                   </div>
@@ -3069,7 +3066,7 @@ export default function SettingsTariffe() {
           {deleteUsageLoading ? (
             <div className="text-xs text-muted-foreground">{tr("Verifica dei collegamenti in corso…")}</div>
           ) : deleteUsageTotal > 0 ? (
-            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                 <div>
@@ -3162,7 +3159,7 @@ export default function SettingsTariffe() {
           {bulkUsageLoading ? (
             <div className="text-xs text-muted-foreground">{tr("Verifica dei collegamenti in corso…")}</div>
           ) : bulkUsageTotal > 0 ? (
-            <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900/50 dark:bg-orange-950/40 dark:text-orange-300">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
                 <div>

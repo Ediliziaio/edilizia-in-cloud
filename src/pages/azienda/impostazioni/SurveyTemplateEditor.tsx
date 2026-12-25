@@ -906,7 +906,7 @@ function RigaPreventivoEditor({ tipo, riga, onChange }: {
                 <SelectContent>{campiDelTipo(tipo).map((f) => <SelectItem key={f.key} value={f.key}>{f.label || f.key}</SelectItem>)}</SelectContent>
               </Select>
             )}
-            {sconosciuti.length > 0 && <p className="mt-0.5 text-[11px] text-amber-700">{tr("Non sono campi di questo elemento: {elenco}", { elenco: sconosciuti.map((k) => `{${k}}`).join(", ") })}</p>}
+            {sconosciuti.length > 0 && <p className="mt-0.5 text-[11px] text-orange-700">{tr("Non sono campi di questo elemento: {elenco}", { elenco: sconosciuti.map((k) => `{${k}}`).join(", ") })}</p>}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>

@@ -1,12 +1,12 @@
 import { useId, useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Save, Building2, FileText, Phone, MapPin } from "lucide-react";
+import { Building2, FileText, Phone, MapPin } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { forwardGeocode } from "@/lib/geocoding";
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
-import { Button } from "@/components/ui/button";
+import { SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
@@ -30,7 +30,12 @@ const sectorLabels: Record<string, string> = {
 };
 
 const TITOLO_BLOCCO = "flex items-center gap-2 text-sm font-semibold text-muted-foreground uppercase tracking-wide";
-const BLOCCO = "space-y-4 px-4 py-4 max-sm:space-y-3 max-sm:px-3";
+// Da computer i blocchi stanno affiancati: tre in alto (dati generali, fiscali, contatti) e le due sedi sotto. Il filo fra
+// uno e l'altro è lo sfondo della griglia che si vede nello spazio di 1px.
+const GRIGLIA = "m-0 min-w-0 border-0 p-0 max-lg:divide-y lg:grid lg:grid-cols-6 lg:gap-px lg:bg-border";
+const BLOCCO = "min-w-0 space-y-4 px-4 py-4 max-sm:space-y-3 max-sm:px-3 lg:bg-card";
+const BLOCCO_META = `${BLOCCO} lg:col-span-3`;
+const BLOCCO_TERZO = `${BLOCCO} lg:col-span-3 2xl:col-span-2`;
 
 /**
  * I dati dell'azienda che compaiono su preventivi, fatture e documenti.
@@ -214,34 +219,20 @@ export function CompanyProfileForm({
   if (!company) return null;
 
   const azioni = (
-    <>
-      <p
-        role="status"
-        className={cn("text-xs", isSaving || isDirty ? "text-muted-foreground" : "text-muted-foreground max-sm:sr-only", isDirty && !isSaving && "font-medium text-amber-700 dark:text-amber-400")}
-      >
-        {isSaving ? t("Salvataggio…") : isDirty ? t("Modifiche non salvate") : t("Nessuna modifica da salvare")}
-      </p>
-      <Button size="sm" type="submit" form={idModulo} disabled={isSaving || !isDirty || prefixLoading || !canEdit}>
-        {isSaving ? (
-          <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("Salvataggio...")}</>
-        ) : (
-          <><Save className="mr-2 h-4 w-4" />{t("Salva dati aziendali")}</>
-        )}
-      </Button>
-    </>
+    <SalvaImpostazioni form={idModulo} modificato={isDirty} inCorso={isSaving} etichetta={t("Salva dati aziendali")} disabled={isSaving || !isDirty || prefixLoading || !canEdit} />
   );
 
   return (
     <form id={idModulo} onSubmit={handleSubmit} className="divide-y">
       {/* canEdit=false → fieldset disabilita nativamente tutti i campi e il submit (permesso "Modifica" non attivo) */}
-      <fieldset disabled={!canEdit || isSaving || prefixLoading} className="m-0 min-w-0 divide-y border-0 p-0">
+      <fieldset disabled={!canEdit || isSaving || prefixLoading} className={GRIGLIA}>
       {/* Chi è l'account: nome, email e settore non si cambiano da qui. Su telefono non serve. */}
-      <p className="px-4 py-3 text-xs text-muted-foreground max-sm:hidden">
+      <p className="px-4 py-3 text-xs text-muted-foreground max-sm:hidden lg:col-span-6 lg:bg-card">
         {t("Account:")} <strong className="font-medium text-foreground">{company.name}</strong> · {company.email} · {sectorLabels[company.sector] ? t(sectorLabels[company.sector]) : company.sector}{t(". Per cambiarli scrivi all'assistenza.")}
       </p>
 
       {/* Dati generali */}
-      <div className={BLOCCO}>
+      <div className={BLOCCO_TERZO}>
         <h3 className={TITOLO_BLOCCO}>
           <Building2 className="h-4 w-4" /> {t("Dati generali")}
         </h3>
@@ -266,7 +257,7 @@ export function CompanyProfileForm({
       </div>
 
       {/* Dati fiscali */}
-      <div className={BLOCCO}>
+      <div className={BLOCCO_TERZO}>
         <h3 className={TITOLO_BLOCCO}>
           <FileText className="h-4 w-4" /> {t("Dati fiscali")}
         </h3>
@@ -291,7 +282,7 @@ export function CompanyProfileForm({
       </div>
 
       {/* Contatti */}
-      <div className={BLOCCO}>
+      <div className={`${BLOCCO} lg:col-span-6 2xl:col-span-2`}>
         <h3 className={TITOLO_BLOCCO}>
           <Phone className="h-4 w-4" /> {t("Contatti")}
         </h3>
@@ -308,7 +299,7 @@ export function CompanyProfileForm({
       </div>
 
       {/* Sede legale */}
-      <div className={BLOCCO}>
+      <div className={BLOCCO_META}>
         <h3 className={TITOLO_BLOCCO}>
           <MapPin className="h-4 w-4" /> {t("Sede legale")}
         </h3>
@@ -342,7 +333,7 @@ export function CompanyProfileForm({
       </div>
 
       {/* Sede operativa */}
-      <div className={BLOCCO}>
+      <div className={BLOCCO_META}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <h3 className={TITOLO_BLOCCO}>
             <MapPin className="h-4 w-4" /> {t("Sede operativa")}
@@ -383,7 +374,7 @@ export function CompanyProfileForm({
       </div>
       </fieldset>
 
-      {prefixError && <p className="px-4 py-2 text-xs text-amber-700">{t("Prefisso commessa non caricato: il valore esistente non verrà modificato.")}</p>}
+      {prefixError && <p className="px-4 py-2 text-xs text-orange-700 dark:text-orange-300">{t("Prefisso commessa non caricato: il valore esistente non verrà modificato.")}</p>}
 
       {/* Stato e «Salva»: nella barra della pagina se c'è, altrimenti in fondo al modulo. */}
       {azioniSlot === undefined ? (

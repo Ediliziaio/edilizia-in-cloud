@@ -434,7 +434,7 @@ function EditorModello({
           {!canEdit && (
             <p
               role="status"
-              className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"
+              className="rounded-lg bg-orange-50 p-3 text-sm text-orange-900"
             >
               {t("Puoi consultare i modelli. Per modificarli serve il permesso di modifica delle impostazioni cantieri.")}
             </p>
@@ -553,7 +553,7 @@ function EditorModello({
                     </Button>
                   </div>
                   {colore.motivo && (
-                    <p role="status" className="text-xs text-amber-800">
+                    <p role="status" className="text-xs text-orange-800">
                       {colore.motivo === "veste"
                         ? t("La tua azienda ha documenti con una grafica propria: il colore resta quello.")
                         : t("Troppo chiaro per leggersi sul bianco: nel PDF esce il colore standard.")}
@@ -634,7 +634,7 @@ function EditorModello({
                     </Button>
                   </div>
                   {!sfondoLeggibile(draft.coloreRiquadri) && (
-                    <p role="status" className="text-xs text-amber-800">
+                    <p role="status" className="text-xs text-orange-800">
                       {t("Tinta troppo scura: le scritte nei riquadri non si leggono bene.")}
                     </p>
                   )}
@@ -769,7 +769,7 @@ function EditorModello({
                   </p>
                 </div>
                 {draft.condizioni.trim() && (
-                  <p role="status" className="text-xs text-amber-800">
+                  <p role="status" className="text-xs text-orange-800">
                     {t("Ora non si stampano: al loro posto escono le condizioni scritte più sotto.")}
                   </p>
                 )}

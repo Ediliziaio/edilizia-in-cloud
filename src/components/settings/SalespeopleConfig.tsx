@@ -297,7 +297,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
           onCheckedChange={(checked) => handleTogglePermission(section.viewKey, checked as boolean)} />
         <Label htmlFor={`sp-${section.viewKey}`} className="font-medium text-sm">{section.label}</Label>
         {(permBloccato(section.viewKey) || (section.editKey && permBloccato(section.editKey))) && (
-          <span className="text-[11px] text-amber-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
+          <span className="text-[11px] text-orange-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
         )}
       </div>
       {section.editKey && accountPermissions[section.viewKey] && (
@@ -316,8 +316,8 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
       <CardHeader>
         {/* v8.6.74 — flex-wrap su mobile */}
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 max-w-2xl">
-            <h2 className="flex items-center gap-2 text-2xl font-semibold leading-none tracking-tight"><UserCheck className="h-5 w-5 shrink-0" aria-hidden="true" />{t("Venditori")}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2 text-base font-semibold leading-none"><UserCheck className="h-5 w-5 shrink-0" aria-hidden="true" />{t("Venditori")}</h2>
             <CardDescription className="mt-1.5">{t("Chi vende per te e come viene pagato.")}</CardDescription>
             <p className="mt-1 text-xs text-muted-foreground">
               {t("La provvigione di ogni commessa si calcola con il tipo e il valore scritti su ogni venditore. Le «Regole provvigioni» (scaglioni, bonus, penali) per ora servono a provare gli scenari: non cambiano le provvigioni delle commesse.")}
@@ -327,7 +327,7 @@ export function SalespeopleConfig({ soloLettura = false }: { soloLettura?: boole
             <Button onClick={() => setRulesDialogOpen(true)} size="sm" variant="outline" className="w-full sm:w-auto shrink-0">
               <Settings2 className="h-4 w-4 mr-2" aria-hidden="true" />{t("Regole provvigioni")}
             </Button>
-            <NuovoInTestata dati={{ etichetta: t("Nuovo venditore"), onClick: handleCreate, disabled: soloLettura }}>
+            <NuovoInTestata sempre dati={{ etichetta: t("Nuovo venditore"), onClick: handleCreate, disabled: soloLettura }}>
               <Button onClick={handleCreate} size="sm" className="w-full sm:w-auto shrink-0" disabled={soloLettura}>
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />{t("Nuovo venditore")}
               </Button>

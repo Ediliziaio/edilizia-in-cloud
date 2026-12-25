@@ -22,13 +22,11 @@
  */
 
 import { useSearchParams } from "react-router-dom";
-import { Loader2, ChevronDown } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { cn } from "@/lib/utils";
 import { CompanyAccessManager } from "@/components/settings/CompanyAccessManager";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { UsersConfig } from "@/components/settings/UsersConfig";
 import { SalespeopleConfig } from "@/components/settings/SalespeopleConfig";
 import { SubappaltatoriTab } from "@/components/settings/SubappaltatoriTab";
@@ -42,6 +40,7 @@ import Employees from "@/pages/azienda/Employees";
 import SettingsTeams from "@/pages/azienda/settings/SettingsTeams";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type PeopleTab = "utenti" | "accessi-azienda" | "sicurezza-accessi" | "template-permessi" | "dipendenti" | "subappaltatori" | "venditori" | "team" | "commercialista";
@@ -155,83 +154,32 @@ export default function SettingsPeople() {
     canViewAccessSecurity && { tab: "sicurezza-accessi", label: t("Controllo accessi") },
     canManagePermissionTemplates && { tab: "template-permessi", label: t("Modelli di permessi") },
   ] as const).filter(Boolean) as { tab: PeopleTab; label: string }[];
-  const schedaAltro = schedeAltro.find((x) => x.tab === activeTab);
 
   return (
-    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <p className="mb-4 text-sm text-muted-foreground">
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-3">
+      {/* Su telefono la barra c'è solo se non si è bloccati sulla scheda «Utenti»:
+          chi non vede gli utenti ma vede i dipendenti prima restava sulla prima
+          scheda senza modo di cambiarla. */}
+      <BarraImpostazioni schede={isMobile && canViewUsers ? undefined : {
+        label: t("Utenti e permessi"),
+        voci: [
+          ...(canViewUsers ? [{ id: "utenti", label: t("Utenti") }] : []),
+          ...(canViewPeople ? [
+            { id: "dipendenti", label: t("Dipendenti") }, { id: "venditori", label: t("Venditori") },
+            { id: "subappaltatori", label: t("Subappaltatori") }, { id: "team", label: t("Team") },
+          ] : []),
+          ...(canViewUsers ? [{ id: "commercialista", label: t("Commercialista") }] : []),
+        ],
+        scelta: activeTab,
+        onCambia: handleTabChange,
+        menu: { etichetta: t("Altro"), gruppi: [{ voci: schedeAltro.map((x) => ({ id: x.tab, label: x.label })) }], onCambia: handleTabChange },
+      }} />
+      <p className="text-xs text-muted-foreground">
         {activeTab === "utenti" ? t("Chi può entrare nel gestionale, con quali ruoli e permessi. La stessa persona può avere più ruoli.")
           : ["dipendenti", "subappaltatori", "venditori", "team"].includes(activeTab)
             ? t("Organizzazione delle persone e dei team. Gli accessi al gestionale si gestiscono nella scheda Utenti.")
             : t("Deleghe e controlli degli accessi: ogni scheda mantiene i propri permessi.")}
       </p>
-      {/* Su telefono la barra c'è solo se non si è bloccati sulla scheda «Utenti»:
-          chi non vede gli utenti ma vede i dipendenti prima restava sulla prima
-          scheda senza modo di cambiarla. */}
-      <TabsList
-        className={cn(
-          "flex flex-nowrap h-auto gap-1 p-1 w-full sm:w-auto justify-start overflow-x-auto scrollbar-none",
-          canViewUsers && "max-sm:hidden",
-        )}
-      >
-        {canViewUsers && (
-          <TabsTrigger value="utenti" className="shrink-0">{t("Utenti")}</TabsTrigger>
-        )}
-        {canViewPeople && (
-          <TabsTrigger value="dipendenti" className="shrink-0">{t("Dipendenti")}</TabsTrigger>
-        )}
-        {canViewPeople && (
-          <TabsTrigger value="venditori" className="shrink-0">{t("Venditori")}</TabsTrigger>
-        )}
-        {canViewPeople && (
-          <TabsTrigger value="subappaltatori" className="shrink-0">{t("Subappaltatori")}</TabsTrigger>
-        )}
-        {canViewPeople && (
-          <TabsTrigger value="team" className="shrink-0">{t("Team")}</TabsTrigger>
-        )}
-        {canViewUsers && (
-          <TabsTrigger value="commercialista" className="shrink-0">{t("Commercialista")}</TabsTrigger>
-        )}
-        {/* Le linguette di «Altro» restano (nascoste) perché Radix sappia quale
-            scheda è attiva; il menu le apre. */}
-        {canViewUsers && (
-          <TabsTrigger value="accessi-azienda" className="hidden">{t("Da altre aziende")}</TabsTrigger>
-        )}
-        {canViewAccessSecurity && (
-          <TabsTrigger value="sicurezza-accessi" className="hidden">{t("Controllo accessi")}</TabsTrigger>
-        )}
-        {canManagePermissionTemplates && (
-          <TabsTrigger value="template-permessi" className="hidden">{t("Modelli di permessi")}</TabsTrigger>
-        )}
-        {schedeAltro.length > 0 && (
-          // «Altro» prende il nome della scheda aperta quando è una delle sue.
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  schedaAltro && "bg-background text-foreground shadow-sm",
-                )}
-              >
-                {schedaAltro ? schedaAltro.label : t("Altro")}
-                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-[200px]">
-              {schedeAltro.map((x) => (
-                <DropdownMenuItem
-                  key={x.tab}
-                  className={cn(x.tab === activeTab && "font-semibold")}
-                  onSelect={() => handleTabChange(x.tab)}
-                >
-                  {x.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </TabsList>
 
       {canViewUsers && (
         <TabsContent value="utenti">

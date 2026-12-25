@@ -39223,7 +39223,7 @@ const dizionario: Dizionario = {
   "Resta anche {nomi}.": "Rămâne și {nomi}.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "Poate consulta această zonă. Pentru a crea sau modifica, activează și «Modificare».",
   "Accesso e autorizzazioni": "Acces și autorizări",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "Alege cum accesează această persoană și ce date poate folosi. Modificările permisiunilor se salvează împreună din butonul de jos.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "Alege cum accesează această persoană și ce date poate folosi. Modificările permisiunilor se salvează împreună cu «Salvează permisiunile».",
   "1. Tipo di accesso": "1. Tip de acces",
   "Determina l’area di ingresso. Per gli utenti d’ufficio, i dati consentiti si configurano nei permessi.": "Stabilește zona de intrare. Pentru utilizatorii de birou, datele permise se configurează în permisiuni.",
   "Accesso alla piattaforma": "Acces la platformă",

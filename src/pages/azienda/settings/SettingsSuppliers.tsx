@@ -16,6 +16,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { supabase } from "@/integrations/supabase/client";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useToast } from "@/hooks/use-toast";
 import { exportToCSV, exportToXLSX } from "@/lib/csvExport";
 import { categorieFornitore } from "@/lib/fornitori/categorieFornitore";
@@ -27,7 +28,6 @@ import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { RigaNumeri, type MemoriaElenco } from "@/components/suppliers/ElencoFornitoriPezzi";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -787,37 +787,20 @@ export default function SettingsSuppliers() {
         {/* Schede e comandi stanno sempre qui, uguali in ogni scheda: numeri, avvisi ed elenchi
             vengono dopo, così passando da una scheda all'altra non si sposta niente. */}
         <div
-          className={cn("flex min-w-0 items-center justify-between gap-2", telefono && "eic-barra-fissa")}
+          className="contents"
           onClick={(e) => {
             // Con un fornitore aperto, ripremere la scheda già scelta riporta al suo elenco.
             const scheda = (e.target as HTMLElement).closest('[role="tab"][data-state="active"]');
             if (scheda && searchParams.get("fornitore")) cambiaScheda(tab);
           }}
         >
-          <WorkspaceTabs
-            label={t("Fornitori")}
-            selected={tab}
-            items={SCHEDE.map((s) => ({ ...s, label: t(s.label) }))}
-            onCambia={cambiaScheda}
-            className="min-w-0 md:w-auto md:flex-nowrap md:max-[1359px]:[&_svg]:hidden"
-          />
-          <div className="flex shrink-0 items-center gap-2 max-md:hidden">
-            <div>{menuEsporta}</div>
-            {puoModificare && (
-              <NuovoInTestata dati={{ etichetta: t("Nuovo fornitore"), onClick: nuovoFornitore, disabled: suppliersExportIsLoading || suppliersExportIsError }}>
-                <Button
-                  size="sm"
-                  className="max-xl:px-2.5"
-                  disabled={suppliersExportIsLoading || suppliersExportIsError}
-                  onClick={nuovoFornitore}
-                >
-                  <Plus className="h-4 w-4 xl:mr-1" />
-                  <span className="max-xl:sr-only">{t("Nuovo fornitore")}</span>
-                </Button>
-              </NuovoInTestata>
-            )}
-          </div>
+          <BarraImpostazioni schede={{ label: t("Fornitori"), voci: SCHEDE.map((s) => ({ ...s, label: t(s.label) })), scelta: tab, onCambia: cambiaScheda }}>
+            {telefono ? undefined : menuEsporta}
+          </BarraImpostazioni>
         </div>
+        {puoModificare && (
+          <NuovoInTestata sempre dati={{ etichetta: t("Nuovo fornitore"), onClick: nuovoFornitore, disabled: suppliersExportIsLoading || suppliersExportIsError }}>{null}</NuovoInTestata>
+        )}
         <TabsContent value="anagrafica" className="mt-3 space-y-3">
           {suppliersExportIsError && (
             <Alert variant="destructive">

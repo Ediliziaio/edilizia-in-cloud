@@ -204,7 +204,7 @@ export default function SettingsCondizioniModello() {
             {bozza && !archivio.salvaModello.isPending && <kbd className="ml-2 hidden rounded bg-primary-foreground/20 px-1 text-[10px] sm:inline">⌘S</kbd>}
           </Button>
         )}
-        {modificato && <span role="status" className="text-xs font-medium text-amber-700">{t("Modifiche non salvate")}</span>}
+        {modificato && <span role="status" className="text-xs font-medium text-orange-700">{t("Modifiche non salvate")}</span>}
       </div>
       <p className="text-xs text-muted-foreground">
         {collegato ? t("{valore}. I documenti già partiti non cambiano.", { valore: t(DOVE_SI_USA[attiva.ambito]) })
@@ -219,7 +219,7 @@ export default function SettingsCondizioniModello() {
         </div>
       )}
       {conflitto && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-950">
           <span className="min-w-0 flex-1">{t("Qualcun altro ha salvato questo modello mentre scrivevi. Il tuo testo è ancora qui; il suo resta in Cronologia.")}</span>
           <Button size="sm" onClick={() => salva(true)}>{t("Salva il mio")}</Button>
           <Button size="sm" variant="outline" onClick={() => { setBozza(null); setAppena(null); setConflitto(false); recupero.dimentica(); setGiro((g) => g + 1); }}>{t("Carica il suo")}</Button>
@@ -244,7 +244,7 @@ export default function SettingsCondizioniModello() {
               <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{i + 1}.</span>
               <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => setScelta(i)} aria-current={i === scelta}>
                 {c.titolo.trim() || <span className="italic text-muted-foreground">{testoPiano(c.testo).slice(0, 60) || t("Senza titolo")}</span>}
-                {c.vessatoria && <span className="ml-1 text-[10px] font-medium text-amber-700">{t("· a parte")}</span>}
+                {c.vessatoria && <span className="ml-1 text-[10px] font-medium text-orange-700">{t("· a parte")}</span>}
               </button>
               {puoGestire && (
                 <span className="flex shrink-0 opacity-60 group-hover:opacity-100">

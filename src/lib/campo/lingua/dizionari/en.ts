@@ -39130,7 +39130,7 @@ const dizionario: Dizionario = {
   "Resta anche {nomi}.": "{nomi} also remains.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "Can view this area. To create or edit, also turn on «Edit».",
   "Accesso e autorizzazioni": "Access and permissions",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "Choose how this person logs in and which data they can use. Permission changes are saved together with the button at the bottom.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "Choose how this person logs in and which data they can use. Permission changes are saved together with «Save permissions».",
   "1. Tipo di accesso": "1. Access type",
   "Determina l’area di ingresso. Per gli utenti d’ufficio, i dati consentiti si configurano nei permessi.": "Determines the entry area. For office users, the allowed data are set in the permissions.",
   "Accesso alla piattaforma": "Platform access",

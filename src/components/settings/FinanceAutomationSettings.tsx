@@ -1,4 +1,3 @@
-import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +15,7 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import { isValidEmail } from "@/lib/email/preferencesValidators";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { RigaImpostazione, RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
@@ -129,7 +129,10 @@ export function FinanceAutomationSettings() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <BarraImpostazioni>
+        {canEdit && <SalvaImpostazioni modificato={hasChanges} inCorso={saveMutation.isPending} onSalva={salva} etichetta={t("Salva impostazioni")} />}
+      </BarraImpostazioni>
       {!canEdit && (
         <AvvisoSolaLettura>
           {t("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.")}
@@ -142,7 +145,7 @@ export function FinanceAutomationSettings() {
           descrizione={t("I promemoria dei pagamenti in uscita arrivano già in campanella ogni mattina, a chi amministra l'azienda: non dipendono da questa pagina.")}
         >
           {/* Una volta sola, e prima dei comandi: qui si prepara soltanto, non parte niente. */}
-          <p className="bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <p className="bg-orange-50 px-4 py-2 text-xs text-orange-900 dark:bg-orange-950/30 dark:text-orange-200">
             {t("L'invio di queste email non parte ancora da solo: la scelta resta salvata e varrà quando lo attiveremo.")}
           </p>
           <RigaInterruttore
@@ -162,16 +165,6 @@ export function FinanceAutomationSettings() {
               placeholder="admin@azienda.it"
             />
           </RigaImpostazione>
-          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3">
-            <StatoSalvataggio modificato={hasChanges} inCorso={saveMutation.isPending} />
-            <Button size="sm" onClick={salva} disabled={!canEdit || !hasChanges || saveMutation.isPending}>
-              {saveMutation.isPending ? (
-                <><Loader2 className="h-4 w-4 mr-1 animate-spin" /> {t("Salvataggio...")}</>
-              ) : (
-                t("Salva impostazioni")
-              )}
-            </Button>
-          </div>
         </SezioneImpostazione>
       </fieldset>
     </div>

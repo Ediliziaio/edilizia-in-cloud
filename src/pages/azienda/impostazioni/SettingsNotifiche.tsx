@@ -1,4 +1,3 @@
-import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
 /**
  * SettingsNotifiche — quali avvisi ricevo e come arrivano i messaggi automatici.
  *
@@ -33,10 +32,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
-  MessageSquare, Send, Mail, Smartphone, ArrowUp, ArrowDown, Save, Plus, Pause, Play, Trash2,
+  MessageSquare, Send, Mail, Smartphone, ArrowUp, ArrowDown, Plus, Pause, Play, Trash2,
 } from "lucide-react";
 import { BulkScheduleWizard } from "@/components/automazioni/BulkScheduleWizard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { Tabs } from "@/components/ui/tabs";
 import { AmbitoImpostazione, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
@@ -297,8 +298,8 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
 
   if (isLoading) {
     return (
-      <div className="space-y-3 max-w-3xl">
-        <Skeleton className="h-32" />
+      <div className="space-y-3">
+        <Skeleton className="h-12 rounded-2xl" />
         <Skeleton className="h-48" />
       </div>
     );
@@ -310,35 +311,29 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
 
   return (
     // Niente titolo né riquadro informativo: il titolo lo mette il layout delle impostazioni (un solo h1).
-    // Da 768 senza margine proprio né centratura: il margine lo dà la cornice delle impostazioni.
-    <div className="max-w-3xl space-y-4 max-sm:space-y-3">
+    // Il margine lo dà la cornice delle impostazioni.
+    <Tabs value={messaggiAziendali ? "azienda" : "personale"} onValueChange={(v) => cambiaAmbito(v as "personale" | "azienda")} className="space-y-3">
       {soloPersonali && <h1 className="text-xl font-semibold">{t("Notifiche")}</h1>}
-      {isAdmin && <nav aria-label={t("Ambito delle notifiche")} className="flex flex-wrap gap-1.5">
-        <Button className="min-h-11 px-2.5 md:min-h-9" variant={messaggiAziendali ? "ghost" : "secondary"} onClick={() => cambiaAmbito("personale")} aria-pressed={!messaggiAziendali}>{t("Le mie notifiche")}</Button>
-        <Button className="min-h-11 px-2.5 md:min-h-9" variant={messaggiAziendali ? "secondary" : "ghost"} onClick={() => cambiaAmbito("azienda")} aria-pressed={messaggiAziendali}>{t("Messaggi all’azienda")}</Button>
-      </nav>}
-      <div hidden={messaggiAziendali} className="space-y-4">
+      <BarraImpostazioni schede={isAdmin ? {
+        label: t("Ambito delle notifiche"),
+        voci: [{ id: "personale", label: t("Le mie notifiche") }, { id: "azienda", label: t("Messaggi all’azienda") }],
+        scelta: messaggiAziendali ? "azienda" : "personale",
+        onCambia: (v) => cambiaAmbito(v as "personale" | "azienda"),
+      } : undefined}>
+        {!messaggiAziendali && <SalvaImpostazioni modificato={dirty} inCorso={saveMut.isPending} onSalva={() => saveMut.mutate()} etichetta={t("Salva preferenze")} />}
+      </BarraImpostazioni>
+      {/* Da computer: gli avvisi a sinistra, orari e canali a destra. */}
+      <div hidden={messaggiAziendali} className="space-y-3 xl:grid xl:grid-cols-2 xl:items-start xl:gap-3 xl:space-y-0">
       {/* 1 · Avvisi: la campanella e le email delle attività. Si salvano da soli. */}
       <AvvisiPerEvento evidenziata={evidenziata === "avvisi"} />
 
-      {/* Orari di silenzio e canali si salvano insieme, col pulsante: la barra resta in vista mentre si scorre. */}
-      <fieldset disabled={saveMut.isPending} className="m-0 min-w-0 space-y-4 border-0 p-0 max-sm:space-y-3">
-        <div className="settings-save-bar sticky top-2 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
-          <p className="text-xs text-muted-foreground max-sm:hidden">{t("Orari di silenzio e canali si salvano con il pulsante.")}</p>
-          <div className="ml-auto flex items-center gap-3 max-sm:flex-wrap max-sm:justify-end max-sm:gap-2">
-            <StatoSalvataggio modificato={dirty} inCorso={saveMut.isPending} />
-            <Button size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending || !dirty} className="gap-2">
-              <Save className="h-4 w-4" />
-              {saveMut.isPending ? t("Salvataggio...") : t("Salva preferenze")}
-            </Button>
-          </div>
-        </div>
-
+      {/* Orari di silenzio e canali si salvano insieme, col pulsante nella barra. */}
+      <fieldset disabled={saveMut.isPending} className="m-0 min-w-0 space-y-3 border-0 p-0">
         {/* 2 · Orari di silenzio */}
         <SezioneImpostazione
           id="orari-di-silenzio"
           titolo={t("Orari di silenzio")}
-          descrizione={t("In questi orari non arrivano avvisi sul telefono né messaggi automatici. Lascia vuoto per riceverli sempre.")}
+          descrizione={<>{t("In questi orari non arrivano avvisi sul telefono né messaggi automatici. Lascia vuoto per riceverli sempre.")} <span className="max-sm:hidden">{t("Orari di silenzio e canali si salvano con il pulsante.")}</span></>}
           ambito={<AmbitoImpostazione>{t("Per te")}</AmbitoImpostazione>}
           evidenziata={evidenziata === "orari-di-silenzio"}
         >
@@ -578,6 +573,6 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
         open={bulkWizardOpen}
         onClose={() => setBulkWizardOpen(false)}
       />}
-    </div>
+    </Tabs>
   );
 }

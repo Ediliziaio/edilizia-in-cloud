@@ -39130,7 +39130,7 @@ const dizionario: Dizionario = {
   "Resta anche {nomi}.": "بيفضل كمان {nomi}.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "يقدر يتصفح القسم ده. عشان يعمل أو يعدّل، شغّل كمان «تعديل».",
   "Accesso e autorizzazioni": "الدخول والصلاحيات",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "اختار الشخص ده بيدخل إزاي وإيه البيانات اللي يقدر يستخدمها. تعديلات الصلاحيات بتتحفظ مع بعض من الزرار اللي تحت.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "اختار الشخص ده بيدخل إزاي وإيه البيانات اللي يقدر يستخدمها. تعديلات الصلاحيات بتتحفظ مع بعض من «احفظ الصلاحيات».",
   "1. Tipo di accesso": "1. نوع الدخول",
   "Determina l’area di ingresso. Per gli utenti d’ufficio, i dati consentiti si configurano nei permessi.": "بيحدد القسم اللي بيدخل عليه. لمستخدمين المكتب، البيانات المسموحة بتتظبط في الصلاحيات.",
   "Accesso alla piattaforma": "الدخول على المنصة",

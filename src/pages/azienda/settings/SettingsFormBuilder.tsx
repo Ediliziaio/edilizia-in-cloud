@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
@@ -48,6 +48,7 @@ import {
   verticalListSortingStrategy,
   arrayMove,
 } from "@dnd-kit/sortable";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type FormSavePayload = Partial<LeadForm> & { id: string };
@@ -168,7 +169,7 @@ function FormsList({
           <h2 className="text-lg font-semibold">{t("I tuoi moduli")}</h2>
           <p className="text-sm text-muted-foreground">{t("Chi compila un modulo diventa un contatto nel CRM.")}</p>
         </div>
-        <NuovoInTestata dati={{ etichetta: t("Nuovo modulo"), onClick: onCreate, disabled: !canEdit }}>
+        <NuovoInTestata sempre dati={{ etichetta: t("Nuovo modulo"), onClick: onCreate, disabled: !canEdit }}>
           <Button size="sm" onClick={onCreate} className="gap-1.5 max-md:h-11 max-sm:w-full" disabled={!canEdit}>
             <Plus className="h-3.5 w-3.5" /> {t("Nuovo modulo")}
           </Button>
@@ -537,6 +538,7 @@ export default function SettingsFormBuilder() {
   const { forms, isLoading, isError, error, refetch, editingForm, setEditingForm, createForm, updateForm, deleteForm, togglePublish } = useFormBuilder();
   const permissions = usePermissions();
   const canEdit = permissions.isAdmin || permissions.canEditSettingsCustomization;
+  const [scheda, setScheda] = useState("forms");
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newSlug, setNewSlug] = useState("");
@@ -576,11 +578,16 @@ export default function SettingsFormBuilder() {
   }
 
   return (
-    <Tabs defaultValue="forms" className="space-y-4">
-      <TabsList>
-        <TabsTrigger value="forms" className="max-md:min-h-11">{t("Moduli")}</TabsTrigger>
-        <TabsTrigger value="tracking" className="max-md:min-h-11">{t("Da dove arrivano i contatti")}</TabsTrigger>
-      </TabsList>
+    <Tabs value={scheda} onValueChange={setScheda} className="space-y-3">
+      <BarraImpostazioni schede={{
+        label: t("I tuoi moduli"),
+        voci: [
+          { id: "forms", label: t("Moduli") },
+          { id: "tracking", label: t("Da dove arrivano i contatti") },
+        ],
+        scelta: scheda,
+        onCambia: setScheda,
+      }} />
 
       <TabsContent value="forms">
         {isError ? (

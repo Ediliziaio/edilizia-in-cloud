@@ -11,7 +11,7 @@ export default function SettingsDaApprovare() {
   const companyId = effectiveCompany?.id ?? null;
   if (!companyId) return null;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="space-y-3">
       <PausaCollegamentiAi companyId={companyId} ambito="azienda" />
       <ApprovazioniAgente companyId={companyId} ambito="azienda" />
     </div>

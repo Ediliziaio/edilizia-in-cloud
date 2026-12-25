@@ -18,8 +18,8 @@ const TONI: Record<TonoStato, { riquadro: string; punto: string }> = {
     punto: "bg-emerald-600",
   },
   attenzione: {
-    riquadro: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200",
-    punto: "bg-amber-600",
+    riquadro: "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200",
+    punto: "bg-orange-600",
   },
   spento: { riquadro: "border-border bg-muted/50 text-foreground/75", punto: "bg-muted-foreground/60" },
 };
@@ -37,7 +37,7 @@ export function EtichettaStato({ tono, children }: { tono: TonoStato; children: 
 /** Un problema da sistemare: cosa è successo e il pulsante per rimediare. */
 export function AvvisoDaSistemare({ titolo, children, azione }: { titolo: ReactNode; children?: ReactNode; azione?: ReactNode }) {
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-300 bg-orange-50 p-3 text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-100">
       <div className="min-w-0 flex-1 basis-56">
         <p className="text-sm font-medium">{titolo}</p>
         {children && <p className="mt-0.5 text-sm opacity-90">{children}</p>}

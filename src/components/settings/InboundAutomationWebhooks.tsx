@@ -143,11 +143,11 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
   return (
     <section className="space-y-4" aria-labelledby="inbound-webhook-heading">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 max-w-2xl">
+        <div className="min-w-0">
           <h2 id="inbound-webhook-heading" className="text-lg font-semibold">{t("Ricevi da un altro programma")}</h2>
           <p className="text-sm text-muted-foreground">{t("Un sito, una landing o un altro servizio manda qui i suoi dati e fa partire una tua automazione.")}</p>
         </div>
-        <Button size="sm" className="h-9 shrink-0 self-start" disabled={!canManage || ingressi.isLoading || ingressi.isError} onClick={() => setModulo("nuovo")}>
+        <Button size="sm" variant="outline" className="h-9 shrink-0 self-start" disabled={!canManage || ingressi.isLoading || ingressi.isError} onClick={() => setModulo("nuovo")}>
           <Plus className="mr-2 h-4 w-4" />{t("Crea un ingresso")}
         </Button>
       </div>
@@ -194,7 +194,7 @@ export function InboundAutomationWebhooks({ companyId, canManage }: { companyId:
                       onCheckedChange={() => void esegui({ action: "toggle", id: e.id, is_active: !e.is_active })} />
                   </div>
                   {!flussi.isLoading && !flussi.isError && flusso?.status !== "published" && (
-                    <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-400">
+                    <p className="flex items-start gap-2 text-xs text-orange-700 dark:text-orange-400">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       {flusso ? t("L'automazione è in bozza: i dati arrivano, ma finché non la pubblichi non parte.") : t("L'automazione non c'è più: i dati vengono rifiutati.")}
                     </p>

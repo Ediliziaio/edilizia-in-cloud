@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import {
   profili,
   pannelli,
@@ -36,11 +37,16 @@ function Scelte({
 }) {
   const [cfg, set] = useState(initial);
   return (
+    <div className="space-y-3">
+    {cfg.admin && (
+      <BarraImpostazioni>
+        <SalvaImpostazioni modificato={JSON.stringify(cfg) !== JSON.stringify(initial)} inCorso={pending} onSalva={() => submit(cfg)} etichetta="Salva per l’azienda" disabled={pending} />
+      </BarraImpostazioni>
+    )}
     <fieldset
       disabled={!cfg.admin || pending}
-      className="max-w-3xl space-y-5 rounded-xl border bg-background p-5 text-sm"
+      className="space-y-4 rounded-xl border bg-card p-4 text-sm"
     >
-      <h2 className="text-lg font-semibold">Programmazione operativa</h2>
       <label className="flex items-center gap-2">
         <input
           type="checkbox"
@@ -87,6 +93,7 @@ function Scelte({
           scegli Ibrida o Tradizionale. Con Manuale parti da una giornata vuota.
           Puoi cambiare in seguito senza perdere le giornate salvate.
         </p>
+        <div className="grid gap-3 lg:grid-cols-2">
         <label className="grid gap-1">
           Come vuoi programmare?
           <select
@@ -119,7 +126,8 @@ function Scelte({
             <option value="ibrida">Ibrida · suggerimenti separati</option>
           </select>
         </label>
-        <fieldset className="grid gap-2 sm:grid-cols-2">
+        </div>
+        <fieldset className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           <legend className="mb-2 font-medium">Pannelli visibili</legend>
           {(Object.keys(pannelli) as Pannello[]).map((k) => (
             <label key={k} className="flex items-center gap-2">
@@ -160,11 +168,8 @@ function Scelte({
           </small>
         </label>
       )}
-      {cfg.admin ? (
-        <Button onClick={() => submit(cfg)}>Salva per l’azienda</Button>
-      ) : (
-        <p>Solo un amministratore può cambiare le preferenze.</p>
-      )}
+      {!cfg.admin && <p>Solo un amministratore può cambiare le preferenze.</p>}
     </fieldset>
+    </div>
   );
 }

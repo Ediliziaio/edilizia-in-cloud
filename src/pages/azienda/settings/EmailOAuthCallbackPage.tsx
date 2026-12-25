@@ -135,7 +135,7 @@ export default function EmailOAuthCallbackPage() {
                 {t("{email} è ora collegato.", { email: emailAddress ?? "" })}
               </p>
               {altraCasella ? (
-                <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                <p role="alert" className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900">
                   Volevi ricollegare {attesa}: hai scelto un altro account, quindi quella casella è ancora ferma.
                 </p>
               ) : (

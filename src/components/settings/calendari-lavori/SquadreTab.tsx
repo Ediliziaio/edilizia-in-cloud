@@ -62,7 +62,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const STATO_CLASSE: Record<StatoSyncSquadra, string> = {
   non_collegata: "bg-muted text-muted-foreground",
-  disattivata: "bg-amber-100 text-amber-800",
+  disattivata: "bg-orange-100 text-orange-800",
   errore: "bg-red-100 text-red-800",
   attiva: "bg-emerald-100 text-emerald-800",
 };
@@ -156,7 +156,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
         <p className="hidden text-sm text-muted-foreground sm:block">
           {t("Calendari delle squadre interne ed esterne. Componenti e responsabile delle interne si gestiscono in Manodopera e Mezzi.")}
         </p>
-        <NuovoInTestata dati={{ etichetta: t("Nuova squadra esterna"), onClick: () => { setInModifica(null); setDialogOpen(true); }, disabled: !canWrite }}>
+        <NuovoInTestata sempre dati={{ etichetta: t("Nuova squadra esterna"), onClick: () => { setInModifica(null); setDialogOpen(true); }, disabled: !canWrite }}>
           <Button
             disabled={!canWrite}
             onClick={() => {

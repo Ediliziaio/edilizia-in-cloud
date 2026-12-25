@@ -35,7 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, AlertTriangle, Save, Info, Mail, Megaphone } from "lucide-react";
+import { Loader2, AlertTriangle, Info, Mail, Megaphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   AmbitoImpostazione,
@@ -53,6 +53,7 @@ import {
   isValidLogoUrl,
   isValidUnsubscribeFooter,
 } from "@/lib/email/preferencesValidators";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -430,21 +431,20 @@ export default function SettingsEmailPreferences({
       conVia: true,
     }),
   ];
-  const testoStato = saveMutation.isPending
-    ? t("Salvataggio…")
-    : dirty
-      ? motivoNonSalva ?? t("Modifiche non salvate")
-      : t("Nessuna modifica da salvare");
 
   return (
-    // Tutta la larghezza (fino a 1600px): le sezioni stanno affiancate invece di lasciare metà pagina vuota.
-    <div className="max-w-[1600px] space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">{t("Mittente e aspetto delle email")}</h2>
-        <p className="text-sm text-muted-foreground max-sm:hidden">
-          {t("Chi vede il cliente come mittente, da quale dominio parte ogni tipo di email e che aspetto hanno.")}
-        </p>
-      </div>
+    // Tutta la larghezza: le sezioni stanno affiancate invece di lasciare metà pagina vuota.
+    <div className="space-y-3">
+      <BarraImpostazioni>
+        {puoModificare && (
+          <SalvaImpostazioni modificato={dirty} inCorso={saveMutation.isPending} descrizione={dirty ? motivoNonSalva ?? undefined : undefined}
+            onSalva={() => saveMutation.mutate(form)} onAnnulla={() => setModifiche({})} annulla={t("Annulla modifiche")}
+            etichetta={t("Salva preferenze")} disabled={!canSave || saveMutation.isPending} />
+        )}
+      </BarraImpostazioni>
+      <p className="text-xs text-muted-foreground max-sm:hidden">
+        {t("Chi vede il cliente come mittente, da quale dominio parte ogni tipo di email e che aspetto hanno.")}
+      </p>
 
       {!puoModificare && (
         <Alert>
@@ -471,7 +471,7 @@ export default function SettingsEmailPreferences({
                 </Badge>
               </div>
               <p className="truncate text-xs text-muted-foreground" title={c.mittente}>{c.mittente}</p>
-              {c.nota && <p className="text-xs text-amber-700 dark:text-amber-400">{t(c.nota)}</p>}
+              {c.nota && <p className="text-xs text-orange-700 dark:text-orange-400">{t(c.nota)}</p>}
             </div>
           </div>
         ))}
@@ -719,37 +719,6 @@ export default function SettingsEmailPreferences({
             />
           </div>
         </SezioneImpostazione>
-
-        {/* Lo stato lo legge sempre il lettore di schermo; la barra si vede solo con modifiche da salvare. */}
-        <p role="status" className="sr-only">{testoStato}</p>
-
-        {/* ─── Barra di salvataggio: compare solo con modifiche non salvate ─── */}
-        {puoModificare && (dirty || saveMutation.isPending) && (
-          <div className="sticky bottom-2 max-md:bottom-20 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-lg backdrop-blur">
-            <p
-              aria-hidden="true"
-              className={cn(
-                "min-w-0 flex-1 text-sm",
-                motivoNonSalva && !saveMutation.isPending ? "font-medium text-destructive" : "text-amber-700 dark:text-amber-400",
-              )}
-            >
-              {saveMutation.isPending ? t("Salvataggio…") : motivoNonSalva ?? t("Hai modifiche non salvate")}
-            </p>
-            <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
-              <Button size="sm" variant="outline" className="h-11 sm:h-9" onClick={() => setModifiche({})} disabled={saveMutation.isPending}>
-                {t("Annulla modifiche")}
-              </Button>
-              <Button size="sm" className="h-11 flex-1 sm:h-9 sm:flex-none" onClick={() => saveMutation.mutate(form)} disabled={!canSave || saveMutation.isPending}>
-                {saveMutation.isPending ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="mr-2 h-4 w-4" />
-                )}
-                {t("Salva preferenze")}
-              </Button>
-            </div>
-          </div>
-        )}
       </fieldset>
     </div>
   );

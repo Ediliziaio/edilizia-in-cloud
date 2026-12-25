@@ -761,13 +761,13 @@ export default function AIPersonasSessionsTab() {
         )}
 
         {catalogoNonLetto && personas.length === 0 && !sessionsQ.isError && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-orange-50 px-4 py-3 text-sm text-orange-900">
             <span>{t("Non riesco a leggere i nomi degli assistenti.")}</span>
             <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => void rileggiCatalogo()}>{t("Riprova")}</Button>
           </div>
         )}
         {sessionsQ.isError && allSessions.length === 0 && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-orange-50 px-4 py-3 text-sm text-orange-900">
             <span>{t("Non riesco a leggere le conversazioni in questo momento.")}</span>
             <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => void sessionsQ.refetch()}>{t("Riprova")}</Button>
           </div>
@@ -801,7 +801,7 @@ export default function AIPersonasSessionsTab() {
           ))
         )}
         {isFetchNextPageError && !isFetchingNextPage && (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 bg-orange-50 px-4 py-3 text-sm text-orange-900">
             <span>{t("Non riesco a leggere le conversazioni in questo momento.")}</span>
             <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => void fetchNextPage()}>{t("Riprova")}</Button>
           </div>
@@ -892,7 +892,7 @@ export default function AIPersonasSessionsTab() {
                   {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
                 </div>
               ) : messaggiNonLetti && messagesForOpenSession.length === 0 ? (
-                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">
                   <span>{t("Non riesco a leggere i messaggi in questo momento.")}</span>
                   <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => void rileggiMessaggi()}>{t("Riprova")}</Button>
                 </div>

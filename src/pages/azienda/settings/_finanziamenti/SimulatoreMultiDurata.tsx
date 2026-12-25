@@ -173,7 +173,7 @@ export function SimulatoreMultiDurata({
                           {isInterp && (
                             <Badge
                               variant="outline"
-                              className="bg-amber-50 text-amber-800 border-amber-200 text-xs"
+                              className="bg-orange-50 text-orange-800 border-orange-200 text-xs"
                             >
                               {t("calcolato tra due righe")}
                             </Badge>

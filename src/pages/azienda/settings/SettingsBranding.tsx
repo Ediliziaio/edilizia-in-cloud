@@ -45,7 +45,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -53,7 +53,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Loader2, Upload, Lock, HeadphonesIcon, Copy,
-  CheckCircle2, RefreshCw, FileText, Wand2, Monitor, LogIn, Save,
+  CheckCircle2, RefreshCw, FileText, Wand2, Monitor, LogIn,
 } from "lucide-react";
 import { LogoUploader } from "@/components/settings/LogoUploader";
 import { ModelliDelMarchio } from "@/components/settings/ModelliDelMarchio";
@@ -64,6 +64,7 @@ import { campiMarginiModificati } from "@/lib/impostazioni/salvataggioMargini";
 import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
 import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -142,7 +143,7 @@ function RigaImmagine({ titolo, descrizione, url, scura = false, vuota, nota, ch
       <div className="min-w-0 flex-1 basis-40">
         <h3 className="text-sm font-medium leading-snug">{titolo}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">{descrizione}</p>
-        {nota && <p className="mt-0.5 text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="mt-0.5 text-xs text-orange-700">{nota}</p>}
       </div>
       <div className="flex items-center gap-1">{children}</div>
     </div>
@@ -360,7 +361,7 @@ function AnteprimaPiattaforma({
           : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
       )}
       {conSecondario && isValidHexColor(primary) && coloriSiConfondono(primary, secondary) && (
-        <p role="status" className="text-[11px] text-amber-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
+        <p role="status" className="text-[11px] text-orange-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
       )}
     </div>
   );
@@ -888,8 +889,6 @@ export default function SettingsBranding() {
   const standardColors = personalizzaAperto !== companyId && !form.brand_secondary_color && usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
   const nomeRiservato = SOTTODOMINI_RISERVATI.has(subdomain);
   const sottodominioNonValido = subdomain.length > 0 && (!isValidSubdomain(subdomain) || nomeRiservato);
-  // La barra «Salva marchio» si accende solo quando c'è qualcosa da salvare (sul telefono prima non si vede).
-  const barraInUso = isDirty || syncNeeded || saving;
 
   return (
     <div className="space-y-4">
@@ -958,45 +957,37 @@ export default function SettingsBranding() {
               <span>{t("Immagini salvate nell'azienda. La pagina di accesso deve ancora essere aggiornata.")}</span>
               <Button size="sm" variant="outline" className="max-md:h-11" disabled={!canEdit} onClick={retryImageSync}>{t("Riprova sincronizzazione immagini")}</Button>
             </AlertDescription></Alert>}
+            <BarraImpostazioni schede={{
+              label: t("Marchio personalizzato"),
+              voci: [
+                { id: "aspetto", label: t("Aspetto") },
+                { id: "indirizzo", label: t("Indirizzo web") },
+              ],
+              scelta: scheda,
+              onCambia: cambiaScheda,
+            }}>
+              {/* «Salva marchio» serve solo ad «Aspetto». */}
+              {scheda === "aspetto" && (
+                <SalvaImpostazioni
+                  modificato={isDirty || syncNeeded}
+                  inCorso={saving}
+                  descrizione={syncNeeded && !isDirty ? t("Marchio salvato. La pagina di accesso non è ancora aggiornata: riprova.") : undefined}
+                  onSalva={handleSave}
+                  onAnnulla={resetForm}
+                  annulla={t("Annulla modifiche")}
+                  etichetta={syncNeeded && !isDirty ? t("Riprova sincronizzazione") : t("Salva marchio")}
+                  disabled={!canEdit || (!isDirty && !syncNeeded) || saving}
+                />
+              )}
+            </BarraImpostazioni>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               <div className="mr-auto flex items-center gap-2">
                 <h2 className="text-base font-semibold">{t("Marchio personalizzato")}</h2>
                 <Badge variant="outline" className="font-normal text-muted-foreground">{wlGate.isIncludedInPlan ? t("Incluso nel piano") : t("Attivo")}</Badge>
               </div>
-              <TabsList>
-                <TabsTrigger value="aspetto">{t("Aspetto")}</TabsTrigger>
-                <TabsTrigger value="indirizzo">{t("Indirizzo web")}</TabsTrigger>
-              </TabsList>
             </div>
 
             <TabsContent value="aspetto" className="mt-0 space-y-4">
-              {/* «Salva marchio» resta in vista mentre si scorre (prima era in fondo alla pagina, anche sotto «Indirizzo web»
-                  dove non serve). In alto e non in basso: da telefono la barra di navigazione galleggia sul fondo. */}
-              <div
-                className={cn(
-                  "flex flex-wrap items-center justify-end gap-3 px-4 py-3",
-                  // Da computer il posto resta: comparendo, la barra spostava tutta la pagina sotto il mouse.
-                  barraInUso ? "settings-save-bar" : "border border-transparent max-sm:hidden",
-                )}
-              >
-                <p role="status" className="mr-auto min-w-0 text-xs max-sm:basis-full">
-                  {isDirty ? (
-                    <span className="text-amber-700">{t("Modifiche non salvate")}</span>
-                  ) : syncNeeded ? (
-                    <span className="text-amber-700">{t("Marchio salvato. La pagina di accesso non è ancora aggiornata: riprova.")}</span>
-                  ) : (
-                    <span className="text-muted-foreground">{t("Nessuna modifica da salvare")}</span>
-                  )}
-                </p>
-                <Button size="sm" variant="outline" onClick={resetForm} className="max-md:h-11" disabled={!canEdit || !isDirty || saving}>
-                  {t("Annulla modifiche")}
-                </Button>
-                <Button onClick={handleSave} disabled={!canEdit || (!isDirty && !syncNeeded) || saving} size="sm" className="max-md:h-11">
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" aria-hidden="true" />}
-                  {syncNeeded && !isDirty ? t("Riprova sincronizzazione") : t("Salva marchio")}
-                </Button>
-              </div>
-
               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
                 {/* 1 · COLORI — si sceglie UN colore (o si prende dal logo) e il resto si ricava da solo. */}
                 <SezioneImpostazione

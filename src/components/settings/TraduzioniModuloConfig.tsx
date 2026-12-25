@@ -85,7 +85,7 @@ export function TraduzioniModuloConfig({ companyId, schema, bloccato, onChange }
         )}
       </div>
       {spazio >= 70 && (
-        <p className={`text-xs ${spazio >= 100 ? "text-rose-600" : "text-amber-700 dark:text-amber-400"}`}>
+        <p className={`text-xs ${spazio >= 100 ? "text-rose-600" : "text-orange-700 dark:text-orange-400"}`}>
           {spazio >= 100
             ? t("Il modello non si salva: le traduzioni non ci stanno. Togli qualche lingua, qualche opzione o qualche campo.")
             : t("Spazio usato dal modello: {n}%. Con tante opzioni tradotte si arriva al limite.", { n: spazio })}
