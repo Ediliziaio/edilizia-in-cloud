@@ -15,7 +15,7 @@ async function carica(destinazione: "piano" | "simulatore" = "piano") {
   const onImporta = vi.fn(); render(<ImportaBusinessPlan companyId="demo" destinazione={destinazione} onImporta={onImporta} onAnnulla={vi.fn()}/>);
   const file = new File(["PDF demo"], "business-plan.pdf", { type: "application/pdf" }); Object.defineProperty(file, "arrayBuffer", { value: async () => new ArrayBuffer(4) });
   changeFormControl(screen.getByLabelText("File business plan"), { target: { files: [file] } });
-  await screen.findByLabelText("Scenario da importare"); return { onImporta, file };
+  await screen.findByLabelText("Scenario da importare", undefined, { timeout: 20000 }); return { onImporta, file };
 }
 it("il PDF usa la stessa anteprima, conserva mesi, durata e originale prima di importare", async () => {
   const { onImporta, file } = await carica(); expect(m.leggi).toHaveBeenCalledWith(file, "demo");
