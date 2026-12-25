@@ -88,7 +88,7 @@ export function FlowBuilderHeader({
         onClick={() => onBack ? onBack() : navigate(`${routePrefix}/automazioni`)}
       >
         <ArrowLeft className="h-4 w-4" />
-        <span className="max-lg:sr-only text-xs">{tr("Flussi")}</span>
+        <span className="max-lg:sr-only text-xs">{tr("Automazioni")}</span>
       </Button>
 
       <div className="h-5 w-px bg-border shrink-0" />
@@ -203,12 +203,12 @@ export function FlowBuilderHeader({
           {isPublished ? (
             <>
               <Pause className="h-3.5 w-3.5" />
-              {tr("Metti in bozza")}
+              {tr("Spegni")}
             </>
           ) : (
             <>
               <Play className="h-3.5 w-3.5" />
-              {tr("Pubblica")}
+              {tr("Accendi")}
             </>
           )}
         </Button>

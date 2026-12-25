@@ -198,7 +198,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
         )}
         {results.length > 0 && <div className="max-h-48 space-y-2 overflow-y-auto" aria-live="polite">
           {results.map(r => <div key={r.id} className="rounded-lg border p-3 text-sm">
-            <div className="flex items-center gap-2 font-medium">{r.matched ? <CheckCircle className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-amber-600" />}{r.label}</div>
+            <div className="flex items-center gap-2 font-medium">{r.matched ? <CheckCircle className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-orange-600" />}{r.label}</div>
             <p className="mt-1 text-xs text-muted-foreground">{r.detail}</p>
           </div>)}
         </div>}

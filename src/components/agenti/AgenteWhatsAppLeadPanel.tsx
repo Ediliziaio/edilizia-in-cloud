@@ -217,7 +217,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
       </CardHeader>
       <CardContent className="space-y-3">
         {stato !== "attivo" && (
-          <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 flex items-center justify-between gap-3">
+          <div className="rounded-md border border-orange-200 bg-orange-50 p-3 text-xs text-orange-800 flex items-center justify-between gap-3">
             <span>{t("Prima di attivare, salva un numero per i lead e un calendario attivo.")}</span>
             <Button size="sm" variant="outline" onClick={() => attiva.mutate()} disabled={attiva.isPending || !numeroCollegato || !iniziale.calendario_id || !dati?.calendari.some(c=>c.id===iniziale.calendario_id)}>
               {attiva.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Attiva l'agente")}
@@ -243,7 +243,7 @@ export function AgenteWhatsAppLeadPanel({ agentId, companyId, toolsConfig, stato
                 </SelectContent>
               </Select>
               {numeroScelto && numeroScelto.purpose !== "lead" && (
-                <p className="text-xs text-amber-700 mt-1">
+                <p className="text-xs text-orange-700 mt-1">
                   {t("Questo numero non è impostato come «Lead»: l'agente risponde solo sui numeri lead.")}
                 </p>
               )}

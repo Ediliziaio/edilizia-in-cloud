@@ -590,7 +590,7 @@ function TemplateMessaggioPicker({
         {haOggetto ? tr("Sovrascrive oggetto e messaggio. Poi personalizzalo come vuoi.") : tr("Sovrascrive il messaggio. Poi personalizzalo come vuoi.")}
       </p>
       {buchi.length > 0 && (
-        <p className="text-[11px] font-medium text-amber-600">
+        <p className="text-[11px] font-medium text-orange-600">
           {tr(buchi.length === 1 ? "Attenzione: {campi} non esiste e verrà sostituita con uno spazio vuoto nel messaggio inviato." : "Attenzione: {campi} non esistono e verranno sostituite con uno spazio vuoto nel messaggio inviato.", { campi: buchi.map((b) => `{{contatto.${b}}}`).join(", ") })}
         </p>
       )}

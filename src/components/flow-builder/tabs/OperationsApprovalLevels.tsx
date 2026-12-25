@@ -18,7 +18,7 @@ export function OperationsApprovalLevels({ levels, approvers = [], ready, availa
     <div><h4 className="text-sm font-medium">{t("Una persona o più passaggi?")}</h4><p className="mt-1 text-xs text-muted-foreground">{t("Con più passaggi, ogni persona approva dopo la precedente. L’azione parte solo dopo l’ultima conferma. Un rifiuto la ferma.")}</p></div>
     {!editing && <>
       {levels ? <ol className="space-y-1 text-sm">{levels.map((level, index) => <li key={index}><span className="font-medium">{index + 1}. {level.label}</span> · {ready ? name(level.approver_id) || t("Persona non più verificabile") : t("Verifica della persona…")}</li>)}</ol> : <p className="text-xs text-muted-foreground">{t("Al momento basta una sola persona autorizzata.")}</p>}
-      {!available && levels && <p role="status" className="text-xs text-amber-800">{t("Questi passaggi richiedono un backend compatibile. Le scelte sono conservate.")}</p>}
+      {!available && levels && <p role="status" className="text-xs text-orange-800">{t("Questi passaggi richiedono un backend compatibile. Le scelte sono conservate.")}</p>}
       <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={disabled || !ready || !available} onClick={edit}>{t(levels ? "Modifica i passaggi" : "Richiedi più approvazioni")}</Button>
         {levels && <Button type="button" size="sm" variant="ghost" disabled={disabled || !ready || !available} onClick={() => onChange(undefined)}>{t("Torna alla sola prima persona")}</Button>}
       </div>

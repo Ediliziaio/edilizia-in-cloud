@@ -114,11 +114,11 @@ export function CreditiTab({days,periodo}:{days:number;periodo:(n:number)=>void}
   const estConversations = estimateConversationsRemaining(balance, avgCostPerMin, 5);
 
   const balanceColor = blocked || balance <= 0 ? "text-destructive"
-    : balance <= (credits?.alert_threshold_eur ?? 5) ? "text-amber-500"
+    : balance <= (credits?.alert_threshold_eur ?? 5) ? "text-orange-500"
     : "text-primary";
 
   const borderColor = blocked || balance <= 0 ? "border-destructive"
-    : balance <= (credits?.alert_threshold_eur ?? 5) ? "border-amber-500"
+    : balance <= (credits?.alert_threshold_eur ?? 5) ? "border-orange-500"
     : "border-primary";
 
   const topupAmount = selectedAmount ?? (customAmount ? parseFloat(customAmount) : 0);
@@ -366,7 +366,7 @@ export function CreditiTab({days,periodo}:{days:number;periodo:(n:number)=>void}
               <span>{tr("Uscite")} <b>{importoAI(estratto.uscite)}</b></span>
               <span>{tr("Saldo finale")} <b>{importoAI(estratto.fine)}</b></span>
             </div>}
-            {!estratto?.continuo && <p className="text-xs text-amber-700">{tr("Saldi non consecutivi. Verifica l’ordine dei movimenti e le eventuali rettifiche.")}</p>}
+            {!estratto?.continuo && <p className="text-xs text-orange-700">{tr("Saldi non consecutivi. Verifica l’ordine dei movimenti e le eventuali rettifiche.")}</p>}
             <div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={!pagina} onClick={()=>vai(pagina-1)}>{tr("Precedente")}</Button>{pagina+1}<Button variant="outline" size="sm" disabled={righe.length<=50} onClick={()=>vai(pagina+1)}>{tr("Successiva")}</Button></div>
           </CardHeader>
           <CardContent>
@@ -478,6 +478,6 @@ function SogliaVoce({id,nome,periodo,spesa}:{id:string;nome:string;periodo:strin
       }}/>
     </label>
     {errore && <span>{tr("Non salvata")}</span>}
-    {quota>=0.8 && <span role="status" className={quota>=1?"text-destructive":"text-amber-700"}>{Math.floor(quota*100)}% · {tr(quota>=1?"Soglia raggiunta":"Attenzione")}</span>}
+    {quota>=0.8 && <span role="status" className={quota>=1?"text-destructive":"text-orange-700"}>{Math.floor(quota*100)}% · {tr(quota>=1?"Soglia raggiunta":"Attenzione")}</span>}
   </div>;
 }

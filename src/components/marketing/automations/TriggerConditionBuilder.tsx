@@ -121,7 +121,7 @@ export function TriggerConditionBuilder({ triggerCategory, filters, onChange, er
         {filters.logic === "OR" ? t("Il flusso parte se almeno una condizione è vera.") : t("Il flusso parte solo se tutte le condizioni sono vere.")}
         {" "}{t("Date e giorni sono valutati nel fuso orario del flusso (predefinito: Italia).")}
       </p>
-      {filterErrors(filters).length > 0 && <p role="status" className="text-xs text-amber-700">{t("Completa i filtri evidenziati prima di pubblicare.")}</p>}
+      {filterErrors(filters).length > 0 && <p role="status" className="text-xs text-orange-700">{t("Completa i filtri evidenziati prima di pubblicare.")}</p>}
       {filters.conditions.map((item, index) => (
         <div key={isConditionGroup(item) ? item.id : (item as TriggerCondition).id}>
           {index > 0 && (
@@ -295,7 +295,7 @@ function ConditionRow({
           companyId={companyId}
         />
       )}
-      {validationError && <p className="text-[11px] text-amber-700" role="status">{validationError}</p>}
+      {validationError && <p className="text-[11px] text-orange-700" role="status">{validationError}</p>}
     </div>
   );
 }

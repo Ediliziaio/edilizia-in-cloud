@@ -1,3 +1,4 @@
+import { BulkScheduleWizard } from "@/components/automazioni/BulkScheduleWizard";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,7 +9,6 @@ import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { withClientTimeout, retryListQuery } from "@/lib/query-timeout";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,18 +26,21 @@ import { cn } from "@/lib/utils";
 import {
   Zap, Plus, MoreHorizontal, Pencil, Copy, Archive, Trash2,
   ChevronLeft, ChevronRight, ChevronDown, Folder, FolderOpen,
-  List, Grid3X3, Play, Pause, Clock, AlertTriangle, RefreshCw,
+  List, Grid3X3, Play, Pause, AlertTriangle, RefreshCw,
 } from "lucide-react";
 import { Fragment, useEffect, useState, useMemo, type ReactNode } from "react";
 import type { AutomationFlow } from "@/types/automationBuilder";
-// Il catalogo è già nel pacchetto della pagina (lo usa CreaAutomazioneAIDialog).
-import { ACTION_MAP, TRIGGER_MAP } from "@/lib/flow-node-catalog";
+import { campiVuoti, leggiAutomazione, leggiProgrammata, type CollegamentoFrase } from "@/lib/automations/fraseAutomazione";
+import { FraseInRiga } from "@/components/automazioni/FraseAutomazione";
+import { PrimaDiAccendere } from "@/components/automazioni/PrimaDiAccendere";
+import { Switch } from "@/components/ui/switch";
 
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
 import { AutomazioniCestinoDialog } from "./AutomazioniCestinoDialog";
 import { filterErrors } from "../../../../supabase/functions/_shared/automationFilters";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 type AutomationNodeRow = {
+  id?: string;
   flow_id?: string;
   node_type: string;
   label?: string | null;
@@ -91,108 +94,18 @@ function validateAutomationForPublish(nodes: AutomationNodeRow[] | null | undefi
   return errors;
 }
 
-function idVoce(config: Record<string, unknown> | null): string | null {
-  const c = config ?? {};
-  const id = c.item_id ?? c.itemId ?? c.action_type ?? c.trigger_event;
-  return typeof id === "string" && id !== "" ? id : null;
+// Tutto ciò che l'elenco sa di un'automazione dai suoi passi: la frase e cosa manca per accenderla.
+function leggiPassi(nodi: AutomationNodeRow[] | undefined, collegamenti: CollegamentoFrase[] | undefined, t: ReturnType<typeof useT>) {
+  const righe = nodi ?? [];
+  // I campi obbligatori vuoti li ferma già l'editor: qui si dicono anche a chi accende dall'elenco.
+  const mancano = [...new Set([...validateAutomationForPublish(righe).map((e) => t(e)), ...campiVuoti(righe, t)])];
+  return { frase: leggiAutomazione(righe, collegamenti ?? [], t), mancano };
 }
+type Passi = ReturnType<typeof leggiPassi>;
 
-// Da dove parte: il nome che il nodo ha nel builder («Form compilato — Vendita
-// Edile»), altrimenti quello del catalogo.
-function nomeTrigger(nodo: AutomationNodeRow): string {
-  const id = idVoce(nodo.config_json);
-  const nome = nodo.label
-    ?? (typeof nodo.config_json?.label === "string" ? nodo.config_json.label : null)
-    ?? (id ? TRIGGER_MAP[id]?.label : null);
-  return nome?.trim() || "Partenza";
-}
-
-// Cosa fa un'azione, in una parola: [una, più di una]. Le altre azioni prendono
-// il nome del catalogo.
-const AZIONI_IN_BREVE: Record<string, [string, string]> = {
-  invia_email: ["email", "email"],
-  invia_email_admin_azienda: ["email", "email"],
-  invia_whatsapp: ["WhatsApp", "WhatsApp"],
-  invia_whatsapp_locale: ["WhatsApp", "WhatsApp"],
-  invia_sms: ["SMS", "SMS"],
-  chiama_ai: ["chiamata AI", "chiamate AI"],
-  notifica_interna: ["notifica", "notifiche"],
-  invia_notifica_inapp: ["notifica", "notifiche"],
-  invia_notifica_team_admin: ["notifica", "notifiche"],
-  crea_task: ["attività", "attività"],
-  crea_cs_task: ["attività", "attività"],
-  crea_opportunita: ["opportunità", "opportunità"],
-  sposta_opportunita: ["cambio di fase", "cambi di fase"],
-  aggiungi_tag: ["tag", "tag"],
-  crea_appuntamento: ["appuntamento", "appuntamenti"],
-};
-
-// «4 email · opportunità · tag»: le azioni raggruppate, le più numerose prima,
-// al massimo tre voci. Attese, condizioni e rami non sono azioni e non contano.
-function riassumiAzioni(azioni: AutomationNodeRow[]): string | null {
-  const gruppi = new Map<string, { una: string; tante: string | null; quante: number }>();
-  for (const nodo of azioni) {
-    const id = idVoce(nodo.config_json) ?? "";
-    const breve = AZIONI_IN_BREVE[id];
-    const chiave = breve ? breve[0] : id;
-    const gruppo = gruppi.get(chiave) ?? {
-      una: breve?.[0] ?? ACTION_MAP[id]?.label ?? nodo.label ?? "azione",
-      tante: breve?.[1] ?? null,
-      quante: 0,
-    };
-    gruppo.quante++;
-    gruppi.set(chiave, gruppo);
-  }
-  if (gruppi.size === 0) return null;
-  const voci = [...gruppi.values()]
-    .sort((a, b) => b.quante - a.quante)
-    .map(g => (g.quante === 1 ? g.una : g.tante ? `${g.quante} ${g.tante}` : `${g.una} (${g.quante})`));
-  return voci.length > 3 ? `${voci.slice(0, 3).join(" · ")} · +${voci.length - 3}` : voci.join(" · ");
-}
-
-function summarizeNodes(nodes: AutomationNodeRow[] | undefined) {
-  const rows = nodes ?? [];
-  const errors = validateAutomationForPublish(rows);
-  const triggers = rows.filter(n => n.node_type === "trigger");
-  return {
-    triggerCount: triggers.length,
-    actionCount: rows.filter(n => PUBLISHABLE_NODE_TYPES.has(n.node_type)).length,
-    issueCount: errors.length,
-    firstIssue: errors[0] ?? null,
-    // null = parte solo quando un'altra automazione ce la manda.
-    avvio: triggers.length === 0
-      ? null
-      : `${nomeTrigger(triggers[0])}${triggers.length > 1 ? ` (+${triggers.length - 1})` : ""}`,
-    azioni: riassumiAzioni(rows.filter(n => n.node_type === "action")),
-  };
-}
-
-type NodeSummary = ReturnType<typeof summarizeNodes>;
-
-/**
- * La riga sotto il nome: da dove parte e cosa fa («Lead da campagna Facebook →
- * 4 email · opportunità · tag»), oppure cosa manca per pubblicarla. Fino al
- * 19/09 diceva «1 trigger · 2 passaggi · Marketing», uguale su quasi ogni riga.
- * null = struttura non ancora caricata.
- */
-function descriviFlusso(
-  flow: AutomationFlow,
-  summary: NodeSummary | null,
-  t: ReturnType<typeof useT>,
-): { testo: string; problema: boolean } | null {
-  // «Messaggio programmato»: niente nodi per costruzione, non è un flusso vuoto.
-  if ((flow as unknown as { bulk_trigger_config?: unknown }).bulk_trigger_config) {
-    return { testo: t("Messaggio programmato"), problema: false };
-  }
-  if (!summary) return null;
-  if (summary.issueCount > 0 && flow.status !== "archived") {
-    return { testo: summary.firstIssue ? t(summary.firstIssue) : t("Da completare prima di pubblicare"), problema: true };
-  }
-  const avvio = summary.avvio ?? t("Da un'altra automazione");
-  const cosaFa = summary.azioni
-    ?? t(summary.actionCount === 1 ? "{n} passaggio" : "{n} passaggi", { n: summary.actionCount });
-  return { testo: `${avvio} → ${cosaFa}`, problema: false };
-}
+/** C'è almeno una partenza o un'azione: altrimenti non c'è una frase da leggere. */
+const conPassi = (l: { frase: { quando: string[] | null; fai: string[] } }) => !!l.frase.quando || l.frase.fai.length > 0;
+const programmata = (flow: AutomationFlow) => !!(flow as unknown as { bulk_trigger_config?: unknown }).bulk_trigger_config;
 
 // «oggi, 13:06», «ieri, 18:40», «12 set», «12 set 2025»: si legge prima di
 // «19 set 2026» ripetuto su ogni riga. La data completa va nel title.
@@ -234,18 +147,18 @@ type AttivitaFlusso = {
 // --- Status filter chips config ---
 type StatusChip = "all" | "draft" | "published" | "archived" | "needs_review";
 const STATUS_CHIPS: { key: StatusChip; label: string; icon: ReactNode }[] = [
-  { key: "all", label: "Tutti", icon: <Zap className="h-3.5 w-3.5" /> },
-  { key: "draft", label: "Bozza", icon: <Clock className="h-3.5 w-3.5" /> },
-  { key: "published", label: "Pubblicato", icon: <Play className="h-3.5 w-3.5" /> },
-  { key: "archived", label: "Archiviato", icon: <Archive className="h-3.5 w-3.5" /> },
-  { key: "needs_review", label: "Necessita revisione", icon: <AlertTriangle className="h-3.5 w-3.5" /> },
+  { key: "all", label: "Tutte", icon: <Zap className="h-3.5 w-3.5" /> },
+  { key: "published", label: "Accese", icon: <Play className="h-3.5 w-3.5" /> },
+  { key: "draft", label: "Spente", icon: <Pause className="h-3.5 w-3.5" /> },
+  { key: "needs_review", label: "Da completare", icon: <AlertTriangle className="h-3.5 w-3.5" /> },
+  { key: "archived", label: "Archiviate", icon: <Archive className="h-3.5 w-3.5" /> },
 ];
 
-const STATUS_BADGE: Record<string, { label: string; className: string }> = {
-  draft: { label: "Bozza", className: "bg-muted text-foreground/75 border-border" },
-  published: { label: "Pubblicata", className: "bg-green-100 text-green-700 border-green-200 hover:bg-green-100" },
-  // Its own background: without it the Badge kept the primary blue with grey text (unreadable).
-  archived: { label: "Archiviata", className: "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700" },
+// Accesa o spenta: è l'unica cosa che conta per chi legge (bozza e pubblicata sono parole dell'editor).
+const STATO: Record<string, { label: string; className: string }> = {
+  published: { label: "Accesa", className: "text-emerald-700 dark:text-emerald-300" },
+  draft: { label: "Spenta", className: "text-muted-foreground" },
+  archived: { label: "Archiviata", className: "text-muted-foreground" },
 };
 
 interface Props {
@@ -270,6 +183,9 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteFolderId, setDeleteFolderId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Un messaggio programmato non ha passi: si corregge nella sua procedura, non nell'editor vuoto.
+  const [programmatoAperto, setProgrammatoAperto] = useState<AutomationFlow | null>(null);
+  const apri = (flow: AutomationFlow) => programmata(flow) ? (setDaAccendere(null), setProgrammatoAperto(flow)) : navigate(`${routePrefix}/automazioni/${flow.id}`);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [cestinoOpen, setCestinoOpen] = useState(false);
   const confermaBulk = useConfermaQuantita(selectedIds.size, bulkDeleteOpen);
@@ -379,33 +295,57 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
     gcTime: 15 * 60 * 1000,
   });
 
-  const { data: nodeSummaries } = useQuery({
-    // «descrizione»: dal 19/09 il riepilogo dice anche da dove parte e cosa fa.
-    // La copia salvata nel browser può sopravvivere a un rilascio: con la chiave
-    // nuova quella della forma vecchia non si legge.
-    queryKey: ["automation-node-summaries", effectiveCompany?.id, "descrizione"],
+  const { data: passi, isError: passiInErrore } = useQuery({
+    // La frase è già nella lingua di chi legge: la lingua sta nella chiave. I testi dei messaggi non si tengono in
+    // cache (possono essere lunghi): li rilegge la conferma, quando si accende.
+    queryKey: ["automation-node-summaries", effectiveCompany?.id, "frase", intlCampo()],
     queryFn: async () => {
-      const { data, error } = await withClientTimeout(
-        supabase
-          .from("automation_nodes")
-          .select("flow_id, node_type, label, config_json")
-          .eq("company_id", effectiveCompany!.id)
-          .limit(10000),
-        "Caricamento struttura automazioni",
-      );
-      if (error) throw error;
-      const grouped: Record<string, AutomationNodeRow[]> = {};
-      for (const node of (data ?? []) as AutomationNodeRow[]) {
-        if (!node.flow_id) continue;
-        if (!grouped[node.flow_id]) grouped[node.flow_id] = [];
-        grouped[node.flow_id].push(node);
-      }
-      return Object.fromEntries(Object.entries(grouped).map(([flowId, nodes]) => [flowId, summarizeNodes(nodes)]));
+      const [nodi, collegamenti] = await Promise.all([
+        withClientTimeout(supabase.from("automation_nodes").select("id, flow_id, node_type, label, config_json")
+          .eq("company_id", effectiveCompany!.id).limit(10000), "Caricamento struttura automazioni"),
+        withClientTimeout(supabase.from("automation_connections").select("flow_id, from_node_id, to_node_id, label")
+          .eq("company_id", effectiveCompany!.id).limit(10000), "Caricamento collegamenti automazioni"),
+      ]);
+      if (nodi.error) throw nodi.error;
+      if (collegamenti.error) throw collegamenti.error;
+      const nodiDi: Record<string, AutomationNodeRow[]> = {};
+      for (const n of (nodi.data ?? []) as AutomationNodeRow[]) if (n.flow_id) (nodiDi[n.flow_id] ??= []).push(n);
+      const collegamentiDi: Record<string, CollegamentoFrase[]> = {};
+      for (const c of (collegamenti.data ?? []) as (CollegamentoFrase & { flow_id: string })[]) (collegamentiDi[c.flow_id] ??= []).push(c);
+      return Object.fromEntries(Object.entries(nodiDi).map(([id, righe]) => {
+        const letti = leggiPassi(righe, collegamentiDi[id], t);
+        return [id, { ...letti, frase: { ...letti.frase, messaggi: [] as typeof letti.frase.messaggi } }];
+      })) as Record<string, Passi>;
     },
     enabled: !!effectiveCompany?.id,
     retry: retryListQuery,
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
+  });
+  // undefined = passi non ancora letti (o lettura fallita): niente frase, non una frase vuota.
+  const passiDi = (flow: AutomationFlow): Passi | undefined =>
+    programmata(flow) ? { frase: leggiProgrammata((flow as unknown as { bulk_trigger_config: unknown }).bulk_trigger_config, t), mancano: [] }
+      : passi ? passi[flow.id] ?? leggiPassi([], [], t) : undefined;
+
+  // Prima di accendere si rileggono i passi come sono scritti adesso, coi testi dei messaggi.
+  const [daAccendere, setDaAccendere] = useState<AutomationFlow | null>(null);
+  const conferma = useQuery({
+    queryKey: ["automation-prima-di-accendere", effectiveCompany?.id, daAccendere?.id, intlCampo()],
+    queryFn: async () => {
+      if (programmata(daAccendere!)) return passiDi(daAccendere!)!;
+      const [nodi, collegamenti] = await Promise.all([
+        withClientTimeout(supabase.from("automation_nodes").select("id, node_type, label, config_json")
+          .eq("company_id", effectiveCompany!.id).eq("flow_id", daAccendere!.id), "Caricamento passi"),
+        withClientTimeout(supabase.from("automation_connections").select("from_node_id, to_node_id, label")
+          .eq("company_id", effectiveCompany!.id).eq("flow_id", daAccendere!.id), "Caricamento collegamenti"),
+      ]);
+      if (nodi.error) throw nodi.error;
+      if (collegamenti.error) throw collegamenti.error;
+      return leggiPassi((nodi.data ?? []) as AutomationNodeRow[], (collegamenti.data ?? []) as CollegamentoFrase[], t);
+    },
+    enabled: !!daAccendere && !!effectiveCompany?.id,
+    staleTime: 0,
+    gcTime: 0,
   });
 
   // Quando ha lavorato l'ultima volta ogni automazione, e gli errori della
@@ -616,9 +556,18 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         });
       }
     },
-    onSuccess: () => invalidateAutomationData(),
+    onSuccess: (_dati, { status }) => {
+      invalidateAutomationData();
+      setDaAccendere(null);
+      toast({ title: status === "published" ? t("Automazione accesa") : status === "archived" ? t("Automazione archiviata") : t("Automazione spenta") });
+    },
     onError: (err: any) => toast({ title: t("Errore"), description: messaggioErrore(err), variant: "destructive" }),
   });
+  // Accendere passa sempre dalla conferma; spegnere è immediato.
+  const cambiaStato = (flow: AutomationFlow) => {
+    if (flow.status === "published") toggleStatusMutation.mutate({ id: flow.id, status: "draft" });
+    else setDaAccendere(flow);
+  };
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
@@ -657,11 +606,9 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
   const flowNeedsReview = useMemo(() => {
     return (f: AutomationFlow) => {
       if (f.status === "archived") return false;
-      if ((f as unknown as { bulk_trigger_config?: unknown }).bulk_trigger_config) return false;
-      const summary = nodeSummaries?.[f.id];
-      return !!summary && summary.issueCount > 0;
+      return !programmata(f) && (passi?.[f.id]?.mancano.length ?? (passi ? 1 : 0)) > 0;
     };
-  }, [nodeSummaries]);
+  }, [passi]);
 
   // --- Filtering ---
   const filtered = useMemo(() => {
@@ -686,8 +633,10 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         );
       });
     }
-    return result;
-  }, [allFlows, activeStatusFilter, searchQuery, folderMap, flowNeedsReview]);
+    // In fondo le bozze mai scritte e le archiviate. L'ordine non dipende da accesa/spenta: la riga non scappa mentre la tocchi.
+    const inFondo = (f: AutomationFlow) => f.status === "archived" || (!programmata(f) && !!passi && (!passi[f.id] || !conPassi(passi[f.id])));
+    return [...result].sort((a, b) => Number(inFondo(a)) - Number(inFondo(b)));
+  }, [allFlows, activeStatusFilter, searchQuery, folderMap, flowNeedsReview, passi]);
 
   // Status counts for chips
   const statusCounts = useMemo(() => {
@@ -766,7 +715,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       testo: a?.ultima ? quando(a.ultima, adessoMs, t) : flow.status === "published" ? t("Mai") : "—",
       titolo: a?.ultima
         ? `${dataCompleta(a.ultima)} · ${passaggi}`
-        : flow.status === "published" ? t("Pubblicata, ma non ha ancora eseguito nessun passaggio") : undefined,
+        : flow.status === "published" ? t("È accesa, ma non è ancora mai partita") : undefined,
       mai: !a?.ultima,
       errori: a?.errori7 ?? 0,
       ultimoErrore: a?.ultimoErrore ?? null,
@@ -848,54 +797,47 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
     );
   }
 
+  // «3 errori: il numero non è valido»: il perché si legge senza aprire niente, e un clic porta al registro.
+  const problemi = (flow: AutomationFlow) => {
+    const e = esecuzioneDi(flow);
+    if (!e || e.errori === 0) return null;
+    const quanti = t(e.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: e.errori });
+    return { quanti, perche: e.ultimoErrore };
+  };
+
   // --- Render a single flow row ---
   const renderFlowRow = (flow: AutomationFlow, indented = false) => {
-    const badge = STATUS_BADGE[flow.status] || STATUS_BADGE.draft;
+    const stato = STATO[flow.status] || STATO.draft;
+    const accesa = flow.status === "published";
     const counts = enrollmentCounts?.[flow.id] || { total: 0, active: 0 };
-    // null = dati struttura non (ancora) disponibili: niente riga sotto il nome,
-    // non un falso "0 trigger · 0 passaggi". Se la query è risolta ma il flusso
-    // non ha nodi, summarizeNodes([]) dà il vero stato ("Aggiungi un trigger…").
-    const summary = nodeSummaries ? (nodeSummaries[flow.id] ?? summarizeNodes([])) : null;
-    const dettaglio = descriviFlusso(flow, summary, t);
+    const letti = passiDi(flow);
+    const manca = flow.status === "archived" ? undefined : letti?.mancano[0];
     const esecuzione = esecuzioneDi(flow);
+    const rotta = problemi(flow);
 
     return (
       <TableRow
         key={flow.id}
         className="cursor-pointer hover:bg-muted/40 transition-colors"
-        onClick={() => navigate(`${routePrefix}/automazioni/${flow.id}`)}
+        onClick={() => apri(flow)}
       >
         <TableCell className="py-2" onClick={e => e.stopPropagation()}>
-          <Checkbox checked={selectedIds.has(flow.id)} onCheckedChange={() => toggleOne(flow.id)} />
+          <Checkbox checked={selectedIds.has(flow.id)} onCheckedChange={() => toggleOne(flow.id)} aria-label={t("Seleziona {nome}", { nome: flow.name })} />
         </TableCell>
-        <TableCell className="py-2">
-          <div className={cn("flex min-w-0 items-center gap-2", indented && "pl-6")}>
-            <Zap className="h-4 w-4 shrink-0 text-primary" />
-            <p className="max-w-[24rem] truncate font-medium" title={flow.name}>{flow.name}</p>
+        <TableCell className="py-2" onClick={e => e.stopPropagation()}>
+          <span className="flex items-center gap-2 whitespace-nowrap">
+            {flow.status !== "archived" && <Switch checked={accesa} disabled={toggleStatusMutation.isPending} onCheckedChange={() => cambiaStato(flow)}
+              aria-label={accesa ? t("Spegni {nome}", { nome: flow.name }) : t("Accendi {nome}", { nome: flow.name })} />}
+            <span className={cn("text-xs font-medium", stato.className)}>{t(stato.label)}</span>
+          </span>
+        </TableCell>
+        {/* «tabella-libera»: la frase va letta intera, quindi nome e frase stanno uno sopra l'altra. */}
+        <TableCell className="w-full max-w-0 py-1.5">
+          <div className={cn(indented && "pl-6")}>
+            <p className="truncate font-medium" title={flow.name}>{flow.name}</p>
+            {letti && conPassi(letti) ? <FraseInRiga frase={letti.frase} className="line-clamp-2 text-[13px] leading-snug text-foreground/75" />
+              : <p className="truncate text-xs text-muted-foreground">{manca ?? (passiInErrore ? t("Passi non letti") : "…")}</p>}
           </div>
-        </TableCell>
-        <TableCell className="py-2">
-          {dettaglio ? (
-            <p
-              className={cn(
-                "flex max-w-[26rem] items-center gap-1 text-xs",
-                dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
-              )}
-              title={dettaglio.testo}
-            >
-              {dettaglio.problema && <AlertTriangle className="h-3 w-3 shrink-0" />}
-              <span className="truncate">{dettaglio.testo}</span>
-            </p>
-          ) : <span className="text-muted-foreground">—</span>}
-        </TableCell>
-        <TableCell className="py-2">
-          <Badge className={cn("text-xs", badge.className)}>{t(badge.label)}</Badge>
-        </TableCell>
-        <TableCell className="whitespace-nowrap py-2 text-right tabular-nums">
-          {counts.total > 0 ? counts.total.toLocaleString(intlCampo()) : <span className="text-muted-foreground">0</span>}
-          {counts.active > 0 && (
-            <span className="ml-1 text-xs text-muted-foreground">{`· ${t("{n} attivi", { n: counts.active.toLocaleString(intlCampo()) })}`}</span>
-          )}
         </TableCell>
         <TableCell className="whitespace-nowrap py-2 text-sm">
           {esecuzione && (
@@ -904,15 +846,26 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
             </span>
           )}
         </TableCell>
-        <TableCell className="whitespace-nowrap py-2 text-xs">
-          {esecuzione && esecuzione.errori > 0 ? (
-            <span className="text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
-              {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
+        <TableCell className="whitespace-nowrap py-2 text-right tabular-nums">
+          {counts.total > 0 ? counts.total.toLocaleString(intlCampo()) : <span className="text-muted-foreground">0</span>}
+          {counts.active > 0 && (
+            <span className="ml-1 text-xs text-muted-foreground">{`· ${t("{n} in corso", { n: counts.active.toLocaleString(intlCampo()) })}`}</span>
+          )}
+        </TableCell>
+        <TableCell className="py-2 text-xs" onClick={rotta ? e => e.stopPropagation() : undefined}>
+          {rotta ? (
+            <button type="button" onClick={() => navigate(`${routePrefix}/automazioni/${flow.id}?tab=registro`)} title={rotta.perche ?? undefined}
+              className="block max-w-[11rem] truncate 2xl:max-w-[18rem] text-left font-medium text-destructive hover:underline">
+              {rotta.quanti}{rotta.perche && <span className="font-normal">: {rotta.perche}</span>}
+            </button>
+          ) : manca ? (
+            <span className="block max-w-[11rem] truncate 2xl:max-w-[18rem] font-medium text-orange-700 dark:text-orange-300" title={letti!.mancano.join("\n")}>
+              {t("Da completare")}{conPassi(letti!) && <span className="font-normal">: {manca}</span>}
             </span>
-          ) : <span className="text-muted-foreground">—</span>}
+          ) : <span className="text-muted-foreground">{esecuzione && !esecuzione.mai ? t("Nessuno") : "—"}</span>}
         </TableCell>
         <TableCell
-          className="hidden whitespace-nowrap py-2 text-sm text-muted-foreground xl:table-cell"
+          className="hidden whitespace-nowrap py-2 text-sm text-muted-foreground 2xl:table-cell"
           title={dataCompleta(flow.updated_at)}
         >
           {quando(flow.updated_at, adessoMs, t)}
@@ -920,23 +873,20 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         <TableCell className="py-2" onClick={e => e.stopPropagation()}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-7 w-7">
+              <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t("Azioni di {nome}", { nome: flow.name })}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => navigate(`${routePrefix}/automazioni/${flow.id}`)}>
+              <DropdownMenuItem onClick={() => apri(flow)}>
                 <Pencil className="h-3.5 w-3.5 mr-2" /> {t("Modifica")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => duplicateMutation.mutate(flow)}>
                 <Copy className="h-3.5 w-3.5 mr-2" /> {t("Duplica")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => toggleStatusMutation.mutate({
-                id: flow.id,
-                status: flow.status === "published" ? "draft" : "published"
-              })}>
+              <DropdownMenuItem onClick={() => cambiaStato(flow)}>
                 {flow.status === "published" ? <Pause className="h-3.5 w-3.5 mr-2" /> : <Play className="h-3.5 w-3.5 mr-2" />}
-                {flow.status === "published" ? t("Metti in Bozza") : t("Pubblica")}
+                {flow.status === "published" ? t("Spegni") : t("Accendi")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => toggleStatusMutation.mutate({ id: flow.id, status: "archived" })}>
                 <Archive className="h-3.5 w-3.5 mr-2" /> {t("Archivia")}
@@ -953,53 +903,38 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
   // --- Grid card ---
   const renderFlowCard = (flow: AutomationFlow) => {
-    const badge = STATUS_BADGE[flow.status] || STATUS_BADGE.draft;
+    const stato = STATO[flow.status] || STATO.draft;
+    const accesa = flow.status === "published";
     const counts = enrollmentCounts?.[flow.id] || { total: 0, active: 0 };
-    // Stessa semantica della riga tabella: null = struttura non disponibile.
-    const summary = nodeSummaries ? (nodeSummaries[flow.id] ?? summarizeNodes([])) : null;
-    const dettaglio = descriviFlusso(flow, summary, t);
+    const letti = passiDi(flow);
+    const manca = flow.status === "archived" ? undefined : letti?.mancano[0];
     const esecuzione = esecuzioneDi(flow);
+    const rotta = problemi(flow);
     return (
       <div
         key={flow.id}
-        onClick={isMobile ? undefined : () => navigate(`${routePrefix}/automazioni/${flow.id}`)}
-        className={cn(
-          "rounded-xl border bg-card p-3",
-          !isMobile && "cursor-pointer",
-        )}
+        onClick={isMobile ? undefined : () => apri(flow)}
+        className={cn("flex flex-col rounded-xl border bg-card p-3", !isMobile && "cursor-pointer")}
       >
-        <div className="mb-1.5 flex items-start justify-between gap-2">
-          <h3 className="line-clamp-2 flex items-start gap-1.5 text-sm font-medium">
-            <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            {flow.name}
-          </h3>
-          <Badge className={cn("shrink-0 text-xs", badge.className)}>{t(badge.label)}</Badge>
-        </div>
-        {dettaglio && (
-          <p className={cn(
-            "mb-2 flex items-start gap-1 text-xs",
-            dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
-          )}>
-            {dettaglio.problema && <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />}
-            <span className="line-clamp-2">{dettaglio.testo}</span>
-          </p>
-        )}
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            {t("{n} iscritti", { n: counts.total.toLocaleString(intlCampo()) })}
-            {counts.active > 0 && ` · ${t("{n} attivi", { n: counts.active.toLocaleString(intlCampo()) })}`}
+        <div className="mb-1.5 flex items-start justify-between gap-3">
+          <h3 className="line-clamp-2 min-w-0 text-sm font-semibold">{flow.name}</h3>
+          <span className="flex shrink-0 items-center gap-2" onClick={e => e.stopPropagation()}>
+            <span className={cn("text-xs font-medium", stato.className)}>{t(stato.label)}</span>
+            {!isMobile && flow.status !== "archived" && <Switch checked={accesa} disabled={toggleStatusMutation.isPending} onCheckedChange={() => cambiaStato(flow)}
+              aria-label={accesa ? t("Spegni {nome}", { nome: flow.name }) : t("Accendi {nome}", { nome: flow.name })} />}
           </span>
-          {esecuzione && esecuzione.errori > 0 ? (
-            <span className="ml-auto text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
-              {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
-            </span>
-          ) : esecuzione && !esecuzione.mai ? (
-            <span className="ml-auto" title={esecuzione.titolo}>{t("Eseguita {quando}", { quando: esecuzione.testo })}</span>
-          ) : esecuzione && flow.status === "published" ? (
-            <span className="ml-auto" title={esecuzione.titolo}>{t("Mai eseguita")}</span>
-          ) : (
-            <span className="ml-auto" title={dataCompleta(flow.updated_at)}>{t("Modificata {quando}", { quando: quando(flow.updated_at, adessoMs, t) })}</span>
-          )}
+        </div>
+        {letti && conPassi(letti) && <FraseInRiga frase={letti.frase} className="mb-2 line-clamp-4 text-[13px] leading-snug text-foreground/80" />}
+        {manca && <p className="mb-2 flex items-start gap-1.5 text-xs text-orange-700 dark:text-orange-300">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span className="line-clamp-2">{manca}</span>
+        </p>}
+        {rotta && <p className="mb-2 line-clamp-2 text-xs font-medium text-destructive">{rotta.quanti}{rotta.perche && <span className="font-normal">: {rotta.perche}</span>}</p>}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+          <span title={esecuzione?.titolo}>
+            {esecuzione && !esecuzione.mai ? t("Partita {quando}", { quando: esecuzione.testo }) : accesa ? t("Mai partita") : t("Modificata {quando}", { quando: quando(flow.updated_at, adessoMs, t) })}
+          </span>
+          {counts.total > 0 && <span className="tabular-nums">{t(counts.total === 1 ? "{n} volta" : "{n} volte", { n: counts.total.toLocaleString(intlCampo()) })}</span>}
         </div>
       </div>
     );
@@ -1008,7 +943,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
   return (
     <div className="space-y-3">
       {inErrore && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+        <div className="flex items-center gap-2 rounded-md border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs text-orange-800 dark:border-orange-900/50 dark:bg-orange-950/30 dark:text-orange-300">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1 truncate">{t("Elenco non aggiornato: {errore}", { errore: erroreElenco })}</span>
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" disabled={inAggiornamento} onClick={riprova}>
@@ -1088,20 +1023,17 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       {vista === "list" && (
         <div className="overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            {/* Una riga per automazione (24/12/2026): cosa fa ed errori hanno la loro colonna, nome e descrizione
-                si tagliano a una misura fissa. Se non ci stanno la tabella scorre. Solo da 768 (sotto, schede). */}
-            <Table className="[&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
+            {/* Se le colonne non ci stanno la tabella scorre. Solo da 768 (sotto, schede). */}
+            <Table className="tabella-libera [&_th]:text-xs [&_th]:font-semibold [&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
               <TableHeader>
                 <TableRow className="bg-muted/20">
                   <TableHead className="h-9 w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} /></TableHead>
-                  <TableHead className="h-9">{t("Nome")}</TableHead>
-                  <TableHead className="h-9">{t("Cosa fa")}</TableHead>
-                  <TableHead className="h-9 w-28">{t("Stato")}</TableHead>
-                  <TableHead className="h-9 w-24 text-right">{t("Iscritti")}</TableHead>
-                  {/* Su una riga: andando a capo alzava tutta l'intestazione. */}
-                  <TableHead className="h-9 w-40 whitespace-nowrap">{t("Ultima esecuzione")}</TableHead>
-                  <TableHead className="h-9 whitespace-nowrap">{t("Errori")}</TableHead>
-                  <TableHead className="hidden h-9 w-28 whitespace-nowrap xl:table-cell">{t("Modificata")}</TableHead>
+                  <TableHead className="h-9 w-32">{t("Stato")}</TableHead>
+                  <TableHead className="h-9 min-w-[24rem]">{t("Nome e cosa fa")}</TableHead>
+                  <TableHead className="h-9 whitespace-nowrap">{t("Ultima volta")}</TableHead>
+                  <TableHead className="h-9 whitespace-nowrap text-right" title={t("Quante volte è partita, da sempre")}>{t("Volte")}</TableHead>
+                  <TableHead className="h-9 whitespace-nowrap">{t("Problemi")}</TableHead>
+                  <TableHead className="hidden h-9 whitespace-nowrap 2xl:table-cell">{t("Modificata")}</TableHead>
                   <TableHead className="h-9 w-14"></TableHead>
                 </TableRow>
               </TableHeader>
@@ -1123,7 +1055,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                         <TableCell className="py-2" onClick={e => e.stopPropagation()} />
                         {/* Stesse colonne dell'intestazione a ogni larghezza: con le
                             colonne fisse una colonna in più ruba spazio al nome. */}
-                        <TableCell className="py-2" colSpan={6}>
+                        <TableCell className="py-2" colSpan={5}>
                           <div className="flex items-center gap-2">
                             {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                             {isExpanded ? <FolderOpen className="h-4 w-4 text-primary" /> : <Folder className="h-4 w-4 text-primary" />}
@@ -1131,12 +1063,12 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                             <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{folderFlows.length}</span>
                             {pubblicate > 0 && (
                               <span className="text-xs text-muted-foreground">
-                                {t(pubblicate === 1 ? "{n} pubblicata" : "{n} pubblicate", { n: pubblicate })}
+                                {t(pubblicate === 1 ? "{n} accesa" : "{n} accese", { n: pubblicate })}
                               </span>
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="hidden py-2 xl:table-cell" />
+                        <TableCell className="hidden py-2 2xl:table-cell" />
                         <TableCell className="py-2" onClick={e => e.stopPropagation()}>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -1167,7 +1099,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                       <Zap aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
                       <p className="text-sm text-muted-foreground">{t("Nessuna automazione con questi filtri")}</p>
                     </TableCell>
-                    <TableCell className="hidden xl:table-cell" />
+                    <TableCell className="hidden 2xl:table-cell" />
                   </TableRow>
                 )}
               </TableBody>
@@ -1221,6 +1153,18 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
       {/* Dialogs */}
       <AutomazioniCestinoDialog open={cestinoOpen} onOpenChange={setCestinoOpen} companyId={effectiveCompany?.id} />
+      <PrimaDiAccendere
+        aperta={!!daAccendere}
+        onChiudi={() => setDaAccendere(null)}
+        nome={daAccendere?.name ?? ""}
+        frase={conferma.data?.frase ?? null}
+        caricamento={conferma.isFetching}
+        errore={conferma.isError ? t("Non riesco a leggere i passi: chiudi e riprova.") : null}
+        mancano={conferma.data?.mancano}
+        inCorso={toggleStatusMutation.isPending}
+        onAccendi={() => daAccendere && toggleStatusMutation.mutate({ id: daAccendere.id, status: "published" })}
+        onModifica={() => daAccendere && apri(daAccendere)}
+      />
       <AlertDialog open={!!deleteId} onOpenChange={o => !o && setDeleteId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1249,6 +1193,11 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         </AlertDialogContent>
       </AlertDialog>
 
+      <BulkScheduleWizard
+        open={!!programmatoAperto}
+        onClose={() => setProgrammatoAperto(null)}
+        daModificare={programmatoAperto && { id: programmatoAperto.id, name: programmatoAperto.name, config: (programmatoAperto as unknown as { bulk_trigger_config: never }).bulk_trigger_config }}
+      />
       <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

@@ -1,11 +1,13 @@
-import { getCatalogItem } from "@/lib/flow-node-catalog";
 import { messaggioErrore } from "@/lib/messaggioErrore";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Zap, Loader2 } from "lucide-react";
+import { Loader2, Power } from "lucide-react";
+import { leggiAutomazione } from "@/lib/automations/fraseAutomazione";
+import { FraseInRiga } from "./FraseAutomazione";
+import { PrimaDiAccendere } from "./PrimaDiAccendere";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -17,11 +19,13 @@ import {
   FLOW_TEMPLATES,
   TEMPLATE_CATEGORIES,
   TEMPLATES_BY_CATEGORY,
-  DIFFICULTY_LABELS,
   type FlowTemplate,
 } from "@/lib/flow-templates";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { OPERATIONS_CATALOG, createOperationsPreset, type OperationsCatalogEntry } from "@/lib/automations/operationsCatalog";
+
+const nodiDelModello = (m: FlowTemplate) => m.nodes.map(n => ({ id: n.id, node_type: n.nodeType, label: n.label, config_json: n.configJson as Record<string, unknown> }));
+const collegamentiDelModello = (m: FlowTemplate) => m.connections.map(c => ({ from_node_id: c.fromId, to_node_id: c.toId, label: c.label ?? null }));
 
 interface Props {
   categoriaFiltro?: string | null;
@@ -47,6 +51,9 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   const queryClient = useQueryClient();
 
   const [activatingId, setActivatingId] = useState<string | null>(null);
+  // «Attiva subito» non accende al volo: prima si vede chi riceve cosa.
+  const [daAccendere, setDaAccendere] = useState<FlowTemplate | null>(null);
+  const frasi = useMemo(() => new Map(FLOW_TEMPLATES.map(m => [m.id, leggiAutomazione(nodiDelModello(m), collegamentiDelModello(m), tr)])), [tr]);
 
   // Filter templates
   const baseList = categoriaFiltro && categoriaFiltro !== "tutte"
@@ -75,16 +82,15 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
   // A construction company starts from jobs and tasks: those categories first.
   const ordine = ["cantieri", "task"];
   const categorie = [...TEMPLATE_CATEGORIES].sort((a, b) => (ordine.indexOf(a.value) === -1 ? 99 : ordine.indexOf(a.value)) - (ordine.indexOf(b.value) === -1 ? 99 : ordine.indexOf(b.value)));
-  const groups: { label: string; emoji: string; templates: FlowTemplate[]; operational: OperationsCatalogEntry[] }[] = showCategories
+  const groups: { label: string; templates: FlowTemplate[]; operational: OperationsCatalogEntry[] }[] = showCategories
     ? categorie
         .map(cat => ({
           label: cat.label,
-          emoji: cat.emoji,
           templates: filtered.filter(t => t.categoria === cat.value),
           operational: operationalEntries.filter(e => e.category === cat.value),
         }))
         .filter(g => g.templates.length + g.operational.length > 0)
-    : [{ label: '', emoji: '', templates: filtered, operational: operationalEntries }];
+    : [{ label: '', templates: filtered, operational: operationalEntries }];
 
   // publish=true → "Attiva subito": il flusso nasce già PUBLISHED e operativo
   // (solo per template prontoAllUso, completi senza campi da scegliere).
@@ -191,7 +197,7 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       void queryClient.invalidateQueries({ queryKey: ["automation-enrollment-counts"] });
 
       if (publish) {
-        toast.success(tr("\"{nome}\" ATTIVA e già operativa", { nome: String(template.nome ?? "") }), {
+        toast.success(tr("«{nome}» è accesa", { nome: String(template.nome ?? "") }), {
           description: tr("L'automazione è attiva: partirà al prossimo evento. Puoi modificarla quando vuoi."),
         });
       } else {
@@ -232,98 +238,43 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
       {groups.map(group => (
         <div key={group.label || 'flat'} className="space-y-3">
           {group.label && (
-            <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-              <span>{group.emoji}</span> {group.label}
-              <span className="text-muted-foreground font-normal">({group.templates.length + group.operational.length})</span>
+            <h3 className="text-sm font-semibold text-foreground">
+              {tr(group.label)} <span className="font-normal text-muted-foreground">{group.templates.length + group.operational.length}</span>
             </h3>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {group.operational.map(entry => (
-              <div key={entry.id} className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-[color:var(--scelta-fondo)] flex items-center justify-center text-xl flex-shrink-0">
-                    {entry.category === "cantieri" ? "🏗️" : "✅"}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-foreground text-sm leading-snug">{tr(entry.title)}</div>
-                    <div className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{tr(entry.when)} {tr(entry.proposes)}</div>
-                  </div>
-                </div>
-                <p className="truncate text-xs text-muted-foreground" title={tr(entry.needs)}>{tr("Nasce disattivata: scegli tu responsabile e approvazioni.")}</p>
-                <div className="flex items-center justify-between gap-2 mt-auto">
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">{tr("Con approvazioni")}</span>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleUseOperational(entry.id)} disabled={activatingId !== null || !canCreate}>
-                    <Zap className="w-3.5 h-3.5 mr-1" />{tr("Crea bozza disattivata")}
+              <div key={entry.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+                <h4 className="text-sm font-semibold leading-snug">{tr(entry.title)}</h4>
+                <p className="text-[13px] leading-snug text-foreground/80">{tr(entry.when)} {tr(entry.proposes)}</p>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-muted-foreground" title={tr(entry.needs)}>{tr("Nasce spenta, con approvazioni")}</span>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleUseOperational(entry.id)} disabled={activatingId !== null || !canCreate}>
+                    {tr("Crea bozza disattivata")}
                   </Button>
                 </div>
               </div>
             ))}
             {group.templates.map(template => {
               const isActivating = activatingId === template.id;
-              const diff = DIFFICULTY_LABELS[template.difficolta];
-              const nodeCount = template.nodes.length;
-
+              const frase = frasi.get(template.id)!;
               return (
-                <div
-                  key={template.id}
-                  className="bg-card rounded-xl border border-border p-4 flex flex-col gap-3"
-                >
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[color:var(--scelta-fondo)] flex items-center justify-center text-xl flex-shrink-0">
-                      {template.icona}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold text-foreground text-sm leading-snug">
-                        {template.nome}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
-                        {template.descrizione}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Una riga al posto del riquadro colorato «Trigger / Step: N nodi ·
-                      N connessioni»: nodi e connessioni sono parole del builder. */}
-                  <p className="truncate text-xs text-muted-foreground">
-                    {tr("Scatta con:")} {tr(getCatalogItem(template.triggerTipo)?.label ?? template.triggerTipo.replace(/_/g, ' '))} · {nodeCount} {tr("passaggi")}
-                  </p>
-
-                  {/* Niente etichetta della categoria: è già il titolo del gruppo
-                      (o il filtro scelto) e con due bottoni andava a capo. */}
-                  <div className="flex items-center justify-between gap-2 mt-auto">
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${diff.color}`}>
-                      {diff.label}
+                <div key={template.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+                  <h4 className="text-sm font-semibold leading-snug" title={template.descrizione}>{tr(template.nome)}</h4>
+                  <FraseInRiga frase={frase} className="line-clamp-4 text-[13px] leading-snug text-foreground/80" />
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                    <span className="min-w-0 truncate text-xs text-muted-foreground">
+                      {template.prontoAllUso ? tr("Pronto così com'è") : tr("Da completare")}
                     </span>
-                    <div className="flex gap-1.5">
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => handleUseTemplate(template)} disabled={activatingId !== null || !canCreate}>
+                        {isActivating && !daAccendere && <Loader2 className="animate-spin" />}{template.prontoAllUso ? tr("Personalizza") : tr("Usa e completa")}
+                      </Button>
                       {template.prontoAllUso && (
-                        <Button
-                          size="sm"
-                          variant="scelta"
-                          className="h-7 text-xs"
-                          onClick={() => handleUseTemplate(template, true)}
-                          disabled={isActivating || !canCreate}
-                          title={tr("Completo così com'è: lo pubblica subito, operativo dal prossimo evento")}
-                        >
-                          {isActivating ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <><Zap className="w-3.5 h-3.5 mr-1" />{tr("Attiva subito")}</>
-                          )}
+                        <Button size="sm" variant="scelta" className="h-8 text-xs" onClick={() => setDaAccendere(template)} disabled={activatingId !== null || !canCreate}>
+                          <Power />{tr("Accendi")}
                         </Button>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => handleUseTemplate(template)}
-                        disabled={isActivating || !canCreate}
-                      >
-                        {isActivating ? (
-                          <><Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />{tr("Creazione...")}</>
-                        ) : (
-                          <>{!template.prontoAllUso && <Zap className="w-3.5 h-3.5 mr-1" />}{tr("Personalizza")}</>
-                        )}
-                      </Button>
                     </div>
                   </div>
                 </div>
@@ -332,6 +283,17 @@ export function AutomazioniTemplateGallery({ categoriaFiltro, cerca = "", livell
           </div>
         </div>
       ))}
+
+      <PrimaDiAccendere
+        aperta={!!daAccendere}
+        onChiudi={() => setDaAccendere(null)}
+        nome={daAccendere ? tr(daAccendere.nome) : ""}
+        frase={daAccendere ? frasi.get(daAccendere.id)! : null}
+        inCorso={activatingId !== null}
+        onAccendi={() => { if (daAccendere) void handleUseTemplate(daAccendere, true).finally(() => setDaAccendere(null)); }}
+        onModifica={() => { if (daAccendere) void handleUseTemplate(daAccendere).finally(() => setDaAccendere(null)); }}
+        etichettaModifica={tr("Personalizza")}
+      />
 
       {filtered.length === 0 && operationalEntries.length === 0 && (
         <div className="text-center py-6 text-muted-foreground text-sm">

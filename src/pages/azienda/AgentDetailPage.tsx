@@ -4,25 +4,23 @@ import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import {AttivitaNumero} from "@/components/agenti/AttivitaNumero";
 import {ChatConversazioniTab} from "@/components/agenti/ChatConversazioniTab";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { centralinoHistoryHref } from "@/lib/centralinoNavigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { VOICE_AGENT_TEMPLATES, templatesPerCategoria } from "@/lib/voice-agent-templates";
 import { Switch } from "@/components/ui/switch";
 import {
-  ArrowLeft, Bot, Settings2, MessageSquare, Phone, BarChart3,
-  Loader2, Save, Mic, Zap, Clock, TrendingUp, CheckCircle2, Wrench,
+  ArrowLeft, Bot, CreditCard, Phone, Pause, Power,
+  Loader2, Save, Clock, TrendingUp, CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConversazioniTab } from "@/components/agenti/ConversazioniTab";
@@ -36,29 +34,18 @@ import { FishAgentPanel } from "@/components/agenti/FishAgentPanel";
 import { callFishAgent } from "@/lib/fishAgentProxy";
 import { FISH_LLM_MODELS } from "../../../supabase/functions/_shared/fishAgentConfig";
 import { FishAgentWorkspace } from "@/components/agenti/FishAgentWorkspace";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { CANALE_AGENTE, STRUMENTI_CHIAMATA } from "@/lib/cosaPuoFareAgente";
+import { CosaPuoFare, PrimaDiAttivare } from "@/components/agenti/PrimaDiAttivare";
+import { useUpdateUnifiedAgentStatus } from "@/hooks/useUnifiedAgents";
 
+type Sezione = "chi" | "dice" | "fare" | "motore";
 type SubTab = "panoramica" | "configurazione" | "conversazioni" | "statistiche";
 
 const safeNumber = (value: unknown, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
-
-// Strumenti in-chiamata con backend reale (edge agent-tools): l'URL del webhook
-// lo genera il server (elevenlabs-proxy) — qui solo on/off. Gli id coincidono
-// con BACKED_EDILIZIA_TOOLS del proxy.
-const STRUMENTI_CHIAMATA: Array<{ id: string; label: string; descrizione: string }> = [
-  { id: "get_lead_info", label: "Riconosci il cliente", descrizione: "Sa chi sta chiamando: nome, lavori e preventivi aperti" },
-  { id: "stato_consegna", label: "Stato consegna", descrizione: "Risponde a \"quando arriva la merce?\" con i dati della commessa" },
-  { id: "stato_preventivo", label: "Stato preventivo", descrizione: "Dice se il preventivo è stato inviato, accettato o è scaduto" },
-  { id: "create_appointment", label: "Fissa appuntamenti", descrizione: "Controlla l'agenda e prenota sopralluoghi negli slot liberi" },
-  { id: "get_availability", label: "Disponibilità agenda", descrizione: "Propone gli orari liberi di una giornata" },
-  { id: "crea_ticket", label: "Apri segnalazioni", descrizione: "Crea un ticket di assistenza col racconto del cliente" },
-  { id: "assign_to_user", label: "Richiesta di richiamo", descrizione: "Lascia un'attività all'ufficio quando serve una persona vera" },
-  { id: "search_products", label: "Cerca nel listino", descrizione: "Conferma se un prodotto o materiale è in catalogo" },
-  { id: "passa_a_operatore", label: "Cerca un collega libero", descrizione: "Prima di passare la chiamata controlla chi è disponibile e gli fa comparire la scheda del cliente" },
-];
 
 type EdiliziaToolCfg = { enabled?: boolean; webhook_url?: string };
 
@@ -158,6 +145,19 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
   const [editTrasferisci, setEditTrasferisci] = useState(!!cfg.system_tools?.transfer_number);
   const [editNumeroOperatore, setEditNumeroOperatore] = useState(cfg.trasferimento?.numero ?? "");
   const [showFish, setShowFish] = useState(false);
+  const [confermaAttiva, setConfermaAttiva] = useState(false);
+  const cambiaStato = useUpdateUnifiedAgentStatus();
+  const aggiornaStato = (stato: "attivo" | "pausa") => cambiaStato.mutate({ id: agent.id, stato }, { onSuccess: () => {
+    setConfermaAttiva(false);
+    queryClient.invalidateQueries({ queryKey: ["agent-detail", companyId, agentId] });
+  } });
+  // Una sezione per volta; restano tutte montate, così passando da una all'altra non si perde niente di scritto.
+  const sezione = (["chi", "dice", "fare", "motore"].includes(params.get("sezione") ?? "") ? params.get("sezione") : "chi") as Sezione;
+  const apriSezione = (id: Sezione) => setParams((prima) => { const next = new URLSearchParams(prima); next.set("tab", "configurazione"); next.set("sezione", id); return next; }, { replace: true });
+  const daSalvare = editNome !== agent.nome || editDescrizione !== (agent.descrizione || "") || editPrompt !== (agent.system_prompt || "")
+    || editPrimoMsg !== (agent.primo_messaggio || "") || editLingua !== (agent.lingua || "it") || editModel !== (agent.llm_model || "gemini-2.5-flash")
+    || editTemp !== safeNumber(agent.temperatura, 0.7) || STRUMENTI_CHIAMATA.some((s) => !!editTools[s.id] !== !!cfg.edilizia_tools?.[s.id]?.enabled)
+    || editTrasferisci !== !!cfg.system_tools?.transfer_number || editNumeroOperatore !== (cfg.trasferimento?.numero ?? "");
 
   const updateAgent = useMutation({
     mutationFn: async () => {
@@ -165,7 +165,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
       const nome = editNome.trim();
       const prompt = editPrompt.trim();
       if (!nome) throw new Error(tr("Inserisci un nome per l'agente AI."));
-      if (prompt.length < 20) throw new Error(tr("Completa il prompt di sistema prima di salvare."));
+      if (prompt.length < 20) throw new Error(tr("Istruzioni troppo brevi: scrivi come deve comportarsi"));
       const numeroOperatore = editNumeroOperatore.replace(/\s/g, "");
       // Un trasferimento senza numero fa dire all'agente "le passo un collega"
       // e poi non passa nessuno: meglio fermarsi al salvataggio.
@@ -278,7 +278,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
     : "–";
   const configIssues = [
     !editNome.trim() ? tr("Nome mancante") : null,
-    editPrompt.trim().length < 20 ? tr("Prompt di sistema troppo breve") : null,
+    editPrompt.trim().length < 20 ? tr("Istruzioni troppo brevi: scrivi come deve comportarsi") : null,
     (isVoice && agent.stato === "attivo" && !agent.elevenlabs_agent_id && agent.tools_config?.voice_provider !== "fish_audio") ? tr("Collegamento vocale mancante") : null,
   ].filter(Boolean);
   const canSaveConfig = configIssues.length === 0;
@@ -310,170 +310,112 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
     );
   }
 
-  const distintivi = <>
-                <Badge variant="secondary" className="text-[10px]">{agent.tipo}</Badge>
-                <Badge
-                  variant={agent.stato === "attivo" ? "default" : "outline"}
-                  className="text-[10px]"
-                >
-                  {agent.stato}
-                </Badge>
-                {(agent.elevenlabs_agent_id || agent.tools_config?.voice_provider === "fish_audio") && (
-                  <Badge variant="outline" className="text-[10px]">
-                    <Zap className="h-2.5 w-2.5 mr-0.5" /> {agent.tools_config?.voice_provider === "fish_audio" ? "Fish Audio" : "ElevenLabs"}
-                  </Badge>
-                )}
-  </>;
+  const attivo = agent.stato === "attivo";
+  const statoInParole = attivo ? tr("Attivo") : agent.stato === "pausa" ? tr("In pausa") : agent.stato === "archiviato" ? tr("Archiviato") : tr("Bozza");
+  const sottoTitolo = <><span>{tr(CANALE_AGENTE[agent.tipo]?.dove ?? "")}</span> · <span className={cn("font-medium", attivo ? "text-emerald-700 dark:text-emerald-300" : "text-orange-700 dark:text-orange-300")}>{statoInParole}</span></>;
+  const euro = (v: unknown) => safeNumber(v).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" });
+  const schede = [
+    { id: "panoramica", label: tr("Panoramica") },
+    ...(isMobile ? [] : [{ id: "configurazione", label: tr("Configurazione") }]),
+    ...(historyHref ? [] : [{ id: "conversazioni", label: isVoice ? tr("Chiamate") : tr("Conversazioni") }]),
+    { id: "statistiche", label: tr("Statistiche") },
+  ];
+  const sezioni: { id: Sezione; label: string }[] = [
+    { id: "chi", label: tr("Chi è") },
+    { id: "dice", label: tr("Cosa dice") },
+    ...(isVoice || agent.tipo === "whatsapp" ? [{ id: "fare" as const, label: tr("Cosa può fare") }] : []),
+    { id: "motore", label: tr("Modello e voce") },
+  ];
+  const aperta = sezioni.some((s) => s.id === sezione) ? sezione : "chi";
+  const linkChiamate = historyHref && <Link to={historyHref} className="inline-flex min-h-9 items-center text-sm font-medium text-primary hover:underline"><Phone aria-hidden="true" className="mr-1.5 size-4" />{tr("Chiamate nel Centralino")}</Link>;
 
   return (
-    <div className={cn("eic-tinta space-y-0", isMobile && "eic-workspace space-y-3")}>
-      {/* Header */}
-      {isMobile ? <TestataScheda titolo={agent.nome} icona={Bot} indietro={{ etichetta: tr("Agenti"), onClick: () => navigate(basePath) }} /> : <div className="px-6 pt-6 pb-4 max-md:px-0 max-md:pb-3 max-md:pt-0">
-        <div className="flex items-center gap-3 mb-3 max-md:hidden">
-          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(basePath)}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Agenti")}
-          </Button>
-        </div>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center max-md:hidden">
-              <Bot className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-foreground max-md:text-lg">{agent.nome}</h1>
-              <div className="flex items-center gap-2 mt-0.5">{distintivi}</div>
+    <div className="eic-workspace space-y-3">
+      {isMobile ? <TestataScheda titolo={agent.nome} icona={Bot} indietro={{ etichetta: tr("Agenti"), onClick: () => navigate(basePath) }} sotto={sottoTitolo} /> : (
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button size="icon" variant="ghost" className="size-9 shrink-0" onClick={() => navigate(basePath)} aria-label={tr("Torna agli agenti")}><ArrowLeft className="size-4" /></Button>
+            <span className="eic-workspace-icon eic-icona-pagina"><Bot aria-hidden="true" className="size-5" /></span>
+            <div className="min-w-0">
+              <h1 className="break-words text-xl font-bold leading-tight tracking-tight">{agent.nome}</h1>
+              <p className="text-xs text-muted-foreground">{sottoTitolo}</p>
             </div>
           </div>
-        </div>
-      </div>}
+          <div className="flex flex-wrap items-center gap-3">
+            {linkChiamate}
+            {/* WhatsApp: si accende da «Cosa può fare», insieme al numero e al calendario. */}
+            {agent.tipo === "whatsapp" && basePath.startsWith("/azienda/")
+              ? <Button size="sm" variant="outline" onClick={() => apriSezione("fare")}>{attivo ? tr("Numero e calendario") : tr("Collega e attiva")}</Button>
+              : <Button size="sm" variant="outline" disabled={cambiaStato.isPending} onClick={() => attivo ? aggiornaStato("pausa") : setConfermaAttiva(true)}>
+                  {attivo ? <Pause /> : <Power />}{attivo ? tr("Metti in pausa") : tr("Attiva")}
+                </Button>}
+          </div>
+        </header>
+      )}
+
+      <PrimaDiAttivare agente={confermaAttiva ? agent : null} inCorso={cambiaStato.isPending} onChiudi={() => setConfermaAttiva(false)}
+        onApri={() => { setConfermaAttiva(false); setActiveTab("configurazione"); }} onAttiva={() => aggiornaStato("attivo")} />
 
       {isVoice && !agent.elevenlabs_agent_id && agent.tools_config?.voice_provider !== "fish_audio" && (
-        <div role="status" className="mx-6 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 max-md:mx-0">
-          <p className="text-sm">{tr("Bozza non collegata: l'agente non può ancora chiamare o rispondere. Salva le modifiche alla configurazione prima di collegarlo.")}</p>
-          <Button className="mt-3" variant="outline" onClick={() => connectAgent.mutate()}
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
+          <p className="min-w-0 flex-1 basis-72">{tr("Bozza non collegata: l'agente non può ancora chiamare o rispondere. Salva le modifiche alla configurazione prima di collegarlo.")}</p>
+          <Button size="sm" variant="outline" onClick={() => connectAgent.mutate()}
             disabled={connectAgent.isPending || updateAgent.isPending}>
-            {connectAgent.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {connectAgent.isPending && <Loader2 className="animate-spin" />}
             {tr("Collega agente vocale")}
           </Button>
         </div>
       )}
 
-      {/* Tabs */}
       <Tabs value={schedaVisibile} onValueChange={(v) => setActiveTab(v as SubTab)}>
-        {isMobile ? <div className="eic-barra-fissa"><WorkspaceTabs label={agent.nome} selected={schedaVisibile} onCambia={(v) => setActiveTab(v as SubTab)} items={[
-          { id: "panoramica", label: tr("Panoramica") }, ...(historyHref ? [] : [{ id: "conversazioni", label: isVoice ? tr("Chiamate") : tr("Conversazioni") }]), { id: "statistiche", label: tr("Statistiche") },
-        ]} /></div> : <div className="px-6 border-b border-border max-md:px-0">
-          <TabsList className="bg-transparent h-auto p-0 gap-0 max-md:w-full">
-            {[
-              { key: "panoramica", label: tr("Panoramica"), icon: BarChart3 },
-              { key: "configurazione", label: tr("Configurazione"), icon: Settings2 },
-              { key: "conversazioni", label: isVoice ? tr("Chiamate") : tr("Conversazioni"), icon: isVoice ? Phone : MessageSquare },
-              { key: "statistiche", label: tr("Statistiche"), icon: TrendingUp },
-            ].map((tab) => {
-              if (historyHref && tab.key === "conversazioni") return null;
-              const Icon = tab.icon;
-              return (
-                <TabsTrigger
-                  key={tab.key}
-                  value={tab.key}
-                  className={`rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-4 py-2.5 text-sm max-md:flex-1 max-md:px-2 max-md:text-[13px] ${
-                    tab.key === "configurazione" ? "max-md:hidden" : ""
-                  }`}
-                >
-                  <Icon className="h-4 w-4 mr-1.5 max-md:hidden" />
-                  {tab.label}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-          {historyHref && (
-            <Button asChild variant="ghost" size="sm" className="ml-1">
-              <Link to={historyHref}><Phone className="mr-1.5 h-4 w-4" /> {tr("Chiamate nel Centralino")}</Link>
-            </Button>
-          )}
-        </div>}
-        {isMobile && <div className="mt-3 flex flex-wrap items-center gap-2">{distintivi}{historyHref && <Link to={historyHref} className="ml-auto inline-flex min-h-10 items-center text-sm font-medium text-primary"><Phone className="mr-1.5 h-4 w-4" />{tr("Chiamate nel Centralino")}</Link>}</div>}
+        <div className="eic-barra-fissa"><WorkspaceTabs label={agent.nome} selected={schedaVisibile} onCambia={(v) => setActiveTab(v as SubTab)} items={schede} /></div>
+        {isMobile && linkChiamate}
 
         {/* Panoramica */}
-        <TabsContent value="panoramica" className="mt-0 p-6 max-md:px-0 max-md:py-3">
-          <FasciaNumeri>
-            {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate") : tr("Chat")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
-            {isVoice && <StatCard icon={Clock} label={tr("Minuti")} value={Math.round(safeNumber(agent.minuti_totali))} />}
-            {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
-            {isVoice && <StatCard
-              icon={TrendingUp}
-              label={tr("Tasso completamento")}
-              value={completionRate}
-            />}
-          </FasciaNumeri>
-
+        <TabsContent value="panoramica" className="mt-3 space-y-4">
+          {isVoice && <FasciaNumeri>
+            <StatCard icon={Phone} label={tr("Chiamate")} value={safeNumber(agent.chiamate_totali)} />
+            <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />
+            <StatCard icon={TrendingUp} label={tr("Tasso completamento")} value={completionRate} />
+            <StatCard icon={Clock} label={tr("Minuti")} value={Math.round(safeNumber(agent.minuti_totali))} />
+            <StatCard icon={CreditCard} label={tr("Costo")} value={euro(agent.costo_totale_crediti)} />
+          </FasciaNumeri>}
           {whatsapp && companyId && <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/>}
-          {agent.descrizione && (
-            <Card>
-              <CardContent className="p-4">
-                <p className="text-sm text-muted-foreground">{agent.descrizione}</p>
-              </CardContent>
-            </Card>
-          )}
-
-          <div className="grid grid-cols-2 gap-4 mt-4 max-md:mt-3 max-md:grid-cols-1 max-md:gap-2">
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("Dettagli")}</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">{tr("Lingua")}</span><span>{(agent.lingua || "it").toUpperCase()}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">{tr("Modello LLM")}</span><span>{agent.llm_model || tr("Non impostato")}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">{tr("Temperatura")}</span><span>{safeNumber(agent.temperatura, 0.7)}</span></div>
-                {agent.voice_nome && (
-                  <div className="flex justify-between"><span className="text-muted-foreground">{tr("Voce")}</span><span className="flex items-center gap-1"><Mic className="h-3 w-3" />{agent.voice_nome}</span></div>
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("Costi")}</CardTitle></CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">{tr("Crediti usati")}</span><span>{safeNumber(agent.costo_totale_crediti).toFixed(2)}</span></div>
-            {isVoice && <div className="flex justify-between"><span className="text-muted-foreground">{tr("Min. totali")}</span><span>{safeNumber(agent.minuti_totali).toFixed(1)}</span></div>}
-              </CardContent>
-            </Card>
+          <div className="max-w-3xl space-y-4">
+            {agent.descrizione && <p className="text-sm">{agent.descrizione}</p>}
+            <CosaPuoFare agente={agent} />
+            {agent.primo_messaggio && <section className="border-t pt-3 text-sm"><h2 className="font-semibold">{tr("Comincia così")}</h2><p className="mt-1 whitespace-pre-line break-words text-foreground/85">«{agent.primo_messaggio}»</p></section>}
+            {!isVoice && !whatsapp && <p className="text-sm text-muted-foreground">{tr("Il lavoro e il costo di questo agente non sono misurati uno per uno: il totale è in Statistiche e Crediti degli agenti.")}</p>}
+            <p className="border-t pt-3 text-xs text-muted-foreground">{[tr("Lingua") + ": " + (agent.lingua || "it").toUpperCase(), tr("Modello") + ": " + (agent.llm_model || tr("Non impostato")), agent.voice_nome ? tr("Voce") + ": " + agent.voice_nome : null].filter(Boolean).join(" · ")}</p>
           </div>
         </TabsContent>
 
-        {/* Configurazione */}
-        <TabsContent value="configurazione" className="mt-0 p-6">
-          {isVoice && companyId && <div className="mb-6 space-y-3">
-            {!showFish && agent.tools_config?.voice_provider !== "fish_audio" && <Button variant="outline" onClick={() => setShowFish(true)}>{tr("Configura Fish Audio come motore vocale")}</Button>}
-            {(showFish || agent.tools_config?.voice_provider === "fish_audio") && <FishAgentPanel key={`${companyId}:${agent.id}`} companyId={companyId} agentId={agent.id} agent={agent} />}
-          </div>}
-          <div className="max-w-2xl space-y-4">
-            <Card className={configIssues.length ? "border-amber-200 bg-amber-50/60" : "border-emerald-200 bg-emerald-50/60"}>
-              <CardContent className="p-4">
-                <p className="text-sm font-medium text-foreground">
-                  {configIssues.length ? tr("Configurazione non pronta") : tr("Configurazione pronta per il salvataggio")}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {tr("Gli agenti restano controllabili: nome e prompt sono obbligatori prima del salvataggio e dell'attivazione.")}
-                </p>
-                {configIssues.length > 0 && (
-                  <ul className="mt-2 text-xs text-amber-800 list-disc pl-4 space-y-1">
-                    {configIssues.map((issue) => <li key={String(issue)}>{issue}</li>)}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-            <div>
-              <label className="text-sm font-medium mb-1 block">{tr("Nome")}</label>
-              <Input value={editNome} onChange={(e) => setEditNome(e.target.value)} />
+        {/* Configurazione: una sezione per volta */}
+        <TabsContent value="configurazione" className="mt-3">
+          <div className="max-w-3xl space-y-4">
+            <div role="group" aria-label={tr("Sezioni della configurazione")} className="flex flex-wrap gap-2">
+              {sezioni.map((s) => <Button key={s.id} type="button" size="sm" variant={aperta === s.id ? "scelta" : "outline"} aria-pressed={aperta === s.id} onClick={() => apriSezione(s.id)}>{s.label}</Button>)}
             </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">{tr("Descrizione")}</label>
-              <Textarea value={editDescrizione} onChange={(e) => setEditDescrizione(e.target.value)} rows={2} />
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-1 gap-2">
-                <label className="text-sm font-medium block">System Prompt</label>
-                {/* Un textarea vuoto è il motivo per cui gli agenti nascono
-                    generici: 5 mestieri già scritti coi 6 blocchi ElevenLabs
-                    (Personalità/Contesto/Tono/Obiettivo/Limiti/Strumenti). */}
+
+            <section hidden={aperta !== "chi"} className="space-y-4">
+              <Campo id="agente-nome" nome={tr("Nome")}><Input id="agente-nome" value={editNome} onChange={(e) => setEditNome(e.target.value)} /></Campo>
+              <Campo id="agente-descrizione" nome={tr("Cosa fa")} aiuto={tr("Una riga per i colleghi: compare nell'elenco degli agenti.")}><Textarea id="agente-descrizione" value={editDescrizione} onChange={(e) => setEditDescrizione(e.target.value)} rows={2} /></Campo>
+              <Campo id="agente-lingua" nome={tr("Lingua")}>
+                <Select value={editLingua} onValueChange={setEditLingua}>
+                  <SelectTrigger id="agente-lingua" className="max-w-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="it">Italiano</SelectItem>
+                    <SelectItem value="en">English</SelectItem>
+                    <SelectItem value="de">Deutsch</SelectItem>
+                    <SelectItem value="fr">Français</SelectItem>
+                    <SelectItem value="es">Español</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Campo>
+            </section>
+
+            <section hidden={aperta !== "dice"} className="space-y-4">
+              <div>
                 <Select
                   value=""
                   onValueChange={(id) => {
@@ -494,8 +436,8 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                     });
                   }}
                 >
-                  <SelectTrigger className="h-8 w-auto max-w-[280px] text-xs">
-                    <SelectValue placeholder={tr("Parti da un template edilizia…")} />
+                  <SelectTrigger aria-label={tr("Parti da un modello già scritto")} className="h-9 w-full max-w-sm">
+                    <SelectValue placeholder={tr("Parti da un modello già scritto")} />
                   </SelectTrigger>
                   <SelectContent>
                     {templatesPerCategoria().map((g) => (
@@ -509,28 +451,19 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                   </SelectContent>
                 </Select>
               </div>
-              <Textarea value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} rows={8} className="font-mono text-xs" />
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-1 block">{tr("Primo messaggio")}</label>
-              <Textarea value={editPrimoMsg} onChange={(e) => setEditPrimoMsg(e.target.value)} rows={3} />
-            </div>
-            {agent.tipo === "whatsapp" && companyId && (
-              <AgenteWhatsAppLeadPanel key={agent.id} agentId={agent.id} companyId={companyId} toolsConfig={agent.tools_config} stato={agent.stato ?? null} />
-            )}
-            {isVoice && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm flex items-center gap-1.5">
-                    <Wrench className="h-4 w-4" /> {tr("Strumenti in chiamata")}
-                  </CardTitle>
-                  <p className="text-xs text-muted-foreground">
-                    {tr("Cosa può fare davvero l'agente durante la telefonata, con i dati reali dell'azienda. Si attivano al salvataggio, senza configurazioni tecniche.")}
-                  </p>
-                </CardHeader>
-                <CardContent className="space-y-1">
+              <Campo id="agente-saluto" nome={tr("Primo messaggio")}><Textarea id="agente-saluto" value={editPrimoMsg} onChange={(e) => setEditPrimoMsg(e.target.value)} rows={3} /></Campo>
+              <Campo id="agente-istruzioni" nome={tr("Istruzioni")} aiuto={tr("Come si comporta, cosa chiede, cosa non deve dire. Almeno 20 caratteri.")}><Textarea id="agente-istruzioni" value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} rows={14} className="text-[13px] leading-relaxed" /></Campo>
+            </section>
+
+            <section hidden={aperta !== "fare"} className="space-y-4">
+              {agent.tipo === "whatsapp" && companyId && (
+                <AgenteWhatsAppLeadPanel key={agent.id} agentId={agent.id} companyId={companyId} toolsConfig={agent.tools_config} stato={agent.stato ?? null} />
+              )}
+              {isVoice && <>
+                <p className="text-sm text-muted-foreground">{tr("Cosa può fare davvero l'agente durante la telefonata, con i dati reali dell'azienda. Si attivano al salvataggio, senza configurazioni tecniche.")}</p>
+                <div className="divide-y rounded-xl border bg-card px-4">
                   {STRUMENTI_CHIAMATA.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between gap-3 py-1.5">
+                    <div key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{tr(t.label)}</p>
                         <p className="text-xs text-muted-foreground">{tr(t.descrizione)}</p>
@@ -543,7 +476,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                     </div>
                   ))}
 
-                  <div className="border-t pt-3 mt-2 space-y-2">
+                  <div className="space-y-2 py-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{tr("Passa la chiamata a una persona")}</p>
@@ -576,25 +509,18 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                       </div>
                     )}
                   </div>
-                </CardContent>
-              </Card>
-            )}
-            <div className="grid grid-cols-3 gap-4">
+                </div>
+              </>}
+            </section>
+
+            <section hidden={aperta !== "motore"} className="space-y-4">
+              {isVoice && companyId && <>
+                {!showFish && agent.tools_config?.voice_provider !== "fish_audio" && <Button variant="outline" onClick={() => setShowFish(true)}>{tr("Configura Fish Audio come motore vocale")}</Button>}
+                {(showFish || agent.tools_config?.voice_provider === "fish_audio") && <FishAgentPanel key={`${companyId}:${agent.id}`} companyId={companyId} agentId={agent.id} agent={agent} />}
+              </>}
+              <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="text-sm font-medium mb-1 block">{tr("Lingua")}</label>
-                <Select value={editLingua} onValueChange={setEditLingua}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="it">Italiano</SelectItem>
-                    <SelectItem value="en">English</SelectItem>
-                    <SelectItem value="de">Deutsch</SelectItem>
-                    <SelectItem value="fr">Français</SelectItem>
-                    <SelectItem value="es">Español</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">{tr("Modello LLM")}</label>
+                <label className="text-sm font-medium mb-1 block">{tr("Modello")}</label>
                 <Select value={editModel} onValueChange={setEditModel}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -620,35 +546,51 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                 />
                 {(showFish || agent.tools_config?.voice_provider === "fish_audio") && <p className="text-xs text-muted-foreground">{tr("Fish gestisce la temperatura del modello. La scelta del modello può cambiare il costo del provider: verifica la tariffa prima di attivare.")}</p>}
               </div>
-            </div>
-            <Button onClick={() => updateAgent.mutate()} disabled={updateAgent.isPending || !canSaveConfig}>
-              {updateAgent.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Save className="h-4 w-4 mr-1.5" />}
-              {tr("Salva configurazione")}
-            </Button>
+              </div>
+            </section>
+
+            {/* WhatsApp salva numero e calendario col suo bottone: qui sotto resta solo se c'è altro da salvare. */}
+            {(aperta !== "fare" || isVoice || daSalvare) && <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+              <Button variant={aperta === "fare" && !isVoice ? "outline" : "default"} onClick={() => updateAgent.mutate()} disabled={updateAgent.isPending || !canSaveConfig}>
+                {updateAgent.isPending ? <Loader2 className="animate-spin" /> : <Save />}
+                {tr("Salva configurazione")}
+              </Button>
+              <p role="status" className={cn("text-sm", configIssues.length || daSalvare ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>
+                {configIssues.length ? configIssues.join(" · ") : daSalvare ? tr("Modifiche da salvare") : tr("Tutto salvato")}
+              </p>
+            </div>}
           </div>
         </TabsContent>
 
         {/* Conversazioni */}
-        {!historyHref && <TabsContent value="conversazioni" className="mt-0 p-6 max-md:px-0 max-md:py-3">
+        {!historyHref && <TabsContent value="conversazioni" className="mt-3">
           {isVoice ? <ConversazioniTab agentIdFilter={agentId} /> : whatsapp && companyId ?
             <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id} storico/> :
             <ChatConversazioniTab key={agent.id} agentId={agent.id}/>}
         </TabsContent>}
 
         {/* Statistiche */}
-        <TabsContent value="statistiche" className="mt-0 p-6">
-          <FasciaNumeri>
-            {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate totali") : tr("Chat totali")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
-            {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
-            {isVoice && <StatCard icon={Clock} label={tr("Minuti totali")} value={Math.round(safeNumber(agent.minuti_totali))} />}
-            <StatCard icon={TrendingUp} label={tr("Crediti")} value={safeNumber(agent.costo_totale_crediti).toFixed(2)} />
-          </FasciaNumeri>
+        <TabsContent value="statistiche" className="mt-3">
+          {isVoice && <FasciaNumeri>
+            <StatCard icon={Phone} label={tr("Chiamate totali")} value={safeNumber(agent.chiamate_totali)} />
+            <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />
+            <StatCard icon={Clock} label={tr("Minuti totali")} value={Math.round(safeNumber(agent.minuti_totali))} />
+            <StatCard icon={CreditCard} label={tr("Costo")} value={euro(agent.costo_totale_crediti)} />
+          </FasciaNumeri>}
           {whatsapp && companyId ? <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/> :
-            <p className="mt-4 text-sm text-muted-foreground">{tr("Totali registrati per questo agente dall’attivazione.")}</p>}
+            <p className="mt-4 text-sm text-muted-foreground">{isVoice ? tr("Totali registrati per questo agente dall’attivazione.") : tr("Il lavoro e il costo di questo agente non sono misurati uno per uno: il totale è in Statistiche e Crediti degli agenti.")}</p>}
         </TabsContent>
       </Tabs>
     </div>
   );
+}
+
+function Campo({ id, nome, aiuto, children }: { id: string; nome: string; aiuto?: string; children: ReactNode }) {
+  return <div className="space-y-1">
+    <label htmlFor={id} className="block text-sm font-medium">{nome}</label>
+    {children}
+    {aiuto && <p className="text-xs text-muted-foreground">{aiuto}</p>}
+  </div>;
 }
 
 function StatCard({ icon: Icon, label, value }: { icon: typeof Phone; label: string; value: string | number }) {

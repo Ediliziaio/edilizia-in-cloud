@@ -147,26 +147,16 @@ export default function AgentiAIPage() {
         </div>
         {isMobile && <p className="mb-3 text-xs text-muted-foreground">{tr("Configurazione da computer o tablet")}</p>}
 
-        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
+        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-950/50 dark:text-orange-200">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
         {/* Stats bar — only on Agenti tab */}
         {activeTab === "agenti" && (
-          statsError ? <div role="alert" className="mb-3 rounded-lg border border-amber-200 p-3 text-sm">
+          statsError ? <div role="alert" className="mb-3 rounded-lg border border-orange-200 p-3 dark:border-orange-900 text-sm">
             {tr("Statistiche non caricate.")} <button className="underline" onClick={() => retryStats()}>{tr("Riprova")}</button>
           </div> : stats
             ? <AgentiAIStatsBar stats={stats} />
             : statsLoading
               ? (
-                <div className="grid grid-cols-2 gap-2.5 pb-4 sm:grid-cols-3 lg:grid-cols-6 md:gap-3">
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <div key={i} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
-                      <div className="h-8 w-8 flex-shrink-0 animate-pulse rounded-lg bg-slate-100" />
-                      <div className="flex-1 space-y-1.5">
-                        <div className="h-5 w-10 animate-pulse rounded bg-slate-100" />
-                        <div className="h-3 w-16 animate-pulse rounded bg-slate-100" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <AgentiAIStatsBar />
               )
               : null
         )}

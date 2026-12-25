@@ -200,3 +200,21 @@ export const SMS_DESTINATARIO_LABELS: Record<SmsTipoDestinatario, string> = {
   tecnico:       'Tecnico',
   custom_number: 'Numero personalizzato',
 };
+
+/** L'evento dentro la frase «Quando …». */
+export const SMS_EVENTO_IN_FRASE: Record<SmsAutomationEvento, string> = {
+  preventivo_firmato:     'un preventivo viene firmato',
+  preventivo_inviato:     'un preventivo viene inviato',
+  fattura_scaduta:        'una fattura è scaduta',
+  cantiere_iniziato:      'un cantiere viene avviato',
+  cantiere_completato:    'un cantiere viene completato',
+  intervento_programmato: 'un intervento viene programmato',
+  documento_caricato:     'un documento viene caricato',
+  pagamento_ricevuto:     'arriva un pagamento',
+};
+
+export const SMS_DESTINATARIO_IN_FRASE: Record<SmsTipoDestinatario, string> = {
+  cliente:       'al cliente',
+  tecnico:       'al tecnico',
+  custom_number: 'a un numero scelto da te',
+};

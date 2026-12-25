@@ -207,19 +207,19 @@ function WorkflowImpostazioniForm({ flowId, companyId, actorId, authority, permi
             {t(settings.status === "published" ? "Pubblicato" : settings.status === "draft" ? "Bozza" : settings.status === "archived" ? "Archiviato" : "Stato da verificare")}
           </span>
           {settings.status === "draft" && <span className="text-muted-foreground">{t("La bozza non parte automaticamente.")}</span>}
-          {isDirty && <span className="text-amber-800">{t("Modifiche da salvare · il riepilogo mostra la configurazione salvata")}</span>}
+          {isDirty && <span className="text-orange-800">{t("Modifiche da salvare · il riepilogo mostra la configurazione salvata")}</span>}
         </div>
         <dl className="grid gap-5 md:grid-cols-3">
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Quando parte")}</dt><dd className="text-sm font-medium">
             {graphReady ? triggers.length ? triggers.map((label, index) => <p key={index}>{t(label)}</p>) : t("Nessun evento di avvio configurato") : t(graph.isError ? "Evento di avvio non verificabile" : "Verifica dei passaggi…")}
           </dd>{savedMode === "manual" && <p className="text-xs text-muted-foreground">{t("Solo con un comando esplicito, non al verificarsi dell’evento.")}</p>}
-            {savedMode === "off" && <p className="text-xs text-amber-800">{t("Disattivato: nessun avvio operativo.")}</p>}
+            {savedMode === "off" && <p className="text-xs text-orange-800">{t("Disattivato: nessun avvio operativo.")}</p>}
           </div>
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Cosa fa")}</dt><dd className="space-y-1 text-sm font-medium">
             {graphReady ? actions.length ? actions.map(node => {
               // Describe action eligibility separately from the flow's saved mode.
               const blocked = savedOptedIn && (!savedPolicy || !operationsActionDecision({ operations_policy: { ...savedPolicy, mode: savedPolicy.approval_levels ? "approval" : "automatic" } }, "action", node.config_json).allowed);
-              return <div key={node.id}><p>{t(labelForNode(node))}{blocked && <span className="ml-1 text-xs font-normal text-amber-800">{t("· non consentita")}</span>}</p>{taskTitle(node) && <p className="break-words text-sm font-normal text-slate-600">{taskTitle(node)}</p>}</div>;
+              return <div key={node.id}><p>{t(labelForNode(node))}{blocked && <span className="ml-1 text-xs font-normal text-orange-800">{t("· non consentita")}</span>}</p>{taskTitle(node) && <p className="break-words text-sm font-normal text-slate-600">{taskTitle(node)}</p>}</div>;
             }) : t("Nessuna azione configurata") : t(graph.isError ? "Azioni non verificabili" : "Verifica delle azioni…")}
           </dd><p className="text-xs text-muted-foreground">{t("Passaggi salvati: condizioni e modalità decidono se vengono eseguiti.")}</p></div>
           <div className="space-y-1"><dt className="text-xs font-medium text-muted-foreground">{t("Cosa richiede conferma")}</dt><dd className="text-sm font-medium">{t(confirmationSummary)}</dd></div>

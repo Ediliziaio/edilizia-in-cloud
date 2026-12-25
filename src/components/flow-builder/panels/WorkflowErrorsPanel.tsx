@@ -64,11 +64,11 @@ export function WorkflowErrorsPanel({ errors, readinessChecks = [] }: Props) {
             </div>
           )}
           {avvisiCount > 0 && (
-            <div className="flex items-center gap-2 bg-amber-500/10 rounded-lg p-3">
-              <AlertTriangle className="h-4 w-4 text-amber-500" />
+            <div className="flex items-center gap-2 bg-orange-500/10 rounded-lg p-3">
+              <AlertTriangle className="h-4 w-4 text-orange-500" />
               <div>
-                <p className="text-lg font-bold text-amber-700">{avvisiCount}</p>
-                <p className="text-xs text-amber-600">{t("Avvisi")}</p>
+                <p className="text-lg font-bold text-orange-700">{avvisiCount}</p>
+                <p className="text-xs text-orange-600">{t("Avvisi")}</p>
               </div>
             </div>
           )}
@@ -93,26 +93,26 @@ export function WorkflowErrorsPanel({ errors, readinessChecks = [] }: Props) {
             className={`rounded-xl p-3 border ${
               err.tipo === "errore"
                 ? "bg-destructive/5 border-destructive/20"
-                : "bg-amber-500/5 border-amber-500/20"
+                : "bg-orange-500/5 border-orange-500/20"
             }`}
           >
             <div className="flex items-start gap-2">
               {err.tipo === "errore" ? (
                 <AlertCircle className="h-3.5 w-3.5 text-destructive flex-shrink-0 mt-0.5" />
               ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-500 flex-shrink-0 mt-0.5" />
+                <AlertTriangle className="h-3.5 w-3.5 text-orange-500 flex-shrink-0 mt-0.5" />
               )}
               <div>
                 <p
                   className={`text-xs font-semibold ${
-                    err.tipo === "errore" ? "text-destructive" : "text-amber-700"
+                    err.tipo === "errore" ? "text-destructive" : "text-orange-700"
                   }`}
                 >
                   {err.nodeLabel}
                 </p>
                 <p
                   className={`text-xs mt-0.5 ${
-                    err.tipo === "errore" ? "text-destructive/80" : "text-amber-600"
+                    err.tipo === "errore" ? "text-destructive/80" : "text-orange-600"
                   }`}
                 >
                   {err.messaggio}

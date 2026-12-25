@@ -43,13 +43,15 @@ import { seedConfigDefaults, campiObbligatoriMancanti, type CatalogItem } from "
 import { Loader2, AlertCircle, Wand2, Monitor } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { PrimaDiAccendere } from "@/components/automazioni/PrimaDiAccendere";
+import { FraseInRiga } from "@/components/automazioni/FraseAutomazione";
+import { leggiAutomazione } from "@/lib/automations/fraseAutomazione";
 import { useToast } from "@/hooks/use-toast";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+const schedaDalLink = (tab: string | null): BuilderTab | null =>
+  tab === "impostazioni" || tab === "cronologia" || tab === "registro" ? tab : null;
 
 export function FlowBuilderPage() {
   const tr = useT();
@@ -72,14 +74,15 @@ export function FlowBuilderPage() {
   } = builder;
 
   // UI state
-  // "?tab=impostazioni" comes from the "Tocca a te approvare" bell notification.
-  const [activeTab, setActiveTab] = useState<BuilderTab>(() => searchParams.get("tab") === "impostazioni" ? "impostazioni" : "builder");
+  // "?tab=impostazioni" comes from the "Tocca a te approvare" bell notification, "?tab=registro" from the errors of the list.
+  const [activeTab, setActiveTab] = useState<BuilderTab>(() => schedaDalLink(searchParams.get("tab")) ?? "builder");
   // Also when the page is already open on another flow or tab (adjusting state during render, no effect).
   const tabLink = `${flowId ?? ""}|${searchParams.get("tab") ?? ""}`;
   const [lastTabLink, setLastTabLink] = useState(tabLink);
   if (tabLink !== lastTabLink) {
     setLastTabLink(tabLink);
-    if (searchParams.get("tab") === "impostazioni") setActiveTab("impostazioni");
+    const scheda = schedaDalLink(searchParams.get("tab"));
+    if (scheda) setActiveTab(scheda);
   }
   const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
   const [leftPanel, setLeftPanel] = useState<LeftPanel>(requestedPanel === "ai" ? "ai" : "none");
@@ -1126,14 +1129,8 @@ export function FlowBuilderPage() {
     ];
   }, [rfNodes, validationErrors, tr]);
 
-  const publishSummary = useMemo(() => {
-    const nonNoteNodes = rfNodes.filter(n => n.type !== "note" && n.type !== "end");
-    const triggers = nonNoteNodes.filter(n => n.type === "trigger" && !n.data?.isEmpty).length;
-    const actions = nonNoteNodes.filter(n => n.type === "action").length;
-    const conditions = nonNoteNodes.filter(n => n.type === "condition").length;
-    const delays = nonNoteNodes.filter(n => n.type === "delay").length;
-    return { triggers, actions, conditions, delays };
-  }, [rfNodes]);
+  // Cosa fa, a parole, e chi riceve cosa: gli stessi passi appena scritti, anche non ancora salvati.
+  const frase = useMemo(() => leggiAutomazione(builder.nodes, builder.connections, tr), [builder.nodes, builder.connections, tr]);
 
   const canPublish = readinessChecks.every(check => check.ok);
 
@@ -1363,45 +1360,26 @@ export function FlowBuilderPage() {
         tabBadges={{ cronologia: enrollmentCount > 0 ? enrollmentCount : undefined }}
       />
 
-      <AlertDialog open={publishDialogOpen} onOpenChange={setPublishDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{tr("Pubblicare questa automazione?")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {tr("Dopo la pubblicazione il flusso lavora sui casi veri. Controlla partenza, azioni e condizioni prima di procedere.")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div><span className="font-semibold">{publishSummary.triggers}</span> {tr("partenze")}</div>
-              <div><span className="font-semibold">{publishSummary.actions}</span> {tr("azioni")}</div>
-              <div><span className="font-semibold">{publishSummary.conditions}</span> {tr("condizioni")}</div>
-              <div><span className="font-semibold">{publishSummary.delays}</span> {tr("attese")}</div>
-            </div>
-            <div className="space-y-1.5">
-              {readinessChecks.map((check) => (
-                <div key={check.label} className="flex items-center justify-between gap-3 text-xs">
-                  <span>{check.label}</span>
-                  <span className={check.ok ? "font-medium text-emerald-600" : "font-medium text-destructive"}>
-                    {check.ok ? "OK" : tr("Da verificare")}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setPublishDialogOpen(false);
-                void togglePublish();
-              }}
-            >
-              {tr("Pubblica")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* La stessa frase dell'elenco, che segue i passi mentre si disegna. */}
+      {(frase.quando || frase.fai.length > 0) && (
+        <p className="shrink-0 truncate border-b bg-card px-4 py-1.5 text-[13px]"><FraseInRiga frase={frase} /></p>
+      )}
+
+      <PrimaDiAccendere
+        aperta={publishDialogOpen}
+        onChiudi={() => setPublishDialogOpen(false)}
+        nome={flow?.name ?? ""}
+        frase={frase}
+        controlli={readinessChecks.some((c) => c.warning) ? (
+          <ul className="space-y-1 border-t pt-3 text-xs text-muted-foreground">
+            {readinessChecks.filter((c) => c.warning).map((c) => <li key={c.label}>{c.label}</li>)}
+          </ul>
+        ) : undefined}
+        etichettaModifica={tr("Torna a modificare")}
+        onModifica={() => setPublishDialogOpen(false)}
+        onProva={() => { setPublishDialogOpen(false); setTestDialogOpen(true); }}
+        onAccendi={() => { setPublishDialogOpen(false); void togglePublish(); }}
+      />
 
       {/* Test dialog */}
       <TestFlowDialog
@@ -1429,7 +1407,7 @@ export function FlowBuilderPage() {
           {activeTab === "builder" && (
             <div className="flex-1 relative" ref={reactFlowWrapper}>
               {overlay && <button className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg border bg-background px-3 py-2 text-xs shadow"
-                onClick={()=>setSimulation(undefined)}>{tr("Simulazione")} · <span className="text-blue-600">{tr("Previsto")}</span> · <span className="text-amber-700">{tr("Da verificare")}</span> · <span className="text-destructive">{tr("Da correggere")}</span> · {tr("Chiudi")} ×</button>}
+                onClick={()=>setSimulation(undefined)}>{tr("Simulazione")} · <span className="text-blue-600">{tr("Previsto")}</span> · <span className="text-orange-700">{tr("Da verificare")}</span> · <span className="text-destructive">{tr("Da correggere")}</span> · {tr("Chiudi")} ×</button>}
               <ReactFlow
                 nodes={visual.nodes}
                 edges={visual.edges}
