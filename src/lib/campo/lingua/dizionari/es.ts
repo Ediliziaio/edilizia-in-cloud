@@ -80897,5 +80897,10 @@ const dizionario: Dizionario = {
   "Già compresa": "Ya incluido",
   "Ore, mezzi e materiali del giorno": "Horas, vehículos y materiales del día",
   "Carico, scarico, mezzo, DDT e km": "Carga, descarga, vehículo, albarán y km",
+  "Nessun contatto registrato": "Ningún contacto registrado",
+  "Ferma da {n} giorni": "Parada desde hace {n} días",
+  "Campi non disponibili": "Campos no disponibles",
+  "Aggiungi importo": "Añadir importe",
+  "Passa a {fase}": "Pasar a {fase}",
 };
 export default dizionario;

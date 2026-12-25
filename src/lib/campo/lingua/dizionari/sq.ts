@@ -81159,5 +81159,10 @@ const dizionario: Dizionario = {
   "Già compresa": "Tashmë e përfshirë",
   "Ore, mezzi e materiali del giorno": "Orët, mjetet dhe materialet e ditës",
   "Carico, scarico, mezzo, DDT e km": "Ngarkim, shkarkim, mjet, fletëdërgesë dhe km",
+  "Nessun contatto registrato": "Asnjë kontakt i regjistruar",
+  "Ferma da {n} giorni": "E ndalur prej {n} ditësh",
+  "Campi non disponibili": "Fushat nuk janë të disponueshme",
+  "Aggiungi importo": "Shto shumën",
+  "Passa a {fase}": "Kalo te {fase}",
 };
 export default dizionario;

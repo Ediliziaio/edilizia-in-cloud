@@ -80897,5 +80897,10 @@ const dizionario: Dizionario = {
   "Già compresa": "Déjà comprise",
   "Ore, mezzi e materiali del giorno": "Heures, véhicules et matériaux du jour",
   "Carico, scarico, mezzo, DDT e km": "Chargement, déchargement, véhicule, BL et km",
+  "Nessun contatto registrato": "Aucun échange enregistré",
+  "Ferma da {n} giorni": "À l’arrêt depuis {n} jours",
+  "Campi non disponibili": "Champs indisponibles",
+  "Aggiungi importo": "Ajouter le montant",
+  "Passa a {fase}": "Passer à {fase}",
 };
 export default dizionario;

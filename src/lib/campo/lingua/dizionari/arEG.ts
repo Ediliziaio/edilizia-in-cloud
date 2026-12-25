@@ -80897,5 +80897,10 @@ const dizionario: Dizionario = {
   "Già compresa": "شاملة بالفعل",
   "Ore, mezzi e materiali del giorno": "ساعات ومعدات ومواد اليوم",
   "Carico, scarico, mezzo, DDT e km": "تحميل وتنزيل وعربية وإذن تسليم وكيلومترات",
+  "Nessun contatto registrato": "مفيش تواصل متسجل",
+  "Ferma da {n} giorni": "واقفة من {n} يوم",
+  "Campi non disponibili": "الخانات مش متاحة",
+  "Aggiungi importo": "ضيف المبلغ",
+  "Passa a {fase}": "انقل إلى {fase}",
 };
 export default dizionario;
