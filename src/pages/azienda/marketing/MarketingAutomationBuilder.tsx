@@ -1,3 +1,5 @@
+import { useParams } from "react-router-dom";
+import { AutomazioneDalTelefono } from "@/components/flow-builder/AutomazioneDalTelefono";
 import { FlowBuilderPage } from "@/components/flow-builder/FlowBuilderPage";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -11,8 +13,9 @@ export default function MarketingAutomationBuilder() {
   // nell'area azienda (/azienda/automazioni) perdendo il contesto piattaforma.
   const isAdmin = useIsAdminMarketing();
   const elencoFlussi = isAdmin ? "/admin/marketing/automazioni" : "/azienda/automazioni";
-  // Telefono: le automazioni si guardano dall'elenco; il builder (tela a nodi)
-  // si usa da computer o tablet. Ci si arriva solo da un link salvato.
+  const { id } = useParams<{ id?: string }>();
+  // Telefono: si legge, si mette in pausa e si guardano gli esiti; il disegno si fa da computer o tablet.
+  if (isMobile && id && id !== "nuova") return <AutomazioneDalTelefono key={id} flowId={id} elenco={elencoFlussi} />;
   if (isMobile) {
     return (
       <div className="p-3 pt-[calc(env(safe-area-inset-top)+0.75rem)]">

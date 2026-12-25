@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { DATI_SCHEDA } from "@/lib/personale/datiMancanti";
+import { A_CHI, DOCUMENTI_SCHEDA } from "@/lib/personale/documentiRichiesti";
 import type { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -20,21 +21,26 @@ export function DatiRichiestiDialog({ aperto, onAperto, regola }: { aperto: bool
   const salva = async () => {
     try { await regola.salva.mutateAsync(scelti); onAperto(false); } catch { /* già detto a schermo */ }
   };
+  const voce = (chiave: string, etichetta: string) => (
+    <div key={chiave} className="flex items-center gap-2">
+      <Checkbox id={`richiesto-${chiave}`} checked={scelti.includes(chiave)}
+        onCheckedChange={(v) => setScelti((s) => v ? [...s, chiave] : s.filter((x) => x !== chiave))} />
+      <Label htmlFor={`richiesto-${chiave}`} className="font-normal">{etichetta}</Label>
+    </div>
+  );
   return (
     <Dialog open={aperto} onOpenChange={onAperto}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("Dati richiesti nelle schede")}</DialogTitle>
           <DialogDescription>{t("Vale per tutta l'azienda. Una scheda senza questi dati risulta incompleta, ma si salva lo stesso.")}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3 max-[380px]:grid-cols-1">
-          {DATI_SCHEDA.map((d) => (
-            <div key={d.chiave} className="flex items-center gap-2">
-              <Checkbox id={`richiesto-${d.chiave}`} checked={scelti.includes(d.chiave)}
-                onCheckedChange={(v) => setScelti((s) => v ? [...s, d.chiave] : s.filter((x) => x !== d.chiave))} />
-              <Label htmlFor={`richiesto-${d.chiave}`} className="font-normal">{t(d.etichetta)}</Label>
-            </div>
-          ))}
+          {DATI_SCHEDA.map((d) => voce(d.chiave, t(d.etichetta)))}
+        </div>
+        <p className="text-sm font-semibold">{t("Documenti")}</p>
+        <div className="grid gap-3">
+          {DOCUMENTI_SCHEDA.map((d) => voce(d.chiave, d.chi ? `${t(d.etichetta)} (${t(A_CHI[d.chi])})` : t(d.etichetta)))}
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onAperto(false)}>{t("Annulla")}</Button>

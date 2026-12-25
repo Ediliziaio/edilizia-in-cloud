@@ -1,13 +1,14 @@
-import { AccantoPagina, ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Download, HardHat, Table2, UsersRound } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Download, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DailyHoursPanel } from "@/components/personale/DailyHoursPanel";
+import { VistePresenze } from "@/components/personale/VistePresenze";
 import { PresenzeHrCalendar } from "@/components/personale/PresenzeHrCalendar";
 import { oggiRoma } from "@/hooks/useOperai";
 import { meseValido, spostaMese, giornoPresenzeValido, spostaGiornoPresenze } from "@/lib/personale/presenze";
@@ -27,13 +28,7 @@ const HrMensileWorkspace = lazy(() => import("@/components/personale/HrMensileWo
 const HrExportDialog = lazy(() => import("@/components/personale/HrExportDialog").then(module => ({ default: module.HrExportDialog })));
 const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagraficheControllo").then(module => ({ default: module.HrAnagraficheControllo })));
 
-const VISTE = [
-  { id: "hr", nome: "Giornate HR", icona: CalendarDays },
-  { id: "mensile", nome: "Prospetto mensile", icona: Table2 },
-  { id: "cantieri", nome: "Ore per cantiere", icona: HardHat },
-] as const;
-
-export function TabPresenze() {
+export function TabPresenze({ conGps }: { /** L'azienda ha il tracciamento dei mezzi. */ conGps?: boolean } = {}) {
   const t = useT();
   const telefono = useIsMobile(640);
   const permissions = usePermissions();
@@ -51,7 +46,8 @@ export function TabPresenze() {
   const meseUrl = params.get("mese") ?? "";
   const mese = meseValido(meseUrl) ? meseUrl : oggi.slice(0, 7);
   const richiesta = params.get("vista_presenze");
-  const vista = richiesta === "cantieri" || richiesta === "mensile" ? richiesta : "hr";
+  // Si parte dal mese: persone in riga, giorni in colonna. Un collegamento a un giorno apre le giornate.
+  const vista = richiesta === "cantieri" || richiesta === "hr" ? richiesta : params.get("periodo_presenze") === "giorno" && richiesta !== "mensile" ? "hr" : "mensile";
   const giornaliera = vista === "hr" && params.get("periodo_presenze") === "giorno";
   const giornoUrl = params.get("presenze_giorno") ?? "";
   const giorno = giornoPresenzeValido(giornoUrl) && giornoUrl.startsWith(mese) ? giornoUrl : (oggi.startsWith(mese) ? oggi : `${mese}-01`);
@@ -91,10 +87,10 @@ export function TabPresenze() {
 
   const scrive = !permissions.isLoading && !!permissions.canEditPersone && !permissions.solaLettura;
   const registra = (modo: "presenza" | "assenza") => { setModoRegistrazione(modo); setRegistrazioneOpen(true); };
-  // Giorno o mese da guardare: lo stesso comando in tutte e tre le viste.
+  // Il mese da guardare; nelle giornate si può stringere a un giorno.
   const periodo = (
     <div className="flex min-w-0 shrink-0 items-center gap-1">
-      <VisteElenco label={t("Periodo")} valore={giornaliera ? "giorno" : "mese"} onCambia={cambiaPeriodo} viste={[{ id: "giorno", nome: t("Giorno") }, { id: "mese", nome: t("Mese") }]} />
+      {vista === "hr" && <VisteElenco label={t("Periodo")} valore={giornaliera ? "giorno" : "mese"} onCambia={cambiaPeriodo} viste={[{ id: "giorno", nome: t("Giorno") }, { id: "mese", nome: t("Mese") }]} />}
       <Button size="icon" variant="ghost" className="h-8 w-7 shrink-0" aria-label={t(giornaliera ? "Giorno precedente" : "Mese precedente")}
         onClick={() => giornaliera ? cambiaGiorno(spostaGiornoPresenze(giorno, -1)) : aggiorna("mese", spostaMese(mese, -1))}>
         <ChevronLeft className="h-4 w-4" />
@@ -122,9 +118,7 @@ export function TabPresenze() {
   return (
     <PresenzeDownloadContext.Provider value={vista === "hr" ? null : downloadTarget}>
     <div className="space-y-3">
-      <AccantoPagina>
-        <VisteElenco label={t("Registro da consultare")} valore={vista} onCambia={value => aggiorna("vista_presenze", value)} viste={VISTE.map(({ id, nome, icona }) => ({ id, nome: t(nome), icona }))} />
-      </AccantoPagina>
+      <VistePresenze valore={vista} conGps={conGps} />
       <ComandiPagina
         azioni={<>
           {scrive && <Button size="sm" variant="outline" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} onClick={() => registra("assenza")}>{t("Ferie e permessi")}</Button>}

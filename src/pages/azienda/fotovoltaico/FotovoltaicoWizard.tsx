@@ -4866,7 +4866,7 @@ function FvPaymentToggle({
           >
             <span className="text-xl max-sm:text-base">{o.icon}</span>
             <span className="text-sm font-semibold max-sm:text-[13px]">{o.label}</span>
-            <span className={`text-[11px] ${active ? "text-orange-700" : "text-slate-400"}`}>
+            <span className={`text-[11px] ${active ? "segno-marchio text-orange-700" : "text-slate-400"}`}>
               {o.sub}
             </span>
           </button>

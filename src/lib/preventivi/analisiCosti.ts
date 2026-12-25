@@ -182,6 +182,18 @@ export function costoCompletoVoce(riga: Pick<ReturnType<typeof analizzaPreventiv
     : riga.costo + (quota?.fase ?? 0) + (quota?.preventivo ?? 0);
 }
 
+/**
+ * Il costo supera il ricavo. In una voce in detrazione tutti e due sono negativi: si toglie ricavo e si toglie costo, quindi il
+ * margine è negativo anche quando la lavorazione rende. È in perdita solo se il costo tolto è più del ricavo tolto, cioè se il
+ * prezzo è sotto il costo. I costi comuni non c'entrano: togliere lavoro non ne assorbe.
+ */
+export function voceInPerdita(riga: ReturnType<typeof analizzaPreventivo>["righe"][number], quota?: QuotaCostiComuni | null): boolean {
+  const costo = costoCompletoVoce(riga, quota);
+  if (costo === null || riga.costo === null || riga.voce.vendita === null) return false;
+  const vendita = centesimiCosto(riga.voce.vendita);
+  return vendita < 0 ? riga.costo > 0 || riga.costo < vendita : costo > vendita;
+}
+
 export function quoteCostiComuni(calcolo: ReturnType<typeof analizzaPreventivo>, vociProiettate?: readonly VoceAnalisi[]): Map<string, QuotaCostiComuni> {
   const incluse = calcolo.righe.filter(r => r.voce.inclusa);
   const vendite = vociProiettate && new Map(vociProiettate.map(v => [v.id, v.vendita]));

@@ -7,6 +7,8 @@ import {
   useSPMultiAnno,
   type SPResult,
 } from "@/hooks/controlloGestione/useStatoPatrimoniale";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { SPColumns } from "@/components/controllo-gestione/ui/SPColumns";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
@@ -51,7 +53,7 @@ export function TabStatoPatrimoniale({ anno }: TabStatoPatrimonialeProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {ViewSwitcher}
         <div className="flex items-center gap-2">
           <SPStampaButton anno={anno} />
@@ -228,6 +230,21 @@ function SPSingleAnnoView({ anno }: { anno: number }) {
 
   return (
     <div className="space-y-4">
+      <Risposta
+        tono={passivo.mezzi_propri < 0 ? "male" : quadratura.quadrato ? "bene" : "attenzione"}
+        frase={passivo.mezzi_propri < 0
+          ? t("I debiti superano quello che l'azienda possiede di {importo}.", { importo: formatCurrency(-passivo.mezzi_propri) })
+          : t("Tolti i debiti, nell'azienda ci sono {importo} tuoi.", { importo: formatCurrency(passivo.mezzi_propri) })}
+        perche={quadratura.quadrato ? undefined : t("Il numero non è ancora definitivo: mancano dei dati.")}
+      />
+      <FasciaNumeri>
+        <Dato nome={t("Quello che hai")} valore={formatCurrency(attivo.totale)} nota={t("Totale attivo")} />
+        <Dato nome={t("Soldi in cassa e in banca")} valore={formatCurrency(attivo.liquidita_immediate)} nota={t("Saldo contabile. In «Cassa» c'è il disponibile")} />
+        <Dato nome={t("Da incassare dai clienti")} valore={formatCurrency(attivo.crediti_clienti)} />
+        <Dato nome={t("Debiti entro 12 mesi")} valore={formatCurrency(passivo.pas_corrente)} />
+        <Dato nome={t("Debiti oltre 12 mesi")} valore={formatCurrency(passivo.pas_consolidato)} />
+        <Dato nome={t("Soldi tuoi (mezzi propri)")} valore={formatCurrency(passivo.mezzi_propri)} />
+      </FasciaNumeri>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="text-muted-foreground">{t("Al {data_riferimento}", { data_riferimento: formatDate(sp.data.meta.data_riferimento) })}</span>
         <span
@@ -368,7 +385,7 @@ function SPConfrontoView({ anno }: { anno: number }) {
       <CardHeader>
         <CardTitle>{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
         {mancanti.length > 0 && (
-          <div role="alert" className="flex items-center gap-3 text-sm text-amber-800">
+          <div role="alert" className="flex items-center gap-3 text-sm text-orange-800">
             {t("Dati non disponibili per {anniIndisponibili}.", { anniIndisponibili: mancanti.join(", ") })}
             <button type="button" className="underline" disabled={q.isFetching} onClick={() => void q.refetch()}>{t("Riprova")}</button>
           </div>
@@ -461,8 +478,8 @@ function RigaConfrontoRow({
     delta === null || delta === 0
       ? "text-muted-foreground"
       : (riga.higherIsWorse ? delta < 0 : delta > 0)
-        ? "text-emerald-600"
-        : "text-rose-600";
+        ? "text-emerald-700 dark:text-emerald-400"
+        : "text-red-700 dark:text-red-400";
 
   const isSub = riga.livello === "subtot";
   const isTot = riga.livello === "totale";

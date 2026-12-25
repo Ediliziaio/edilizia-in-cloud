@@ -596,7 +596,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 <button
                   type="button"
                   role="alert"
-                  className="text-orange-800 underline"
+                  className="segno-avviso text-orange-800 underline"
                   onClick={() => void references.refetch()}
                 >
                   {tr("Riferimenti non disponibili · riprova")}

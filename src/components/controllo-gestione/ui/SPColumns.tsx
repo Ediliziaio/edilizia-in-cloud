@@ -50,7 +50,7 @@ function ColumnSP({
                 </span>
               ) : (
                 <span className={cn("shrink-0 tabular-nums", negativo && "font-medium")}>
-                  {formatCurrency(r.valore)}
+                  {r.valore === 0 && r.livello === "voce" ? <span className="text-muted-foreground">—</span> : formatCurrency(r.valore)}
                 </span>
               )}
             </div>

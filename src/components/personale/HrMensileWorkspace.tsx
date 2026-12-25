@@ -6,16 +6,19 @@ import { UniformSelect } from "@/components/ui/uniform-select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrMonthClosure } from "@/components/personale/HrMonthClosure";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { CorreggiInsiemeDialog } from "./CorreggiInsiemeDialog";
 import { HrMensileRettifica } from "./HrMensileRettifica";
 import { useHrMensile, type OstacoloHrMensile } from "@/hooks/useHrMensile";
 import { useHrMonthClosure } from "@/hooks/useHrMonthClosure";
-import { HrMensileGrid, useGrigliaMensile, type SelezioneMensile } from "./HrMensileGrid";
+import { chiaveCella, HrMensileGrid, useGrigliaMensile, type SelezioneMensile } from "./HrMensileGrid";
 import { anomalieCella, periodoMensile, type CellaMensile, type PersonaMensile } from "@/lib/personale/hrMensile";
 import { preparaCantiere, preparaConsulente, preparaTitolare, scaricaProspettoMensile } from "@/lib/personale/hrMensileExport";
 import { orePresenze, statoPresenzaHr } from "@/lib/personale/presenze";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatCurrency } from "@/lib/formatters";
-import { Clock3, Search, TriangleAlert, Users, X } from "lucide-react";
+import { Clock3, ListChecks, Search, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { riepilogoMensile, riepilogoOreCantiere } from "@/lib/personale/hrMensileRiepilogo";
 import { OreMensiliDownload } from "./OreMensiliDownload";
@@ -60,6 +63,8 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
   const statoTrigger = useRef<HTMLButtonElement | null>(null);
   const [selezione, setSelezione] = useState<SelezioneMensile | null>(null);
   const [limiteOstacoli, setLimiteOstacoli] = useState(12);
+  const [scelte, setScelte] = useState<ReadonlySet<string> | null>(null);
+  const [insieme, setInsieme] = useState(false);
   const apertura = useRef<HTMLElement | null>(null);
   const { giorni } = periodoMensile(mese);
   const righe = useGrigliaMensile(mese, dati);
@@ -129,6 +134,17 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
     aggiornamentoCantieri: dati.cantiere.allowed && !!dati.cantiere.fetching,
   });
 
+  const puoCorreggere = !!dati.puoRettificare && chiusuraDisponibile && !chiuso && !caricaHR && !erroreHR;
+  // Solo le giornate ancora in vista: un filtro cambiato non deve far correggere qualcosa che non si vede più.
+  const celleScelte = !scelte ? [] : visibili.flatMap(({ persona, celle }) => giorni.filter(g => g <= oggi && scelte.has(chiaveCella(persona.id, g)))
+    .map(g => ({ chiave: chiaveCella(persona.id, g), persona, giorno: g, cella: celle.get(g) })));
+  /** Se sono già tutte scelte si tolgono, altrimenti si aggiungono. */
+  const scegli = (celle: SelezioneMensile[]) => setScelte(v => {
+    const nuove = new Set(v ?? []), chiavi = celle.map(c => chiaveCella(c.personaId, c.giorno)), togli = chiavi.every(k => nuove.has(k));
+    for (const k of chiavi) if (togli) nuove.delete(k); else nuove.add(k);
+    return nuove;
+  });
+
   function apri(personaId: string, giorno: string, origine: HTMLElement) {
     apertura.current = origine;
     setSelezione({ personaId, giorno });
@@ -139,62 +155,53 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
   </p>;
 
   return <section aria-label={t("Prospetto mensile presenze")} className="space-y-4">
-    <dl aria-label={t("Riepilogo delle presenze filtrate")} className="grid grid-cols-2 gap-x-4 gap-y-2 border-b pb-3 xl:grid-cols-4">
-      {[
-        { label: t("Persone nel prospetto"), value: caricaHR || erroreHR ? "—" : riepilogo.persone, note: t("Nel periodo e nei filtri scelti"), icon: Users },
-        { label: t("Ore HR registrate"), value: caricaHR || erroreHR ? "—" : riepilogo.oreHr == null ? t("Da verificare") : orePresenze(riepilogo.oreHr), note: t("Timbrature e giornate consolidate"), icon: Clock3 },
-        { label: t("Ore cantiere approvate"), value: !cantiereDisponibile ? "—" : orePresenze(oreCantiere.approvate), note: oreCantiere.inAttesa && cantiereDisponibile ? t("{ore} in attesa", { ore: orePresenze(oreCantiere.inAttesa) }) : t("Fonte distinta dalle ore HR"), icon: Clock3, mobileNote: oreCantiere.inAttesa > 0 && cantiereDisponibile },
-        { label: dati.isAdmin ? t("Stato per il consulente") : t("Giornate segnalate"), value: dati.isAdmin ? t(esitoConsegna.label) : caricaHR || erroreHR ? "—" : riepilogo.verifiche,
-          note: dati.isAdmin ? esitoConsegna.totale != null && esitoConsegna.totale > 0 ? t("{n} controlli sull’intero mese", { n: esitoConsegna.totale }) : t(esitoConsegna.motivo) : t("Apri la giornata per i dettagli"),
-          icon: TriangleAlert, statoConsegna: true, mobileNote: dati.isAdmin },
-      ].map(item => <div key={item.label} className="min-w-0">
-        <dt className="text-xs font-medium text-slate-600">{item.label}</dt>
-        <dd className="mt-1 text-base font-semibold tabular-nums text-slate-950 sm:text-lg">{"statoConsegna" in item && item.statoConsegna ?
-          <button type="button" ref={statoTrigger} aria-haspopup="dialog" aria-label={dati.isAdmin ? undefined : t("{n} giornate segnalate. Apri stato del mese", { n: item.value })}
-            title={dati.isAdmin ? t(esitoConsegna.motivo) : t("Stato e controllo del mese")} onClick={() => setControlloAperto(true)}
-            className={cn("min-h-6 text-left text-sm underline decoration-dotted underline-offset-4", dati.isAdmin && esitoConsegna.tipo === "pronto" ? "text-emerald-800" : dati.isAdmin && esitoConsegna.tipo === "da_verificare" ? "text-amber-800" : "text-slate-700")}>{item.value}</button> : item.value}
-          <span className={cn("mt-1 text-xs font-normal text-muted-foreground", "mobileNote" in item && item.mobileNote ? "block" : "hidden sm:block")}>{item.note}</span>
-        </dd>
-      </div>)}
-    </dl>
-    <HrConfrontoMensile onApri={apri} confronto={confronto} caricamento={caricaHR} errore={erroreHR}
-      cantieriAutorizzati={dati.cantiere.allowed} cantieriDisponibili={confrontoDisponibile}
-      filtriCantiere={!!(commessa || squadra)} oreNonAttribuite={filtroPersonale || !confrontoDisponibile ? 0 :
-        (nonAttribuite ?? []).filter(r => !commessa || r.orderId === commessa).reduce((sum, r) => sum + r.hours, 0)} />
+    <OperationalSummary label={t("Riepilogo delle presenze filtrate")} title={t("Riepilogo")} icon={Clock3}
+      destra={<span className="text-xs text-muted-foreground">{[oreCantiere.inAttesa > 0 && cantiereDisponibile && t("{ore} di cantiere in attesa", { ore: orePresenze(oreCantiere.inAttesa) }),
+        dati.isAdmin && (esitoConsegna.totale ?? 0) > 0 && (esitoConsegna.totale === 1 ? t("1 controllo sull’intero mese") : t("{n} controlli sull’intero mese", { n: esitoConsegna.totale! }))].filter(Boolean).join(" · ")}</span>}>
+      <OperationalSummaryMetric label={t("Persone nel prospetto")} value={caricaHR || erroreHR ? "—" : riepilogo.persone} hint={t("Nel periodo e nei filtri scelti")} />
+      <OperationalSummaryMetric label={t("Ore HR registrate")} value={caricaHR || erroreHR ? "—" : riepilogo.oreHr == null ? t("Da verificare") : orePresenze(riepilogo.oreHr)} hint={t("Timbrature e giornate consolidate")} />
+      <OperationalSummaryMetric label={t("Ore cantiere approvate")} value={!cantiereDisponibile ? "—" : orePresenze(oreCantiere.approvate)} hint={t("Fonte distinta dalle ore HR")} />
+      <OperationalSummaryMetric label={dati.isAdmin ? t("Stato per il consulente") : t("Giornate segnalate")} hint={dati.isAdmin ? t(esitoConsegna.motivo) : t("Apri la giornata per i dettagli")}
+        tone={dati.isAdmin ? esitoConsegna.tipo === "da_verificare" ? "orange" : undefined : riepilogo.verifiche > 0 ? "orange" : undefined}
+        value={<button type="button" ref={statoTrigger} aria-haspopup="dialog" aria-label={dati.isAdmin ? undefined : t("{n} giornate segnalate. Apri stato del mese", { n: caricaHR || erroreHR ? "—" : riepilogo.verifiche })}
+          title={dati.isAdmin ? t(esitoConsegna.motivo) : t("Stato e controllo del mese")} onClick={() => setControlloAperto(true)}
+          className="text-left underline decoration-dotted underline-offset-4">{dati.isAdmin ? t(esitoConsegna.label) : caricaHR || erroreHR ? "—" : riepilogo.verifiche}</button>} />
+    </OperationalSummary>
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input aria-label={t("Cerca persona nel prospetto")} placeholder={t("Cerca persona o reparto")} value={ricerca}
-            className="min-h-11 bg-white pl-9" onChange={event => setRicerca(event.target.value)} /></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" className="min-h-11" aria-expanded={filtriAperti} aria-controls="hr-mensile-filtri"
-            onClick={() => setFiltriAperti(v => !v)}>{t("Filtri")}{(sede || commessa || squadra || soloVerifiche) && <span className="rounded bg-slate-100 px-1.5 text-xs">{[sede, commessa, squadra, soloVerifiche].filter(Boolean).length}</span>}</Button>
-          {filtriAttivi && <Button variant="ghost" size="sm" className="min-h-11 gap-1 sm:min-h-9" onClick={() => { setRicerca(""); setSede(""); setCommessa(""); setSquadra(""); setSoloVerifiche(false); }}>
-            <X aria-hidden="true" className="h-3.5 w-3.5" />{t("Azzera filtri")}</Button>}
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap" destra={<>
+        {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs max-sm:min-h-11" onClick={() => { setRicerca(""); setSede(""); setCommessa(""); setSquadra(""); setSoloVerifiche(false); }}>
+          <X aria-hidden="true" className="h-3.5 w-3.5" />{t("Azzera filtri")}</Button>}
+        {puoCorreggere && <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs max-sm:hidden" aria-pressed={!!scelte} onClick={() => setScelte(scelte ? null : new Set())}>
+          <ListChecks aria-hidden="true" className="h-3.5 w-3.5" />{scelte ? t("Fine selezione") : t("Correggi più giornate")}</Button>}
+      </>}>
+        <div className={RICERCA_ELENCO}><Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input type="text" aria-label={t("Cerca persona nel prospetto")} placeholder={t("Cerca persona o reparto")} value={ricerca}
+            className="h-8 pl-8 text-xs" onChange={event => setRicerca(event.target.value)} /></div>
+        <Button size="sm" variant="outline" className="h-8 text-xs max-sm:min-h-11 lg:hidden" aria-expanded={filtriAperti} aria-controls="hr-mensile-filtri"
+          onClick={() => setFiltriAperti(v => !v)}>{t("Filtri")}{(sede || commessa || squadra || soloVerifiche) && <span className="rounded bg-slate-100 px-1.5 text-xs">{[sede, commessa, squadra, soloVerifiche].filter(Boolean).length}</span>}</Button>
+        <div id="hr-mensile-filtri" className={cn("items-center gap-2 lg:flex", filtriAperti ? "grid w-full grid-cols-2 lg:w-auto" : "hidden")}>
+          <UniformSelect aria-label={t("Sede del profilo")} className="h-8 text-xs max-sm:min-h-11" value={sede} onChange={event => setSede(event.target.value)}>
+            <option value="">{t("Tutte le sedi")}</option>
+            {dati.sedi.data?.map(s => <option value={s.id} key={s.id}>{s.nome}</option>)}
+          </UniformSelect>
+          {dati.cantiere.allowed && <UniformSelect aria-label={t("Commessa del prospetto")} className="h-8 text-xs max-sm:min-h-11" value={commessa}
+            onChange={event => setCommessa(event.target.value)} disabled={!cantiereDisponibile}>
+            <option value="">{t("Tutte le commesse")}</option>
+            {[...ordini].map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
+          </UniformSelect>}
+          {squadre.size > 0 && <UniformSelect aria-label={t("Squadra del rapportino")} className="h-8 text-xs max-sm:min-h-11" value={squadra}
+            onChange={event => setSquadra(event.target.value)}>
+            <option value="">{t("Tutte le squadre")}</option>
+            {[...squadre].map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
+          </UniformSelect>}
+          <Button size="sm" variant="outline" aria-pressed={soloVerifiche} onClick={() => setSoloVerifiche(v => !v)}
+            className={cn("h-8 gap-1.5 text-xs max-sm:min-h-11", soloVerifiche && "border-orange-300 bg-orange-50 text-orange-900")}>
+            <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />{t("Solo da verificare")}
+          </Button>
         </div>
-      </div>
-      <div id="hr-mensile-filtri" hidden={!filtriAperti} className={cn("gap-2 rounded-lg bg-slate-50 p-2", filtriAperti && "grid sm:grid-cols-2 xl:grid-cols-4")}>
-        <UniformSelect aria-label={t("Sede del profilo")} value={sede} onChange={event => setSede(event.target.value)}>
-          <option value="">{t("Tutte le sedi")}</option>
-          {dati.sedi.data?.map(s => <option value={s.id} key={s.id}>{s.nome}</option>)}
-        </UniformSelect>
-        {dati.cantiere.allowed && <UniformSelect aria-label={t("Commessa del prospetto")} value={commessa}
-          onChange={event => setCommessa(event.target.value)} disabled={!cantiereDisponibile}>
-          <option value="">{t("Tutte le commesse")}</option>
-          {[...ordini].map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
-        </UniformSelect>}
-        {squadre.size > 0 && <UniformSelect aria-label={t("Squadra del rapportino")} value={squadra}
-          onChange={event => setSquadra(event.target.value)}>
-          <option value="">{t("Tutte le squadre")}</option>
-          {[...squadre].map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
-        </UniformSelect>}
-        <Button size="sm" variant="outline" aria-pressed={soloVerifiche} onClick={() => setSoloVerifiche(v => !v)}
-          className={cn("min-h-11 gap-2", soloVerifiche && "border-amber-300 bg-amber-50 text-amber-900")}>
-          <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />{t("Solo da verificare")}
-        </Button>
-      </div>
+      </BarraElenco>
       {(squadra || commessa) && <p className="text-sm text-muted-foreground">{t("I filtri cantiere e squadra selezionano persone con ore attribuite nel mese. Le giornate HR di queste persone restano visibili.")}</p>}
-      {filtroVerificheIncompleto && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+      {filtroVerificheIncompleto && <p role="status" className="rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
         {t("Il controllo completo delle verifiche non è disponibile: il filtro mostra solo i casi già individuati. Le esportazioni filtrate restano sospese finché i risultati non sono completi.")}
       </p>}
       {filtroPersonale && !!nonAttribuite?.length && <p role="status" className="text-sm text-muted-foreground">{t("Le ore senza persona non rientrano nei filtri personali. Rimuovi i filtri per includerle nel prospetto titolare e verificare il costo complessivo.")}</p>}
@@ -228,7 +235,20 @@ export function HrMensileWorkspace({ mese, oggi }: { mese: string; oggi: string 
 
     {erroreHR ? <HrQueryError label={t("Prospetto presenze incompleto")} onRetry={() => Promise.all(query.map(q => q.refetch()))} /> :
       caricaHR ? <p role="status">{t("Caricamento prospetto mensile…")}</p> :
-      <HrMensileGrid righe={visibili} giorni={giorni} oggi={oggi} onApri={apri} />}
+      <HrMensileGrid righe={visibili} giorni={giorni} oggi={oggi} onApri={apri} scelte={puoCorreggere && scelte ? scelte : undefined} onScegli={scegli} />}
+    {puoCorreggere && scelte && <div role="region" aria-label={t("Giornate scelte")} className="sticky bottom-2 z-40 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-white px-3 py-2 pr-20 shadow-lg">
+      <p className="text-sm" aria-live="polite">{celleScelte.length ? celleScelte.length === 1 ? t("1 giornata scelta") : t("{n} giornate scelte", { n: celleScelte.length }) : t("Tocca le giornate da correggere, o il giorno in alto per prenderle tutte.")}</p>
+      <div className="flex gap-2">
+        <Button size="sm" variant="ghost" className="max-sm:min-h-11" onClick={() => setScelte(null)}>{t("Annulla")}</Button>
+        <Button size="sm" className="max-sm:min-h-11" disabled={!celleScelte.length} onClick={() => setInsieme(true)}>{t("Correggi insieme")}</Button>
+      </div>
+    </div>}
+    {insieme && <CorreggiInsiemeDialog celle={celleScelte} onClose={() => setInsieme(false)} onFatte={fatte => setScelte(v => new Set([...(v ?? [])].filter(k => !fatte.includes(k))))} />}
+
+    <HrConfrontoMensile onApri={apri} confronto={confronto} caricamento={caricaHR} errore={erroreHR}
+      cantieriAutorizzati={dati.cantiere.allowed} cantieriDisponibili={confrontoDisponibile}
+      filtriCantiere={!!(commessa || squadra)} oreNonAttribuite={filtroPersonale || !confrontoDisponibile ? 0 :
+        (nonAttribuite ?? []).filter(r => !commessa || r.orderId === commessa).reduce((sum, r) => sum + r.hours, 0)} />
 
     {dati.cantiere.allowed && dati.cantiere.error &&
       <HrQueryError label={t("Ore di cantiere non disponibili")} onRetry={dati.cantiere.retry} />}
@@ -348,7 +368,7 @@ function DettaglioGiorno({ persona, giorno, cella, ordini, correggeCantieri, mes
         </ul>
       </section>}
       {!cella && <p>{t("Nessuna registrazione per la giornata.")}</p>}
-      {cella && anomalieCella(cella, oggi).map(a => <p className="rounded bg-amber-50 p-2 text-amber-900" key={a}>{t(a)}</p>)}
+      {cella && anomalieCella(cella, oggi).map(a => <p className="rounded bg-orange-50 p-2 text-orange-900" key={a}>{t(a)}</p>)}
       {puoRettificare && giorno <= oggi && <HrMensileRettifica key={`${giorno}:${g?.updated_at ?? ""}`}
         profiloId={persona.id} giorno={giorno} cella={cella} cantieri={{ nomi: ordini, modificabili: correggeCantieri }} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-3">

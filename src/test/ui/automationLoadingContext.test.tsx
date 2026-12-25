@@ -19,10 +19,11 @@ describe("automation remote-empty readiness",()=>{
   it("disabled tenant queries are unknown, not an empty saved graph", async()=>{
     state.auth={};const {result,rerender}=renderHook(()=>useAutomationBuilder("flow"),{wrapper});
     expect(result.current.isLoading).toBe(false);
-    expect(result.current.remoteEmpty).toBe(false);
+    expect(result.current.remoteEmpty).toBe(false);expect(result.current.letto).toBe(false);
     state.auth={effectiveCompany:{id:"company"},user:{id:"user"}};rerender();
     await waitFor(()=>expect(result.current.flow?.id).toBe("flow"));
     await waitFor(()=>expect(result.current.remoteEmpty).toBe(true));
-    expect(result.current.dbNodes).toEqual([]);expect(result.current.dbConnections).toEqual([]);
+    await waitFor(()=>expect(result.current.letto).toBe(true));
+    expect(result.current.nodes).toEqual([]);expect(result.current.connections).toEqual([]);
   });
 });

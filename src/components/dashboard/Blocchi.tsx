@@ -3,18 +3,19 @@
  * Vale per le quattro del Cruscotto e per quelle create: numeri e riquadri arrivano dalle aree
  * (`AreeInUso`), ordine e larghezza dai blocchi salvati, le righe della pagina da `disponiPannelli`.
  */
-import { LayoutGrid, Lock, Monitor, Wallet } from "lucide-react";
+import { LayoutGrid, Lock, Monitor } from "lucide-react";
 import type { AreePronte } from "@/components/dashboard/AreeInUso";
 import { presente } from "@/components/dashboard/areaPronta";
 import { NumeroMetrica, RiquadroMetrica } from "@/components/dashboard/BloccoMetrica";
-import { NumeroChiave, PaginaVuota, Pannello } from "@/components/dashboard/PezziCruscotti";
+import { NumeroChiave, PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { daMostrare } from "@/components/dashboard/vistaBlocchi";
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { definizioneNumero, definizioneRiquadro, formaBlocco, type Blocco, type VoceNumero } from "@/lib/cruscotto/blocchi";
 import { disponiPannelli, type DefPannello } from "@/lib/cruscotto/pannelli";
-import { TINTA_SCHEDA, type Tinta } from "@/lib/cruscotto/tinte";
+import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
 import { cn } from "@/lib/utils";
 
 const PILA = "flex min-w-0 flex-col gap-3";
@@ -30,37 +31,26 @@ export function NumeroVivo({ voce, aree }: { voce: VoceNumero; aree: AreePronte 
   return <NumeroChiave attesa icona={LayoutGrid} tinta={TINTA_SCHEDA[voce.area]} nome={t(definizioneNumero(voce.area, voce.numero)?.nome ?? "")} valore="" />;
 }
 
-/** Quante caselle in fila quando il riquadro è largo: mai una riga con un numero solo. */
-const COLONNE_LARGHE: Record<number, string> = {
-  1: "xl:grid-cols-1", 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5",
-  6: "xl:grid-cols-3", 7: "xl:grid-cols-4", 8: "xl:grid-cols-4",
-};
+/** Oltre sei in fila le note si tagliano: due fasce, la prima con uno in più. Dal telefono è già una griglia. */
+const inFile = (voci: readonly VoceNumero[]) => (voci.length > 6 ? [voci.slice(0, Math.ceil(voci.length / 2)), voci.slice(Math.ceil(voci.length / 2))] : [voci]);
 
-function RiquadroNumeri({ blocco: b, aree, tinta }: { blocco: Extract<Blocco, { tipo: "numeri" }>; aree: AreePronte; tinta: Tinta }) {
+/** L'IVA si dice una volta sola, in fondo alla fila che ha un importo che la contiene. */
+const ivato = (v: VoceNumero) => "area" in v && !!definizioneNumero(v.area, v.numero)?.ivato;
+
+function RiquadroNumeri({ blocco: b, aree }: { blocco: Extract<Blocco, { tipo: "numeri" }>; aree: AreePronte }) {
   const t = useT();
-  const di = new Set(b.voci.map((v) => ("area" in v ? v.area : null)));
-  const [unica] = di;
-  const area = di.size === 1 ? unica : null;
-  const conIva = b.voci.some((v) => "area" in v && definizioneNumero(v.area, v.numero)?.ivato);
-  const quanti = b.voci.length;
-  const largo = !!b.largo || quanti > 4;
+  const telefono = useIsMobile();
+  const titolo = b.titolo ? t(b.titolo) : "";
+  const nome = [titolo || t("In sintesi"), b.voci.some(ivato) && t("IVA inclusa")].filter(Boolean).join(" · ");
   return (
-    <Pannello
-      icona={area === "economico" ? Wallet : LayoutGrid}
-      tinta={area ? TINTA_SCHEDA[area] : tinta}
-      titolo={t(b.titolo || "In sintesi")}
-      nota={conIva ? t("IVA inclusa") : undefined}
-    >
-      <div
-        className={cn(
-          "grid flex-1 grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2",
-          largo && COLONNE_LARGHE[Math.min(quanti, 8)],
-          largo && (quanti === 7 ? "" : "xl:[&>*:last-child:nth-child(odd)]:col-span-1"),
-        )}
-      >
-        {b.voci.map((v) => <NumeroVivo key={v.id} voce={v} aree={aree} />)}
-      </div>
-    </Pannello>
+    <section aria-label={nome} className="min-w-0 space-y-2">
+      {titolo && <h2 className="px-1 text-base font-bold leading-tight text-foreground">{titolo}</h2>}
+      {(telefono ? [b.voci] : inFile(b.voci)).map((fila) => (
+        <FasciaNumeri key={fila[0].id} destra={fila.some(ivato) && <span className="text-xs">{t("IVA inclusa")}</span>}>
+          {fila.map((v) => <NumeroVivo key={v.id} voce={v} aree={aree} />)}
+        </FasciaNumeri>
+      ))}
+    </section>
   );
 }
 
@@ -75,10 +65,10 @@ function InArrivo({ nome }: { nome: string }) {
 }
 
 /** Un blocco solo, com'è nella pagina. */
-export function BloccoVivo({ blocco: b, aree, tinta = "blu" }: { blocco: Blocco; aree: AreePronte; tinta?: Tinta }) {
+export function BloccoVivo({ blocco: b, aree }: { blocco: Blocco; aree: AreePronte }) {
   const t = useT();
   if (b.tipo === "titolo") return <h2 className="px-1 pt-1.5 text-base font-bold leading-tight text-foreground">{b.titolo}</h2>;
-  if (b.tipo === "numeri") return <RiquadroNumeri blocco={b} aree={aree} tinta={tinta} />;
+  if (b.tipo === "numeri") return <RiquadroNumeri blocco={b} aree={aree} />;
   if (b.tipo === "widget") return <RiquadroMetrica widget={b.widget} esito={aree.metriche[b.id]} />;
   const pronto = aree.pronte[b.area]?.pannelli[b.riquadro];
   return presente(pronto) ? <>{pronto}</> : <InArrivo nome={t(definizioneRiquadro(b.area, b.riquadro)?.nome ?? "")} />;
@@ -96,7 +86,7 @@ function NienteDaVedere({ blocchi, aree, telefono }: { blocchi: readonly Blocco[
   return <PaginaVuota icona={Lock}>{t("Non hai accesso ai dati di questa dashboard.")}</PaginaVuota>;
 }
 
-export function Blocchi({ blocchi, aree, tinta }: { blocchi: readonly Blocco[]; aree: AreePronte; tinta?: Tinta }) {
+export function Blocchi({ blocchi, aree }: { blocchi: readonly Blocco[]; aree: AreePronte }) {
   const telefono = useIsMobile();
   const visti = daMostrare(blocchi, aree, telefono);
   if (visti.length === 0) return <NienteDaVedere blocchi={blocchi} aree={aree} telefono={telefono} />;
@@ -105,7 +95,7 @@ export function Blocchi({ blocchi, aree, tinta }: { blocchi: readonly Blocco[]; 
   // Un riquadro che non ha niente da dire si toglie da sé: il suo posto non deve lasciare un vuoto.
   const disegna = (d: DefPannello) => (
     <div key={d.id} data-riquadro={d.id} className="min-w-0 empty:hidden [&:has(>[data-visto]:empty)]:hidden">
-      <BloccoVivo blocco={perId.get(d.id)!} aree={aree} tinta={tinta} />
+      <BloccoVivo blocco={perId.get(d.id)!} aree={aree} />
     </div>
   );
   const forme = visti.map((b) => formaBlocco(b));

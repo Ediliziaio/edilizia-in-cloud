@@ -189,7 +189,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
   };
 
   const postoClasse = "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1";
-  const nomeClasse = (acceso: boolean) => cn("max-w-full truncate text-[11px] leading-none max-[359px]:text-[10px]", acceso ? "font-semibold text-blue-600" : "font-medium text-muted-foreground");
+  const nomeClasse = (acceso: boolean) => cn("max-w-full truncate text-[11px] leading-none max-[359px]:text-[10px]", acceso ? "segno-marchio font-semibold text-blue-600" : "font-medium text-muted-foreground");
 
   return (
     <>
@@ -209,7 +209,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
             className="pointer-events-none absolute left-0 top-2 flex justify-center transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
             style={{ width: `${100 / posti.length}%`, transform: `translateX(${Math.max(0, attivo) * 100}%)`, opacity: attivo < 0 ? 0 : 1 }}
           >
-            <div className="h-8 w-12 rounded-2xl bg-blue-100/90 dark:bg-blue-500/20" />
+            <div className="segno-marchio h-8 w-12 rounded-2xl bg-blue-100/90 dark:bg-blue-500/20" />
           </div>
           {posti.map((posto, n) => {
             const acceso = n === attivo;
@@ -218,7 +218,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
               <button key="altro" type="button" className={postoClasse} aria-label={t("Altro: tutte le sezioni")} aria-haspopup="dialog" aria-expanded={appGridOpen}
                 onClick={() => { tabHaptic(); setAppGridOpen(true); }}>
                 <span className="relative flex h-8 w-12 items-center justify-center">
-                  <LayoutGrid className={cn("relative h-5 w-5", acceso ? "stroke-[2.5] text-blue-600" : "stroke-[1.5] text-muted-foreground")} />
+                  <LayoutGrid className={cn("relative h-5 w-5", acceso ? "segno-marchio stroke-[2.5] text-blue-600" : "stroke-[1.5] text-muted-foreground")} />
                   {unreadCount > 0 && (
                     <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-destructive-foreground">
                       {unreadCount > 9 ? "9+" : unreadCount}
@@ -232,7 +232,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
               <Popover key="crea" open={creaAperto} onOpenChange={setCreaAperto}>
                 <PopoverTrigger asChild>
                   <button type="button" disabled={!pronto} onClick={tabHaptic} aria-label={t("Aggiungi")} className={cn(postoClasse, "group")}>
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-600 to-orange-500 text-white shadow-md shadow-orange-500/30 transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none">
+                    <span className="segno-marchio flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-600 to-orange-500 text-white shadow-md shadow-orange-500/30 transition-transform duration-150 group-active:scale-95 motion-reduce:transition-none">
                       <Plus className={cn("h-6 w-6 stroke-[2.5] transition-transform duration-150 motion-reduce:transition-none", creaAperto && "rotate-45")} aria-hidden="true" />
                     </span>
                   </button>
@@ -244,7 +244,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
                     return (
                       <Link key={v.id} to={v.url} onClick={() => { tabHaptic(); setCreaAperto(false); }}
                         className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 text-[15px] font-medium text-foreground active:bg-muted focus-visible:bg-muted focus-visible:outline-none">
-                        <Icona className="h-5 w-5 shrink-0 stroke-[1.75] text-orange-600" aria-hidden="true" />
+                        <Icona className="segno-marchio h-5 w-5 shrink-0 stroke-[1.75] text-orange-600" aria-hidden="true" />
                         {t(v.nome)}
                       </Link>
                     );
@@ -256,7 +256,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
             return (
               <Link key={posto.url} to={posto.url} onClick={tocca(posto.url)} className={postoClasse} aria-current={acceso ? "page" : undefined}>
                 <span className="relative flex h-8 w-12 items-center justify-center">
-                  <Icona className={cn("relative h-5 w-5", acceso ? "stroke-[2.5] text-blue-600" : "stroke-[1.5] text-muted-foreground")} />
+                  <Icona className={cn("relative h-5 w-5", acceso ? "segno-marchio stroke-[2.5] text-blue-600" : "stroke-[1.5] text-muted-foreground")} />
                 </span>
                 <span className={nomeClasse(acceso)}>{t(posto.nome)}</span>
               </Link>

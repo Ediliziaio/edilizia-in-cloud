@@ -14,8 +14,6 @@ export interface DefPannello {
   stira?: boolean;
   /** Un elenco lungo: accanto ne stanno due, uno sotto l'altro. */
   alto?: boolean;
-  /** Poche righe: ne sta un altro sopra o sotto, prima di pareggiare quello accanto. */
-  basso?: boolean;
   /** Dal telefono non c'è: si legge dalla scrivania. */
   soloComputer?: boolean;
   /** Non c'è di partenza: si aggiunge da «Modifica». */
@@ -81,9 +79,9 @@ export const NUMERI: Record<IdScheda, readonly DefNumero[]> = {
 
 export const PANNELLI: Record<IdScheda, readonly DefPannello[]> = {
   economico: [
-    { id: "sintesi", nome: "In sintesi", stira: true },
+    { id: "sintesi", nome: "In sintesi", largo: true },
     { id: "andamento", nome: "Andamento", stira: true, soloComputer: true, aOggi: true },
-    { id: "da-guardare", nome: "Da guardare oggi", basso: true, aOggi: true },
+    { id: "da-guardare", nome: "Da guardare oggi", aOggi: true },
     { id: "soldi", nome: "Soldi in arrivo e in uscita", soloComputer: true, aOggi: true },
     { id: "margini", nome: "Margine per commessa", aOggi: true },
     { id: "scaduto", nome: "Scaduto per età", aOggi: true },
@@ -93,24 +91,24 @@ export const PANNELLI: Record<IdScheda, readonly DefPannello[]> = {
     { id: "sedi", nome: "Conto per sede", largo: true, soloComputer: true },
   ],
   operativo: [
-    { id: "sintesi", nome: "In sintesi" },
-    { id: "programma", nome: "Il programma", alto: true, aOggi: true },
+    { id: "sintesi", nome: "In sintesi", largo: true },
     { id: "da-fare", nome: "Da fare adesso", aOggi: true },
+    { id: "programma", nome: "Il programma", alto: true, aOggi: true },
     { id: "commesse", nome: "Commesse da seguire", largo: true, aOggi: true },
   ],
   marketing: [
-    { id: "sintesi", nome: "In sintesi", stira: true },
+    { id: "sintesi", nome: "In sintesi", largo: true },
     { id: "percorso", nome: "Dal lead al contratto", stira: true },
-    { id: "da-fare", nome: "Da fare adesso", aOggi: true },
-    { id: "canali", nome: "Da dove arrivano i lead" },
-    { id: "fasi", nome: "Opportunità aperte per fase", soloComputer: true, aOggi: true },
+    { id: "da-fare", nome: "Da fare adesso", stira: true, aOggi: true },
+    { id: "canali", nome: "Da dove arrivano i lead", stira: true },
+    { id: "fasi", nome: "Opportunità aperte per fase", stira: true, soloComputer: true, aOggi: true },
     { id: "andamento", nome: "Andamento", soloComputer: true, aOggi: true },
     { id: "persone", nome: "I commerciali", largo: true },
     { id: "confronto", nome: "Confronto canali commerciali", largo: true, soloComputer: true, spento: true },
   ],
   "call-center": [
+    { id: "sintesi", nome: "In sintesi", largo: true },
     { id: "coda", nome: "Da chiamare adesso", alto: true, aOggi: true },
-    { id: "sintesi", nome: "In sintesi" },
     { id: "percorso", nome: "Dal lead all'appuntamento", soloComputer: true },
     { id: "appuntamenti", nome: "Appuntamenti in arrivo", aOggi: true },
     { id: "operatori", nome: "Gli operatori", largo: true, soloComputer: true },
@@ -123,16 +121,12 @@ export interface BandaPannelli {
   destra: DefPannello[];
 }
 
-const quanto = (d: DefPannello) => (d.alto ? 2 : d.basso ? 0.5 : 1);
+const quanto = (d: DefPannello) => (d.alto ? 2 : 1);
 const ingombro = (colonna: readonly DefPannello[]) => colonna.reduce((somma, d) => somma + quanto(d), 0);
 
 /** L'ultimo rimasto spaiato lascerebbe un vuoto a fianco: prende tutta la riga, sotto gli altri. */
 function pareggia(banda: BandaPannelli, ultimo: DefPannello): BandaPannelli[] {
   const { sinistra, destra } = banda;
-  // Uno basso accanto a uno solo più alto resterebbe mezzo vuoto: uno per riga.
-  if (sinistra.length === 1 && destra.length === 1 && !!sinistra[0].basso !== !!destra[0].basso) {
-    return [...sinistra, ...destra].map((d): BandaPannelli => ({ tipo: "largo", sinistra: [d], destra: [] }));
-  }
   const colonna = sinistra.includes(ultimo) ? sinistra : destra;
   const altra = colonna === sinistra ? destra : sinistra;
   if (banda.tipo !== "colonne" || altra.length === 0 || ingombro(colonna) - quanto(ultimo) !== ingombro(altra)) return [banda];

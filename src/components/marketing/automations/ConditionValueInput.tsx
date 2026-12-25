@@ -127,7 +127,7 @@ export function ConditionValueInput({ field, operator, value, onChange, hasError
         <SelectContent>
           {field.options.map((opt) => (
             <SelectItem key={opt.value} value={opt.value} className="text-xs">
-              {opt.label}
+              {t(opt.label)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -232,7 +232,7 @@ function TagMultiSelect({ value, onChange, companyId, hasError }: { value: any; 
           {selectedTags.map((tag) => (
             <Badge key={tag} variant="secondary" className="text-[10px] h-5 gap-0.5 pr-1">
               {tag}
-              <button onClick={() => removeTag(tag)} className="ml-0.5 hover:text-destructive">
+              <button type="button" aria-label={tr("Togli {nome}", { nome: tag })} onClick={() => removeTag(tag)} className="ml-0.5 hover:text-destructive">
                 <X className="h-2.5 w-2.5" />
               </button>
             </Badge>

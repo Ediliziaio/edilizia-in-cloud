@@ -7,9 +7,16 @@ import { PresenzeDaOrario } from "./PresenzeDaOrario";
 import { ContrattoPersonaSection } from "./ContrattoPersonaSection";
 import { SchedaAnagrafica } from "./scheda/SchedaAnagrafica";
 import { SchedaRuolo } from "./scheda/SchedaRuolo";
-import { SaldiInGiorni, SchedaContratto } from "./scheda/SchedaContratto";
+import { CostoNuovaPersona, SaldiInGiorni, SchedaContratto } from "./scheda/SchedaContratto";
 import { SchedaAccessi } from "./scheda/SchedaAccessi";
 import { Campo, SezioneScheda } from "./scheda/CampiScheda";
+import { DotazioniPersona, PagamentiPersona, PresenzePersona, SaldiPersona } from "./scheda/RiepiloghiPersona";
+import { ContrattoNuovaPersona, SceltaRapporto, type Rapporto } from "./scheda/SceltaRapporto";
+import { DocumentiNuovaPersona } from "./scheda/DocumentiNuovaPersona";
+import { caricaDocumentiPersona, type DocumentoDaCaricare } from "@/lib/personale/documentiNuovaPersona";
+import { normalizeHrCostSave, type HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
+import { useSalvaCostoPersona } from "@/hooks/useOperai";
+import { useQueryClient } from "@tanstack/react-query";
 import { DatiMancanti } from "./scheda/DatiMancanti";
 import { caricaFotoPersona, FotoPersona } from "./scheda/FotoPersona";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
@@ -39,10 +46,11 @@ import type { HrProfilo } from "@/types/hr";
 import { HrDocumentiSection } from "@/components/hr/HrDocumentiSection";
 import { HrAssenzeSection } from "@/components/hr/HrAssenzeSection";
 import { HrRuoloObiettiviTab } from "@/components/hr/HrRuoloObiettiviTab";
-import { MezziInCaricoProfilo } from "@/components/mezzi/MezziInCaricoProfilo";
+import { statoBreve, type PersonaOggi } from "@/lib/personale/attesiOggi";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { Save, Loader2, User, Target, FileText, CalendarDays, Briefcase, Smartphone } from "lucide-react";
+import { Save, Loader2, User, Target, FileText, CalendarDays, Briefcase, Smartphone, Phone, Clock, Banknote, Truck, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { normalizeHrNumbers } from "@/lib/personale/profileNumbers";
@@ -57,10 +65,16 @@ interface Props {
   profilo: HrProfilo | null;
   allProfili: HrProfilo[];
   onApriProfilo?: (persona: HrProfilo) => void;
+  /** Dopo «Crea la scheda»: di solito si apre la sua pagina. */
+  onCreata?: (id: string) => void;
   /** Aprendo dalla colonna «Costo orario» la scheda parte già dal costo. */
   apriSuCosto?: boolean;
   /** Dall'organigramma, per scegliere il nuovo responsabile: la scheda parte da quel campo. */
   apriSuResponsabile?: boolean;
+  /** Dalla pagina della persona: la scheda parte da questa voce e, se c'è, da questo campo. */
+  apriSu?: { scheda: string; campo?: string } | null;
+  /** Dove risulta oggi: si legge in testata. */
+  oggi?: PersonaOggi;
 }
 
 export function HrProfiloSheet(props: Props) {
@@ -85,7 +99,9 @@ const CAMPI_ORARIO = new Set<string>(["orario_inizio", "orario_fine", "pausa_pra
 const CON_MODULO = ["anagrafica", "ruolo", "contratto", "accessi"];
 const normalizza = (v?: string | null) => (v ?? "").trim().toLocaleLowerCase("it");
 
-function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, apriSuCosto, apriSuResponsabile }: Props) {
+function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfilo, onCreata, apriSuCosto, apriSuResponsabile, apriSu, oggi }: Props) {
+  const telefonino = useIsMobile(640);
+  const [rapporto, setRapporto] = useState<Rapporto | null>(null);
   const t = useT();
   const conferma = useConfirm();
   const updateMutation = useUpdateHrProfilo();
@@ -119,7 +135,15 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const modificati = campiModificati(base.current, watch());
   const [foto, setFoto] = useState<File | null>(null);
   const [invioFoto, setInvioFoto] = useState(false);
-  const daSalvare = modificati.length > 0 || !!foto;
+  /** Scelti mentre la persona non c'è ancora: partono dopo la creazione. */
+  const [documentiNuovi, setDocumentiNuovi] = useState<DocumentoDaCaricare[]>([]);
+  const [invioDocumenti, setInvioDocumenti] = useState(false);
+  const [costoNuovo, setCostoNuovo] = useState<HrCostSaveDraft>({});
+  const salvaCosto = useSalvaCostoPersona();
+  const costoScritto = Object.fromEntries(Object.entries(costoNuovo).filter(([, v]) => v?.trim())) as HrCostSaveDraft;
+  const conCosto = Object.keys(costoScritto).length > 0;
+  const qc = useQueryClient();
+  const daSalvare = modificati.length > 0 || !!foto || documentiNuovi.length > 0 || conCosto;
   const { richiesti } = useDatiRichiesti(open ? companyIdAttiva : null);
   const mancanti = isEditing ? datiMancanti(watch(), richiesti) : [];
 
@@ -160,15 +184,19 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   // Torna sempre alla prima scheda quando si apre un profilo diverso.
   useEffect(() => {
     if (!open) return;
-    const prima = apriSuCosto ? "contratto" : apriSuResponsabile ? "ruolo" : "anagrafica";
+    const prima = apriSu?.scheda ?? (apriSuCosto ? "contratto" : apriSuResponsabile ? "ruolo" : "anagrafica");
+    const campo = apriSu?.campo ?? (apriSuResponsabile ? "hr-responsabile" : null);
     setTab(prima);
+    setRapporto(null);
     setVisitate([prima]);
-    setTuttiICampi(!!apriSuResponsabile); // sul telefono il campo sta fra quelli nascosti
+    setTuttiICampi(!!campo); // sul telefono il campo sta fra quelli nascosti
     setFoto(null);
-    if (!apriSuResponsabile) return;
-    const attesa = setTimeout(() => { const el = document.getElementById("hr-responsabile"); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
+    setDocumentiNuovi([]);
+    setCostoNuovo({});
+    if (!campo) return;
+    const attesa = setTimeout(() => { const el = document.getElementById(campo); el?.scrollIntoView?.({ block: "center" }); el?.focus(); }, 60);
     return () => clearTimeout(attesa);
-  }, [open, profilo?.id, apriSuCosto, apriSuResponsabile]);
+  }, [open, profilo?.id, apriSuCosto, apriSuResponsabile, apriSu?.scheda, apriSu?.campo]);
 
   const descendantIds = useMemo(() => {
     if (!profilo?.id) return new Set<string>();
@@ -210,7 +238,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
     for (const [campo, valore] of Object.entries(unione)) setValue(campo as keyof HrProfilo, valore as never, { shouldDirty: true });
   }, [open, profilo, reset, getValues, setValue]);
 
-  const isPending = invioWa || invioFoto || updateMutation.isPending || createMutation.isPending;
+  const isPending = invioWa || invioFoto || invioDocumenti || updateMutation.isPending || createMutation.isPending;
 
   const abbandona = async () => {
     if (isPending) return false;
@@ -298,6 +326,10 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
         } catch { toast.error(t("Verifica del numero non disponibile. Riprova.")); return; }
         finally { setInvioWa(false); }
       }
+      if (conCosto) {
+        try { normalizeHrCostSave(costoScritto); }
+        catch (e) { return ferma("contratto", messaggioErrore(e, t("Controlla orario e saldi"))); }
+      }
       let id: string;
       try { id = await createMutation.mutateAsync(sanitized); }
       catch { return; }
@@ -307,6 +339,23 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
         catch { toast.error(t("Profilo creato. Verifica l’avviso in WhatsApp prima di riprovare.")); }
         finally { setInvioWa(false); }
       }
+      if (companyIdAttiva && (documentiNuovi.length || foto || conCosto)) {
+        setInvioDocumenti(true);
+        const fuori: string[] = [];
+        if (conCosto) await salvaCosto.mutateAsync({ ...costoScritto, persona: id }).catch(() => fuori.push(t("Costo per le commesse")));
+        if (foto) {
+          try { await updateMutation.mutateAsync({ id, foto_url: await caricaFotoPersona({ id, company_id: companyIdAttiva }, foto) }); }
+          catch { fuori.push(t("Foto")); }
+        }
+        fuori.push(...await caricaDocumentiPersona(companyIdAttiva, id, documentiNuovi));
+        setInvioDocumenti(false);
+        for (const k of ["hr-scadenze-counts", "hr-scadenze-azienda"]) void qc.invalidateQueries({ queryKey: [k] });
+        // La persona c'è: si dice solo che cosa manca, senza rifarla.
+        if (fuori.length) toast.error(t("Persona creata, ma manca ancora: {nomi}. Aggiungi il resto dalla sua pagina.", { nomi: fuori.join(", ") }), { duration: 12000 });
+      }
+      onOpenChange(false);
+      onCreata?.(id);
+      return;
     }
     onOpenChange(false);
   };
@@ -314,17 +363,24 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const conModulo = CON_MODULO.includes(tab);
   const extra = tuttiICampi ? "" : "max-sm:hidden";
   const vedeCosto = !!permessi.canViewPersone && !!permessi.canViewCosts;
+  const vedePagamenti = !!permessi.isAdmin || !!permessi.canViewBilling;
+  const vedeDotazioni = !!permessi.isAdmin || permessi.canViewMezzi === true;
+  const scegliRapporto = !isEditing && !rapporto;
   const schede = [
-    { value: "anagrafica", label: t("Anagrafica"), icon: User },
+    { value: "anagrafica", label: t("Dati"), icon: User },
     { value: "ruolo", label: t("Ruolo"), icon: Target },
     { value: "contratto", label: t("Contratto e saldi"), icon: Briefcase },
-    { value: "accessi", label: t("App e accessi"), icon: Smartphone },
-    // Documenti e assenze appartengono a una persona già salvata.
+    // Quello che si accumula lavorando appartiene a una persona già salvata.
     ...(isEditing ? [
-      { value: "documenti", label: t("Documenti"), icon: FileText },
-      { value: "assenze", label: t("Assenze"), icon: CalendarDays },
-    ] : []),
+      { value: "documenti", label: t("Documenti e corsi"), icon: FileText },
+      { value: "presenze", label: t("Presenze"), icon: Clock },
+      { value: "assenze", label: t("Ferie e assenze"), icon: CalendarDays },
+      ...(vedePagamenti ? [{ value: "pagamenti", label: t("Pagamenti"), icon: Banknote }] : []),
+      ...(vedeDotazioni ? [{ value: "dotazioni", label: t("Dotazioni"), icon: Truck }] : []),
+    ] : [{ value: "documenti", label: documentiNuovi.length ? `${t("Documenti")} (${documentiNuovi.length})` : t("Documenti"), icon: FileText }]),
+    { value: "accessi", label: t("App e accessi"), icon: Smartphone },
   ];
+  const prossima = isEditing ? undefined : schede[schede.findIndex((x) => x.value === tab) + 1];
   const pannello = (value: string) => ({
     value,
     forceMount: (visitate.includes(value) || undefined) as true | undefined,
@@ -349,7 +405,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
   return (
     <Dialog open={open} onOpenChange={(v) => void cambiaApertura(v)}>
-      <DialogContent aria-describedby={undefined} onClickCapture={(e) => void primaDiUscire(e)} className="top-1/2 flex h-[min(88dvh,52rem)] w-[calc(100%-1.5rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]">
+      <DialogContent aria-describedby={undefined} onClickCapture={(e) => void primaDiUscire(e)} className={cn("top-1/2 flex w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:top-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)]", scegliRapporto ? "max-w-lg" : "h-[min(88dvh,52rem)] max-w-5xl")}>
         <DialogHeader className="shrink-0 border-b border-slate-100 px-6 pb-3 pt-4 max-sm:px-4 max-sm:pb-3 max-sm:pt-4">
           {isEditing && profilo ? (
             <div className="flex items-center gap-3.5 pr-8">
@@ -366,6 +422,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                     </span>
                   )}
                   {profilo.reparto && <span className="text-slate-400">· {profilo.reparto}</span>}
+                  {oggi && <span className={cn("font-medium", oggi.gruppo === "manca" ? "text-orange-700 dark:text-orange-300" : "text-foreground")}><span className="max-sm:hidden">· </span>{t("Oggi")}: {t(statoBreve(oggi))}{oggi.ora && oggi.gruppo !== "non_timbra" ? ` ${oggi.ora}` : ""}</span>}
                   <Badge
                     variant="outline"
                     className={cn(
@@ -395,18 +452,27 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                   </p>
                 )}
               </div>
+              {(profilo.telefono || profilo.telefono_privato) && (
+                <Button asChild variant="outline" size="sm" className="shrink-0 max-sm:h-11 max-sm:w-11 max-sm:p-0">
+                  <a href={`tel:${(profilo.telefono || profilo.telefono_privato)!.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome: `${profilo.nome} ${profilo.cognome}` })}><Phone className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Chiama")}</span></a>
+                </Button>
+              )}
             </div>
           ) : (
-            <DialogTitle className="text-left">{t("Nuova persona")}</DialogTitle>
+            <div className="flex items-center gap-3.5 pr-8">
+              {!scegliRapporto && <FotoPersona profilo={{ nome: watch("nome"), cognome: watch("cognome"), colore_avatar: watch("colore_avatar") } as HrProfilo} file={foto} onFile={setFoto} />}
+              <DialogTitle className="text-left">{t("Nuova persona")}</DialogTitle>
+            </div>
           )}
         </DialogHeader>
         <DatiMancanti mancanti={mancanti} onVai={vaiAlCampo} />
-        <BozzeScheda.Provider value={segnaBozza}>
-        <Tabs key={profilo?.id ?? "nuovo"} value={tab} onValueChange={vaiA} className="flex min-h-0 flex-1 flex-col">
-          <TabsList className="mx-6 mt-3 flex h-auto w-auto shrink-0 justify-start gap-1 overflow-x-auto rounded-xl bg-slate-100/80 p-1 max-sm:mx-4 max-sm:mt-2">
+        {scegliRapporto ? <SceltaRapporto onScelta={setRapporto} /> : <BozzeScheda.Provider value={segnaBozza}>
+        {/* Computer: le voci stanno a sinistra, tutte in vista. Telefono: una riga che scorre. */}
+        <Tabs key={profilo?.id ?? "nuovo"} value={tab} onValueChange={vaiA} orientation={telefonino ? "horizontal" : "vertical"} className="flex min-h-0 flex-1 max-sm:flex-col">
+          <TabsList className="flex h-auto shrink-0 justify-start gap-1 !rounded-none !border-0 !border-slate-200 dark:!border-slate-700 bg-transparent !shadow-none p-2 sm:w-48 sm:flex-col sm:items-stretch sm:overflow-y-auto sm:!border-r sm:p-3 max-sm:w-full max-sm:overflow-x-auto max-sm:!border-b max-sm:px-3 max-sm:py-1.5">
             {schede.map(({ value, label, icon: Icon }) => (
               <TabsTrigger key={value} value={value}
-                className="tap-compact flex shrink-0 items-center gap-1.5 rounded-lg py-2 text-xs font-medium text-slate-600 transition data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm max-sm:h-9 max-sm:py-0">
+                className="tap-compact flex shrink-0 items-center justify-start gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-muted data-[state=active]:bg-orange-50 data-[state=active]:text-orange-800 data-[state=active]:shadow-none max-sm:h-10 max-sm:py-0 max-sm:text-xs">
                 <Icon className="h-4 w-4 max-sm:hidden" aria-hidden="true" />
                 <span>{label}</span>
               </TabsTrigger>
@@ -415,14 +481,15 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
 
           <TabsContent {...pannello("anagrafica")}>
             <form id="scheda-anagrafica" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-              {corrispondenze.length > 0 && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+              {corrispondenze.length > 0 && <div role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm">
                 <p className="font-medium">{stessoCf ? t("Codice fiscale già presente") : t("Verifica se la persona è già in azienda")}</p>
                 {corrispondenze.map(p => <div key={p.id} className="flex items-center justify-between gap-2">
                   <span>{p.nome} {p.cognome} · {p.mansione || t("Mansione da definire")}{!p.attivo && ` ${t("· Inattivo")}`}</span>
                   {onApriProfilo && <Button type="button" size="sm" variant="link" onClick={async () => { if (await abbandona()) onApriProfilo(p); }}>{t("Apri profilo")}</Button>}
                 </div>)}
               </div>}
-              {!isEditing && <p className="text-sm text-muted-foreground">{t("Bastano nome e cognome: il resto si completa anche dopo. Documenti, assenze e costo si aggiungono a scheda creata.")}</p>}
+              {!isEditing && <p className="text-sm text-muted-foreground">{t("Obbligatori solo nome e cognome. Se hai già contratto e documenti, passa dalle altre voci e salvi tutto insieme.")}</p>}
+              {rapporto && !isEditing && <ContrattoNuovaPersona rapporto={rapporto} valore={watch("tipo_contratto") ?? ""} onCambia={(v) => setValue("tipo_contratto", v as HrProfilo["tipo_contratto"], { shouldDirty: true })} />}
               <SchedaAnagrafica form={form} extra={extra} conProvincia={allProfili.some((p) => "provincia_residenza" in p)} />
               {mostraTutti}
             </form>
@@ -439,7 +506,6 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
                 mansione={watch("mansione") ?? null}
                 responsabilita={watch("responsabilita") ?? []}
                 onResponsabilita={(v) => setValue("responsabilita", v, { shouldDirty: true })} />}
-              {profilo && <MezziInCaricoProfilo hrProfiloId={profilo.id} />}
             </div>
           </TabsContent>
 
@@ -447,6 +513,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
             <div className="space-y-6">
               <form id="scheda-contratto" onSubmit={handleSubmit(onSubmit)} className="space-y-6">
                 <SchedaContratto form={form} nuovo={!isEditing} extra={extra} />
+                {!profilo && vedeCosto && <CostoNuovaPersona costo={costoNuovo} onCambia={setCostoNuovo} />}
               </form>
               {/* Da qui in giù ogni riquadro ha il suo salvataggio e sta fuori dal modulo: prima «Invio» in un importo
                   salvava la scheda, la chiudeva e perdeva la bozza del costo. */}
@@ -488,24 +555,30 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
             </div>
           </TabsContent>
 
+          {!profilo && <TabsContent {...pannello("documenti")}><DocumentiNuovaPersona documenti={documentiNuovi} onCambia={setDocumentiNuovi} /></TabsContent>}
           {profilo && <TabsContent {...pannello("documenti")}><HrDocumentiSection profiloId={profilo.id} companyId={profilo.company_id} /></TabsContent>}
-          {profilo && <TabsContent {...pannello("assenze")}><HrAssenzeSection profiloId={profilo.id} companyId={profilo.company_id} userId={profilo.user_id} /></TabsContent>}
+          {profilo && <TabsContent {...pannello("presenze")}><PresenzePersona persona={profilo} /></TabsContent>}
+          {profilo && <TabsContent {...pannello("assenze")}><div className="space-y-5"><SaldiPersona persona={profilo} /><HrAssenzeSection profiloId={profilo.id} companyId={profilo.company_id} userId={profilo.user_id} /></div></TabsContent>}
+          {profilo && vedePagamenti && <TabsContent {...pannello("pagamenti")}><PagamentiPersona persona={profilo} /></TabsContent>}
+          {profilo && vedeDotazioni && <TabsContent {...pannello("dotazioni")}><DotazioniPersona profiloId={profilo.id} /></TabsContent>}
         </Tabs>
-        </BozzeScheda.Provider>
+        </BozzeScheda.Provider>}
 
-        {(conModulo || daSalvare) ? (
+        {scegliRapporto ? null : (conModulo || daSalvare || !isEditing) ? (
           <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-3 max-sm:px-4 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <p role="status" aria-label={t("Stato della scheda")} className="mr-auto text-xs text-muted-foreground">{daSalvare ? t("Modifiche non salvate") : ""}</p>
+            <p role="status" aria-label={t("Stato della scheda")} className="mr-auto text-xs text-muted-foreground">{daSalvare && isEditing ? t("Modifiche non salvate") : ""}</p>
+            {!isEditing && !daSalvare && <Button type="button" variant="ghost" onClick={() => setRapporto(null)}><ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Indietro")}</Button>}
             <Button type="button" variant="outline" disabled={isPending} onClick={() => void cambiaApertura(false)} className="max-sm:hidden">{daSalvare ? t("Annulla") : t("Chiudi")}</Button>
+            {prossima && <Button type="button" variant="outline" disabled={isPending} onClick={() => vaiA(prossima.value)}>{t("Avanti: {nome}", { nome: prossima.label })}</Button>}
             <Button type={conModulo ? "submit" : "button"} form={conModulo ? `scheda-${tab}` : undefined}
               onClick={conModulo ? undefined : () => void handleSubmit(onSubmit)()}
               disabled={isPending || stessoCf || !!badgeOccupatoDa || (isEditing && !daSalvare)} className="max-sm:flex-1">
               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="mr-2 h-4 w-4" aria-hidden="true" />}
-              {isEditing ? t("Salva") : t("Crea Profilo")}
+              {isEditing ? t("Salva") : t("Crea la scheda")}
             </Button>
           </div>
         ) : (
-          <p className="shrink-0 border-t px-6 py-3 text-xs text-muted-foreground max-sm:px-4">{t("Qui ogni modifica si salva subito.")}</p>
+          <p className="shrink-0 border-t px-6 py-3 text-xs text-muted-foreground max-sm:px-4">{["presenze", "pagamenti", "dotazioni"].includes(tab) ? t("Qui si consulta: per cambiare segui il collegamento.") : t("Qui ogni modifica si salva subito.")}</p>
         )}
       </DialogContent>
     </Dialog>

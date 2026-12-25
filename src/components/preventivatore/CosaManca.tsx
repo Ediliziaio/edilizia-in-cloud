@@ -22,7 +22,7 @@ export function CosaManca({ mancanze, passi, onVai }: Props) {
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-orange-700 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300 dark:hover:bg-orange-500/15">
+        <button type="button" className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium segno-avviso text-orange-700 hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-orange-300 dark:hover:bg-orange-500/15">
           <ListChecks className="h-4 w-4" aria-hidden="true" />
           {mancanze.length === 1 ? t("Manca 1 cosa") : t("Mancano {n} cose", { n: mancanze.length })}
         </button>

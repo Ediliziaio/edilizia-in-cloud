@@ -61,8 +61,8 @@ describe("marketingKpi — variazione: una regola sola", () => {
   });
 
   it("il confronto periodi della reportistica: base 0 = null", () => {
-    const vuoto = { contacts: [] as never[], quotes: [] as never[], orders: [] as never[] };
-    const pieno = { contacts: [{ id: "c1", created_at: "2026-12-01T10:00:00Z" }], quotes: [] as never[], orders: [] as never[] };
+    const vuoto = { contacts: [] as never[], quotes: [] as never[], vendite: [] as never[] };
+    const pieno = { contacts: [{ id: "c1", created_at: "2026-12-01T10:00:00Z" }], quotes: [] as never[], vendite: [] as never[] };
     const lead = buildPeriodComparison(pieno, vuoto).find((m) => m.key === "lead");
     expect(lead?.deltaPct).toBeNull();
   });

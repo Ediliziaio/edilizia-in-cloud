@@ -18,6 +18,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
@@ -166,11 +167,17 @@ export function TabProdotti({ anno }: Props) {
   const colonna = DIMENSIONI.find((d) => d.value === dim)!.colonna;
   const baselinePerc = totali.righe > 0 ? Math.round((totali.con_baseline / totali.righe) * 100) : 0;
   const scostTot = totali.scostamento;
-  const overColor = scostTot > 0.005 ? "text-amber-700" : "text-muted-foreground";
-  const margTotColor = totali.margine >= 0 ? "" : "text-amber-700";
+  const overColor = scostTot > 0.005 ? "text-orange-700" : "text-muted-foreground";
+  const margTotColor = totali.margine >= 0 ? "" : "text-red-700 dark:text-red-400";
 
   return (
     <div className="space-y-4">
+      <Risposta
+        tono={totali.ricavo <= 0 ? "manca" : totali.margine < 0 ? "male" : "bene"}
+        frase={totali.ricavo <= 0 ? t("Non si può dire: sugli articoli manca il prezzo di vendita.")
+          : totali.margine < 0 ? t("Niente: i materiali costano {importo} più di quanto li vendi.", { importo: formatCurrency(-totali.margine) })
+          : t("Sui materiali ti restano {importo}.", { importo: formatCurrency(totali.margine) })}
+        perche={totali.ricavo > 0 && totali.margine < 0 ? t("Se ti sembra troppo, controlla i costi unitari degli articoli.") : undefined} />
       <p className="text-xs text-muted-foreground">{t("Articoli delle commesse aperte nel {anno} ({righe} righe; commesse cancellate escluse).", { anno: String(anno ?? ""), righe: String(totali.righe ?? "") })}</p>
       {/* Switch vista: Marginalità (dove guadagno/perdo) vs Controllo costi */}
       <ToggleGroup
@@ -200,7 +207,7 @@ export function TabProdotti({ anno }: Props) {
               value={peggiore ? peggiore.label : "—"}
               title={peggiore?.label}
               valueClass="truncate"
-              sub={peggiore?.margine_perc != null ? `${percIt(peggiore.margine_perc)} di margine` : undefined}
+              sub={peggiore?.margine_perc != null ? t("{valore} di margine", { valore: percIt(peggiore.margine_perc) }) : undefined}
               alert={!!peggiore && (peggiore.margine_perc ?? 0) < 15}
             />
           </StrisciaNumeri>
@@ -335,7 +342,7 @@ export function TabProdotti({ anno }: Props) {
                 const under = a.scostamento < -0.005;
                 // Una sola soglia, la stessa del riquadro in alto: sotto il 15% si nota.
                 const mp = a.margine_perc;
-                const margColor = mp == null ? "text-muted-foreground" : mp < 15 ? "font-semibold text-amber-700" : "";
+                const margColor = mp == null ? "text-muted-foreground" : mp < 15 ? "font-semibold text-orange-700" : "";
                 return (
                   <tr key={a.key} className="border-b last:border-0 hover:bg-muted/30">
                     <td className="px-3 py-2">
@@ -346,7 +353,7 @@ export function TabProdotti({ anno }: Props) {
                         </div>
                       )}
                       {vista === "marginalita" && a.righe_senza_ricavo > 0 && (
-                        <div className="text-[10px] font-medium text-amber-700">
+                        <div className="text-[10px] font-medium text-orange-700">
                           {(a.righe_senza_ricavo === 1 ? t("{importo} di costi senza prezzo di vendita ({n} riga)", { importo: formatCurrency(a.costo_senza_ricavo), n: a.righe_senza_ricavo }) : t("{importo} di costi senza prezzo di vendita ({n} righe)", { importo: formatCurrency(a.costo_senza_ricavo), n: a.righe_senza_ricavo }))}
                         </div>
                       )}
@@ -363,7 +370,7 @@ export function TabProdotti({ anno }: Props) {
                               {mp != null && <span className={cn("ml-1 text-[11px]", margColor)}>({percIt(mp, 0)})</span>}
                             </>
                           ) : (
-                            <span className="text-xs font-medium text-amber-700">{t("Costo senza preventivo")}</span>
+                            <span className="text-xs font-medium text-orange-700">{t("Costo senza preventivo")}</span>
                           )}
                         </td>
                       </>
@@ -375,7 +382,7 @@ export function TabProdotti({ anno }: Props) {
                           {a.scostamento_perc == null ? (
                             <span className="text-muted-foreground">—</span>
                           ) : (
-                            <span className={cn("font-medium", over ? "text-amber-700" : under ? "" : "text-muted-foreground")}>
+                            <span className={cn("font-medium", over ? "text-orange-700" : under ? "" : "text-muted-foreground")}>
                               {over ? "▲" : under ? "▼" : ""} {a.scostamento > 0 ? "+" : ""}{formatCurrency(a.scostamento)}
                               <span className="ml-1 text-[11px]">({a.scostamento_perc > 0 ? "+" : ""}{percIt(a.scostamento_perc, 0)})</span>
                             </span>

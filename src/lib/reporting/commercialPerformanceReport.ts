@@ -62,6 +62,8 @@ export interface CommercialQuoteRow {
 }
 
 export interface CommercialOpportunityRow {
+  /** Falso quando chi guarda non può vedere il valore: una somma che lo contiene si scrive «—». */
+  value_visible?: boolean;
   name?: string | null;
   pipeline_id?: string | null;
   id: string;
@@ -518,13 +520,13 @@ export function isMarketingCalendarAppointment(appointment: CommercialAppointmen
 }
 
 /** True se l'appuntamento è COMMERCIALE (di vendita): esclude slot bloccati,
- *  appuntamenti già legati a un ordine e i tipi operativi di cantiere. */
+ *  appuntamenti già legati a un ordine, i tipi operativi di cantiere e il post-vendita. */
 export function isSalesAppointment(appointment: CommercialAppointmentRow): boolean {
   if (appointment.is_blocked_slot) return false;
   if (cleanLabel(appointment.order_id)) return false;
   const type = normalizeLookup(appointment.appointment_type);
   if (!type) return true;
-  return !["blocked", "bloccato", "inizio lavori", "fine lavori", "posa prova", "collaudo", "verifica cantiere"].includes(type);
+  return !["blocked", "bloccato", "inizio lavori", "fine lavori", "posa prova", "consegna", "collaudo", "verifica cantiere", "assistenza", "manutenzione", "ispezione"].includes(type);
 }
 
 function shouldAuditAppointmentContact(appointment: CommercialAppointmentRow) {
@@ -742,9 +744,16 @@ export function quoteMarginCents(quote: CommercialQuoteRow) {
   const overhead = toCents(quote.totale_overhead);
   if (valueCents > 0 && (internalCost > 0 || overhead > 0)) return valueCents - internalCost - overhead;
 
-  const marginPct = firstNumber(quote.margine_totale_percentuale, quote.margine_pct_snapshot);
-  if (valueCents > 0 && marginPct !== null) return Math.round(valueCents * (Number(marginPct) / 100));
+  // 0 è il valore predefinito della colonna: vuol dire «mai calcolato», non «margine zero».
+  const marginPct = toNumber(quote.margine_totale_percentuale) || toNumber(quote.margine_pct_snapshot);
+  if (valueCents > 0 && marginPct) return Math.round(valueCents * (marginPct / 100));
   return null;
+}
+
+/** Il margine di un preventivo col peso per le medie: lo stesso conto in ogni riquadro. `null` se non è noto. */
+export function quoteMarginPesato(quote: CommercialQuoteRow): { pct: number; valore: number } | null {
+  const valore = quoteValueCents(quote), margine = quoteMarginCents(quote);
+  return margine === null || valore <= 0 ? null : { pct: (margine / valore) * 100, valore };
 }
 
 function contactScore(contact: CommercialContactRow) {
@@ -819,7 +828,7 @@ export function isOpenOpportunity(status: string | null | undefined) {
   return normalizeLookup(status) === "open";
 }
 
-function isWonStatus(status: string | null | undefined) {
+export function isWonStatus(status: string | null | undefined) {
   const value = normalizeLookup(status);
   return ["won", "closed won", "vinto"].includes(value);
 }

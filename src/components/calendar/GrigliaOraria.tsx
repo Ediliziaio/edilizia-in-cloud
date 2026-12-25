@@ -487,7 +487,7 @@ export function GrigliaOraria({
               {righe.filter((h) => !adessoInGriglia || Math.abs(h * 60 - minutiAdesso) > 14).map((h) => (
                 <span key={h} className={cn("absolute right-1.5 text-[11px] tabular-nums text-muted-foreground", h > ore.inizio && "-translate-y-1/2")} style={{ top: y(h * 60) }}>{String(h).padStart(2, "0")}:00</span>
               ))}
-              {adessoInGriglia && <span className="absolute right-0.5 z-10 -translate-y-1/2 rounded bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white" style={{ top: y(minutiAdesso) }}>{format(adesso, "HH:mm")}</span>}
+              {adessoInGriglia && <span className="absolute right-0.5 z-10 -translate-y-1/2 rounded segno-marchio bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white" style={{ top: y(minutiAdesso) }}>{format(adesso, "HH:mm")}</span>}
             </div>
             {perGiorno.map((g) => (
               <ColonnaGiorno key={g.data} id={`day-${g.data}`} className={cn("relative border-r last:border-r-0", g.giorno.getDay() % 6 === 0 && "bg-muted/30")} style={{ height: altezza }}>
@@ -505,8 +505,8 @@ export function GrigliaOraria({
                 }))}
                 {g.conOra.map((b) => blocco(b, g))}
                 {adessoInGriglia && isSameDay(g.giorno, adesso) && (
-                  <div className="pointer-events-none absolute inset-x-0 z-[15] border-t-2 border-orange-600" style={{ top: y(minutiAdesso) - 1 }}>
-                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-orange-600" />
+                  <div className="pointer-events-none absolute inset-x-0 z-[15] border-t-2 segno-marchio border-orange-600" style={{ top: y(minutiAdesso) - 1 }}>
+                    <span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full segno-marchio bg-orange-600" />
                   </div>
                 )}
               </ColonnaGiorno>

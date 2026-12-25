@@ -87,7 +87,7 @@ export function useMetaAdsReport() {
 
   // State
   const [dateRange, setDateRange] = useState<DateRange>({
-    from: subDays(new Date(), 14),
+    from: subDays(new Date(), 29),
     to: new Date(),
   });
   const [selectedAccountId, setSelectedAccountId] = useState<string>(ALL_META_ACCOUNTS);

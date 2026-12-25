@@ -5,9 +5,15 @@ sul body, messa da CompanyLayout) e vale da sola per colori, schede, pulsanti e 
 
 **Colori.** Solo blu e arancione del marchio, che cambiano con la personalizzazione dell'azienda.
 Mai colori fissi (#…) per blu e arancione: si usano le classi Tailwind (`blue-*`, `sky-*`, `orange-*`,
-già legate al marchio), `text-[color:var(--blu)]`, `text-primary`, nei grafici `hsl(var(--chart-1))`.
-Verde = riuscito/attivo, rosso = errore/scaduto, giallo = avviso. Uno zero o un numero normale non è
+vedi sotto quando seguono il marchio), `text-[color:var(--blu)]`, `text-primary`, nei grafici `hsl(var(--chart-1))`.
+Verde = riuscito/attivo, rosso = errore/scaduto, arancio = avviso (mai giallo). Uno zero o un numero normale non è
 verde né rosso. Un colore scelto dall'utente o di categoria usa la famiglia fissa `tinta-*`.
+
+**Marchio e avvisi (25/12/2026).** `orange-*`, `blue-*`, `sky-*`, `indigo-*` sono colori fissi: un avviso resta arancio con
+qualunque marchio. Il colore dell'azienda lo prendono solo gli elementi elencati in `src/styles/marchio.css`: ciò che si tocca,
+ciò che è scelto, icone e titoletti. Un caso che la regola non riconosce si segna a mano: `segno-avviso` (un avviso che si
+clicca, resta arancio) o `segno-marchio` (il giorno di oggi, il passo a cui sei). `eic-orange` è sempre marchio, `allerta-*` mai.
+Grafici e cerchi hanno colori fissi. Il logo si mostra con `LogoAzienda`. Lo controlla `marchioENonAvvisi.test.ts`.
 
 **Pulsanti.** Un solo pulsante arancione pieno per blocco: l'azione principale (`<Button>` o `variant="brand"`).
 Gli altri `outline`/`ghost`. Azioni ripetute su ogni riga: `outline`. Filtro o vista scelta: `variant="scelta"`
@@ -30,7 +36,8 @@ e `FiscalMetric` la usano già: si sceglie il più comodo, l'aspetto non cambia.
 - **Colore**: `fare` = arancio, `urgente` = rosso, solo per ciò che va guardato. Lo zero resta blu da solo. Mai verde.
 - **In attesa** (`inAttesa`) la voce c'è già, senza cifra: niente si sposta. Un numero non letto è «—», mai 0.
 - **Fanno eccezione**, perché sono quadri e non fasce: il riepilogo della singola commessa (bianco, uguale ridotto e
-  aperto), quello dell'elenco Commesse e i riquadri dei cruscotti.
+  aperto), quello dell'elenco Commesse. I numeri dei cruscotti usano la fascia comune dal 25/12/2026
+  (`NumeroChiave`, `components/dashboard/PezziCruscotti.tsx`): nel riquadro resta solo la variazione sul periodo prima.
 
 **Pannelli.** Bianchi, bordo sottile, `rounded-xl`, niente ombre e niente riquadri dentro riquadri inutili.
 **Telefono.** Denso, pochi pulsanti, niente esporta/importa. Si controlla anche a 390px e nel tema scuro.

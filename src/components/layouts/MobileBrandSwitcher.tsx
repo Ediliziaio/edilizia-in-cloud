@@ -2,7 +2,8 @@
  * MobileBrandSwitcher — Brand header per mobile.
  *
  * Mostra:
- *   - Logo Edilizia in Cloud, senza il nome dell'azienda sotto (richiesta di Florin, 25/12/2026)
+ *   - Logo dell'azienda, se ha personalizzato la piattaforma, altrimenti quello di Edilizia in Cloud: senza il
+ *     nome dell'azienda sotto (richiesta di Florin, 25/12/2026)
  *
  * Comportamento al tap:
  *   - 1 azienda  → niente (è solo il logo)
@@ -19,6 +20,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { cn } from "@/lib/utils";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
+import { useBranding } from "@/hooks/useBranding";
+import { useBrandSettings } from "@/hooks/useBrandSettings";
 import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -35,6 +39,9 @@ export function MobileBrandSwitcher() {
     switchMultiCompany,
   } = useAuth();
   const t = useT();
+  const { branding } = useBranding();
+  const { effectiveBrand } = useBrandSettings();
+  const logo = effectiveBrand.isWhiteLabel ? branding?.logo_url ?? effectiveBrand.logoUrl : null;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -57,12 +64,12 @@ export function MobileBrandSwitcher() {
    */
   const brandStack = (
     <span className="flex min-w-0 items-center leading-none">
-      <img
+      {logo ? <LogoAzienda url={logo} nome={activeName} className="pointer-events-none block h-8 max-w-[min(150px,100%)] select-none object-left" /> : <img
         src={ediliziaLogoSmall}
         alt="EdiliziaInCloud"
         className="h-8 w-auto max-w-full object-contain object-left block select-none pointer-events-none"
         loading="eager"
-      />
+      />}
     </span>
   );
 

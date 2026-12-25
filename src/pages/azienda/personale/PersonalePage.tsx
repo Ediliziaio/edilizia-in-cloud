@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { TabsContent } from "@/components/ui/tabs";
 import { AccantoPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { VisteElenco } from "@/components/orders/BarraElenco";
-import { Users, Clock, CalendarDays, FileText, MapPin, CalendarCheck, Network, Receipt, Navigation, FolderOpen, LayoutDashboard, UserRoundSearch, UserRoundCheck, Building2, type LucideIcon } from "lucide-react";
+import { Users, CalendarDays, FileText, MapPin, CalendarCheck, Network, Receipt, FolderOpen, LayoutDashboard, UserRoundSearch, UserRoundCheck, Building2, type LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 // 2026-05-27 (perf fix P0): tab lazy-loaded.
@@ -16,7 +16,6 @@ const TabOrganigramma = lazy(() => import("./tabs/TabOrganigramma").then(m => ({
 const TabUffici = lazy(() => import("./tabs/TabUffici").then(m => ({ default: m.TabUffici })));
 const TabTimbrature = lazy(() => import("./tabs/TabTimbrature").then(m => ({ default: m.TabTimbrature })));
 const TabPresenze = lazy(() => import("./tabs/TabPresenze").then(m => ({ default: m.TabPresenze })));
-const RegistroOreGiornaliere = lazy(() => import("@/components/personale/DailyHoursPanel").then(m => ({ default: m.DailyHoursPanel })));
 const TabRichieste = lazy(() => import("./tabs/TabRichieste").then(m => ({ default: m.TabRichieste })));
 const TabSedi = lazy(() => import("./tabs/TabSedi").then(m => ({ default: m.TabSedi })));
 const TabFestivita = lazy(() => import("./tabs/TabFestivita").then(m => ({ default: m.TabFestivita })));
@@ -25,40 +24,39 @@ const TabCedolini = lazy(() => import("./tabs/TabCedolini").then(m => ({ default
 const TabGpsPercorsi = lazy(() => import("./tabs/TabGpsPercorsi").then(m => ({ default: m.TabGpsPercorsi })));
 const TabDocumenti = lazy(() => import("./tabs/TabDocumenti").then(m => ({ default: m.TabDocumenti })));
 const TabCandidati = lazy(() => import("./tabs/TabCandidati").then(m => ({ default: m.TabCandidati })));
+import { VistePresenze } from "@/components/personale/VistePresenze";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useFleetTrackAccess } from "@/hooks/useFleetTrackAccess";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-// Mobile: tre schede su tredici (chi c'è oggi, richieste da approvare, persone);
-// il resto dell'HR resta al computer.
-const TABS_MOBILE = ["timbrature", "richieste", "profili"];
+// Telefono: chi c'è oggi, le persone, le presenze, le ferie da approvare; il resto dell'ufficio resta al computer.
+const TABS_MOBILE = ["regia", "profili", "presenze", "richieste"];
 
 /**
- * Le tredici sezioni in una barra sola (23/12/2026): nove schede sempre visibili, niente più menu «Altro».
- * Struttura dell'azienda e GPS stanno accanto al titolo, dentro la loro scheda. Gli indirizzi (`?tab=`) sono quelli di prima.
+ * Le schede del personale. Struttura dell'azienda, timbrature e GPS stanno accanto al titolo, dentro la loro scheda.
+ * Gli indirizzi (`?tab=`) sono quelli di prima: cambiano solo i nomi.
  */
 type Voce = { id: string; label: string; icona: LucideIcon };
 const SEZIONI: { id: string; label: string; breve?: string; icona: LucideIcon; dentro?: Voce[] }[] = [
-  { id: "regia", label: "Regia HR", icona: LayoutDashboard },
-  { id: "profili", label: "Profili", breve: "Persone", icona: Users },
+  { id: "regia", label: "Oggi", icona: LayoutDashboard },
+  { id: "profili", label: "Persone", icona: Users },
+  { id: "presenze", label: "Presenze", icona: CalendarDays },
+  { id: "richieste", label: "Ferie e permessi", breve: "Ferie", icona: FileText },
+  { id: "cedolini", label: "Paghe", icona: Receipt },
+  { id: "documenti", label: "Documenti", icona: FolderOpen },
   { id: "organigramma", label: "Organizzazione", icona: Network, dentro: [
     { id: "organigramma", label: "Organigramma", icona: Network },
     { id: "uffici", label: "Uffici", icona: Building2 },
     { id: "sedi", label: "Sedi", icona: MapPin },
     { id: "festivita", label: "Festività", icona: CalendarCheck },
   ] },
-  { id: "timbrature", label: "Timbrature", breve: "Oggi", icona: Clock, dentro: [
-    { id: "timbrature", label: "Timbrature", icona: Clock },
-    { id: "gps-percorsi", label: "GPS Percorsi", icona: Navigation },
-  ] },
-  { id: "presenze", label: "Presenze", icona: CalendarDays },
-  { id: "richieste", label: "Richieste", icona: FileText },
-  { id: "cedolini", label: "Cedolini", icona: Receipt },
-  { id: "documenti", label: "Documenti", icona: FolderOpen },
   { id: "candidati", label: "Candidati", icona: UserRoundSearch },
 ];
+/** Le timbrature e i percorsi sono viste di Presenze (`VistePresenze`). */
+const DENTRO_PRESENZE = ["timbrature", "gps-percorsi"];
 
 function TabFallback() {
   return (
@@ -80,6 +78,9 @@ function PersonaleContent() {
   const hasFleetTrack = useFleetTrackAccess();
   const { isScopriPlan } = useSubscriptionLimits();
   const isMobile = useIsMobile();
+  const permessi = usePermissions();
+  // Le paghe le vede chi le vedeva già; a un vecchio indirizzo la pagina risponde che sono riservate.
+  const vedePaghe = !permessi.isLoading && (!!permessi.isAdmin || !!permessi.canViewBilling);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const availableTabs = useMemo(() => {
@@ -105,20 +106,15 @@ function PersonaleContent() {
   // i vecchi link continuano a funzionare.
   const rawTabGrezzo = searchParams.get("tab");
   const rawTab = rawTabGrezzo === "selezioni" ? "candidati" : rawTabGrezzo;
-  // Su mobile la tab di default è "timbrature" (operativa) invece di "regia"
-  // (cruscotto HR-vetrina con 5 query e KPI): si atterra sull'azione utile.
-  const defaultTab = isMobile ? "timbrature" : "regia";
-  const schedaValida = rawTab && availableTabs.includes(rawTab) ? rawTab : defaultTab;
-  // Mobile: un indirizzo verso una scheda che qui non c'è apre le timbrature.
+  const schedaValida = rawTab && availableTabs.includes(rawTab) ? rawTab : "regia";
+  // Telefono: un indirizzo verso una scheda che qui non c'è apre «Oggi».
   const cedoliniDelPeriodo = schedaValida === "cedolini" && searchParams.has("anno") && searchParams.has("mese");
-  const vistaPresenze = searchParams.get("vista_presenze");
-  const presenzeDelPeriodo = schedaValida === "presenze" && ["mensile", "cantieri", "hr"].includes(vistaPresenze ?? "");
-  const activeTab = isMobile && !cedoliniDelPeriodo && !presenzeDelPeriodo && !TABS_MOBILE.includes(schedaValida) ? "timbrature" : schedaValida;
-  const sezione = SEZIONI.find((x) => x.id === activeTab || x.dentro?.some((v) => v.id === activeTab)) ?? SEZIONI[0];
-  // Da telefono tre schede coi nomi corti; il GPS c'è solo per chi ha il tracciamento.
+  const activeTab = isMobile && !cedoliniDelPeriodo && schedaValida !== "timbrature" && !TABS_MOBILE.includes(schedaValida) ? "regia" : schedaValida;
+  const sezione = SEZIONI.find((x) => x.id === (DENTRO_PRESENZE.includes(activeTab) ? "presenze" : activeTab) || x.dentro?.some((v) => v.id === activeTab)) ?? SEZIONI[0];
   const voci = (isMobile ? TABS_MOBILE.map((id) => SEZIONI.find((x) => x.id === id)!) : SEZIONI)
+    .filter((x) => x.id !== "cedolini" || vedePaghe || activeTab === "cedolini")
     .map((x) => ({ id: x.id, label: t(isMobile ? x.breve ?? x.label : x.label), icon: x.icona }));
-  const dentro = isMobile ? [] : (sezione.dentro ?? []).filter((x) => x.id !== "gps-percorsi" || hasFleetTrack);
+  const dentro = isMobile ? [] : sezione.dentro ?? [];
 
   const handleTabChange = (value: string, parametri?: Record<string, string>) => {
     const next = new URLSearchParams(searchParams);
@@ -127,7 +123,6 @@ function PersonaleContent() {
     next.delete("chiudi_mese");
     if (value === "regia") next.delete("tab");
     else next.set("tab", value);
-    if (value === "presenze" && isMobile && !presenzeDelPeriodo) next.set("vista_presenze", "mensile");
     for (const [chiave, valore] of Object.entries(parametri ?? {})) next.set(chiave, valore);
     setSearchParams(next);
   };
@@ -152,6 +147,7 @@ function PersonaleContent() {
             viste={dentro.map((x) => ({ id: x.id, nome: t(x.label), icona: x.icona }))} />
         </AccantoPagina>
       )}
+      {(activeTab === "timbrature" || activeTab === "gps-percorsi") && <VistePresenze valore={activeTab} conGps={hasFleetTrack} />}
       <TabsContent value={sezione.id} className="mt-0 space-y-3">
         <Suspense key={activeTab} fallback={<TabFallback />}>
         {activeTab === "regia" && <TabRegiaHr onNavigate={handleTabChange} />}
@@ -159,15 +155,9 @@ function PersonaleContent() {
         {activeTab === "uffici" && <TabUffici />}
         {activeTab === "profili" && <TabProfili key={filtro ?? ""} filtroIniziale={filtro} profiloIniziale={profiloIniziale}
           rimuoviProfiloIniziale={() => rimuoviParametro("hr_profilo")} />}
-        {activeTab === "timbrature" && <div className="space-y-3">
-            {/* Sul telefono prima chi manca oggi, poi il registro delle ore: è lungo e lo spingeva in fondo. */}
-            <TabTimbrature usciteAperte={filtro === "uscite"} key={`${giornoIniziale ?? ""}:${profiloIniziale ?? ""}`} giornoIniziale={giornoIniziale}
-              profiloIniziale={giornoIniziale ? profiloIniziale : null} />
-            {isMobile && <RegistroOreGiornaliere />}
-            {isMobile && <button type="button" className="h-9 rounded-lg border bg-white px-3 text-sm font-medium hover:bg-slate-50"
-              onClick={() => handleTabChange("presenze")}>{t("Apri prospetto mensile")}</button>}
-          </div>}
-        {activeTab === "presenze" && <TabPresenze />}
+        {activeTab === "timbrature" && <TabTimbrature usciteAperte={filtro === "uscite"} key={`${giornoIniziale ?? ""}:${profiloIniziale ?? ""}`} giornoIniziale={giornoIniziale}
+          profiloIniziale={giornoIniziale ? profiloIniziale : null} />}
+        {activeTab === "presenze" && <TabPresenze conGps={hasFleetTrack} />}
         {activeTab === "richieste" && <TabRichieste richiestaIniziale={searchParams.get("hr_richiesta")}
           rimuoviRichiestaIniziale={() => rimuoviParametro("hr_richiesta")} />}
         {activeTab === "sedi" && <TabSedi />}

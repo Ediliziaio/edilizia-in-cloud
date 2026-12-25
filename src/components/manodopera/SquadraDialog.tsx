@@ -198,7 +198,7 @@ export function SquadraDialog({
                             aria-hidden="true"
                             className={cn(
                               "flex h-5 w-5 shrink-0 items-center justify-center rounded border",
-                              dentro ? "border-orange-600 bg-orange-600 text-white" : "border-slate-300 bg-white",
+                              dentro ? "segno-marchio border-orange-600 bg-orange-600 text-white" : "border-slate-300 bg-white",
                             )}
                           >
                             {dentro && <Check className="h-3.5 w-3.5" />}

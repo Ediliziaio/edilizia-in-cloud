@@ -108,7 +108,7 @@ function StatoBadge({ stato }: { stato: F24Entry["stato"] }) {
     );
   }
   return (
-    <Badge className="bg-yellow-100 text-yellow-800 border-yellow-200">
+    <Badge className="bg-orange-100 text-orange-800 border-orange-200">
       {t("Da pagare")}
     </Badge>
   );

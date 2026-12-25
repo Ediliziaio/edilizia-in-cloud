@@ -132,3 +132,35 @@ it('la voce misurata ha il suo importo e, cambiato il prezzo, torna con le misur
   expect(tornata.misure).toEqual(misurata.misure);
   expect(calcolaVoce(tornata)).toMatchObject({ quantita: 6, importo: 120 });
 }, 120000);
+
+it('la voce in detrazione non manca di niente, si sottrae dal capitolo e torna con il suo segno', async () => {
+  const base = { ...voceVuota(), capitolo: 'Opere murarie', unita: 'mq', prezzo: '10' };
+  const voci: VoceEditor[] = [
+    { ...base, id: 'intonaco', descrizione: 'Intonaco pareti', quantita: '20' },
+    { ...base, id: 'vani', descrizione: 'Vani finestra', detrazione: true, misure: [{ ...misuraVuota(), descrizione: 'Finestre', formula: '2*3' }] },
+    { ...base, id: 'nicchia', descrizione: 'Nicchia', detrazione: true, quantita: '1' },
+    { ...base, id: 'altro', capitolo: 'Finiture', descrizione: 'Pittura', quantita: '5' },
+  ];
+  const apply = vi.fn();
+  render(<ComputoSilvioAi companyId={companyId} draftId={draftId} bozza={{ ...bozzaVuota(), voci }} open presentation="main-chat"
+    onApply={apply} onOpenChange={vi.fn()} renderPdf={async () => 'blob:test'} chiavePdf="test-detrazioni" />);
+  const table = await screen.findByRole('table', { name: 'Lavorazioni del computo' }, { timeout: 30000 });
+  expect(screen.queryByText(/dat[oi] mancant/)).toBeNull();
+  expect(screen.queryByText('Fuori dal totale')).toBeNull();
+  expect(within(table).getByRole('row', { name: /^Opere murarie/ }).textContent).toMatch(/130,00/);
+  expect(screen.getByLabelText('Importo netto voce 2').textContent).toMatch(/^-60,00/);
+  fireEvent.click(within(table).getByRole('button', { name: /^Vani finestra/ }));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantità voce 2' }), { target: { value: '8' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Prezzo voce 3' }), { target: { value: '30' } });
+  expect(within(table).getByRole('row', { name: /^Opere murarie/ }).textContent).toMatch(/90,00/);
+  const save = screen.getByRole('button', { name: 'Rivedi e salva' });
+  await waitFor(() => expect(save).toBeEnabled());
+  fireEvent.click(save);
+  fireEvent.click(await screen.findByRole('button', { name: 'Salva preventivo' }));
+  await waitFor(() => expect(apply).toHaveBeenCalled());
+  const tornate = apply.mock.calls[0][0] as VoceEditor[];
+  expect(tornate.map(v => [v.detrazione, calcolaVoce(v).quantita, calcolaVoce(v).importo])).toEqual([[false, 20, 200], [true, -8, -80], [true, -1, -30], [false, 5, 50]]);
+  // Le bozze salvate e il server rifiutano le quantità negative: nella chat restano senza segno.
+  const salvata = state.save.mock.calls.at(-1)?.[3] as WizardAiSnapshot | undefined;
+  for (const linea of salvata?.snapshot.document.lines ?? []) expect(linea.quantity).toBeGreaterThan(0);
+}, 120000);

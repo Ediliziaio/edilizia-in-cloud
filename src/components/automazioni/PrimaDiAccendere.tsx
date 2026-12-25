@@ -31,7 +31,7 @@ export function ElencoMessaggi({ messaggi }: { messaggi: Messaggio[] }) {
           <li key={m.chiave} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
             <Icona aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1 text-sm">
-              <p><span className="font-medium">{t(nome)}</span> · {t("a chi: {chi}", { chi: m.a })}{m.dopo && <span className="text-muted-foreground"> · {t("dopo {tempo}", { tempo: m.dopo })}</span>}</p>
+              <p><span className="font-medium">{t(nome)}</span> · {m.a}{m.dopo && <span className="text-muted-foreground"> · {t("dopo {tempo}", { tempo: m.dopo })}</span>}</p>
               {m.oggetto && <p className="mt-1 break-words font-medium">{m.oggetto}</p>}
               {m.testo
                 ? <p className="mt-0.5 whitespace-pre-line break-words text-muted-foreground">{m.testo}</p>

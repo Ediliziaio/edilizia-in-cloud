@@ -53,8 +53,8 @@ describe("ads call center reporting", () => {
         },
       ],
       appointments: [
-        { id: "app-meta", contact_id: "lead-meta", status: "scheduled" },
-        { id: "app-google", contact_id: "lead-google", status: "cancelled" },
+        { id: "app-meta", contact_id: "lead-meta", status: "scheduled", calendar_id: "cal" },
+        { id: "app-google", contact_id: "lead-google", status: "cancelled", calendar_id: "cal" },
       ],
     });
 

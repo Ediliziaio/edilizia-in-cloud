@@ -1,13 +1,15 @@
 /**
  * L'elenco del personale a tabella (18/12/2026, richiesta di Florin: «come le colonne degli
  * ordini di acquisto»): una riga per persona, ordinamento dalla testa e colonne a scelta.
- * Dal 22/12 di serie ci sono solo le colonne che dicono qualcosa da fare, così sta tutta nello
- * schermo; la mansione sta sotto il nome. Le altre si accendono da «Colonne», e se non ci
+ * Di serie una riga sola per persona: chi è, mansione, squadra, se oggi c'è, scadenze, dati che mancano.
+ * Le altre si accendono da «Colonne», e se non ci
  * stanno si scorre a destra col nome fermo.
  * Sul telefono resta l'elenco compatto di TabProfili.
  */
 import type { ReactNode } from "react";
 import { AlertTriangle, KeyRound } from "lucide-react";
+import { AvatarPersona } from "@/components/hr/AvatarPersona";
+import { statoBreve, type PersonaOggi } from "@/lib/personale/attesiOggi";
 import { Badge } from "@/components/ui/badge";
 import { OperationalTable } from "@/components/orders/OperationalTable";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
@@ -22,11 +24,11 @@ import { DATI_CONSIGLIATI, datiMancanti } from "@/lib/personale/datiMancanti";
 import { cn } from "@/lib/utils";
 import type { HrProfilo } from "@/types/hr";
 
-/** Verde entra, ambra c'è qualcosa da sistemare. */
+/** Verde entra, arancio c'è qualcosa da sistemare. */
 const TONO_ACCESSO: Record<StatoAccesso, string> = {
   entra: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  da_collegare: "bg-amber-100 text-amber-700 border-amber-200",
-  revocato: "bg-amber-100 text-amber-700 border-amber-200",
+  da_collegare: "bg-orange-100 text-orange-700 border-orange-200",
+  revocato: "bg-orange-100 text-orange-700 border-orange-200",
   nessuno: "bg-slate-100 text-slate-600 border-slate-200",
 };
 
@@ -34,6 +36,10 @@ export interface DatiTabellaProfili {
   /** I dati che l'azienda vuole in ogni scheda. */
   richiesti?: readonly string[];
   scadenze?: Map<string, { scaduti: number; inScadenza: number }>;
+  /** Chi ha il contratto che finisce entro il preavviso dell'azienda. */
+  contratti?: ReadonlySet<string>;
+  squadre?: Map<string, { nome: string; colore: string | null }[]>;
+  oggi?: Map<string, PersonaOggi>;
   utenti: UtenteDiAzienda[] | null | undefined;
   app?: Record<string, AccessoOperaio>;
   /** undefined = chi guarda non può vedere i costi: la colonna non c'è. */
@@ -63,14 +69,16 @@ export function useColonneProfili(dati: DatiTabellaProfili, tutti: HrProfilo[]) 
   const siNo = (v: boolean) => (v ? t("Sì") : t("No"));
   const tabella = useTabellaAScelta<HrProfilo>("personale_profili", [
     { chiave: "nome", titolo: t("Persona"), prima: true, valore: (p) => `${p.cognome ?? ""} ${p.nome ?? ""}`, classe: "sticky left-0 z-20 bg-slate-50 shadow-[1px_0_0_#e2e8f0]" },
-    { chiave: "mansione", titolo: t("Mansione"), spenta: true, valore: (p) => p.mansione },
+    { chiave: "mansione", titolo: t("Mansione"), valore: (p) => p.mansione },
+    { chiave: "squadra", titolo: t("Squadra"), valore: (p) => dati.squadre?.get(p.id)?.[0]?.nome ?? null },
+    { chiave: "oggi", titolo: t("Oggi"), valore: (p) => { const o = dati.oggi?.get(p.id); return o ? t(statoBreve(o)) : null; } },
+    { chiave: "documenti", titolo: t("Scadenze"), aiuto: t("Documenti e contratto"), valore: (p) => { const s = dati.scadenze?.get(p.id), n = (s ? s.scaduti * 1000 + s.inScadenza : 0) + (dati.contratti?.has(p.id) ? 1 : 0); return n ? -n : null; } },
+    { chiave: "mancano", titolo: t("Dati mancanti"), valore: (p) => -mancano(p).length || null },
     { chiave: "reparto", titolo: t("Reparto"), spenta: true, valore: (p) => p.reparto },
     { chiave: "contratto", titolo: t("Contratto"), spenta: true, valore: (p) => t(CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto) },
     ...(dati.costi ? [{ chiave: "costo", titolo: t("Costo orario"), destra: true, valore: (p: HrProfilo) => dati.costi?.perPersona?.get(p.id) || null }] : []),
     { chiave: "accesso", titolo: t("Accesso"), valore: accesso },
-    ...(dati.whatsapp ? [{ chiave: "whatsapp", titolo: "WhatsApp", aiuto: t("WhatsApp operativo"), valore: (p: HrProfilo) => dati.whatsapp?.perPersona?.get(p.id)?.stato ?? null }] : []),
-    { chiave: "documenti", titolo: t("Documenti"), valore: (p) => { const s = dati.scadenze?.get(p.id); return s ? -(s.scaduti * 1000 + s.inScadenza) : null; } },
-    { chiave: "mancano", titolo: t("Dati mancanti"), valore: (p) => -mancano(p).length || null },
+    ...(dati.whatsapp ? [{ chiave: "whatsapp", titolo: "WhatsApp", spenta: true, aiuto: t("WhatsApp operativo"), valore: (p: HrProfilo) => dati.whatsapp?.perPersona?.get(p.id)?.stato ?? null }] : []),
     { chiave: "telefono", titolo: t("Telefono"), valore: (p) => p.telefono },
     { chiave: "email", titolo: t("Email"), spenta: true, valore: (p) => p.email },
     { chiave: "assunzione", titolo: t("Data Assunzione"), spenta: true, valore: (p) => p.data_assunzione },
@@ -102,7 +110,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
     const manca = !!dati.costi?.mancanti?.has(p.id);
     const scritta = importo ? formatCurrency(importo) : manca ? t("Da scrivere") : null;
     if (!scritta) return <td className="text-right text-muted-foreground">—</td>;
-    const classe = importo ? "tabular-nums" : "font-medium text-amber-700";
+    const classe = importo ? "tabular-nums" : "font-medium text-orange-700 dark:text-orange-300";
     return (
       <td className="text-right" onClick={(e) => e.stopPropagation()}>
         {dati.costi?.puoScrivere
@@ -130,18 +138,41 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
   const cellaMancano = (p: HrProfilo) => {
     const nomi = colonne.mancano(p).map((d) => t(d.etichetta));
     if (!nomi.length) return testo(null);
-    return <td className="text-xs font-medium text-amber-700" title={nomi.join(", ")}>{nomi[0]}{nomi.length > 1 && ` +${nomi.length - 1}`}</td>;
+    return <td className="text-xs font-medium text-orange-700 dark:text-orange-300" title={nomi.join(", ")}>{nomi[0]}{nomi.length > 1 && ` +${nomi.length - 1}`}</td>;
   };
 
   const cellaDocumenti = (p: HrProfilo) => {
     const s = dati.scadenze?.get(p.id);
-    if (!s || (!s.scaduti && !s.inScadenza)) return testo(null);
+    const contratto = dati.contratti?.has(p.id) ? giorno(p.data_cessazione) : null;
+    if (!contratto && !s?.scaduti && !s?.inScadenza) return testo(null);
     return (
       <td>
         <span className="inline-flex items-center gap-2 text-xs font-medium">
-          {s.scaduti > 0 && <span className="inline-flex items-center gap-1 text-red-700"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{s.scaduti === 1 ? t("1 scaduto") : t("{n} scaduti", { n: s.scaduti })}</span>}
-          {s.inScadenza > 0 && <span className="text-amber-700">{t("{inScadenza} in scadenza", { inScadenza: String(s.inScadenza) })}</span>}
+          {!!s?.scaduti && <span className="inline-flex items-center gap-1 text-red-700"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{s.scaduti === 1 ? t("1 scaduto") : t("{n} scaduti", { n: s.scaduti })}</span>}
+          {!!s?.inScadenza && <span className="text-orange-700 dark:text-orange-300">{t("{inScadenza} in scadenza", { inScadenza: String(s.inScadenza) })}</span>}
+          {contratto && <span className="text-orange-700 dark:text-orange-300">{t("Contratto fino al {data}", { data: contratto })}</span>}
         </span>
+      </td>
+    );
+  };
+
+  const cellaOggi = (p: HrProfilo) => {
+    const o = dati.oggi?.get(p.id);
+    if (!o) return testo(null);
+    return (
+      <td className={cn("text-xs", o.gruppo === "manca" ? "font-semibold text-orange-700 dark:text-orange-300" : o.gruppo === "in_azienda" ? "font-medium text-emerald-700 dark:text-emerald-300" : undefined)}>
+        {t(statoBreve(o))}{o.ora && o.gruppo !== "non_timbra" && <span className="ml-1 font-normal tabular-nums text-muted-foreground">{o.ora}</span>}
+      </td>
+    );
+  };
+
+  const cellaSquadra = (p: HrProfilo) => {
+    const s = dati.squadre?.get(p.id);
+    if (!s?.length) return testo(null);
+    return (
+      <td title={s.map((x) => x.nome).join(", ")}>
+        <span className="inline-flex max-w-40 items-center gap-1.5"><span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s[0].colore || "#94A3B8" }} />
+          <span className="truncate">{s[0].nome}{s.length > 1 && ` +${s.length - 1}`}</span></span>
       </td>
     );
   };
@@ -158,8 +189,7 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
                   <button type="button" className="flex items-center gap-2 text-left font-medium"
                     onClick={(e) => { e.stopPropagation(); onApri(p); }}
                     aria-label={t("Apri profilo di {nome} {cognome}", { nome: String(p.nome ?? ""), cognome: String(p.cognome ?? "") })}>
-                    <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                      style={{ backgroundColor: p.colore_avatar || "hsl(var(--primary))" }}>{p.nome?.[0]}{p.cognome?.[0]}</span>
+                    <AvatarPersona nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} foto={p.foto_url} className="h-7 w-7" />
                     <span className="min-w-0 max-w-[200px]">
                       <span className="block truncate" title={nomeDi(p)}>{nomeDi(p)}</span>
                       {p.mansione && !colonne.vede("mansione") && <span className="block truncate text-xs font-normal text-muted-foreground" title={p.mansione}>{p.mansione}</span>}
@@ -168,7 +198,9 @@ export function TabellaProfili({ righe, dati, colonne, onApri, onCosto, onWhatsA
                   </button>
                 </td>
               ),
-              mansione: testo(p.mansione),
+              mansione: testo(p.mansione && <span className="block max-w-44 truncate" title={p.mansione}>{p.mansione}</span>),
+              squadra: cellaSquadra(p),
+              oggi: cellaOggi(p),
               reparto: testo(p.reparto),
               contratto: testo(t(CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto || "")),
               costo: cellaCosto(p),

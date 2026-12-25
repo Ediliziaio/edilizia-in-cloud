@@ -117,7 +117,8 @@ export function validateEmail(email: string): boolean {
  */
 export function normalizeTelefono(tel: string): string {
   const digits = tel.replace(/\D/g, "");
-  if (digits.startsWith("39")) return "+" + digits;
+  // Dieci cifre che cominciano per 39 sono un cellulare (391…, 393…) senza prefisso.
+  if (digits.startsWith("39") && digits.length > 10) return "+" + digits;
   if (!digits.startsWith("0") && digits.length <= 10) return "+39" + digits;
   return digits;
 }

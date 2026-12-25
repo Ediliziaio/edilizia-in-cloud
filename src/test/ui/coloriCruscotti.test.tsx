@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 afterEach(cleanup);
 const nel = (ui: ReactNode) => <MemoryRouter>{ui}</MemoryRouter>;
 const niente = (): void => {};
-const tintaDi = (nome: string) => screen.getAllByText(nome).map((x) => x.closest(".riquadro-numero")).find(Boolean)!.getAttribute("data-tinta");
+const tintaDi = (nome: string) => screen.getAllByText(nome).map((x) => x.closest(".dato")).find(Boolean)!.className.match(/tinta-di-(\w+)/)?.[1];
 const pallino = (dentro: HTMLElement) => dentro.querySelector<HTMLElement>("[style*='background']")!.style.background;
 
 describe("lo stesso argomento ha lo stesso colore nel riquadro e nel grafico", () => {

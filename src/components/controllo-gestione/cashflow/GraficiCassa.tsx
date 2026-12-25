@@ -10,14 +10,14 @@
  *
  * Stessi numeri della tabella sotto (RendicontoCassa), nessuna lettura in più.
  */
-import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
-import { useId } from "react";
+import { useId, useState } from "react";
 import {
-  Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
+  Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, ReferenceLine, ResponsiveContainer,
   Tooltip as RechartsTooltip, XAxis, YAxis,
 } from "recharts";
+import { ChevronDown } from "lucide-react";
 import type { RendicontoCassa } from "@/lib/controlloGestione/rendicontoCassa";
-import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
+import { COLORI_GRAFICO, TESTO_ASSE, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { euroIntero } from "@/lib/controlloGestione/formatoCG";
 import { VOCI_CASSA } from "@/lib/controlloGestione/vociCassa";
@@ -41,6 +41,8 @@ interface Riga {
   min: number | null;
   max: number | null;
   sale: boolean;
+  /** Il verso del mese, leggibile anche senza colori. */
+  freccia: string;
   incassi: number;
   uscite: number;
   netto: number;
@@ -82,6 +84,7 @@ function TooltipMese({ active, payload }: { active?: boolean; payload?: Array<{ 
 export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese?: (mese: number) => void }) {
   const t = useT();
   const id = idSvg(useId());
+  const [altri, setAltri] = useState(false);
   const fermo = usePreferisceMenoMovimento();
   const etichettaTipo: Record<string, string> = { consuntivo: "consuntivo", "in-corso": "in corso", previsione: "previsione" };
   const righe: Riga[] = MESI.map((mese, i) => {
@@ -98,6 +101,7 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       min: r.estremiMese?.[i]?.min ?? null,
       max: r.estremiMese?.[i]?.max ?? null,
       sale: (fine ?? 0) >= (inizio ?? 0),
+      freccia: inizio == null || fine == null || fine === inizio ? "" : fine > inizio ? "▲" : "▼",
       incassi: (r.gruppi.incassi[i] ?? 0),
       uscite: -(r.gruppi.uscite[i] ?? 0),
       netto: r.flussoNetto[i] ?? 0,
@@ -129,11 +133,6 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       <Scheda titolo={t("Saldo di cassa mese per mese · {anno}", { anno: String(r.anno ?? "") })}>
         {conSaldo ? (
           <>
-            <FasciaNumeri className="mb-3">
-              <StatGrafico etichetta={t("Mesi in crescita")} valore={String(mesiSu)} tono="buono" />
-              <StatGrafico etichetta={t("Mesi in calo")} valore={String(mesiGiu)} tono={mesiGiu > 0 ? "cattivo" : "neutro"} />
-              <StatGrafico etichetta={t("Saldo a fine {anno}", { anno: String(r.anno ?? "") })} valore={eur(r.saldoFine[11])} />
-            </FasciaNumeri>
             <div className="h-[230px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={righe} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={-LARGHEZZA_CANDELA} onClick={clicMese} className={onApriMese ? "cursor-pointer" : undefined}>
@@ -144,7 +143,7 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
                   <ReferenceLine y={0} stroke="hsl(var(--muted-foreground))" strokeOpacity={0.5} />
                   {lineaOggi}
                   {r.sogliaCents > 0 && (
-                    <ReferenceLine y={r.sogliaCents / 100} stroke="hsl(38 92% 50%)" strokeDasharray="5 4" label={{ value: "soglia", position: "insideTopRight", fontSize: 10, fill: "hsl(38 92% 40%)" }} />
+                    <ReferenceLine y={r.sogliaCents / 100} stroke="hsl(25 95% 53%)" strokeDasharray="5 4" label={{ value: t("soglia"), position: "insideTopRight", fontSize: 10, fill: "hsl(21 90% 40%)" }} />
                   )}
                   <RechartsTooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<TooltipMese />} />
                   {/* Lo stoppino (minimo e massimo di fine giornata, solo nei mesi previsti) sta
@@ -164,11 +163,12 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
                     {righe.map((x, i) => (
                       <Cell key={x.mese} fill={x.sale ? VERDE : ROSSO} fillOpacity={previsto(i) ? 0.45 : 0.9} stroke={x.sale ? VERDE : ROSSO} strokeOpacity={previsto(i) ? 0.9 : 0} strokeDasharray={previsto(i) ? "3 2" : undefined} />
                     ))}
+                    <LabelList dataKey="freccia" position="top" fontSize={9} fill="hsl(var(--foreground))" />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground">{t("Dal saldo di inizio a quello di fine mese · tratteggiate le previste")}{onApriMese ? ` ${t("· clic per i movimenti")}` : ""}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">{t("Mesi in crescita")} ▲ {mesiSu} · {t("Mesi in calo")} ▼ {mesiGiu} · {t("Dal saldo di inizio a quello di fine mese · tratteggiate le previste")}{onApriMese ? ` ${t("· clic per i movimenti")}` : ""}</p>
           </>
         ) : (
           <p className="py-10 text-center text-sm text-muted-foreground">{t("Manca il saldo dei conti: inseriscilo in Tesoreria per vedere le candele.")}</p>
@@ -176,11 +176,6 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       </Scheda>
 
       <Scheda titolo={t("Incassi e uscite della gestione · {anno}", { anno: String(r.anno ?? "") })}>
-        <FasciaNumeri className="mb-3">
-          <StatGrafico etichetta={t("Incassi")} valore={eur(totIncassi)} tono="buono" />
-          <StatGrafico etichetta={t("Uscite")} valore={eur(-totUscite)} tono="cattivo" />
-          <StatGrafico etichetta={t("Flusso operativo")} valore={eur(r.kpi.flussoOperativoAnno)} tono={r.kpi.flussoOperativoAnno >= 0 ? "buono" : "cattivo"} />
-        </FasciaNumeri>
         <div className="h-[230px]">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={datiFlussi} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={2} onClick={clicMese} className={onApriMese ? "cursor-pointer" : undefined}>
@@ -202,13 +197,17 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
           </ResponsiveContainer>
         </div>
         <p className="mt-1 text-[11px] text-muted-foreground">
-          <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COLORI_GRAFICO.verde }} />{t("Incassi")}</span>
-          <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COLORI_GRAFICO.rosso }} />{t("Uscite")}</span>
+          <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COLORI_GRAFICO.verde }} />{t("Incassi")} {eur(totIncassi)}</span>
+          <span className="mr-3 inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: COLORI_GRAFICO.rosso }} />{t("Uscite")} {eur(-totUscite)}</span>
           <span className="inline-flex items-center gap-1"><span className="h-0.5 w-3 rounded" style={{ background: COLORI_GRAFICO.blu }} />{t("Flusso netto")}</span>
         </p>
       </Scheda>
     </div>
-    <div className="grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+    {/* Due grafici rispondono alla domanda; gli altri due spiegano il perché e si aprono al bisogno. */}
+    <button type="button" aria-expanded={altri} onClick={() => setAltri((v) => !v)} className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+      <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 transition-transform ${altri ? "" : "-rotate-90"}`} />{t("Cosa ha mosso la cassa e dove vanno le uscite")}
+    </button>
+    {altri && <div className="grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <CascataAnno r={r} />
       <Scheda titolo={t("Dove vanno le uscite · {anno}", { anno: String(r.anno ?? "") })}>
         <Ciambella
@@ -222,7 +221,7 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
             .sort((a, b) => b.valore - a.valore)}
         />
       </Scheda>
-    </div>
+    </div>}
     </div>
   );
 }

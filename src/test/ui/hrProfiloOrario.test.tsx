@@ -1,10 +1,15 @@
 import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
 import {it,expect,vi,afterEach} from 'vitest';
 import {HrProfiloSheet} from '@/components/hr/HrProfiloSheet';
 import type {HrProfilo} from '@/types/hr';
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-const state=vi.hoisted(()=>({link:vi.fn(),carica:vi.fn(),togli:vi.fn().mockResolvedValue(undefined),save:vi.fn().mockResolvedValue({})}));
-vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canEditPersone:true,canViewPersone:true,isLoading:false,solaLettura:false})}));
+const state=vi.hoisted(()=>({link:vi.fn(),carica:vi.fn(),togli:vi.fn().mockResolvedValue(undefined),save:vi.fn().mockResolvedValue({}),costo:vi.fn().mockResolvedValue({}),documenti:vi.fn().mockResolvedValue([]),permessi:{canEditPersone:true,canViewPersone:true,isLoading:false,solaLettura:false} as Record<string,boolean>}));
+vi.mock('@tanstack/react-query',async(originale)=>({...await originale<object>(),useQueryClient:()=>({invalidateQueries:vi.fn()})}));
+vi.mock('@/hooks/useOperai',()=>({useSalvaCostoPersona:()=>({mutateAsync:state.costo})}));
+vi.mock('@/lib/personale/documentiNuovaPersona',()=>({caricaDocumentiPersona:state.documenti}));
+vi.mock('@/components/hr/scheda/DocumentiNuovaPersona',()=>({DocumentiNuovaPersona:({onCambia}:{onCambia:(d:unknown[])=>void})=><button type="button" onClick={()=>onCambia([{id:'d'}])}>scegli documento</button>}));
+vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>state.permessi}));
 vi.mock('@/hooks/useOrganigramma',()=>({useUpdateHrProfilo:()=>({mutateAsync:state.save,isPending:false})}));
 vi.mock('@/hooks/useCreateHrProfilo',()=>({useCreateHrProfilo:()=>({mutateAsync:state.save,isPending:false})}));
 vi.mock('@/hooks/useEffectiveCompanyId',()=>({useEffectiveCompanyId:()=> 'company'}));
@@ -23,6 +28,7 @@ vi.mock('@/components/hr/CostoPersonaHr',()=>({CostoPersonaHr:():null=>null}));
 vi.mock('@/components/hr/TesserinoQrUfficio',()=>({TesserinoQrUfficio:():null=>null}));
 vi.mock('@/components/hr/HrDocumentiSection',()=>({HrDocumentiSection:():null=>null}));
 vi.mock('@/components/hr/HrAssenzeSection',()=>({HrAssenzeSection:()=><a href="#richieste" onClick={e=>{e.preventDefault();state.link();}}>Vai alle richieste</a>}));
+vi.mock('@/components/hr/scheda/RiepiloghiPersona',()=>({SaldiPersona:():null=>null,PresenzePersona:():null=>null,PagamentiPersona:():null=>null,DotazioniPersona:():null=>null}));
 vi.mock('@/components/hr/HrRuoloObiettiviTab',()=>({HrRuoloObiettiviTab:():null=>null}));
 vi.mock('@/components/mezzi/MezziInCaricoProfilo',()=>({MezziInCaricoProfilo:():null=>null}));
 vi.mock('@/components/hr/LinguaAppDipendente',()=>({LinguaAppDipendente:():null=>null}));
@@ -81,7 +87,7 @@ it("un collegamento verso un'altra pagina non butta via le modifiche senza chied
  const conferma=vi.spyOn(window,'confirm').mockReturnValueOnce(false).mockReturnValue(true);
  render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={persona} allProfili={[persona]}/>);
  fireEvent.change(screen.getByLabelText('Telefono di lavoro'),{target:{value:'1'}});
- apri('Assenze');
+ apri('Ferie e assenze');
  fireEvent.click(screen.getByText('Vai alle richieste'));
  await waitFor(()=>expect(conferma).toHaveBeenCalledOnce());
  expect(state.link).not.toHaveBeenCalled();
@@ -102,7 +108,7 @@ it("dice cosa manca, porta al campo e si aggiorna mentre si scrive",async()=>{
  expect(screen.getByText('Mancano {n} dati:')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'IBAN per lo stipendio'}));
  await waitFor(()=>expect(screen.getByLabelText('IBAN per lo stipendio')).toHaveFocus());
- apri('Anagrafica');
+ apri('Dati');
  fireEvent.change(screen.getByLabelText('Telefono di lavoro'),{target:{value:'011'}});
  expect(screen.getByText('Manca 1 dato:')).toBeInTheDocument();
 });
@@ -132,14 +138,18 @@ it("se la persona si aggiorna a scheda aperta tiene ciò che è scritto e salva 
  expect(state.save.mock.calls[0][0]).toMatchObject({telefono:'333',reparto:'Ufficio',updated_at:nuova.updated_at});
 });
 it("nella creazione salva gli interruttori dell'app",async()=>{
- render(<HrProfiloSheet open onOpenChange={()=>{}} profilo={null} allProfili={[]}/>);
- expect(screen.queryByRole('tab',{name:'Documenti'})).not.toBeInTheDocument();
+ render(<MemoryRouter><HrProfiloSheet open onOpenChange={()=>{}} profilo={null} allProfili={[]}/></MemoryRouter>);
+ // Prima la scelta che decide il resto: una ditta non è una scheda del personale.
+ expect(screen.queryByLabelText('Nome *')).not.toBeInTheDocument();
+ expect(screen.getByRole('link',{name:/^Ditta/})).toHaveAttribute('href','/azienda/manodopera?tab=subappaltatori');
+ fireEvent.click(screen.getByRole('button',{name:/^Dipendente/}));
+ expect(screen.queryByRole('tab',{name:'Documenti e corsi'})).not.toBeInTheDocument();
  fireEvent.change(screen.getByLabelText('Nome *'),{target:{value:'Ada'}});
  fireEvent.change(screen.getByLabelText('Cognome *'),{target:{value:'Neri'}});
  apri('App e accessi');
  fireEvent.click(screen.getByRole('switch',{name:'Lavora in cantiere'}));
  fireEvent.click(screen.getByRole('switch',{name:"Timbra dall'app"}));
- fireEvent.click(screen.getByRole('button',{name:'Crea Profilo'}));
+ fireEvent.click(screen.getByRole('button',{name:'Crea la scheda'}));
  await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
  expect(state.save.mock.calls[0][0]).toMatchObject({nome:'Ada',lavora_in_cantiere:true,timbra_dall_app:false,vede_telefono_clienti:false});
 });
@@ -155,4 +165,32 @@ it("rifiuta la cessazione anteriore e consente di correggerla",async()=>{
  fireEvent.change(input,{target:{value:'2026-03-01'}});
  fireEvent.click(screen.getByRole('button',{name:'Salva'}));
  await waitFor(()=>expect(state.save).toHaveBeenCalledOnce());
+});
+
+it("creando una persona partono insieme dati, costo, foto e documenti, poi si apre la sua pagina",async()=>{
+ state.permessi={...state.permessi,canViewCosts:true};
+ state.save.mockResolvedValueOnce('nuovo');state.carica.mockResolvedValueOnce('foto.jpg');
+ const creata=vi.fn();
+ render(<MemoryRouter><HrProfiloSheet open onOpenChange={()=>{}} profilo={null} allProfili={[]} onCreata={creata}/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:/^Dipendente/}));
+ fireEvent.change(screen.getByLabelText('Nome *'),{target:{value:'Ada'}});
+ fireEvent.change(screen.getByLabelText('Cognome *'),{target:{value:'Neri'}});
+ fireEvent.click(screen.getByRole('button',{name:'foto'}));
+ apri('Contratto e saldi');
+ fireEvent.change(screen.getByLabelText('Oppure costo orario (€)'),{target:{value:'24,50'}});
+ apri('Documenti');
+ fireEvent.click(screen.getByRole('button',{name:'scegli documento'}));
+ fireEvent.click(screen.getByRole('button',{name:'Crea la scheda'}));
+ await waitFor(()=>expect(creata).toHaveBeenCalledWith('nuovo'));
+ expect(state.save.mock.calls[0][0]).toMatchObject({nome:'Ada',cognome:'Neri'});
+ expect(state.save.mock.calls[1][0]).toEqual({id:'nuovo',foto_url:'foto.jpg'});
+ expect(state.costo).toHaveBeenCalledWith({costo_orario:'24,50',persona:'nuovo'});
+ expect(state.documenti).toHaveBeenCalledWith('company','nuovo',[{id:'d'}]);
+});
+it("chi non vede i costi non li trova nemmeno creando la persona",()=>{
+ state.permessi={...state.permessi,canViewCosts:false};
+ render(<MemoryRouter><HrProfiloSheet open onOpenChange={()=>{}} profilo={null} allProfili={[]}/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:/^Dipendente/}));
+ apri('Contratto e saldi');
+ expect(screen.queryByLabelText('Oppure costo orario (€)')).toBeNull();
 });

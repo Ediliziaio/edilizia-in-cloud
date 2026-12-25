@@ -4,9 +4,9 @@
    di EdiliziaInCloud. Il telefono tiene il suo aspetto: qui si parte dai 768px, dove c'è il menu laterale. */
 .eic-azienda {
   --fondo-pagina: hsl(var(--brand-navy-tinta, 213 60%) 96.5%);
-  --testo-titolo: rgb(var(--tono-blu-900));
+  --testo-titolo: rgb(var(--brand-blu-900, 18 43 74));
   --ombra-pannello: 0 1px 2px rgb(var(--brand-navy, 27 63 107) / 0.05), 0 10px 26px -18px rgb(var(--brand-navy, 27 63 107) / 0.28);
-  --pastello-blu: hsl(var(--brand-navy-tinta, 213 60%) 93.5%); --pastello-blu-segno: rgb(var(--tono-blu-600));
+  --pastello-blu: hsl(var(--brand-navy-tinta, 213 60%) 93.5%); --pastello-blu-segno: rgb(var(--brand-blu-600, 38 77 124));
   --pastello-arancio: rgb(var(--brand-orange-100, 255 237 213)); --pastello-arancio-segno: rgb(var(--brand-orange-600, 234 88 12));
   --filo-leggero: hsl(var(--brand-navy-tinta, 213 60%) 91%);
 }
@@ -213,8 +213,8 @@
 
 /* ── Riepilogo dell'anno: quattro numeri in una griglia divisa da fili, senza riquadri ──────────────────────
    Ogni casella misura il proprio spazio (cqi): la cifra e il cerchio si adattano da 1024 a schermo intero. */
-.eic-azienda { --serie-acquisito: rgb(var(--brand-navy, 27 63 107)); --serie-incassato: rgb(var(--brand-accent, 249 115 22)); --serie-residuo: rgb(var(--tono-blu-300)); }
-.dark .eic-azienda { --serie-acquisito: hsl(var(--brand-navy-tinta, 214 48%) 72%); --serie-residuo: hsl(var(--brand-navy-tinta, 214 30%) 42%); }
+.eic-azienda { --serie-acquisito: rgb(27 63 107); --serie-incassato: rgb(249 115 22); --serie-residuo: rgb(var(--tono-blu-300)); }
+.dark .eic-azienda { --serie-acquisito: hsl(214 48% 72%); --serie-residuo: hsl(214 30% 42%); }
 .numero-riepilogo { container-type: inline-size; }
 /* Stretta (e telefono): tutto a tutta larghezza, la quota è una barra sotto la cifra. */
 .numero-riepilogo-zone {

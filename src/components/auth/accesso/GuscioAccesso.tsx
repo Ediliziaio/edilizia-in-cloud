@@ -7,6 +7,7 @@
  *
  * Sull'indirizzo web di un'azienda (`marchio`) restano il suo logo, i suoi testi e i suoi colori, senza la scena.
  */
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
 import { createElement, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
@@ -60,7 +61,7 @@ export function GuscioAccesso({ porta, marchio, larga, children }: {
       <aside className="relative hidden h-dvh overflow-hidden bg-eic-navy text-white lg:sticky lg:top-0 lg:flex lg:flex-col" style={sfondo}>
         {!marchio?.inAttesa && (azienda ? (
           <div className="m-auto max-w-md space-y-8 px-10 text-center">
-            {azienda.logo && <img src={azienda.logo} alt={azienda.nome} {...prioritaCaricamento("high")} decoding="async" className="mx-auto h-16 max-w-full object-contain" />}
+            {azienda.logo && <LogoAzienda url={azienda.logo} nome={azienda.nome} fondo="scuro" className="mx-auto h-16 max-w-full" />}
             <div className="space-y-3">
               <p className="text-3xl font-bold leading-tight">{testi.titolo}</p>
               <p className="text-base leading-relaxed text-white/75">{testi.testo}</p>
@@ -90,7 +91,7 @@ export function GuscioAccesso({ porta, marchio, larga, children }: {
         )}>
           {/* Il logo dell'azienda, sugli schermi larghi, è già sul pannello. */}
           {marchio?.inAttesa ? <div className="mb-6 h-9 sm:mb-8 lg:h-10" /> : azienda ? (
-            azienda.logo && <img src={azienda.logo} alt={azienda.nome} className="mb-6 h-10 max-w-full object-contain object-left sm:mb-8 lg:hidden" />
+            azienda.logo && <LogoAzienda url={azienda.logo} nome={azienda.nome} className="mb-6 h-10 max-w-full object-left sm:mb-8 lg:hidden" />
           ) : (
             <img src={ediliziaLogo} alt="Edilizia in Cloud" width={720} height={174} {...prioritaCaricamento("high")} decoding="async" className="mb-6 -ml-1 h-9 w-auto sm:mb-8 lg:h-10" />
           )}

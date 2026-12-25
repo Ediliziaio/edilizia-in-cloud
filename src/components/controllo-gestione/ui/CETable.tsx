@@ -80,7 +80,7 @@ export function CETable({ voci, isVoceClickable, onVoceClick, spiegazioni }: CET
                     negativo && "font-medium",
                   )}
                 >
-                  {formatCurrency(v.valore)}
+                  {v.valore === 0 ? <span className="text-muted-foreground">—</span> : formatCurrency(v.valore)}
                 </TableCell>
                 <TableCell className="text-right text-xs text-muted-foreground tabular-nums">
                   {v.valore === 0 ? "—" : formatPct(v.incidenza)}

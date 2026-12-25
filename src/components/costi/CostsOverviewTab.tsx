@@ -85,7 +85,7 @@ const VOCE_COLORS = [
   "#64748b", // slate
   "#14b8a6", // teal
   "#ef4444", // red
-  "rgb(var(--brand-blu-300, 163 181 205))", // blu chiaro
+  "rgb(163 181 205)", // blu chiaro
 ];
 
 interface VocePeriodo {

@@ -132,7 +132,7 @@ export function RegistroCespiti({ companyId, anno, chiuso }: { companyId: string
     <div className="space-y-3">
       <ContiPerRuolo companyId={companyId} ruoli={ruoliMancanti(e.conti_mancanti)} chiuso={chiuso} />
       {stimati > 0 && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+        <p className="rounded-lg border border-orange-200 bg-orange-50 p-2 text-xs text-orange-900">
           {t(stimati === 1 ? "Per un cespite il fondo a inizio anno è stimato dagli anni trascorsi: indica quello vero (dal registro dei beni ammortizzabili o dal bilancio) con «Conti e fondo»." : "Per {n} cespiti il fondo a inizio anno è stimato dagli anni trascorsi: indica quello vero (dal registro dei beni ammortizzabili o dal bilancio) con «Conti e fondo».", { n: stimati })}
         </p>
       )}
@@ -157,7 +157,7 @@ export function RegistroCespiti({ companyId, anno, chiuso }: { companyId: string
                 <td className="p-2 text-right tabular-nums">{q.aliquota.toLocaleString(intlCampo())}%</td>
                 <td className="p-2 text-right tabular-nums">
                   {euro(q.fondo_inizio)}
-                  {q.fondo_stimato ? <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800">{t("stimato")}</span> : null}
+                  {q.fondo_stimato ? <span className="ml-1 rounded bg-orange-100 px-1 text-[10px] font-medium text-orange-800">{t("stimato")}</span> : null}
                 </td>
                 <td className="p-2 text-right font-medium tabular-nums">{euro(q.quota)}</td>
                 <td className="p-2 text-right tabular-nums">{euro(q.residuo)}</td>
@@ -176,7 +176,7 @@ export function RegistroCespiti({ companyId, anno, chiuso }: { companyId: string
             ))}
             <tr className="border-t bg-muted/30 font-medium">
               <td className="p-2">
-                {t("Totale ammortamenti")} {e.da_aggiornare ? <span className="text-amber-700">· {t("da aggiornare")}</span> : e.registrati ? `· ${t("registrati")}` : ""}
+                {t("Totale ammortamenti")} {e.da_aggiornare ? <span className="text-orange-700">· {t("da aggiornare")}</span> : e.registrati ? `· ${t("registrati")}` : ""}
               </td>
               <td colSpan={3} /><td className="p-2 text-right tabular-nums">{euro(e.totale)}</td><td colSpan={2} />
             </tr>

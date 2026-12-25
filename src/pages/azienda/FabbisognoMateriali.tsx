@@ -690,7 +690,7 @@ function VerificaNelFabbisogno({ r }: { r: RigaFabbisogno }) {
   if (r.verifica_acquisto?.stato !== "da_verificare") return null;
   return <span className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-orange-800">
     <span>{t("Quantità o prodotto da confermare")}</span>
-    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] text-orange-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
+    {canEditOrders && r.dati_verifica && <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px] segno-avviso text-orange-800" onClick={() => setAperta(true)} aria-label={t("Completa dati di {nome}", { nome: r.name })}>{t("Completa i dati")}</Button>}
     {aperta && r.dati_verifica && <VerificaDatiMaterialeDialog m={r.dati_verifica} aperto onAperto={setAperta} />}
   </span>;
 }

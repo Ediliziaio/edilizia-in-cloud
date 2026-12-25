@@ -23,12 +23,15 @@ export function useCommercialPerformanceReport({
   monthlyTargetCents,
   fromDate: fromDateProp,
   toDate: toDateProp,
+  soloConfronto = false,
 }: {
   companyId?: string;
   daysBack?: number;
   monthlyTargetCents?: number;
   fromDate?: string;
   toDate?: string;
+  /** Il periodo di confronto guarda solo contatti e preventivi: il resto non si rilegge. */
+  soloConfronto?: boolean;
 }) {
   const { user, role, viewAsUserId } = useAuth();
   const { fromIso, toIso } = useMemo(() => {
@@ -41,7 +44,7 @@ export function useCommercialPerformanceReport({
   }, [fromDateProp, toDateProp, daysBack]);
 
   const query = useQuery({
-    queryKey: ["commercial-performance-report", companyId, fromIso, toIso, monthlyTargetCents, user?.id, role, viewAsUserId],
+    queryKey: ["commercial-performance-report", companyId, fromIso, toIso, monthlyTargetCents, user?.id, role, viewAsUserId, soloConfronto],
     queryFn: async () => {
       if (!companyId) {
         return emptyData();
@@ -49,10 +52,10 @@ export function useCommercialPerformanceReport({
 
       const [contacts, appointments, quotes, opportunities, orders] = await Promise.all([
         fetchContacts(companyId, fromIso, toIso),
-        fetchAppointments(companyId, fromIso, toIso),
+        soloConfronto ? [] : fetchAppointments(companyId, fromIso, toIso),
         fetchQuotes(companyId, fromIso, toIso),
-        fetchOpportunities(companyId),
-        fetchOrders(companyId, fromIso, toIso),
+        soloConfronto ? [] : fetchOpportunities(companyId),
+        soloConfronto ? [] : fetchOrders(companyId, fromIso, toIso),
       ]);
 
       return { contacts, appointments, quotes, opportunities, orders };

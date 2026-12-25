@@ -105,9 +105,9 @@ import ContabilitaGenerale from "@/components/contabilita/ContabilitaGenerale";
 // jsdom non lo ha, e le tendine lo chiamano aprendosi.
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
 
-/** Stampe ed esportazioni stanno nel «…» della testata (23/12/2026). */
+/** Stampe ed esportazioni stanno in «Stampa ed esporta», accanto ai comandi (25/12/2026). */
 async function dalMenu(voce: string) {
-  fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Stampa ed esporta" }), { key: "Enter", code: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
 }
 
@@ -364,8 +364,8 @@ it("delega in sola lettura: le scritture si leggono e si esportano, senza comand
     apri("scritture");
     expect(await screen.findByText("Fattura emessa F1")).toBeTruthy();
     for (const nome of ["Nuova scrittura", "Aggiorna adesso"]) expect(screen.queryByRole("button", { name: nome })).toBeNull();
-    // La stampa sta nel «…» della testata, anche per chi può solo leggere.
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+    // La stampa c'è anche per chi può solo leggere.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Stampa ed esporta" }), { key: "Enter", code: "Enter" });
     expect(await screen.findByRole("menuitem", { name: /Stampa libro giornale/ })).toBeTruthy();
     cleanup();
     // Lo studio con delega operativa lavora come l'amministrazione.

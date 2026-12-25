@@ -15,6 +15,7 @@ import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -138,13 +139,17 @@ export function TabIndiciAvanzati({ anno }: Props) {
 
   return (
     <div className="space-y-4">
+      <Risposta
+        tono={rot.dso == null ? "manca" : spNonQuadra || giudizioDso(rot.dso) !== "buono" ? "attenzione" : "bene"}
+        frase={rot.dso == null ? t("Non si può ancora dire: mancano fatture o incassi dell'anno.") : t("I clienti ti pagano in media dopo {giorni}.", { giorni: formatGiorni(rot.dso) })}
+        perche={rot.dpo == null ? undefined : t("Tu paghi i fornitori dopo {giorni}.", { giorni: formatGiorni(rot.dpo) })} />
       <BarraScheda azioni={<EsportaMenu anno={anno} sezioni={["indici", "bep", "imposte"]} titolo="Indici avanzati" />}>
         {annoInCorso && giorni !== null && (
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t("Anno in corso: gli indici usano i {giorni} giorni trascorsi dal 1° gennaio, non l'anno intero.", { giorni: String(giorni ?? "") })}</p>
         )}
       </BarraScheda>
       {spNonQuadra && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border bg-card px-4 py-3 text-sm [&>svg]:text-amber-600">
+        <div role="alert" className="flex items-start gap-2 rounded-xl border bg-card px-4 py-3 text-sm [&>svg]:text-orange-600">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-semibold">{t("Indici provvisori")}</p>
@@ -154,7 +159,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
                 : t("Lo Stato patrimoniale non quadra: Z-score, giorni di incasso e di pagamento usano crediti e debiti ancora da riconciliare. Non usarli con la banca prima di aver sistemato i dati.")}
             </p>
             <Link className="mt-2 inline-block font-medium underline" to="/azienda/controllo-gestione/health">
-              {t("Apri Health-check")}
+              {t("Apri controlli dei dati")}
             </Link>
           </div>
         </div>
@@ -163,35 +168,6 @@ export function TabIndiciAvanzati({ anno }: Props) {
       {/* Imposte IRES + IRAP */}
       {imp.isError && <ErrorBlock onRetry={() => void imp.refetch()} />}
       {sp.isError && <ErrorBlock onRetry={() => void sp.refetch()} />}
-      {imp.data && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Receipt className="h-4 w-4" /> {t("Imposte stimate (IRES e IRAP)")}
-            </CardTitle>
-            <p className="text-xs text-muted-foreground">
-              {t("IRES {ires} sull'utile prima delle imposte · IRAP {irap} sul risultato operativo (EBIT){personale}. Il personale a tempo indeterminato è deducibile dall'IRAP dal 2015: includilo solo se hai soprattutto tempo determinato o collaboratori. L'opzione e l'aliquota regionale si impostano in Configurazione.", {
-                ires: formatPct(imp.data.aliquote.ires_pct), irap: formatPct(imp.data.aliquote.irap_pct, 2),
-                personale: personaleInIrap ? ` ${t("più il costo del personale")}` : "",
-              })}
-            </p>
-          </CardHeader>
-          <CardContent>
-            <StrisciaNumeri>
-              <BoxImposta titolo="IRES" valore={imp.data.ires.imposta}
-                nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.ires.base_imponibile), aliquota: formatPct(imp.data.ires.aliquota) })} />
-              <BoxImposta titolo="IRAP" valore={imp.data.irap.imposta}
-                nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.irap.base_imponibile), aliquota: formatPct(imp.data.irap.aliquota, 2) })} />
-              <BoxImposta titolo={t("Imposte totali")} valore={imp.data.totali.imposte_totali}
-                nota={t("Peso sull'utile: {tax_rate_eff_pct}", { tax_rate_eff_pct: formatPct(imp.data.totali.tax_rate_eff_pct) })} />
-              <BoxImposta titolo={t("Utile dopo le imposte")} valore={imp.data.totali.utile_post}
-                testo={imp.data.totali.utile_post < 0 ? "text-red-700 dark:text-red-400" : undefined}
-                nota={t("Prima delle imposte: {utile_ante}", { utile_ante: formatCurrency(imp.data.totali.utile_ante) })} />
-            </StrisciaNumeri>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Giorni di incasso, pagamento, magazzino */}
       <Card>
         <CardHeader>
@@ -257,7 +233,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
             <div
               className={cn(
                 "rounded-lg border p-4",
-                zProvvisorio && "border-amber-400",
+                zProvvisorio && "border-orange-400",
               )}
             >
               <p className="text-xs text-muted-foreground">{t("Z-score")}{zProvvisorio ? ` ${t("· provvisorio")}` : ""}</p>
@@ -265,15 +241,15 @@ export function TabIndiciAvanzati({ anno }: Props) {
                 className={cn(
                   "mt-1 text-3xl font-semibold tabular-nums",
                   altman.classe === "safe" && "text-emerald-700",
-                  altman.classe === "grey" && "text-amber-700",
-                  altman.classe === "distress" && "text-rose-700",
+                  altman.classe === "grey" && "text-orange-700",
+                  altman.classe === "distress" && "text-red-700",
                 )}
               >
                 {formatNumero(altman.z_score)}
               </p>
               <p className="mt-2 text-sm font-medium">{altman.descrizione}</p>
               {zProvvisorio && altman.z_score !== null && (
-                <p className="mt-2 text-xs text-amber-800">
+                <p className="mt-2 text-xs text-orange-800">
                   {t("Calcolato su uno Stato patrimoniale che non quadra: non è un giudizio affidabile.")}
                 </p>
               )}
@@ -283,8 +259,8 @@ export function TabIndiciAvanzati({ anno }: Props) {
               <p className="font-semibold">{t("Come si legge")}</p>
               <ul className="mt-2 space-y-1.5">
                 <SogliaRiga colore="bg-emerald-500" testo={t("Area di sicurezza")} soglia={t("da 2,90 in su")} />
-                <SogliaRiga colore="bg-amber-500" testo={t("Area grigia: da tenere d'occhio")} soglia={t("tra 1,23 e 2,90")} />
-                <SogliaRiga colore="bg-rose-500" testo={t("Area di rischio")} soglia={t("sotto 1,23")} />
+                <SogliaRiga colore="bg-orange-500" testo={t("Area grigia: da tenere d'occhio")} soglia={t("tra 1,23 e 2,90")} />
+                <SogliaRiga colore="bg-red-500" testo={t("Area di rischio")} soglia={t("sotto 1,23")} />
               </ul>
               <p className="mt-3 text-xs text-muted-foreground">
                 {t("Modello di Altman per società non quotate (1983): 0,717 × capitale circolante netto + 0,847 × utili accumulati + 3,107 × risultato operativo + 0,420 × patrimonio / debiti + 0,998 × fatturato, ognuno diviso per il totale attivo.")}
@@ -318,8 +294,8 @@ export function TabIndiciAvanzati({ anno }: Props) {
                   "mt-1 text-3xl font-semibold tabular-nums",
                   dscr.classe === "eccellente" && "text-emerald-700",
                   dscr.classe === "buono" && "text-emerald-700",
-                  dscr.classe === "critico" && "text-amber-700",
-                  dscr.classe === "insufficiente" && "text-rose-700",
+                  dscr.classe === "critico" && "text-orange-700",
+                  dscr.classe === "insufficiente" && "text-red-700",
                 )}
               >
                 {formatVolte(dscr.valore)}
@@ -354,6 +330,34 @@ export function TabIndiciAvanzati({ anno }: Props) {
           </div>
         </CardContent>
       </Card>
+      {imp.data && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Receipt className="h-4 w-4" /> {t("Imposte stimate (IRES e IRAP)")}
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              {t("IRES {ires} sull'utile prima delle imposte · IRAP {irap} sul risultato operativo (EBIT){personale}. Il personale a tempo indeterminato è deducibile dall'IRAP dal 2015: includilo solo se hai soprattutto tempo determinato o collaboratori. L'opzione e l'aliquota regionale si impostano in Configurazione.", {
+                ires: formatPct(imp.data.aliquote.ires_pct), irap: formatPct(imp.data.aliquote.irap_pct, 2),
+                personale: personaleInIrap ? ` ${t("più il costo del personale")}` : "",
+              })}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <StrisciaNumeri>
+              <BoxImposta titolo="IRES" valore={imp.data.ires.imposta}
+                nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.ires.base_imponibile), aliquota: formatPct(imp.data.ires.aliquota) })} />
+              <BoxImposta titolo="IRAP" valore={imp.data.irap.imposta}
+                nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.irap.base_imponibile), aliquota: formatPct(imp.data.irap.aliquota, 2) })} />
+              <BoxImposta titolo={t("Imposte totali")} valore={imp.data.totali.imposte_totali}
+                nota={t("Peso sull'utile: {tax_rate_eff_pct}", { tax_rate_eff_pct: formatPct(imp.data.totali.tax_rate_eff_pct) })} />
+              <BoxImposta titolo={t("Utile dopo le imposte")} valore={imp.data.totali.utile_post}
+                testo={imp.data.totali.utile_post < 0 ? "text-red-700 dark:text-red-400" : undefined}
+                nota={t("Prima delle imposte: {utile_ante}", { utile_ante: formatCurrency(imp.data.totali.utile_ante) })} />
+            </StrisciaNumeri>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

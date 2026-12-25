@@ -1,7 +1,9 @@
 import { lazy,useState } from 'react';
 import { Navigate,useLocation } from 'react-router-dom';
 import { useGareNavigation } from '../GareWorkspace';
-import { OpportunitiesPage,DeadlinesPage } from './Lists';
+import { Button } from '@/components/ui/button';
+import { OpportunitiesPage } from './TenderPortfolioPage';
+import { DeadlinesPage } from './Deadlines';
 import { currentGareSection,sectionHref } from '../navigation';
 
 const SearchPage=lazy(()=>import('./TenderSearchPage').then(m=>({default:m.TenderSearchPage})));
@@ -10,9 +12,9 @@ const Market=lazy(()=>import('../dossier/MarketInsights').then(m=>({default:m.Ma
 function Archive(){
  const [open,setOpen]=useState(false);
  return <>
-  <button className="mb-3 rounded-md border bg-background px-3 py-2 text-sm font-medium" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Chiudi confronto':'Confronta gli esiti di mercato'}</button>
-  {open&&<Market/>}
   <OpportunitiesPage key="concluse" scope="concluse"/>
+  <Button size="sm" variant="outline" className="h-8 text-xs" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Chiudi il confronto':'Con che ribassi vincono gli altri'}</Button>
+  {open&&<Market/>}
  </>;
 }
 export function GareHub(){

@@ -1,4 +1,5 @@
 import type { VendorKPI } from "@/hooks/useVendorReport";
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { SOGLIE_VENDITORI as SOGLIE } from "@/lib/reporting/venditoriRegole";
 
 export type VendorDiagnosisSeverity = "good" | "info" | "warning" | "critical";
@@ -16,7 +17,9 @@ export interface VendorAction {
   key: string;
   severity: VendorDiagnosisSeverity;
   title: string;
-  detail: string;
+  /** Frasi con i segnaposto, unite da « · »: i valori stanno in `valori`, così a schermo si traducono. */
+  detail: string[];
+  valori?: Record<string, string | number>;
 }
 
 export interface VendorOperationalDiagnosis {
@@ -71,8 +74,8 @@ export function buildVendorOperationalDiagnosis(
             {
               key: "check-assignment",
               severity: "info",
-              title: "Verifica assegnazione venditori",
-              detail: "La reportistica diventa affidabile quando contatti, appuntamenti e opportunità hanno un venditore assegnato.",
+              title: "Assegna un venditore",
+              detail: ["I numeri dei venditori servono quando contatti, appuntamenti e trattative hanno un venditore."],
             },
           ],
     };
@@ -103,8 +106,8 @@ export function buildVendorOperationalDiagnosis(
           {
             key: "protect-sales-system",
             severity: "good",
-            title: "Sistema commerciale in controllo",
-            detail: "Mantieni ogni opportunità con prossimo step, appuntamenti esitati e forecast aggiornato.",
+            title: "Sotto controllo",
+            detail: ["Ogni trattativa ha una prossima azione e ogni appuntamento un esito."],
           },
         ],
   };
@@ -126,8 +129,9 @@ function buildActions(
     actions.push({
       key: "recover-stale-pipeline",
       severity: health.staleOpenOpportunities >= 8 ? "critical" : "warning",
-      title: "Riprendi opportunità ferme o senza prossimo passo",
-      detail: `${formatNumber(health.staleOpenOpportunities)} opportunità aperte sono vecchie o senza prossima azione commerciale.`,
+      title: "Riprendi le trattative ferme",
+      detail: ["{n} trattative scadute, senza prossima azione o ferme da oltre 14 giorni"],
+      valori: { n: formatNumber(health.staleOpenOpportunities) },
     });
   }
 
@@ -135,29 +139,32 @@ function buildActions(
     actions.push({
       key: "close-appointment-outcomes",
       severity: health.pastUncompletedAppointments >= 6 ? "critical" : "warning",
-      title: "Esita gli appuntamenti già passati",
-      detail: `${formatNumber(health.pastUncompletedAppointments)} appuntamenti passati risultano ancora senza esito: aggiorna calendario e opportunità collegate.`,
+      title: "Scrivi com'è andata agli appuntamenti",
+      detail: ["{n} appuntamenti già passati senza esito"],
+      valori: { n: formatNumber(health.pastUncompletedAppointments) },
     });
   }
 
   // Show-up senza esiti = non calcolabile: gli appuntamenti da esitare li
   // segnala già «close-appointment-outcomes», non sono no-show.
   const conEsito = kpi.appuntamenti_effettuati + kpi.appuntamenti_no_show;
-  if (kpi.tasso_show_up != null && kpi.tasso_show_up < SOGLIE.tasso_show_up.buono && conEsito >= 5) {
+  if (kpi.tasso_show_up != null && kpi.tasso_show_up < SOGLIE.tasso_show_up.buono && conEsito >= CASI_MINIMI) {
     actions.push({
       key: "reduce-no-show",
       severity: kpi.tasso_show_up < SOGLIE.tasso_show_up.critico ? "critical" : "warning",
-      title: "Riduci no-show appuntamenti",
-      detail: `Show-up al ${formatPct(kpi.tasso_show_up)} con ${formatNumber(kpi.appuntamenti_no_show)} no-show: servono conferma e reminder prima della visita.`,
+      title: "Conferma gli appuntamenti il giorno prima",
+      detail: ["{n} clienti non si sono presentati: si fa il {percentuale} degli appuntamenti"],
+      valori: { n: formatNumber(kpi.appuntamenti_no_show), percentuale: formatPct(kpi.tasso_show_up) },
     });
   }
 
-  if (kpi.tasso_app_to_close != null && kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.buono && kpi.appuntamenti_effettuati >= 3) {
+  if (kpi.tasso_app_to_close != null && kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.buono && kpi.appuntamenti_effettuati >= CASI_MINIMI) {
     actions.push({
       key: "improve-sales-conversion",
       severity: kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.critico ? "critical" : "warning",
-      title: "Migliora conversione appuntamento-vendita",
-      detail: `Solo il ${formatPct(kpi.tasso_app_to_close)} degli appuntamenti effettuati diventa vendita: rivedi diagnosi, offerta e follow-up preventivo.`,
+      title: "Segui di più chi ha già avuto un appuntamento",
+      detail: ["Solo il {percentuale} degli appuntamenti fatti diventa una vendita"],
+      valori: { percentuale: formatPct(kpi.tasso_app_to_close) },
     });
   }
 
@@ -165,17 +172,19 @@ function buildActions(
     actions.push({
       key: "increase-pipeline-coverage",
       severity: pipelineCoverage < 2 ? "critical" : "warning",
-      title: "Aumenta copertura pipeline",
-      detail: `Pipeline a ${formatNumber(pipelineCoverage)}x del fatturato generato; per forecast stabile punta almeno a 3x.`,
+      title: "Servono più trattative aperte",
+      detail: ["Le trattative aperte valgono {n} volte il venduto: meglio almeno 3"],
+      valori: { n: formatNumber(pipelineCoverage) },
     });
   }
 
-  if (kpi.avg_giorni_chiusura >= SOGLIE.avg_giorni_chiusura.critico && kpi.opp_vinte >= 2) {
+  if (kpi.avg_giorni_chiusura >= SOGLIE.avg_giorni_chiusura.critico && kpi.opp_vinte >= CASI_MINIMI) {
     actions.push({
       key: "shorten-sales-cycle",
       severity: "warning",
-      title: "Accorcia il ciclo di vendita",
-      detail: `Chiusura media ${formatNumber(kpi.avg_giorni_chiusura)} giorni: definisci scadenza offerta e follow-up programmato.`,
+      title: "Accorcia i tempi di vendita",
+      detail: ["In media servono {n} giorni: una scadenza sul preventivo aiuta"],
+      valori: { n: formatNumber(kpi.avg_giorni_chiusura) },
     });
   }
 
@@ -183,8 +192,9 @@ function buildActions(
     actions.push({
       key: "review-lost-reasons",
       severity: "warning",
-      title: "Analizza motivi di perdita",
-      detail: `Fatturato perso ${formatCurrency(kpi.fatturato_perso)} contro ${formatCurrency(kpi.fatturato_generato)} generato.`,
+      title: "Guarda perché si perdono le trattative",
+      detail: ["Perse per {perso}, vinte per {vinto}"],
+      valori: { perso: formatCurrency(kpi.fatturato_perso), vinto: formatCurrency(kpi.fatturato_generato) },
     });
   }
 
@@ -192,20 +202,20 @@ function buildActions(
 }
 
 function buildAssignmentAction(health: VendorIntegrationHealth): VendorAction {
-  const details = [
-    health.unassignedContacts > 0 ? `${formatNumber(health.unassignedContacts)} contatti senza venditore` : "",
-    health.unassignedOpportunities > 0 ? `${formatNumber(health.unassignedOpportunities)} opportunità senza venditore` : "",
-    health.unassignedAppointments > 0 ? `${formatNumber(health.unassignedAppointments)} appuntamenti senza venditore` : "",
-    health.appointmentsWithoutContact > 0 ? `${formatNumber(health.appointmentsWithoutContact)} appuntamenti senza contatto` : "",
-  ].filter(Boolean);
-
   return {
     key: "fix-crm-assignment",
     severity: countIntegrationIssues(health) >= 10 ? "critical" : "warning",
-    title: "Sistema le assegnazioni CRM",
-    detail: details.length
-      ? `${details.join(", ")}.`
-      : "Controlla che contatti, appuntamenti e opportunità abbiano venditore e contatto collegati.",
+    title: "Completa i collegamenti mancanti",
+    detail: [
+      health.unassignedContacts > 0 ? "{contatti} contatti senza venditore" : "",
+      health.unassignedOpportunities > 0 ? "{trattative} trattative senza venditore" : "",
+      health.unassignedAppointments > 0 ? "{appuntamenti} appuntamenti senza venditore" : "",
+      health.appointmentsWithoutContact > 0 ? "{senzaContatto} appuntamenti senza contatto" : "",
+    ].filter(Boolean),
+    valori: {
+      contatti: formatNumber(health.unassignedContacts), trattative: formatNumber(health.unassignedOpportunities),
+      appuntamenti: formatNumber(health.unassignedAppointments), senzaContatto: formatNumber(health.appointmentsWithoutContact),
+    },
   };
 }
 

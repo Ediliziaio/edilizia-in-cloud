@@ -13,13 +13,14 @@ import { SimulaLavorazione } from "../SimulaLavorazione";
 
 import { scenarioCantiere } from "@/lib/controlloGestione/scenarioCantiere";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import {
@@ -50,8 +51,8 @@ interface Props {
 
 const SEMAFORO_COLORS: Record<Semaforo, string> = {
   verde:  "bg-emerald-500",
-  giallo: "bg-amber-500",
-  rosso:  "bg-rose-500",
+  giallo: "bg-orange-500",
+  rosso:  "bg-red-500",
   grigio: "bg-muted-foreground/40",
 };
 
@@ -73,10 +74,22 @@ const SEMAFORO_LABEL: Record<Semaforo, string> = {
   grigio: "Non valutabile",
 };
 
+const FILTRI = ["all", "in_corso", "completato", "assistenza"] as const;
+const ORDINI = ["preventivo", "manodopera", "perdita"] as const;
+
 export function TabCommesse({ anno }: Props) {
   const t = useT();
-  const [filter, setFilter] = useState<"all" | "in_corso" | "completato" | "assistenza">("all");
-  const [sortBy, setSortBy] = useState<"preventivo" | "manodopera" | "perdita">("preventivo");
+  // Filtro e ordine stanno nell'indirizzo: aprendo una commessa e tornando indietro si ritrovano.
+  const [parametri, setParametri] = useSearchParams();
+  const filter = FILTRI.find((x) => x === parametri.get("stato")) ?? "all";
+  const sortBy = ORDINI.find((x) => x === parametri.get("ordina")) ?? "preventivo";
+  const scrivi = (chiave: string, valore: string, base: string) => setParametri((prima) => {
+    const q = new URLSearchParams(prima);
+    if (valore === base) q.delete(chiave); else q.set(chiave, valore);
+    return q;
+  }, { replace: true });
+  const setFilter = (v: (typeof FILTRI)[number]) => scrivi("stato", v, "all");
+  const setSortBy = (v: (typeof ORDINI)[number]) => scrivi("ordina", v, "preventivo");
   // Mobile: numeri senza spiegazioni, filtro di stato e una riga per cantiere
   // (nome, cliente, margine a fine lavori). Ordinamento, semaforo riassunto,
   // formula ed esportazione restano al desktop.
@@ -183,10 +196,25 @@ export function TabCommesse({ anno }: Props) {
 
   const { kpi } = q.data;
   const righe = righeSorted;
+  const peggiori = righe.filter((r) => r.margine_atteso !== null && r.margine_atteso < 0)
+    .sort((a, b) => (a.margine_atteso ?? 0) - (b.margine_atteso ?? 0)).slice(0, 3);
+  const tutteDaValutare = righe.length > 0 && counts?.grigio === righe.length;
 
   return (
     <TooltipProvider delayDuration={150}>
     <div className="space-y-4">
+      {righe.length > 0 && (
+        <Risposta
+          tono={kpi.n_in_perdita > 0 ? "male" : tutteDaValutare ? "manca" : "bene"}
+          frase={kpi.n_in_perdita > 0
+            ? kpi.n_in_perdita === 1 ? t("Un cantiere su {tot} finirà in perdita, di questo passo.", { tot: righe.length }) : t("{n} cantieri su {tot} finiranno in perdita, di questo passo.", { n: kpi.n_in_perdita, tot: righe.length })
+            : tutteDaValutare ? t("Non si può ancora dire: mancano i costi o i lavori sono appena iniziati.")
+            : t("Nessuno: non ci sono cantieri previsti in perdita.")}
+          perche={peggiori.length > 0 && <>{t("I peggiori:")}{" "}
+            {peggiori.map((r, i) => <span key={r.id}>{i > 0 && " · "}<Link to={`/azienda/ordini/${r.id}`} className="font-medium text-foreground underline underline-offset-2">{r.description || r.order_code}</Link> {formatCurrencyCompact(r.margine_atteso ?? 0)}</span>)}
+          </>}
+        />
+      )}
       {/* KPI bar */}
       <p className="text-xs text-muted-foreground">
         {t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
@@ -246,23 +274,9 @@ export function TabCommesse({ anno }: Props) {
             sub={t("{importo} struttura ÷ {n} cantieri attivi", { importo: formatCurrency(strutturaNonManodopera ?? 0), n: cantieriAttiviStruttura })}
           />
         ) : (
-          <Card className="min-w-0">
-            <CardContent className="px-4 py-3">
-              <p className="text-xs text-muted-foreground">{t("Quota struttura")}</p>
-              <p className="mt-0.5 text-lg font-semibold text-muted-foreground">—</p>
-              <p className="text-[11px] text-muted-foreground">
-                {structure.isError ? (
-                  t("Dati struttura non disponibili")
-                ) : cantieriAttiviStruttura <= 0 ? (
-                  t("Nessun cantiere in corso")
-                ) : (
-                  <Link to="/azienda/costi" className="font-medium text-primary hover:underline">
-                    {t("Inserisci i costi fissi →")}
-                  </Link>
-                )}
-              </p>
-            </CardContent>
-          </Card>
+          <Dato nome={t("Quota struttura")} valore="—" nota={structure.isError ? t("Dati struttura non disponibili")
+            : cantieriAttiviStruttura <= 0 ? t("Nessun cantiere in corso")
+            : <Link to="/azienda/costi" className="font-medium text-primary hover:underline">{t("Inserisci i costi fissi →")}</Link>} />
         )}
       </StrisciaNumeri>
 
@@ -314,8 +328,6 @@ export function TabCommesse({ anno }: Props) {
         )}
       </div>
 
-      <SimulaLavorazione key={q.data.meta?.company_id} />
-      {righe.length > 0 && <SimulaCosti key={q.data.meta?.company_id + "-" + anno + filter} righe={righe} />}
       {isMobile && righe.length > 0 && (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {righe.map((r) => (
@@ -331,7 +343,7 @@ export function TabCommesse({ anno }: Props) {
               <div className="shrink-0 text-right tabular-nums">
                 <p className={cn(
                   "text-[13px] font-semibold leading-tight",
-                  r.margine_atteso !== null && r.margine_atteso < 0 && "text-amber-700",
+                  r.margine_atteso !== null && r.margine_atteso < 0 && "text-red-700 dark:text-red-400",
                 )}>
                   {r.margine_atteso !== null ? formatCurrencyCompact(r.margine_atteso) : "—"}
                 </p>
@@ -485,7 +497,7 @@ export function TabCommesse({ anno }: Props) {
                       </td>
                       <td className={cn(
                         "px-2 py-2 text-right tabular-nums",
-                        r.consuntivo > 0 && r.costo_manodopera / r.consuntivo >= 0.4 ? "font-medium text-amber-600" : "text-muted-foreground",
+                        r.consuntivo > 0 && r.costo_manodopera / r.consuntivo >= 0.4 ? "font-medium text-orange-600" : "text-muted-foreground",
                       )}>
                         {r.costo_manodopera > 0 && r.consuntivo > 0 ? percIt((r.costo_manodopera / r.consuntivo) * 100, 0) : "—"}
                       </td>
@@ -509,12 +521,12 @@ export function TabCommesse({ anno }: Props) {
                       <td
                         className={cn(
                           "px-2 py-2 whitespace-nowrap text-right tabular-nums",
-                          r.margine < 0 && "text-amber-700",
-                          r.margine > 0 && "text-emerald-700",
+                          r.margine < 0 && "text-red-700 dark:text-red-400",
+                          r.margine > 0 && "text-emerald-700 dark:text-emerald-400",
                         )}
                       >
                         {r.dati_economici_completi ? formatCurrency(r.margine) : (
-                          <span className="text-xs font-medium text-amber-700">{t("Costi da completare")}</span>
+                          <span className="text-xs font-medium text-orange-700">{t("Costi da completare")}</span>
                         )}
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">
@@ -523,8 +535,8 @@ export function TabCommesse({ anno }: Props) {
                       <td
                         className={cn(
                           "px-2 py-2 whitespace-nowrap text-right tabular-nums",
-                          r.margine_atteso !== null && r.margine_atteso < 0 && "text-amber-700 font-semibold",
-                          r.margine_atteso !== null && r.margine_atteso > 0 && "text-emerald-700",
+                          r.margine_atteso !== null && r.margine_atteso < 0 && "text-red-700 dark:text-red-400 font-semibold",
+                          r.margine_atteso !== null && r.margine_atteso > 0 && "text-emerald-700 dark:text-emerald-400",
                         )}
                       >
                         {r.margine_atteso !== null ? (
@@ -551,6 +563,8 @@ export function TabCommesse({ anno }: Props) {
           )}
         </CardContent>
       </Card>
+      <SimulaLavorazione key={q.data.meta?.company_id} />
+      {righe.length > 0 && <SimulaCosti key={q.data.meta?.company_id + "-" + anno + filter} righe={righe} />}
     </div>
     </TooltipProvider>
   );
@@ -635,10 +649,10 @@ function CellaTempo({
         </TooltipContent>
       </Tooltip>
     </td>
-    <td className={cn("px-2 py-2 text-right tabular-nums", sottoQuota ? "font-medium text-amber-600" : "text-muted-foreground")}>
+    <td className={cn("px-2 py-2 text-right tabular-nums", sottoQuota ? "font-medium text-orange-600" : "text-muted-foreground")}>
       {alMese !== null ? formatCurrency(alMese) : t("appena aperta")}
     </td>
-    <td className={cn("px-2 py-2 text-right tabular-nums", ritardoEur !== null ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+    <td className={cn("px-2 py-2 text-right tabular-nums", ritardoEur !== null ? "font-medium text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>
       {ritardoEur !== null ? `−${formatCurrency(ritardoEur)}` : "—"}
     </td>
     </>

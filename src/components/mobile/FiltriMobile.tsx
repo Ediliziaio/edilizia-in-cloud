@@ -287,7 +287,7 @@ export function PilloleFiltro<T extends string>({
               )}
             >
               {c.label}
-              {c.n !== undefined && <span className={cn("ml-1 tabular-nums", attiva ? "text-orange-700/70" : "text-muted-foreground")}>{c.n}</span>}
+              {c.n !== undefined && <span className={cn("ml-1 tabular-nums", attiva ? "segno-marchio text-orange-700/70" : "text-muted-foreground")}>{c.n}</span>}
             </button>
           );
         })}

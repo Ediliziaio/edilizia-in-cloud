@@ -6,6 +6,7 @@ import { calculateDealHealth, buildDealHealthInput } from "@/lib/dealHealthScore
 import { CheckCircle, AlertTriangle, XCircle, Skull } from "lucide-react";
 import { salesOSKeys } from "@/hooks/useSalesOS";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
+import { giornoLocale } from "@/lib/reporting/reportRows";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface DealHealthOverviewProps {
@@ -28,7 +29,7 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
       for (let da = 0; da < 20_000; da += 1000) {
         let query = supabase
           .from('marketing_opportunities')
-          .select('id, contact_id, updated_at, last_activity_at, stage_changed_at, next_action, expected_close_date, probability, created_at, contact:marketing_contacts(is_decision_maker), marketing_contact_notes(count)')
+          .select('id, contact_id, updated_at, last_activity_at, stage_changed_at, next_action, next_action_date, expected_close_date, probability, created_at, contact:marketing_contacts(is_decision_maker), marketing_contact_notes(count)')
           .eq('company_id', companyId)
           .eq('status', 'open')
           .is('deleted_at', null);
@@ -77,7 +78,8 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   });
 
   const counts = useMemo(() => {
-    const c = { healthy: 0, at_risk: 0, critical: 0, dead: 0 };
+    const c = { healthy: 0, at_risk: 0, critical: 0, dead: 0, scadute: 0 };
+    const oggi = giornoLocale(new Date().toISOString());
     if (!opportunities) return c;
     for (const opp of opportunities) {
       const oppRec = opp as typeof opp & {
@@ -91,7 +93,10 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
         contact_is_decision_maker: contact?.is_decision_maker ?? null,
       });
       const health = calculateDealHealth(input);
-      c[health.status]++;
+      // Una trattativa con un'azione scaduta non è mai «in salute»: accanto c'è «Azioni scadute» che dice il contrario.
+      const scaduta = !!opp.next_action_date && giornoLocale(opp.next_action_date) < oggi;
+      if (scaduta) c.scadute++;
+      c[scaduta && health.status === 'healthy' ? 'at_risk' : health.status]++;
     }
     return c;
   }, [opportunities]);
@@ -108,22 +113,22 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
 
   // 14/11/2026: da computer una ciambella con la quota di ogni stato accanto ai
   // quattro numeri; al telefono restano i quattro numeri in una riga.
-  const COLORI = ['hsl(142 64% 40%)', 'hsl(38 92% 50%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
+  const COLORI = ['hsl(142 64% 40%)', 'hsl(24 95% 53%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
   const daSistemare = counts.critical + counts.dead;
   return (
     <>
     <FasciaNumeri className="sm:hidden">
       {items.map((item) => <Dato key={item.label} nome={item.label} valore={item.count} tono={item.tono} />)}
     </FasciaNumeri>
-    <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+    <div className="grid gap-4 rounded-xl border bg-card p-3 max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <div>
         <p className="text-sm font-semibold text-foreground">{t("Salute delle trattative aperte")}</p>
         <p className="mb-3 text-xs text-muted-foreground">
-          {t("{n} aperte ·", { n: total })} {daSistemare > 0 ? t("{n} da riprendere", { n: daSistemare }) : t("nessuna critica")}
+          {t("{n} aperte ·", { n: total })} {daSistemare > 0 ? t("{n} da riprendere", { n: daSistemare }) : counts.scadute > 0 ? t("{n} con un'azione scaduta", { n: counts.scadute }) : t("nessuna critica")}
         </p>
         <Ciambella
           titolo={t("Salute delle trattative")}
-          etichettaCentro="Aperte"
+          etichettaCentro={t("Aperte")}
           dimensione={130}
           formato={(v) => String(v)}
           formatoCentro={(v) => String(v)}

@@ -21,19 +21,19 @@ describe("sales os dashboard contract", () => {
   );
 
   it("keeps Sales OS decision-first instead of chart-first", () => {
-    expect(source).toContain("Comando commerciale di oggi");
+    expect(source).toContain("Vendite di oggi");
     // 14/11/2026: via il titoletto «Numeri senza ambiguità» (testo in più, il titolare ne chiede meno).
     expect(source).not.toContain("Numeri senza ambiguità");
     expect(source).toContain("Cosa fare adesso");
     expect(source).toContain("buildSalesOSCommandActions");
-    expect(source).toContain("Velocity stimata");
+    expect(source).toContain("Ritmo di vendita");
     expect(source).toContain("Ricavo firmato");
   });
 
   it("does not present zero-score contacts as hot leads", () => {
-    expect(source).toContain("Score da configurare");
+    expect(source).toContain("Punteggio dei contatti da impostare");
     expect(source).toContain("leadHasUsefulScore");
-    expect(source).toContain("onOpenConfig");
+    expect(source).toContain('urlScheda("config")');
   });
 
   it("keeps stalled opportunities operational and sends the seller ranking to the report", () => {

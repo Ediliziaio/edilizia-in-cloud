@@ -1,3 +1,5 @@
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
+
 export type CallCenterDiagnosisSeverity = "good" | "info" | "warning" | "critical";
 
 /** I tassi e i tempi possono mancare (`null`): divisore zero, nessun dato. */
@@ -28,7 +30,10 @@ export interface CallCenterAction {
   key: string;
   severity: CallCenterDiagnosisSeverity;
   title: string;
+  /** Frase con i segnaposto: i valori stanno in `valori`, una durata in `minuti`. */
   detail: string;
+  valori?: Record<string, string | number>;
+  minuti?: number;
 }
 
 export interface CallCenterOperationalDiagnosis {
@@ -44,6 +49,8 @@ export interface CallCenterOperationalDiagnosis {
 
 export function buildCallCenterOperationalDiagnosis(
   kpi: CallCenterOperationalInput | null | undefined,
+  /** Richiami con la data passata, adesso: finché ce ne sono, niente è «sotto controllo». */
+  richiamiScaduti = 0,
 ): CallCenterOperationalDiagnosis {
   if (!kpi || kpi.lead_assegnati <= 0) {
     return {
@@ -55,11 +62,12 @@ export function buildCallCenterOperationalDiagnosis(
       healthSeverity: "info",
       primaryRisk: "Nessun lead assegnato nel periodo.",
       actions: [
+        ...azioneRichiami(richiamiScaduti),
         {
           key: "assign-leads",
           severity: "info",
-          title: "Verifica assegnazione lead",
-          detail: "La reportistica chiamate diventa utile quando ogni lead ha un operatore assegnato.",
+          title: "Assegna i contatti agli operatori",
+          detail: "I numeri delle chiamate servono quando ogni contatto ha un operatore assegnato.",
         },
       ],
     };
@@ -72,7 +80,7 @@ export function buildCallCenterOperationalDiagnosis(
   const healthLabel = healthScore >= 85 ? "In controllo" : healthScore >= 65 ? "Da monitorare" : "Critico";
   const healthSeverity: CallCenterDiagnosisSeverity =
     healthLabel === "In controllo" ? "good" : healthLabel === "Da monitorare" ? "warning" : "critical";
-  const actions = buildActions(kpi, { unworkedLeads, workedNoAnswerLeads });
+  const actions = [...azioneRichiami(richiamiScaduti), ...buildActions(kpi, { unworkedLeads, workedNoAnswerLeads })];
 
   return {
     unworkedLeads,
@@ -88,11 +96,15 @@ export function buildCallCenterOperationalDiagnosis(
           {
             key: "protect-system",
             severity: "good",
-            title: "Sistema sotto controllo",
-            detail: "Mantieni SLA sotto 5 minuti, almeno 3 tentativi nelle prime 24 ore e controllo qualità sugli appuntamenti.",
+            title: "Sotto controllo",
+            detail: "Continuate così: prima chiamata entro 5 minuti e almeno 3 tentativi nelle prime 24 ore.",
           },
         ],
   };
+}
+
+function azioneRichiami(n: number): CallCenterAction[] {
+  return n > 0 ? [{ key: "richiami-scaduti", severity: "critical", title: "Fai i richiami scaduti", detail: "{n} telefonate in programma con la data già passata.", valori: { n } }] : [];
 }
 
 function buildActions(
@@ -111,25 +123,28 @@ function buildActions(
     actions.push({
       key: "recover-unworked",
       severity: counts.unworkedLeads >= 10 ? "critical" : "warning",
-      title: "Recupera lead non lavorati",
-      detail: `${counts.unworkedLeads} lead sono assegnati ma non hanno ancora una chiamata registrata.`,
+      title: "Chiama chi non è mai stato chiamato",
+      detail: "{n} contatti assegnati senza nessuna chiamata registrata.",
+      valori: { n: counts.unworkedLeads },
     });
   }
 
   // Senza una prima chiamata misurata non c'è un tempo da giudicare.
-  if (speed != null && (speed > 60 || (oltre24 ?? 0) > 20)) {
+  if (speed != null && kpi.lead_lavorati >= CASI_MINIMI && (speed > 60 || (oltre24 ?? 0) > 20)) {
     actions.push({
       key: "speed-sla",
       severity: "critical",
-      title: "Ripristina SLA di prima chiamata",
-      detail: `Speed to lead medio ${formatMinutes(speed)}; obiettivo operativo: prima chiamata entro 5 minuti.`,
+      title: "Chiama prima i nuovi contatti",
+      detail: "La prima chiamata arriva in media dopo {durata}: l'obiettivo è entro 5 minuti.",
+      minuti: speed,
     });
-  } else if (speed != null && speed > 5) {
+  } else if (speed != null && kpi.lead_lavorati >= CASI_MINIMI && speed > 5) {
     actions.push({
       key: "speed-improve",
       severity: "warning",
-      title: "Riduci il tempo di presa in carico",
-      detail: `Speed to lead medio ${formatMinutes(speed)}; prova notifiche immediate e assegnazione automatica.`,
+      title: "Accorcia l'attesa della prima chiamata",
+      detail: "In media {durata}: un avviso immediato e l'assegnazione automatica aiutano.",
+      minuti: speed,
     });
   }
 
@@ -137,17 +152,29 @@ function buildActions(
     actions.push({
       key: "no-answer",
       severity: contatto < 40 ? "critical" : "warning",
-      title: "Aumenta recupero senza risposta",
-      detail: `${counts.workedNoAnswerLeads} lead lavorati non risultano contattati: pianifica richiamo a fasce orarie diverse.`,
+      title: "Richiama chi non ha risposto",
+      detail: "{n} contatti chiamati non hanno mai risposto: prova in un'altra fascia oraria.",
+      valori: { n: counts.workedNoAnswerLeads },
     });
   }
 
-  if (appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati >= 5) {
+  if (appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati >= CASI_MINIMI) {
     actions.push({
       key: "script",
       severity: "warning",
-      title: "Rivedi script e qualificazione",
-      detail: `Solo il ${formatPct(appSuContattati)} dei contattati diventa appuntamento.`,
+      title: "Rivedi cosa si dice al telefono",
+      detail: "Solo il {percentuale} di chi risponde fissa un appuntamento.",
+      valori: { percentuale: formatPct(appSuContattati) },
+    });
+  }
+
+  if (kpi.tasso_show_up != null && kpi.tasso_show_up < 50 && kpi.appuntamenti_fissati >= CASI_MINIMI) {
+    actions.push({
+      key: "show-up",
+      severity: "warning",
+      title: "Conferma gli appuntamenti il giorno prima",
+      detail: "Solo il {percentuale} degli appuntamenti fissati viene fatto.",
+      valori: { percentuale: formatPct(kpi.tasso_show_up) },
     });
   }
 
@@ -155,8 +182,9 @@ function buildActions(
     actions.push({
       key: "volume",
       severity: "warning",
-      title: "Aumenta volume chiamate",
-      detail: `${formatNumber(kpi.chiamate_per_giorno)} chiamate/giorno: sotto il benchmark minimo operativo.`,
+      title: "Fate più chiamate",
+      detail: "{n} chiamate al giorno: sotto le 25 è difficile recuperare chi non risponde.",
+      valori: { n: formatNumber(kpi.chiamate_per_giorno) },
     });
   }
 

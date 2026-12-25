@@ -458,7 +458,7 @@ export function ComputoUploadModal({ open, onOpenChange, onComplete, initialComp
                 <div
                   className={`flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-medium transition-colors ${
                     step === n
-                      ? "bg-orange-500 text-white"
+                      ? "segno-marchio bg-orange-500 text-white"
                       : step > n
                         ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30"
                         : "bg-muted text-muted-foreground"

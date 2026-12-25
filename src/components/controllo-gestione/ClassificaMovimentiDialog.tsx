@@ -291,7 +291,7 @@ export function ClassificaMovimentiDialog({
                 className={cn(
                   "rounded-full border px-3 py-1 text-xs",
                   vista === v.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-accent",
-                  v.key === "da-classificare" && vista !== v.key && conteggi[v.key].n > 0 && "border-amber-300 text-amber-900 dark:text-amber-200",
+                  v.key === "da-classificare" && vista !== v.key && conteggi[v.key].n > 0 && "border-orange-300 text-orange-900 dark:text-orange-200",
                 )}
               >
                 {t(v.label)} · {conteggi[v.key].n} · {euro(conteggi[v.key].cents)}
@@ -360,12 +360,12 @@ export function ClassificaMovimentiDialog({
                                 <span className="block truncate text-muted-foreground" title={m.descrizione ?? undefined}>{m.descrizione || t("Causale non fornita")}</span>
                                 <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
                                   {m.voce ? (
-                                    <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-normal", m.voce.confermata ? "border-emerald-300 text-emerald-800 dark:text-emerald-300" : "border-amber-300 text-amber-900 dark:text-amber-200")} title={ORIGINE_VOCE[m.voce.origine] ? t(ORIGINE_VOCE[m.voce.origine]) : m.voce.origine}>
+                                    <Badge variant="outline" className={cn("h-5 px-1.5 text-[11px] font-normal", m.voce.confermata ? "border-emerald-300 text-emerald-800 dark:text-emerald-300" : "border-orange-300 text-orange-900 dark:text-orange-200")} title={ORIGINE_VOCE[m.voce.origine] ? t(ORIGINE_VOCE[m.voce.origine]) : m.voce.origine}>
                                       {m.voce.confermata ? "" : `${t("Proposta:")} `}
                                       {m.voce.quote && m.voce.quote.length > 1 ? t("Ripartito: {voci}", { voci: m.voce.quote.map((q) => q.nome).join(" + ") }) : m.voce.nome}
                                     </Badge>
                                   ) : (
-                                    <span className="text-amber-800 dark:text-amber-300">{t("Senza categoria")}</span>
+                                    <span className="text-orange-800 dark:text-orange-300">{t("Senza categoria")}</span>
                                   )}
                                   {!m.voce?.confermata && m.voce?.origine === "controparte" && <span className="text-muted-foreground">{t("come l'ultima volta")}</span>}
                                   {!m.voce?.confermata && m.voce?.origine === "regola" && <span className="text-muted-foreground">{t("da una vostra regola")}</span>}
@@ -378,7 +378,7 @@ export function ClassificaMovimentiDialog({
                                   )}
                                 </span>
                               </span>
-                              <span className={cn("shrink-0 font-semibold tabular-nums", m.cents < 0 && "text-rose-700")}>{euro(m.cents)}</span>
+                              <span className={cn("shrink-0 font-semibold tabular-nums", m.cents < 0 && "text-red-700")}>{euro(m.cents)}</span>
                             </label>
                           </li>
                         ))}
@@ -408,7 +408,7 @@ export function ClassificaMovimentiDialog({
                 </p>
               )}
               {puoModificare && proposteScelte.length > 0 && (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950">
+                <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm dark:border-orange-800 dark:bg-orange-950">
                   <p className="flex items-center gap-1.5 font-medium">
                     <Sparkles className="h-4 w-4" /> {t("{n} dei selezionati hanno una proposta", { n: proposteScelte.length })}
                   </p>

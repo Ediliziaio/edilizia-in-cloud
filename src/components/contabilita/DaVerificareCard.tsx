@@ -78,11 +78,11 @@ export function DaVerificareCard({ companyId, variante = "fascia" }: { companyId
           type="button"
           onClick={() => setAperto(true)}
           title={t("Dati che non tornano: aprili e sistemali a mano")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+          className="inline-flex h-9 items-center gap-1.5 rounded-md border border-orange-300 bg-orange-50 px-3 text-sm font-medium text-orange-900 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200"
         >
           <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
           {t("Da verificare")}
-          <span className="rounded-full bg-amber-200/70 px-1.5 text-xs tabular-nums dark:bg-amber-900/60">{righe.length}</span>
+          <span className="rounded-full bg-orange-200/70 px-1.5 text-xs tabular-nums dark:bg-orange-900/60">{righe.length}</span>
         </button>
         <Dialog open={aperto} onOpenChange={setAperto}>
           <DialogContent className="max-h-[85vh] overflow-auto sm:max-w-2xl">
@@ -98,9 +98,9 @@ export function DaVerificareCard({ companyId, variante = "fascia" }: { companyId
   }
 
   return (
-    <section aria-labelledby="da-verificare" className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 dark:bg-amber-950/20">
+    <section aria-labelledby="da-verificare" className="rounded-xl border border-orange-300 bg-orange-50/50 p-4 dark:bg-orange-950/20">
       <h2 id="da-verificare" className="flex items-center gap-2 text-sm font-semibold">
-        <ClipboardCheck className="h-4 w-4 text-amber-600" />{t("Da verificare ({n})", { n: righe.length })}
+        <ClipboardCheck className="h-4 w-4 text-orange-600" />{t("Da verificare ({n})", { n: righe.length })}
       </h2>
       <p className="mt-0.5 text-xs text-muted-foreground">{t("Dati che non tornano e che nessuna regola corregge da sola: apri il documento e sistemalo a mano.")}</p>
       <div className="mt-3">{elenco}</div>

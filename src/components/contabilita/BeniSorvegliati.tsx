@@ -120,7 +120,7 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
         />
       </FasciaNumeri>
 
-      <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+      <p className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm">
         La rettifica si fa <strong>nella dichiarazione annuale</strong> (art. 19-bis2 c. 9 DPR
         633/72, art. 59 c. 8 del Testo unico), non nella liquidazione del periodo: questi
         numeri non entrano nella liquidazione IVA mensile o trimestrale. Il quinto e il decimo
@@ -130,13 +130,13 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
       </p>
 
       {r.percentualeAnno === null && (
-        <p className="rounded-xl border border-amber-300 bg-amber-100 p-3 text-sm">
+        <p className="rounded-xl border border-orange-300 bg-orange-100 p-3 text-sm">
           La percentuale di detrazione del {anno} non è impostata: i beni sono elencati, ma la
           rettifica non si calcola. Si imposta in Impostazioni IVA, alla voce pro-rata.
         </p>
       )}
       {r.provvisoria && r.prospetto.righe.length > 0 && (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+        <p className="rounded-xl border border-orange-300 bg-orange-50 p-3 text-sm">
           La rettifica si fa col pro-rata <strong>definitivo</strong> del {anno}, che si conosce con la
           dichiarazione annuale: finché non è nelle Impostazioni IVA, questi importi sono una stima.
         </p>
@@ -481,7 +481,7 @@ function ModuloBene({
               : "non ancora iniziata: manca l'entrata in funzione"
             : `dal ${inizio} al ${fine} · ${decennale ? "dieci" : "cinque"} anni`}
         </p>
-        <p className={rilevanza.rilevante ? "text-muted-foreground" : "text-amber-700"}>
+        <p className={rilevanza.rilevante ? "text-muted-foreground" : "text-orange-700"}>
           {rilevanza.motivo}
           {!rilevanza.rilevante && " — se lo salvi comunque, resta nel registro e produce rettifiche."}
         </p>
@@ -619,7 +619,7 @@ function Tabella({
             const fine = fineSorveglianza(b);
             const residui = anniResidui(b, anno);
             return (
-              <tr key={b.id} className={riga?.dovuta ? "bg-amber-50/60" : undefined}>
+              <tr key={b.id} className={riga?.dovuta ? "bg-orange-50/60" : undefined}>
                 <td className="px-3 py-2">
                   <span className="font-medium">{b.descrizione}</span>
                   {b.documentoRiferimento && (
@@ -640,7 +640,7 @@ function Tabella({
                 </td>
                 <td className="px-3 py-2 text-center tabular-nums">
                   {inizio === null ? (
-                    <span className="text-amber-700">non iniziata</span>
+                    <span className="text-orange-700">non iniziata</span>
                   ) : (
                     `${inizio}–${fine}`
                   )}

@@ -1,4 +1,4 @@
-import { forwardRef, useRef, type RefObject } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui/label";
@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AltreOpzioni } from "./AltreOpzioni";
+import { CampoConDati } from "./CampoConDati";
 import { VariablePicker } from "./VariablePicker";
 import { EvidenzaObbligatoria, campoVuoto } from "./EvidenzaObbligatoria";
 import { EmailBodyEditor, type EmailVariable } from "./EmailBodyEditor";
@@ -63,22 +65,15 @@ interface EmailConfigPanelProps {
   onPatch?: (patch: Record<string, any>) => void;
   triggerItemId?: string;
   companyId?: string;
+  /** Le opzioni che valgono per ogni passo (nome, cosa fare se non riesce): stanno in fondo alle altre. */
+  altro?: ReactNode;
+  altroCompilato?: boolean;
 }
 
-export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps>(function EmailConfigPanel({ config: rawConfig, onChange, onPatch, triggerItemId, companyId }, ref) {
+export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps>(function EmailConfigPanel({ config: rawConfig, onChange, onPatch, triggerItemId, companyId, altro, altroCompilato }, ref) {
   const t = useT();
   const normalized = normalizeAutomationEmailConfig(rawConfig);
   const config: Record<string, any> = { ...rawConfig, destinatario: normalized.email_to, oggetto: normalized.email_subject, corpo: normalized.email_body, modello_id: normalized.template_id, da_nome: normalized.from_name, da_email: normalized.from_email };
-  const subjectRef = useRef<HTMLInputElement>(null);
-  const alternativeSubjectRef = useRef<HTMLInputElement>(null);
-  const insertSubjectVariable = (inputRef: RefObject<HTMLInputElement | null>, field: string, token: string) => {
-    const input = inputRef.current;
-    const text = String(config[field] ?? "");
-    const start = input?.selectionStart ?? text.length;
-    const end = input?.selectionEnd ?? start;
-    onChange(field, text.slice(0, start) + token + text.slice(end));
-    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(start + token.length, start + token.length); });
-  };
   const { data: modelli = [], isLoading: modelliLoading, isError: modelliError } = useModelliEmail(companyId);
   const suCommessa = !!triggerItemId && TRIGGER_COMMESSA.has(triggerItemId);
   const variabili = suCommessa ? [...COMMESSA_EMAIL_VARIABLES, ...COMPANY_EMAIL_VARIABLES] : COMPANY_EMAIL_VARIABLES;
@@ -128,38 +123,109 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
     patch({ modello_id: valore, modello_nome: scelto?.name ?? "", ab_attivo: false });
   };
 
+  const dati = (inserisci: (tag: string) => void) => (
+    <VariablePicker purpose="email" allowCustomFields={!suCommessa} companyId={companyId} triggerItemId={triggerItemId} extraVariables={variabili} onInsert={inserisci} />
+  );
+  const conOpzioni = !!(casellaId || config.da_nome || config.da_email || config.cc || config.allega_fattura_commessa || config.oggetto_b || config.ritardo_valore || altroCompilato);
+
   return (
     <div ref={ref} className="space-y-4">
-      {/* Modello salvato: oggetto e testo arrivano da lì a ogni invio */}
-      <div className="space-y-1.5 rounded-md border p-2.5">
-        <Label className="text-xs">{t("Modello salvato")}</Label>
+      <div className="space-y-1.5">
+        <Label className="text-xs">{t("A chi")}</Label>
+        <CampoConDati
+          etichetta={t("Destinatario email")}
+          value={String(config.destinatario ?? "")}
+          onChange={(v) => onChange("destinatario", v)}
+          segnaposto={suCommessa ? t("Il cliente della commessa") : t("La persona che ha fatto partire l'automazione")}
+        />
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{suCommessa ? t("Vuoto: al cliente della commessa. Oppure scrivi un solo indirizzo.") : t("Vuoto: alla persona dell'automazione. Oppure scrivi un solo indirizzo.")}</p>
+          <VariablePicker etichetta="Scegli" purpose="recipient" allowCustomFields={!suCommessa} companyId={companyId} triggerItemId={triggerItemId} extraVariables={variabili} onInsert={(v) => onChange("destinatario", v)} />
+        </div>
+      </div>
+
+      {/* La scelta che decide il resto. Senza modelli salvati non c'è niente da scegliere. */}
+      {(modelli.length > 0 || !!modelloId || modelliError) && (
+      <div className="space-y-1.5">
+        <Label className="text-xs">{t("Testo dell'email")}</Label>
         <Select value={modelloId || NESSUN_MODELLO} onValueChange={scegliModello}>
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger className="h-9 text-sm">
             <SelectValue placeholder={t("Nessun modello")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NESSUN_MODELLO}>{t("Nessun modello — scrivo il testo qui")}</SelectItem>
+            <SelectItem value={NESSUN_MODELLO}>{t("Lo scrivo qui")}</SelectItem>
             {modelli.map((m) => (
               <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>
         {modello && (
-          <p className="text-[11px] text-muted-foreground">{t("Oggetto: «{subject}». Modificando il modello cambiano tutte le email che lo usano.", { subject: String(modello.subject ?? "") })}</p>
+          <p className="text-xs text-muted-foreground">{t("Oggetto: «{subject}». Modificando il modello cambiano tutte le email che lo usano.", { subject: String(modello.subject ?? "") })}</p>
         )}
         {modelloMancante && (
-          <p className="text-[11px] font-medium text-destructive">
+          <p className="text-xs font-medium text-destructive">
             {t("Il modello collegato non esiste più: scegline un altro o scrivi il testo qui.")}
           </p>
         )}
-        {modelliError && <p role="alert" className="text-[11px] text-destructive">{t("Non riesco a caricare i modelli. Riprova prima di cambiarne uno.")}</p>}
-        {!modelloId && !modelliLoading && !modelliError && modelli.length === 0 && (
-          <p className="text-[11px] text-muted-foreground">
-            {t("Nessun modello salvato: scrivi il testo qui sotto, oppure creane uno in Email Marketing → Modelli.")}
-          </p>
-        )}
+        {modelliError && <p role="alert" className="text-xs text-destructive">{t("Non riesco a caricare i modelli. Riprova prima di cambiarne uno.")}</p>}
       </div>
+      )}
 
+      {/* Con un modello collegato oggetto e testo NON stanno nel nodo: si
+          modificano nel modello. Mostrarli qui vuoti (o peggio modificabili
+          senza effetto) è il modo più veloce per far credere di aver
+          cambiato un'email che parte invece identica a prima. */}
+      {modelloId ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {modello ? t("Oggetto e testo arrivano dal modello «{nome}».", { nome: String(modello.name ?? "") }) : t("Oggetto e testo arrivano dal modello.")}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => scegliModello(NESSUN_MODELLO)}
+          >
+            {t("Scrivi il testo qui")}
+          </Button>
+        </div>
+      ) : (
+      <>
+      <EvidenzaObbligatoria mostra={campoVuoto(config.oggetto)}>
+        <div className="space-y-1.5">
+          <Label className="text-xs">{t("Oggetto")}</Label>
+          <CampoConDati etichetta={t("Oggetto email")} value={String(config.oggetto ?? "")} onChange={(v) => onChange("oggetto", v)} segnaposto={t("Es: Grazie per averci contattato")} dati={dati} />
+        </div>
+      </EvidenzaObbligatoria>
+
+      {/* Body — editor visuale (niente HTML a mano) */}
+      <EvidenzaObbligatoria mostra={emailContentEmpty(config.corpo)}>
+      <div className="space-y-1.5">
+        <Label className="text-xs">{t("Corpo email")}</Label>
+        <EmailBodyEditor
+          value={config.corpo}
+          onChange={(html) => onChange("corpo", html)}
+          variables={variabili}
+          triggerItemId={triggerItemId}
+          companyId={companyId}
+          allowCustomFields={!suCommessa}
+        />
+      </div>
+      </EvidenzaObbligatoria>
+      </>
+      )}
+
+      {/* Anteprima + invio di prova — col modello si prova il testo del modello */}
+      <EmailPreviewActions
+        oggetto={modello?.subject ?? config.oggetto}
+        corpo={modello?.html_content ?? config.corpo}
+        mittenteNome={config.da_nome}
+        companyId={companyId}
+        disabled={!!modelloId && (modelliLoading || modelliError || modelloMancante)}
+      />
+
+      <AltreOpzioni compilate={conOpzioni}>
       {/* Da dove parte: casella dell'azienda o dominio di piattaforma */}
       <div className="space-y-1.5">
         <Label className="text-xs">{t("Invia da")}</Label>
@@ -167,7 +233,7 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
           value={casellaId || PIATTAFORMA}
           onValueChange={(v) => onChange("casella_id", v === PIATTAFORMA ? "" : v)}
         >
-          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value={PIATTAFORMA}>{t("Email di sistema, con il nome dell'azienda")}</SelectItem>
             {caselle.map((c) => (
@@ -178,17 +244,17 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
           </SelectContent>
         </Select>
         {casellaId && !casella && !caselleLoading && !caselleError && (
-          <p className="text-[11px] font-medium text-destructive">{t("La casella scelta non è più collegata: scegline un'altra.")}</p>
+          <p className="text-xs font-medium text-destructive">{t("La casella scelta non è più collegata: scegline un'altra.")}</p>
         )}
-        {caselleError && <p role="alert" className="text-[11px] text-destructive">{t("Non riesco a verificare le caselle collegate. Riprova prima di cambiare mittente.")}</p>}
+        {caselleError && <p role="alert" className="text-xs text-destructive">{t("Non riesco a verificare le caselle collegate. Riprova prima di cambiare mittente.")}</p>}
         {casella && casella.status !== "active" && (
-          <p className="text-[11px] font-medium text-destructive">{t("{email_address} è scollegata: finché non la ricolleghi da Impostazioni → Il mio profilo → Email le email non partono.", { email_address: String(casella.email_address ?? "") })}</p>
+          <p className="text-xs font-medium text-destructive">{t("{email_address} è scollegata: finché non la ricolleghi da Impostazioni → Il mio profilo → Email le email non partono.", { email_address: String(casella.email_address ?? "") })}</p>
         )}
         {casella?.status === "active" && (
-          <p className="text-[11px] text-muted-foreground">{t("Parte da {email_address} e la trovi nella sua posta inviata.", { email_address: String(casella.email_address ?? "") })}</p>
+          <p className="text-xs text-muted-foreground">{t("Parte da {email_address} e la trovi nella sua posta inviata.", { email_address: String(casella.email_address ?? "") })}</p>
         )}
         {!caselleLoading && !caselleError && caselle.length === 0 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("Per inviare dalla casella dell'azienda collegala prima in Impostazioni → Il mio profilo → Email.")}
           </p>
         )}
@@ -203,53 +269,30 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
           value={config.da_nome || ""}
           onChange={e => onChange("da_nome", e.target.value)}
           placeholder={t("Nome mittente")}
-          className="h-8 text-xs"
+          className="h-9 text-sm"
         />
         <Input
           value={config.da_email || ""}
           onChange={e => onChange("da_email", e.target.value)}
           placeholder="email@azienda.it"
-          className="h-8 text-xs"
+          className="h-9 text-sm"
         />
         {config.da_email?.trim() && !indirizzoMittenteValido(config.da_email) ? (
-          <p className="text-[11px] font-medium text-destructive">{t("Indirizzo non valido: non verrà usato.")}</p>
+          <p className="text-xs font-medium text-destructive">{t("Indirizzo non valido: non verrà usato.")}</p>
         ) : (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t("Vuoto: vale il mittente nelle Impostazioni dell'automazione, se c'è, altrimenti quello dell'azienda.")}
           </p>
         )}
       </div>
       )}
 
-      {/* Recipient */}
-      <EvidenzaObbligatoria mostra={false}>
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs">{t("Destinatario")}</Label>
-          <VariablePicker purpose="recipient" allowCustomFields={!suCommessa} companyId={companyId} triggerItemId={triggerItemId} extraVariables={variabili} onInsert={v => onChange("destinatario", v)} />
-        </div>
-        <Input
-          value={config.destinatario || ""}
-          aria-label={t("Destinatario email")}
-          onChange={e => onChange("destinatario", e.target.value)}
-          placeholder={suCommessa ? "{{cliente.email}}" : "{{contatto.email}}"}
-          className="h-8 text-xs"
-        />
-        <p className="text-[11px] text-muted-foreground">{suCommessa ? t("Vuoto: invia al cliente della commessa. Per un altro destinatario, inserisci una sola email.") : t("Vuoto: invia al contatto del flusso. Per un altro destinatario, inserisci una sola email.")}</p>
-        {suCommessa && (
-          <p className="text-[11px] text-muted-foreground">
-            {"{{cliente.email}}"} {t("= il cliente della commessa.")}
-          </p>
-        )}
-      </div>
-      </EvidenzaObbligatoria>
-
       {/* Fattura in allegato: solo sulle automazioni di commessa */}
       {suCommessa && (
-        <div className="flex items-start justify-between gap-3 rounded-md border p-2.5">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Label className="text-xs">{t("Allega la fattura della commessa")}</Label>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t("L'ultima caricata nella cartella «Fatture e pagamenti» della commessa (se ci sono anche ricevute, vince il file con «fattura» nel nome). Se non c'è, l'email non parte e l'errore resta nello storico.")}
             </p>
           </div>
@@ -269,59 +312,19 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
           aria-label={t("CC email")}
           onChange={e => onChange("cc", e.target.value)}
           placeholder="cc@azienda.it"
-          className="h-8 text-xs"
+          className="h-9 text-sm"
         />
-        <p className="text-[11px] text-muted-foreground">{t("Separa gli indirizzi con una virgola. Le copie sono visibili ai destinatari; il canale marketing di sistema può richiedere una casella collegata.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Separa gli indirizzi con una virgola. Le copie sono visibili ai destinatari; il canale marketing di sistema può richiedere una casella collegata.")}</p>
       </div>
 
-      {/* Con un modello collegato oggetto e testo NON stanno nel nodo: si
-          modificano nel modello. Mostrarli qui vuoti (o peggio modificabili
-          senza effetto) è il modo più veloce per far credere di aver
-          cambiato un'email che parte invece identica a prima. */}
-      {modelloId ? (
-        <div className="space-y-2 rounded-md border bg-muted/40 p-2.5">
-          <p className="text-[11px] text-muted-foreground">
-            {modello ? t("Oggetto e testo arrivano dal modello «{nome}».", { nome: String(modello.name ?? "") }) : t("Oggetto e testo arrivano dal modello.")}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => scegliModello(NESSUN_MODELLO)}
-          >
-            {t("Scrivi il testo qui")}
-          </Button>
-        </div>
-      ) : (
-      <>
-      {/* Subject */}
-      <EvidenzaObbligatoria mostra={campoVuoto(config.oggetto)}>
+      {/* Metà dei destinatari riceve l'oggetto A, metà il B. La scelta è stabile: se l'invio viene ritentato
+          la stessa persona riceve la stessa versione. */}
+      {!modelloId && (
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs">{t("Oggetto")}</Label>
-          <VariablePicker purpose="email" allowCustomFields={!suCommessa} companyId={companyId} triggerItemId={triggerItemId} extraVariables={variabili} onInsert={v => insertSubjectVariable(subjectRef, "oggetto", v)} />
-        </div>
-        <Input
-          value={config.oggetto || ""}
-          aria-label={t("Oggetto email")}
-          ref={subjectRef}
-          onChange={e => onChange("oggetto", e.target.value)}
-          placeholder={t("Es: Conferma appuntamento - {variabile}", { variabile: "{{appuntamento.appointment_date}}" })}
-          className="h-8 text-xs"
-        />
-      </div>
-      </EvidenzaObbligatoria>
-
-      {/* Test A/B sull'oggetto: la leva che rende di più a parità di lavoro.
-          Metà dei destinatari riceve l'oggetto A, metà il B, e il registro
-          segna quale ha ricevuto chi. La scelta è stabile: se l'invio viene
-          ritentato la stessa persona riceve la stessa versione. */}
-      <div className="space-y-1.5 rounded-md border p-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <Label className="text-xs">{t("Prova un secondo oggetto")}</Label>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t("Metà dei contatti riceve questo al posto del primo.")}
             </p>
           </div>
@@ -332,40 +335,13 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
             disabled={!config.oggetto_b}
           />
         </div>
-        <div className="flex items-center justify-between">
-          <Label className="text-[11px] text-muted-foreground">{t("Oggetto B")}</Label>
-          <VariablePicker purpose="email" allowCustomFields={!suCommessa} companyId={companyId} triggerItemId={triggerItemId} extraVariables={variabili} onInsert={v => insertSubjectVariable(alternativeSubjectRef, "oggetto_b", v)} />
-        </div>
-        <Input
-          value={config.oggetto_b || ""}
-          ref={alternativeSubjectRef}
-          aria-label={t("Oggetto alternativo email")}
-          onChange={e => onChange("oggetto_b", e.target.value)}
-          placeholder={t("Lo stesso messaggio, detto in un altro modo")}
-          className="h-8 text-xs"
-        />
+        <CampoConDati etichetta={t("Oggetto alternativo email")} value={String(config.oggetto_b ?? "")} onChange={(v) => onChange("oggetto_b", v)} segnaposto={t("Lo stesso messaggio, detto in un altro modo")} dati={dati} />
         {config.oggetto_b && config.ab_attivo === false && (
-          <p className="text-[11px] text-orange-600 dark:text-orange-500">
+          <p className="text-xs text-orange-600 dark:text-orange-500">
             {t("Secondo oggetto scritto ma spento: parte solo il primo.")}
           </p>
         )}
       </div>
-
-      {/* Body — editor visuale (niente HTML a mano) */}
-      <EvidenzaObbligatoria mostra={emailContentEmpty(config.corpo)}>
-      <div className="space-y-1.5">
-        <Label className="text-xs">{t("Corpo email")}</Label>
-        <EmailBodyEditor
-          value={config.corpo}
-          onChange={(html) => onChange("corpo", html)}
-          variables={variabili}
-          triggerItemId={triggerItemId}
-          companyId={companyId}
-          allowCustomFields={!suCommessa}
-        />
-      </div>
-      </EvidenzaObbligatoria>
-      </>
       )}
 
       {/* Send delay */}
@@ -378,10 +354,10 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
             min={0}
             value={config.ritardo_valore || 0}
             onChange={e => onChange("ritardo_valore", parseInt(e.target.value) || 0)}
-            className="h-8 text-xs w-20"
+            className="h-9 w-24 text-sm"
           />
           <Select value={config.ritardo_unita || "minuti"} onValueChange={v => onChange("ritardo_unita", v)}>
-            <SelectTrigger className="h-8 text-xs flex-1">
+            <SelectTrigger className="h-9 flex-1 text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -393,14 +369,8 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
         </div>
       </div>
 
-      {/* Anteprima + invio di prova — col modello si prova il testo del modello */}
-      <EmailPreviewActions
-        oggetto={modello?.subject ?? config.oggetto}
-        corpo={modello?.html_content ?? config.corpo}
-        mittenteNome={config.da_nome}
-        companyId={companyId}
-        disabled={!!modelloId && (modelliLoading || modelliError || modelloMancante)}
-      />
+        {altro}
+      </AltreOpzioni>
     </div>
   );
 });

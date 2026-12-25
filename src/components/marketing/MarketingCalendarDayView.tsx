@@ -248,13 +248,13 @@ export default function MarketingCalendarDayView({
                 <div className="relative h-full">
                   <span
                     aria-hidden
-                    className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full bg-orange-600"
+                    className="absolute -left-1 -top-1 h-2.5 w-2.5 rounded-full segno-marchio bg-orange-600"
                   />
-                  <div className="h-full w-full bg-orange-600" />
+                  <div className="h-full w-full segno-marchio bg-orange-600" />
                 </div>
               </div>
               <div
-                className="absolute pointer-events-none z-[25] rounded bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white"
+                className="absolute pointer-events-none z-[25] rounded segno-marchio bg-orange-600 px-1 text-[10px] font-semibold tabular-nums text-white"
                 style={{
                   top: `${nowTopPx - 7}px`,
                   left: "2px",
