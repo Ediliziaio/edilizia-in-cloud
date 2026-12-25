@@ -31,6 +31,7 @@ const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1201,6 +1202,13 @@ function CustomersListInner() {
             ))}
           </CardContent>
         </Card>
+      ) : customers.length === 0 && !searchQuery && activeFiltersCount === 0 ? (
+        <PaginaVuota
+          icona={Users}
+          azione={canEditCustomers && <Button asChild variant="outline" size="sm"><Link to={sonoCommittenti ? "/azienda/clienti/nuovo?tipo=committente" : "/azienda/clienti/nuovo"}><Plus className="mr-1.5 h-4 w-4" />{t("Aggiungi il primo cliente")}</Link></Button>}
+        >
+          {t("Qui tieni i tuoi clienti: dalla scheda partono preventivi, commesse e fatture. Per cominciare bastano nome e cognome.")}
+        </PaginaVuota>
       ) : customers.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
@@ -1209,27 +1217,10 @@ function CustomersListInner() {
             </div>
             <h3 className="text-lg font-medium">{t("Nessun cliente trovato")}</h3>
             <p className="text-muted-foreground mt-2 max-w-md">
-              {searchQuery || activeFiltersCount > 0
-                ? t("Prova a modificare i filtri o i termini di ricerca.")
-                : t("Non hai ancora clienti in anagrafica. Creane uno o importa da file / AI.")}
+              {t("Prova a modificare i filtri o i termini di ricerca.")}
             </p>
             <div className="flex flex-wrap gap-2 mt-4 justify-center">
-              {(searchQuery || activeFiltersCount > 0) ? (
-                <Button variant="outline" onClick={clearAllFilters}>{t("Azzera filtri")}</Button>
-              ) : (
-                <>
-                  <Button asChild>
-                    <Link to={sonoCommittenti ? "/azienda/clienti/nuovo?tipo=committente" : "/azienda/clienti/nuovo"}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("Aggiungi Cliente")}
-                    </Link>
-                  </Button>
-                  <Button variant="outline" onClick={() => setImportOpen(true)}>
-                    <Upload className="mr-2 h-4 w-4" />
-                    {t("Importa")}
-                  </Button>
-                </>
-              )}
+              <Button variant="outline" onClick={clearAllFilters}>{t("Azzera filtri")}</Button>
             </div>
           </CardContent>
         </Card>

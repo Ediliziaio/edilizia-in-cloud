@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Lock, Shield, Eye, EyeOff, AlertCircle, CheckCircle2 } from "lucide-react";
+import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { TwoFactorVerify } from "@/components/auth/TwoFactorVerify";
 import { EmailOTPLogin } from "@/components/auth/EmailOTPLogin";
@@ -71,7 +72,7 @@ export default function AdminLogin() {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        setFormError("Credenziali non valide. Riprova.");
+        setFormError(messaggioErroreLogin(error));
         setIsSubmitting(false);
         return;
       }

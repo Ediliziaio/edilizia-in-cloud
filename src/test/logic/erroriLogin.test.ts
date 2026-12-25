@@ -26,4 +26,11 @@ describe("messaggi e tentativi di accesso", () => {
     expect(messaggioErroreLogin(errore)).toMatch(testo);
     expect(messaggioErroreLogin(errore)).not.toMatch(/Email o password non validi/);
   });
+
+  it("dove non c'è l'ingresso con Google non lo suggerisce", () => {
+    const errore = new AuthApiError("Invalid login credentials", 400, "invalid_credentials");
+    expect(messaggioErroreLogin(errore)).toMatch(/Google/);
+    expect(messaggioErroreLogin(errore, { conGoogle: false })).not.toMatch(/Google/);
+    expect(messaggioErroreLogin(errore, { conGoogle: false })).toMatch(/Password dimenticata/);
+  });
 });

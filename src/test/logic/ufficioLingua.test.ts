@@ -22,12 +22,24 @@ import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 import { frasiCronologia } from "@/lib/attivita/cronologia";
 import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { PASSI } from "@/lib/onboarding/primiPassi";
 import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
 it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
   const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("«Primi passi» e la password al primo accesso: anche le frasi che stanno fuori da t() sono tradotte", () => {
+  const frasi = [
+    ...PASSI.flatMap((p) => [p.titolo, p.perche, p.azione]),
+    ...[...readFileSync("src/pages/auth/ChangePassword.tsx", "utf8").matchAll(/testo: "([^"]+)"/g)].map((m) => m[1]),
+  ];
+  expect(frasi.length).toBeGreaterThan(15);
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
@@ -322,6 +334,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/manodopera/ManodoperaPage.tsx",
     "src/pages/azienda/manodopera/OperaiTab.tsx",
     "src/pages/azienda/manodopera/OperaioDetail.tsx",
+    "src/pages/auth/ChangePassword.tsx",
     "src/pages/azienda/onboarding/OnboardingVertical.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard.tsx",
     "src/pages/azienda/pavimenti/PavimentiWizard/StepCliente.tsx",

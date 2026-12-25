@@ -86,7 +86,7 @@ import RegistroIncassi from "./RegistroIncassi";
 import CassettoSDI from "./CassettoSDI";
 import FiscalWorkspace from "@/components/fatturazione/FiscalWorkspace";
 import { useBillingMode } from "@/contexts/BillingModeContext";
-import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile } from "@/components/fatturazione/GestionaleEsterno";
+import { GestionaleEsternoAzioni, ImportInCorsoBanner, SegnaIncassateImportateDialog, SegnaPagataImportataDialog, importataPagabile, ncImportataDisponibile, useIntegrazioneFatture } from "@/components/fatturazione/GestionaleEsterno";
 import { RiportaDaIncassareDialog, siRiportaDaIncassare } from "@/components/fatturazione/RiportaDaIncassare";
 import { CassettoSdiEsterno, RegistroIncassiImportate } from "@/components/fatturazione/HubEsterno";
 
@@ -126,7 +126,7 @@ const TIPO_TABS: {
   emptyTitle: string;
   emptyDescription: string;
 }[] = [
-  { id: "fattura", label: "Fatture", tipos: TIPI_ELENCO_FATTURE, icon: FileText, countKey: "fatture", emptyTitle: "Nessuna fattura trovata", emptyDescription: "Crea la tua prima fattura per iniziare." },
+  { id: "fattura", label: "Fatture", tipos: TIPI_ELENCO_FATTURE, icon: FileText, countKey: "fatture", emptyTitle: "Nessuna fattura trovata", emptyDescription: "Qui emetti le fatture, le invii allo SdI e segui chi ha pagato." },
   { id: "proforma", label: "Pro forma", tipos: ["proforma"], icon: Clock, countKey: "proforma", emptyTitle: "Nessun proforma trovato", emptyDescription: "Crea un proforma da inviare al cliente prima della fattura definitiva." },
   { id: "nota_credito", label: "Note di Credito", tipos: ["nota_credito"], icon: FileWarning, countKey: "nota_credito", emptyTitle: "Nessuna nota di credito", emptyDescription: "Le note di credito emesse per stornare fatture appariranno qui." },
   { id: "ddt", label: "DDT", tipos: ["ddt"], icon: Truck, countKey: "ddt", emptyTitle: "Nessun DDT trovato", emptyDescription: "I documenti di trasporto emessi appariranno qui." },
@@ -265,6 +265,8 @@ function DocumentiFiscaliListInner() {
   // Chi fattura con un altro programma: vede anche le importate, non crea documenti.
   const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const puoCreare = !esterna && !isCommercialistaMode;
+  // Null = letto, e nessun programma collegato: finché non si sa, non si chiede di collegarlo.
+  const daCollegare = useIntegrazioneFatture(esterna ? effectiveCompany?.id : null).data === null;
   const puoFatturareDdt = puoCreare && permissions.canViewBilling && !permissions.solaLettura;
   const elencoEmesse = activeTab === "fattura";
   const isTrash = activeTab === "annullate";
@@ -993,11 +995,14 @@ function DocumentiFiscaliListInner() {
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-card dark:border-border px-6 py-20 text-center max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:py-6">
           <currentTab.icon className="h-16 w-16 text-muted-foreground/30 mb-4 max-sm:hidden" />
           <p className="text-lg font-medium max-sm:text-sm">{soloBozzeFatture ? tr("Nessuna fattura in bozza") : tr(currentTab.emptyTitle)}</p>
-          <p className="text-sm text-muted-foreground mt-1 max-sm:hidden">
-            {hasFilters ? tr("Prova a modificare i filtri.") : esterna ? tr("I documenti arrivano dal tuo gestionale a ogni sincronizzazione.") : tr(currentTab.emptyDescription)}
+          <p className="text-sm text-muted-foreground mt-1">
+            {hasFilters ? tr("Prova a modificare i filtri.") : daCollegare ? tr("Collega il programma con cui fatturi: le fatture arrivano qui da sole e vedi chi ha pagato.") : esterna ? tr("I documenti arrivano dal tuo gestionale a ogni sincronizzazione.") : tr(currentTab.emptyDescription)}
           </p>
+          {!hasFilters && !isTrash && daCollegare && !isCommercialistaMode && (
+            <Button asChild variant="outline" size="sm" className="mt-4"><Link to="/azienda/impostazioni/fatturazione">{tr("Collega gestionale")}</Link></Button>
+          )}
           {!hasFilters && !isTrash && puoCreare && (
-            <Button className="mt-4 max-sm:hidden" onClick={() => navigate(`/azienda/documenti/nuovo?tipo=${currentTab.tipos?.[0] ?? "fattura"}`)}>
+            <Button variant="outline" size="sm" className="mt-4" onClick={() => navigate(`/azienda/documenti/nuovo?tipo=${currentTab.tipos?.[0] ?? "fattura"}`)}>
               <Plus className="h-4 w-4 mr-1" /> {currentTab.label === "Fatture" ? tr("Crea la tua prima fattura") : tr("Nuovo {valore}", { valore: currentTab.label.toLowerCase().replace(/i$/, "o") })}
             </Button>
           )}

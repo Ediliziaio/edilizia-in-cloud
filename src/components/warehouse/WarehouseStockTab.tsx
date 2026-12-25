@@ -68,6 +68,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Scanner QR: lazy per non gonfiare il bundle iniziale (@zxing/library ~500KB).
@@ -905,7 +906,11 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           <div className="text-center py-8 text-muted-foreground">{t("Caricamento...")}</div>
         ) : isError ? (
           <Alert variant="destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>{t("Impossibile caricare le giacenze")}</AlertTitle><AlertDescription>{t("I dati non sono disponibili.")} <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova giacenze")}</Button></AlertDescription></Alert>
-        ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 ? (
+        ) : metricFilter === "incoming_7d" && arriviError ? null : filtered.length === 0 && !warehouseFilter && !searchQuery && sectionFilter === "all" && lottoFilter === "all" && metricFilter === "all" ? (
+          <PaginaVuota icona={Package} azione={!readOnly && onRegisterArrival && <Button variant="outline" size="sm" onClick={() => onRegisterArrival()}>{t("Carica la prima merce")}</Button>}>
+            {t("Qui vedi cosa hai in magazzino, dove sta e cosa sta finendo.")}
+          </PaginaVuota>
+        ) : filtered.length === 0 ? (
           <Card>
             <CardContent className="py-8 text-center text-muted-foreground">
               {searchQuery || sectionFilter !== "all" || lottoFilter !== "all" || metricFilter !== "all" ? t("Nessun articolo corrisponde ai filtri.") : t("Nessun articolo in questo magazzino.")}

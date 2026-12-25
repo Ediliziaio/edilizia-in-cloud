@@ -18,7 +18,7 @@ import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtr
 import { applicaAssegnati, applicaPresetContatti, DI_NESSUNO, ePresetContatti, leggiAssegnati, leggiPeriodoArrivo, PRESET_CONTATTI } from "@/lib/marketing/presetContatti";
 import { intervalloInParole } from "@/lib/cruscotto/periodoCruscotti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, X, Search, Upload, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, ListChecks, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
+import { Check, X, Search, Upload, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, ListChecks, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus, Users } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -68,6 +68,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 const traduciColonneContatti: TraduciPreferenza = valore => {
@@ -1443,7 +1444,11 @@ export default function MarketingContacts() {
   const azzeraTutto = () => setURLParams({
     searchInput: "", filtri: "", quality: "all", filter: "", assegnati: "", meseFilter: "", source: "", page: 1,
   });
-  const avvisoElenco = isLoading || (contacts.length > 0 && !erroreElenco) ? null : (
+  const avvisoElenco = isLoading || (contacts.length > 0 && !erroreElenco) ? null : !erroreElenco && !elencoRistretto ? (
+    <PaginaVuota icona={Users} azione={canEditContacts && <Button variant="outline" size="sm" onClick={() => { setEditingContact(null); setDialogOpen(true); }}>{t("Aggiungi il primo contatto")}</Button>}>
+      {t("Qui raccogli chi ti ha chiesto un lavoro e non è ancora cliente, per non dimenticare di richiamarlo.")}
+    </PaginaVuota>
+  ) : (
     <div role={erroreElenco ? "alert" : undefined} className="flex flex-col items-center gap-3 rounded-lg border bg-card py-12 text-center text-sm text-muted-foreground">
       {erroreElenco ? (
         <>

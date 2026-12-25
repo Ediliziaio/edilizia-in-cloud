@@ -11,7 +11,8 @@ export function credenzialiNonValide(errore: ErroreLogin): boolean {
     || (!errore.code && errore.name === "AuthApiError" && errore.message?.trim().toLowerCase() === "invalid login credentials");
 }
 
-export function messaggioErroreLogin(errore: ErroreLogin): string {
+/** @param conGoogle falso nelle pagine di accesso senza «Accedi con Google»: lì il suggerimento porterebbe a un pulsante che non c'è. */
+export function messaggioErroreLogin(errore: ErroreLogin, { conGoogle = true }: { conGoogle?: boolean } = {}): string {
   if (errore.code === "account_locked" || errore.code === "ip_not_allowed") {
     return errore.message || "Accesso bloccato. Contatta un amministratore della tua azienda.";
   }
@@ -28,7 +29,9 @@ export function messaggioErroreLogin(errore: ErroreLogin): string {
     return "Troppi tentativi in poco tempo. Attendi qualche minuto prima di riprovare.";
   }
   if (credenzialiNonValide(errore)) {
-    return "Email o password non validi. Se usi Google per questo account, scegli «Accedi con Google».";
+    return conGoogle
+      ? "Email o password non validi. Se usi Google per questo account, scegli «Accedi con Google»."
+      : "Email o password non validi. Controlla maiuscole e spazi, oppure scegli «Password dimenticata?» per farne una nuova.";
   }
   if (errore.__isTimeout || errore.name === "TimeoutError" || /timeout|timed out/i.test(errore.message ?? "")) {
     return "Il servizio di accesso ha impiegato troppo tempo a rispondere. Riprova tra poco.";

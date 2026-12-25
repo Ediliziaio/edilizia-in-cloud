@@ -4,14 +4,16 @@
  * Auto-completion degli step di onboarding basata su condizioni REALI nel DB
  * (count clienti, ordini, profilo, ecc.) invece che toggle manuale.
  *
- * Si attiva quando OnboardingChecklist è montato: ogni 60s rileva quali step
- * sono soddisfatti e li scrive in `company_onboarding_completions`.
+ * Si attiva quando OnboardingChecklist è montato: legge quali step sono
+ * soddisfatti e li scrive in `company_onboarding_completions`.
  *
  * Mappatura auto_check_key → query:
  *   has_company_profile   → companies.vat_number NOT NULL AND name NOT NULL
  *   has_first_customer    → COUNT(customers) > 0        (alias: has_customers)
  *   has_first_order       → COUNT(orders) > 0           (alias: has_orders)
- *   has_team_member       → COUNT(profiles) > 1          (alias: has_staff)
+ *   has_team_member       → un dipendente attivo o un altro utente con permessi (alias: has_staff). Mai COUNT(profiles):
+ *                           lì ci sono anche i clienti, e il primo cliente segnava «hai invitato il team».
+ *   has_first_report      → COUNT(campo_rapportini) > 0
  *   has_first_quote       → COUNT(quotes) > 0            (alias: has_quote)
  *   has_billing_config    → companies.billing_mode_set_at NOT NULL
  *   has_logo              → companies.logo_url NOT NULL
@@ -55,6 +57,7 @@ interface CheckResults {
   has_invoice: boolean;
   has_supplier: boolean;
   has_appointment: boolean;
+  has_first_report: boolean;
 }
 
 // Chiavi legacy del catalogo admin → chiave canonica del motore.
@@ -70,95 +73,80 @@ export function resolveAutoCheckKey(raw: string): keyof CheckResults | null {
   const KNOWN: ReadonlySet<string> = new Set([
     "has_company_profile", "has_first_customer", "has_first_order", "has_team_member",
     "has_first_quote", "has_billing_config", "has_logo", "has_subscription",
-    "has_payment_method", "has_invoice", "has_supplier", "has_appointment",
+    "has_payment_method", "has_invoice", "has_supplier", "has_appointment", "has_first_report",
   ]);
   return KNOWN.has(key) ? key : null;
+}
+
+const AZIENDA: Partial<Record<keyof CheckResults, (a: { vat_number: string | null; name: string | null; billing_mode_set_at: string | null; logo_url: string | null; status: string | null; stripe_customer_id: string | null }) => boolean>> = {
+  has_company_profile: (a) => !!(a.vat_number && a.name),
+  has_billing_config: (a) => !!a.billing_mode_set_at,
+  has_logo: (a) => !!a.logo_url,
+  has_subscription: (a) => a.status === "active",
+  has_payment_method: (a) => !!a.stripe_customer_id,
+};
+
+const TABELLE = {
+  has_first_order: "orders", has_first_quote: "quotes", has_invoice: "invoices", has_supplier: "suppliers",
+  has_appointment: "appointments", has_first_report: "campo_rapportini",
+} as const;
+
+/** Una lettura fallita non dà risposta: la chiave manca e il passo resta com'era, mai «fatto» o «da fare» per sbaglio. */
+async function leggiControlli(companyId: string, userId: string | undefined, chiavi: readonly (keyof CheckResults)[]): Promise<Partial<CheckResults>> {
+  const esito: Partial<CheckResults> = {};
+  const conta = async (chiave: keyof typeof TABELLE) => {
+    const { count, error } = await supabase.from(TABELLE[chiave]).select("id", { count: "exact", head: true }).eq("company_id", companyId);
+    if (!error) esito[chiave] = (count ?? 0) > 0;
+  };
+  const azienda = async () => {
+    const { data, error } = await supabase.from("companies")
+      .select("vat_number, name, billing_mode_set_at, logo_url, status, stripe_customer_id").eq("id", companyId).maybeSingle();
+    if (error || !data) return;
+    for (const k of chiavi) { const regola = AZIENDA[k]; if (regola) esito[k] = regola(data); }
+  };
+  const clienti = async () => {
+    // I clienti sono profili col ruolo «customer»: il conteggio buono è in get_customer_stats, la tabella «customers» non esiste.
+    const { data, error } = await supabase.rpc("get_customer_stats" as never, { p_company_id: companyId } as never);
+    if (!error) esito.has_first_customer = ((data as { total?: number } | null)?.total ?? 0) > 0;
+  };
+  const persone = async () => {
+    const [dipendenti, utenti] = await Promise.all([
+      supabase.from("employees").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("is_active", true),
+      supabase.from("staff_permissions").select("user_id").eq("company_id", companyId).limit(2),
+    ]);
+    const altri = (dipendenti.count ?? 0) > 0 || (utenti.data ?? []).some((u) => u.user_id !== userId);
+    if (altri || (!dipendenti.error && !utenti.error)) esito.has_team_member = altri;
+  };
+  await Promise.all([
+    chiavi.some((k) => AZIENDA[k]) && azienda(),
+    chiavi.includes("has_first_customer") && clienti(),
+    chiavi.includes("has_team_member") && persone(),
+    ...(Object.keys(TABELLE) as (keyof typeof TABELLE)[]).filter((k) => chiavi.includes(k)).map(conta),
+  ]);
+  return esito;
 }
 
 export function useOnboardingAutoComplete(
   steps: OnboardingStepLite[],
   completedIds: Set<string>,
-) {
+  { attivo = true, chiavi = [] }: { attivo?: boolean; /** Controlli chiesti dalla guida anche se il modello non li ha. */ chiavi?: readonly string[] } = {},
+): { controlli: Partial<CheckResults>; inLettura: boolean } {
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
-  // Carica i check 1 volta + ogni 60s (rate-limit conservative).
-  // v8.6.96 — disabilita polling se TUTTI gli step con auto_check_key sono già
-  // marcati completati (no senso ri-controllare quello che è OK).
-  const allAutoStepsCompleted = steps
-    .filter((s) => s.auto_check_key)
-    .every((s) => completedIds.has(s.id));
-  const stillPending = !allAutoStepsCompleted;
+  // Si legge solo ciò che manca: un passo già segnato non si ricontrolla, e quando non manca niente non parte niente.
+  const segnate = new Set(steps.filter((s) => completedIds.has(s.id) && s.auto_check_key).map((s) => resolveAutoCheckKey(s.auto_check_key!)));
+  const servono = [...new Set([...chiavi, ...steps.flatMap((s) => (s.auto_check_key ? [s.auto_check_key] : []))].map(resolveAutoCheckKey))]
+    .filter((k): k is keyof CheckResults => k !== null && !segnate.has(k)).sort();
 
-  const { data: checks } = useQuery({
-    queryKey: ["onboarding-auto-checks", companyId],
-    enabled: !!companyId && steps.length > 0 && stillPending,
-    staleTime: 60 * 1000,
-    refetchInterval: stillPending ? 5 * 60 * 1000 : false,
-    queryFn: async (): Promise<CheckResults> => {
-      const [profileRes, custRes, ordRes, teamRes, quoteRes, invRes, suppRes, apptRes] = await Promise.all([
-        // 1. Profilo azienda (vat_number, NON piva: colonna inesistente → query intera in errore)
-        supabase
-          .from("companies")
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .select("vat_number, name, billing_mode_set_at, logo_url, status, stripe_customer_id" as any)
-          .eq("id", companyId!)
-          .maybeSingle(),
-        // 2. Clienti — la tabella "customers" non esiste: l'errore veniva
-        // ingoiato e has_first_customer restava FALSO per sempre, quindi lo
-        // step "primo cliente" non si completava mai da solo. Il conteggio
-        // buono (profiles con ruolo 'customer') e' nella RPC get_customer_stats.
-        supabase.rpc("get_customer_stats" as never, { p_company_id: companyId! } as never),
-        // 3. Ordini
-        supabase
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-        // 4. Membri team (> 1 profilo per la company)
-        supabase
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-        // 5. Preventivi
-        supabase
-          .from("quotes")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-        // 6. Fatture
-        supabase
-          .from("invoices")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-        // 7. Fornitori
-        supabase
-          .from("suppliers")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-        // 8. Appuntamenti
-        supabase
-          .from("appointments")
-          .select("id", { count: "exact", head: true })
-          .eq("company_id", companyId!),
-      ]);
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const profile = profileRes.data as any;
-      return {
-        has_company_profile: !!(profile?.vat_number && profile?.name),
-        has_first_customer: (((custRes.data as { total?: number } | null)?.total) ?? 0) > 0,
-        has_first_order: (ordRes.count ?? 0) > 0,
-        has_team_member: (teamRes.count ?? 0) > 1,
-        has_first_quote: (quoteRes.count ?? 0) > 0,
-        has_billing_config: !!profile?.billing_mode_set_at,
-        has_logo: !!profile?.logo_url,
-        has_subscription: profile?.status === "active",
-        has_payment_method: !!profile?.stripe_customer_id,
-        has_invoice: (invRes.count ?? 0) > 0,
-        has_supplier: (suppRes.count ?? 0) > 0,
-        has_appointment: (apptRes.count ?? 0) > 0,
-      };
-    },
+  const { data: checks, isLoading: inLettura } = useQuery({
+    queryKey: ["onboarding-auto-checks", companyId, servono.join(",")],
+    enabled: attivo && !!companyId && servono.length > 0,
+    // Si torna qui dopo aver creato il primo cliente o la prima commessa: il passo deve risultare fatto subito.
+    staleTime: 0,
+    placeholderData: (prima: Partial<CheckResults> | undefined) => prima,
+    queryFn: () => leggiControlli(companyId!, user?.id, servono),
   });
 
   // v8.6.93 — Stabilizziamo le deps dell'effect:
@@ -201,4 +189,6 @@ export function useOnboardingAutoComplete(
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checks, stepsKey, completedKey, companyId, user?.id, queryClient]);
+
+  return { controlli: checks ?? {}, inLettura };
 }
