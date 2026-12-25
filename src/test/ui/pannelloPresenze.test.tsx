@@ -47,7 +47,8 @@ describe("riquadro", () => {
   it("apre su chi manca, con telefono e registrazione", () => {
     const registra = vi.fn();
     render(<PannelloPresenze persone={persone} onRegistra={registra} />);
-    expect(screen.getByRole("button", { name: /Mancano\s*1/ }).getAttribute("aria-pressed")).toBe("true");
+    // Tutti i gruppi in vista, chi manca per primo; il numero in alto restringe a quel gruppo.
+    expect(screen.getByRole("button", { name: /Mancano\s*1/ }).getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByText("Doveva entrare alle 08:00")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Chiama a X" }).getAttribute("href")).toBe("tel:3331234");
     fireEvent.click(screen.getByRole("button", { name: "Registra: a X" }));

@@ -64,7 +64,7 @@ describe("qualità schede HR",()=>{
     state.readOnly=true;state.profiles=Array.from({length:53},(_,i)=>({id:String(i),nome:`Persona ${i}`,cognome:"Test",attivo:i!==52,tipo_contratto:"indeterminato"}));
     mount(<TabProfili/>);
     expect(screen.queryByText("Persona 52 Test")).toBeNull();
-    expect(screen.getByRole("button",{name:"Nuovo profilo"}).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button",{name: "Nuova persona"}).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Successivi"}));
     expect(screen.getByRole("button",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
     expect(screen.queryByRole("button",{name:"Apri profilo di Persona 0 Test"})).toBeNull();

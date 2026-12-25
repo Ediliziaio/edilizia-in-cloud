@@ -82,6 +82,7 @@ it("scheda persona: dalla scheda del contratto apre il modello di lavoro coi suo
 
 it("scheda persona: una persona ancora da creare non ha un contratto da stampare", () => {
   render(<MemoryRouter><HrProfiloSheet open onOpenChange={() => {}} profilo={null} allProfili={[]} /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("button", { name: /^Dipendente/ }));
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Contratto e saldi" }), { button: 0 });
   expect(screen.queryByRole("button", { name: "Contratto da firmare" })).not.toBeInTheDocument();
 });

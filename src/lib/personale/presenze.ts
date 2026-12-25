@@ -7,8 +7,8 @@ export const STATI_PRESENZA: Record<
   presente: { label: "Presente", className: "bg-blue-50 text-blue-700" },
   assente: { label: "Assente", className: "bg-red-50 text-red-700" },
   ferie: { label: "Ferie", className: "bg-sky-50 text-sky-700" },
-  permesso: { label: "Permesso", className: "bg-violet-50 text-violet-700" },
-  malattia: { label: "Malattia", className: "bg-amber-50 text-amber-800" },
+  permesso: { label: "Permesso", className: "bg-cyan-50 text-cyan-800" },
+  malattia: { label: "Malattia", className: "bg-orange-50 text-orange-800" },
   smart_working: {
     label: "Smart working",
     className: "bg-blue-50 text-blue-700",
@@ -16,20 +16,20 @@ export const STATI_PRESENZA: Record<
   trasferta: { label: "Trasferta", className: "bg-indigo-50 text-indigo-700" },
   festivita: { label: "Festività", className: "bg-slate-100 text-slate-600" },
   infortunio: { label: "Infortunio", className: "bg-red-50 text-red-700" },
-  maternita: { label: "Maternità", className: "bg-violet-50 text-violet-700" },
-  paternita: { label: "Paternità", className: "bg-violet-50 text-violet-700" },
+  maternita: { label: "Maternità", className: "bg-cyan-50 text-cyan-800" },
+  paternita: { label: "Paternità", className: "bg-cyan-50 text-cyan-800" },
   lutto: { label: "Lutto", className: "bg-slate-100 text-slate-700" },
-  rol: { label: "ROL", className: "bg-violet-50 text-violet-700" },
-  legge_104: { label: "Legge 104", className: "bg-violet-50 text-violet-700" },
+  rol: { label: "ROL", className: "bg-cyan-50 text-cyan-800" },
+  legge_104: { label: "Legge 104", className: "bg-cyan-50 text-cyan-800" },
   sciopero: { label: "Sciopero", className: "bg-slate-100 text-slate-700" },
-  congedo_studio: { label: "Congedo studio", className: "bg-violet-50 text-violet-700" },
+  congedo_studio: { label: "Congedo studio", className: "bg-cyan-50 text-cyan-800" },
   non_lavorativo: {
     label: "Non lavorativo",
     className: "bg-slate-100 text-slate-600",
   },
   missione: { label: "Missione", className: "bg-indigo-50 text-indigo-700" },
   // Giornata rilevata dai rapportini di cantiere e non ancora consolidata in hr_giornate.
-  da_consolidare: { label: "Da consolidare", className: "bg-amber-50 text-amber-800" },
+  da_consolidare: { label: "Da consolidare", className: "bg-orange-50 text-orange-800" },
 };
 export const statoPresenzaHr = (stato: string) =>
   STATI_PRESENZA[stato] ?? {

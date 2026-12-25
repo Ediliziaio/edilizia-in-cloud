@@ -9,10 +9,28 @@ import type { MovimentoEdile, RigaRegistro } from "@/lib/personale/registroEdile
 import { saldoRichiesta, type Impedimento, type TipoConSaldo } from "@/lib/personale/saldoRichiesta";
 import type { HrProfilo } from "@/types/hr";
 
-export function SaldoRichiestaBox({ companyId, persona, richiesta }: {
+type Props = {
   companyId: string; persona: HrProfilo;
   richiesta: { tipo: TipoConSaldo; data_inizio: string; data_fine: string; ore_richieste: number | null };
-}) {
+};
+
+/** In elenco, una parola sola: quanto resterebbe dopo. Se il conto non si può fare lo dice, senza inventare un numero. */
+export function SaldoRiga({ companyId, persona, richiesta }: Props) {
+  const t = useT();
+  const registro = useRegistroPersonale(companyId, persona.id);
+  const contratti = useContrattiPersonale(companyId, persona.id);
+  const festivita = useHrFestivita();
+  if ([registro, contratti, festivita].some((q) => q.isLoading || q.isError)) return null;
+  const s = saldoRichiesta({
+    richiesta, persona, movimenti: (registro.data ?? []).filter((r) => r.tipo === "movimento") as RigaRegistro<MovimentoEdile>[],
+    contratti: contratti.data ?? [], festivita: festivita.data ?? [], oggi: oggiRoma(),
+  });
+  if (s.impedimento || s.dopo === null) return <span className="text-orange-700 dark:text-orange-300">{t("Saldo da controllare")}</span>;
+  const quanto = `${s.dopo.toLocaleString(intlCampo(), { maximumFractionDigits: 2 })} ${s.unita === "giorni" ? t("giorni") : t("ore")}`;
+  return <span className={s.dopo < 0 ? "font-medium text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{t("Resta dopo")}: <span className="tabular-nums">{quanto}</span></span>;
+}
+
+export function SaldoRichiestaBox({ companyId, persona, richiesta }: Props) {
   const t = useT();
   const registro = useRegistroPersonale(companyId, persona.id);
   const contratti = useContrattiPersonale(companyId, persona.id);
@@ -41,7 +59,7 @@ export function SaldoRichiestaBox({ companyId, persona, richiesta }: {
           <div key={nome}><dt className="text-xs text-muted-foreground">{nome}</dt><dd className="font-semibold tabular-nums">{scrivi(n)}</dd></div>
         ))}
       </dl>
-      {avviso && <p role="alert" className="text-xs text-amber-800">{avviso}</p>}
+      {avviso && <p role="alert" className="text-xs text-orange-800">{avviso}</p>}
     </div>
   );
 }

@@ -124,7 +124,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella, cantieri, inizial
         <Label htmlFor={`${id}-ore`}>{t("Ore lavorate totali")}</Label>
         <Input id={`${id}-ore`} type="number" step=".01" min="0" max="24" required disabled={assente} value={ore} onChange={event => setOreScritte(event.target.value)} />
         {previste != null && !assente && <p className="flex flex-wrap gap-x-2 text-xs text-muted-foreground"><span>{t("Ore previste")}: {orePresenze(previste)}</span>
-          {ore !== "" && Number(ore) < previste && <span className="text-amber-800">{t("Ore mancanti")}: {orePresenze(centesimi(previste - Number(ore)))}</span>}</p>}
+          {ore !== "" && Number(ore) < previste && <span className="text-orange-800">{t("Ore mancanti")}: {orePresenze(centesimi(previste - Number(ore)))}</span>}</p>}
       </div>
       <div className="space-y-1 sm:col-span-2">
         <Label htmlFor={`${id}-straordinario`}>{t("Ore straordinarie incluse")}</Label>
@@ -140,7 +140,7 @@ export function HrMensileRettifica({ profiloId, giorno, cella, cantieri, inizial
               onChange={event => setCantiereScritte(v => ({ ...v, [r.key]: event.target.value }))} />
             : <span className="shrink-0 tabular-nums">{orePresenze(r.hours)}</span>}
         </div>)}
-        {ore !== "" && !uguali(Number(ore), totaleCantieri) && <p className="text-xs text-amber-800">
+        {ore !== "" && !uguali(Number(ore), totaleCantieri) && <p className="text-xs text-orange-800">
           {t("In presenza {presenza}, sui cantieri {cantiere}.", { presenza: orePresenze(Number(ore)), cantiere: orePresenze(totaleCantieri) })}{" "}
           {!assente && <button type="button" className="font-medium underline" onClick={() => setOreScritte(String(totaleCantieri))}>{t("Usa le ore del cantiere")}</button>}
           {righe.length === 1 && correggibile(righe[0].reportId) && <>{!assente && " · "}

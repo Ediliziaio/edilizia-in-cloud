@@ -188,6 +188,8 @@ export function useDeleteHrDocumento(profiloId: string) {
 }
 
 async function leggiRegistroDocumenti(company:string,profile:string){return (await leggiRegistroPersonale(company,profile,true)).filter(r=>r.tipo==='documento') as RigaRegistro<DocumentoLocale>[];}
+/** La stessa scrittura della scheda, per chi carica documenti di una persona appena creata. */
+export const salvaDocumentoPersona=(company:string,profile:string,doc:Partial<HrDocumento>)=>salvaDocumentoRegistro(company,profile,doc);
 async function salvaDocumentoRegistro(company:string,profile:string,doc:Partial<HrDocumento>){
  const {registro_revisione,versioni,...fields}=doc;void versioni;
  const id=doc.id??crypto.randomUUID();const now=new Date().toISOString();

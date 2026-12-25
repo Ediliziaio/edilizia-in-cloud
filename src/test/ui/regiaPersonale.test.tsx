@@ -31,7 +31,7 @@ vi.mock("@/hooks/useRapportiniSenzaPresenza", () => ({ useRapportiniSenzaPresenz
 vi.mock("@/hooks/useRegolePersonale", () => ({ useRegolePersonale: () => ({ disponibile: m.disponibile, regole: m.regole, salva: { mutate: m.salva, isPending: false } }) }));
 vi.mock("@/integrations/supabase/client", () => {
   const b: Record<string, unknown> = {};
-  for (const k of ["select", "eq", "order", "range", "or", "limit"]) b[k] = () => b;
+  for (const k of ["select", "eq", "gte", "lt", "lte", "in", "is", "not", "order", "range", "or", "limit"]) b[k] = () => b;
   b.abortSignal = () => b; b.then = (r: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(r);
   return { supabase: { from: () => b } };
 });
@@ -50,9 +50,9 @@ it("dice che cosa fare, a chi tocca, e apre solo quelle persone", async () => {
   m.documenti = [{ persona: "Persona A", stato: "scaduto", attivo: true }, { persona: "Persona E", stato: "scaduto", attivo: false }];
   m.attesi = [{ id: "A", nome: "Persona", cognome: "A", gruppo: "manca" }, { id: "B", nome: "Persona", cognome: "B", gruppo: "riposo" }];
   mostra(<TabRegiaHr onNavigate={vai} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Apri: Attesi, non hanno ancora timbrato" }));
-  expect(vai).toHaveBeenLastCalledWith("timbrature", undefined);
-  expect(within(screen.getByText("Attesi, non hanno ancora timbrato").closest("li")!).getByText("1")).toBeTruthy();
+  // Chi manca oggi sta già nel riquadro accanto: non si ripete fra le cose da fare.
+  expect(await screen.findByRole("button", { name: /Mancano\s*1/ })).toBeTruthy();
+  expect(screen.queryByText("Attesi, non hanno ancora timbrato")).toBeNull();
   fireEvent.click(await screen.findByRole("button", { name: "Apri: Contratti in scadenza" }));
   expect(vai).toHaveBeenLastCalledWith("profili", { filtro: "contratti" });
   const riga = screen.getByText("Contratti in scadenza").closest("li")!;
@@ -135,12 +135,12 @@ it("mostra i rapportini che tengono ferme le ore, con le persone, e li apre", as
   expect(within(riga).getByText("2")).toBeTruthy(); expect(within(riga).getByText("Mario, Luca")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Apri: Rapportini da approvare: ore non ancora in Presenze" }));
   expect(screen.getByRole("status").textContent).toBe("/azienda/ordini?tab=rapportini&rap_periodo=personalizzato&rap_da=2026-12-10&rap_a=2026-12-22&rap_stato=inviato");
-  fireEvent.click(screen.getByRole("button", { name: "Apri: Rapportini senza le ore delle persone" }));
+  fireEvent.click(screen.getByRole("button", { name: "Completa: Rapportini senza le ore delle persone" }));
   expect(screen.getByRole("status").textContent).toContain("rap_mese=2026-12&rap_id=vuoto");
   expect(vai).not.toHaveBeenCalled();
   // Chi può approvare resta qui: la stessa riga apre i rapportini settimana per settimana.
   cleanup(); m.approva = true; mostra(<><TabRegiaHr onNavigate={vai} /><Dove /></>);
-  fireEvent.click(await screen.findByRole("button", { name: "Apri: Rapportini da approvare: ore non ancora in Presenze" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Approva: Rapportini da approvare: ore non ancora in Presenze" }));
   expect(await screen.findByText("Settimane")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toBe("/");
 });

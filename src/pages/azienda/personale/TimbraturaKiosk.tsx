@@ -23,11 +23,15 @@ function LiveClock() {
 
   return (
     <div className="text-center">
-      <p className="text-4xl font-mono font-bold tracking-wider">{time}</p>
-      <p className="text-sm text-muted-foreground capitalize mt-1">{date}</p>
+      <p className="text-4xl font-semibold tabular-nums">{time}</p>
+      <p className="text-sm text-muted-foreground first-letter:uppercase mt-1">{date}</p>
     </div>
   );
 }
+
+const NOMI: Record<string, string> = {
+  entrata: "Entrata", uscita: "Uscita", pausa_inizio: "Inizio pausa", inizio_pausa: "Inizio pausa", pausa_fine: "Fine pausa", fine_pausa: "Fine pausa",
+};
 
 type KioskState = "not_clocked" | "working" | "on_break";
 
@@ -54,10 +58,7 @@ export default function TimbraturaKiosk() {
   // Calculate worked hours
   const [workedMinutes, setWorkedMinutes] = useState(0);
   useEffect(() => {
-    if (!firstEntry || state === "not_clocked") {
-      setWorkedMinutes(0);
-      return;
-    }
+    if (!firstEntry || state === "not_clocked") return;
     const calc = () => {
       const start = new Date(firstEntry.timestamp).getTime();
       const now = Date.now();
@@ -98,25 +99,26 @@ export default function TimbraturaKiosk() {
 
     // Feedback
     const labels: Record<string, string> = {
-      entrata: "Entrata registrata",
-      uscita: "Uscita registrata",
-      pausa_inizio: "Pausa iniziata",
-      inizio_pausa: "Pausa iniziata",
-      pausa_fine: "Pausa terminata",
-      fine_pausa: "Pausa terminata",
+      entrata: tr("Entrata registrata"),
+      uscita: tr("Uscita registrata"),
+      pausa_inizio: tr("Pausa iniziata"),
+      inizio_pausa: tr("Pausa iniziata"),
+      pausa_fine: tr("Pausa terminata"),
+      fine_pausa: tr("Pausa terminata"),
     };
     toast.success(labels[tipo] || tr("Timbratura registrata"), {
       description: gps.in_sede
-        ? `📍 ${gps.sede_nome}`
+        ? gps.sede_nome
         : gps.status === "success"
-        ? tr("⚠️ Posizione fuori sede")
+        ? tr("Posizione fuori sede")
         : undefined,
     });
 
     if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
   };
 
-  const hoursStr = `${Math.floor(workedMinutes / 60)}h ${workedMinutes % 60}m`;
+  const minuti = !firstEntry || state === "not_clocked" ? 0 : workedMinutes;
+  const hoursStr = `${Math.floor(minuti / 60)}h ${minuti % 60}m`;
 
   if (loadingProfilo || loadingTimb) {
     return (
@@ -135,7 +137,7 @@ export default function TimbraturaKiosk() {
   if (!profilo) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center space-y-3">
-        <AlertTriangle className="h-12 w-12 text-amber-500" />
+        <AlertTriangle className="h-12 w-12 text-orange-500" />
         <h2 className="text-lg font-semibold">{tr("Profilo HR non trovato")}</h2>
         <p className="text-sm text-muted-foreground">{tr("Il tuo account non è collegato a un profilo HR attivo.")}</p>
       </div>
@@ -166,7 +168,7 @@ export default function TimbraturaKiosk() {
       </Card>
 
       {/* Main Action Card */}
-      <Card className="border-2">
+      <Card>
         <CardContent className="py-6 space-y-4">
           {state === "not_clocked" && (
             <>
@@ -181,7 +183,7 @@ export default function TimbraturaKiosk() {
                 )}
               </div>
               <Button
-                className="w-full h-24 md:h-16 text-xl md:text-lg"
+                className="h-24 w-full text-xl [&_svg]:size-7"
                 size="lg"
                 onClick={() => handleTimbra("entrata")}
                 disabled={timbraMutation.isPending}
@@ -200,7 +202,7 @@ export default function TimbraturaKiosk() {
             <>
               <div className="text-center space-y-1">
                 <Badge variant="outline" className="text-emerald-600 border-emerald-300">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-pulse" />
+                  <span className="mr-1.5 h-2 w-2 rounded-full bg-emerald-500" />
                   {tr("In Lavoro")}
                 </Badge>
                 {firstEntry && (
@@ -214,7 +216,7 @@ export default function TimbraturaKiosk() {
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant="destructive"
-                  className="h-20 md:h-14 text-base md:text-sm"
+                  className="col-span-2 h-24 w-full text-xl [&_svg]:size-7"
                   onClick={() => handleTimbra("uscita")}
                   disabled={timbraMutation.isPending}
                 >
@@ -223,7 +225,7 @@ export default function TimbraturaKiosk() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="h-20 md:h-14 text-base md:text-sm"
+                  className="col-span-2 h-16 w-full text-lg [&_svg]:size-6"
                   onClick={() => handleTimbra("pausa_inizio")}
                   disabled={timbraMutation.isPending}
                 >
@@ -237,7 +239,7 @@ export default function TimbraturaKiosk() {
           {state === "on_break" && (
             <>
               <div className="text-center space-y-1">
-                <Badge variant="outline" className="text-amber-600 border-amber-300">
+                <Badge variant="outline" className="text-orange-600 border-orange-300">
                   <Coffee className="h-3 w-3 mr-1" />
                   {tr("In Pausa")}
                 </Badge>
@@ -250,7 +252,7 @@ export default function TimbraturaKiosk() {
                 </p>
               </div>
               <Button
-                className="w-full h-20 md:h-14 text-base md:text-sm"
+                className="h-24 w-full text-xl [&_svg]:size-7"
                 onClick={() => handleTimbra("pausa_fine")}
                 disabled={timbraMutation.isPending}
               >
@@ -266,8 +268,8 @@ export default function TimbraturaKiosk() {
       <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
         <MapPin className="h-3 w-3" />
         {gps.status === "loading" && tr("Rilevazione GPS in corso...")}
-        {gps.status === "success" && gps.in_sede && `📍 ${gps.sede_nome}`}
-        {gps.status === "success" && !gps.in_sede && `⚠️ Fuori sede${gps.address ? ` — ${gps.address}` : ""}`}
+        {gps.status === "success" && gps.in_sede && gps.sede_nome}
+        {gps.status === "success" && !gps.in_sede && `${tr("Fuori sede")}${gps.address ? ` · ${gps.address}` : ""}`}
         {gps.status === "denied" && tr("GPS non disponibile")}
         {gps.status === "error" && tr("Errore GPS")}
         {gps.status === "idle" && tr("GPS pronto")}
@@ -277,11 +279,11 @@ export default function TimbraturaKiosk() {
       {timbrature.length > 0 && (
         <Card>
           <CardContent className="py-3">
-            <p className="text-xs font-semibold text-muted-foreground mb-2">{tr("TIMBRATURE OGGI")}</p>
+            <p className="text-xs font-semibold text-muted-foreground mb-2">{tr("Timbrature di oggi")}</p>
             <div className="space-y-1">
               {timbrature.map((t) => (
                 <div key={t.id} className="flex items-center justify-between text-sm">
-                  <span className="capitalize">{t.tipo.replace("_", " ")}</span>
+                  <span>{tr(NOMI[t.tipo] ?? t.tipo.replace("_", " "))}</span>
                   <span className="text-muted-foreground">{t.ora_evento?.slice(0, 5)}</span>
                 </div>
               ))}
