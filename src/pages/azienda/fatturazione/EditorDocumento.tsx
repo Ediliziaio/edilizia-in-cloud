@@ -814,7 +814,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       </div>
 
       {state.tipo !== "ddt" && (
-        <div className="flex shrink-0 items-center gap-3 border-t bg-card px-4 py-2 sm:px-6 xl:hidden" data-testid="barra-totale">
+        <div className="flex shrink-0 items-center gap-3 border-t bg-card px-4 py-2 sm:px-6 md:pr-24 xl:hidden" data-testid="barra-totale">
           <p className="min-w-0 truncate text-xs text-muted-foreground">
             {t("Da pagare")} <strong className="ml-1 text-base font-bold tabular-nums text-foreground">{formatCurrency(state.totale_da_pagare ?? 0)}</strong>
           </p>
