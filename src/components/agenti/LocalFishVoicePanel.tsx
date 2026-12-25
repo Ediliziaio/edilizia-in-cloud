@@ -375,7 +375,7 @@ export function LocalFishVoicePanel({
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-amber-800">
+        <p role="alert" className="text-sm text-orange-800">
           {error}
         </p>
       )}

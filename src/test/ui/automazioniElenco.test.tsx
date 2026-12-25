@@ -2,11 +2,11 @@
  * Elenco delle automazioni (19/09/2026): più denso e più chiaro.
  *
  * Tiene fermo:
- *   · 7 colonne: Nome, Stato, Iscritti, Ultima esecuzione, Modificata, più
- *     selezione e menu. Controlli, Struttura, Cartella, Categoria e Attivi non
- *     ci sono più;
- *   · sotto il nome da dove parte e cosa fa («Lead da campagna Facebook →
- *     2 email · opportunità · tag»), oppure in giallo cosa manca per pubblicarla;
+ *   · dal 25/12/2026: Stato (con l'interruttore), Nome e cosa fa, Ultima volta,
+ *     Volte, Problemi, Modificata, più selezione e menu;
+ *   · sotto il nome la frase «Quando …, se … → …»; in arancio cosa manca per
+ *     accenderla;
+ *   · le bozze mai scritte stanno in fondo;
  *   · un «Messaggio programmato» (senza passaggi per costruzione) non risulta
  *     «flusso vuoto»;
  *   · l'ultima esecuzione: la data, «Mai» per una pubblicata mai partita, e gli
@@ -167,10 +167,10 @@ async function monta(client = nuovoClient(), ripristino = false) {
 const riga = (nome: string) =>
   Array.from(contenitore.querySelectorAll("tbody tr")).find((tr) => tr.textContent?.includes(nome)) as HTMLTableRowElement | undefined;
 
-// Selezione, nome, cosa fa, stato, iscritti, «Ultima esecuzione», «Errori», «Modificata».
-const esecuzione = (nome: string) => riga(nome)?.querySelectorAll("td")[5] as HTMLTableCellElement | undefined;
-const cellaErrori = (nome: string) => riga(nome)?.querySelectorAll("td")[6] as HTMLTableCellElement | undefined;
-const modificata = (nome: string) => riga(nome)?.querySelectorAll("td")[7] as HTMLTableCellElement | undefined;
+// Selezione, stato, nome e cosa fa, «Ultima volta», «Volte», «Problemi», «Modificata».
+const esecuzione = (nome: string) => riga(nome)?.querySelectorAll("td")[3] as HTMLTableCellElement | undefined;
+const cellaErrori = (nome: string) => riga(nome)?.querySelectorAll("td")[5] as HTMLTableCellElement | undefined;
+const modificata = (nome: string) => riga(nome)?.querySelectorAll("td")[6] as HTMLTableCellElement | undefined;
 
 async function apriCartella() {
   const cartella = riga("Download Risorse");
@@ -178,46 +178,47 @@ async function apriCartella() {
 }
 
 describe("elenco delle automazioni", () => {
-  it("ha 9 colonne, una per dato: via Controlli, Struttura, Cartella, Categoria e Attivi", async () => {
+  it("ha 8 colonne, una per dato: via Controlli, Struttura, Cartella, Categoria e Attivi", async () => {
     await monta();
     const intestazioni = Array.from(contenitore.querySelectorAll("thead th")).map((th) => th.textContent?.trim() ?? "");
-    expect(intestazioni).toEqual(["", "Nome", "Cosa fa", "Stato", "Iscritti", "Ultima esecuzione", "Errori", "Modificata", ""]);
+    expect(intestazioni).toEqual(["", "Stato", "Nome e cosa fa", "Ultima volta", "Volte", "Problemi", "Modificata", ""]);
     for (const via of ["Controlli", "Struttura", "Cartella", "Categoria", "Attivi", "Aggiornato"]) {
       expect(intestazioni).not.toContain(via);
     }
     expect(contenitore.textContent).not.toContain("Pronta");
   });
 
-  it("accanto al nome dice da dove parte e cosa fa", async () => {
+  it("sotto il nome la frase dice quando parte e cosa fa", async () => {
     await monta();
     await apriCartella();
-    expect(riga("Download Risorse — PDF Vendita")?.textContent).toContain("Lead da campagna Facebook → 2 email · opportunità · tag");
+    expect(riga("Download Risorse — PDF Vendita")?.textContent).toMatch(/Quando arriva un contatto da una campagna Facebook → .*opportunità.*etichetta.*manda un'email/);
     // Senza label sul nodo, il nome del trigger viene dal catalogo.
     const trial = riga("Sequenza Trial 31 giorni");
-    expect(trial?.textContent).toContain("Nuova azienda registrata → 2 email");
+    expect(trial?.textContent).toContain("Quando nuova azienda registrata →");
     // La categoria non ripete più «Marketing» su ogni riga.
     expect(trial?.textContent).not.toContain("Marketing");
     // Iscritti e attivi nella stessa colonna.
-    expect(trial?.textContent).toContain("· 1 attivi");
+    expect(trial?.textContent).toContain("· 1 in corso");
   });
 
-  it("raggruppa le azioni, usa il catalogo per le altre e si ferma a tre voci", async () => {
+  it("raggruppa le azioni uguali e le dice tutte", async () => {
     await monta();
-    expect(riga("Onboarding completo")?.textContent).toContain("Aggiorna campo entità (2) · email · WhatsApp · +2");
+    expect(riga("Onboarding completo")?.textContent).toContain("aggiorna un dato della scheda (×2), manda un'email, manda un WhatsApp, crea un'attività, assegna un responsabile");
   });
 
-  it("mostra in giallo cosa manca per pubblicarla", async () => {
+  it("mostra in arancio cosa manca per accenderla", async () => {
     await monta();
     const benvenuto = riga("Benvenuto nuova azienda");
-    const avviso = Array.from(benvenuto?.querySelectorAll("p") ?? []).find((p) => p.textContent?.includes("Aggiungi almeno un'azione dopo la partenza."));
+    const avviso = Array.from(benvenuto?.querySelectorAll("span") ?? []).find((p) => p.className.includes("text-orange-700") && p.textContent?.includes("Aggiungi almeno un'azione dopo la partenza."));
     expect(avviso).toBeDefined();
-    expect(avviso?.className).toContain("text-amber-700");
+    // Una bozza mai scritta non passa davanti a quelle vere; questa una partenza ce l'ha e resta al suo posto.
+    expect(benvenuto?.textContent).toContain("Da completare");
   });
 
   it("un messaggio programmato non è un flusso vuoto", async () => {
     await monta();
     const massa = riga("Promemoria di massa");
-    expect(massa?.textContent).toContain("Messaggio programmato");
+    expect(massa?.textContent).toContain("manda un messaggio");
     expect(massa?.textContent).not.toContain("Il flusso è vuoto");
   });
 
@@ -226,8 +227,8 @@ describe("elenco delle automazioni", () => {
     await apriCartella();
     const vendita = esecuzione("Download Risorse — PDF Vendita");
     expect(vendita?.textContent).toContain("oggi, 10:30");
-    const errore = cellaErrori("Download Risorse — PDF Vendita")?.querySelector("span");
-    expect(errore?.textContent).toBe("2 errori in 7 giorni");
+    const errore = cellaErrori("Download Risorse — PDF Vendita")?.querySelector("button");
+    expect(errore?.textContent).toBe("2 errori in 7 giorni: Token Facebook scaduto");
     expect(errore?.className).toContain("text-destructive");
     expect(errore?.getAttribute("title")).toBe("Token Facebook scaduto");
     expect(esecuzione("Onboarding completo")?.textContent).toBe("ieri, 18:40");
@@ -247,17 +248,17 @@ describe("elenco delle automazioni", () => {
   it("ogni pastiglia di stato ha il suo numero, e quelle a zero non si vedono", async () => {
     await monta();
     const pastiglie = Array.from(contenitore.querySelectorAll("button")).map((b) => b.textContent?.replace(/\s+/g, " ").trim() ?? "");
-    expect(pastiglie).toContain("Tutti5");
-    expect(pastiglie).toContain("Bozza2");
-    expect(pastiglie).toContain("Pubblicato3");
-    expect(pastiglie).toContain("Necessita revisione1");
-    expect(pastiglie.some((t) => t.startsWith("Archiviato"))).toBe(false);
+    expect(pastiglie).toContain("Tutte5");
+    expect(pastiglie).toContain("Spente2");
+    expect(pastiglie).toContain("Accese3");
+    expect(pastiglie).toContain("Da completare4");
+    expect(pastiglie.some((t) => t.startsWith("Archiviate"))).toBe(false);
   });
 
-  it("la cartella è una riga compatta: conteggio, pubblicate, e si apre con un clic", async () => {
+  it("la cartella è una riga compatta: conteggio, accese, e si apre con un clic", async () => {
     await monta();
     const cartella = riga("Download Risorse");
-    expect(cartella?.textContent).toContain("1 pubblicata");
+    expect(cartella?.textContent).toContain("1 accesa");
     expect(cartella?.getAttribute("aria-expanded")).toBe("false");
     expect(riga("Download Risorse — PDF Vendita")).toBeUndefined();
     await act(async () => { cartella?.click(); });

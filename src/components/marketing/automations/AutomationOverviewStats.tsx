@@ -1,6 +1,6 @@
 /**
- * I numeri del motore delle automazioni, in fascia (23/12/2026). «Flussi» e «Attivi» no: li danno già le pastiglie Tutti
- * e Pubblicato. La cifra è arancione solo se ci sono errori da guardare; i passaggi falliti
+ * I numeri del motore delle automazioni, in fascia (23/12/2026). «Flussi» e «Attivi» no: li danno già le pastiglie Tutte
+ * e Accese. La cifra è arancione solo se ci sono errori da guardare; i passaggi falliti
  * ancora aperti stanno sotto, in rosso, e solo quando ce ne sono.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -64,7 +64,7 @@ export function AutomationOverviewStats({ companyId }: Props) {
   // La cifra ha il suo posto: dalla frase tradotta si toglie il posto del numero.
   const nome = (frase: string) => t(frase, { n: "" }).replace(/^[%\s]+/, "").trim();
 
-  if (error) return <p role="status" className="text-sm text-amber-700">{t("Statistiche non disponibili: impossibile verificare gli esiti.")}</p>;
+  if (error) return <p role="status" className="text-sm text-orange-700 dark:text-orange-300">{t("Statistiche non disponibili: impossibile verificare gli esiti.")}</p>;
 
   if (isLoading || !data) {
     const attese = ["{n} iscrizioni in corso", "{n} passaggi eseguiti nelle ultime 24 ore", "{n}% riusciti in 7 giorni", "{n} errori nelle ultime 24 ore"];
@@ -101,7 +101,7 @@ export function AutomationOverviewStats({ companyId }: Props) {
       {data.unresolvedErrors > 0 && (
         <p className="flex items-center gap-1.5 text-sm font-medium text-destructive" title={t("Errori definitivi ancora aperti, anche precedenti agli ultimi 7 giorni. Nessun reinvio automatico.")}>
           <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-          {n(data.unresolvedErrors)} passagg{data.unresolvedErrors === 1 ? "io fallito da verificare" : "i falliti da verificare"}
+          {t(data.unresolvedErrors === 1 ? "{n} passaggio fallito da verificare" : "{n} passaggi falliti da verificare", { n: n(data.unresolvedErrors) })}
         </p>
       )}
     </div>

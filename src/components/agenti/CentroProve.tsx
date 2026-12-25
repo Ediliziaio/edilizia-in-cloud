@@ -38,7 +38,7 @@ export function CentroProve() {
       </div>
       {(soloProblemi?blocchi:righe).map(r=><div key={r.id} className="grid gap-2 border-t py-3 md:grid-cols-2">
         <span className="font-medium">{t(r.label)}</span>
-        {r.mancanti.length?<Link className="text-amber-800 underline" to={base+"/"+agente.id+"?tab="+(r.mancanti.includes("Calendario")?"configurazione":"strumenti")}>{t("Da verificare")} · {r.mancanti.join(", ")}</Link>:<span className="text-emerald-700">{t("Anteprima disponibile")}</span>}
+        {r.mancanti.length?<Link className="text-orange-800 underline" to={base+"/"+agente.id+"?tab="+(r.mancanti.includes("Calendario")?"configurazione":"strumenti")}>{t("Da verificare")} · {r.mancanti.join(", ")}</Link>:<span className="text-emerald-700">{t("Anteprima disponibile")}</span>}
       </div>)}
     </>}
   </section>;

@@ -187,6 +187,10 @@ export default function SettingsAutomazioni() {
           puoConfermare={puoConfermare}
         />
       ))}
+      <p className="text-sm text-muted-foreground">
+        {t("Messaggi, promemoria e solleciti che crei tu stanno in")}{" "}
+        <Link to="/azienda/automazioni" className="font-medium text-primary hover:underline">{t("Automazioni")}</Link>.
+      </p>
       {!puoModificare && <p className="text-xs text-muted-foreground">{t("Gli interruttori li cambia l'amministratore dell'azienda.")}</p>}
       <div className="space-y-2">
         {puoConfermare && !vedeAttivita && (

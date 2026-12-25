@@ -14,7 +14,7 @@ import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
  * MVP: solo canale `silvio_chat` (chat in-app). Telegram/WhatsApp/Email
  * vengono mostrati come "Prossimamente" in checkbox disabled.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -36,6 +36,9 @@ import { Sparkles, Users, Clock, MessageSquare, Send, ChevronRight, ChevronLeft,
 import { BulkScheduleTemplateGallery } from "./BulkScheduleTemplateGallery";
 import type { BulkScheduleTemplate } from "@/lib/automations/bulkScheduleTemplates";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { leggiProgrammata } from "@/lib/automations/fraseAutomazione";
+import { FraseARighe } from "./FraseAutomazione";
+import { ElencoMessaggi } from "./PrimaDiAccendere";
 
 // ─── Costanti ───────────────────────────────────────────────────────────
 
@@ -96,9 +99,11 @@ const AVAILABLE_VARIABLES: VariableHint[] = [
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Un messaggio già creato: si riapre qui, perché l'editor dei flussi non ne mostra i passi. */
+  daModificare?: { id: string; name: string; config: Partial<BulkScheduleTemplate["config"]> } | null;
 }
 
-export function BulkScheduleWizard({ open, onClose }: Props) {
+export function BulkScheduleWizard({ open, onClose, daModificare = null }: Props) {
   const tr = useT();
   const { effectiveCompany, user } = useAuth();
   const qc = useQueryClient();
@@ -136,7 +141,9 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
     return SCHEDULE_PRESETS.find((p) => p.id === schedulePreset)?.cron ?? "0 7 * * 1-5";
   }, [schedulePreset, customCron]);
 
-  const selectedTarget = TARGET_PRESETS.find((t) => t.id === targetPreset)!;
+  // Un gruppo fuori dai tre dell'elenco (messaggi vecchi) resta quello salvato finché non se ne sceglie un altro.
+  const scelto = TARGET_PRESETS.find((t) => t.id === targetPreset);
+  const target = scelto ? { type: scelto.target_type, value: scelto.target_value } : daModificare?.config.target ?? { type: "all_workers", value: null };
 
   const reset = () => {
     setStep(0);
@@ -156,34 +163,76 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
    * (l'utente può rivedere/personalizzare prima del submit).
    */
   const applyTemplate = (t: BulkScheduleTemplate) => {
-    setName(t.name);
-    // Trova il preset matching della cron, altrimenti usa custom
-    const matchingPreset = SCHEDULE_PRESETS.find((p) => p.cron === t.config.cron);
-    if (matchingPreset) {
-      setSchedulePreset(matchingPreset.id);
-    } else {
-      setSchedulePreset("custom");
-      setCustomCron(t.config.cron);
-    }
-    // Target
-    const matchingTarget = TARGET_PRESETS.find(
-      (p) => p.target_type === t.config.target.type && p.target_value === t.config.target.value,
-    );
-    if (matchingTarget) setTargetPreset(matchingTarget.id);
-    // Channels: applica preset dal template
-    setChannelSilvioChat(t.config.channels.some((c) => c.type === "silvio_chat"));
-    setChannelTelegram(t.config.channels.some((c) => c.type === "telegram"));
-    setChannelWhatsapp(t.config.channels.some((c) => c.type === "whatsapp"));
-    setChannelEmail(t.config.channels.some((c) => c.type === "email"));
-    // Template
-    setTemplateMode(t.config.template.mode);
-    if (t.config.template.body) setTemplateBody(t.config.template.body);
-    if (t.config.template.ai_prompt) setAiPrompt(t.config.template.ai_prompt);
+    riempi(t.name, t.config);
     setStep(1);
     toast.success(tr("Template \"{name}\" caricato", { name: String(t.name ?? "") }), {
       description: tr("Personalizza nei prossimi step o clicca direttamente Crea."),
     });
   };
+
+  const riempi = (nome: string, c: Partial<BulkScheduleTemplate["config"]>) => {
+    setName(nome);
+    // Trova il preset matching della cron, altrimenti usa custom
+    const matchingPreset = SCHEDULE_PRESETS.find((p) => p.cron === c.cron);
+    if (matchingPreset) {
+      setSchedulePreset(matchingPreset.id);
+    } else {
+      setSchedulePreset("custom");
+      setCustomCron(c.cron ?? "");
+    }
+    // Target
+    const matchingTarget = TARGET_PRESETS.find(
+      (p) => p.target_type === c.target?.type && p.target_value === (c.target?.value ?? null),
+    );
+    setTargetPreset(matchingTarget?.id ?? "");
+    // Channels: applica preset dal template
+    setChannelSilvioChat((c.channels ?? []).some((x) => x.type === "silvio_chat"));
+    setChannelTelegram((c.channels ?? []).some((x) => x.type === "telegram"));
+    setChannelWhatsapp((c.channels ?? []).some((x) => x.type === "whatsapp"));
+    setChannelEmail((c.channels ?? []).some((x) => x.type === "email"));
+    // Template
+    setTemplateMode(c.template?.mode ?? "static");
+    if (c.template?.body) setTemplateBody(c.template?.body);
+    if (c.template?.ai_prompt) setAiPrompt(c.template?.ai_prompt);
+  };
+
+  useEffect(() => {
+    if (!open || !daModificare) return;
+    // Solo quando si apre: una rilettura dell'elenco non deve cancellare quello che si sta scrivendo.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    riempi(daModificare.name, daModificare.config);
+    setStep(1);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, daModificare?.id]);
+
+  // La stessa configurazione si salva e si legge nel riepilogo: quello che vedi è quello che parte.
+  const config = {
+    type: "bulk_scheduler",
+    cron: finalCron,
+    timezone: "Europe/Rome",
+    target,
+    channels: [
+      ...(channelSilvioChat ? [{ type: "silvio_chat" }] : []),
+      ...(channelTelegram ? [{ type: "telegram" }] : []),
+      ...(channelWhatsapp ? [{ type: "whatsapp" }] : []),
+      ...(channelEmail ? [{ type: "email" }] : []),
+    ],
+    // Se l'utente seleziona più canali, attiva il fallback chain:
+    // il runner prova il prossimo se uno fallisce.
+    use_fallback: [channelSilvioChat, channelTelegram, channelWhatsapp, channelEmail].filter(Boolean).length > 1,
+    template: {
+      mode: templateMode,
+      body: templateMode === "static" ? templateBody.trim() : "",
+      ai_prompt: templateMode === "ai_generated" ? aiPrompt.trim() : undefined,
+    },
+    // La prima occorrenza la scrive il database quando il flusso si accende (trigger
+    // zz_messaggio_programmato_prossimo_invio). Mai una data di comodo qui: il runner
+    // spedisce subito tutto ciò che è scaduto, senza ricalcolare prima.
+    next_run_at: null as null,
+    last_run_at: null as null,
+  };
+  const riepilogo = leggiProgrammata(config, tr);
 
   const createMut = useMutation({
     mutationFn: async () => {
@@ -193,34 +242,22 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
       if (templateMode === "static" && !templateBody.trim()) throw new Error("Template messaggio vuoto");
       if (templateMode === "ai_generated" && !aiPrompt.trim()) throw new Error("Prompt AI vuoto");
 
-      const config = {
-        type: "bulk_scheduler",
-        cron: finalCron,
-        timezone: "Europe/Rome",
-        target: {
-          type: selectedTarget.target_type,
-          value: selectedTarget.target_value,
-        },
-        channels: [
-          ...(channelSilvioChat ? [{ type: "silvio_chat" }] : []),
-          ...(channelTelegram ? [{ type: "telegram" }] : []),
-          ...(channelWhatsapp ? [{ type: "whatsapp" }] : []),
-          ...(channelEmail ? [{ type: "email" }] : []),
-        ],
-        // Se l'utente seleziona più canali, attiva il fallback chain:
-        // il runner prova il prossimo se uno fallisce.
-        use_fallback: [channelSilvioChat, channelTelegram, channelWhatsapp, channelEmail].filter(Boolean).length > 1,
-        template: {
-          mode: templateMode,
-          body: templateMode === "static" ? templateBody.trim() : "",
-          ai_prompt: templateMode === "ai_generated" ? aiPrompt.trim() : undefined,
-        },
-        // La prima occorrenza la scrive il database quando il flusso si accende (trigger
-        // zz_messaggio_programmato_prossimo_invio). Mai una data di comodo qui: il runner
-        // spedisce subito tutto ciò che è scaduto, senza ricalcolare prima.
-        next_run_at: null as null,
-        last_run_at: null as null,
-      };
+      if (daModificare) {
+        // Si rilegge adesso: tra l'apertura e il salvataggio può essere partito un invio, e l'ultima data non va persa.
+        const { data: ora, error: lettura } = await supabase.from("automation_flows").select("bulk_trigger_config")
+          .eq("id", daModificare.id).eq("company_id", effectiveCompany.id).single();
+        if (lettura) throw lettura;
+        const salvata = (ora.bulk_trigger_config ?? {}) as Record<string, unknown> & { channels?: { type: string }[] };
+        const canali = (salvata.channels ?? []).map((c) => c.type);
+        const stessi = canali.length === config.channels.length && config.channels.every((c) => canali.includes(c.type));
+        const { next_run_at: _data, last_run_at: _ultima, ...nuova } = config;
+        const { error } = await supabase.from("automation_flows").update({
+          name: name.trim(),
+          bulk_trigger_config: { ...salvata, ...nuova, ...(stessi ? { channels: salvata.channels } : {}) } as never,
+        }).eq("id", daModificare.id).eq("company_id", effectiveCompany.id).select("id").single();
+        if (error) throw error;
+        return;
+      }
 
       const { error } = await supabase.from("automation_flows").insert({
         company_id: effectiveCompany.id,
@@ -233,7 +270,8 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success(tr("Messaggio programmato creato"), {
+      if (daModificare) toast.success(tr("Messaggio programmato aggiornato"));
+      else toast.success(tr("Messaggio programmato creato"), {
         description: tr("Verrà inviato secondo lo schedule scelto."),
       });
       void qc.invalidateQueries({ queryKey: ["automation-flows"] });
@@ -251,7 +289,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Sparkles className="h-5 w-5 text-orange-500" />
-            {tr("Nuovo messaggio programmato")}
+            {daModificare ? tr("Modifica messaggio programmato") : tr("Nuovo messaggio programmato")}
           </DialogTitle>
           <DialogDescription>
             {tr("Manda un messaggio in automatico a un gruppo di utenti su uno schedule fisso.")}
@@ -267,11 +305,11 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
               {[1, 2, 3, 4].map((s) => (
                 <div key={s} className={cn(
                   "flex-1 h-1.5 rounded-full transition-colors",
-                  s <= step ? "bg-orange-500" : "bg-slate-200",
+                  s <= step ? "bg-primary" : "bg-border",
                 )} />
               ))}
             </div>
-            <div className="text-xs text-slate-500 -mt-1">{tr("Step {step} di 4", { step: String(step ?? "") })}</div>
+            <div className="text-xs text-muted-foreground -mt-1">{tr("Step {step} di 4", { step: String(step ?? "") })}</div>
           </>
         )}
 
@@ -309,22 +347,22 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                     key={p.id}
                     className={cn(
                       "flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors",
-                      schedulePreset === p.id ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50",
+                      schedulePreset === p.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
                     )}
                   >
                     <RadioGroupItem value={p.id} className="mt-0.5" />
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm">{tr(p.label)}</p>
-                      <p className="text-xs text-slate-500">{tr(p.description)}</p>
+                      <p className="text-xs text-muted-foreground">{tr(p.description)}</p>
                     </div>
                     {/* Il cron ripete l'etichetta in linguaggio tecnico: via da tablet. */}
-                    <code className="text-[10px] text-slate-400 mt-0.5 sm:hidden">{p.cron}</code>
+                    <code className="text-[10px] text-muted-foreground mt-0.5 sm:hidden">{p.cron}</code>
                   </label>
                 ))}
                 <label
                   className={cn(
                     "flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors",
-                    schedulePreset === "custom" ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50",
+                    schedulePreset === "custom" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
                   )}
                 >
                   <RadioGroupItem value="custom" className="mt-0.5" />
@@ -357,7 +395,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                   key={t.id}
                   className={cn(
                     "flex items-center gap-3 rounded-lg border p-3 cursor-pointer",
-                    targetPreset === t.id ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50",
+                    targetPreset === t.id ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
                   )}
                 >
                   <RadioGroupItem value={t.id} />
@@ -368,7 +406,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
             </RadioGroup>
             {/* Da tablet via: un percorso /azienda/… e «custom query» non dicono
                 niente a chi usa l'app, e il builder è la pagina stessa. */}
-            <p className="text-xs text-slate-500 sm:hidden">
+            <p className="text-xs text-muted-foreground sm:hidden">
               {tr("Per filtri più complessi (tag specifici, sede operativa, custom query) usa il builder avanzato in /azienda/automazioni.").replace("/azienda/automazioni", effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID ? "/admin/marketing/automazioni" : "/azienda/automazioni")}
             </p>
           </div>
@@ -381,7 +419,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
               <MessageSquare className="h-4 w-4" /> {tr("Su quali canali?")}
             </Label>
             {/* Solo da telefono; da tablet in su la riga non c'è. In parole di tutti i giorni, senza il percorso scritto come indirizzo. */}
-            <p className="text-xs text-slate-500 -mt-2 sm:hidden">
+            <p className="text-xs text-muted-foreground -mt-2 sm:hidden">
               {tr("Se scegli più canali, il messaggio parte da quello preferito dalla persona. Se quello non è disponibile, prova il successivo nel suo ordine di preferenza: ognuno lo sceglie in Impostazioni → Notifiche.")}
             </p>
             <div className="space-y-2">
@@ -395,7 +433,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                   key={ch.key}
                   className={cn(
                     "flex items-center justify-between rounded-lg border p-3 cursor-pointer",
-                    ch.checked ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50",
+                    ch.checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
                   )}
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -409,8 +447,8 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                       </p>
                       {/* Da tablet la versione breve: quella lunga parlava di «edge
                           function» e «override» a chi usa l'app. */}
-                      <p className="text-xs text-slate-500 mt-0.5 leading-snug sm:hidden">{ch.desc}</p>
-                      <p className="text-xs text-slate-500 mt-0.5 leading-snug max-sm:hidden">{ch.descBreve}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-snug sm:hidden">{ch.desc}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-snug max-sm:hidden">{ch.descBreve}</p>
                     </div>
                   </div>
                   <Switch checked={ch.checked} onCheckedChange={ch.setter} />
@@ -427,24 +465,24 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
             <RadioGroup value={templateMode} onValueChange={(v) => setTemplateMode(v as "static" | "ai_generated")}>
               <label className={cn(
                 "flex items-start gap-3 rounded-lg border p-3 cursor-pointer",
-                templateMode === "static" ? "border-orange-400 bg-orange-50" : "border-slate-200",
+                templateMode === "static" ? "border-primary bg-primary/5" : "border-border",
               )}>
                 <RadioGroupItem value="static" className="mt-0.5" />
                 <div className="flex-1">
                   <p className="font-medium text-sm">{tr("Template fisso con variabili")}</p>
-                  <p className="text-xs text-slate-500">{tr("Stesso testo per tutti, ma con")} {`{nome}`}, {`{cantiere_oggi}`}{tr(", ecc.")}</p>
+                  <p className="text-xs text-muted-foreground">{tr("Stesso testo per tutti, ma con")} {`{nome}`}, {`{cantiere_oggi}`}{tr(", ecc.")}</p>
                 </div>
               </label>
               <label className={cn(
                 "flex items-start gap-3 rounded-lg border p-3 cursor-pointer",
-                templateMode === "ai_generated" ? "border-orange-400 bg-orange-50" : "border-slate-200",
+                templateMode === "ai_generated" ? "border-primary bg-primary/5" : "border-border",
               )}>
                 <RadioGroupItem value="ai_generated" className="mt-0.5" />
                 <div className="flex-1">
                   <p className="font-medium text-sm flex items-center gap-1">
-                    <Bot className="h-3.5 w-3.5 text-violet-600" /> {tr("Silvio personalizza per ogni utente")}
+                    <Bot className="h-3.5 w-3.5 text-primary" /> {tr("Silvio personalizza per ogni utente")}
                   </p>
-                  <p className="text-xs text-slate-500">{tr("L'AI scrive un messaggio diverso a ciascuno in base ai dati (più caro)")}</p>
+                  <p className="text-xs text-muted-foreground">{tr("L'AI scrive un messaggio diverso a ciascuno in base ai dati (più caro)")}</p>
                 </div>
               </label>
             </RadioGroup>
@@ -459,14 +497,14 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                   className="mt-1"
                 />
                 <div className="mt-2">
-                  <p className="text-[11px] text-slate-500 mb-1">{tr("Variabili disponibili (click per inserire):")}</p>
+                  <p className="text-[11px] text-muted-foreground mb-1">{tr("Variabili disponibili (click per inserire):")}</p>
                   <div className="flex flex-wrap gap-1">
                     {AVAILABLE_VARIABLES.map((v) => (
                       <button
                         key={v.key}
                         type="button"
                         onClick={() => setTemplateBody((b) => `${b}${b.endsWith(" ") || !b ? "" : " "}${v.key}`)}
-                        className="text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-orange-100 text-slate-700 border border-slate-200"
+                        className="text-[11px] px-2 py-0.5 rounded border bg-muted text-foreground hover:bg-primary/10"
                         title={`${tr(v.description)}\n${tr("Es: {esempio}", { esempio: v.example })}`}
                       >
                         {v.key}
@@ -486,11 +524,16 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
                   rows={5}
                   className="mt-1"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-muted-foreground mt-1">
                   {tr("Le stesse variabili sono disponibili nel prompt. Silvio le risolverà e genererà un messaggio personalizzato per ogni destinatario.")}
                 </p>
               </div>
             )}
+            <section className="space-y-3 border-t pt-4">
+              <h3 className="text-sm font-semibold">{tr("Chi riceve cosa")}</h3>
+              <FraseARighe frase={riepilogo} />
+              <ElencoMessaggi messaggi={riepilogo.messaggi} />
+            </section>
           </div>
         )}
 
@@ -500,7 +543,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
               <ChevronLeft className="h-4 w-4 mr-1" /> {tr("Indietro")}
             </Button>
           )}
-          {step === 1 && (
+          {step === 1 && !daModificare && (
             <Button variant="ghost" onClick={() => setStep(0)} disabled={createMut.isPending}>
               <ChevronLeft className="h-4 w-4 mr-1" /> {tr("Template")}
             </Button>
@@ -517,7 +560,7 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
           {step === 4 && (
             <Button onClick={() => createMut.mutate()} disabled={createMut.isPending} className="gap-2">
               <Send className="h-4 w-4" />
-              {createMut.isPending ? tr("Creazione...") : tr("Crea e attiva")}
+              {createMut.isPending ? tr("Salvataggio…") : daModificare ? tr("Salva modifiche") : tr("Crea e accendi")}
             </Button>
           )}
         </DialogFooter>

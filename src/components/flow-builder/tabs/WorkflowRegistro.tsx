@@ -42,7 +42,7 @@ function ProgressBar({ value, max, color = "bg-primary" }: { value: number; max:
 const NODE_TYPE_COLOR: Record<string, string> = {
   trigger: "bg-emerald-500",
   action: "bg-blue-500",
-  condition: "bg-amber-500",
+  condition: "bg-orange-500",
   delay: "bg-purple-500",
   goal: "bg-green-600",
   split: "bg-teal-500",

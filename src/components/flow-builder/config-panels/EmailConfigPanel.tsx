@@ -345,7 +345,7 @@ export const EmailConfigPanel = forwardRef<HTMLDivElement, EmailConfigPanelProps
           className="h-8 text-xs"
         />
         {config.oggetto_b && config.ab_attivo === false && (
-          <p className="text-[11px] text-amber-600 dark:text-amber-500">
+          <p className="text-[11px] text-orange-600 dark:text-orange-500">
             {t("Secondo oggetto scritto ma spento: parte solo il primo.")}
           </p>
         )}

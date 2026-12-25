@@ -43,12 +43,12 @@ const STAT_CONFIG = [
   },
 ];
 
-export function AgentiAIStatsBar({ stats }: { stats: AICompanyStats }) {
+export function AgentiAIStatsBar({ stats }: { /** Senza: la fascia c'è già, coi valori in attesa. */ stats?: AICompanyStats }) {
   const t = useT();
   return (
     <FasciaNumeri className="mb-3">
       {STAT_CONFIG.map(({ key, icon, label, format }) => (
-        <Dato key={key} nome={t(label)} icona={icon} valore={key === "tasso_risposta" && !stats.conv_totali ? "—" : format(stats[key] ?? 0)} />
+        <Dato key={key} nome={t(label)} icona={icon} inAttesa={!stats} valore={!stats ? null : key === "tasso_risposta" && !stats.conv_totali ? "—" : format(stats[key] ?? 0)} />
       ))}
     </FasciaNumeri>
   );

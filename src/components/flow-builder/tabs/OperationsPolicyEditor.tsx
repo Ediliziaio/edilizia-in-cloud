@@ -84,7 +84,7 @@ export function OperationsPolicyEditor({ config, onChange, disabled = false, app
                   disabled={disabled || (!policy.approver_ids?.some(id => id.toLowerCase() === person.id.toLowerCase()) && (policy.approver_ids?.length ?? 0) >= 20)}
                   onChange={event => update({ approver_ids: event.target.checked ? [...(policy.approver_ids ?? []), person.id] : (policy.approver_ids ?? []).filter(id => id.toLowerCase() !== person.id.toLowerCase()) })} />{person.name}
               </label>)}
-              {(policy.approver_ids ?? []).filter(id => !approvers?.some(person => person.id.toLowerCase() === id.toLowerCase())).map((id, index) => <label key={id} className="flex items-start gap-2 text-sm text-amber-800">
+              {(policy.approver_ids ?? []).filter(id => !approvers?.some(person => person.id.toLowerCase() === id.toLowerCase())).map((id, index) => <label key={id} className="flex items-start gap-2 text-sm text-orange-800">
                 <input type="checkbox" checked onChange={() => update({ approver_ids: policy.approver_ids?.filter(value => value !== id) })} />
                 {t("Approvatore selezionato non più verificabile")} {index + 1}
               </label>)}

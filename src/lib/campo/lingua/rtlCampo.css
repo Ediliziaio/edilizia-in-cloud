@@ -163,6 +163,9 @@ html[dir="rtl"] body .text-right { text-align: left; }
   html[dir="rtl"] body .max-sm\:right-2 { left: 0.5rem; }
   html[dir="rtl"] .max-sm\:right-2 { right: auto; }
 }
+@media not all and (min-width: 640px) {
+  html[dir="rtl"] body .max-sm\:text-left { text-align: right; }
+}
 @media not all and (min-width: 768px) {
   html[dir="rtl"] body .max-md\:pr-11 { padding-left: 2.75rem; }
   html[dir="rtl"] .max-md\:pr-11 { padding-right: 0px; }
