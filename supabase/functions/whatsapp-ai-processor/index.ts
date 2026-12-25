@@ -108,7 +108,7 @@ import { freezeConfirmation, confirmationReplyMatches, frozenConfirmationValid, 
 import { validateToolArguments } from "./toolArguments.ts";
 import { assignedSiteIds, requireSiteAccess } from "./tools/shared/siteAccess.ts";
 import { cantiereFuoriSquadraUnico } from "./tools/shared/cantiereFuoriSquadra.ts";
-import { nomiCantieriPerTrascrizione } from "./tools/shared/cantieriAperti.ts";
+import { nomiCantieriPerTrascrizione, rapportiniDelGiorno } from "./tools/shared/cantieriAperti.ts";
 import { runWhatsAppTool } from "../_shared/whatsappOperations.ts";
 import { AiTurnControl, AiTurnLimitError } from "../_shared/aiTurnControl.ts";
 import { whatsappPromptContext, whatsappAiSessionKey } from "../_shared/whatsappPromptContext.ts";
@@ -1585,14 +1585,14 @@ Deno.serve(async (req) => {
     const parlaDiMaterialePreso = /\b(?:pres[oai]|prelevat[oai]|ritirat[oai]|prendo|abbiamo preso)\b/i.test(testoOperativo) &&
       /\b(?:magazzin\w*|scatol\w*|sacch\w*|metri|pezzi|rotol\w*|secchi\w*|tubi|viti|\d+)\b/i.test(testoOperativo);
     let notaMateriale = "";
-    if (identity.kind === "operaio" && toolCtx.user_id && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
+    if (identity.kind === "operaio" && !statoSessione.conferma && ["text", "audio"].includes(msg.message_type) &&
       parlaDiMaterialePreso && nomiBot.has("aggiungi_attivita_rapportino")) {
       const oggi = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
-      const { data: giaInviati } = await supabase.from("campo_rapportini")
-        .select("order_id, stato, orders(order_code, client_name)")
-        .eq("company_id", msg.company_id).eq("user_id", toolCtx.user_id).eq("data_lavoro", oggi)
-        .eq("stato", "inviato").limit(5);
-      const righe = ((giaInviati ?? []) as unknown as Array<{ order_id: string; orders: { order_code?: string; client_name?: string } | null }>)
+      // Vale anche per chi non ha l'account. È solo un aiuto al modello: se non si legge, si va avanti senza.
+      const delGiorno = await rapportiniDelGiorno<{ order_id: string; stato: string; orders: { order_code?: string; client_name?: string } | null }>(
+        toolCtx, oggi, "order_id, stato, orders(order_code, client_name)",
+      ).catch((): never[] => []);
+      const righe = delGiorno.filter((r) => r.stato === "inviato").slice(0, 5)
         .map((r) => `${r.orders?.order_code ?? "cantiere"}${r.orders?.client_name ? ` · ${r.orders.client_name}` : ""} (order_id ${r.order_id})`);
       if (righe.length) {
         notaMateriale = `\n\n[RAPPORTINO DI OGGI GIÀ INVIATO] ${righe.join("; ")}. Per il materiale preso usa subito chiedi_conferma con ` +

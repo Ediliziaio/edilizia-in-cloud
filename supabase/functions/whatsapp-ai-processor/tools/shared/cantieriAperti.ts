@@ -259,6 +259,29 @@ export async function rapportiniWhatsAppDelDipendente(ctx: ToolCtx, daQuando: st
 }
 
 /**
+ * I rapportini di UN giorno di chi scrive, con le colonne chieste: per account oppure, senza
+ * account, quelli mandati da WhatsApp col suo nome nelle presenze. Senza `orderId`, tutti i cantieri.
+ * Una lettura fallita è un errore, mai «nessun rapportino».
+ */
+export async function rapportiniDelGiorno<T = Record<string, unknown>>(
+  ctx: ToolCtx, giorno: string, colonne: string, orderId?: string, limite = 50,
+): Promise<T[]> {
+  let lettura = ctx.supabase.from("campo_rapportini").select(colonne)
+    .eq("company_id", ctx.company_id).eq("data_lavoro", giorno);
+  if (orderId) lettura = lettura.eq("order_id", orderId);
+  if (ctx.user_id) lettura = lettura.eq("user_id", ctx.user_id);
+  else {
+    const suoi = (await rapportiniWhatsAppDelDipendente(ctx, giorno))
+      .filter((r) => r.data_lavoro === giorno && (!orderId || r.order_id === orderId));
+    if (suoi.length === 0) return [];
+    lettura = lettura.is("user_id", null).in("id", suoi.map((r) => r.id));
+  }
+  const { data, error } = await lettura.limit(limite);
+  if (error) throw new Error("rapportini_non_letti");
+  return (data ?? []) as unknown as T[];
+}
+
+/**
  * I nomi dei clienti dei cantieri aperti, come suggerimento alla trascrizione dei vocali
  * (08/12/2026: «șantierul Marchetti» diventava «Market»). Mai bloccante: in caso di errore, niente.
  */
