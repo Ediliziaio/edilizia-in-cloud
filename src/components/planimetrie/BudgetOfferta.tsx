@@ -13,7 +13,7 @@ export function BudgetOfferta({limite, importo, incompleto}:{
       {incompleto && " · "+t("Stima parziale")}
     </div>
     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-      <div className={delta<0?"h-full bg-destructive":incompleto?"h-full bg-amber-500":"h-full bg-emerald-600"}
+      <div className={delta<0?"h-full bg-destructive":incompleto?"h-full bg-orange-500":"h-full bg-emerald-600"}
         style={{width:Math.min(100,100*importo/limite)+"%"}}/>
     </div>
   </div>;

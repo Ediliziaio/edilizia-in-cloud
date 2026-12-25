@@ -6,7 +6,7 @@
  * «Descrivi a parole» la generazione con l'AI (fase 3) e poi l'editor.
  */
 import { isRenderDetailPath, renderArchiveReturn } from "@/lib/render/renderNavigation";
-export type ModoNuovaPianta = "disegno" | "documento" | "testo" | "sopralluogo";
+export type ModoNuovaPianta = "disegno" | "documento" | "testo" | "sopralluogo" | "modello";
 
 const BASE = "/azienda/planimetrie";
 const BASE_LEGACY = "/azienda/render/planimetrie";

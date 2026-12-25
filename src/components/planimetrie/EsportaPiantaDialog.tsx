@@ -12,7 +12,7 @@ import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
  */
 import { serializzaProgettoModificabile } from "@/lib/planimetrie/progettoModificabile";
 import { immaginePerPdf } from "@/lib/planimetrie/esporta/cartiglio";
-import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type Ref } from "react";
 import { datiCartiglioDaCollegamenti } from "@/lib/planimetrie/collegamenti";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -62,6 +62,15 @@ const FORMATI: Array<{ id: Formato; nome: string; nota: string; icona: typeof Fi
   { id: "png", nome: "Immagine PNG", nota: "Per WhatsApp, email e presentazioni", icona: FileImage },
 ];
 
+/** Le stesse uscite, raccolte per chi le riceve. */
+const GRUPPI_FORMATO: Array<{ nome: string; formati: Formato[] }> = [
+  { nome: "Per il cliente", formati: ["presentazione", "confronto-arredi", "png"] },
+  { nome: "Per il cantiere e il preventivo", formati: ["fascicolo", "pdf", "computo-pdf", "computo-csv"] },
+  { nome: "Per il tecnico", formati: ["dxf", "svg", "progetto"] },
+];
+/** Quelle che si possono sfogliare qui prima di scaricarle. */
+const SFOGLIABILI: readonly Formato[] = ["presentazione", "fascicolo", "confronto-arredi", "pdf", "computo-pdf"];
+
 function scarica(nome: string, dati: Uint8Array | Blob | string, tipo: string) {
   // Copia in un ArrayBuffer vero: un Uint8Array su SharedArrayBuffer non è un BlobPart.
   const parte: BlobPart = dati instanceof Uint8Array ? new Uint8Array(dati).buffer as ArrayBuffer : dati;
@@ -105,7 +114,7 @@ function AnteprimaFascicolo({ fascicolo, onSfoglia, bottone }: { fascicolo: Fasc
     </div>
     <PaginaPdfProgetto file={fascicolo.file} pagina={1} copertina/>
     <div className="space-y-2 border-t p-3">
-      {fascicolo.avvisi > 0 && <p className="rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">{t("Gli allegati da recuperare sono indicati nel PDF.")}</p>}
+      {fascicolo.avvisi > 0 && <p className="rounded-md bg-orange-50 px-2 py-1.5 text-xs text-orange-900 dark:bg-orange-950/30 dark:text-orange-200">{t("Gli allegati da recuperare sono indicati nel PDF.")}</p>}
       <Button ref={bottone} type="button" size="sm" variant="outline" className="w-full gap-1.5" onClick={onSfoglia}><BookOpen className="size-4"/>{t("Sfoglia il PDF")}</Button>
     </div>
   </div>;
@@ -234,10 +243,14 @@ export function EsportaPiantaDialog({
   const preliminare = fascicoloPdf && !controlloPdf.ok;
   const chiaveFascicolo = JSON.stringify([formato, !!permessi.canViewPreventivi, preliminare, preliminare && viste3DPreliminari,sorgenteLocale?.name, sorgenteLocale?.size, sorgenteLocale?.lastModified,effectiveCompany?.id, planimetriaId, versione, propostaId, modo, cliente, cantiere, renderDaIncludere, branding?.logo_url, azienda.data]);
   const pronto = fascicoloPdf && fascicolo?.chiave === chiaveFascicolo && fascicolo.documento === documento ? fascicolo : undefined;
-  const sfogliando = pronto && leggiFascicolo;
-  const chiudi = () => { setFascicolo(undefined); setLeggiFascicolo(false); setErroreEsportazione(""); onChiudi(); };
+  /** Il PDF guardato con «Vedi prima»: sta qui finché si legge, e «Scarica» dà proprio questo file. */
+  const [visto, setVisto] = useState<{ nome: string; file: Blob; pagine: number }>();
+  const inLettura = visto ?? (pronto && leggiFascicolo ? pronto : undefined);
+  const sfogliando = !!inLettura;
+  const chiudi = () => { setFascicolo(undefined); setLeggiFascicolo(false); setVisto(undefined); setErroreEsportazione(""); onChiudi(); };
   const tornaAlleOpzioni = () => {
     setLeggiFascicolo(false);
+    setVisto(undefined);
     requestAnimationFrame(() => apriLettura.current?.focus({ preventScroll: true }));
   };
 
@@ -403,7 +416,15 @@ export function EsportaPiantaDialog({
     }
   };
 
-  const esporta = async () => {
+  /** «Vedi prima»: lo stesso file che si scaricherebbe, aperto qui invece che salvato. */
+  const mostra = async (nome: string, dati: Uint8Array) => {
+    const { PDFDocument } = await import("pdf-lib");
+    const pagine = (await PDFDocument.load(dati)).getPageCount();
+    setVisto({ nome, pagine, file: new Blob([new Uint8Array(dati).buffer], { type: "application/pdf" }) });
+  };
+
+  const esporta = async (vediPrima = false) => {
+    if (visto) { scarica(visto.nome, visto.file, "application/pdf"); return; }
     if (confrontoArredi) {
       if (!sceltaConfronto || !selezioneComputo) return;
       setErroreEsportazione("");
@@ -412,7 +433,8 @@ export function EsportaPiantaDialog({
         const { confrontoArrediPdf } = await import("@/lib/planimetrie/confrontoArrediPdf");
         const dati = await confrontoArrediPdf(documento, { livelloId: sceltaConfronto.livelloId,
           propostaId: selezioneComputo, localeId: sceltaConfronto.localeId, versione });
-        scarica(nomeFile(titolo) + "-confronto-bagni.pdf", dati, "application/pdf");
+        if (vediPrima) await mostra(nomeFile(titolo) + "-confronto-bagni.pdf", dati);
+        else scarica(nomeFile(titolo) + "-confronto-bagni.pdf", dati, "application/pdf");
       } catch (e) { setErroreEsportazione(messaggioErrore(e)); }
       finally { setInCorso(false); }
       return;
@@ -422,9 +444,11 @@ export function EsportaPiantaDialog({
       setInCorso(true);
       setErroreEsportazione("");
       try {
-        const { scaricaComputoPlanimetria } = await import("@/lib/planimetrie/computoPlanimetriaExport");
+        const { scaricaComputoPlanimetria, preparaComputoPlanimetria, pdfComputoPlanimetria } = await import("@/lib/planimetrie/computoPlanimetriaExport");
         const fontiPrezzi = permessi.canViewPreventivi && effectiveCompany?.id ? await caricaFontiPrezzi(effectiveCompany.id, ["nuovo_tramezzo"]) : undefined;
-        await scaricaComputoPlanimetria(documento, { titolo, varianteId: selezioneComputo, versione, includiPrezzi: !!permessi.canViewPreventivi, modoImpianti: modoReti, fontiPrezzi }, formato === "computo-pdf" ? "pdf" : "csv");
+        const scelte = { titolo, varianteId: selezioneComputo, versione, includiPrezzi: !!permessi.canViewPreventivi, modoImpianti: modoReti, fontiPrezzi };
+        if (vediPrima) await mostra(`${nomeFile(titolo)}-computo-${selezioneComputo}-v${versione}.pdf`, await pdfComputoPlanimetria(preparaComputoPlanimetria(documento, scelte)));
+        else await scaricaComputoPlanimetria(documento, scelte, formato === "computo-pdf" ? "pdf" : "csv");
       } catch (errore) {
         setErroreEsportazione(messaggioErrore(errore));
       } finally {
@@ -443,7 +467,7 @@ export function EsportaPiantaDialog({
     }
     if (!controlloPdf.ok && !preliminare) { toast.error(tr("Verifica il documento prima di esportare la pianta.")); return; }
     if (!vista) { toast.error(tr("La pianta non ha niente da disegnare in questo stato.")); return; }
-    if (pronto) { scarica(pronto.nome, pronto.file, "application/pdf"); return; }
+    if (pronto) { if (vediPrima) setLeggiFascicolo(true); else scarica(pronto.nome, pronto.file, "application/pdf"); return; }
     setErroreEsportazione("");
     setInCorso(true);
     try {
@@ -453,7 +477,8 @@ export function EsportaPiantaDialog({
         const nome = `${nomeFile(titolo)}-${formato === "presentazione" ? "presentazione-cliente" : "fascicolo-completo"}${preliminare ? "-bozza-preliminare" : ""}-v${versione}.pdf`;
         const file = new Blob([new Uint8Array(r.dati).buffer], { type: "application/pdf" });
         setFascicolo({ documento, preliminare, chiave: chiaveFascicolo, nome, file, pagine: r.pagine, immaginiRender: r.immaginiRender, vistePiano3D: r.vistePiano3D, avvisi: r.avvisi });
-        scarica(nome, file, "application/pdf");
+        if (vediPrima) setLeggiFascicolo(true);
+        else scarica(nome, file, "application/pdf");
       } else if (formato === "pdf") {
         const cartiglio = (await cartiglioPerOra())!;
         const r = await preparaPdf(cartiglio);
@@ -465,6 +490,7 @@ export function EsportaPiantaDialog({
           variante && `${nomeFile(variante.nome).slice(0,55)}-${nomeFile(variante.id)}`, `v${versione}`].filter(Boolean).join("-");
         const nome = tavoleComparabili ? `${nomePdf}-${foglio}`
           : conProspetti ? `${nomePdf}-tavola-${foglio}` : `${nomePdf}${piuPiani && tuttiIPiani ? "-tutti-i-piani" : ""}-${foglio}-1-${r.scala}`;
+        if (vediPrima) return await mostra(`${nome}.pdf`, r.dati);
         scarica(`${nome}.pdf`,r.dati,"application/pdf");
         toast.success(r.fogli>1 ? tr("PDF pronto · {n} fogli", { n: r.fogli }) : tr("PDF pronto in scala 1:{scala}", { scala: String(r.scala ?? "") }));
       } else if (formato === "dxf") {
@@ -489,6 +515,8 @@ export function EsportaPiantaDialog({
     }
   };
 
+  const fermo = inCorso || allegando || (confrontoArredi ? !sceltaConfronto : computo ? !selezioneComputo : formato !== "progetto" && (!vista || (!preliminare && !controlloPdf.ok)));
+
   return (
     <Dialog open={aperto} onOpenChange={(v) => { if (!v && !inCorso && !allegando) chiudi(); }}>
       <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
@@ -498,29 +526,31 @@ export function EsportaPiantaDialog({
           <DialogDescription>{tr("Un fascicolo completo con disegni, informazioni e immagini, oppure una singola tavola in scala.")}</DialogDescription>
         </DialogHeader>
         <div key={sfogliando ? "fascicolo" : "opzioni"} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-        {sfogliando ? <SfogliaPdfProgetto file={pronto.file} pagine={pronto.pagine} torna={tornaAlleOpzioni}/> : <>
-        {!confrontoArredi && !computo && formato !== "progetto" && !controlloPdf.ok && <details className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        {inLettura ? <SfogliaPdfProgetto file={inLettura.file} pagine={inLettura.pagine} torna={tornaAlleOpzioni}/> : <>
+        {!confrontoArredi && !computo && formato !== "progetto" && !controlloPdf.ok && <details className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950">
           <summary className="cursor-pointer font-medium">{tr("{n} controlli da completare", { n: controlloPdf.problemi.length + controlloPdf.daVerificare.length })}</summary>
           <ElencoControlli controllo={controlloPdf} modifica={percorsoVerifiche ?? (planimetriaId ? percorsiPlanimetrie.modifica(planimetriaId) : undefined)}/>
         </details>}
-        {modifiche3DNonSalvate && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/35 dark:text-amber-100">{tr("Il PDF usa la versione {versione} salvata. Per includere le modifiche 3D in corso, salvale dal visore.", { versione: String(versione ?? "") })}</p>}
+        {modifiche3DNonSalvate && <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:border-orange-900 dark:bg-orange-950/35 dark:text-orange-100">{tr("Il PDF usa la versione {versione} salvata. Per includere le modifiche 3D in corso, salvale dal visore.", { versione: String(versione ?? "") })}</p>}
 
         <fieldset disabled={inCorso || allegando} className="grid gap-5 md:grid-cols-[1fr_1.1fr]">
           <div className="space-y-4">
             <div className="space-y-2">
-            <ToggleGroup type="single" value={formato} aria-label={tr("Formato")} aria-describedby={notaFormatoId} className="grid grid-cols-2 gap-1.5"
+            <ToggleGroup type="single" value={formato} aria-label={tr("Formato")} aria-describedby={notaFormatoId} className="grid grid-cols-2 items-stretch gap-1.5"
               onValueChange={v => {
                 if (!v) return;
                 setFormato(v as Formato); setErroreEsportazione("");
                 if ((v === "fascicolo" || v === "presentazione") && modo === "confronto") setModo("progetto");
               }}>
-              {FORMATI.map((f) => (
+              {GRUPPI_FORMATO.map(g => <Fragment key={g.nome}>
+                <p className="col-span-2 pt-1.5 text-xs font-medium text-muted-foreground first:pt-0">{tr(g.nome)}</p>
+                {FORMATI.filter(f => g.formati.includes(f.id)).map((f) => (
                 <ToggleGroupItem key={f.id} value={f.id} className="h-auto min-h-10 justify-start gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug
                   data-[state=on]:border-primary/50 data-[state=on]:bg-primary/10 data-[state=on]:text-primary motion-safe:active:scale-[.98]">
                   <f.icona className="size-4 shrink-0 text-primary" aria-hidden="true" />
                   <span>{tr(f.nome)}</span>
                 </ToggleGroupItem>
-              ))}
+              ))}</Fragment>)}
             </ToggleGroup>
             <p id={notaFormatoId} className="min-h-8 text-xs leading-snug text-muted-foreground">{tr(formatoCorrente.nota)}</p>
             </div>
@@ -707,11 +737,14 @@ export function EsportaPiantaDialog({
         {(inCorso || allegando) && faseFascicolo && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 aria-hidden className="size-4 motion-safe:animate-spin"/>{faseFascicolo}…
         </p>}
-        {preliminare && <p className="text-sm text-amber-800 dark:text-amber-200">{tr("Il fascicolo definitivo richiede il completamento delle verifiche. Puoi scaricare una bozza con le misure e i controlli ancora aperti.")}</p>}
+        {preliminare && <p className="text-sm text-orange-800 dark:text-orange-200">{tr("Il fascicolo definitivo richiede il completamento delle verifiche. Puoi scaricare una bozza con le misure e i controlli ancora aperti.")}</p>}
         {erroreEsportazione && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{erroreEsportazione}</p>}
         <DialogFooter className="flex-row flex-wrap justify-end gap-2 sm:space-x-0">
           <Button variant="outline" onClick={chiudi} disabled={inCorso || allegando}>{tr("Chiudi")}</Button>
-          <Button onClick={() => void esporta()} disabled={inCorso || allegando || (confrontoArredi ? !sceltaConfronto : computo ? !selezioneComputo : formato !== "progetto" && (!vista || (!preliminare && !controlloPdf.ok)))}>
+          {!sfogliando && SFOGLIABILI.includes(formato) && <Button variant="outline" onClick={() => void esporta(true)} disabled={fermo}>
+            <BookOpen className="mr-1.5 h-4 w-4" />{tr("Vedi prima")}
+          </Button>}
+          <Button onClick={() => void esporta()} disabled={fermo}>
             {inCorso ? <Loader2 className="mr-1.5 h-4 w-4 motion-safe:animate-spin" /> : <Download className="mr-1.5 h-4 w-4" />}
             {inCorso ? tr("Esportazione in corso…") : formato === "progetto" ? tr("Scarica progetto modificabile") : preliminare ? tr("Scarica bozza preliminare PDF") : tr("Scarica {nome}", { nome: tr(formatoCorrente.nome) })}
           </Button>

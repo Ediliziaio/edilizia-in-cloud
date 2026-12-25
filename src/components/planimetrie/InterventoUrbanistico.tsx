@@ -104,8 +104,8 @@ export function RiscontriCartografici({ cartografia, onCollega, fontiCollegate =
           </div>;
         })}
       </div>
-      {cartografia.esito === "discordante" && <p className="text-sm text-amber-800 dark:text-amber-200">{t("Il punto è vicino al confine tra Comuni. Verifica il perimetro della particella.")}</p>}
-      {cartografia.esito === "parziale" && <p className="text-sm text-amber-800 dark:text-amber-200">{t("Copertura parziale. Controlla la disponibilità delle singole tavole.")}</p>}
+      {cartografia.esito === "discordante" && <p className="text-sm text-orange-800 dark:text-orange-200">{t("Il punto è vicino al confine tra Comuni. Verifica il perimetro della particella.")}</p>}
+      {cartografia.esito === "parziale" && <p className="text-sm text-orange-800 dark:text-orange-200">{t("Copertura parziale. Controlla la disponibilità delle singole tavole.")}</p>}
       <p className="text-xs text-muted-foreground">{t("I riscontri riguardano il punto e il suo intorno. Controlla il perimetro della particella sulle tavole ufficiali.")}</p>
       {!!cartografia.strati?.length && <details className="text-sm">
         <summary className="cursor-pointer font-medium">{t("Tavole interrogate e disponibilità")}</summary>
@@ -149,7 +149,7 @@ export function EsitoInterventoUrbanistico({ quadro, intervento = INTERVENTO_INI
       <ul className="divide-y">{quadro.verifiche.map(v => <li key={v.titolo} className="space-y-1 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <p className="text-sm font-medium">{v.titolo}</p>
-          <Badge variant="outline" className={cn(v.stato === "Riscontro" ? "border-emerald-400/40 text-emerald-700 dark:text-emerald-300" : "border-amber-400/45 text-amber-800 dark:text-amber-200")}>
+          <Badge variant="outline" className={cn(v.stato === "Riscontro" ? "border-emerald-400/40 text-emerald-700 dark:text-emerald-300" : "border-orange-400/45 text-orange-800 dark:text-orange-200")}>
             {v.stato}
           </Badge>
         </div>

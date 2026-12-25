@@ -372,10 +372,10 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
           <ArrowRight className="mt-0.5 h-4 w-4 text-primary" aria-hidden="true" />
           <span><strong>{b.nuovo.nome}</strong> · {sup(areaPoligono(b.nuovo.contorno) / 10_000)}{b.prima && <span className="ml-1 text-muted-foreground">{t("(prima {nome})", { nome: String(b.prima.nome ?? "") })}</span>}</span>
         </div>
-        {!!b.daPosizionare.length && <p className="mt-2 text-xs text-amber-800 dark:text-amber-200">{t("Da posizionare sulla pianta · {daPosizionare}", { daPosizionare: b.daPosizionare.join(", ") })}</p>}
+        {!!b.daPosizionare.length && <p className="mt-2 text-xs text-orange-800 dark:text-orange-200">{t("Da posizionare sulla pianta · {daPosizionare}", { daPosizionare: b.daPosizionare.join(", ") })}</p>}
       </section>)}
-      {!!localiDaRivedere.length && <p role="status" className="rounded-lg border border-amber-200 p-3 text-sm text-amber-800 dark:text-amber-200">{t("Spostamento da rivedere su {localiDaRivedere}. Controlla i locali della variante prima di portare i costi nel computo.", { localiDaRivedere: localiDaRivedere.join(", ") })}</p>}
-      {!!studio.paretiDaRiscontrare.length && <p role="status" className="rounded-lg border border-amber-200 p-3 text-sm text-amber-800 dark:text-amber-200">
+      {!!localiDaRivedere.length && <p role="status" className="rounded-lg border border-orange-200 p-3 text-sm text-orange-800 dark:text-orange-200">{t("Spostamento da rivedere su {localiDaRivedere}. Controlla i locali della variante prima di portare i costi nel computo.", { localiDaRivedere: localiDaRivedere.join(", ") })}</p>}
+      {!!studio.paretiDaRiscontrare.length && <p role="status" className="rounded-lg border border-orange-200 p-3 text-sm text-orange-800 dark:text-orange-200">
         {t(studio.paretiDaRiscontrare.length===1 ? "{n} parete portante da riscontrare." : "{n} pareti portanti da riscontrare.", { n: studio.paretiDaRiscontrare.length })}{" "}
         {onFascicolo && <button type="button" onClick={()=>onFascicolo("progetto:"+variante)} className="font-medium underline underline-offset-2">{t("Apri il fascicolo")}</button>}
       </p>}
@@ -397,7 +397,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
                 </tr>
                 {datePrezzi.some(Boolean) && <tr><th scope="row" className="px-4 py-3 text-left font-medium">{t("Data dei prezzi")}</th>
                   {datePrezzi.map((d,i) => <td key={i} className="px-3 py-3 text-sm">{d ? testoDataPrezzi(d) : "—"}
-                    {!!daAggiornare[i].length && <span className="block text-xs font-medium text-amber-800 dark:text-amber-200">{daAggiornare[i].length === 1 ? t("Prezzi da aggiornare · 1 voce") : t("Prezzi da aggiornare · {n} voci", { n: daAggiornare[i].length })}</span>}</td>)}
+                    {!!daAggiornare[i].length && <span className="block text-xs font-medium text-orange-800 dark:text-orange-200">{daAggiornare[i].length === 1 ? t("Prezzi da aggiornare · 1 voce") : t("Prezzi da aggiornare · {n} voci", { n: daAggiornare[i].length })}</span>}</td>)}
                   <td className="px-3 py-3 text-muted-foreground">—</td>
                 </tr>}
               </tbody>
@@ -405,7 +405,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
           </div>
           {altro && confronto !== "fatto" && <ConfrontoImpiantiStudio prima={quotate} dopo={quotateAltro} nomePrima={nome(variante)} nomeDopo={nome(confronto)} prezzi={puoLeggerePrezzi} />}
           {puoLeggerePrezzi && costiParziali && <p className="border-t px-4 py-2 text-xs text-muted-foreground">{t("La differenza economica si calcola quando entrambe le soluzioni hanno quantità e prezzi completi.")}</p>}
-          {daAggiornare.some(d => d.length) && <div role="status" className="border-t px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
+          {daAggiornare.some(d => d.length) && <div role="status" className="border-t px-4 py-2 text-xs text-orange-900 dark:text-orange-200">
             <p className="font-medium">{t("Il listino è cambiato dopo la data dei prezzi: riguarda queste voci.")}</p>
             <ul className="mt-1 space-y-0.5">{[...new Map(daAggiornare.flat().map(d => [d.id, d])).values()].slice(0, 6).map(d =>
               <li key={d.id}>{d.descrizione}: {euro().format(d.prima)} → {euro().format(d.oggi)} · {d.fonte}</li>)}</ul>
@@ -424,7 +424,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
               </div>)}
             </div>
           </details>}
-          {(studio.scalaIncerta || studio.sovrapposti.length>0) && <div role="status" className="border-t border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+          {(studio.scalaIncerta || studio.sovrapposti.length>0) && <div role="status" className="border-t border-orange-200 bg-orange-50 p-3 text-xs text-orange-950">
             {studio.scalaIncerta && <p>{t("Scala o perimetri da verificare. Le superfici sono indicative.")}</p>}
             {studio.sovrapposti.map(s=><p key={s}>{t("Perimetri sovrapposti · {s}", { s: String(s ?? "") })}</p>)}
           </div>}
@@ -438,7 +438,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
               <option value="rifacimento">{t("Rifacimento delle reti rappresentate")}</option>
             </UniformSelect>
           </label>
-          {primoRiscontroDwg && <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950" role="status">
+          {primoRiscontroDwg && <p className="rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 text-xs text-orange-950" role="status">
             {riscontriDwgAperti.length === 1 ? t("Un locale del computo ha un riscontro DWG aperto.") : t("{n} riscontri DWG aperti sui locali del computo.", { n: riscontriDwgAperti.length })}{" "}
             <Link className="font-medium underline underline-offset-2" to={`/azienda/planimetrie/${planimetriaId}?${new URLSearchParams({
               versione: String(versione), sezione: "verifica", livello: primoRiscontroDwg.livello.id, riscontroDwg: primoRiscontroDwg.riscontro.id,
@@ -473,7 +473,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
                   {puoCorreggerePrezzi && <CorreggiPrezzoLavorazione companyId={companyId} riga={r} />}
                   {percorso && <Link to={percorso} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t("Vedi sulla pianta")}</Link>}</div>
                 <p className="whitespace-nowrap text-right text-xs tabular-nums">
-                  {r.quantita === null ? (puoComputo && onVarianteSalvata ? <button type="button" className="text-amber-800 underline dark:text-amber-200" onClick={() => setVoceAttiva(r)}>{t("Da completare · {unita}", { unita: r.unita })}</button> : <span className="text-amber-800 dark:text-amber-200">{t("Da completare · {unita}", { unita: r.unita })}</span>) : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
+                  {r.quantita === null ? (puoComputo && onVarianteSalvata ? <button type="button" className="text-orange-800 underline dark:text-orange-200" onClick={() => setVoceAttiva(r)}>{t("Da completare · {unita}", { unita: r.unita })}</button> : <span className="text-orange-800 dark:text-orange-200">{t("Da completare · {unita}", { unita: r.unita })}</span>) : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
                 </p>
               </li>;})}
                 </ul>
@@ -481,11 +481,11 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
             </div>
           </> : <p className="text-sm text-muted-foreground">{t("La variante non contiene ancora lavorazioni misurabili.")}</p>}
           {errore && <p role="alert" className="text-sm text-destructive">{errore}</p>}
-          {aperte && <p className="text-xs text-amber-800 dark:text-amber-200">{t("Computo preliminare ·")} {onFascicolo ? <button type="button" onClick={()=>onFascicolo("progetto:"+variante)} className="underline underline-offset-2">{t("verifiche aperte nel fascicolo")}</button> : t("verifiche urbanistiche aperte")}</p>}
+          {aperte && <p className="text-xs text-orange-800 dark:text-orange-200">{t("Computo preliminare ·")} {onFascicolo ? <button type="button" onClick={()=>onFascicolo("progetto:"+variante)} className="underline underline-offset-2">{t("verifiche aperte nel fascicolo")}</button> : t("verifiche urbanistiche aperte")}</p>}
           {versioniRiprese[chiaveComputo] && <p className="text-xs text-muted-foreground">{t("Prezzi e correzioni ripresi dal computo della planimetria v{valore}.", { valore: String(versioniRiprese[chiaveComputo] ?? "") })}</p>}
           {prezziComputo.data && <p role="status" className="text-xs text-muted-foreground">
             {prezziComputo.data.fontePlanimetria?.prezziAl ? t("Computo con prezzi al {data}", { data: dataItaliana(prezziComputo.data.fontePlanimetria.prezziAl) }) : t("Computo con prezzi senza data")}
-            {!!computoDaAggiornare.length && <span className="font-medium text-amber-800 dark:text-amber-200"> · {computoDaAggiornare.length === 1 ? t("prezzi da aggiornare: 1 voce oggi ha un altro prezzo nel listino") : t("prezzi da aggiornare: {n} voci oggi hanno un altro prezzo nel listino", { n: computoDaAggiornare.length })}</span>}
+            {!!computoDaAggiornare.length && <span className="font-medium text-orange-800 dark:text-orange-200"> · {computoDaAggiornare.length === 1 ? t("prezzi da aggiornare: 1 voce oggi ha un altro prezzo nel listino") : t("prezzi da aggiornare: {n} voci oggi hanno un altro prezzo nel listino", { n: computoDaAggiornare.length })}</span>}
           </p>}
           {versione>1 && <details className="rounded-lg border p-2 text-xs" onToggle={e=>setMostraRevisioni(e.currentTarget.open)}>
             <summary className="cursor-pointer font-medium">{t("Variazioni delle quantità tra revisioni")}</summary>

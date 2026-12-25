@@ -107,7 +107,7 @@ export function AnalisiTavolaImportata({ lettura, ritaglioApplicato, puoRitaglia
       scalaDiscordante={scalaRasterHvacDiscordante(tavola)} evidenza={evidenza} onEvidenza={onEvidenza} />}
     {tavola.tipo === "composita" && <>
       <p className="flex items-start gap-2 rounded-lg border bg-muted/25 p-3 text-xs leading-relaxed text-muted-foreground">
-        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />
         {t("Verifica le quote minute e le aperture sul PDF o sul DWG originale. Imposta la scala nell’editor a partire da una quota leggibile.")}
       </p>
       {puoRitagliare && <Button type="button" size="sm" className="gap-2" onClick={() => onRitaglia(tavola.area)}>
@@ -186,14 +186,14 @@ function RiscontriHvac({ dati, etichetteLette, scalaDiscordante, evidenza, onEvi
           <button type="button" aria-pressed={evidenza === zona} onClick={() => onEvidenza(evidenza === zona ? null : zona)}
             className={cn("flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               evidenza === zona && "bg-primary/10")}>
-            <span className="min-w-0 break-words">{nome || t("Ambiente da identificare")}{(ripetute.get(nome) ?? 0) > 1 && <span className="text-amber-700 dark:text-amber-400"> · {t("Etichetta ripetuta")}</span>}</span>
+            <span className="min-w-0 break-words">{nome || t("Ambiente da identificare")}{(ripetute.get(nome) ?? 0) > 1 && <span className="text-orange-700 dark:text-orange-400"> · {t("Etichetta ripetuta")}</span>}</span>
             <span className="shrink-0 font-medium tabular-nums">{formato().format(cfm)} CFM</span>
           </button>
         </li>)}
       </ul>
     </details>}
     <p className="flex items-start gap-2 rounded-lg border bg-muted/25 p-3 text-xs leading-relaxed text-muted-foreground">
-      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden="true" />
       <span>{dati.sigleDaVerificare > 0 && `${t("{n} sigle di sezione da ricontrollare.", { n: dati.sigleDaVerificare })} `}{
         dati.scalaScritta && `${t("Scala stampata {scalaScritta}.", { scalaScritta: String(dati.scalaScritta ?? "") })} `
       }{scalaDiscordante ? `${t("La foto mostra una possibile differenza di scala tra i due assi.")} ` : ""}{t("Verifica scala, collegamenti e quote di posa sulla tavola tecnica prima di ricavare le quantità.")}</span>

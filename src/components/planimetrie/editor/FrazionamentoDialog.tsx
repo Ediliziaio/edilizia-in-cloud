@@ -136,7 +136,7 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
         </fieldset>
         <div className="flex flex-col gap-3">
           {locale && <div className="overflow-hidden rounded-xl border bg-slate-50"><Disegno locale={locale} parti={geometria?.parti ?? []} tagli={esito?.tagli ?? []} nonValido={!geometria} /></div>}
-          {esito?.ok === false && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">{esito.motivo}</p>}
+          {esito?.ok === false && <p role="status" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-950">{esito.motivo}</p>}
           {provaValida && <Button type="button" variant="outline" size="sm" disabled={occupato} onClick={() => {
             setAsse(provaValida.asse); setPosizioni(provaValida.percentuali.map(String)); setScelto(undefined);
           }}>{t("Applica un taglio senza collisioni")}</Button>}
@@ -146,10 +146,10 @@ export function FrazionamentoDialog({ base, companyId, localeIniziale, scalaDaVe
             </div>)}
             <div className="flex items-center justify-between gap-2"><dt>{t("Ingombro dei tramezzi")}</dt><dd className="tabular-nums">{mq(geometria.superficieMuri)} m²</dd></div>
           </dl>}
-          {!!verificaSuperfici.length && <ul className="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          {!!verificaSuperfici.length && <ul className="space-y-1 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-950">
             {verificaSuperfici.map(v => <li key={v.localeId}>{v.oggetto} · {v.messaggio} ({v.valore} / {v.richiesto})</li>)}
           </ul>}
-          {stima && <p className="text-xs text-amber-800">{t("Scala o perimetro da verificare. Le superfici restano stimate.")}</p>}
+          {stima && <p className="text-xs text-orange-800">{t("Scala o perimetro da verificare. Le superfici restano stimate.")}</p>}
         </div>
       </div>
       {companyId && <fieldset className="space-y-2 rounded-lg border bg-muted/25 p-3" disabled={occupato}>

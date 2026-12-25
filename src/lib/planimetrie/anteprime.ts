@@ -41,7 +41,8 @@ export function vistaPerAnteprima(documento: Planimetria, livelloId?: string, am
 
 export function creaAnteprimaPianta(documento: Planimetria, livelloId?: string, ambito = "fatto"): AnteprimaPianta {
   const vista = vistaPerAnteprima(documento,livelloId,ambito);
-  const { svg } = esportaSvg(vista, { stile: "presentazione", scala: 50, quoteAutomatiche: false, etichetteLocali: false, margineMm: 5 });
+  // In piccolo le quote sono righe illeggibili che rimpiccioliscono il disegno: restano nella pianta.
+  const { svg } = esportaSvg({ ...vista, quote: [] }, { stile: "presentazione", scala: 50, quoteAutomatiche: false, etichetteLocali: false, margineMm: 3 });
   return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, piano: vista.livello, stanze: vista.locali.length, superficie: vista.locali.reduce((s, l) => s + (l.superficieMq ?? 0), 0), piani: documento.livelli.length };
 }
 

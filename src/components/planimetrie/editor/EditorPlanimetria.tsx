@@ -10,6 +10,8 @@ import { ProspettiInterniDialog } from "../ProspettiInterniDialog";
 import { pianiProspetto } from "@/lib/planimetrie/prospetti";
 import { ricordaVista, vistaRicordata } from "@/lib/planimetrie/vistaRicordata";
 import { CompletezzaPiantaDialog } from "./CompletezzaPiantaDialog";
+import { IndicatoreDaSistemare } from "./DaSistemare";
+import { vociDelDisegno, type VoceDaSistemare } from "@/lib/planimetrie/daSistemare";
 import { DimensionamentoCasaDialog } from "../DimensionamentoCasaDialog";
 import { contestoCalcoliCasa, salvaCalcoliCasa } from "@/lib/planimetrie/dimensionamentoCasa";
 import { RilievoGuidatoDialog } from "./RilievoGuidatoDialog";
@@ -831,10 +833,10 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     }
     const disegno = riquadroDi(ps);
     if (!disegno) return null;
-    // margine: le porte aperte verso fuori sporgono dalla pianta
+    // margine: le porte aperte verso fuori sporgono dalla pianta, mai più di un'anta (una vetrata larga ne ha più d'una)
     // (sullo schermo stretto se ne tiene poco più di mezza: con tutta, la pianta restava piccola)
     const posto = misuraPosto() ?? { ...dimensioniRef.current, x: 0, y: 0, coperto: 0 };
-    const margine = 25 + (posto.w < FOGLIO_STRETTO ? 0.6 : 1) * Math.max(0, ...piantaDaInquadrare.aperture.map((a) => a.larghezza));
+    const margine = 25 + (posto.w < FOGLIO_STRETTO ? 0.6 : 1) * Math.min(110, Math.max(0, ...piantaDaInquadrare.aperture.map((a) => a.larghezza)));
     return { disegno, camera: cameraTuttaScoperta(disegno, margine, posto) };
   }, [misuraPosto]);
   const inquadra = useCallback((piantaDaInquadrare: Pianta) => {
@@ -2244,6 +2246,32 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
     vaiAlPiano(doc.livelli[0].id, doc);
   };
 
+  // ─── cosa manca o non torna: un clic porta al punto, anche su un altro piano ───
+  const vociDaSistemare = useMemo(() => vociDelDisegno(documento, dati.ambito, dati.problemi), [documento, dati]);
+  const vaiAlPunto = (oggetto: Selezione | null) => {
+    if (!oggetto) return;
+    setStrumento("seleziona");
+    setGruppo(C.gruppoVuoto());
+    setPiantaRipiegata(false);
+    setSelezione(oggetto);
+    const punto = riquadroSelezione(oggetto, stato.current.pianta, stato.current.dati.locali);
+    if (!punto) return;
+    const { w, h } = dimensioniRef.current;
+    // Il pannello può aprirsi col clic: il posto si misura a disegno fatto. Mai più vicino di così: attorno all'oggetto serve la stanza.
+    requestAnimationFrame(() => {
+      const vicina = cameraAdattata(punto, 260, { w: Math.max(200, w - (misuraPosto()?.coperto ?? 0)), h });
+      setCamera(vicina);
+    });
+  };
+  const vaiASistemare = (v: VoceDaSistemare) => {
+    if (!v.oggetto) return;
+    const oggetto = v.oggetto;
+    if (!v.livelloId || v.livelloId === (livelloId ?? documento.livelli[0]?.id)) return vaiAlPunto(oggetto);
+    vaiAlPiano(v.livelloId, documento, vista === "progetto" ? propostaId : undefined);
+    // «Vedi tutta la pianta» del cambio piano parte per primo.
+    setTimeout(() => vaiAlPunto(oggetto), 60);
+  };
+
   // ─── alternative di progetto ──────────────────────────────────────────────
   const livelloCorrente = documento.livelli.find((l) => l.id === livelloId) ?? documento.livelli[0];
   const tavolaDwg = livelloCorrente?.tavolaDwg;
@@ -2566,7 +2594,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       setConfrontoAperto(apri);
     }}>
     <ScanSearch aria-hidden="true" /> {!telefono && !compatto && (conFoto ? tr("Foto e verifiche") : tr("Verifiche"))}
-    {controlliAperti > 0 && <span aria-hidden="true" className={cn("rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums text-amber-900", telefono && "absolute -right-1 -top-1")}>{controlliAperti}</span>}
+    {controlliAperti > 0 && <span aria-hidden="true" className={cn("rounded-full bg-orange-100 px-1.5 text-[11px] font-semibold tabular-nums text-orange-900", telefono && "absolute -right-1 -top-1")}>{controlliAperti}</span>}
   </Button>;
   const pulsanteLavori = puoAprireLavori && selezione?.tipo==="locale" &&
     dati.locali.some(l=>l.id===selezione.id && eAmbienteInterno(l)) &&
@@ -2574,7 +2602,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
   const bottoneGuida = !sola && !ambitoComputo && <Button type="button" size="sm" variant={guidata ? "secondary" : unaRiga ? "ghost" : "outline"}
             className={cn("min-h-10 shrink-0 px-2", unaRiga && "min-h-9")} disabled={bloccoChat} aria-pressed={guidata} aria-label={guidata ? tr("Tutti gli strumenti") : tr("Guida")}
             onClick={() => { setGuidata(v => !v); setAltroAperto(false); setStrumento("seleziona"); }}>
-            <SlidersHorizontal /> {guidata ? (telefono ? tr("Strumenti") : tr("Tutti gli strumenti")) : tr("Guida")}
+            <SlidersHorizontal /> {guidata ? (telefono ? tr("Strumenti") : tr("Tutti gli strumenti")) : <span className={cn(unaRiga && "max-[900px]:sr-only")}>{tr("Guida")}</span>}
           </Button>;
   const comandiPianta = (
     <fieldset disabled={bloccoChat} className={cn("flex min-w-0 flex-wrap items-center gap-1.5", unaRiga && "flex-1 gap-1 [&_button]:px-2", telefono && "[&_button]:gap-1.5 [&_button]:px-2")} aria-label={tr("Piano e visualizzazione")}>
@@ -2897,7 +2925,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
       )}
 
       {scalaDaRiscontrare && !(confrontoAperto && !chatAperta && documento.letturaDocumento) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
           <span>{tr("Prima di fidarti delle misure, conferma la scala: basta una lunghezza che conosci.")}</span>
           <Button size="sm" variant="outline" onClick={apriRiscontroScala} disabled={bloccoChat || !livelloCorrente.fatto.muri.length}>{tr("Verifica scala del modello")}</Button>
         </div>
@@ -3109,7 +3137,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             }}>{tr("Conserva il tratto esistente")}</Button>
           </section>}
           {strumento === "demolizioni" && vista === "progetto" && !bloccoChat && sovrapposizioni.demolizioni && (
-            <section aria-label={tr("Demolizioni da confermare")} className="absolute bottom-2 left-2 right-2 z-[1] w-auto max-w-xl space-y-1 rounded-md border border-amber-200 bg-background px-2 py-1.5 text-xs shadow-md">
+            <section aria-label={tr("Demolizioni da confermare")} className="absolute bottom-2 left-2 right-2 z-[1] w-auto max-w-xl space-y-1 rounded-md border border-orange-200 bg-background px-2 py-1.5 text-xs shadow-md">
               <div className="flex flex-wrap items-center gap-1.5">
                 <p role="status" className="mr-auto font-medium">
                   {tr(sovrapposizioni.demolizioni.daSegnare.length === 1 ? "{n} tratto selezionato" : "{n} tratti selezionati", { n: sovrapposizioni.demolizioni.daSegnare.length })}
@@ -3193,7 +3221,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
           {confrontoScarico && vistaDifferenzeChat && <div aria-label={tr("Confronto dello scarico")} className="absolute left-3 top-9 max-w-[90%] space-y-1 rounded-lg border bg-background/95 p-2.5 text-xs shadow-sm">
             <p className="font-semibold">{tr("Percorso dello scarico")}</p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-amber-700" />{tr("Prima")}</span>
+              <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-orange-700" />{tr("Prima")}</span>
               <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-emerald-700" />{tr("Proposta")}</span>
             </div>
           </div>}
@@ -3211,6 +3239,14 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-[#0f766e]" />{tr("Modifiche")}</span>
             </div>}
             {confrontoVisteChat}
+          </div>}
+
+          {!vuota && !chatAperta && !calibra && !(telefono && selezione) && strumento !== "demolizioni" && !pannelloTracciati
+            && !(pareteSelezionata && muroDaConservare(pianta, pareteSelezionata)) && <div className="absolute bottom-2 left-2 z-[1]">
+            <IndicatoreDaSistemare voci={vociDaSistemare} onVai={vaiASistemare} telefono={telefono}
+              onScala={scalaDaRiscontrare && livelloCorrente.fatto.muri.length ? apriRiscontroScala : undefined}
+              stimate={C.contaStimate(pianta, vista)} onStimate={() => vaiAlPunto(C.prossimaStimata(pianta, vista))}
+              onCompletezza={strumentiVisibili ? () => setCompletezzaAperta(true) : undefined} />
           </div>}
 
           {/* Col pannello aperto il foglio del telefono è basso: «Annulla» passa nel pannello, si ingrandisce con due dita. */}
@@ -3274,7 +3310,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
               {C.quantiNelGruppo(gruppo) > 0 ? (
                 <PannelloGruppo gruppo={gruppo} onAzione={azioneGruppo} />
               ) : (
-                <PannelloDettagli pianta={pianta} dati={dati} sottotetto={sottotetto} latiModificabili={latiModificabili} vista={vista} selezione={selezione} azioni={azioni} focusNome={selezione?.tipo === "locale" && selezione.id === stanzaNuova} essenziale={sola} puoEliminare={!sola} solaLettura={soloVista === true} pavimentoComune={pavimentoComune} />
+                <PannelloDettagli daSistemare={vociDaSistemare} onDaSistemare={vaiASistemare} pianta={pianta} dati={dati} sottotetto={sottotetto} latiModificabili={latiModificabili} vista={vista} selezione={selezione} azioni={azioni} focusNome={selezione?.tipo === "locale" && selezione.id === stanzaNuova} essenziale={sola} puoEliminare={!sola} solaLettura={soloVista === true} pavimentoComune={pavimentoComune} />
               )}
             </>}
           </aside>
@@ -3363,7 +3399,7 @@ export default function EditorPlanimetria({ impiantiIniziali = false, companyId,
             </div>
             {/* «Chiudi» sta a destra della prima voce, che gli lascia il posto. */}
             <div className={cn(!pulsanteLavori && "[&>div>:first-child]:flow-root [&>fieldset>div>:first-child]:flow-root")}>
-              <PannelloDettagli pianta={pianta} dati={dati} sottotetto={sottotetto} latiModificabili={latiModificabili} vista={vista} selezione={selezione} azioni={azioni} essenziale puoEliminare={!sola} solaLettura={soloVista === true} pavimentoComune={pavimentoComune} />
+              <PannelloDettagli daSistemare={vociDaSistemare} onDaSistemare={vaiASistemare} pianta={pianta} dati={dati} sottotetto={sottotetto} latiModificabili={latiModificabili} vista={vista} selezione={selezione} azioni={azioni} essenziale puoEliminare={!sola} solaLettura={soloVista === true} pavimentoComune={pavimentoComune} />
             </div>
           </>}
         </div>

@@ -59,12 +59,12 @@ export function TotaleLavori({ documento, proposta, ambito, companyId, onLavori,
         <ul className="divide-y border-y" aria-label={t("Lavori per fase")}>
           {dettaglio.fasi.map((f) => <li key={f.nome} className="flex items-baseline justify-between gap-3 py-1.5">
             <span className="min-w-0">{t(f.nome)}{f.daCompletare > 0 &&
-              <span className="text-xs text-amber-800 dark:text-amber-300"> · {t("{n} da completare", { n: f.daCompletare })}</span>}</span>
+              <span className="text-xs text-orange-800 dark:text-orange-300"> · {t("{n} da completare", { n: f.daCompletare })}</span>}</span>
             <span className="shrink-0 tabular-nums">{f.importo === null ? "—" : euro(f.importo)}</span>
           </li>)}
         </ul>
         {dettaglio.aParte !== null && <p className="text-xs text-muted-foreground">{t("Opere a parte, fuori dal totale: {importo}", { importo: euro(dettaglio.aParte) })}</p>}
-        {dettaglio.mancanti.length > 0 && <div className="rounded-md bg-amber-50 p-2 text-xs text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+        {dettaglio.mancanti.length > 0 && <div className="rounded-md bg-orange-50 p-2 text-xs text-orange-950 dark:bg-orange-950/30 dark:text-orange-100">
           <p className="font-medium">{t(dettaglio.mancanti.length === 1
             ? "1 lavoro non ha ancora un prezzo o una misura certa: il totale non lo comprende."
             : "{n} lavori non hanno ancora un prezzo o una misura certa: il totale non li comprende.", { n: dettaglio.mancanti.length })}</p>

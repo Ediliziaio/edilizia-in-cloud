@@ -28,7 +28,7 @@ export function StatoVerificaDocumento({ documento, modifica }: { documento: Pla
   const t = useT();
   const c = useMemo(() => controlloPrimaDellUso(documento, "computo"), [documento]);
   if (!documento.letturaDocumento && c.ok) return null;
-  return <section aria-label={t("Controllo prima di utilizzare la pianta")} className={`rounded-xl border p-3 text-sm ${c.ok ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-amber-200 bg-amber-50 text-amber-950"}`}>
+  return <section aria-label={t("Controllo prima di utilizzare la pianta")} className={`rounded-xl border p-3 text-sm ${c.ok ? "border-emerald-200 bg-emerald-50 text-emerald-950" : "border-orange-200 bg-orange-50 text-orange-950"}`}>
     <div className="flex flex-wrap items-center justify-between gap-2"><p className="flex items-center gap-2 font-semibold">{c.ok ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}{c.ok ? t("Documento verificato su questo disegno") : t("{n} controlli da completare", { n: c.daVerificare.length + c.problemi.length })}</p>{modifica && !c.ok && <Button size="sm" variant="outline" asChild><Link to={modifica}>{t("Confronta e verifica")}</Link></Button>}</div>
     <p className="mt-1 text-xs">{c.ok ? t("Le conferme sono salvate con la pianta. Se cambia la geometria interessata, il controllo si riapre.") : c.prontoPerRender ? t("Vista 3D e render pronti. Completa i controlli tecnici per computo e PDF definitivo.") : t("Completa le verifiche per 3D, render, computo e PDF definitivo. Puoi modificare la pianta e scaricare il fascicolo come bozza preliminare.")}</p>
     {!c.ok && <ElencoControlli controllo={c} modifica={modifica}/>}
@@ -40,5 +40,5 @@ export function ControlloUsoBloccato({ documento, uso, modifica }: { documento: 
   const t = useT();
   const c = controlloPrimaDellUso(documento, uso);
   if (c.ok) return null;
-  return <div role="alert" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><h3 className="font-semibold">{t("Prima di {uso}, verifica il documento", { uso: t(NOMI_USO_PIANTA[uso]) })}</h3><ElencoControlli controllo={c} modifica={modifica}/>{modifica && <Button asChild size="sm" variant="outline"><Link to={modifica}>{documento.letturaDocumento ? t("Apri confronto foto e pianta") : t("Apri editor")}</Link></Button>}</div>;
+  return <div role="alert" className="space-y-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950"><h3 className="font-semibold">{t("Prima di {uso}, verifica il documento", { uso: t(NOMI_USO_PIANTA[uso]) })}</h3><ElencoControlli controllo={c} modifica={modifica}/>{modifica && <Button asChild size="sm" variant="outline"><Link to={modifica}>{documento.letturaDocumento ? t("Apri confronto foto e pianta") : t("Apri editor")}</Link></Button>}</div>;
 }

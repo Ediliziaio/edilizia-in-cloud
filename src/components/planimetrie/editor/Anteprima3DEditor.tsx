@@ -108,7 +108,7 @@ export function Anteprima3DEditor({ documento, livelloId, propostaId, vista, fas
         <span className="font-medium">{misura.nome} · {misura.misura}</span>
         <span className="text-muted-foreground"> · {t(nomeOrigine(misura.origine, misura.nuovo))}</span>
       </p>}
-      {scalaDaVerificare && <span className="text-amber-800 dark:text-amber-300">{t("Scala da verificare")}</span>}
+      {scalaDaVerificare && <span className="text-orange-800 dark:text-orange-300">{t("Scala da verificare")}</span>}
       {arredo && localeArredo && <Button type="button" size="sm" variant="ghost" className="ml-auto h-6 gap-1 px-1.5 text-xs"
         onClick={() => visore.current?.inquadraArredo(arredo.id)} aria-label={t("Inquadra arredo")}><Focus className="size-3.5" aria-hidden="true" />{t("Inquadra")}</Button>}
     </footer>}

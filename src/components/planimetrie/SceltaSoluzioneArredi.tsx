@@ -91,7 +91,7 @@ function ConfrontoStanza({ documento, livelloId, propostaId, localeId, versione,
         {immagini[s.stile] && immagini[s.stile]!=="errore" ? <img src={immagini[s.stile]} alt={t("Vista 3D {stile}",{stile:s.nome})} className="w-full max-w-xs rounded border" width={320} height={200}/> :
           <span className="block text-muted-foreground">{immagini[s.stile]==="errore"?t("Anteprima 3D non disponibile"):t("Preparazione anteprima 3D…")}</span>}
         <span className="block">{s.aggiunti.join(", ") || t("Nessun arredo da aggiungere.")}</span>
-        {s.saltati.length>0 && <span className="block text-amber-800">{t("Da completare")} · {s.saltati.join(", ")}</span>}
+        {s.saltati.length>0 && <span className="block text-orange-800">{t("Da completare")} · {s.saltati.join(", ")}</span>}
       </div>
     </label>)}
     {selezione?.avvisi.map(v=><p className="text-xs text-muted-foreground" key={v}>{t(v)}</p>)}
