@@ -69,7 +69,7 @@ export function IvaMistaPrezzoManuale({ value, onChange }: Props) {
             </div>
           </div>
           {risultato.error ? (
-            <p className="text-xs font-medium text-amber-700">{t(risultato.error)}</p>
+            <p className="text-xs font-medium text-allerta-700">{t(risultato.error)}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
               {t("Imponibile {net} + IVA {vat}", { net: risultato.net.toFixed(2), vat: risultato.vat.toFixed(2) })}

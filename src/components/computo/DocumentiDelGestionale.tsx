@@ -146,7 +146,7 @@ export function DocumentiDelGestionale({ companyId, mostraImporti, onScelto, sol
             <li key={`${d.tipo}-${d.id}`}>
               <button type="button" disabled={scelta.isPending} onClick={() => scegli(d)} aria-label={tr("Importa da {tipo} {titolo}", { tipo: String(d.tipo ?? ""), titolo: String(d.titolo ?? "") })}
                 className="group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none disabled:opacity-60">
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${d.tipo === "computo" ? "bg-sky-100 text-sky-700" : "bg-amber-100 text-amber-700"}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${d.tipo === "computo" ? "bg-sky-100 text-sky-700" : "bg-allerta-100 text-allerta-700"}`}>
                   <Icona className="h-4 w-4" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">

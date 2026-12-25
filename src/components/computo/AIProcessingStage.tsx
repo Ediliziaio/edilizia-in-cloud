@@ -286,7 +286,7 @@ export function AIProcessingStage({ status, progress, error, onRetry, onRetryRea
               ease: "easeOut",
             }}
           >
-            <Sparkles className="h-3 w-3 text-amber-400" fill="currentColor" />
+            <Sparkles className="h-3 w-3 text-allerta-400" fill="currentColor" />
           </motion.div>
         ))}
       </div>
@@ -378,7 +378,7 @@ export function AIProcessingStage({ status, progress, error, onRetry, onRetryRea
               <span className="text-orange-500 font-medium">{" "}{t("· quasi pronto…")}</span>
             )}
             {isOvertime && (
-              <span className="text-amber-600 font-medium">
+              <span className="text-allerta-600 font-medium">
                 {" "}{t("· ancora qualche secondo…")}
               </span>
             )}

@@ -183,7 +183,7 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
           try{await salva({ ...analisi, voci: { ...analisi.voci, [composizione.voce.id]: risorse } }, composizione.versione);setComposizione(null);setDettaglioAperto(composizione.voce.id);toast.success(t("Composizione aggiunta: completa quantità e costi."));}
           catch(e){void aggiorna();throw e;}
           finally{setSalvandoProposte(false);}
-        }} /> : <p role="status" className="text-xs text-amber-800">{t("I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.")}</p>}
+        }} /> : <p role="status" className="text-xs text-allerta-800">{t("I dati sono cambiati. Genera una nuova composizione sulla voce aggiornata.")}</p>}
       <Button type="button" size="sm" variant="ghost" disabled={salvandoProposte} onClick={() => setComposizione(null)}>{t("Chiudi proposta")}</Button>
     </div>}
     <div className="border-b border-slate-200 px-3 py-3 sm:px-4">
@@ -202,12 +202,12 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
       {obiettivoAperto && <div className="mt-2 flex flex-wrap items-end gap-x-5 gap-y-2 rounded-lg bg-slate-50 p-3 text-xs">
         <label className="grid gap-1 text-slate-600">{t('Margine desiderato sul ricavo netto %')}<Input aria-label={t('Obiettivo margine percentuale')} inputMode="decimal" maxLength={5} placeholder="Es. 30" className="h-8 w-24 bg-white" value={obiettivo} onChange={e => setObiettivo(e.target.value)} /></label>
         {budget ? <div><p className="text-slate-600">{t('Costo massimo complessivo')} <strong className="ml-1 tabular-nums text-slate-900">{formatCurrency(budget.costoMassimo)}</strong></p><p className="mt-1 text-[11px] text-slate-500">{t('Include anche i costi comuni. È un limite di costo, non una stima.')}</p>
-          {margineDisponibile && <p className={`mt-1 ${soldi(calcolo.costo) > budget.costoMassimo ? 'text-amber-800' : 'text-emerald-800'}`}>{soldi(calcolo.costo) > budget.costoMassimo ? t('Costi oltre il limite di {valore}',{valore:formatCurrency(soldi(calcolo.costo)-budget.costoMassimo)}) : t('Costi entro il limite di {valore}',{valore:formatCurrency(budget.costoMassimo-soldi(calcolo.costo))})}</p>}</div>
+          {margineDisponibile && <p className={`mt-1 ${soldi(calcolo.costo) > budget.costoMassimo ? 'text-allerta-800' : 'text-emerald-800'}`}>{soldi(calcolo.costo) > budget.costoMassimo ? t('Costi oltre il limite di {valore}',{valore:formatCurrency(soldi(calcolo.costo)-budget.costoMassimo)}) : t('Costi entro il limite di {valore}',{valore:formatCurrency(budget.costoMassimo-soldi(calcolo.costo))})}</p>}</div>
           : <p className="text-slate-500">{obiettivo.trim() && target === null ? t('Inserisci una percentuale da 0 a 99,99.') : ricavoParziale ? t('Completa i prezzi di vendita per calcolare il limite.') : t('Scegli una percentuale per simulare il limite di costo.')}</p>}
       </div>}
-      {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="mt-2 text-xs text-amber-800">{t("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}</p>}
+      {(costiMancanti > 0 || prezziMancanti > 0) && <p role="status" className="mt-2 text-xs text-allerta-800">{t("Da completare: {costi} costi · {prezzi} prezzi di vendita. Il margine sarà disponibile con tutti i dati.", { costi: costiMancanti, prezzi: prezziMancanti })}</p>}
       {!proposta && <ConfrontoConsuntivoCosti ambito={{ companyId, documentoId: draftId, tipo: "computo" }} previsto={calcolo.costiIncompleti || !incluse.length ? null : soldi(calcolo.costo)} puoVedereCosti={true} />}
-      {dati.errore && <p role="alert" className="mt-2 text-xs text-amber-800">{dati.errore}</p>}
+      {dati.errore && <p role="alert" className="mt-2 text-xs text-allerta-800">{dati.errore}</p>}
       {proposta && <p className="mt-2 text-xs text-slate-600">{t("I valori si riferiscono alla bozza della chat. Applica prima le modifiche alle voci per salvare nuovi costi.")}</p>}
     </div>
     <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3 sm:px-4">

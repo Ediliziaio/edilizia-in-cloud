@@ -1814,6 +1814,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/computo/ImportaVociDialog.tsx",
     "src/components/computo/LavorazioniDallaPianta.tsx",
     "src/components/computo/MenuVoceComputoTelefono.tsx",
+    "src/components/computo/ModificaInBlocco.tsx",
+    "src/components/computo/RigaVoce.tsx",
+    "src/components/computo/SuggerimentiVoce.tsx",
   ],
   "Preventivi — 2": [
     "src/components/computo/ProgettoPlanimetria.tsx",

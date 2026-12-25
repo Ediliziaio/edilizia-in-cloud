@@ -113,7 +113,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       return { base: [] as NativeComputoRow[], documento: { revision: 0, title: titolo, lines: [] } as ChatDocument, errore: (e as Error).message };
     }
   });
-  if (seme.errore) return presentation === "main-chat" ? <p role="alert" className="p-4 text-sm text-amber-800">{seme.errore}</p> : <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
+  if (seme.errore) return presentation === "main-chat" ? <p role="alert" className="p-4 text-sm text-allerta-800">{seme.errore}</p> : <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
 
   const aliquota = bozza.ivaModalita === "applicata" && /^\d+(?:[.,]\d+)?$/.test(bozza.ivaAliquota.trim()) ? Number(bozza.ivaAliquota.replace(",", ".")) : null;
   const progetto: QuoteProject = { ...emptyQuoteProject(), address: bozza.indirizzo, notes: [bozza.oggetto, bozza.condizioni].filter(s => s.trim()).join("\n\n"),
@@ -177,13 +177,13 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
 
   const anteprima = (bozzaChat: ChatDocument, capitoli: Record<string, string>, visibile = true) => {
     const { voci, errore, modifiche } = preparaAnteprima(bozzaChat, capitoli);
-    if (errore) return <p role="alert" className="p-3 text-sm text-amber-800">{errore}</p>;
+    if (errore) return <p role="alert" className="p-3 text-sm text-allerta-800">{errore}</p>;
     return <AnteprimaComputoSilvio renderPdf={renderPdf} chiave={chiavePdf} visibile={visibile}
       proposta={modifiche && voci ? { voci } : undefined} />;
   };
   const anteprimaCosti = (bozzaChat: ChatDocument, capitoli: Record<string, string>, controlli: ControlliCostiSilvio) => {
     const proposta = preparaAnteprima(bozzaChat, capitoli);
-    if (proposta.errore) return <p role="alert" className="p-3 text-sm text-amber-800">{proposta.errore}</p>;
+    if (proposta.errore) return <p role="alert" className="p-3 text-sm text-allerta-800">{proposta.errore}</p>;
     return <Suspense fallback={<p role="status" className="p-4 text-sm">{t("Carico l’analisi costi…")}</p>}>
       <AnalisiCostiSilvio companyId={companyId} draftId={draftId} bozza={bozza} proposta={proposta.modifiche ? proposta.voci : undefined}
         puoModificare={modificaAnalisiCosti} {...controlli} />

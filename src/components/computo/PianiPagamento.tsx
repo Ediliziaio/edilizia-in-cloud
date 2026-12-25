@@ -7,7 +7,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export type PianoPagamento = { chiave: string; nome: string; rate: () => Rata[] };
 
-const COLORI = ["#f97316", "#2563eb", "#0d9488", "#7c3aed", "#ca8a04", "#64748b"];
+const COLORI = ["#f97316", "#2563eb", "#0d9488", "#0ea5e9", "#16a34a", "#64748b"];
 export const coloreRata = (k: number) => COLORI[k % COLORI.length];
 
 /** Quanto pesa ogni rata, in percento: quelle a misura si dividono il resto, quelle senza quota nota restano a zero. */

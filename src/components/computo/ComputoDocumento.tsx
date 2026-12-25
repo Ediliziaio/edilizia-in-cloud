@@ -163,7 +163,7 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
       {capitoli.size > 0 && <ComputoGruppo titolo={tr("Capitoli")} conta={tr("{n} su {tot}", { n: [...capitoli.keys()].filter(n => !esclusi.has(n)).length, tot: capitoli.size })}>
         <div className="-m-1 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto p-1">{[...capitoli].map(([nome, importo]) => <ComputoEtichetta key={nome} label={nome} nome={tr("Capitolo {nome} nel documento", { nome })} title={nome} dettaglio={`${formatEuro(importo)} €`}
           accesa={!esclusi.has(nome)} disabled={disabilitato} onChange={v => onChange({ capitoliEsclusiPdf: v ? bozza.capitoliEsclusiPdf.filter(n => n !== nome) : [...bozza.capitoliEsclusiPdf, nome] })} />)}</div>
-        {importoEscluso > 0 && <p className="mt-2 text-xs text-amber-800">{tr("Il PDF non mostra {importoEscluso} € di capitoli spenti: il totale del documento li esclude.", { importoEscluso: formatEuro(importoEscluso) })}</p>}
+        {importoEscluso > 0 && <p className="mt-2 text-xs text-allerta-800">{tr("Il PDF non mostra {importoEscluso} € di capitoli spenti: il totale del documento li esclude.", { importoEscluso: formatEuro(importoEscluso) })}</p>}
       </ComputoGruppo>}
     </div>
     {bozza.piantaOrigine && <section aria-label={tr("Planimetria e progetto nel PDF")} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3">
@@ -196,8 +196,8 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
             {([[tr("Spesa detraibile"), detrazione.base], [tr("Recupera"), detrazione.detraibile], [tr("Ogni anno, per {n} anni", { n: detrazione.anni }), detrazione.rata], [tr("Costo effettivo"), detrazione.netto]] as const).map(([k, v], n) =>
               <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className={`text-sm font-semibold tabular-nums ${n === 3 ? "text-orange-700" : ""}`}>{formatEuro(v)} €</dd></div>)}
           </dl>}
-          {detrazione?.errore && <p role="alert" className="text-sm text-amber-800">{detrazione.errore}</p>}
-          {!!detrazione?.avvisi.length && <ul className="space-y-0.5 text-xs text-amber-800">{detrazione.avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
+          {detrazione?.errore && <p role="alert" className="text-sm text-allerta-800">{detrazione.errore}</p>}
+          {!!detrazione?.avvisi.length && <ul className="space-y-0.5 text-xs text-allerta-800">{detrazione.avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[6rem_6rem_minmax(0,1fr)]">
             <div className="space-y-1"><Label htmlFor="detrazione-perc" className="text-xs">{tr("Percentuale")}</Label>
               <Input id="detrazione-perc" className="h-9 tabular-nums" inputMode="decimal" maxLength={10} placeholder={String(TIPI_DETRAZIONE[d.tipo].percentuale ?? "")} value={d.percentuale} onChange={e => onChange({ detrazione: { ...d, percentuale: e.target.value } })} /></div>
@@ -214,14 +214,14 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
             {!!d.tetto && !TETTI_ECOBONUS.some(([v]) => v === d.tetto) && <Input aria-label={tr("Tetto della detrazione in euro")} className="h-9 tabular-nums" inputMode="decimal" value={d.tetto} onChange={e => onChange({ detrazione: { ...d, tetto: e.target.value } })} />}
           </div>}
           <p className="text-[11px] leading-4 text-muted-foreground">{AVVERTENZA_DETRAZIONE}</p>
-          {!accesa("detrazione") && <p className="text-xs text-amber-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
+          {!accesa("detrazione") && <p className="text-xs text-allerta-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
         </div>}
       </ComputoGruppo>
 
       <ComputoGruppo id="computo-tempi" titolo={tr("Tempi")} conta={bozza.cronoprogramma.fasi.length === 1 ? tr("1 fase") : bozza.cronoprogramma.fasi.length ? tr("{n} fasi", { n: bozza.cronoprogramma.fasi.length }) : undefined}>
         <ComputoCronoprogramma bozza={{ ...bozza, mostraCronoprogrammaPdf: accesa("cronoprogramma") }} companyId={companyId} disabilitato={disabilitato}
           onChange={patch => onChange({ ...patch, ...(patch.mostraCronoprogrammaPdf === undefined ? {} : { sezioniPdf: { ...sez, cronoprogramma: patch.mostraCronoprogrammaPdf } }) })} />
-        {!!bozza.cronoprogramma.fasi.length && !accesa("cronoprogramma") && <p className="mt-2 text-xs text-amber-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
+        {!!bozza.cronoprogramma.fasi.length && !accesa("cronoprogramma") && <p className="mt-2 text-xs text-allerta-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
       </ComputoGruppo>
 
       <ComputoGruppo id="computo-note" titolo={tr("Note")}>
@@ -229,7 +229,7 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
           className={`-mb-px h-9 border-b-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${testo === k ? "border-orange-500 font-semibold text-foreground" : "border-transparent text-slate-600 hover:text-foreground"}`}>
           {tr(nome)}{!!bozza[k].trim() && <><span aria-hidden="true" className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-orange-500 align-middle" /><span className="sr-only"> {tr("(scritto)")}</span></>}</button>)}</div>
         <Textarea id="native-testo" aria-label={tr(testoScelto[1])} className="mt-2" maxLength={testoScelto[2]} rows={3} placeholder={tr("Facoltativo: se resta vuoto, nel PDF non esce.")} value={bozza[testo]} onChange={e => onChange({ [testo]: e.target.value })} />
-        {TESTI.some(([k]) => bozza[k].trim()) && !accesa("note") && <p className="mt-2 text-xs text-amber-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
+        {TESTI.some(([k]) => bozza[k].trim()) && !accesa("note") && <p className="mt-2 text-xs text-allerta-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
       </ComputoGruppo>
 
       <ComputoGruppo titolo={tr("Contratto")} conta={bozza.contrattoOrigine ? `v${bozza.contrattoOrigine.versione}` : undefined}>
@@ -238,7 +238,7 @@ export default function ComputoDocumento({ leggiCampiContratto, campiPersonali, 
             {!!contratto.trim() && <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">{sommarioContratto(contratto)}</p>}</div>
           <Button type="button" variant="outline" size="sm" className="h-10 sm:h-9" onClick={() => setContrattoAperto(true)}><FileSignature className="mr-1.5 h-4 w-4" />{!puoRiscrivereCondizioni ? tr("Leggi") : contratto.trim() ? tr("Leggi e modifica") : tr("Scrivi")}</Button>
         </div>
-        {!!contratto.trim() && !accesa("contrattuali") && <p className="mt-2 text-xs text-amber-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
+        {!!contratto.trim() && !accesa("contrattuali") && <p className="mt-2 text-xs text-allerta-800">{tr("La sezione è spenta: non esce nel PDF.")}</p>}
       </ComputoGruppo>
     </div>
     <Dialog open={contrattoAperto} onOpenChange={setContrattoAperto}>

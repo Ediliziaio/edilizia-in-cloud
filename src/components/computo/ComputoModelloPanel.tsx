@@ -122,7 +122,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
     return createPdfPreviewUrl(blob);
   };
   if (letto.isLoading || archivio.inCaricamento) return <p role="status" className="py-12 text-center text-sm text-muted-foreground">{tr("Carico il modello dell'azienda…")}</p>;
-  if (letto.error) return <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">{tr("Non è stato possibile leggere il modello.")}<Button size="sm" variant="outline" onClick={() => { void letto.refetch(); }}>{tr("Riprova")}</Button></div>;
+  if (letto.error) return <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-allerta-200 bg-allerta-50 p-4 text-sm">{tr("Non è stato possibile leggere il modello.")}<Button size="sm" variant="outline" onClick={() => { void letto.refetch(); }}>{tr("Riprova")}</Button></div>;
   const area = (label: string, key: "premessa" | "condizioni" | "inclusioni" | "esclusioni" | "tempi" | "pagamenti" | "riferimentoPrezzi", max: number, placeholder = "", rows = 3) =>
     <div className="space-y-1.5"><Label htmlFor={`modello-${key}`} className="text-xs">{label}</Label><Textarea id={`modello-${key}`} rows={rows} maxLength={max} placeholder={placeholder} value={m[key]} onFocus={() => setDestinazioneCampo(key)} onChange={e => cambia({ [key]: e.target.value })} /></div>;
   const fileOccupato = (busy: boolean) => setAssetInCorso(n => Math.max(0, n + (busy ? 1 : -1)));
@@ -137,7 +137,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
       <div><h2 className="text-lg font-semibold tracking-tight">{tr("Preventivo e computo metrico")}</h2>
       <p className="text-xs text-muted-foreground">{nomeAzienda}</p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <span role="status" className={`mr-1 text-xs max-sm:basis-full ${cambiato ? "text-amber-700" : "text-muted-foreground"}`}>{cambiato ? tr("Modifiche da salvare") : tr("Modello aziendale")}</span>
+        <span role="status" className={`mr-1 text-xs max-sm:basis-full ${cambiato ? "text-allerta-700" : "text-muted-foreground"}`}>{cambiato ? tr("Modifiche da salvare") : tr("Modello aziendale")}</span>
         <AnteprimaPdfModelloMobile renderBlobUrl={anteprima} depsKey={depsKey} downloadFileName="modello-preventivo.pdf" />
         {canEdit && <><Button variant="outline" size="sm" aria-label={tr("Annulla modifiche")} className="max-sm:h-11 max-sm:w-11 max-sm:p-0" disabled={!cambiato || salva.isPending || assetInCorso > 0} onClick={() => setModello(null)}><RotateCcw className="h-3.5 w-3.5 sm:mr-1.5" /><span className="max-sm:hidden">{tr("Annulla modifiche")}</span></Button>
           <Button size="sm" className="max-sm:h-11" disabled={(!cambiato && letto.data?.salvato) || salva.isPending || ivaInvalida || modelloInvalido || assetInCorso > 0 || (contrattoTroppoLungo || archivioInAttesa) && m.sezioni.contrattuali} onClick={() => {
@@ -147,7 +147,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
       </div>
     </div>
     {!canEdit && <p role="note" className="rounded-lg bg-slate-50 p-3 text-sm text-muted-foreground">{tr("Il tuo ruolo consente di consultare il modello. Le modifiche sono riservate a chi gestisce i preventivi.")}</p>}
-    {archivio.disponibile === false && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs">{tr("Archivio dei contratti non disponibile. Riprova prima di scaricare un documento con le condizioni.")}<Button type="button" size="sm" variant="outline" onClick={() => { void archivio.riprova?.(); }}>{tr("Riprova archivio")}</Button></div>}
+    {archivio.disponibile === false && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-allerta-200 bg-allerta-50 p-3 text-xs">{tr("Archivio dei contratti non disponibile. Riprova prima di scaricare un documento con le condizioni.")}<Button type="button" size="sm" variant="outline" onClick={() => { void archivio.riprova?.(); }}>{tr("Riprova archivio")}</Button></div>}
 
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-slate-50 px-3 py-1 text-xs">
       <label className="flex items-center gap-2 font-medium">{tr("Simula il PDF")}
@@ -182,7 +182,7 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
             <CollezioniComputo key={companyId} m={m} cambia={cambia}/>
             <ComputoSceltaCopertina modello={m} colore={colore} coloreSecondario={coloreSecondario} font={font} onChange={m => { cambia(m); setRichiestaCopertina(n => n + 1); }} />
             <ComputoAssetUpload {...fileProps} tipo="copertina" label={tr("Immagine di copertina")} valore={m.immagineCopertina} onChange={immagineCopertina => cambia({ immagineCopertina })} />
-            {!m.sezioni.copertina && m.immagineCopertina && <p className="text-xs text-amber-700">{tr("L'immagine è caricata. Attiva la copertina in «Pagine e contenuti» per mostrarla.")}</p>}
+            {!m.sezioni.copertina && m.immagineCopertina && <p className="text-xs text-allerta-700">{tr("L'immagine è caricata. Attiva la copertina in «Pagine e contenuti» per mostrarla.")}</p>}
             <details className="rounded-lg border p-3"><summary className="cursor-pointer mb-1 flex items-center gap-2 text-sm font-semibold"><Type className="h-4 w-4 text-muted-foreground" />{tr("Carattere e colori")}<span className="ml-auto text-xs font-normal">{tr("Personalizza")} ▾</span></summary>
               <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{tr("Nove caratteri già inclusi nel sistema. Scegli quello per i testi e, se vuoi, uno diverso per i titoli.")}</p>
               <div role="radiogroup" aria-label={tr("Carattere del documento")} className="grid grid-cols-3 gap-2">{FONT_DOCUMENTO.map(f => <button key={f.id} type="button" role="radio" aria-checked={m.fontFamiglia === f.id} aria-label={f.nome} onClick={() => cambia({ fontFamiglia: f.id })} className={`min-w-0 rounded-xl border p-3 text-left ${m.fontFamiglia === f.id ? "border-primary bg-orange-50/40 ring-1 ring-primary/20" : "border-slate-200 hover:border-slate-400"}`}><span className="block text-2xl" style={{ fontFamily: f.css }}>{tr("Aa")}</span><span className="mt-1 block break-words text-xs font-medium">{f.nome}</span><span className="text-[10px] text-muted-foreground">{f.stile}</span></button>)}</div>
@@ -242,18 +242,18 @@ export default function ComputoModelloPanel({ canEdit }: { canEdit: boolean }) {
                   const max = destinazioneCampo === "sopratitolo" ? 120 : destinazioneCampo === "piePagina" ? 200 : destinazioneCampo === "condizioni" ? 12000 : ["inclusioni", "esclusioni"].includes(destinazioneCampo) ? 6000 : destinazioneCampo === "riferimentoPrezzi" ? 2000 : 3000;
                   if (valore.length <= max) { cambia({ [destinazioneCampo]: valore }); toast.success(tr("Riferimento inserito")); } else toast.error(tr("Il testo ha raggiunto la lunghezza massima."));
                 }}>{label}</Button>)}</div><p className="text-[11px] text-muted-foreground">{tr("I riferimenti vengono compilati nel PDF. Puoi anche scriverli direttamente tra doppie parentesi graffe.")}</p></div>
-              {modelloInvalido && <p role="alert" className="text-xs text-amber-800">{tr("Completa i nomi dei campi e usa codici validi e diversi prima di salvare.")}</p>}
+              {modelloInvalido && <p role="alert" className="text-xs text-allerta-800">{tr("Completa i nomi dei campi e usa codici validi e diversi prima di salvare.")}</p>}
             </div></details>
           </TabsContent>
           <TabsContent value="condizioni" className="m-0 space-y-5 p-5">
             <div><h3 className="text-base font-semibold">{tr("Contratto e condizioni dell'offerta")}</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{tr("Il contratto si scrive in «Contratti e condizioni». Qui scegli quello da includere; le note operative completano la proposta.")}</p></div>
-            {contrattoTroppoLungo && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">{tr("Il contratto supera i limiti del documento. Riducilo nell'archivio: il testo non viene troncato automaticamente.")}</p>}
+            {contrattoTroppoLungo && <p role="alert" className="rounded-lg bg-allerta-50 p-3 text-xs text-allerta-800">{tr("Il contratto supera i limiti del documento. Riducilo nell'archivio: il testo non viene troncato automaticamente.")}</p>}
             <CondizioniContratto companyId={companyId} settore="generico" nomeModulo="Preventivo" testo={m.condizioniContrattuali} modelloAssociatoId={m.condizioniModelloId} attivo={m.sezioni.contrattuali} onAttivo={v => cambia({ sezioni: { ...m.sezioni, contrattuali: v } })} onAssocia={id => cambia({ condizioniModelloId: id })} />
             <p className="rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-muted-foreground">{m.sezioni.contrattuali ? tr("Il contratto completo viene incluso nello stesso PDF del preventivo. Le clausole richieste compaiono anche nell'approvazione separata se la pagina di accettazione è attiva.") : tr("Il contratto è escluso dal PDF. Puoi riattivarlo anche da «Pagine e contenuti».")} {tr("I documenti già emessi conservano le proprie condizioni.")}</p>
             <div className="border-t pt-4"><h3 className="text-sm font-semibold">{tr("Dati economici e note operative")}</h3><p className="mt-1 text-xs text-muted-foreground">{tr("Valori di partenza modificabili nel singolo preventivo.")}</p></div>
             <div className="grid grid-cols-2 gap-3"><div className="space-y-1.5"><Label htmlFor="modello-iva" className="text-xs">{tr("IVA predefinita")}</Label><Select value={m.ivaModalita} onValueChange={v => cambia({ ivaModalita: v as ModelloComputo["ivaModalita"] })}><SelectTrigger id="modello-iva"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="da-definire">{tr("Da definire")}</SelectItem><SelectItem value="applicata">{tr("Applica IVA")}</SelectItem><SelectItem value="non-applicabile">{tr("Non applicabile")}</SelectItem></SelectContent></Select></div>
               {m.ivaModalita === "applicata" && <div className="space-y-1.5"><Label htmlFor="modello-aliquota" className="text-xs">{tr("Aliquota %")}</Label><Input id="modello-aliquota" aria-invalid={ivaInvalida} inputMode="decimal" maxLength={6} value={m.ivaAliquota} onChange={e => cambia({ ivaAliquota: e.target.value })} /></div>}</div>
-            {ivaInvalida && <p role="alert" className="text-xs text-amber-800">{tr("Inserisci un'aliquota IVA valida tra 0 e 100 prima di salvare.")}</p>}
+            {ivaInvalida && <p role="alert" className="text-xs text-allerta-800">{tr("Inserisci un'aliquota IVA valida tra 0 e 100 prima di salvare.")}</p>}
             {area("Note operative della proposta", "condizioni", 12000, "Validità dell'offerta, garanzie, varianti…")}
             {area("Lavorazioni incluse", "inclusioni", 6000)}{area("Esclusioni e limiti", "esclusioni", 6000)}
             <div className="grid gap-4 sm:grid-cols-2">{area("Tempi di esecuzione", "tempi", 3000)}{area("Modalità di pagamento", "pagamenti", 3000)}</div>

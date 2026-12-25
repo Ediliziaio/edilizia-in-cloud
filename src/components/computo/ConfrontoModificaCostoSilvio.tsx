@@ -115,7 +115,7 @@ export default function ConfrontoModificaCostoSilvio({ analisi, voci, imponibile
         </div>)}
       </div>
     </div>
-    {superata ? <div className="flex flex-wrap items-center gap-2 text-xs text-amber-900" role="alert">
+    {superata ? <div className="flex flex-wrap items-center gap-2 text-xs text-allerta-900" role="alert">
       {t("L’analisi è stata aggiornata. Ricalcola il margine con i costi correnti.")}
       <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setErrore(""); onRicalcola(); }}>{t("Ricalcola confronto")}</Button>
     </div> : <div className="overflow-hidden rounded-lg border border-blue-100 bg-white">

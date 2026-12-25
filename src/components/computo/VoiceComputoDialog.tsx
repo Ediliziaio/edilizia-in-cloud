@@ -445,7 +445,7 @@ export function VoiceComputoDialog({
                     <p className="text-[11px] text-muted-foreground">
                       {v.voce.capitolo_nome}
                       {v.voce.prezzo_unitario_computo === 0 && (
-                        <span className="ml-1.5 inline-flex items-center gap-0.5 text-amber-600">
+                        <span className="ml-1.5 inline-flex items-center gap-0.5 text-allerta-600">
                           <AlertTriangle className="h-3 w-3" /> {tr("prezzo mancante")}
                         </span>
                       )}

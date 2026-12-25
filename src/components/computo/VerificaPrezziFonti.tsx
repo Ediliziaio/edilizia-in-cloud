@@ -149,7 +149,7 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
         <p className="min-w-0 flex-1 pb-1 text-xs text-muted-foreground" data-testid="margine-spiegazione">
           {margine.trim() && !margineValido(margineScelto) ? <span className="text-destructive">{t("Scrivi una percentuale tra 1 e 94.")}</span>
             : esito ? <>{t("Uso il {margine}% ({origine}): è margine diretto, sul prezzo. Dove c'è solo il costo, il prezzo nasce da qui: costo 100 € → {prezzo}.", { margine: String(esito.profilo.margineObiettivoPct).replace(".", ","), origine: t(ORIGINE[esito.profilo.margineOrigine]), prezzo: euro.format(100 / (1 - esito.profilo.margineObiettivoPct / 100)) })}
-              {(esito.profilo.margineObiettivoPct < FASCIA_MARGINE_ABITUALE.da || esito.profilo.margineObiettivoPct > FASCIA_MARGINE_ABITUALE.a) && <span className="text-amber-700">{" "}{t("Di solito sta tra {da}% e {a}%.", { da: FASCIA_MARGINE_ABITUALE.da, a: FASCIA_MARGINE_ABITUALE.a })}</span>}</>
+              {(esito.profilo.margineObiettivoPct < FASCIA_MARGINE_ABITUALE.da || esito.profilo.margineObiettivoPct > FASCIA_MARGINE_ABITUALE.a) && <span className="text-allerta-700">{" "}{t("Di solito sta tra {da}% e {a}%.", { da: FASCIA_MARGINE_ABITUALE.da, a: FASCIA_MARGINE_ABITUALE.a })}</span>}</>
             : t("Di solito tra {da}% e {a}%.", { da: FASCIA_MARGINE_ABITUALE.da, a: FASCIA_MARGINE_ABITUALE.a })}
         </p>
       </div>}
@@ -164,12 +164,12 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
           })}
         </p>
         {costiAnalisi?.attesa && <p role="status" className="text-xs text-muted-foreground">{t("Carico i costi per verificare il margine…")}</p>}
-        {costiAnalisi?.errore && <p role="alert" className="text-xs text-amber-800">{t("Costi non disponibili: il margine non è calcolabile. Riapri la verifica per riprovare.")}</p>}
+        {costiAnalisi?.errore && <p role="alert" className="text-xs text-allerta-800">{t("Costi non disponibili: il margine non è calcolabile. Riapri la verifica per riprovare.")}</p>}
         {economiaMostrata && (costiAnalisi || economiaMostrata.vociConCosto > 0) && <p className="text-sm" data-testid="economia-verifica">
           {t(costiAnalisi ? economiaEffettiva?.costiParziali ? "Con le modifiche selezionate: ricavo {ricavo}, costo parziale {costo}, margine" : "Con le modifiche selezionate: ricavo {ricavo}, costo {costo}, margine" : "Con queste proposte: ricavo {ricavo}, costo {costo}, margine", {
             ricavo: euro.format(economiaMostrata.ricavo), costo: costiAnalisi && economiaEffettiva?.parziale && !economiaMostrata.costo && !economiaMostrata.vociConCosto ? "—" : euro.format(economiaMostrata.costo),
           })}{" "}
-          <strong className={economiaMostrata.marginePct === null ? "text-muted-foreground" : economiaMostrata.marginePct < esito.profilo.margineObiettivoPct - 0.05 ? "text-amber-700" : "text-emerald-700"}>{economiaMostrata.marginePct === null ? t("non calcolabile") : `${economiaMostrata.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</strong>
+          <strong className={economiaMostrata.marginePct === null ? "text-muted-foreground" : economiaMostrata.marginePct < esito.profilo.margineObiettivoPct - 0.05 ? "text-allerta-700" : "text-emerald-700"}>{economiaMostrata.marginePct === null ? t("non calcolabile") : `${economiaMostrata.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}</strong>
           {" "}{(economiaMostrata.vociConCosto === 1 ? t("su {n} voce con costo", { n: economiaMostrata.vociConCosto }) : t("su {n} voci con costo", { n: economiaMostrata.vociConCosto }))}{economiaMostrata.vociSenzaCosto ? ` ${t(costiAnalisi ? "· {n} costi da completare" : "· {n} senza costo, fuori dal conto", { n: economiaMostrata.vociSenzaCosto })}` : ""}.
           {economiaEffettiva && !economiaEffettiva.commercialeCompleto && ` ${t("Prezzi o quantità di vendita da completare o confermare.")}`}
         </p>}
@@ -203,7 +203,7 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
                     <span className="block font-medium">{titolo(v)}</span>
                     {p.prezzo !== undefined && <span className="block">
                       {t("Prezzo:")} {v.prezzo === null ? t("nessuno") : <s className="text-muted-foreground">{euro.format(v.prezzo)}</s>} → <strong>{euro.format(p.prezzo)}</strong>{v.unita ? ` / ${v.unita}` : ""}
-                      {p.suManuale && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">{t("sostituisce un prezzo scritto a mano")}</span>}
+                      {p.suManuale && <span className="ml-2 rounded bg-allerta-100 px-1.5 py-0.5 text-xs text-allerta-900">{t("sostituisce un prezzo scritto a mano")}</span>}
                     </span>}
                     {p.costo !== undefined && <span className="block text-muted-foreground">{t("Costo stimato:")} {euro.format(p.costo)}{e.costo ? ` · ${e.costo.etichetta}` : ""}</span>}
                     <span className="block text-xs text-muted-foreground">
@@ -220,7 +220,7 @@ function SchermataVerifica({ open, onOpenChange, companyId, voci, vediCosti, onA
             })}</ul>
           </section>}
           {avvisi.length > 0 && <section aria-label={t("Da guardare")} className="space-y-2">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-amber-600" />{t("Da guardare ({n})", { n: avvisi.length })}</h3>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold"><AlertTriangle className="h-4 w-4 text-allerta-600" />{t("Da guardare ({n})", { n: avvisi.length })}</h3>
             <ul className="list-disc space-y-1 pl-5 text-sm">{avvisi.map((a, i) => <li key={`${a.codice}-${a.voceId}-${i}`}>{a.testo}</li>)}</ul>
           </section>}
           {!domande.length && !proposte.length && !avvisi.length && <p className="text-sm">{t("Niente da proporre: ogni prezzo ha la sua fonte e i controlli non segnalano nulla.")}</p>}
