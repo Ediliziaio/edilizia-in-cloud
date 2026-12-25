@@ -267,6 +267,8 @@
 @media (min-width: 1280px) { .barra-impostazioni { flex-wrap: nowrap; } .barra-impostazioni-comandi { flex: none; flex-wrap: nowrap; } }
 @media (max-width: 767.98px) {
   .settings-workspace .barra-impostazioni.eic-workspace-tabs { flex-wrap: wrap; }
+  /* I collegamenti alle sezioni scorrono di lato: non si stringono fino ad accavallarsi. */
+  .settings-workspace .eic-workspace-tabs nav > .eic-workspace-tab { flex: 1 0 auto; }
   .barra-impostazioni-schede, .settings-workspace .barra-impostazioni .eic-workspace-tabs { width: 100%; }
   .barra-impostazioni-comandi { width: 100%; min-height: 2.75rem; flex-wrap: nowrap; margin-left: 0; padding-inline: .375rem .125rem; }
   /* Una riga sola anche da telefono: si stringe la frase dello stato, non va a capo «Salva». */
