@@ -63,7 +63,7 @@ describe("Incassi e pagamenti della commessa", () => {
     mockRpc.mockResolvedValueOnce({data:{...quadro,incassi_unita:{incassato:1210,residuo:306779,scaduto:0,generale_id:'generale',da_collegare:0}},error:null});
     mostra({incassi:<p>Vecchio piano rate</p>});
     expect(await screen.findByText('Incassi dell’unità collegati alla prima nota')).toBeInTheDocument();
-    expect(screen.getByText('Incassato').parentElement).toHaveTextContent('1.210,00');
+    expect(screen.getByText('Incassato').closest(".dato")).toHaveTextContent('1.210,00');
     expect(screen.queryByText('Vecchio piano rate')).toBeNull();
     expect(screen.getByRole('link',{name:'Apri Unità e vendite della commessa generale'})).toHaveAttribute('href','/azienda/ordini/generale?scheda=unita');
   });
@@ -71,16 +71,16 @@ describe("Incassi e pagamenti della commessa", () => {
     mockRpc.mockResolvedValueOnce({data:{...quadro,crediti_misura:{fatturato:549,incassato:100,residuo:449,scaduto:449,documenti:[{id:'ft-demo',nativo:true,numero:'DEMO-1',totale:549,incassato:100,residuo:449,scadenza:null}]}},error:null});
     mostra({incassi:<p>Vecchio piano rate</p>});
     expect(await screen.findByText('Crediti da documenti emessi')).toBeInTheDocument();
-    expect(screen.getByText('Da incassare').parentElement).toHaveTextContent('449,00');
+    expect(screen.getByText('Da incassare').closest(".dato")).toHaveTextContent('449,00');
     expect(screen.queryByText('Vecchio piano rate')).toBeNull();
     expect(screen.getByRole('link',{name:'DEMO-1'})).toHaveAttribute('href','/azienda/documenti/ft-demo/dettaglio');
   });
   it("dice in quattro numeri quanto è entrato, quanto deve entrare, quanto è uscito e quanto resta", async () => {
     mostra();
     expect(await screen.findByText("Incassato")).toBeInTheDocument();
-    expect(screen.getByText("Da incassare").parentElement).toHaveTextContent("scaduti");
+    expect(screen.getByText("Da incassare").closest(".dato")).toHaveTextContent("scaduti");
     // Da pagare: 350 (tassa) + 7.462,72 (residuo subappalto); l'ordinato senza fattura a parte.
-    const daPagare = screen.getAllByText("Da pagare").find((e) => e.tagName === "P")!.parentElement!;
+    const daPagare = screen.getAllByText("Da pagare").map((e) => e.closest<HTMLElement>(".dato")).find(Boolean)!;
     expect(daPagare).toHaveTextContent(/7\.812,72/);
     expect(daPagare).toHaveTextContent(/ordinati senza fattura/);
   });

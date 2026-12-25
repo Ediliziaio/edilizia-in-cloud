@@ -7,6 +7,7 @@
  * utile…) hanno anche il budget, calcolato dalle voci.
  */
 
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ export function TabBudget({ anno }: Props) {
           {tr("Nessun budget per il {anno}: premi la matita accanto a una voce per inserirlo.", { anno })}
         </p>
       ) : (
-        <StrisciaNumeri className="grid-cols-1 sm:grid-cols-3">
+        <StrisciaNumeri>
           <RiquadroConfronto titolo={tr("Ricavi")} budget={ricavi.budget} definito={ricavi.definito} incompleto={ricavi.incompleto} previsione={ricavi.previsione} piuEMeglio annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Costi")} budget={costi.budget} definito={costi.definito} incompleto={costi.incompleto} previsione={costi.previsione} piuEMeglio={false} annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Utile netto")} budget={utile.budget} definito={utile.definito} previsione={utile.previsione} piuEMeglio annoChiuso={annoChiuso} incompleto={!utileConfrontabile} />
@@ -234,22 +235,13 @@ function RiquadroConfronto({
   const pct = budget !== 0 && !incompleto ? (scost / Math.abs(budget)) * 100 : null;
   const migliora = piuEMeglio ? scost >= 0 : scost <= 0;
   return (
-    <div className="px-4 py-3">
-        <p className="text-xs text-muted-foreground">{titolo}</p>
-        <div className="mt-1 flex items-baseline justify-between gap-2">
-          <p className="text-xl font-semibold tabular-nums" title={formatCurrency(previsione)}>
-            {formatEuroRiquadro(previsione)}
-          </p>
-          {pct !== null && (
-            <span className={cn("text-sm font-semibold tabular-nums", migliora ? "text-emerald-700" : "text-foreground")}>
-              {formatPct(pct, 1, true)}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground" title={formatCurrency(budget)}>
-          {annoChiuso ? t("Consuntivo") : t("Previsione fine anno")} · {incompleto && definito ? t("budget incompleto") : definito ? <>{t("budget {budget}", { budget: formatEuroRiquadro(budget) })}</> : t("budget da definire")}
-        </p>
-    </div>
+    <Dato
+      nome={titolo}
+      valore={formatEuroRiquadro(previsione)}
+      spiega={`${formatCurrency(previsione)} · ${t("budget {budget}", { budget: formatCurrency(budget) })}`}
+      extra={pct !== null && <span className={cn("font-semibold", migliora && "text-emerald-700 dark:text-emerald-300")}>{formatPct(pct, 1, true)}</span>}
+      nota={<>{annoChiuso ? t("Consuntivo") : t("Previsione fine anno")} · {incompleto && definito ? t("budget incompleto") : definito ? t("budget {budget}", { budget: formatEuroRiquadro(budget) }) : t("budget da definire")}</>}
+    />
   );
 }
 

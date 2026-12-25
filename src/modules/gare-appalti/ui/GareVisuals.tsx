@@ -1,5 +1,6 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ClipboardList, FileText, Gavel, Info, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Info, ShieldCheck } from 'lucide-react';
 import { Panel } from '../components';
 import { money } from '../domain';
 import { useWorkspace } from '../WorkspaceContext';
@@ -9,12 +10,11 @@ import { dossierBreakdown, requirementBreakdown } from './visual-metrics';
 import { HubSummary } from './HubSummary';
 
 type Tone = 'blue' | 'teal' | 'amber' | 'rose';
-export function MetricCard({ label, value, note, icon, tone = 'blue', primary = false, onClick }: {
-  label: string; value: ReactNode; note: string; icon: ReactNode; tone?: Tone; primary?: boolean; onClick?: () => void;
+/** Una voce della fascia dei numeri comune. `tone` ambra o rosa = da guardare. */
+export function MetricCard({ label, value, note, tone = 'blue', onClick }: {
+  label: string; value: ReactNode; note: string; tone?: Tone; onClick?: () => void;
 }) {
-  const contents = <><div className="ga-metric-label"><span>{label}</span><span className="ga-metric-icon">{icon}</span></div><strong className="ga-metric-value">{value}</strong><span className="ga-metric-note">{note}{onClick && <ArrowUpRight size={13} aria-hidden="true" />}</span></>;
-  const className = `ga-metric ga-tone-${tone}${primary ? ' ga-metric-primary' : ''}`;
-  return onClick ? <button className={className} onClick={onClick}>{contents}</button> : <section className={className}>{contents}</section>;
+  return <Dato nome={label} valore={value} nota={note} tono={tone === 'amber' ? 'fare' : tone === 'rose' ? 'urgente' : undefined} onClick={onClick} />;
 }
 
 export function PortfolioMetrics({title='Il tuo portafoglio gare',description='Una vista sui fascicoli e sulle verifiche della tua impresa.'}:{title?:string;description?:string}) {
@@ -25,10 +25,10 @@ export function PortfolioMetrics({title='Il tuo portafoglio gare',description='U
   const open = data.requirements.filter(r => ids.has(r.participation_id) && requirementOpen(r)).length;
   const missing = data.documentRequests.filter(r => ids.has(r.participation_id) && !requestComplete(r, documents)).length;
   return <HubSummary title={title} description={description} eyebrow="Portafoglio aziendale · tutti i fascicoli">
-      <MetricCard primary label="Opportunità in archivio" value={data.tenders.length} note="Procedure registrate" icon={<Gavel />} />
-      <MetricCard label="Partecipazioni attive" value={active.length} note="Fascicoli non conclusi" icon={<ClipboardList />} tone="teal" />
-      <MetricCard label="Verifiche aperte" value={open} note="Nei fascicoli attivi" icon={<ShieldCheck />} tone={open ? 'amber' : 'teal'} />
-      <MetricCard label="Richieste da completare" value={missing} note="Nei fascicoli attivi" icon={<FileText />} tone={missing ? 'amber' : 'teal'} />
+      <MetricCard label="Opportunità in archivio" value={data.tenders.length} note="Procedure registrate" />
+      <MetricCard label="Partecipazioni attive" value={active.length} note="Fascicoli non conclusi" tone="teal" />
+      <MetricCard label="Verifiche aperte" value={open} note="Nei fascicoli attivi" tone={open ? 'amber' : 'teal'} />
+      <MetricCard label="Richieste da completare" value={missing} note="Nei fascicoli attivi" tone={missing ? 'amber' : 'teal'} />
   </HubSummary>;
 }
 
@@ -61,12 +61,12 @@ export function TenderSummary({ tender, participation, documents, onTab }: { ten
   const rows = requirementBreakdown(requirements);
   const dossier = dossierBreakdown(requests, documents);
   const missing = dossier.reduce((sum, row) => sum + row.total - row.done, 0);
-  return <div aria-label="Indicatori della gara" className="ga-tender-metrics ga-metrics">
-      <MetricCard primary label="Base della procedura" value={money(tender.base_amount)} note="Importo di gara · IVA esclusa" icon={<Gavel />} />
-      <MetricCard label="Verifiche chiuse" value={requirements.length ? `${rows[0].value} / ${requirements.length}` : 'Da censire'} note={requirements.length ? `${requirements.length - rows[0].value} verifiche aperte` : 'Requisiti da registrare'} icon={<ShieldCheck />} tone={requirements.length && rows[0].value === requirements.length ? 'teal' : 'amber'} onClick={() => onTab('requisiti')} />
-      <MetricCard label="Richieste documentali aperte" value={requests.length ? missing : 'Da censire'} note={requests.length ? `${requests.length} ${requests.length === 1 ? 'richiesta censita' : 'richieste censite'}` : 'Richieste da censire'} icon={<FileText />} tone={missing || !requests.length ? 'amber' : 'teal'} onClick={() => onTab('documenti:checklist')} />
-      <MetricCard label="Attività aperte" value={tasks.length} note="Responsabili e termini interni" icon={<ClipboardList />} onClick={() => onTab('attivita')} />
-    </div>;
+  return <FasciaNumeri label="Indicatori della gara" className="ga-fascia">
+      <MetricCard label="Base della procedura" value={money(tender.base_amount)} note="Importo di gara · IVA esclusa" />
+      <MetricCard label="Verifiche chiuse" value={requirements.length ? `${rows[0].value} / ${requirements.length}` : 'Da censire'} note={requirements.length ? `${requirements.length - rows[0].value} verifiche aperte` : 'Requisiti da registrare'} tone={requirements.length && rows[0].value === requirements.length ? 'teal' : 'amber'} onClick={() => onTab('requisiti')} />
+      <MetricCard label="Richieste documentali aperte" value={requests.length ? missing : 'Da censire'} note={requests.length ? `${requests.length} ${requests.length === 1 ? 'richiesta censita' : 'richieste censite'}` : 'Richieste da censire'} tone={missing || !requests.length ? 'amber' : 'teal'} onClick={() => onTab('documenti:checklist')} />
+      <MetricCard label="Attività aperte" value={tasks.length} note="Responsabili e termini interni" onClick={() => onTab('attivita')} />
+    </FasciaNumeri>;
 }
 
 export function TenderCharts({ participation, documents, onTab, beforeCharts }: { beforeCharts?: ReactNode; participation: Participation; documents: GareDocument[]; onTab: (id: string) => void }) {

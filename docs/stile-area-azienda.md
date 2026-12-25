@@ -17,11 +17,20 @@ Gli altri `outline`/`ghost`. Azioni ripetute su ogni riga: `outline`. Filtro o v
 `data-[state=active]:*`. Le barre fatte a mano (link o bottoni) hanno lo stesso aspetto: contenitore bianco
 bordato `rounded-xl p-1`, voce attiva arancione chiaro con testo blu.
 
-**Numeri.** `ContenutoNumero` (`components/ui/riquadro-numero.tsx`) dentro un contenitore `eic-numero`
-(`data-colore="arancio"` solo per ciò che chiede attenzione). Niente bordi colorati a sinistra, sfumature, ombre.
-Riepiloghi: contenitore `eic-riepilogo` (chiaro) al posto dei blocchi blu scuro con scritte bianche; dentro,
-testi `text-foreground` / `text-muted-foreground`, cifre `text-[color:var(--blu)]`, riquadri interni
-`border bg-slate-50/70 dark:bg-white/5`.
+**Numeri: una fascia sola (25/12/2026).** I numeri in cima a una pagina, a una scheda o a un grafico, in azienda e nel
+superadmin, stanno sempre in `FasciaNumeri` con una `Dato` per voce (`components/shared/FasciaNumeri.tsx`, aspetto in
+`styles/fascia-dati.css`): fondo azzurro sfumato, nome sopra e cifra sotto. È il segno di «questi sono dati»; filtri e
+tabelle restano bianchi. `OperationalSummary`, `NumeriPagina`, `KpiMobili`, `NumeriSezione`, `StrisciaNumeri`, `KPIBox`
+e `FiscalMetric` la usano già: si sceglie il più comodo, l'aspetto non cambia.
+- **Mai una griglia di riquadri scritta nella pagina**, né fondi, bordi o misure passati alla fascia: si cambia lì, per tutti.
+- **Una riga sola.** La fascia si stringe da sola secondo lo spazio del suo riquadro, non dello schermo; se il periodo a
+  destra le toglie posto lo manda sotto; se ancora non basta scorre di lato, col bordo sfumato. Sotto i 560 px di riquadro
+  (telefono, colonne laterali) diventa una griglia da tre o da due, senza mai una voce da sola in fondo.
+- **Nome breve**; il resto in `spiega` (al passaggio del mouse), in `info` (dietro la «i») o in `nota` (riga piccola sotto).
+- **Colore**: `fare` = arancio, `urgente` = rosso, solo per ciò che va guardato. Lo zero resta blu da solo. Mai verde.
+- **In attesa** (`inAttesa`) la voce c'è già, senza cifra: niente si sposta. Un numero non letto è «—», mai 0.
+- **Fanno eccezione**, perché sono quadri e non fasce: il riepilogo della singola commessa (bianco, uguale ridotto e
+  aperto), quello dell'elenco Commesse e i riquadri dei cruscotti.
 
 **Pannelli.** Bianchi, bordo sottile, `rounded-xl`, niente ombre e niente riquadri dentro riquadri inutili.
 **Telefono.** Denso, pochi pulsanti, niente esporta/importa. Si controlla anche a 390px e nel tema scuro.
@@ -51,7 +60,7 @@ grassetto, icona arancione in un tassello bianco. Le misure dei caratteri sono q
 
 **Schema unico delle schede di Commesse (23/12/2026).** Sempre tre righe, sempre nello stesso ordine e alla stessa altezza:
 1. titolo con icona, eventuali sotto-sezioni accanto; a destra pulsanti secondari, «…» e un solo pulsante arancione;
-2. numeri su una riga (`OperationalSummary fascia`), con il periodo in fondo a destra (`destra`);
+2. numeri su una riga (`OperationalSummary`), con il periodo in fondo a destra (`destra`);
 3. `BarraElenco`: ricerca e filtri a sinistra; a destra colonne e, per ultimo, il selettore delle viste (`VisteElenco`,
    `OperationalViewSwitch`). Il selettore è l'ultimo apposta: quando le colonne spariscono resta sotto il mouse.
 Niente righe per una sola icona o una sola scritta. Cifre arancioni solo se c'è da intervenire (mai sullo zero).
@@ -68,7 +77,7 @@ già `<main>`), altrimenti si vede un quadrato attorno al contenuto. Le barre ch
 contenuto. La barra sta sopra i numeri apposta: fuori dalla Panoramica i numeri sono una riga sola (`suUnaRiga`, si apre
 con «Espandi» e resta aperta cambiando scheda), e con la barra sotto ogni cambio di scheda la farebbe saltare.
 - I tre elementi in alto hanno ognuno un aspetto suo, altrimenti sembrano la stessa cosa: schede = barra di vetro;
-  numeri = pannello azzurro (`--vetro` tinto in `.numeri-ridotti`); striscia = testo senza riquadro, vicina ai numeri.
+  numeri = pannello bianco, uguale ridotto (`.numeri-ridotti`) e aperto; striscia = testo senza riquadro, vicina ai numeri.
 - I numeri ridotti sono due righe, previsto sopra e reale sotto, con le cifre incolonnate. La percentuale accanto
   (`quotaRidotta`, da 1280 px) riguarda la cifra che si legge: per i costi sono i registrati sul previsto, senza ordini aperti.
 - I nomi delle schede sono interi da 768 px in su; quelli corti solo da telefono.
@@ -154,7 +163,7 @@ usano la cornice `PaginaAzienda` (`components/shared/PaginaAzienda.tsx`). Una pa
    gli strumenti occasionali in «⋯» (`altre`) e per ultimo **un solo** arancione (`nuovo`, con `breve` per il telefono).
 2. **Barra di vetro** con le schede (`schede`), solo se sono più di una. Le sotto-sezioni di una scheda (`VisteElenco`)
    stanno accanto al titolo, non in una seconda barra; da telefono sotto la barra, che così non scende e risale.
-3. **Numeri**: `OperationalSummary compatto fascia`, titolo «Riepilogo». Da telefono `KpiMobili`, una riga di pillole.
+3. **Numeri**: `OperationalSummary`, titolo «Riepilogo». Da telefono `KpiMobili`: stessa fascia, a griglia.
    Un numero che si tocca filtra l'elenco; un secondo tocco torna a tutti.
 4. **Filtri**: `BarraElenco`, una riga. Poi l'**elenco**.
 
@@ -173,7 +182,7 @@ Fra un blocco e l'altro 12px (`space-y-3`); il contenuto di una scheda è `<Tabs
 - **«Cosa manca» sono due parole da toccare**, arancione scuro e grassetto: senza fondo giallo, senza riga propria. Il clic
   apre il dettaglio sopra la pagina, che non si sposta. Se conta «quanti» si usa `DaSistemare` (il numero apre l'elenco),
   altrimenti `AvvisoInRiga` (`components/shared`; `largo` per tabelle ed elenchi con pulsanti). Dove metterlo:
-  nella riga dei numeri se ci sta; se la manderebbe a capo, o se la scheda non ha numeri, accanto al titolo dentro
+  nella riga dei numeri (`DaSistemare` prende la forma delle altre voci); se la scheda non ha numeri, accanto al titolo dentro
   `<AccantoPagina>`; se riguarda un riquadro solo, accanto al titolo di quel riquadro.
   Una finestra che si apre dal dettaglio si scrive fuori da `AvvisoInRiga`, perché il dettaglio si chiude.
 - **Mai un pulsante che apre una scheda o una sotto-sezione già presente** nella barra o accanto al titolo.
@@ -181,7 +190,7 @@ Fra un blocco e l'altro 12px (`space-y-3`); il contenuto di una scheda è `<Tabs
 - **Un filtro arrivato da un'altra pagina** («solo questo mese», «solo questa fonte») è una riga piccola sotto i filtri con
   «Mostra tutti», non una fascia colorata.
 - **Le spiegazioni lunghe** stanno in `OperationalHelp` («Come funziona»), non in un riquadro sempre aperto.
-- **Gli importi nella riga dei numeri** sono arrotondati all'euro (`formatEuroRiquadro`): con i centesimi va su due righe.
+- **Gli importi nella riga dei numeri** sono arrotondati all'euro (`formatEuroRiquadro`): coi centesimi la riga si stringe o scorre.
 - **Cambiando scheda la pagina sta ferma**: `PaginaAzienda` usa la stessa regola della commessa (`lib/ui/paginaFerma.ts`) e
   dentro `.eic-workspace` i pannelli non sfumano. Mentre i numeri si caricano la riga c'è già (`isLoading`), senza cifre.
 - **Un numero non letto non è zero**: `—`, oppure la riga non si mostra e c'è l'errore con «Riprova».

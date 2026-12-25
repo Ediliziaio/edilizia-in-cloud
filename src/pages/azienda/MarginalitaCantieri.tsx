@@ -23,7 +23,7 @@ import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructu
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
 import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
 import { useSedeFilter } from "@/store/sedeFilterStore";
-import { OrdersSummaryCard } from "@/components/orders/OrdersSummaryCard";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -973,39 +973,31 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       )}
 
       {/* Riepilogo basso (25/11/2026): da 1600px titolo e target a sinistra, quattro riquadri compatti a destra (era 121px, ora ~62). */}
-      <section aria-label={t("Riepilogo marginalità")} className="eic-riepilogo dark:bg-card px-3 py-2 xl:flex xl:items-center xl:gap-3">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 xl:mb-0 xl:shrink-0 xl:flex-col xl:items-start xl:gap-1">
-          <div className="flex min-w-0 items-baseline gap-2">
-            <h2 className="shrink-0 text-base font-semibold" title={t("Importi imponibili · percentuali ponderate sui ricavi")}>{t("Marginalità della vista")}</h2>
-            <p className="min-w-0 truncate text-xs text-muted-foreground max-xl:hidden xl:sr-only">· {t("Importi imponibili · percentuali ponderate sui ricavi")}</p>
-          </div>
-          <Badge className="border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/10 text-foreground hover:bg-orange-50 dark:hover:bg-white/10">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</Badge>
-        </div>
-        {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
-        {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-700 dark:text-amber-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
-        <div className="grid grid-cols-2 gap-1.5 max-sm:gap-y-0 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
-          <OrdersSummaryCard compatto id="margine-diretto" title={t("Contratto − costi")} icon={BarChart3}
-            value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} loading={isLoading}
-            note={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
-            ring={!error && kpi.reliableCount > 0 ? {value:kpi.avgMarginePerc,label:t("Contratto − costi"),color:kpi.avgMarginePerc < 0 ? "amber" : "green"} : undefined}
+      {error && <p role="alert" className="rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
+      {anomaliesError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
+      <FasciaNumeri label={t("Riepilogo marginalità")} titolo={t("Marginalità della vista")} nota={t("Importi imponibili · percentuali ponderate sui ricavi")}
+        destra={<span className="text-xs">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</span>}>
+        <Dato nome={t("Contratto − costi")} icona={BarChart3}
+            valore={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} inAttesa={isLoading}
+            spiega={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })} dettaglio={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
+            extra={!error && kpi.reliableCount > 0 && <span title={t("Contratto − costi")}>{kpi.avgMarginePerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>}
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
-          <OrdersSummaryCard compatto id="margine-struttura" title={t("Dopo struttura")} icon={HardHat}
-            value={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} loading={isLoading}
-            note={kpi.simulatedCount > 0
+        <Dato nome={t("Dopo struttura")} icona={HardHat}
+            valore={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} inAttesa={isLoading}
+            spiega={kpi.simulatedCount > 0
               ? t("Storico {n} · Stime escluse {s} ({valore} dopo struttura)", {n:String(kpi.structuredCount),s:String(kpi.simulatedCount),valore:formatCurrency(kpi.simulatedMargin)})
               : kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
-            ring={!error && kpi.structuredCount > 0 ? {value:kpi.avgMargineNettoPerc,label:t("Margine dopo struttura ponderato"),color:kpi.avgMargineNettoPerc < 0 ? "amber" : "green"} : undefined}
+            extra={!error && kpi.structuredCount > 0 && <span title={t("Margine dopo struttura ponderato")}>{kpi.avgMargineNettoPerc.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%</span>}
             info={t("Margine diretto meno quota di struttura stimata. Si usano soltanto le commesse con una quota calcolabile. La struttura e i mezzi stimati restano separati dal consuntivo contabile.")} />
-          <OrdersSummaryCard compatto id="gap-target" title={t("Gap dal target")} icon={Target}
-            value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.targetRecovery)} loading={isLoading}
-            note={t("da recuperare o compensare")}
+        <Dato nome={t("Gap dal target")} icona={Target}
+            valore={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.targetRecovery)} inAttesa={isLoading}
+            spiega={t("da recuperare o compensare")} dettaglio={t("da recuperare o compensare")}
             info={t("Somma degli importi da recuperare per raggiungere il target dopo struttura sulle commesse della vista. È una distanza gestionale dal target, non un debito o un costo già sostenuto.")} />
-          <OrdersSummaryCard compatto id="commesse-controllare" title={t("Da controllare")} icon={ShieldAlert}
-            value={error ? "—" : String(kpi.riskCount)} loading={isLoading}
-            note={t("{n} con dati incompleti", { n: String(kpi.incompleteCount ?? "") })}
+        <Dato nome={t("Da controllare")} icona={ShieldAlert}
+            valore={error ? "—" : String(kpi.riskCount)} inAttesa={isLoading}
+            spiega={t("{n} con dati incompleti", { n: String(kpi.incompleteCount ?? "") })} dettaglio={t("{n} con dati incompleti", { n: String(kpi.incompleteCount ?? "") })}
             info={error ? t("Dati non caricati: premi Aggiorna dati per riprovare.") : `${marginControl.insight}${isFetchingAnomalies ? ` ${t("Aggiornamento anomalie in corso.")}` : ""}${anomaliesError ? ` ${t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}` : ""}`} />
-        </div>
-      </section>
+      </FasciaNumeri>
 
       {/* Barra comune delle schede (23/12/2026): filtri a sinistra, dettagli costi e colonne a destra. Le due
           percentuali non filtrano l'elenco: stanno con le ipotesi di calcolo, qui sotto. */}

@@ -138,8 +138,7 @@ export default function UtenzeTab() {
 
   return (
     <>
-      <OperationalSummary
-        compatto fascia label={t("Utenze")} title={t("Riepilogo")} icon={Plug}
+      <OperationalSummary label={t("Utenze")} title={t("Riepilogo")} icon={Plug}
         destra={<>
           <DaSistemare n={daDecidere.length} etichetta={t("Bollette da decidere")}>
             {daDecidere.map((b) => (

@@ -6,6 +6,7 @@
  * Pensata per dare un colpo d'occhio "salute aziendale" all'imprenditore.
  */
 
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -557,7 +558,7 @@ export function TabDashboard({ anno }: Props) {
         ) : isMobile ? (
           // Telefono: niente grafico (illeggibile a 375px e pesante da
           // montare), i tre numeri che contano.
-          <div className="grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
+          <FasciaNumeri>
             <StatGrafico etichetta={t("Oggi")} valore={formatEuroRiquadro(datiCassa[0].valore)} />
             <StatGrafico
               etichetta={t("Più bassa")}
@@ -570,7 +571,7 @@ export function TabDashboard({ anno }: Props) {
               valore={formatEuroRiquadro(datiCassa[datiCassa.length - 1].valore)}
               tono={datiCassa[datiCassa.length - 1].valore < 0 ? "cattivo" : "neutro"}
             />
-          </div>
+          </FasciaNumeri>
         ) : (
           <GraficoAndamento
             dati={datiCassa}
@@ -743,8 +744,7 @@ export function TabDashboard({ anno }: Props) {
       <div className="empty:hidden sm:order-5">{isMobile && regia("tutto")}</div>
 
       {/* Top: 6 KPI macro (tre per riga da 768, sei da 1280) con la variazione */}
-      <StrisciaNumeri fuori="shrink-0 sm:order-2" className="grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-        <Comparsa indice={0}>
+      <StrisciaNumeri className="shrink-0 sm:order-2">
         <KPIMacro
           label={t("Ricavi")}
           value={ce.data ? ricavi : null}
@@ -755,8 +755,6 @@ export function TabDashboard({ anno }: Props) {
           variazione={varPct(ricavi, valorePrec("01"))}
           notaVariazione={notaConfronto}
         />
-        </Comparsa>
-        <Comparsa indice={1}>
         <KPIMacro
           label="EBITDA"
           value={ce.data ? ebitda : null}
@@ -767,8 +765,6 @@ export function TabDashboard({ anno }: Props) {
           variazione={annoChiuso ? varPct(ebitda, valorePrec("E")) : null}
           notaVariazione={notaConfronto}
         />
-        </Comparsa>
-        <Comparsa indice={2}>
         <KPIMacro
           label={t("Utile previsto")}
           value={ce.data ? utile : null}
@@ -779,8 +775,6 @@ export function TabDashboard({ anno }: Props) {
           variazione={annoChiuso ? varPct(utile, valorePrec("L")) : null}
           notaVariazione={notaConfronto}
         />
-        </Comparsa>
-        <Comparsa indice={3}>
         <KPIMacro
           label={t("Cassa fine anno prevista")}
           value={cf.data ? cf.data.meta.saldo_chiusura : null}
@@ -791,8 +785,6 @@ export function TabDashboard({ anno }: Props) {
           variazione={pctCassa}
           notaVariazione={t("rispetto al saldo di oggi")}
         />
-        </Comparsa>
-        <Comparsa indice={4}>
         <KPIMacro
           label="PFN"
           value={pfn.data ? pfn.data.pfn : null}
@@ -801,8 +793,6 @@ export function TabDashboard({ anno }: Props) {
           tone={!pfn.data ? "neutral" : pfn.data.pfn > 0 ? "amber" : "green"}
           href="/azienda/controllo-gestione/pfn-debiti"
         />
-        </Comparsa>
-        <Comparsa indice={5}>
         <KPIMacro
           label={t("Rating bancario")}
           value={rt.data ? rt.data.attendibile === true ? rt.data.classe : t("Provvisorio") : "—"}
@@ -814,7 +804,6 @@ export function TabDashboard({ anno }: Props) {
                 : "red"}
           href="/azienda/controllo-gestione/rating"
         />
-        </Comparsa>
       </StrisciaNumeri>
 
       {isMobile ? (
@@ -1313,33 +1302,17 @@ function KPIMacro({
   const isMobile = useIsMobile();
   const linkAttivo = href && (!isMobile || /cash-flow|commesse/.test(href)) ? href : undefined;
 
-  const inner = (
-    <Card className={cn("h-full rounded-none border-0 bg-transparent", linkAttivo && "transition-colors hover:bg-muted/40")}>
-      <CardContent className="min-w-0 px-3 py-3 sm:px-4 max-sm:py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          {/* A capo e non troncata: «Cassa fine anno previs…» a sei per riga. */}
-          <p className="line-clamp-2 text-xs leading-tight text-muted-foreground" title={spiegazione}>{label}</p>
-        </div>
-        {/* Niente truncate sul numero: «4.655.616,...» non diceva nulla. Sopra il
-            milione «4,66 Mln €», l'importo pieno nel tooltip. */}
-        <p
-          className={cn(
-            "mt-0.5 break-words text-base font-semibold leading-tight tracking-tight tabular-nums sm:text-xl",
-            tone === "red" && "text-rose-600 dark:text-rose-400",
-          )}
-          title={typeof value === "number" ? formatCurrency(value) : undefined}
-        >
-          {typeof value === "number" ? formatEuroRiquadro(value) : value ?? "—"}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <PillolaVariazione pct={variazione ?? null} titolo={notaVariazione} />
-          <p className="hidden text-[11px] leading-snug text-muted-foreground sm:block">{sub}</p>
-        </div>
-      </CardContent>
-    </Card>
+  return (
+    <Dato
+      nome={label}
+      valore={typeof value === "number" ? formatEuroRiquadro(value) : value ?? "—"}
+      spiega={[typeof value === "number" ? formatCurrency(value) : "", spiegazione, sub].filter(Boolean).join(" · ")}
+      extra={variazione != null && <PillolaVariazione pct={variazione} titolo={notaVariazione} />}
+      nota={isMobile ? undefined : sub}
+      tono={tone === "red" ? "urgente" : undefined}
+      to={linkAttivo}
+    />
   );
-
-  return linkAttivo ? <Link to={linkAttivo} className="block h-full min-w-0">{inner}</Link> : inner;
 }
 
 function buildCfoAnswer(question: string, context: CfoContext, t: (testo: string, valori?: Record<string, string | number>) => string = sostituisci): CfoAnswer {

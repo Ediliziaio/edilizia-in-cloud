@@ -10,6 +10,7 @@
  *
  * Stessi numeri della tabella sotto (RendicontoCassa), nessuna lettura in più.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId } from "react";
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
@@ -128,11 +129,11 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       <Scheda titolo={t("Saldo di cassa mese per mese · {anno}", { anno: String(r.anno ?? "") })}>
         {conSaldo ? (
           <>
-            <div className="mb-3 grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
+            <FasciaNumeri className="mb-3">
               <StatGrafico etichetta={t("Mesi in crescita")} valore={String(mesiSu)} tono="buono" />
               <StatGrafico etichetta={t("Mesi in calo")} valore={String(mesiGiu)} tono={mesiGiu > 0 ? "cattivo" : "neutro"} />
               <StatGrafico etichetta={t("Saldo a fine {anno}", { anno: String(r.anno ?? "") })} valore={eur(r.saldoFine[11])} />
-            </div>
+            </FasciaNumeri>
             <div className="h-[230px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={righe} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={-LARGHEZZA_CANDELA} onClick={clicMese} className={onApriMese ? "cursor-pointer" : undefined}>
@@ -175,11 +176,11 @@ export function GraficiCassa({ r, onApriMese }: { r: RendicontoCassa; onApriMese
       </Scheda>
 
       <Scheda titolo={t("Incassi e uscite della gestione · {anno}", { anno: String(r.anno ?? "") })}>
-        <div className="mb-3 grid grid-cols-3 gap-3 [&_p]:normal-case [&_p]:tracking-normal">
+        <FasciaNumeri className="mb-3">
           <StatGrafico etichetta={t("Incassi")} valore={eur(totIncassi)} tono="buono" />
           <StatGrafico etichetta={t("Uscite")} valore={eur(-totUscite)} tono="cattivo" />
           <StatGrafico etichetta={t("Flusso operativo")} valore={eur(r.kpi.flussoOperativoAnno)} tono={r.kpi.flussoOperativoAnno >= 0 ? "buono" : "cattivo"} />
-        </div>
+        </FasciaNumeri>
         <div className="h-[230px]">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={datiFlussi} margin={{ top: 14, right: 4, left: 0, bottom: 0 }} barGap={2} onClick={clicMese} className={onApriMese ? "cursor-pointer" : undefined}>

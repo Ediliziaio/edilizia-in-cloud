@@ -5,7 +5,7 @@ import{CompanyAssets}from'../dossier/CompanyAssets';
 import{CompanyFactsPanel}from'../journey/JourneyData';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus,Pencil,FileCheck2,ShieldCheck,Clock3,Search,ArrowLeft } from 'lucide-react';
+import { Plus,Pencil,Search,ArrowLeft } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
@@ -35,10 +35,10 @@ export function CompanyFilePage(){
   <Button size="sm" asChild><Link to={back.href}><ArrowLeft size={15}/>{back.label}</Link></Button>
   {tender&&<span>{tender.title}</span>}
  </div>}<HubSummary title="Dati e prove aziendali" description="Operatori, dati e documenti riutilizzabili." action={canEdit&&<Button onClick={()=>setEditing('new')}><Plus/>Aggiungi evidenza</Button>}>
- <MetricCard primary label="Evidenze in archivio" value={data.evidence.length} note="Tutte le tipologie" icon={<FileCheck2/>} onClick={()=>set('evidenze','')}/>
- <MetricCard label="Valide oggi" value={valid.length} note="Verifica e date registrate" icon={<ShieldCheck/>} tone="teal" onClick={()=>set('evidenze','valide')}/>
- <MetricCard label="Da verificare" value={review.length} note="Scadute o da riconfermare" icon={<Search/>} tone="amber" onClick={()=>set('evidenze','da_verificare')}/>
- <MetricCard label="In scadenza" value={expiring.length} note="Tra le valide · entro 30 giorni" icon={<Clock3/>} tone="amber" onClick={()=>set('evidenze','scadenza')}/>
+ <MetricCard label="Evidenze in archivio" value={data.evidence.length} note="Tutte le tipologie" onClick={()=>set('evidenze','')}/>
+ <MetricCard label="Valide oggi" value={valid.length} note="Verifica e date registrate" tone="teal" onClick={()=>set('evidenze','valide')}/>
+ <MetricCard label="Da verificare" value={review.length} note="Scadute o da riconfermare" tone="amber" onClick={()=>set('evidenze','da_verificare')}/>
+ <MetricCard label="In scadenza" value={expiring.length} note="Tra le valide · entro 30 giorni" tone="amber" onClick={()=>set('evidenze','scadenza')}/>
  </HubSummary>
  <p className="mb-3 text-xs leading-5 text-muted-foreground">Fascicolo interno, separato dal FVOE ufficiale. Le date e le verifiche registrate non attestano l’idoneità per una specifica gara.</p>
  <div className="ga-section-nav" role="group" aria-label="Viste del fascicolo">{[{id:'operatori',label:'Operatori'},{id:'schede',label:'Schede e prove'},{id:'evidenze',label:'Archivio evidenze'},{id:'generali',label:'Dati generali'}].map(item=><button key={item.id} aria-pressed={view===item.id} onClick={()=>set('fascicolo_vista',item.id)}>{item.label}</button>)}</div>

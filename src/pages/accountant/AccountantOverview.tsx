@@ -1,4 +1,5 @@
 /** /commercialista/quadro — «Numeri e IVA»: una riga per cliente, per confrontarli. Le scadenze stanno nello scadenzario, le assegnazioni nell'elenco clienti. */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, ChartNoAxesColumn, Download, Loader2 } from "lucide-react";
@@ -90,12 +91,12 @@ export default function AccountantOverview() {
           <Scelta aria-label="Quali clienti" value={solo} onChange={(e) => cambia({ solo: e.target.value })}><option value="">Tutti i clienti</option><option value="urgenti">Solo urgenti</option><option value="sistemare">Con qualcosa da sistemare</option></Scelta>
           {(cerca || chi || solo) && <Button size="sm" variant="ghost" onClick={() => cambia({ q: "", chi: "", solo: "" })}>Azzera filtri</Button>}
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        <FasciaNumeri>
           <Numero titolo="Imponibile emesso" valore={formatCurrency(somma("emesse_imponibile"))} adesso={somma("emesse_imponibile")} prima={somma("emesse_imponibile_prec")} nota={`${formatCount(somma("emesse"))} documenti`} />
           <Numero titolo="Imponibile ricevuto" valore={formatCurrency(somma("ricevute_imponibile"))} nota={`${formatCount(somma("ricevute"))} documenti`} />
           <Numero titolo="Ricevute da contabilizzare" valore={formatCount(somma("da_contabilizzare"))} nota="Nel periodo scelto" />
           <Numero titolo="Scartate dallo SdI" valore={formatCount(somma("scartate"))} nota="Da correggere e reinviare" />
-        </div>
+        </FasciaNumeri>
 
         {righe.length === 0 ? <p className="rounded-xl border bg-card p-4 text-sm">Nessun cliente con questi filtri.</p> : (
           // Tabella da computer, schede sul telefono: stessi dati, stesso markup.

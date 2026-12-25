@@ -167,7 +167,7 @@ export function TabRegiaHr({ onNavigate }: { onNavigate?: Vai }) {
 
   return (
     <div className="space-y-4">
-      <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Users}>
+      <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={Users}>
         <OperationalSummaryMetric tone="blue" label={t("Persone attive")} value={num(attivi.length, [profiliQ])} onClick={() => onNavigate?.("profili")} />
         <OperationalSummaryMetric tone="blue" label={t("Presenti oggi")} value={num(presenti, [profiliQ, liveQ, giornateQ])}
           onClick={() => onNavigate?.("presenze", { vista_presenze: "hr", periodo_presenze: "giorno", presenze_giorno: oggi, mese: oggi.slice(0, 7) })} />

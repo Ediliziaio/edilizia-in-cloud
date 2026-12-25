@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useState } from "react";
 import { F24Entry, TRIBUTI_PREDEFINITI } from "@/hooks/useF24";
 import { formatCurrency } from "@/lib/formatters";
@@ -283,7 +284,7 @@ export function F24Generator({
   return (
     <div className="space-y-4">
       {/* Summary row */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      <FasciaNumeri>
         <FiscalMetric
           label={tr("Registrazioni da pagare nel periodo")}
           value={
@@ -310,7 +311,7 @@ export function F24Generator({
           onClick={() => setFilter("prossimi")}
           active={filter === "prossimi"}
         />
-      </div>
+      </FasciaNumeri>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="min-w-48 flex-1"

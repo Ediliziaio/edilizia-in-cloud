@@ -988,7 +988,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         />
       )}
       {incorporata && (
-        <OperationalSummary compatto fascia label={tr("Giornale")} title={tr("Giornale")} icon={NotebookPen} destra={periodo.comando}>
+        <OperationalSummary label={tr("Giornale")} title={tr("Giornale")} icon={NotebookPen} destra={periodo.comando}>
           {!isLoading && !entriesError && periodoValido && <>
             <OperationalSummaryMetric label={tr("Report")} value={entries.length} />
             <OperationalSummaryMetric label={tr("Commesse")} value={new Set(entries.map((e) => e.order_id)).size} />

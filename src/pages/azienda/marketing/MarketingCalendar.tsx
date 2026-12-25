@@ -1293,7 +1293,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
           ...(headerStats.conflicts > 0 ? [{ label: conflitti, valore: headerStats.conflicts, tono: onlyPastConflicts ? "text-[color:var(--blu)]" : "text-orange-700 dark:text-orange-300", attivo: kpiFilter === "conflicts", onClick: filtraConflitti }] : []),
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={tr("Riepilogo")} title={tr("Riepilogo")} icon={CalendarDays} destra={richiami}>
+        <OperationalSummary label={tr("Riepilogo")} title={tr("Riepilogo")} icon={CalendarDays} destra={richiami}>
           {/* I numeri del periodo che si sta guardando, non di tutta l'azienda. */}
           <OperationalSummaryMetric
             label={monthly ? tr("Nel mese") : activeTab === "list" ? tr("Nel periodo") : tr("Visibili")}

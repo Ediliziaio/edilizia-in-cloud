@@ -163,7 +163,7 @@ function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boole
         }] : undefined}
         nuovo={{ etichetta: t("Nuovo profilo"), breve: t("Nuovo"), onClick: newProfile, disabled: !canEdit }}
       />
-      <OperationalSummary compatto fascia label={t("Persone e responsabilità")} title={t("Riepilogo")} icon={Network}
+      <OperationalSummary label={t("Persone e responsabilità")} title={t("Riepilogo")} icon={Network}
         destra={linksToReview.length > 0 ? (
           <ResponsabiliDaRivedere aperta={rivediResponsabili} persone={linksToReview} onScegli={canEdit ? (p) => openProfile(p, true) : undefined} />
         ) : undefined}>

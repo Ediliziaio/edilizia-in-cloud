@@ -2,6 +2,7 @@
  * Scadenzario → «Per settimana»: quanto si deve incassare ogni settimana, dalle fatture e dalle rate
  * delle commesse non ancora fatturate. I numeri vengono dalla previsione di cassa.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ChevronRight } from "lucide-react";
@@ -56,12 +57,7 @@ function Gruppo({ titolo, gruppo, sotto, tono, aperto, riservato }: {
 }
 
 function Numero({ titolo, cents, rosso }: { titolo: string; cents: number | null; rosso?: boolean }) {
-  return (
-    <div className="rounded-lg border bg-card px-3 py-2.5">
-      <p className="text-xs text-muted-foreground">{titolo}</p>
-      <p className={`mt-0.5 text-lg font-bold tabular-nums ${rosso ? "text-rose-700 dark:text-rose-400" : ""}`}>{cents === null ? "—" : euro(cents)}</p>
-    </div>
-  );
+  return <Dato nome={titolo} valore={cents === null ? "—" : euro(cents)} tono={rosso ? "urgente" : undefined} />;
 }
 
 /** Con `cerca` si guardano solo gli incassi di quel cliente, fattura o commessa: anche i totali. */
@@ -103,11 +99,11 @@ export function IncassiPerSettimanaVista({ cerca = "" }: { cerca?: string }) {
       )}
       {riservato && <p role="status" className="text-sm text-muted-foreground">{tr("Importi non visibili con i tuoi permessi")}: {tr("rate delle commesse")}</p>}
       {/* Gli stessi numeri dell'elenco: fatture, rate e scadenze, di tutti gli anni. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+      <FasciaNumeri>
         <Numero titolo={tr("Scaduto da incassare")} cents={riservato ? null : dati.scaduto.cents} rosso={!riservato && dati.scaduto.cents > 0} />
         <Numero titolo={tr("Questa settimana")} cents={riservato ? null : corrente.cents} />
-        <div className="max-sm:col-span-2"><Numero titolo={tr("Prossimi 30 giorni")} cents={riservato ? null : dati.prossimi30Cents} /></div>
-      </div>
+        <Numero titolo={tr("Prossimi 30 giorni")} cents={riservato ? null : dati.prossimi30Cents} />
+      </FasciaNumeri>
       {dati.scaduto.righe.length > 0 && <Gruppo titolo={tr("Scaduto, ancora da incassare")} gruppo={dati.scaduto} tono="rosso" riservato={riservato} />}
       <Gruppo titolo={tr("Questa settimana · fino al {fine}", { fine: formatDateShort(corrente.fine) })} gruppo={corrente} aperto riservato={riservato} />
       {prossime.map((s) => <Gruppo key={s.inizio} titolo={`${formatDateShort(s.inizio)} – ${formatDateShort(s.fine)}`} gruppo={s} riservato={riservato} />)}

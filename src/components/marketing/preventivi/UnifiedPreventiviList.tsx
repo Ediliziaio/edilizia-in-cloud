@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useFasiCommerciali } from "./FaseCommerciale";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
@@ -1364,7 +1365,7 @@ export function UnifiedPreventiviList() {
           tono: daFare && valore !== 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={tr("Riepilogo")} title={tr("Riepilogo")} icon={FileText} destra={silvio}>
+        <OperationalSummary label={tr("Riepilogo")} title={tr("Riepilogo")} icon={FileText} destra={silvio}>
           {numeri.map(({ nome, valore, nota, daFare, attivo, onClick }) => (
             <OperationalSummaryMetric key={nome} label={nome} value={valore} hint={nota} tone={daFare ? "orange" : "blue"} active={attivo} onClick={onClick} isLoading={isLoading} />
           ))}
@@ -1464,12 +1465,11 @@ export function UnifiedPreventiviList() {
       {/* ─── Striscia navy avanzata: solo desktop. Su mobile è superflua — i 4 KPI
           sopra bastano e conversione/pipeline sono già nei loro hint. ─── */}
       {!isMobile && (
-      <div className="eic-riepilogo px-3 py-2">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <AdvKpi icon={<Target className="h-4 w-4 text-orange-600" />} label={tr("Tasso conversione")} value={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} hint={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
-          <AdvKpi icon={<TrendingUp className="h-4 w-4 text-orange-600" />} label={tr("Pipeline attiva")} value={formatCurrency(kpi.pipeline)} hint={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
-          <AdvKpi icon={<FileText className="h-4 w-4 text-orange-600" />} label={tr("Valore medio")} value={formatCurrency(kpi.valoreMedio)} hint={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
-          <AdvKpi icon={<Clock className="h-4 w-4 text-orange-600" />} label={tr("Cross-modulo")} value={`${allRows.length}`} hint={[
+      <FasciaNumeri>
+          <Dato icona={Target} nome={tr("Tasso conversione")} valore={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} spiega={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
+          <Dato icona={TrendingUp} nome={tr("Pipeline attiva")} valore={formatCurrency(kpi.pipeline)} spiega={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
+          <Dato icona={FileText} nome={tr("Valore medio")} valore={formatCurrency(kpi.valoreMedio)} spiega={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
+          <Dato icona={Clock} nome={tr("Cross-modulo")} valore={`${allRows.length}`} spiega={[
             quotesData.length > 0 ? tr("{n} classici", { n: quotesData.length }) : null,
             serramentiData.length > 0 ? tr("{n} serramenti", { n: serramentiData.length }) : null,
             fvData.length > 0 ? tr("{n} fotovoltaico", { n: fvData.length }) : null,
@@ -1482,8 +1482,7 @@ export function UnifiedPreventiviList() {
             pavimentiData.length > 0 ? tr("{n} pavimenti", { n: pavimentiData.length }) : null,
             piscineData.length > 0 ? tr("{n} piscine", { n: piscineData.length }) : null,
           ].filter(Boolean).join(" · ") || tr("totale preventivi")} />
-        </div>
-      </div>
+      </FasciaNumeri>
       )}
 
       <Suspense fallback={<p role="status" className="flex h-48 items-center justify-center text-sm text-muted-foreground">{tr("Caricamento dei grafici…")}</p>}>
@@ -1756,21 +1755,6 @@ const SORT_LABEL: Record<UnifiedFilters["sort"], string> = {
 /** Dal milione in su la cifra intera non entra nel riquadro («19.796.108,5…»): «19,8 mln €», e l'intera al passaggio del mouse. */
 function importoKpi(v: number): string {
   return Math.abs(v) >= 1_000_000 ? `${new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 1 }).format(v / 1_000_000)} mln €` : formatCurrency(v);
-}
-
-function AdvKpi({
-  icon, label, value, hint,
-}: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <div className="h-8 w-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 flex items-center justify-center shrink-0">{icon}</div>
-      <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
-        <p className="text-lg font-bold text-[color:var(--blu)] tabular-nums truncate">{value}</p>
-        {hint && <p className="text-[10px] text-muted-foreground truncate">{hint}</p>}
-      </div>
-    </div>
-  );
 }
 
 function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {

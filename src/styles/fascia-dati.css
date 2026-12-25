@@ -1,0 +1,129 @@
+/* La fascia dei numeri (25/12/2026): un aspetto solo per «questi sono dati», in area azienda e superadmin.
+   Fondo azzurro sfumato e sfocato, separatori sottili, cifra più forte del nome. Filtri e tabelle restano bianchi.
+   - Una riga sola: nome sopra, cifra sotto. Le voci hanno la stessa larghezza, così non si spostano quando arrivano i
+     dati. Se non ci stanno, `useRigaSola` (FasciaNumeri.tsx) alza `data-stretta` da 0 a 4; dopo, si scorre di lato.
+   - Riquadro stretto (telefono, colonne laterali): griglia da tre o da due, senza mai una voce da sola in fondo. */
+.fascia-dati {
+  --dati-tinta: var(--brand-navy-tinta, 213 60%);
+  --dati-filo: hsl(var(--dati-tinta) 80%);
+  --dati-nome: hsl(215 25% 31%);
+  --dati-cifra: rgb(var(--brand-navy, 27 63 107));
+  --dati-fare: color-mix(in srgb, rgb(var(--brand-orange-700, 194 65 12)) 90%, #000);
+  --dati-urgente: #b42318;
+  --dati-sopra: rgb(255 255 255 / 0.6);
+  position: relative; isolation: isolate; container-type: inline-size; min-width: 0; width: 100%; overflow: hidden;
+  border: 1px solid hsl(var(--dati-tinta) 84%); border-radius: 0.75rem;
+  background: linear-gradient(100deg, hsl(var(--dati-tinta) 87%), hsl(var(--dati-tinta) 93%) 45%, hsl(var(--dati-tinta) 97%)); color: hsl(var(--foreground));
+}
+.dark .fascia-dati {
+  --dati-filo: rgb(255 255 255 / 0.17); --dati-nome: hsl(215 22% 78%); --dati-cifra: hsl(var(--dati-tinta) 90%);
+  --dati-fare: rgb(var(--brand-orange-300, 253 186 116)); --dati-urgente: #fca5a5; --dati-sopra: rgb(255 255 255 / 0.09);
+  border-color: hsl(var(--dati-tinta) 34%); background: linear-gradient(100deg, hsl(var(--dati-tinta) 24%), hsl(var(--dati-tinta) 15%));
+}
+/* La luce sfocata: blu più pieno a sinistra, un chiarore al centro. Un velo arancio sul blu diventa grigio: provato e tolto. */
+.fascia-dati::before {
+  content: ""; position: absolute; z-index: -1; inset: -1.5rem; pointer-events: none; filter: blur(18px);
+  background:
+    radial-gradient(26rem 5rem at 0% 0%, hsl(var(--dati-tinta) 79%), transparent 72%),
+    radial-gradient(26rem 6rem at 70% 120%, #fff, transparent 75%);
+}
+.dark .fascia-dati::before { background: radial-gradient(26rem 5rem at 0% 0%, hsl(var(--dati-tinta) 34%), transparent 72%); }
+.fascia-dati-dentro { display: flex; min-height: 3.25rem; align-items: center; padding: 0.375rem 0.75rem; }
+.fascia-dati-titolo { display: flex; flex: none; align-items: center; gap: 0.5rem; margin-right: 0.875rem; color: hsl(var(--foreground)); font-size: 0.875rem; font-weight: 700; line-height: 1.25rem; white-space: nowrap; }
+.fascia-dati-segno { display: grid; flex: none; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 0.5rem; background: var(--dati-sopra); color: rgb(var(--brand-orange-600, 234 88 12)); }
+.dark .fascia-dati-segno { color: rgb(var(--brand-orange-300, 253 186 116)); }
+.fascia-dati-segno > svg { width: 1rem; height: 1rem; }
+.fascia-dati-voci {
+  display: grid; flex: 1 1 0; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); align-items: stretch;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+}
+.fascia-dati-voci::-webkit-scrollbar { display: none; }
+/* Dove c'è altro da scorrere il bordo sfuma. */
+.fascia-dati-voci[data-altro="destra"] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+.fascia-dati-voci[data-altro="sinistra"] { mask-image: linear-gradient(to right, transparent, #000 2.5rem); }
+.fascia-dati-voci[data-altro="tutti"] { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+.fascia-dati-voci:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -1px; border-radius: 0.5rem; }
+.fascia-dati-prima { flex: none; margin-right: 0.875rem; color: var(--dati-nome); }
+.fascia-dati-destra { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 0.375rem; margin-left: 0.75rem; color: var(--dati-nome); }
+.fascia-dati-destra .text-muted-foreground { color: var(--dati-nome); }
+
+.dato { position: relative; display: flex; min-width: 0; flex-direction: column; justify-content: center; padding: 0.0625rem var(--dato-lato, 1rem); border: 0; background: none; text-align: start; }
+.fascia-dati-voci > *::before { content: ""; position: absolute; left: 0; top: 0.1875rem; bottom: 0.1875rem; width: 1px; background: var(--dati-filo); }
+.fascia-dati:not(:has(.fascia-dati-titolo)) .fascia-dati-voci > :first-child::before { content: none; }
+/* Se una voce ha la nota sotto, nomi e cifre partono tutti dalla stessa altezza. */
+.fascia-dati-voci:has(.dato-nota) > .dato { justify-content: flex-start; }
+.dato-nome { display: flex; align-items: center; gap: 0.3125rem; color: var(--dati-nome); font-size: 0.75rem; font-weight: 500; line-height: 1rem; white-space: nowrap; }
+.dato-nome > svg { width: 0.8125rem; height: 0.8125rem; flex: none; }
+.dato-nome > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dato-nome > span::first-letter { text-transform: uppercase; }
+.dato-info { display: inline-grid; flex: none; width: 1.25rem; height: 1rem; margin: 0 -0.25rem; place-items: center; border-radius: 0.25rem; color: inherit; }
+.dato-info > svg { width: 0.8125rem; height: 0.8125rem; }
+.dato-info:hover { color: hsl(var(--foreground)); }
+.dato-info:focus-visible { outline: 2px solid hsl(var(--ring)); }
+.dato-cifra { display: flex; min-height: 1.375rem; align-items: baseline; gap: 0.375rem; color: var(--dati-cifra); font-size: 1.0625rem; font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.375rem; letter-spacing: -0.015em; white-space: nowrap; }
+.dato-cifra :is(p, div) { display: inline; }
+.dato-extra { font-size: 0.75rem; font-weight: 500; letter-spacing: 0; color: var(--dati-nome); }
+.dato-nota { overflow: hidden; color: var(--dati-nome); font-size: 0.6875rem; line-height: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.dato[data-tono="fare"] .dato-cifra { color: var(--dati-fare); }
+.dato[data-tono="urgente"] .dato-cifra { color: var(--dati-urgente); }
+.dato-attesa { display: block; align-self: center; width: 3.25rem; height: 0.875rem; border-radius: 0.25rem; background: var(--dati-filo); }
+.dato:is(a, button) { border-radius: 0.5rem; cursor: pointer; transition: background-color 0.15s; }
+.dato:is(a, button):hover { background: var(--dati-sopra); }
+.dato:is(a, button):hover .dato-cifra { text-decoration: underline; text-decoration-color: rgb(var(--brand-accent, 249 115 22)); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.dato:is(a, button):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+.dato:disabled { cursor: wait; }
+.dato[data-attivo="true"] { background: var(--dati-sopra); box-shadow: inset 0 -2px 0 rgb(var(--brand-accent, 249 115 22)); }
+
+/* «Da sistemare» (DaSistemare.tsx) fra le voci: stessa forma, nome sopra e cifra sotto; la freccia dice che si apre. */
+.fascia-dati-voci > .voce-avviso { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 0.375rem; padding: 0.0625rem var(--dato-lato, 1rem); border-radius: 0.5rem; text-align: start; }
+.fascia-dati-voci > .voce-avviso:hover { background: var(--dati-sopra); }
+.fascia-dati-voci > .voce-avviso > span:first-child { grid-column: 1 / -1; color: var(--dati-nome); font-size: 0.75rem; font-weight: 500; line-height: 1rem; white-space: nowrap; }
+.fascia-dati-voci > .voce-avviso > span:nth-child(2) { color: var(--dati-fare); font-size: 1.0625rem; font-weight: 750; line-height: 1.375rem; }
+.fascia-dati-voci > .voce-avviso > svg { align-self: center; color: var(--dati-nome); }
+
+/* Un avviso o uno stato fra le voci (`AvvisoInRiga`): stesso spazio delle altre, su una riga. */
+.fascia-dati-voci > :not(.dato, .voce-avviso) { position: relative; align-self: center; padding-inline: var(--dato-lato, 1rem); white-space: nowrap; }
+
+/* Quanto si stringe. La nota per prima: si accorcia (intera al passaggio del mouse) e non allarga più la voce. */
+.dato-nota > :is(button, a) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.fascia-dati:not([data-stretta="0"]) .dato-nota { width: 0; min-width: 100%; }
+.fascia-dati[data-sotto] .fascia-dati-dentro { flex-wrap: wrap; }
+.fascia-dati[data-sotto] .fascia-dati-voci { flex-basis: calc(100% - 3rem); }
+.fascia-dati[data-sotto] .fascia-dati-destra { flex: 1 1 100%; margin: 0.375rem 0 0; padding-top: 0.375rem; border-top: 1px solid var(--dati-filo); }
+.fascia-dati:not([data-stretta="0"]) .dato-extra[data-solo-largo] { display: none; }
+.fascia-dati[data-stretta="1"] { --dato-lato: 0.75rem; }
+.fascia-dati:is([data-stretta="2"], [data-stretta="3"], [data-stretta="4"]) { --dato-lato: 0.625rem; }
+.fascia-dati:is([data-stretta="2"], [data-stretta="3"], [data-stretta="4"]) .fascia-dati-titolo { margin-right: 0.5rem; }
+.fascia-dati:is([data-stretta="2"], [data-stretta="3"], [data-stretta="4"]) .fascia-dati-titolo > :not(.fascia-dati-segno) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fascia-dati:is([data-stretta="2"], [data-stretta="3"], [data-stretta="4"]) .dato-nome > svg { display: none; }
+.fascia-dati:is([data-stretta="3"], [data-stretta="4"]) { --dato-lato: 0.4375rem; }
+.fascia-dati:is([data-stretta="3"], [data-stretta="4"]) .dato-nome { font-size: 0.6875rem; }
+.fascia-dati:is([data-stretta="3"], [data-stretta="4"]) .dato-cifra { font-size: 0.9375rem; letter-spacing: -0.02em; }
+.fascia-dati[data-stretta="4"] .dato-nome > span { max-width: 6.25rem; }
+
+@container (max-width: 35rem) {
+  .fascia-dati-dentro { min-height: 0; flex-wrap: wrap; padding: 0.375rem; }
+  .fascia-dati .fascia-dati-titolo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fascia-dati .fascia-dati-voci { flex-basis: 100%; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); overflow: hidden; }
+  .fascia-dati .fascia-dati-voci > * { grid-column: span 2; margin: -1px 0 0 -1px; padding: 0.25rem 0.5rem; border: 0 solid var(--dati-filo); border-width: 1px 0 0 1px; border-radius: 0; }
+  .fascia-dati .fascia-dati-voci > *::before { content: none; }
+  /* Ne restano due: metà riga ciascuna. Ne resterebbe una: le ultime quattro vanno a coppie. */
+  .fascia-dati-voci > :nth-child(3n + 1):is(:nth-last-child(2), :nth-last-child(4)),
+  .fascia-dati-voci > :nth-child(3n + 1):is(:nth-last-child(2), :nth-last-child(4)) ~ * { grid-column: span 3; }
+  .fascia-dati-voci > :only-child { grid-column: 1 / -1; }
+  .dato-nome { font-size: 0.6875rem; line-height: 0.9375rem; }
+  .dato-nome > svg { display: none; }
+  .dato-cifra { font-size: 0.9375rem; }
+  /* Senza mouse la nota non si legge altrove: va a capo, su due righe al massimo. */
+  .dato-nota { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  /* Cifre lunghe: prima un punto in meno, poi due per riga (se sono dispari la prima prende la riga intera). */
+  .fascia-dati:not([data-stretta="0"]) .dato-cifra { font-size: 0.8125rem; letter-spacing: -0.03em; }
+  .fascia-dati:not([data-stretta="0"], [data-stretta="1"]) .fascia-dati-voci > * { grid-column: span 3; }
+  .fascia-dati:not([data-stretta="0"], [data-stretta="1"]) .fascia-dati-voci > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .fascia-dati:not([data-stretta="0"], [data-stretta="1"]) .dato-nome > span { max-width: none; }
+  /* Un testo lungo o una variazione che non ci sta scende sotto: mai tagliato. */
+  .fascia-dati:is([data-stretta="3"], [data-stretta="4"]) .dato-cifra { flex-wrap: wrap; column-gap: 0.25rem; white-space: normal; }
+  .fascia-dati-prima { flex: 1 1 100%; margin: 0; padding: 0.125rem 0.375rem 0.375rem; }
+  .fascia-dati-destra { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; margin: 0.25rem 0 0; padding: 0.25rem 0.375rem 0; border-top: 1px solid var(--dati-filo); }
+}
+@media (forced-colors: active) { .fascia-dati::before { content: none; } }

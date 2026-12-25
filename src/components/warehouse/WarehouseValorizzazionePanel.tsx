@@ -70,7 +70,7 @@ export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }:
     <div className="space-y-3">
       {/* 23/12/2026: numeri nella fascia comune, metodo a sinistra e viste a destra nella barra; gli avvisi
           (prima fino a tre strisce gialle) stanno in «Da sistemare». */}
-      <OperationalSummary compatto fascia label={t("Valorizzazione Magazzino")} title={t("Riepilogo")} icon={Calculator}
+      <OperationalSummary label={t("Valorizzazione Magazzino")} title={t("Riepilogo")} icon={Calculator}
         note={t("Costo dei materiali in giacenza secondo il metodo selezionato. Confluisce nella voce \"Rimanenze\" dello Stato Patrimoniale.")}>
         <OperationalSummaryMetric label={t("Valore totale magazzino")} value={formatCurrency(kpi.valore_totale)} hint={`${t("Metodo:")} ${method}`} />
         <OperationalSummaryMetric label={t("Articoli a stock")} value={summary.articoli} hint={t("{conLotti} con tracciamento lotti", { conLotti: String(summary.conLotti ?? "") })} />

@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { Search, Truck, type LucideIcon } from "lucide-react";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -23,26 +23,10 @@ export interface NumeroFornitori {
 
 export function RigaNumeri({ numeri }: { numeri: NumeroFornitori[] }) {
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4 max-lg:[&_.eic-numero-nota]:hidden md:[&_.eic-numero-testo>span]:truncate">
-      {numeri.map(({ attenzione, onClick, premuto, ...n }) =>
-        onClick ? (
-          <button
-            key={n.etichetta}
-            type="button"
-            className="eic-numero text-left"
-            data-colore={attenzione ? "arancio" : undefined}
-            aria-pressed={!!premuto}
-            onClick={onClick}
-          >
-            <ContenutoNumero {...n} />
-          </button>
-        ) : (
-          <div key={n.etichetta} className="eic-numero" data-colore={attenzione ? "arancio" : undefined}>
-            <ContenutoNumero {...n} />
-          </div>
-        ),
-      )}
-    </div>
+    <FasciaNumeri>
+      {numeri.map((n) => <Dato key={n.etichetta} nome={n.etichetta} valore={n.valore} icona={n.icon} dettaglio={n.nota} spiega={n.nota} tono={n.attenzione ? "fare" : undefined}
+        onClick={n.onClick} attivo={n.onClick ? !!n.premuto : undefined} />)}
+    </FasciaNumeri>
   );
 }
 

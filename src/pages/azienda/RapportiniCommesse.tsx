@@ -371,7 +371,7 @@ function Pagina({ companyId }: { companyId?: string }) {
       />
 
       <section className={cn(statisticheAperte && conNumeri && "overflow-hidden rounded-xl border border-slate-200 bg-white")}>
-        <OperationalSummary embedded={statisticheAperte && conNumeri} compatto fascia label={t("Riepilogo rapportini")} icon={NotebookPen}
+        <OperationalSummary embedded={statisticheAperte && conNumeri} label={t("Riepilogo rapportini")} icon={NotebookPen}
           title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? t("Tutti i rapportini") : periodoLabel}
           destra={<>
             {conNumeri && (

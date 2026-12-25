@@ -1,3 +1,4 @@
+import { Dato } from "@/components/shared/FasciaNumeri";
 import type { ReactNode } from "react";
 import {
   Select,
@@ -6,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Shared presentation only: each section retains its own sources and period rules. */
 export function FiscalSectionHeader({
@@ -35,6 +35,7 @@ export function FiscalSectionHeader({
   );
 }
 
+/** Una voce dei numeri fiscali: va dentro `FasciaNumeri`. Con `onClick` filtra le righe. */
 export function FiscalMetric({
   label,
   value,
@@ -50,33 +51,7 @@ export function FiscalMetric({
   onClick?: () => void;
   active?: boolean;
 }) {
-  const t = useT();
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={`relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-xl border px-3 py-2 bg-card ${active ? "border-orange-300 ring-1 ring-orange-300" : ""} ${onClick ? "transition-colors hover:border-orange-300" : ""}`}
-    >
-      {onClick && (
-        <button
-          type="button"
-          aria-label={t("Filtra: {label}", { label })}
-          aria-pressed={active}
-          onClick={onClick}
-          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-        >
-          <span className="sr-only">{t("Mostra le righe corrispondenti")}</span>
-        </button>
-      )}
-      <p className="truncate text-xs font-medium text-muted-foreground" title={label}>{label}</p>
-      <p className={`whitespace-nowrap text-base font-semibold tabular-nums ${warning && !/^0\b(?!,[0-9]*[1-9])/.test(String(value)) ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]"}`}>
-        {value}
-      </p>
-      {description && (
-        <p className="col-span-2 truncate text-[11px] text-muted-foreground" title={typeof description === "string" ? description : undefined}>{description}</p>
-      )}
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={description} spiega={description} tono={warning ? "fare" : undefined} onClick={onClick} attivo={onClick ? active : undefined} />;
 }
 
 export function FiscalSelectFilter({

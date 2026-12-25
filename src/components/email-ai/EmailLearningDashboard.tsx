@@ -8,6 +8,7 @@
  * Pensato per la pagina SuperAdmin/Impostazioni email.
  */
 
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useEmailLearningDashboard } from "@/lib/email-ai/hooks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -81,18 +82,18 @@ export function EmailLearningDashboard({ days = 30, className }: EmailLearningDa
       </Card>
 
       {/* Breakdown 4 KPI */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard icon={TrendingUp} label={t("Da regola (L1)")} value={d.da_regola} accent="emerald" hint={t("Costo ZERO")} />
-        <KpiCard icon={Cpu} label={t("Da Haiku (L3)")} value={d.da_haiku} accent="blue" hint={t("Costo centesimi")} />
-        <KpiCard icon={Hand} label={t("Corrette a mano")} value={d.da_manuale} accent="violet" hint={t("Diventano regole")} />
-        <KpiCard icon={AlertCircle} label={t("Da rivedere")} value={d.da_rivedere} accent="amber" hint={t("In coda 'Da fare'")} />
-      </div>
+      <FasciaNumeri>
+        <Dato icona={TrendingUp} nome={t("Da regola (L1)")} valore={d.da_regola.toLocaleString(intlCampo())} spiega={t("Costo ZERO")} dettaglio={t("Costo ZERO")} />
+        <Dato icona={Cpu} nome={t("Da Haiku (L3)")} valore={d.da_haiku.toLocaleString(intlCampo())} spiega={t("Costo centesimi")} dettaglio={t("Costo centesimi")} />
+        <Dato icona={Hand} nome={t("Corrette a mano")} valore={d.da_manuale.toLocaleString(intlCampo())} spiega={t("Diventano regole")} dettaglio={t("Diventano regole")} />
+        <Dato icona={AlertCircle} nome={t("Da rivedere")} valore={d.da_rivedere.toLocaleString(intlCampo())} spiega={t("In coda 'Da fare'")} dettaglio={t("In coda 'Da fare'")} tono="fare" />
+      </FasciaNumeri>
 
       {/* Cache appresa */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <KpiCard icon={Users} label={t("Mittenti appresi")} value={d.mittenti_appresi} accent="slate" hint={t("Cache mittenti_noti")} />
-        <KpiCard icon={Ban} label={t("In blacklist spam")} value={d.blacklist_count} accent="red" hint={t("Bloccati automaticamente")} />
-      </div>
+      <FasciaNumeri>
+        <Dato icona={Users} nome={t("Mittenti appresi")} valore={d.mittenti_appresi.toLocaleString(intlCampo())} spiega={t("Cache mittenti_noti")} dettaglio={t("Cache mittenti_noti")} />
+        <Dato icona={Ban} nome={t("In blacklist spam")} valore={d.blacklist_count.toLocaleString(intlCampo())} spiega={t("Bloccati automaticamente")} dettaglio={t("Bloccati automaticamente")} />
+      </FasciaNumeri>
 
       {/* Mini grafico serie temporale */}
       {d.serie.length > 0 && (
@@ -131,35 +132,3 @@ export function EmailLearningDashboard({ days = 30, className }: EmailLearningDa
   );
 }
 
-function KpiCard({
-  icon: Icon, label, value, accent, hint,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: number;
-  accent: "emerald" | "blue" | "violet" | "amber" | "slate" | "red";
-  hint?: string;
-}) {
-  const colors: Record<string, string> = {
-    emerald: "text-emerald-600 bg-emerald-50",
-    blue: "text-blue-600 bg-blue-50",
-    violet: "text-violet-600 bg-violet-50",
-    amber: "text-amber-600 bg-amber-50",
-    slate: "text-slate-600 bg-slate-50",
-    red: "text-red-600 bg-red-50",
-  };
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-2 mb-1.5">
-          <span className={cn("p-1.5 rounded-lg", colors[accent])}>
-            <Icon className="h-4 w-4" />
-          </span>
-          <span className="text-xs text-muted-foreground">{label}</span>
-        </div>
-        <div className="text-2xl font-bold tabular-nums">{value.toLocaleString(intlCampo())}</div>
-        {hint && <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>}
-      </CardContent>
-    </Card>
-  );
-}

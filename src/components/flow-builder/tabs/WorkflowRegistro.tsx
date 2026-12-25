@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -313,7 +314,7 @@ export function WorkflowRegistro({ flowId }: Props) {
         <TabsContent value="log" className="space-y-4 mt-4">
           {/* Summary cards */}
           {runs.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <FasciaNumeri>
               <SummaryCard label={t("Esecuzioni (ultime 100)")} value={runs.length} />
               <SummaryCard label={t("Completate")} value={runs.filter((r: any) => r.status === "completed").length} />
               <SummaryCard label={t("Errori")} value={runs.filter((r: any) => r.status === "error").length} />
@@ -328,7 +329,7 @@ export function WorkflowRegistro({ flowId }: Props) {
                     : "—"
                 }
               />
-            </div>
+            </FasciaNumeri>
           )}
 
           {/* Filters */}
@@ -464,10 +465,5 @@ export function WorkflowRegistro({ flowId }: Props) {
 }
 
 function SummaryCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="border rounded-lg p-3 bg-muted/20">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className="text-lg font-bold">{value}</p>
-    </div>
-  );
+  return <Dato nome={label} valore={value} />;
 }

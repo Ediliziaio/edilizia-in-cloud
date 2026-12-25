@@ -776,7 +776,7 @@ export default function WarehousePurchaseListTab({
             { label: `${t("Da pagare")} · ${t("Manuale")}`, valore: manualError || manualLoading ? "—" : formatCurrency(totals.toPay), tono: "text-[color:var(--blu)]" },
           ] : []),
         ]} />
-      ) : <OperationalSummary compatto fascia label={t("Lista acquisti operativa")} title={t("Riepilogo")} icon={ShoppingCart}
+      ) : <OperationalSummary label={t("Lista acquisti operativa")} title={t("Riepilogo")} icon={ShoppingCart}
         note={readOnly
           ? t("Vista consulente: acquisti, fabbisogni e scorte sono consultabili senza azioni operative.")
           : t("Aggiungi prodotti manuali o usa i suggerimenti da inventario e storico acquisti. Quando una voce scritta a mano è ordinata, entra nei Costi e nel previsionale con acconto e saldo.")}>

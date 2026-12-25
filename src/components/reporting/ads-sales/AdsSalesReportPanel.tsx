@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { quoteMarginCents, type CommercialQuoteRow } from "@/lib/reporting/commercialPerformanceReport";
 import type { FinestraAds } from "@/lib/reporting/reportRows";
@@ -66,7 +67,7 @@ export function AdsSalesReportPanel({
       <CardContent className="space-y-4">
 
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <FasciaNumeri>
           <MetricTile icon={Euro} label={t("Valore opportunità vinte")} value={formatMoney(totals.revenueCents)} loading={isLoading} />
           <MetricTile icon={Trophy} label={t("Vendite vinte")} value={String(totals.won)} loading={isLoading} />
           <MetricTile icon={CalendarCheck} label={t("Costo appuntamento")} value={formatCostMetric(totals.costPerAppointmentCents, totals.spendCents, totals.appointments)} loading={isLoading} />
@@ -79,7 +80,7 @@ export function AdsSalesReportPanel({
               <MetricTile icon={Euro} label={t("ROAS vendite")} value={formatRoas(totals)} loading={isLoading} />
             </>
           )}
-        </div>
+        </FasciaNumeri>
 
         {offerte && <p className="text-xs text-muted-foreground">{t("Margine stimato dei preventivi creati e firmati nel periodo dai nuovi lead, al netto della spesa registrata. N/D se mancano costi, firme o margini. Verifica le revisioni prima di confrontare le campagne.")}</p>}
         {isLoading ? (
@@ -164,15 +165,7 @@ function MetricTile({
   value: string;
   loading: boolean;
 }) {
-  return (
-    <div className="rounded-lg border bg-white p-3">
-      <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
-        <Icon className="h-4 w-4 text-slate-400" />
-        {label}
-      </div>
-      {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-xl font-semibold text-slate-950">{value}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} inAttesa={loading} />;
 }
 
 function PlatformBadge({ platform }: { platform: AdsSalesPlatform }) {

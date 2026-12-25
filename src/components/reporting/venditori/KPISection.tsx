@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Target, Users, Euro, TrendingUp, Percent, Timer } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { KPICard, type ColorKey } from "@/components/reporting/shared/KPICard";
@@ -110,11 +111,11 @@ export function KPISection({ kpi, isLoading, precedente, etichettaPrecedente }: 
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-sm:grid-cols-2 max-sm:gap-2">
+      <FasciaNumeri>
         {cards.map(card => (
           <KPICard key={card.title} {...card} isLoading={isLoading} />
         ))}
-      </div>
+      </FasciaNumeri>
       {p && etichettaPrecedente && !isLoading && (
         <p className="text-xs text-muted-foreground max-sm:hidden">{t("Le frecce confrontano con {etichettaPrecedente}.", { etichettaPrecedente })}</p>
       )}

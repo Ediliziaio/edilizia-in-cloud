@@ -1,3 +1,4 @@
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { Link, useSearchParams } from "react-router-dom";
@@ -523,7 +524,7 @@ function CEExecutiveSummary({
             {daControllare.length ? t("Da controllare: {n}", { n: daControllare.length }) : t("Dati completi")}
           </span>
         </div>
-        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-2 lg:grid-cols-4">
+        <StrisciaNumeri>
           <MiniMetric label={t("Ricavi")} value={formatCurrency(ricavi)} />
           <MiniMetric label="EBITDA" value={formatCurrency(ebitda)} />
           <MiniMetric
@@ -563,12 +564,7 @@ function CEExecutiveSummary({
 }
 
 function MiniMetric({ label, value, title }: { label: string; value: string; title?: string }) {
-  return (
-    <div className="px-4 py-3" title={title}>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  );
+  return <Dato nome={label} valore={value} spiega={title} />;
 }
 
 /**

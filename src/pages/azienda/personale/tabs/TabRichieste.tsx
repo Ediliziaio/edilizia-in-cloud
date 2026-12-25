@@ -129,7 +129,7 @@ export function TabRichieste({ richiestaIniziale, rimuoviRichiestaIniziale }: {
           tono: v.id === "da_decidere" && conteggi.da_decidere > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Richieste da mostrare")} title={t("Riepilogo")} icon={FileText}>
+        <OperationalSummary label={t("Richieste da mostrare")} title={t("Riepilogo")} icon={FileText}>
           {VISTE.map((v) => <OperationalSummaryMetric key={v.id} tone={v.id === "da_decidere" ? "orange" : "blue"} label={t(v.label)} value={conteggi[v.id]}
             isLoading={isLoading && !loadingTimedOut} active={vista === v.id} onClick={() => cambiaVista(v.id)} />)}
         </OperationalSummary>

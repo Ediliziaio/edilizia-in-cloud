@@ -1,4 +1,5 @@
 import { RigaElenco } from "@/components/shared/ElencoTelefono";
+import { Dato, FasciaNumeri, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -305,37 +306,12 @@ export interface VoceKpiMobile {
   attivo?: boolean;
 }
 
-/** Riquadri numero su telefono: solo nome e cifra, due per riga. */
-export function KpiMobili({ voci, coda, className }: { voci: VoceKpiMobile[]; /** Un pulsante dopo le pillole (es. «Da sistemare»). */ coda?: ReactNode; className?: string }) {
-  // Una riga di pillole tonde «numero etichetta» (decisione del founder, 23/11/2026: stesse forme
-  // in tutte le pagine; prima riquadri 2×2 alti ~150px). Toccata, la pillola filtra come prima.
+/** I numeri della pagina su telefono: la stessa fascia del computer, in griglia. Toccata, la voce filtra. */
+export function KpiMobili({ voci, coda, className }: { voci: VoceKpiMobile[]; /** Un pulsante dopo i numeri (es. «Da sistemare»). */ coda?: ReactNode; className?: string }) {
   return (
-    <div className={cn("-mx-1 flex gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", className)}>
-      {voci.map((v) => {
-        const contenuto = (
-          <>
-            <span className={cn("font-semibold tabular-nums text-foreground", v.tono)}>{v.valore}</span>
-            <span className="text-muted-foreground">{/^[A-ZÀ-Ý][a-zà-ÿ]/.test(v.label) ? v.label.charAt(0).toLowerCase() + v.label.slice(1) : v.label}</span>
-          </>
-        );
-        const base = "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm";
-        return v.onClick ? (
-          <button
-            key={v.label}
-            type="button"
-            onClick={v.onClick}
-            aria-pressed={v.attivo}
-            className={cn("tap-compact", base, v.attivo ? "border-orange-200 bg-orange-50" : "border-border bg-background")}
-          >
-            {contenuto}
-          </button>
-        ) : (
-          // Da telefono i pulsanti h-9 sono alti 32px (index.css): la pillola che non si tocca resta alla stessa misura.
-          <div key={v.label} className={cn(base, "border-border bg-background max-md:h-8")}>{contenuto}</div>
-        );
-      })}
-      {coda}
-    </div>
+    <FasciaNumeri destra={coda} className={className}>
+      {voci.map((v) => <Dato key={v.label} nome={v.label} valore={v.valore} tono={tonoDaClasse(v.tono)} onClick={v.onClick} attivo={v.attivo} />)}
+    </FasciaNumeri>
   );
 }
 

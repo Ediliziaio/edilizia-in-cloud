@@ -26,7 +26,7 @@ function apri(warehouseFilter:string|null=null,items=[articolo]) {
     items={items} stockItems={stock}/></MemoryRouter>);
 }
 /** Il riquadro di un numero nella fascia in alto: etichetta, cifra e nota. */
-const numero=(etichetta:string)=>screen.getByText(etichetta).parentElement!;
+const numero=(etichetta:string)=>screen.getByText(etichetta).closest(".dato")!;
 afterEach(()=>{cleanup();permessi.canViewCosts=true;vi.clearAllMocks();});
 it("su una riga di commessa apre la fonte senza creare un acquisto manuale",async()=>{
   apri();

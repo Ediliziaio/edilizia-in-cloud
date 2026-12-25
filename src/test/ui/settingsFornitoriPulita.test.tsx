@@ -933,7 +933,7 @@ describe("Fornitori: parole", () => {
       const pannello = screen.getByRole("tabpanel");
       expect(barra.compareDocumentPosition(pannello) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       // Niente numeri o avvisi sopra la barra: sono loro che la spostavano.
-      expect(document.querySelectorAll(".eic-numero").length).toBe(pannello.querySelectorAll(".eic-numero").length);
+      expect(document.querySelectorAll(".dato").length).toBe(pannello.querySelectorAll(".dato").length);
       expect(screen.getAllByRole("button", { name: /Nuovo fornitore/ })).toHaveLength(1);
     }
   });
@@ -980,10 +980,10 @@ describe("Fornitori: parole", () => {
     state.scadenze = [rata("viva", "da_pagare"), rata("morta", "annullata")];
     montaPagina();
     fireEvent.click(await screen.findByRole("button", { name: "Rossi Serramenti Srl" }));
-    const totale = (await screen.findByText(/Totale OdA/)).closest(".eic-numero")!;
-    expect(totale).toHaveTextContent(/^100\s€/);
+    const totale = (await screen.findByText(/Totale OdA/)).closest<HTMLElement>(".dato")!;
+    expect(totale.querySelector(".dato-cifra")).toHaveTextContent(/^100\s€/);
     expect(totale).toHaveTextContent("1 ordine");
-    expect(screen.getByText("Scadute").closest(".eic-numero")).toHaveTextContent(/^1\s/);
+    expect(screen.getByText("Scadute").closest(".dato")!.querySelector(".dato-cifra")).toHaveTextContent(/^1$/);
     apriScheda(/^Scadenze/);
     expect((await screen.findAllByText("Annullata")).length).toBeGreaterThan(0);
     expect(screen.queryByText("Aperta")).toBeNull();

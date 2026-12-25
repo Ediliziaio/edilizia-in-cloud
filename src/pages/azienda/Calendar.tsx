@@ -1842,8 +1842,6 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       </> : <>
       <div className="max-sm:hidden">
         <OperationalSummary
-          compatto
-          fascia
           label={tr("Riepilogo del periodo")}
           title={tr("Riepilogo")}
           note={tr("Dal {inizio} al {fine}", { inizio: format(new Date(`${visiblePeriod.from}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }), fine: format(new Date(`${visiblePeriod.to}T12:00:00`), "d MMM yyyy", { locale: dateFnsCampo() }) })}

@@ -145,7 +145,7 @@ export function TabDocumenti({ filtroIniziale }: { filtroIniziale?: string | nul
 
       {/* I numeri di tutta l'azienda: dalla scheda «Per persona» un tocco porta all'elenco di quei documenti. */}
       {!errorScadenze && (
-        <OperationalSummary compatto fascia label={t("Documenti da mostrare")} title={t("Riepilogo")} icon={FileText}>
+        <OperationalSummary label={t("Documenti da mostrare")} title={t("Riepilogo")} icon={FileText}>
           {([
             [t("Scaduti"), scaduti, "scaduto"],
             [t("In scadenza"), inScadenza, "in_scadenza"],

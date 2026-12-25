@@ -46,7 +46,7 @@ describe("Dashboard del controllo di gestione", () => {
   it("i riquadri mostrano importi interi e leggibili, con il valore pieno nel tooltip", () => {
     render(<MemoryRouter><TabDashboard anno={2026} /></MemoryRouter>);
     const ricavi = screen.getByText("4,66 Mln €");
-    expect(ricavi).toHaveAttribute("title", expect.stringContaining("4.655.616,76"));
+    expect(ricavi.closest(".dato")).toHaveAttribute("title", expect.stringContaining("4.655.616,76"));
     expect(screen.getByText("530.795 €")).toBeInTheDocument();
     expect(screen.getByText("Margine 11,4%")).toBeInTheDocument();
     expect(screen.queryByText(/del PIL/)).not.toBeInTheDocument();

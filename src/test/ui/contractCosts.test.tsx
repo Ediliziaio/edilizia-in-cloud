@@ -14,7 +14,7 @@ beforeEach(() => { m.allowed = true; m.error = false; m.margins = true; }); afte
 describe("riepilogo sul contratto", () => {
   it("mostra i tre valori, il dettaglio collegato e il margine consolidato", () => {
     render(<ContractCosts contractId="root" financeConfirmed />);
-    expect(screen.getByText("Totale consolidato dei costi registrati").nextSibling?.textContent).toMatch(/250,00/);
+    expect(screen.getByText("Totale consolidato dei costi registrati").closest(".dato")?.textContent).toMatch(/250,00/);
     expect(screen.getByRole("link", { name: /PED-1/ })).toHaveAttribute("href", "/azienda/ordini/child?tab=cantiere");
     expect(screen.getByText(/Margine sui costi registrati/).textContent).toMatch(/750,00/);
   });

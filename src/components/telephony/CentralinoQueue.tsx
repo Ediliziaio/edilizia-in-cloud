@@ -1,4 +1,4 @@
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -104,18 +104,18 @@ export function CentralinoQueue() {
   const scaduti = richiami.data?.filter(r => scadenzaRichiamo(r.due_date)?.tono === "scaduto").length ?? 0;
   const oltre = (numero?: number, letti = 0) => numero === undefined ? undefined : `${numero}${letti >= 100 ? "+" : ""}`;
 
-  const contatori: { id: Vista; titolo: string; nota: string; valore?: string; errore: boolean; icon: LucideIcon; tono: string; urgente?: boolean }[] = [
+  const contatori: { id: Vista; titolo: string; nota: string; valore?: string; errore: boolean; icon: LucideIcon; urgente?: boolean }[] = [
     ...(vedeRichiami ? [{
-      id: "richiami" as const, titolo: "Richiami", icon: PhoneOutgoing, tono: "blu", urgente: scaduti > 0, errore: richiami.isError,
+      id: "richiami" as const, titolo: "Richiami", icon: PhoneOutgoing, urgente: scaduti > 0, errore: richiami.isError,
       nota: scaduti ? (scaduti === 1 ? "1 scaduto" : `${scaduti} scaduti`) : "promessi ai clienti",
       valore: oltre(richiami.data?.length, richiami.data?.length),
     }] : []),
     {
-      id: "perse", titolo: "Chiamate perse", icon: PhoneMissed, tono: "arancio", urgente: true, errore: chiamate.isError,
+      id: "perse", titolo: "Chiamate perse", icon: PhoneMissed, urgente: true, errore: chiamate.isError,
       nota: daChiudere.length ? `+ ${daChiudere.length} da chiudere` : `ultimi ${GIORNI_CHIAMATE_PERSE} giorni`, valore: perse && `${perse.length}${alTetto ? "+" : ""}`,
     },
     ...(vedeAssistenza ? [{
-      id: "assistenza" as const, titolo: "Assistenza", icon: Headset, tono: "blu", errore: assistenza.isError,
+      id: "assistenza" as const, titolo: "Assistenza", icon: Headset, errore: assistenza.isError,
       nota: "per l’ufficio", valore: oltre(pratiche?.length, assistenza.data?.length),
     }] : []),
   ];
@@ -144,12 +144,13 @@ export function CentralinoQueue() {
         </div>
       )}
 
-      <div role="group" aria-label="Filtra le cose da gestire" className="centralino-contatori">
-        {contatori.map(({ id, titolo, nota, valore, errore, icon: Icon, tono, urgente }) => (
-          <button key={id} type="button" className="eic-numero" data-colore={tono} data-cifra={urgente && valore && valore !== "0" ? "urgente" : undefined} aria-pressed={vista === id} onClick={() => scegli(id)}>
-            <ContenutoNumero icon={Icon} valore={errore ? "!" : valore ?? "…"} etichetta={titolo} nota={errore ? "non disponibile" : nota} />
-          </button>
-        ))}
+      <div role="group" aria-label="Filtra le cose da gestire">
+        <FasciaNumeri>
+          {contatori.map(({ id, titolo, nota, valore, errore, icon, urgente }) => (
+            <Dato key={id} nome={titolo} icona={icon} valore={errore ? "!" : valore ?? "…"} dettaglio={errore ? "non disponibile" : nota} spiega={errore ? "non disponibile" : nota}
+              tono={urgente ? "fare" : undefined} attivo={vista === id} onClick={() => scegli(id)} />
+          ))}
+        </FasciaNumeri>
       </div>
 
       {/* Senza un numero collegato non è «tutto in ordine»: basta l'avviso in alto. */}

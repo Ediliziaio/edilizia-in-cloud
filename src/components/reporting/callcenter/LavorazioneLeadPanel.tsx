@@ -4,6 +4,7 @@
  * risposta per gruppo, tempo medio al 1° contatto riuscito sui lead nuovi e
  * distribuzione delle chiamate per età del lead. Dati da get_callcenter_lead_handling.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import type { ComponentType } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,35 +28,8 @@ function oreLabel(h: number | null | undefined) {
   return `${Math.round(h / 24)} gg`;
 }
 
-function Stat({
-  icon: Icon,
-  label,
-  value,
-  sub,
-  tone,
-}: {
-  icon: ComponentType<{ className?: string }>;
-  label: string;
-  value: string;
-  sub?: string;
-  tone: "green" | "amber" | "sky";
-}) {
-  const toneCls =
-    tone === "green"
-      ? "border-emerald-200 bg-emerald-50/50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200 dark:text-emerald-400"
-      : tone === "amber"
-        ? "border-amber-200 bg-amber-50/50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
-        : "border-sky-200 bg-sky-50/50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200";
-  return (
-    <div className={cn("rounded-lg border p-3 max-sm:min-w-0 max-sm:px-2 max-sm:py-1.5", toneCls)}>
-      <div className="flex items-center gap-1.5 text-xs font-medium max-sm:text-[11px] max-sm:leading-tight">
-        <Icon className="h-3.5 w-3.5 max-sm:hidden" />
-        {label}
-      </div>
-      <p className="mt-1.5 text-2xl font-bold text-foreground tabular-nums max-sm:mt-0.5 max-sm:text-base">{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-muted-foreground max-sm:hidden">{sub}</p>}
-    </div>
-  );
+function Stat({ icon: Icon, label, value, sub }: { icon: ComponentType<{ className?: string }>; label: string; value: string; sub?: string }) {
+  return <Dato nome={label} valore={value} icona={Icon} nota={sub} spiega={sub} />;
 }
 
 export function LavorazioneLeadPanel({
@@ -108,29 +82,26 @@ export function LavorazioneLeadPanel({
         </p>
       </CardHeader>
       <CardContent className="space-y-5 max-sm:space-y-3 max-sm:p-3 max-sm:pt-0">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 max-sm:grid-cols-3 max-sm:gap-2">
+        <FasciaNumeri>
           <Stat
             icon={Sparkles}
-            tone="green"
             label={t("Chiamate a lead nuovi")}
             value={num(data.chiamate_nuovi)}
             sub={t("{n} lead · risposta {percentuale}", { n: num(data.lead_nuovi_chiamati), percentuale: pct(data.tasso_risposta_nuovi) })}
           />
           <Stat
             icon={History}
-            tone="amber"
             label={t("Chiamate a lead vecchi")}
             value={num(data.chiamate_vecchi)}
             sub={t("{n} lead · risposta {percentuale}", { n: num(data.lead_vecchi_chiamati), percentuale: pct(data.tasso_risposta_vecchi) })}
           />
           <Stat
             icon={Clock}
-            tone="sky"
             label={t("Tempo al 1° contatto (nuovi)")}
             value={oreLabel(data.tempo_medio_primo_contatto_ore)}
             sub={t("risposta totale {percentuale} · {n} chiamate", { percentuale: pct(data.tasso_risposta_totale), n: num(data.chiamate_totali) })}
           />
-        </div>
+        </FasciaNumeri>
 
         <div>
           <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Chiamate per età del lead al momento della chiamata")}</p>

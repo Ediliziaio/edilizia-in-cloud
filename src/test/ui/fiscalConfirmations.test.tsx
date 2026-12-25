@@ -104,7 +104,7 @@ describe("explicit F24 confirmation", () => {
       />,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Filtra: Scadute nel periodo" }),
+      screen.getByRole("button", { name: /^Scadute nel periodo / }),
     );
     expect(screen.getByText("Voce late")).toBeVisible();
     expect(screen.queryByText("Voce today")).toBeNull();

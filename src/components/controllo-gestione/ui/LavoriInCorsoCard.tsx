@@ -7,6 +7,7 @@
  * conto economico. Un numero del genere senza il suo perimetro è peggio di
  * nessun numero.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -88,16 +89,16 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
         <p className="text-sm text-muted-foreground">{t("Lavoro già eseguito che non è ancora una fattura. Calcolato oggi sull'avanzamento delle fasi di {copertura}.", { copertura })}</p>
       </CardHeader>
       <CardContent className="space-y-4">
-        {d.commesse_misurate > 0 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {d.commesse_misurate > 0 && <FasciaNumeri>
           <Riquadro titolo={t("Eseguito")} valore={d.maturato} />
           <Riquadro titolo={t("Fatturato")} valore={d.fatturato} />
-          <Riquadro titolo={t("Lavoro in corso")} valore={d.lavori_in_corso} forte />
+          <Riquadro titolo={t("Lavoro in corso")} valore={d.lavori_in_corso} />
           <Riquadro
             titolo={t("Acconti dai clienti")}
             valore={d.anticipi}
             nota={t("fatturato più di quanto eseguito")}
           />
-        </div>}
+        </FasciaNumeri>}
 
         <p className="text-sm text-muted-foreground">{spiegaVariazione(d, anno, t)}</p>
 
@@ -178,15 +179,7 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
 }
 
 function Riquadro({
-  titolo, valore, forte, nota,
-}: { titolo: string; valore: number | null; forte?: boolean; nota?: string }) {
-  return (
-    <div className="rounded-xl border p-3">
-      <p className="text-xs text-muted-foreground">{titolo}</p>
-      <p className={forte ? "text-lg font-semibold tabular-nums" : "text-base tabular-nums"}>
-        {euro(valore)}
-      </p>
-      {nota && <p className="mt-0.5 text-[11px] text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  titolo, valore, nota,
+}: { titolo: string; valore: number | null; nota?: string }) {
+  return <Dato nome={titolo} valore={euro(valore)} nota={nota} />;
 }

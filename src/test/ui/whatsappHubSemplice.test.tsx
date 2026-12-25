@@ -142,19 +142,20 @@ describe("scheda «Numeri»", () => {
 describe("riepilogo nei riquadri", () => {
   it("numeri, messaggi, azioni dell'AI e spesa; gli errori solo se ce ne sono", () => {
     monta(<WhatsAppMultiNumeroTab />);
-    const riquadri = () => Array.from(screen.getByRole("region", { name: "Riepilogo WhatsApp" }).children) as HTMLElement[];
-    expect(riquadri().map((r) => nbsp(r.textContent))).toEqual([
+    const riquadri = () => Array.from(screen.getByRole("region", { name: "Riepilogo WhatsApp" }).querySelectorAll<HTMLElement>(".dato"));
+    const detto = (r: HTMLElement) => nbsp(`${r.querySelector(".dato-cifra")!.textContent} ${r.querySelector(".dato-nome")!.textContent!.trim()}`);
+    expect(riquadri().map(detto)).toEqual([
       "2 numeri attivi", "14 messaggi nelle ultime 24 ore", "3 azioni dell'AI", "0,00 € spesa di oggi",
     ]);
     expect(screen.queryByText(/errori? nelle ultime 24 ore/)).toBeNull();
     cleanup();
     stato.metriche = metriche({ active_numbers: 1, messages_last_24h: 1, tool_calls_last_24h: 1, errors_last_24h: 2, total_spend_today: 0.004 });
     monta(<WhatsAppMultiNumeroTab />);
-    expect(riquadri().map((r) => nbsp(r.textContent))).toEqual([
+    expect(riquadri().map(detto)).toEqual([
       "1 numero attivo", "1 messaggio nelle ultime 24 ore", "1 azione dell'AI", "< 0,01 € spesa di oggi", "2 errori nelle ultime 24 ore",
     ]);
     // La cifra si accende solo sugli errori.
-    expect(riquadri().filter((r) => r.dataset.cifra === "urgente").map((r) => r.textContent)).toEqual(["2 errori nelle ultime 24 ore"]);
+    expect(riquadri().filter((r) => r.dataset.tono).map(detto)).toEqual(["2 errori nelle ultime 24 ore"]);
   });
 });
 

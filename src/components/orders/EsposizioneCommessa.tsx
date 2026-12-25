@@ -24,7 +24,7 @@ import { Banknote, CalendarClock, ChevronDown, ChevronRight, HandCoins, Trending
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TestataSezione } from "./SezioneCommessa";
 import { Skeleton } from "@/components/ui/skeleton";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import { useEsposizioneCommessa, type RataEsposizione } from "@/hooks/useEsposizioneCommessa";
 import type { VoceCassa } from "@/lib/orders/cashExposureTimeline";
@@ -122,25 +122,19 @@ export function CassaVerdettoBand({
   if (cashTotalGross <= 0 && !esposizione.hasMovimenti) return null;
 
   return (
-    <div className="eic-riepilogo dark:bg-card p-3 sm:p-4">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-orange-700 dark:text-orange-300">
-        {t("La cassa di questa commessa")}
-      </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+    <FasciaNumeri titolo={t("La cassa di questa commessa")}>
         {canViewCosts && (
-          <div className="col-span-2 sm:col-span-1">
-            <NavyStatCard
-              chiaro
-              icon={HandCoins}
-              tone={esposizione.hasMovimenti && !clienteFinanzia ? "text-orange-300" : undefined}
+            <Dato
+              icona={HandCoins}
+              tono={esposizione.hasMovimenti && !clienteFinanzia ? "fare" : undefined}
               onClick={onVaiEsposizione}
-              value={
+              valore={
                 esposizione.hasMovimenti
                   ? `${clienteFinanzia ? "+" : "−"}${formatCurrencyCompact(Math.abs(saldo))}`
                   : "—"
               }
-              label={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
-              sub={
+              nome={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")}
+              nota={
                 esposizione.hasMovimenti
                   ? clienteFinanzia
                     ? t("il cliente: incassato più che pagato")
@@ -148,24 +142,21 @@ export function CassaVerdettoBand({
                   : t("nessun movimento ancora")
               }
             />
-          </div>
         )}
-        <NavyStatCard
-          chiaro
-          icon={Banknote}
+        <Dato
+          icona={Banknote}
           onClick={onVaiPagamenti}
-          value={formatCurrencyCompact(collectedGross)}
-          label={t("Incassato")}
-          sub={t("{percentuale}% su {totale}", { percentuale: incassataPct, totale: formatCurrencyCompact(cashTotalGross) })}
+          valore={formatCurrencyCompact(collectedGross)}
+          nome={t("Incassato")}
+          nota={t("{percentuale}% su {totale}", { percentuale: incassataPct, totale: formatCurrencyCompact(cashTotalGross) })}
         />
-        <NavyStatCard
-          chiaro
-          icon={CalendarClock}
-          tone={prossimaRata?.scaduta && daIncassare > 0 ? "text-orange-300" : undefined}
+        <Dato
+          icona={CalendarClock}
+          tono={prossimaRata?.scaduta && daIncassare > 0 ? "fare" : undefined}
           onClick={onVaiPagamenti}
-          value={formatCurrencyCompact(daIncassare)}
-          label={t("Da incassare")}
-          sub={
+          valore={formatCurrencyCompact(daIncassare)}
+          nome={t("Da incassare")}
+          nota={
             daIncassare <= 0
               ? t("tutto incassato")
               : prossimaRata
@@ -173,8 +164,7 @@ export function CassaVerdettoBand({
                 : t("nessuna scadenza fissata")
           }
         />
-      </div>
-    </div>
+    </FasciaNumeri>
   );
 }
 

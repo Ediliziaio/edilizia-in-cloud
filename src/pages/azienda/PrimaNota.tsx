@@ -482,7 +482,7 @@ function PrimaNotaInner() {
       )}
       {/* I numeri del periodo filtrato: la stessa fascia delle altre pagine (24/12/2026). */}
       <div className="max-md:hidden">
-        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={BookOpen}>
+        <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={BookOpen}>
           <OperationalSummaryMetric label={t("Entrate")} value={testoSaldo ?? eurTondo(saldo?.entrate || 0)} hint={t("nel periodo filtrato")} tone="green" isLoading={isSaldoLoading} />
           <OperationalSummaryMetric label={t("Uscite")} value={testoSaldo ?? eurTondo(saldo?.uscite || 0)} hint={t("nel periodo filtrato")} tone="red" isLoading={isSaldoLoading} />
           <OperationalSummaryMetric label={t("Saldo netto")} value={testoSaldo ?? eurTondo(saldo?.saldo || 0)} hint={t("entrate meno uscite")} tone={(saldo?.saldo || 0) < 0 ? "red" : "blue"} isLoading={isSaldoLoading} />

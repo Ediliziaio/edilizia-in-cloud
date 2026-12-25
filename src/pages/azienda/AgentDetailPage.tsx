@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { cn } from "@/lib/utils";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { TestataScheda } from "@/components/orders/TestataScheda";
@@ -395,7 +396,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
 
         {/* Panoramica */}
         <TabsContent value="panoramica" className="mt-0 p-6 max-md:px-0 max-md:py-3">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 max-md:mb-3 max-md:grid-cols-2 max-md:gap-2">
+          <FasciaNumeri>
             {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate") : tr("Chat")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
             {isVoice && <StatCard icon={Clock} label={tr("Minuti")} value={Math.round(safeNumber(agent.minuti_totali))} />}
             {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
@@ -404,7 +405,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
               label={tr("Tasso completamento")}
               value={completionRate}
             />}
-          </div>
+          </FasciaNumeri>
 
           {whatsapp && companyId && <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/>}
           {agent.descrizione && (
@@ -636,12 +637,12 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
 
         {/* Statistiche */}
         <TabsContent value="statistiche" className="mt-0 p-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <FasciaNumeri>
             {!whatsapp && <StatCard icon={isVoice ? Phone : MessageSquare} label={isVoice ? tr("Chiamate totali") : tr("Chat totali")} value={isVoice ? safeNumber(agent.chiamate_totali) : safeNumber(agent.chat_totali)} />}
             {isVoice && <StatCard icon={CheckCircle2} label={tr("Completate")} value={safeNumber(agent.chiamate_completate)} />}
             {isVoice && <StatCard icon={Clock} label={tr("Minuti totali")} value={Math.round(safeNumber(agent.minuti_totali))} />}
             <StatCard icon={TrendingUp} label={tr("Crediti")} value={safeNumber(agent.costo_totale_crediti).toFixed(2)} />
-          </div>
+          </FasciaNumeri>
           {whatsapp && companyId ? <AttivitaNumero key={agent.id} azienda={companyId} agente={agent.id}/> :
             <p className="mt-4 text-sm text-muted-foreground">{tr("Totali registrati per questo agente dall’attivazione.")}</p>}
         </TabsContent>
@@ -651,17 +652,5 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
 }
 
 function StatCard({ icon: Icon, label, value }: { icon: typeof Phone; label: string; value: string | number }) {
-  return (
-    <Card>
-      <CardContent className="p-4 flex items-center gap-3 max-md:px-2.5 max-md:py-2">
-        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center max-md:hidden">
-          <Icon className="h-5 w-5 text-primary" />
-        </div>
-        <div className="max-md:min-w-0">
-          <p className="text-xl font-bold text-foreground max-md:text-base">{value}</p>
-          <p className="text-xs text-muted-foreground max-md:truncate max-md:text-[11px]">{label}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} />;
 }

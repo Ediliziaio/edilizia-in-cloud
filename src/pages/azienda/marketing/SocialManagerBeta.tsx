@@ -5,6 +5,7 @@
  * Le connessioni OAuth sono gestite in Impostazioni → Integrazioni → Piattaforme Social.
  */
 
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useCallback, useRef, useEffect, useMemo, useId } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -3752,19 +3753,12 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
 
       {/* ── HEADER STATS ─────────────────────────────────────────────────── */}
       {/* Telefono: niente riquadri di conteggio, i «da leggere» sono già sulla scheda. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:hidden">
-        {[
-          { label: t("Da leggere"),  value: items.filter((i) => i.status === "unread").length,   color: "text-orange-600", bg: "bg-orange-50"  },
-          { label: t("Commenti"),    value: items.filter((i) => i.type === "comment").length,     color: "text-blue-600",   bg: "bg-blue-50 dark:bg-blue-500/10"    },
-          { label: t("Messaggi"),    value: items.filter((i) => i.type === "dm").length,          color: "text-violet-600", bg: "bg-violet-50"  },
-          { label: t("Recensioni"),  value: items.filter((i) => i.type === "review").length,      color: "text-amber-600",  bg: "bg-amber-50 dark:bg-amber-500/10"   },
-        ].map(({ label, value, color, bg }) => (
-          <div key={label} className={cn("flex items-center gap-3 rounded-2xl border border-slate-100 p-3 dark:border-white/10", bg)}>
-            <p className={cn("text-2xl font-bold tabular-nums", color)}>{value}</p>
-            <p className="text-[11px] leading-tight text-slate-500 dark:text-slate-400">{label}</p>
-          </div>
-        ))}
-      </div>
+      <FasciaNumeri className="max-sm:hidden">
+        <Dato nome={t("Da leggere")} valore={items.filter((i) => i.status === "unread").length} tono="fare" />
+        <Dato nome={t("Commenti")} valore={items.filter((i) => i.type === "comment").length} />
+        <Dato nome={t("Messaggi")} valore={items.filter((i) => i.type === "dm").length} />
+        <Dato nome={t("Recensioni")} valore={items.filter((i) => i.type === "review").length} />
+      </FasciaNumeri>
 
       {/* ── FILTERS ──────────────────────────────────────────────────────── */}
       {/* Telefono: resta solo lo stato (Tutti, Da leggere, Risposti, Archivio). */}

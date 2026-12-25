@@ -694,7 +694,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
           tono: m.daFare && m.n > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={tr("Riepilogo assistenza")} title={tr("Riepilogo")} icon={LifeBuoy} note={tr("Indicatori dell’assistenza nel perimetro caricato.")}>
+        <OperationalSummary label={tr("Riepilogo assistenza")} title={tr("Riepilogo")} icon={LifeBuoy} note={tr("Indicatori dell’assistenza nel perimetro caricato.")}>
           {indicatori.map((m) => (
             <OperationalSummaryMetric key={m.key} label={m.label} value={m.n} tone={m.daFare ? "orange" : "blue"} active={m.attivo} onClick={m.onClick} />
           ))}

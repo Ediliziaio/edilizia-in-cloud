@@ -73,7 +73,6 @@ import { CustomerProfileCard } from "@/components/clients/CustomerProfileCard";
 import { CustomerActivityTimeline } from "@/components/clients/CustomerActivityTimeline";
 import { CustomerComposeBar } from "@/components/clients/CustomerComposeBar";
 import { CustomerBusinessTabs } from "@/components/clients/CustomerBusinessTabs";
-import { KpiCard } from "@/components/clients/KpiCard";
 import { RigaNumeri, type NumeroScheda } from "@/components/clients/RigaNumeri";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
 import { TestataScheda } from "@/components/clients/TestataScheda";
@@ -796,7 +795,7 @@ export default function CommittenteDetail() {
   // Finché i numeri non ci sono, la riga sotto non deve dire niente: «rendiconti chiusi» accanto a «—» sembrerebbe zero.
   const sotto = (testo: string) => (numeriCommittente.isError ? tr("non disponibile, riprova") : nC ? testo : undefined);
   const numeroContratto = {
-    label: tr("Contratto"), icon: FileSignature, iconColor: "text-orange-500", largo: true,
+    label: tr("Contratto"), icon: FileSignature,
     value: contratti.isLoading ? "…" : contrattoInCorso?.nome ?? tr("Nessuno"),
     sub: !contrattoInCorso ? tr("Da scrivere")
       : [contrattoInCorso.valido_al ? tr("scade il {data}", { data: giornoIT(contrattoInCorso.valido_al) }) : tr("senza scadenza"),
@@ -804,16 +803,16 @@ export default function CommittenteDetail() {
     onClick: () => apriSezione("contratti"),
   };
   const commesseTesto = elencoLavori.length === 1 ? tr("1 commessa") : tr("{n} commesse", { n: elencoLavori.length });
-  const numeri: Array<NumeroScheda & { icon: typeof Euro; iconColor: string }> = vedeImporti ? [
+  const numeri: NumeroScheda[] = vedeImporti ? [
     numeroContratto,
-    { label: tr("Rendicontato"), icon: ClipboardList, iconColor: "text-blue-500", value: quanto(nC?.rendicontato), sub: nC?.sal_fatturati != null ? `SAL · ${tr("Già fatturato")} ${quanto(nC.sal_fatturati)}` : lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
+    { label: tr("Rendicontato"), icon: ClipboardList, value: quanto(nC?.rendicontato), sub: nC?.sal_fatturati != null ? `SAL · ${tr("Già fatturato")} ${quanto(nC.sal_fatturati)}` : lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
     {
-      label: tr("Da fatturare"), icon: Receipt, iconColor: "text-indigo-500", value: quanto(nC?.da_fatturare),
+      label: tr("Da fatturare"), icon: Receipt, value: quanto(nC?.da_fatturare),
       sub: sotto(Number(nC?.da_rendicontare ?? 0) > 0 ? tr("+ {importo} da rendicontare", { importo: euro(Number(nC?.da_rendicontare)) }) : tr("rendiconti chiusi")),
       onClick: () => apriSezione("rendiconti"),
     },
     {
-      label: tr("Da incassare"), icon: CreditCard, iconColor: Number(nC?.scaduto ?? 0) > 0 ? "text-red-500" : "text-emerald-500", value: quanto(nC?.da_incassare),
+      label: tr("Da incassare"), icon: CreditCard, value: quanto(nC?.da_incassare),
       sub: nC && nC.da_incassare == null ? tr("serve il permesso sulla fatturazione") : sotto([
         Number(nC?.scaduto ?? 0) > 0 && tr("di cui {importo} scaduti", { importo: euro(Number(nC?.scaduto)) }),
         nC?.incassato != null && `${tr("Incassato")} ${quanto(nC.incassato)}`,
@@ -821,12 +820,12 @@ export default function CommittenteDetail() {
       tono: Number(nC?.scaduto ?? 0) > 0 ? "rosso" : undefined,
       onClick: () => apriSezione("documenti"),
     },
-    { label: tr("Ritenute"), icon: Euro, iconColor: "text-violet-500", value: quanto(nC?.ritenute), sub: sotto(tr("trattenute a garanzia")), onClick: () => apriSezione("rendiconti") },
+    { label: tr("Ritenute"), icon: Euro, value: quanto(nC?.ritenute), sub: sotto(tr("trattenute a garanzia")), onClick: () => apriSezione("rendiconti") },
   ] : [
     numeroContratto,
-    { label: tr("Pagamento"), icon: CreditCard, iconColor: "text-emerald-500", value: contrattoInCorso ? `${contrattoInCorso.giorni_pagamento} gg` : "—", sub: contrattoInCorso ? tr("ritenuta {pct} %", { pct: formatDecimalIT(contrattoInCorso.ritenuta_pct, { minDecimals: 0 }) }) : tr("Dal contratto"), onClick: () => apriSezione("contratti") },
-    { label: tr("Commesse"), icon: ClipboardList, iconColor: "text-blue-500", value: lavori.isLoading ? "…" : elencoLavori.length, sub: elencoLavori.length === 0 ? tr("Nessun lavoro") : tr("l'ultima del {data}", { data: new Date(elencoLavori[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apriSezione("commesse") },
-    { label: tr("Listino"), icon: Euro, iconColor: "text-violet-500", value: "—", sub: tr("Prezzi riservati"), onClick: () => apriSezione("listino") },
+    { label: tr("Pagamento"), icon: CreditCard, value: contrattoInCorso ? `${contrattoInCorso.giorni_pagamento} gg` : "—", sub: contrattoInCorso ? tr("ritenuta {pct} %", { pct: formatDecimalIT(contrattoInCorso.ritenuta_pct, { minDecimals: 0 }) }) : tr("Dal contratto"), onClick: () => apriSezione("contratti") },
+    { label: tr("Commesse"), icon: ClipboardList, value: lavori.isLoading ? "…" : elencoLavori.length, sub: elencoLavori.length === 0 ? tr("Nessun lavoro") : tr("l'ultima del {data}", { data: new Date(elencoLavori[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apriSezione("commesse") },
+    { label: tr("Listino"), icon: Euro, value: "—", sub: tr("Prezzi riservati"), onClick: () => apriSezione("listino") },
   ];
   const oggi = oggiRoma();
   const daRichiamare = preventivoDaRichiamare(preventivi.data ?? [], oggi, vedeImporti);
@@ -975,12 +974,7 @@ export default function CommittenteDetail() {
         <AzioniContattoSchedaMobile telefono={c.phone} email={email} onEmail={apriEmail} onAppuntamento={apriAppuntamento} />
 
 
-        <div className="mt-2 grid grid-cols-2 gap-2 md:hidden">
-          {numeri.map((n) => (
-            <KpiCard key={n.label} icon={n.icon} iconColor={n.iconColor} label={n.label} value={n.value} subtext={n.sub} tono={n.tono} onClick={n.onClick} />
-          ))}
-        </div>
-        <RigaNumeri numeri={numeri} />
+        <RigaNumeri className="mt-2" numeri={numeri} />
         <CosaFareAdesso
           azioni={azioni}
           cliente={nome}

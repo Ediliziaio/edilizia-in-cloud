@@ -1025,7 +1025,7 @@ function CandidatiGestione() {
           nuovo={{ etichetta: t("Nuovo candidato"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true) }}
         />
         {!isError && (
-          <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={UserRoundSearch}>
+          <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={UserRoundSearch}>
             {([
               ["in_selezione", t("In selezione"), kpi.in_selezione],
               ["assunto", t("Assunti"), kpi.assunto],

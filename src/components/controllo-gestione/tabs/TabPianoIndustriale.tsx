@@ -1,3 +1,4 @@
+import { Dato, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { tabellePiano } from "@/lib/controlloGestione/esportaTutto";
@@ -368,7 +369,7 @@ function PianoHeader({
         {annoBase && annoBase.ebitda < 0 && (
           <p className="text-xs text-muted-foreground">{t("MOL {anno} negativo ({ebitda}): il piano parte da una perdita. Prova «Parti dal {annoCorrente} stimato».", { anno: String(annoBase.anno ?? ""), ebitda: formatEuroBreve(annoBase.ebitda), annoCorrente: String(annoCorrente ?? "") })}</p>
         )}
-        <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+        <StrisciaNumeri>
           <KpiSint
             label={t("Ricavi {anno}", { anno: String(annoFinale.anno ?? "") })}
             value={formatEuroBreve(annoFinale.ricavi)}
@@ -393,13 +394,7 @@ function PianoHeader({
             sub={annoBase ? t("{variazione} rispetto al {anno}", { variazione: variazioneLeggibile(annoFinale.mezzi_propri, annoBase.mezzi_propri) ?? "—", anno: annoBase.anno }) : undefined}
             tone={annoFinale.mezzi_propri < 0 ? "red" : annoFinale.mezzi_propri >= (annoBase?.mezzi_propri ?? 0) ? "green" : "neutral"}
           />
-          <div className={"px-4 py-3"}>
-            <div className="text-xs text-muted-foreground">{t("Rating {anno}", { anno: String(annoFinale.anno ?? "") })}</div>
-            <div className={cn("mt-0.5 text-lg font-semibold", tone.text)}>{ratingClasse}</div>
-            <div className="text-xs text-muted-foreground">
-              {ratingScore !== null ? t("{valore} punti su 100", { valore: Math.round(ratingScore) }) : "—"} {t("· stesse regole del Rating bancario")}
-            </div>
-          </div>
+          <Dato nome={t("Rating {anno}", { anno: String(annoFinale.anno ?? "") })} valore={ratingClasse} tono={tonoDaClasse(tone.text)} nota={<>{ratingScore !== null ? t("{valore} punti su 100", { valore: Math.round(ratingScore) }) : "—"} {t("· stesse regole del Rating bancario")}</>} />
         </StrisciaNumeri>
       </CardContent>
     </Card>
@@ -417,15 +412,7 @@ function KpiSint({
   sub?: string;
   tone: "green" | "red" | "blue" | "neutral";
 }) {
-  const text =
-    tone === "red" ? "text-amber-700" : "text-foreground";
-  return (
-    <div className={"px-4 py-3"}>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={cn("mt-0.5 text-lg font-semibold tabular-nums", text)}>{value}</div>
-      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={sub} tono={tone === "red" ? "fare" : undefined} />;
 }
 
 // ── Tabelle previsionali ───────────────────────────────────────────────────

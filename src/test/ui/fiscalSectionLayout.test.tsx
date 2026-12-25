@@ -115,11 +115,8 @@ it("exposes section titles, metric groups and actions on a clear background", ()
   expect(screen.getByRole("heading", { name: "Titolo", level: 2 })).toHaveClass(
     "font-semibold",
   );
-  // Fondo chiaro = il colore delle schede del tema (bianco in chiaro, scuro
-  // nel tema scuro): dal 14/11/2026 non più bg-white fisso.
-  expect(screen.getByRole("group", { name: "Dato" })).toHaveClass(
-    "bg-card",
-  );
+  // Il numero è una voce della fascia comune (25/12/2026), con la spiegazione al passaggio del mouse.
+  expect(screen.getByText("Dato").closest(".dato")).toHaveAttribute("title", "Dato · Valore documentato");
   expect(screen.getByRole("button", { name: "Azione" })).toBeVisible();
 });
 it("aligns guarantee content with the other fiscal sections and preserves balances", () => {
@@ -129,18 +126,18 @@ it("aligns guarantee content with the other fiscal sections and preserves balanc
     screen.getByRole("heading", { name: "Ritenute di garanzia", level: 2 }),
   ).toBeVisible();
   expect(
-    within(screen.getByRole("group", { name: "Trattenuto a te" })).getByText(
+    within(screen.getByRole("button", { name: /^Trattenuto a te / })).getByText(
       /100,00/,
     ),
   ).toBeVisible();
   expect(
     within(
-      screen.getByRole("group", { name: "Svincolato nel 2026" }),
+      screen.getByRole("button", { name: /^Svincolato nel 2026 / }),
     ).getByText(/7.500,00/),
   ).toBeVisible();
   expect(
     within(
-      screen.getByRole("group", { name: "Trattenuto ai subappaltatori" }),
+      screen.getByRole("button", { name: /^Trattenuto ai subappaltatori / }),
     ).getByText(/500,00/),
   ).toBeVisible();
   expect(
@@ -175,7 +172,7 @@ it("retains read-only permissions", () => {
 it("drills into the annual release KPI and restores the complete list", () => {
   setup();
   fireEvent.click(
-    screen.getByRole("button", { name: "Filtra: Svincolato nel 2026" }),
+    screen.getByRole("button", { name: /^Svincolato nel 2026 / }),
   );
   expect(screen.getByText("ORD-1")).toBeVisible();
   expect(screen.queryByText("ORD-2")).toBeNull();

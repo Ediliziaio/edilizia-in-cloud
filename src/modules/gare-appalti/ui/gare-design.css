@@ -89,37 +89,8 @@
 .gare-app.ga-dialog { background: white; }
 .gare-app .ga-eyebrow { margin: 0 0 8px; font-size: 9px; letter-spacing: .12em; font-weight: 650; color: #61718a; text-transform: uppercase; }
 .gare-app .ga-portfolio { margin-bottom: 16px; }
-.gare-app .ga-metrics { display: grid; grid-template-columns: 1.18fr repeat(3,minmax(0,1fr)); gap: 12px; margin-bottom: 15px; }
-.gare-app .ga-metric { --metric-color: #314e86; --metric-tint: #edf1f9; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 10px; border: 1px solid #d6dce7; background: white; border-radius: 13px; padding: 16px; text-align: left; box-shadow: 0 2px 3px #253f6407; }
-.gare-app button.ga-metric:hover { border-color: #a9bad4; box-shadow: 0 4px 12px #253f6410; }
-.gare-app .ga-tone-teal { --metric-color: #287360; --metric-tint: #eaf5f1; }
-.gare-app .ga-tone-amber { --metric-color: #855b15; --metric-tint: #fff5df; }
-.gare-app .ga-tone-rose { --metric-color: #bb3654; --metric-tint: #fff0f3; }
-.gare-app .ga-metric-label { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: #536078; font-size: 11px; font-weight: 550; line-height: 1.4; }
-.gare-app .ga-metric-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 8px; color: var(--metric-color); background: var(--metric-tint); padding: 7px; }
-.gare-app .ga-metric-icon svg { width: 15px; height: 15px; }
-.gare-app .ga-metric-value { color: var(--metric-color); font-size: clamp(19px,2.1vw,27px); font-weight: 650; line-height: 1.15; letter-spacing: -.045em; overflow-wrap: anywhere; }
-.gare-app .ga-metric-note { display: flex; justify-content: space-between; align-items: center; gap: 5px; color: #61718a; font-size: 10px; line-height: 1.6; }
-.gare-app .ga-metric-primary { background: #24395f; border-color: #24395f; color: white; }
-.gare-app .ga-metric-primary .ga-metric-value { color: white; }
-.gare-app .ga-metric-primary .ga-metric-label { color: #d6e1f3; }
-.gare-app .ga-metric-primary .ga-metric-note { color: #d1ddef; }
-.gare-app .ga-metric-primary .ga-metric-icon { color: #fbb675; background: #ffffff12; }
-.gare-app .ga-metrics-compact { grid-template-columns: repeat(4,minmax(0,1fr)); }
-.gare-app .ga-metrics-compact .ga-metric { padding: 12px 14px; gap: 5px; }
-.gare-app .ga-metrics-compact .ga-metric-value { font-size: 25px; }
-.gare-app .ga-metrics-compact .ga-metric-label { font-size: 10px; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) { padding: 12px 18px 17px; margin: 0; gap: 9px; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric { --metric-color: #edf4ff; --metric-tint: #ffffff12; padding: 12px 13px; gap: 7px; border: 1px solid #ffffff38; border-radius: 10px; background: #ffffff10; box-shadow: none; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-primary { background: #ffffff20; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-tone-teal { --metric-color: #9ce9cf; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-tone-amber { --metric-color: #ffd38d; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-tone-rose { --metric-color: #ffbac9; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-label { color: #dfebfb; font-size: 10px; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-value { color: var(--metric-color); font-size: clamp(20px,1.8vw,27px); }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-note { color: #d0e0f4; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-icon { padding: 5px; }
-.gare-app :is(.ga-tender-metrics,.ga-hub-metrics) button.ga-metric:hover { border-color: #ffffff8a; background: #ffffff1c; box-shadow: none; }
+/* La fascia dei numeri comune dentro i pannelli blu: serve solo il margine. */
+.gare-app .ga-fascia { width: auto; margin: 10px 15px 13px; }
 .gare-app .ga-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
 .gare-app .ga-donut-layout { display: flex; align-items: center; gap: 12px; min-height: 164px; }
 .gare-app .ga-ring { position: relative; width: 160px; height: 160px; flex-shrink: 0; }
@@ -153,12 +124,6 @@
 @media(min-width:1500px) { .gare-app .ga-charts { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
 @media(max-width:1200px) and (min-width:1024px) { .gare-app .ga-charts { grid-template-columns: 1fr; } }
 @media(max-width:760px) {
-  .gare-app .ga-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
-  .gare-app .ga-metric { padding: 12px; gap: 8px; }
-  .gare-app .ga-metric-value { font-size: 20px; }
-  .gare-app .ga-metric-label { font-size: 10px; }
-  .gare-app .ga-metric-icon { padding: 5px; }
-  .gare-app .ga-metric-note { font-size: 9px; }
   .gare-app .ga-charts { grid-template-columns: 1fr; gap: 12px; }
   .gare-app .ga-panel-body { padding: 13px; }
   .gare-app .ga-panel-heading { padding: 13px; }
@@ -171,14 +136,6 @@
   .gare-app .ga-tender-heading { padding: 13px; gap: 11px; }
   .gare-app .ga-tender-meta { padding: 10px 13px; }
   .gare-app .ga-tender-meta details { margin-left: 0; width: 100%; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) { padding: 11px 13px 13px; gap: 8px; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric { padding: 10px; gap: 6px; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-label { font-size: 10px; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-value { font-size: 21px; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-primary .ga-metric-value { font-size: clamp(14px,4.6vw,18px); }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-note { font-size: 9px; line-height: 1.4; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-icon { padding: 4px; }
-  .gare-app :is(.ga-tender-metrics,.ga-hub-metrics) .ga-metric-icon svg { width: 13px; height: 13px; }
   .gare-app .ga-text-action { min-height: 30px; }
   .gare-app .ga-tender-tabs [role=tab] { min-height: 44px; }
   .gare-app .ga-comparison-label { flex-wrap: wrap; }
@@ -270,8 +227,6 @@
  .gare-app .ga-hub-summary-heading { flex-wrap: wrap; padding: 13px 13px 0; gap: 10px; }
  .gare-app .ga-hub-summary h2 { font-size: 18px; }
  .gare-app .ga-hub-description { font-size: 11px; }
- .gare-app .ga-hub-metrics .ga-metric-value { font-size: 22px; }
- .gare-app .ga-hub-metrics .ga-metric-primary .ga-metric-value { font-size: 22px; }
  .gare-app .ga-title { padding: 13px; }
  .gare-app .ga-pipeline-track { grid-template-columns: repeat(5,minmax(110px,1fr)); overflow-x: auto; padding-bottom: 5px; }
  .gare-app .ga-pipeline-recent a { flex-wrap: wrap; gap: 6px; }

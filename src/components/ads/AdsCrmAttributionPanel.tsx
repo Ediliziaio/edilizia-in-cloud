@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -71,7 +72,7 @@ export function AdsCrmAttributionPanel({
             {t("Calcolo KPI CRM...")}
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <FasciaNumeri>
             <MetricTile icon={Users} label={t("Lead CRM")} value={String(metrics.leads)} detail={`CPL ${formatMoney(metrics.costPerLeadCents)}`} />
             <MetricTile icon={Target} label={t("Opportunità")} value={String(metrics.opportunities)} detail={t("{valore} dei lead", { valore: formatPct(metrics.leadToOpportunityRatePct) })} />
             <MetricTile icon={CalendarCheck} label={t("Appuntamenti")} value={String(metrics.appointments)} detail={t("Costo {valore}", { valore: formatMoney(metrics.costPerAppointmentCents) })} />
@@ -80,7 +81,7 @@ export function AdsCrmAttributionPanel({
             <MetricTile icon={TrendingUp} label={t("Spesa rilevata")} value={formatMoney(metrics.spendCents)} detail={t("Costo/opportunità {valore}", { valore: formatMoney(metrics.costPerOpportunityCents) })} />
             <MetricTile icon={CalendarCheck} label={t("App. → vendita")} value={formatPct(metrics.appointmentToSaleRatePct)} detail={t("Qualità commerciale")} />
             <MetricTile icon={Target} label={t("Opp. → vendita")} value={formatPct(metrics.opportunityToSaleRatePct)} detail={t("Qualità pipeline")} />
-          </div>
+          </FasciaNumeri>
         )}
 
         <div className="grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
@@ -139,16 +140,7 @@ function MetricTile({
   value: string;
   detail: string;
 }) {
-  return (
-    <div className="rounded-lg border bg-white p-3">
-      <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
-        <Icon className="h-4 w-4 text-slate-400" />
-        {label}
-      </div>
-      <p className="text-xl font-semibold text-slate-950">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{detail}</p>
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} nota={detail} />;
 }
 
 function recommendationTone(severity: AdsOptimizationSeverity) {

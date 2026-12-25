@@ -622,7 +622,7 @@ function ArchivioAzienda() {
           label: t(label), valore: richiesteTotali.data ? String(valore) : "—", attivo: statusFilter === filtro, onClick: () => selezionaIndicatore(filtro),
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Riepilogo firme")} title={t("Riepilogo")} icon={FileStack}
+        <OperationalSummary label={t("Riepilogo firme")} title={t("Riepilogo")} icon={FileStack}
           note={t("Conteggi sulle richieste recenti. Seleziona un indicatore per filtrare l’archivio.")}>
           {indicatori.map(([filtro, label, valore]) =>
             <OperationalSummaryMetric key={filtro} label={t(label)} value={richiesteTotali.data ? String(valore) : "—"}

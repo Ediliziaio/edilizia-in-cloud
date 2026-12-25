@@ -93,10 +93,6 @@
 .gare-app .ga-search-preferences { display: grid; min-width: 0; gap: 12px; }
 .gare-app .ga-portfolio-list-title { padding: 0 6px; font-size: 12px; color: #405675; }
 .gare-app .ga-crm-pipeline { min-width: 0; max-width: 100%; }
-.gare-app .ga-portfolio-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
-.gare-app .ga-portfolio-stats>div { display: flex; align-items: center; gap: 8px; min-width: 0; border-left: 2px solid; border-radius: 5px; background: #f7f8fb; padding: 7px 10px; }
-.gare-app .ga-portfolio-stats strong { font-size: 14px; font-weight: 750; color: #293a50; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.gare-app .ga-portfolio-stats span { color: #708098; font-size: 10.5px; line-height: 1.3; }
 .gare-app .ga-portfolio-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 7px; border: 1px solid #e2e6ee; border-radius: 9px; background: #fff; }
 .gare-app .ga-portfolio-views { display: flex; align-items: center; gap: 2px; }
 .gare-app .ga-portfolio-views>button { display: inline-flex; align-items: center; gap: 5px; height: 30px; border-radius: 6px; padding: 4px 8px; font-size: 12px; color: #6c7a8c; }
@@ -171,8 +167,6 @@
  .gare-app .ga-workspace-title { gap: 6px; }
  .gare-app .ga-workspace--pages h1 { font-size: 18px; }
  .gare-app .ga-workspace-page-actions { width: 100%; justify-content: space-between; }
- .gare-app .ga-portfolio-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
- .gare-app .ga-portfolio-stats>div { align-items: start; flex-direction: column; gap: 2px; }
  .gare-app .ga-portfolio-search { order: 5; flex: 1 1 100%; max-width: none; }
  .gare-app .ga-portfolio-toolbar>select { max-width: 120px; }
  .gare-app .ga-portfolio-summary-button { font-size: 0; padding: 5px 7px; }

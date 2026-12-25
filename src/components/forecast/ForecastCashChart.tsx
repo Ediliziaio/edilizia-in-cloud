@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -288,7 +289,7 @@ export function ForecastCashChart({
       ) : (
         <>
           {estremi && (
-            <div className="mx-5 mt-4 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2 sm:mx-6">
+            <FasciaNumeri className="mx-5 mt-4 sm:mx-6 w-auto">
               <StatGrafico etichetta={t("Più alto")} valore={money(estremi.alto.balance)} nota={dateLabel(estremi.alto.start)} />
               <StatGrafico
                 etichetta={t("Più basso")}
@@ -312,7 +313,7 @@ export function ForecastCashChart({
                 nota={t("a fine periodo")}
                 tono={opening !== null && closing !== null ? (closing >= opening ? "buono" : "cattivo") : "neutro"}
               />
-            </div>
+            </FasciaNumeri>
           )}
           <div
             className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 text-[11px] text-muted-foreground sm:px-6"
@@ -475,39 +476,13 @@ export function ForecastCashChart({
             </button>
           </div>
           <div className="border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-6">
-            <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
-              <div className="flex items-center gap-2.5">
-                <span className="rounded-xl bg-primary/10 p-2 text-primary">
-                  <ArrowUpRight className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("Entrate del periodo")}
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums">
-                    {money(income)}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2.5">
-                <span className="rounded-xl bg-orange-500/10 p-2 text-orange-600 dark:text-orange-400">
-                  <ArrowDownLeft className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("Uscite del periodo")}
-                  </p>
-                  <p className="text-sm font-semibold tabular-nums">
-                    {money(expense)}
-                  </p>
-                </div>
-              </div>
+            <FasciaNumeri destra={
               <button
                 type="button"
                 aria-expanded={showFlows}
                 aria-controls={`${id}-flows`}
                 onClick={() => setShowFlows((v) => !v)}
-                className="ml-auto inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
               >
                 {showFlows ? t("Nascondi flussi") : t("Mostra entrate e uscite")}
                 <ChevronDown
@@ -517,7 +492,10 @@ export function ForecastCashChart({
                   )}
                 />
               </button>
-            </div>
+            }>
+              <Dato icona={ArrowUpRight} nome={t("Entrate del periodo")} valore={money(income)} />
+              <Dato icona={ArrowDownLeft} nome={t("Uscite del periodo")} valore={money(expense)} />
+            </FasciaNumeri>
             {showFlows && (
               <div
                 id={`${id}-flows`}

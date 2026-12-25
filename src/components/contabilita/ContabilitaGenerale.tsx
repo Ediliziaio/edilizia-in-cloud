@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { NATURE } from "./natureContabili";
 import { NuovoContoVeloce } from "./NuovoContoVeloce";
 export { NuovoContoVeloce };
@@ -678,7 +679,7 @@ function Scritture({ companyId, anno, conti, giornale, puoScrivere }: { companyI
         altre={altre}
         nuovo={puoScrivere ? { etichetta: tTesto("Nuova scrittura"), breve: tTesto("Nuova"), onClick: () => setNuova(true) } : undefined}
       />
-      <OperationalSummary compatto fascia label={tTesto("Riepilogo")} title={tTesto("Riepilogo")} icon={NotebookPen}
+      <OperationalSummary label={tTesto("Riepilogo")} title={tTesto("Riepilogo")} icon={NotebookPen}
         destra={<span className="text-xs text-muted-foreground">
           {righeSommate && <>{righeSommate} · </>}{tTesto("dare {importo}", { importo: euro(g.totaleDare) })} · {tTesto("avere {importo}", { importo: euro(g.totaleAvere) })}
           {esercizio?.generato_il && !esercizio.generato_esito?.errore ? <> · {aggiornataAlle(esercizio.generato_il, tTesto)}</> : null}
@@ -1252,7 +1253,7 @@ function Bilancio({ companyId, anno, conti, puoScrivere }: { companyId: string; 
         { etichetta: t("Stampa bilancio di verifica"), icona: Printer, onSelect: () => setStampa({ html: htmlBilancioVerifica({ azienda: intestazione, verifica, periodo, avviso }), nome: "Bilancio di verifica" }) },
         { etichetta: t("Stampa bilancio CEE"), icona: Printer, onSelect: () => setStampa({ html: htmlBilancioCee({ azienda: intestazione, bilancio: cee, periodo, avviso }), nome: "Bilancio CEE" }) },
       ]} />
-      <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Scale}
+      <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={Scale}
         destra={<span className="text-xs text-muted-foreground">{periodoVista}</span>}>
         <OperationalSummaryMetric tone={sbilancio !== 0 ? "orange" : "blue"} label={t("Totale attivo")} value={euro(cee.totaleAttivo)} />
         <OperationalSummaryMetric tone={sbilancio !== 0 ? "orange" : "blue"} label={t("Totale passivo e netto")} value={euro(cee.totalePassivo)}
@@ -1749,11 +1750,11 @@ function GraficoIva({ periodi, esiti, credito }: { periodi: Array<{ nome: string
   const registrati = conMovimenti.filter((r) => r.gia_liquidato).length;
   return (
     <section aria-label={t("IVA per periodo")} className="rounded-2xl border bg-card p-4 shadow-sm">
-      <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri className="mb-3">
         <StatGrafico etichetta={t("Da versare nell'anno")} valore={euro(daVersare)} nota={t("somma dei periodi")} tono={daVersare > 0 ? "cattivo" : "neutro"} />
         <StatGrafico etichetta={t("A credito")} valore={euro(credito)} nota={t("all'ultimo periodo")} tono={credito > 0 ? "buono" : "neutro"} />
         <StatGrafico etichetta={t("Periodi registrati")} valore={t("{n} su {totale}", { n: registrati, totale: conMovimenti.length })} nota={t("con movimenti IVA")} tono={registrati === conMovimenti.length ? "buono" : "neutro"} />
-      </div>
+      </FasciaNumeri>
       <div className="h-[200px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={dati} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="24%">

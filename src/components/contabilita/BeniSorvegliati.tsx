@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,7 +95,7 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
   return (
     <div className="space-y-4">
       {/* I numeri dell'anno, in vista: non dentro un accordion. */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <FasciaNumeri>
         <Riquadro
           titolo={`Beni sorvegliati nel ${anno}`}
           valore={String(r.prospetto.righe.length)}
@@ -117,7 +118,7 @@ export function BeniSorvegliati({ anno }: { anno: number }) {
           nota={`${verso(r.prospetto.totale)} · in dichiarazione annuale`}
           allarme={r.prospetto.totale < 0}
         />
-      </div>
+      </FasciaNumeri>
 
       <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
         La rettifica si fa <strong>nella dichiarazione annuale</strong> (art. 19-bis2 c. 9 DPR
@@ -201,15 +202,7 @@ function Riquadro({
   nota?: string;
   allarme?: boolean;
 }) {
-  return (
-    <div
-      className={`rounded-xl border p-3 ${allarme ? "border-amber-300 bg-amber-50" : "border-border bg-card"}`}
-    >
-      <p className="text-xs text-muted-foreground">{titolo}</p>
-      <p className="mt-1 text-lg font-semibold tabular-nums">{valore}</p>
-      {nota && <p className="text-xs text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  return <Dato nome={titolo} valore={valore} nota={nota} spiega={nota} tono={allarme ? "fare" : undefined} />;
 }
 
 function moduloVuoto(): DatiBene {

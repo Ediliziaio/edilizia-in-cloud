@@ -73,7 +73,7 @@ export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }:
           tono: g === "manca" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       </> : (
-        <OperationalSummary compatto fascia label={t("Stato delle persone")} title={t("Chi è atteso oggi")} icon={Clock} destra={<>{inAzienda}{azioni}{sceltaReparto}</>}>
+        <OperationalSummary label={t("Stato delle persone")} title={t("Chi è atteso oggi")} icon={Clock} destra={<>{inAzienda}{azioni}{sceltaReparto}</>}>
           {gruppi.map((g) => <OperationalSummaryMetric key={g} tone={g === "manca" ? "orange" : "blue"} label={t(ETICHETTA_GRUPPO[g])} value={perGruppo.get(g)!.length}
             active={attivo === g} onClick={() => setScelto(g)} />)}
         </OperationalSummary>

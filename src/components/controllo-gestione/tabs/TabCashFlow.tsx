@@ -11,6 +11,7 @@
  * (lo standard dell'Excel, modificabile in Configurazione e in Tesoreria):
  * area → categoria → voce. La vista «Riassunto» mostra le righe di prima.
  */
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import type { Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
@@ -432,7 +433,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
         : t("Manca il saldo dei conti");
   const sottoSoglia = kpi.minimo != null && kpi.minimo.cents < r.sogliaCents;
   return (
-    <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+    <StrisciaNumeri>
       <Riquadro label={t("Saldo di cassa oggi")} value={euro(kpi.saldoOggi)} sub={fonte} />
       <Riquadro
         label={t("Flusso operativo {anno}", { anno: String(r.anno ?? "") })}
@@ -459,17 +460,7 @@ function Riquadri({ r, haPrevisione, dopo }: { r: RendicontoCassa; haPrevisione:
 }
 
 function Riquadro({ label, value, sub, tone = "neutral" }: { label: string; value: string; sub?: string; tone?: "neutral" | "red" | "amber" }) {
-  return (
-    <div
-      className={cn(
-        "min-w-0 px-3 py-3 sm:px-4",
-      )}
-    >
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl", tone === "red" && "text-red-700 dark:text-red-400", tone === "amber" && "text-amber-700 dark:text-amber-400")}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={sub} tono={tone === "red" ? "urgente" : tone === "amber" ? "fare" : undefined} />;
 }
 
 // ── Avvisi ──────────────────────────────────────────────────────────────────

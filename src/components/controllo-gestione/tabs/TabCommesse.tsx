@@ -1,3 +1,4 @@
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
 import { SimulaLavorazione } from "../SimulaLavorazione";
 /**
@@ -191,7 +192,7 @@ export function TabCommesse({ anno }: Props) {
         {t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
         {(kpi.n_pregresso ?? 0) > 0 && <>{" "}{t("+ {n} degli anni prima ancora da chiudere", { n: kpi.n_pregresso ?? 0 })}</>}.{" "}{t("Clicca una riga per aprirla.")}
       </p>
-      <StrisciaNumeri className="grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
+      <StrisciaNumeri>
         <KPIMini
           label={t("Commesse")}
           value={String(kpi.n_commesse)}
@@ -652,21 +653,7 @@ function KPIMini({
   sub?: string;
   onClick?: () => void;
 }) {
-  return (
-    <Card
-      className={cn("min-w-0", onClick && "cursor-pointer transition-colors hover:bg-muted/40")}
-      onClick={onClick}
-      role={onClick ? "button" : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
-    >
-      <CardContent className="px-4 py-3 pt-3 max-sm:py-2.5">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <p className="mt-0.5 break-words text-lg font-semibold leading-tight tabular-nums max-sm:text-base">{value}</p>
-        {sub && <p className="text-[11px] text-muted-foreground max-sm:hidden">{sub}</p>}
-      </CardContent>
-    </Card>
-  );
+  return <Dato nome={label} valore={value} nota={sub} onClick={onClick} />;
 }
 
 function SimulaCosti({ righe }: { righe: CommessaRiga[] }) {

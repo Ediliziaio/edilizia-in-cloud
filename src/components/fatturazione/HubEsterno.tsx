@@ -244,7 +244,7 @@ export function RegistroIncassiImportate({ soloSeCeNe = false }: { soloSeCeNe?: 
           { label: t("Scaduto"), valore: formatCurrency(kpi.scaduto), tono: kpi.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" },
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
+        <OperationalSummary label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
           <OperationalSummaryMetric label={t("Incassato {anno}", { anno: String(anno ?? "") })} value={formatCurrency(kpi.incassato)} tone="blue" />
           <OperationalSummaryMetric label={t("Da incassare")} value={formatCurrency(kpi.residuo)} tone="blue" />
           <OperationalSummaryMetric label={t("Scaduto")} value={formatCurrency(kpi.scaduto)} tone="orange" />
