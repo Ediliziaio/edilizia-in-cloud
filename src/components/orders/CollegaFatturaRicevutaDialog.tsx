@@ -219,7 +219,8 @@ export function FattureProbabiliCommessa({ orderId, companyId, giaMostrate, most
         </p>
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onVediTutte}>Vedi tutte</Button>
       </div>
-      <ul className="divide-y">
+      {/* Al computer le tre proposte stanno fianco a fianco: è un suggerimento, non deve spingere giù la tabella. */}
+      <ul className="max-lg:divide-y lg:grid lg:grid-cols-3 lg:divide-x lg:[&>li+li]:pl-4 lg:[&>li:not(:last-child)]:pr-4">
         {prime.map((f) => {
           const pct = Number(f.assegnata_pct ?? 0);
           return (

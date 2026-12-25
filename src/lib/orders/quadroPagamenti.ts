@@ -162,11 +162,14 @@ export const STATO_USCITA: Record<StatoUscita, { label: string; classe: string }
   pagato: { label: "Pagato", classe: "bg-green-50 text-green-800" },
 };
 
-export type FiltroUscite = "aperte" | "scadute" | "tutte" | CategoriaUscita;
+export type FiltroUscite = "aperte" | "maturare" | "scadute" | "tutte" | CategoriaUscita;
 
+const daMaturare = (u: Uscita) => u.stato === "da_maturare" && !(u.residuo > 0);
 export function filtraUscite(uscite: Uscita[], filtro: FiltroUscite): Uscita[] {
   if (filtro === "tutte") return uscite;
-  if (filtro === "aperte") return uscite.filter((u) => u.stato !== "pagato");
+  // Un contratto di subappalto senza SAL non è ancora un debito: sta in «Da maturare», non fra i «Da pagare».
+  if (filtro === "aperte") return uscite.filter((u) => u.stato !== "pagato" && !daMaturare(u));
+  if (filtro === "maturare") return uscite.filter(daMaturare);
   if (filtro === "scadute") return uscite.filter((u) => u.stato === "scaduto");
   return uscite.filter((u) => u.categoria === filtro);
 }

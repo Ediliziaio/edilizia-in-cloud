@@ -22,7 +22,7 @@ import {
 import { Banknote, CalendarClock, ChevronDown, ChevronRight, HandCoins, TrendingDown } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { TestataSezione } from "./SezioneCommessa";
+import { NumeriSezione, TestataSezione } from "./SezioneCommessa";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
@@ -258,35 +258,42 @@ export function EsposizioneCommessa({
 
   return (
     <Card id={anchorId} className={`scroll-mt-24 rounded-2xl shadow-none ${clienteFinanzia ? "" : "border-red-300 dark:border-red-500/50"}`}>
-      {/* In testa il verdetto, grande (01/11/2026): chi sta mettendo i soldi in questo cantiere, e quanti. */}
-      <CardHeader className="space-y-2 p-3 sm:px-4">
-        <TestataSezione livello="h3" icona={<HandCoins />} titolo={t("Chi finanzia il cantiere") + " · " + t("Movimenti con data")} azioni={(
-          <div className="text-right">
-            <p className={`text-lg font-bold tabular-nums leading-none ${clienteFinanzia ? "text-primary" : "text-red-700 dark:text-red-400"}`}>
-              {clienteFinanzia ? "+" : "−"}{formatCurrency(Math.abs(saldoOggi))}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">{clienteFinanzia ? t("in cassa grazie al cliente") : t("anticipati da te")}</p>
-          </div>
-        )} />
-        <p className={`rounded-lg px-3 py-2 text-sm ${clienteFinanzia ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-900"}`}>
-          {clienteFinanzia ? (
-            <>{t("Fin qui il cantiere lo")} <strong>{t("finanzia il cliente")}</strong>{t(": entrati {entrati}, usciti {usciti}.", { entrati: formatCurrency(incassato), usciti: formatCurrency(uscite) })}</>
-          ) : (
-            <>{t("Fin qui il cantiere lo")} <strong>{t("stai finanziando tu")}</strong>{t(": hai pagato {differenza} più di quanto hai incassato ({usciti} usciti, {entrati} entrati).", { differenza: formatCurrency(Math.abs(saldoOggi)), usciti: formatCurrency(uscite), entrati: formatCurrency(incassato) })}</>
-          )}
-        </p>
+      {/* Il verdetto in una riga, poi i numeri in una striscia sola (25/12/2026): entrati, usciti e cassa erano scritti
+          nella testata, in una fascia colorata, nel grafico, nella tabella e in quattro riquadri arrotondati. */}
+      <CardHeader className="space-y-3 p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<HandCoins />} titolo={t("Chi finanzia il cantiere")}
+          sotto={<>{t("Fin qui il cantiere lo")} <strong className={clienteFinanzia ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>{clienteFinanzia ? t("finanzia il cliente") : t("stai finanziando tu")}</strong> · {t("Movimenti con data")}</>} />
+        <NumeriSezione etichetta={t("La cassa di questa commessa")} voci={[
+          { nome: t("Incassato"), valore: formatCurrency(incassato) },
+          { nome: t("Pagato"), valore: formatCurrency(uscite) },
+          { nome: clienteFinanzia ? t("In cassa grazie al cliente") : t("Anticipati da te"), valore: formatCurrency(Math.abs(saldoOggi)), urgente: !clienteFinanzia },
+          ...(daPagare > 0 ? [
+            { nome: t("Ancora da pagare"), valore: formatCurrency(daPagare), daFare: true, spiega: t("costi registrati non pagati") },
+            { nome: t("Cassa libera"), valore: `${cassa.libera < 0 ? "−" : ""}${formatCurrency(Math.abs(cassa.libera))}`, urgente: cassa.libera < 0, spiega: t("Incassato meno pagato, meno i costi già maturati e non ancora pagati, anche senza fattura.") },
+          ] : []),
+          { nome: t("Picco esposizione"), valore: picco && picco.value < 0 ? `−${formatCurrency(Math.abs(picco.value))}` : t("mai in rosso"), urgente: !!picco && picco.value < 0,
+            nota: picco && picco.value < 0 ? t("a fine giornata {data}", { data: fmtData(picco.date) }) : undefined },
+        ]} />
+        {cassa.daSostenere != null && cassa.daSostenere > 0 && (
+          <p className={`text-xs ${cassa.copre ? "text-muted-foreground" : "font-medium text-orange-800 dark:text-orange-300"}`}>
+            {cassa.copre
+              ? t("Dal preventivo mancano ancora {costi} di costi, e la cassa li copre.", { costi: formatCurrency(cassa.daSostenere) })
+              : t("Dal preventivo mancano ancora {costi} di costi: la cassa non basta, la differenza la metti tu.", { costi: formatCurrency(cassa.daSostenere) })}
+          </p>
+        )}
       </CardHeader>
-      {/* Mobile: verdetto e quattro numeri; il grafico al computer. */}
+      {/* Al computer grafico e mesi fianco a fianco; da telefono solo i mesi. */}
       <CardContent className="space-y-3 p-3 pt-0 sm:px-4 sm:pb-4">
+        <div className="grid items-start gap-3 empty:hidden lg:grid-cols-2">
         {/* Grafico mensile — solo se c'è una storia da raccontare (≥2 mesi) */}
         {serieMensile.length >= 2 && (
           <div className="max-sm:hidden">
             <div className="mb-1 flex flex-wrap items-center justify-end gap-3 text-[11px]">
-              <span className="inline-flex items-center gap-1 text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-500" /> {t("Incassi")}</span>
-              <span className="inline-flex items-center gap-1 text-slate-600"><span className="h-2 w-2 rounded-full bg-rose-500" /> {t("Uscite")}</span>
-              <span className="inline-flex items-center gap-1 text-slate-600"><span className="h-2 w-2 rounded-full bg-sky-600" /> {t("Cassa del cantiere")}</span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-emerald-500" /> {t("Incassi")}</span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-rose-500" /> {t("Uscite")}</span>
+              <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-sky-600" /> {t("Cassa del cantiere")}</span>
             </div>
-            <div className="h-[230px] rounded-xl border border-slate-100 bg-white p-3 shadow-sm">
+            <div className="h-[180px] rounded-xl border bg-card p-2">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={serieMensile} margin={{ top: 8, right: 2, left: -10, bottom: 0 }}>
                   <defs>
@@ -359,7 +366,7 @@ export function EsposizioneCommessa({
                           </th>,
                           incassi: <td className="py-1.5 pl-3 text-right tabular-nums">{m.entrate > 0 ? formatCurrency(m.entrate) : "—"}</td>,
                           uscite: <td className="py-1.5 pl-3 text-right tabular-nums">{m.uscite > 0 ? formatCurrency(m.uscite) : "—"}</td>,
-                          saldo: <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${m.saldo < 0 ? "text-red-700" : "text-foreground"}`}>
+                          saldo: <td className={`py-1.5 pl-3 text-right font-medium tabular-nums ${m.saldo < 0 ? "text-red-700 dark:text-red-400" : "text-foreground"}`}>
                             {m.saldo < 0 ? "−" : ""}{formatCurrency(Math.abs(m.saldo))}
                           </td>,
                         })}</tr>
@@ -384,6 +391,7 @@ export function EsposizioneCommessa({
           </details>
         )}
 
+        </div>
         {scenarioMateriali && (
           <details className="rounded-lg border">
             <summary className="cursor-pointer list-none px-3 py-2 text-[13px] font-medium marker:hidden">
@@ -393,61 +401,6 @@ export function EsposizioneCommessa({
             <div className="border-t px-3 py-2">{scenarioMateriali}</div>
           </details>
         )}
-
-        {/* Telefono: la frase sopra dice già incassato e pagato; qui solo quello che manca, in
-            una riga (prima quattro riquadri che ripetevano la frase). */}
-        {(daPagare > 0 || (picco && picco.value < 0)) && (
-          <p className="text-[13px] text-muted-foreground sm:hidden">
-            {daPagare > 0 && <>{t("Ancora da pagare")} <strong className="text-foreground">{formatCurrencyCompact(daPagare)}</strong></>}
-            {daPagare > 0 && picco && picco.value < 0 && " · "}
-            {picco && picco.value < 0 && <>{t("picco")} <strong className="text-red-600">−{formatCurrencyCompact(Math.abs(picco.value))}</strong> {t("il {data}", { data: fmtData(picco.date) })}</>}
-          </p>
-        )}
-        {/* Cassa libera: quanto dei soldi in mano è davvero tuo. L'acconto che sembra
-            utile è il modo più comune di finanziare un cantiere con un altro.
-            Senza fatture in attesa la cifra sarebbe identica a quella della fascia qui
-            sopra: in quel caso resta solo l'avviso sui costi che devono ancora arrivare. */}
-        {(cassa.daPagare > 0 || cassa.daSostenere != null && cassa.daSostenere > 0) && (
-          <div className="rounded-lg border bg-slate-50/70 p-3 dark:bg-muted/20">
-            {cassa.daPagare > 0 && (
-              <>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <span className="text-sm font-medium">{t("Cassa libera")}</span>
-                  <strong className={`text-lg tabular-nums ${cassa.libera >= 0 ? "text-emerald-700" : "text-red-700"}`}>
-                    {cassa.libera < 0 ? "−" : ""}{formatCurrency(Math.abs(cassa.libera))}
-                  </strong>
-                </div>
-                <p className="mt-1 text-[13px] text-muted-foreground">
-                  {t("Incassato meno pagato, meno i costi già maturati e non ancora pagati, anche senza fattura.")}
-                </p>
-              </>
-            )}
-            {cassa.daSostenere != null && cassa.daSostenere > 0 && (
-              <p className={`text-[13px] ${cassa.copre ? "text-muted-foreground" : "text-orange-800"} ${cassa.daPagare > 0 ? "mt-1" : ""}`}>
-                {cassa.copre
-                  ? t("Dal preventivo mancano ancora {costi} di costi, e la cassa li copre.", { costi: formatCurrency(cassa.daSostenere) })
-                  : t("Dal preventivo mancano ancora {costi} di costi: la cassa non basta, la differenza la metti tu.", { costi: formatCurrency(cassa.daSostenere) })}
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Numeri chiave */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 max-sm:hidden">
-          <Mini label={t("Incassato")} value={formatCurrencyCompact(incassato)} valueClass="text-emerald-600" />
-          <Mini label={t("Pagato")} value={formatCurrencyCompact(uscite)} valueClass="text-rose-600" />
-          <Mini
-            label={t("Picco esposizione")}
-            value={picco && picco.value < 0 ? `−${formatCurrencyCompact(Math.abs(picco.value))}` : t("mai in rosso")}
-            hint={picco && picco.value < 0 ? t("a fine giornata {data}", { data: fmtData(picco.date) }) : undefined}
-            valueClass={picco && picco.value < 0 ? "text-red-600" : "text-emerald-600"}
-          />
-          <Mini
-            label={t("Ancora da pagare")}
-            value={daPagare > 0 ? formatCurrencyCompact(daPagare) : "—"}
-            hint={daPagare > 0 ? t("costi registrati non pagati") : undefined}
-          />
-        </div>
 
         {/* Eseguito vs incassato: il credito invisibile del manuale */}
         {avanzamentoPct != null && avanzamentoPct > 0 && cashTotalGross > 0 && (
@@ -465,25 +418,5 @@ export function EsposizioneCommessa({
         <p className="text-[11px] text-muted-foreground max-sm:hidden">{recorded ? t("Movimenti di prima nota registrati. I costi della squadra non sono automaticamente pagamenti.") : t("Pagamenti manuali con data effettiva. Verifica i movimenti in prima nota.")}</p>
       </CardContent>
     </Card>
-  );
-}
-
-function Mini({
-  label,
-  value,
-  hint,
-  valueClass,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  valueClass?: string;
-}) {
-  return (
-    <div className="rounded-lg border bg-muted/30 p-2 sm:p-2.5 min-w-0">
-      <p className="text-[10px] sm:text-[11px] uppercase tracking-wide text-muted-foreground truncate">{label}</p>
-      <p className={`text-sm sm:text-base font-bold leading-tight tabular-nums truncate ${valueClass ?? ""}`}>{value}</p>
-      {hint && <p className="text-[10px] text-muted-foreground truncate">{hint}</p>}
-    </div>
   );
 }

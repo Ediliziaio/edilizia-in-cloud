@@ -135,15 +135,18 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
   const filtrato = shown.length < counts.attive || filter==='aperte' || filter==='incassate';
   const conteggio = <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p>;
   // In tabella i comandi stanno sulla riga di «Colonne»: una riga sola.
+  // «Attive» e «Tutte» uguali sono lo stesso filtro scritto due volte: resta «Tutte».
+  const attiveUguali = counts.attive === counts.tutte;
+  const scelto = attiveUguali && filter === 'attive' ? 'tutte' : filter;
   const comandi = <>
     <CercaSezione valore={search} onCambia={setSearch} etichetta={t("Cerca rata o fattura")} suggerimento={t("Cerca rata, numero fattura o data…")} svuota={t("Cancella ricerca incassi")} />
+    <FiltriSezione etichetta={t("Filtra rate e fatture")} scelto={scelto} onScegli={setFilter}
+      voci={([['tutte','Tutte'],['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate']] as const)
+        .filter(([k])=>k==='attive' ? !attiveUguali : k==='tutte' || k===scelto || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />
     <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
       <OfficeSelect label={t("Mostra rate e documenti")} value={kind} onValueChange={setKind} className="income-document-kind" options={[{value:'tutti',label:t("Rate e documenti")},{value:'senza_fattura',label:t("Rate senza fattura")},{value:'senza_rata',label:t("Fatture senza rata")},{value:'fatture',label:t("Con fattura")},{value:'altri',label:t("Altri documenti e note di credito")}]}/>
       <FiltriSezione modi etichetta={t("Come mostrare rate e fatture")} scelto={vista} onScegli={setVista} voci={[{ valore: 'tabella', nome: t("Tabella") },{ valore: 'schede', nome: t("Schede") }]} />
     </div>
-    <FiltriSezione etichetta={t("Filtra rate e fatture")} scelto={filter} onScegli={setFilter}
-      voci={([['tutte','Tutte'],['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate']] as const)
-        .filter(([k])=>k==='attive' || k==='tutte' || k===filter || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />
   </>;
   return <section aria-label={t("Fatture e incassi della commessa")} className="income-unified space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
     <TestataSezione dettoSopra icona={<FileText />} titolo={t("Fatture e incassi")}

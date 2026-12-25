@@ -193,13 +193,13 @@ export function QuadroIncassiMargini({
       <div id="dettaglio-iva-trattenute" className={aperto ? "border-t bg-muted/20 px-4 py-3" : undefined}>
         {aperto && <section aria-label={aperto === "section-iva-commessa" ? t("IVA della commessa") : t("Ritenute di garanzia")}>{dettagli[aperto]()}</section>}
       </div>
-      <div className="space-y-2 border-t px-4 py-3">
+      <div className="space-y-2 border-t px-3 py-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">{t("Quadratura del residuo")} <span className="font-normal text-muted-foreground">· {t("IVA inclusa")}</span></h4>
           <Button variant="outline" size="sm" onClick={() => vaiA("section-pagamenti")}>{t("Apri Fatture e Incassi")}</Button>
         </div>
         {statoIncassi !== "pronto" ? <p className="text-sm text-muted-foreground">{statoIncassi === "errore" ? t("Quadratura non disponibile.") : t("Caricamento incassi e rate…")}</p> : <>
-          <dl className="grid grid-cols-2 gap-2 xl:grid-cols-4 [&>div]:grid [&>div]:content-start [&>div]:rounded-md [&>div]:bg-muted/35 [&>div]:px-3 [&>div]:py-2 [&_dd]:text-base [&_dd]:font-semibold [&_dt]:text-xs">
+          <dl className="grid gap-1.5 sm:flex sm:flex-wrap sm:gap-x-6 sm:[&>div]:block [&_dd]:font-semibold [&_dt]:text-xs">
             <Importo voce={t("Incassato dal cliente")}>{formatCurrency(incassato)}</Importo>
             <Importo voce={t("Residuo contrattuale")}>{formatCurrency(residuoContratto)}</Importo>
             <Importo voce={t("Residuo delle rate registrate")}>{rate.length > 0 ? formatCurrency(quadratura.rateAperte) : t("Nessuna rata")}</Importo>
