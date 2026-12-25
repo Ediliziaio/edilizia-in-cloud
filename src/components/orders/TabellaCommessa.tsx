@@ -1,8 +1,9 @@
 /**
  * La stessa veste per le viste di «Materiali e acquisti»: riquadro con titolo e azioni, numeri in cima, tabella.
- * Da telefono la tabella diventa una scheda per riga: stesso DOM, così niente è scritto due volte.
+ * Da telefono è la stessa tabella (24/12/2026): ogni riga su una riga, tutte le colonne, e si trascina di lato. Prima
+ * diventava una scheda per riga: tre fatture riempivano due schermi e a 360px le voci si accavallavano.
  */
-import { TabellaASchede } from "@/components/common/TabellaASchede";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -19,13 +20,13 @@ export interface ColonnaTabella<T> {
   intestazione?: ReactNode;
   cella: (riga: T) => ReactNode;
   destra?: boolean;
-  /** Da telefono è il titolo della scheda: senza etichetta, a tutta larghezza. */
+  /** Dice cos'è la riga: da telefono sta per prima, qualunque posto abbia da computer. */
   principale?: boolean;
-  /** Da telefono la colonna non si mostra (detto già dal titolo o dai totali in cima). */
+  /** Colonna di dettaglio. Da telefono si vede trascinando la tabella, come le altre. */
   soloComputer?: boolean;
-  /** Da telefono la riga sparisce quando non c'è niente da dire («—» o `CELLA_VUOTA`): da computer resta il trattino. */
+  /** Spesso non c'è niente da dire («—» o `CELLA_VUOTA`). */
   soloSePiena?: boolean;
-  /** Da telefono senza etichetta a sinistra (per i bottoni: «Azioni» accanto a «Registra pagamento» non dice niente). */
+  /** La colonna dei bottoni: il nome in testa non serve a chi guarda. */
   senzaEtichetta?: boolean;
   /**
    * Con `nome` sulla tabella (07/12/2026): la chiave stabile della colonna, che finisce nella
@@ -45,8 +46,7 @@ export interface ColonnaTabella<T> {
 /**
  * Con `nome` la tabella si personalizza (07/12/2026): quali colonne e in che ordine (pulsante
  * «Colonne», scelta ricordata per persona e azienda) e l'ordinamento cliccando la testa delle
- * colonne che hanno un `valore`. Senza `nome` resta com'era. Da telefono non cambia niente:
- * lì la riga è una scheda e le colonne sono le stesse di sempre.
+ * colonne che hanno un `valore`. Senza `nome` resta com'era. Da telefono «Colonne» non c'è: valgono quelle scelte.
  */
 export function TabellaCommessa<T>(props: Parameters<typeof TabellaFissa<T>>[0] & {
   nome?: string;
@@ -131,21 +131,22 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   onRiga?: (riga: T) => void;
 }) {
   const aspetto = useAspettoOperativo();
+  const telefono = useIsMobile();
+  const viste = telefono ? [...colonne].sort((a, b) => Number(!!b.principale) - Number(!!a.principale)) : colonne;
   return (
-    <div className={cn("commessa-table-wrap sm:overflow-x-auto", aspetto && "generale-operativo-table")}>
-      <TabellaASchede aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
-        <thead className="max-sm:hidden">
+    <div className={cn("commessa-table-wrap overflow-x-auto", aspetto && "generale-operativo-table")}>
+      <table aria-label={etichetta} className="commessa-table w-full text-sm">
+        <thead>
           <tr className="border-b">
-            {colonne.map(c => testa ? <Fragment key={c.chiave ?? c.titolo}>{testa(c)}</Fragment> : (
+            {viste.map(c => testa ? <Fragment key={c.chiave ?? c.titolo}>{testa(c)}</Fragment> : (
               <th key={c.chiave ?? c.titolo} scope="col" className={cn("whitespace-nowrap px-2 pb-2 text-left text-xs font-medium text-muted-foreground", c.destra && "text-right")}>{c.intestazione ?? c.titolo}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y max-sm:block">
+        <tbody className="divide-y">
           {righe.map(r => (
             <tr key={chiave(r)}
-              // Da telefono la scheda comincia sempre dal titolo, anche se in tabella la prima colonna è un'altra.
-              className={cn("hover:bg-muted/40 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:py-2 max-[355px]:grid-cols-1", onRiga && "cursor-pointer")}
+              className={cn("hover:bg-muted/40", onRiga && "cursor-pointer")}
               onClick={onRiga ? (e) => {
                 const bersaglio = e.target;
                 // I menu e le finestre aperti da un comando della riga stanno fuori dalla riga, ma il loro
@@ -154,27 +155,16 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
                   || bersaglio.closest("button, a, input, select, textarea, label, summary, [role='button'], [role='combobox']")) return;
                 onRiga(r);
               } : undefined}>
-              {colonne.map(c => {
-                const valore = c.cella(r);
-                const vuota = c.soloSePiena && (valore === "—" || valore === CELLA_VUOTA);
-                return (
-                <td key={c.chiave ?? c.titolo} data-etichetta={c.titolo}
-                  className={cn("px-2 py-2.5 align-top sm:first:pl-2",
-                    c.destra && "text-right tabular-nums",
-                    c.principale
-                      ? "max-sm:order-first max-sm:col-span-full max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
-                      : "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
-                    // Dopo la regola sopra: cn() tiene l'ultima classe in conflitto (max-sm:flex / max-sm:hidden).
-                    c.senzaEtichetta && "max-sm:col-start-2 max-sm:justify-end max-sm:before:hidden max-[355px]:col-start-1",
-                    (c.soloComputer || vuota) && "max-sm:hidden")}>
-                  {valore}
+              {viste.map(c => (
+                <td key={c.chiave ?? c.titolo} data-etichetta={c.titolo} data-principale={c.principale || undefined}
+                  className={cn("px-2 py-2.5 align-top", c.destra && "text-right tabular-nums")}>
+                  {c.cella(r)}
                 </td>
-                );
-              })}
+              ))}
             </tr>
           ))}
         </tbody>
-      </TabellaASchede>
+      </table>
     </div>
   );
 }

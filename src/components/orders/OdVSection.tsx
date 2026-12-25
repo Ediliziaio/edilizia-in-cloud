@@ -57,9 +57,9 @@ const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
   annullato: { label: "Annullata", tono: "grigio" },
 };
 
-/** Niente da dire: in tabella un trattino, sul telefono la riga della scheda sparisce (cost-workspace.css). */
-const VUOTO = <span data-vuoto className="text-muted-foreground">—</span>;
-/** L'importo c'è ma chi guarda non lo può vedere: il trattino resta anche sul telefono. */
+/** Niente da dire: un trattino. */
+const VUOTO = <span className="text-muted-foreground">—</span>;
+/** L'importo c'è ma chi guarda non lo può vedere: un trattino, mai «0,00 €». */
 const NASCOSTO = <span className="text-muted-foreground">—</span>;
 
 export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa, vista }: OdVSectionProps) {
@@ -179,7 +179,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       </div>
     ) },
     { titolo: t("Motivo"), soloSePiena: true, cella: odv => { const testo = odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione;
-      return testo ? <span className="block text-xs text-muted-foreground sm:max-w-[13rem] sm:truncate" title={odv.descrizione ?? undefined}>{testo}</span> : VUOTO; } },
+      return testo ? <span className="block text-xs max-w-[13rem] truncate text-muted-foreground" title={odv.descrizione ?? undefined}>{testo}</span> : VUOTO; } },
     { titolo: t("Importo"), destra: true, cella: odv => odv.impatto_economico === null ? NASCOSTO : <span className="font-medium">{formatCurrency(odv.impatto_economico)}</span> },
     { titolo: t("Giorni"), destra: true, cella: odv => (odv.impatto_giorni > 0 ? `+${odv.impatto_giorni}` : VUOTO) },
     { titolo: t("Stato"), cella: odv => {
@@ -203,8 +203,8 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
         : VUOTO;
       return <div className="min-w-0">
         {onFase
-          ? <button type="button" className="commessa-troncato font-medium text-primary hover:underline max-sm:ml-auto" title={t("Apri fase")} onClick={() => onFase(fase.id)}>{fase.name}</button>
-          : <span className="commessa-troncato max-sm:ml-auto" title={t("Nelle Lavorazioni: {fase}", { fase: fase.name })}>{fase.name}</span>}
+          ? <button type="button" className="commessa-troncato font-medium text-primary hover:underline" title={t("Apri fase")} onClick={() => onFase(fase.id)}>{fase.name}</button>
+          : <span className="commessa-troncato" title={t("Nelle Lavorazioni: {fase}", { fase: fase.name })}>{fase.name}</span>}
         <p className="text-xs text-muted-foreground">{fase.status === "completata" ? t("Fase completata") : fase.status === "in_corso" ? t("Fase in corso") : t("Fase da iniziare")} · {fase.status === "completata" ? 100 : fase.percentuale}%</p>
         {onArea && <SalExtra order={orderId} company={companyId} extra={odv.id} fatture={permissions.canViewBilling} apri={onArea}/>}
       </div>;

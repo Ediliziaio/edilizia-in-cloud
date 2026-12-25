@@ -21,8 +21,8 @@ import type { Installment } from '@/lib/orderUtils';
 import { useT } from '@/lib/campo/lingua/LinguaCampo';
 
 const dataIt = (v: string) => v.split('-').reverse().join('/');
-/** Niente da dire: in tabella un trattino, sul telefono la riga della scheda sparisce (cost-workspace.css). */
-const VUOTO = <span data-vuoto className="text-muted-foreground">—</span>;
+/** Niente da dire: un trattino. */
+const VUOTO = <span className="text-muted-foreground">—</span>;
 const CLASSE_STATO: Record<StatoRigaIncasso, string> = {
   incassata: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   parziale: 'bg-sky-50 text-sky-800 ring-sky-200',

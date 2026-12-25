@@ -27,6 +27,7 @@ import {
 import { Plus, Trash2, Pencil, Zap, GitBranch } from "lucide-react";
 import { CATEGORIA_LABELS, type EmailCategoria } from "@/lib/email-ai/types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 
 const CAMPI: { value: CampoCondizione; label: string }[] = [
   { value: "indirizzo", label: "Indirizzo mittente" },
@@ -99,11 +100,14 @@ export function EmailRulesSettings() {
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={() => openEditor()} className="gap-1.5">
-              <Plus className="h-4 w-4" /> {t("Nuova regola")}
-            </Button>
-          </DialogTrigger>
+          {/* Da telefono sale nel «+» della testata. */}
+          <NuovoInTestata dati={{ etichetta: t("Nuova regola"), onClick: () => openEditor() }}>
+            <DialogTrigger asChild>
+              <Button size="sm" onClick={() => openEditor()} className="shrink-0 gap-1.5">
+                <Plus className="h-4 w-4" /> {t("Nuova regola")}
+              </Button>
+            </DialogTrigger>
+          </NuovoInTestata>
           <RuleEditorDialog editing={editing} setEditing={setEditing} onSave={handleSave} saving={save.isPending} />
         </Dialog>
       </div>

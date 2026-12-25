@@ -113,10 +113,11 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
             <Button size="sm" variant="outline" className="h-8" aria-expanded={indice} onClick={() => mostraIndice(!indice)}><PanelLeft aria-hidden="true" />{indice ? t("Nascondi indice") : t("Mostra indice")}</Button>
             <Button size="sm" variant="outline" className="h-8" aria-pressed={esteso} onClick={() => estendi(!esteso)}>{esteso ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}{esteso ? t("Riduci") : t("Schermo intero")}</Button>
           </div>
+          {/* Da telefono sta accanto al titolo: su una riga sua toglieva spazio al lavoro. */}
+          <Button type="button" variant="outline" size="sm" className="absolute right-12 top-2 !mt-0 h-9 px-2.5 text-xs md:hidden" aria-label={naviga ? t("Torna al dettaglio") : undefined} aria-expanded={naviga} onClick={() => setNaviga(!naviga)}>
+            <ListTree aria-hidden="true" className="h-4 w-4 max-[379px]:hidden" />{naviga ? t("Dettaglio") : t("Fasi e voci")}
+          </Button>
         </DialogHeader>
-        <Button type="button" variant="ghost" size="sm" className="m-2 justify-start md:hidden" aria-expanded={naviga} onClick={() => setNaviga(!naviga)}>
-          <ListTree className="mr-2 h-4 w-4" />{naviga ? t("Torna al dettaglio") : t("Fasi e voci")}
-        </Button>
         <div className={cn("relative flex min-h-0 flex-1", indice && "md:pl-56 lg:pl-72")}>
           <aside aria-label={t("Fasi e voci")} className={cn("w-full shrink-0 flex-col border-r md:absolute md:inset-y-0 md:left-0 md:w-56 lg:w-72", naviga ? "flex" : "hidden", indice ? "md:flex" : "md:hidden")}>
             <div className="shrink-0 px-3 pb-2 pt-3">

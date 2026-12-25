@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Plus, Search, X } from "lucide-react";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
@@ -133,9 +134,11 @@ export function VisteLavoro({
         <option value="">{t("Tutte le persone")}</option>
         {people.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>}
+      <NuovoInTestata dati={{ etichetta: t("Nuova attività"), onClick: () => createFor(project), disabled: !puoCreare }}>
       <Button size="sm" className={cn("h-9 shrink-0 gap-1 max-sm:ms-auto sm:order-3 sm:h-8", !nuovoProgetto && "sm:ms-auto")} disabled={!puoCreare} onClick={() => createFor(project)}>
         <Plus aria-hidden className="size-4 sm:size-3.5" />{t("Nuova")}
       </Button>
+      </NuovoInTestata>
     </div>
     <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", (attesa || (!filtrato && !suspendedScope)) && "sr-only !mt-0")}>
       <span>{t(visible.length === 1 ? "{n} risultato su {totale}" : "{n} risultati su {totale}", { n: visible.length, totale: rows.length })}</span>

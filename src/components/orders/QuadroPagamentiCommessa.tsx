@@ -187,9 +187,10 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
   const [ricerca, setRicerca] = useState("");
   const [fatturaAperta, setFatturaAperta] = useState<string | null>(null);
   const [conto, setConto] = useState<string | null>(null);
-  const telefono = useIsMobile(640);
+  const telefono = useIsMobile();
   // Sotto i 1536 px (un portatile da 1280 o 1440) partono spente le colonne che non decidono: si riaccendono da «Colonne».
-  const stretto = useIsMobile(1536);
+  // Da telefono «Colonne» non c'è: ci sono tutte, e la tabella si trascina.
+  const stretto = useIsMobile(1536) && !telefono;
   const idCosti = useMemo(() => uscite.filter((u) => u.origine_tipo === "costo").map((u) => u.origine_id).sort(), [uscite]);
   const dettagli = useDettagliCosti(orderId, idCosti);
   const costiCommessa = useCostiCommessa(orderId);
@@ -217,7 +218,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
   const aperte = uscite.filter((u) => u.stato !== "pagato").length;
   const [noleggiPrima, noleggiDopo = ""] = t("I noleggi si collegano ai mezzi in {link}.").split("{link}");
   const contoDi = (u: Uscita) => conti[u.chiave] ?? contoDiUscita(u);
-  /** Quello che da telefono sta su più righe sotto il nome, qui in una riga sola; intero al passaggio del mouse. */
+  /** I particolari dell'uscita in una riga sola; interi al passaggio del mouse e aprendo la voce. */
   const dettaglioUscita = (u: Uscita) => [
     descrizioneSenzaControparte(u.descrizione, u.controparte),
     u.riferimento,
@@ -263,18 +264,14 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
   ];
   const colonne: ColonnaTabella<Uscita>[] = [
     { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
-    // Telefono: una scheda per uscita. Computer: una riga sola, una colonna per informazione.
-    telefono
-      ? { titolo: t("A chi"), chiave: "a_chi", principale: true, valore: (u) => u.controparte, cella: (u) => <CellaUscita u={u} netto={costoNetto(u)} /> }
-      : { titolo: t("Fornitore"), chiave: "a_chi", principale: true, valore: (u) => u.controparte,
-          cella: (u) => <Troncato testo={u.controparte ?? t("Senza fornitore")} className="max-w-[10rem] font-medium 2xl:max-w-[16rem]" /> },
+    { titolo: t("Fornitore"), chiave: "a_chi", principale: true, valore: (u) => u.controparte,
+      cella: (u) => <Troncato testo={u.controparte ?? t("Senza fornitore")} className="max-w-[10rem] font-medium 2xl:max-w-[16rem]" /> },
     { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (u) => nome(contoDi(u).parti[0].conto), cella: (u) => <ChipConto conto={contoDi(u)} onApriFattura={setFatturaAperta} /> },
     { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, cella: (u) => <VoceCantiereDelConto conto={contoDi(u)} /> },
     { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (u) => u.descrizione,
       cella: (u) => <Troncato testo={dettaglioUscita(u)} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[20rem]" /> },
-    { titolo: t("Documento"), chiave: "documento", valore: (u) => u.fatture, cella: (u) => telefono
-      ? <span className="text-xs">{documentoUscita(u)}{u.ha_ricevuta && !u.senza_fattura && <span className="block text-muted-foreground"><Paperclip className="mr-1 inline h-3 w-3" aria-hidden="true" />{t("Ricevuta allegata")}</span>}</span>
-      : <span className="commessa-troncato max-w-[8.5rem] text-xs 2xl:max-w-[13rem]" title={documentoUscita(u)}>{u.ha_ricevuta && !u.senza_fattura && <Paperclip className="mr-1 inline h-3 w-3" aria-label={t("Ricevuta allegata")} />}{documentoUscita(u)}</span> },
+    { titolo: t("Documento"), chiave: "documento", valore: (u) => u.fatture,
+      cella: (u) => <span className="commessa-troncato max-w-[8.5rem] text-xs 2xl:max-w-[13rem]" title={documentoUscita(u)}>{u.ha_ricevuta && !u.senza_fattura && <Paperclip className="mr-1 inline h-3 w-3" aria-label={t("Ricevuta allegata")} />}{documentoUscita(u)}</span> },
     { titolo: t("Costo netto"), chiave: "costo_netto", destra: true, soloComputer: true, valore: (u) => costoNetto(u) ?? null,
       cella: (u) => <span className="whitespace-nowrap">{costoNetto(u) != null ? formatCurrency(costoNetto(u)!) : "—"}</span> },
     { titolo: t("Importo totale"), chiave: "importo", destra: true, valore: (u) => u.importo, cella: (u) => <span className="whitespace-nowrap">{formatCurrency(u.importo)}</span> },
@@ -290,7 +287,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
       <Button size="sm" variant="outline" className="commessa-azione h-7 whitespace-nowrap px-2 text-xs" onClick={fai}
         aria-label={u.origine_tipo !== "subappalto" && u.stato !== "pagato" ? t("Registra pagamento") : undefined}
         title={u.origine_tipo !== "subappalto" && u.stato !== "pagato" ? t("Registra pagamento") : undefined}>
-        {u.origine_tipo === "subappalto" ? t("Apri SAL") : u.stato === "pagato" ? t("Pagamenti") : telefono ? t("Registra pagamento") : t("Registra")}</Button>
+        {u.origine_tipo === "subappalto" ? t("Apri SAL") : u.stato === "pagato" ? t("Pagamenti") : t("Registra")}</Button>
     ) : null; } },
   ];
 
@@ -378,39 +375,6 @@ export function descrizioneSenzaControparte(descrizione: string | null | undefin
   return d.replace(coda, "").trim() || d;
 }
 
-function CellaUscita({ u, netto }: { u: Uscita; netto?: number }) {
-  const t = useT();
-  const etichettaCategoria = CATEGORIE.find((c) => c.value === u.categoria)?.label;
-  const categoria = etichettaCategoria ? t(etichettaCategoria) : u.categoria;
-  const descrizione = descrizioneSenzaControparte(u.descrizione, u.controparte);
-  return (
-    <div className="min-w-0">
-      <p className="font-medium">{u.controparte ?? t("Senza fornitore")} {descrizione && <span className="font-normal text-muted-foreground">· {descrizione}</span>}
-        {/* Telefono: lo stato sta qui, non su una riga «Stato» a sé. */}
-        <span className={`ml-1.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 align-middle text-[11px] font-medium sm:hidden ${STATO_USCITA[u.stato].classe}`}>{t(STATO_USCITA[u.stato].label)}</span>
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {categoria}{u.riferimento ? ` · ${u.riferimento}` : ""}{u.ripartito ? ` · ${t("quota {pct}%", { pct: u.quota_pct.toLocaleString(intlCampo()) })}` : ""}
-      </p>
-      {netto != null && <p className="text-xs">{t("Costo netto")} · {formatCurrency(netto)}</p>}
-      {u.origine_tipo === "subappalto" && u.contratto != null && (
-        <p className="text-xs text-muted-foreground">
-          {t("Contratto {contratto} · maturato {maturato}", { contratto: formatCurrency(u.contratto), maturato: formatCurrency(u.maturato_lordo ?? 0) })}
-          {u.ritenute ? ` · ${t("ritenute {importo}", { importo: formatCurrency(u.ritenute) })}` : ""}
-          {u.contratto - (u.maturato_lordo ?? 0) > 0.01 ? ` · ${t("ancora da maturare {importo}", { importo: formatCurrency(u.contratto - (u.maturato_lordo ?? 0)) })}` : ""}
-        </p>
-      )}
-      {(u.origine_tipo === "subappalto" || u.origine_tipo === "ditta") && u.iva_pct != null && (
-        <p className="text-xs text-muted-foreground">
-          {u.reverse_charge
-            ? t("Reverse charge: alla ditta va l'imponibile; l'IVA {iva} la integri tu e la detrai insieme: non cambia quanto versi", { iva: `${Number(u.iva_pct).toLocaleString(intlCampo())}%${u.iva_da_versare ? ` (${formatCurrency(u.iva_da_versare)})` : ""}` })
-            : t("IVA {pct}% inclusa", { pct: Number(u.iva_pct).toLocaleString(intlCampo()) })}
-        </p>
-      )}
-    </div>
-  );
-}
-
 function CellaScadenza({ u, oggi }: { u: Uscita; oggi: string }) {
   const t = useT();
   if (u.stato === "pagato") return u.pagato_il ? <span className="whitespace-nowrap text-xs text-muted-foreground">{t("Pagato il {data}", { data: dataIt(u.pagato_il) })}</span> : <span className="text-xs">—</span>;
@@ -418,14 +382,14 @@ function CellaScadenza({ u, oggi }: { u: Uscita; oggi: string }) {
   const scaduta = u.stato === "scaduto";
   const giorni = oggi ? Math.round((Date.parse(u.scadenza) - Date.parse(oggi)) / 86_400_000) : null;
   return (
-    <span className={`block text-xs sm:whitespace-nowrap ${scaduta ? "font-medium text-red-700" : "text-muted-foreground"}`}>
+    <span className={`block whitespace-nowrap text-xs ${scaduta ? "font-medium text-red-700" : "text-muted-foreground"}`}>
       {scaduta && <AlertTriangle className="mr-1 inline h-3 w-3" aria-hidden="true" />}
       {/* Subappalto: la data è quando il SAL è maturato; i termini di pagamento stanno nel contratto. */}
       {u.origine_tipo === "oda" ? t("Consegna prevista") : u.origine_tipo === "subappalto" ? t("SAL da pagare dal") : ""} <span className="whitespace-nowrap">{dataIt(u.scadenza)}</span>
       {giorni != null && u.origine_tipo !== "oda" && u.origine_tipo !== "subappalto" ? <>
-        {/* Computer: i giorni in breve sulla stessa riga; la frase intera resta per telefono e lettori di schermo. */}
-        <span className="block whitespace-nowrap sm:sr-only">{giorni < 0 ? t("scaduta da {n} giorni", { n: -giorni }) : giorni === 0 ? t("oggi") : t("tra {n} giorni", { n: giorni })}</span>
-        <span className="ml-1 whitespace-nowrap max-sm:hidden" aria-hidden="true">· {giorni < 0 ? `−${-giorni} gg` : giorni === 0 ? t("oggi") : `+${giorni} gg`}</span>
+        {/* I giorni in breve sulla stessa riga; la frase intera per i lettori di schermo. */}
+        <span className="sr-only">{giorni < 0 ? t("scaduta da {n} giorni", { n: -giorni }) : giorni === 0 ? t("oggi") : t("tra {n} giorni", { n: giorni })}</span>
+        <span className="ml-1 whitespace-nowrap" aria-hidden="true">· {giorni < 0 ? `−${-giorni} gg` : giorni === 0 ? t("oggi") : `+${giorni} gg`}</span>
       </> : null}
     </span>
   );

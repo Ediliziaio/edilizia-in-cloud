@@ -499,7 +499,7 @@ export function IncarichiCantiere({
           </p>
         </div>
         {scrive && (
-          <Button size="sm" variant="outline" onClick={() => setForm(vuoto())}>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setForm(vuoto())}>
             <Plus className="mr-1 h-4 w-4" />
             {t("Assegna")}
           </Button>

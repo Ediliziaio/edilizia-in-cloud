@@ -5,8 +5,6 @@ import { Outlet, useLocation, useNavigate, Link } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
 import { Settings } from "lucide-react";
 import { TestataConSezioni } from "@/components/orders/TestataScheda";
-import { Tabs } from "@/components/ui/tabs";
-import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
@@ -71,24 +69,15 @@ export function SettingsLayout() {
     />
   );
 
-  const apriScheda = (sezione: string) => {
-    const scheda = schede.find((s) => s.sezione === sezione);
-    if (scheda) naviga(scheda.to);
-  };
-  // Da telefono la testata di tutte le altre pagine (24/12/2026): freccia, titolo, «⋯» e «+» sempre negli stessi punti,
-  // e le schede del gruppo nella barra di vetro. I pannelli mandano su il loro «Nuovo…» con `NuovoInTestata`.
-  // Su telefono «Modelli preventivi e contratti» non ha le sue schede: quelle pagine si usano da tablet o computer.
+  // Da telefono la testata di tutte le altre pagine (24/12/2026): freccia, titolo, «⋯» e «+» sempre negli stessi punti.
+  // I pannelli mandano su il loro «Nuovo…» con `NuovoInTestata`. Le schede del gruppo non ci sono: del Listino da
+  // telefono si apre solo «Kit e pacchetti» (le altre due rimandavano alle Impostazioni) e «Modelli preventivi e
+  // contratti» si usa da tablet o computer. Quindi il titolo è quello della pagina, non del gruppo.
   if (telefono) return (
     <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
       {haTestataPropria ? contenuto : (
-        <TestataConSezioni pagina titolo={t(title)} icona={Settings}
+        <TestataConSezioni pagina titolo={t(gruppo?.id === "listino" && schedaAttiva ? schedaAttiva.etichetta : title)} icona={Settings}
           indietro={isHubRoot ? undefined : { etichetta: t("Torna a tutte le impostazioni"), onClick: () => naviga("/azienda/impostazioni") }}>
-          {schede.length > 1 && gruppo?.id !== "modelli" && (
-            <Tabs value={schedaAttiva?.sezione} onValueChange={apriScheda} className="eic-barra-fissa">
-              <WorkspaceTabs label={t("Schede di {titolo}", { titolo: t(title) })} selected={schedaAttiva?.sezione ?? ""} onCambia={apriScheda}
-                items={schede.map((s) => ({ id: s.sezione, label: t(s.etichetta) }))} />
-            </Tabs>
-          )}
           <div className="settings-content min-w-0 flex-1">{contenuto}</div>
         </TestataConSezioni>
       )}
