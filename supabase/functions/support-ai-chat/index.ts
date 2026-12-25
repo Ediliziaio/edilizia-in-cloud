@@ -327,11 +327,20 @@ serve(async (req) => {
 
   // Carica profile per company_id + nome
   const adminClient = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
-  const { data: profile } = await adminClient
+  const { data: profile, error: profileError } = await adminClient
     .from("profiles")
-    .select("company_id, full_name")
+    .select("company_id, first_name, last_name")
     .eq("id", userId)
     .maybeSingle();
+
+  // Lettura fallita: è un guasto nostro, non un utente senza azienda.
+  if (profileError) {
+    console.error("[support-ai-chat] profilo non leggibile:", profileError.message);
+    return new Response(JSON.stringify({ error: "profile_unavailable" }), {
+      status: 503,
+      headers: { ...cors, "Content-Type": "application/json" },
+    });
+  }
 
   if (!profile?.company_id) {
     return new Response(JSON.stringify({ error: "company_not_found" }), {
@@ -340,7 +349,7 @@ serve(async (req) => {
     });
   }
   const companyId = profile.company_id;
-  const userName = profile.full_name || userData.user.email || "Utente";
+  const userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || userData.user.email || "Utente";
 
   try {
     if (body.action === "chat") {

@@ -217,6 +217,7 @@ it("creazione di rapportini e rendiconti da cliente o assistenza: tutte le frasi
 });
 
 export const BLOCCHI_UFFICIO: Record<string, string[]> = {
+  "Scelta della scheda fiscale": ["src/components/fatturazione/SceltaSchedaFiscale.tsx"],
   "Altro — R24": [
     "src/components/ui/sidebar.tsx",
     "src/components/ui/table-pagination.tsx",

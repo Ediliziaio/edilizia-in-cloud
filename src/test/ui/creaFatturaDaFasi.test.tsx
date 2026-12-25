@@ -27,8 +27,14 @@ vi.mock("@/integrations/supabase/client", () => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "order", "limit", "in", "or", "is"]) q[m] = () => q;
     q.or = (...args: unknown[]) => { if (tabella === "anagrafiche_native") mocks.ricercaPerNome(...args); return q; };
-    q.maybeSingle = async () => ({ data: null as unknown, error: tabella === "anagrafiche_native" ? mocks.anagraficaError : null });
-    q.then = (ok: (v: unknown) => unknown) => ok(mocks.guaste.includes(tabella) ? { data: null, error: { message: "guasto di prova" } } : { data: mocks.tabelle[tabella] ?? [], error: null });
+    // Come PostgREST: maybeSingle con più righe è un errore, non «la prima».
+    q.maybeSingle = async () => {
+      if (tabella !== "anagrafiche_native") return { data: null as unknown, error: null as unknown };
+      const righe = mocks.tabelle[tabella] ?? [];
+      if (mocks.anagraficaError) return { data: null, error: mocks.anagraficaError };
+      return righe.length > 1 ? { data: null, error: { code: "PGRST116", message: "multiple rows returned" } } : { data: righe[0] ?? null, error: null };
+    };
+    q.then = (ok: (v: unknown) => unknown) => ok(tabella === "anagrafiche_native" && mocks.anagraficaError ? { data: null, error: mocks.anagraficaError } : mocks.guaste.includes(tabella) ? { data: null, error: { message: "guasto di prova" } } : { data: mocks.tabelle[tabella] ?? [], error: null });
     return q;
   };
   return { supabase: { from: costruttore, rpc: (...args: unknown[]) => mocks.rpc(...args) } };
@@ -273,6 +279,47 @@ it("CHECK-57: un cliente senza anagrafica collegata non viene abbinato per nome"
   expect(mocks.crea.mock.calls[0][0].cliente_snapshot.ragione_sociale).toBe("Mario");
   expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBeUndefined();
   expect(mocks.ricercaPerNome).not.toHaveBeenCalled();
+});
+
+describe("un cliente con due schede fiscali", () => {
+  const scheda = (id: string, altro: Record<string, unknown> = {}) => ({
+    id, attivo: true, created_at: `2026-0${id.length}-01T00:00:00Z`, tipo_cliente: "B2B", ragione_sociale: "Rossi Srl",
+    partita_iva: "01234567890", codice_sdi: "ABCDEFG", indirizzo_comune: "Milano", ...altro,
+  });
+  const pulsante = () => screen.getByRole("button", { name: /Crea fattura ·/ });
+
+  it("uguali nei dati fiscali: si crea, con la prima", async () => {
+    mocks.tabelle.anagrafiche_native = [scheda("a"), scheda("bb", { ragione_sociale: " ROSSI  srl", codice_sdi: "abcdefg" })];
+    apri([], "cliente-demo");
+    await screen.findByLabelText("Descrizione della riga");
+    await waitFor(() => expect(pulsante()).toBeEnabled());
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await creaFattura();
+    expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBe("a");
+  });
+
+  it("una attiva e una no: vale l'attiva, senza chiedere niente", async () => {
+    mocks.tabelle.anagrafiche_native = [scheda("a", { attivo: false, partita_iva: "99999999999" }), scheda("bb")];
+    apri([], "cliente-demo");
+    await screen.findByLabelText("Descrizione della riga");
+    await waitFor(() => expect(pulsante()).toBeEnabled());
+    await creaFattura();
+    expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBe("bb");
+  });
+
+  it("con dati diversi non si crea finché la persona non sceglie, e vale la sua scelta", async () => {
+    mocks.tabelle.anagrafiche_native = [scheda("a"), scheda("bb", { partita_iva: "09876543210" })];
+    apri([], "cliente-demo");
+    const seconda = await screen.findByRole("radio", { name: /09876543210/ });
+    await screen.findByLabelText("Descrizione della riga");
+    expect(pulsante()).toBeDisabled();
+    fireEvent.click(seconda);
+    await waitFor(() => expect(pulsante()).toBeEnabled());
+    await creaFattura();
+    expect(mocks.crea.mock.calls[0][0].anagrafica_id).toBe("bb");
+    expect(mocks.crea.mock.calls[0][0].cliente_snapshot).toMatchObject({ partita_iva: "09876543210" });
+    expect(mocks.ricercaPerNome).not.toHaveBeenCalled();
+  });
 });
 
 it("CHECK-79: distingue una bozza dal fatturato emesso senza riproporre la quota", async () => {

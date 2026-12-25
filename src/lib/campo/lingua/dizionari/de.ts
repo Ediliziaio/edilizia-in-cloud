@@ -81033,5 +81033,8 @@ const dizionario: Dizionario = {
   "maturati {importo}": "{importo} erbracht",
   "maturati {importo} (stima)": "{importo} erbracht (Schätzung)",
   "previsti {importo}": "{importo} geplant",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Dieser Kunde hat mehrere Steuerdatensätze mit unterschiedlichen Daten. Wähle den richtigen:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Der Kunde hat mehrere Steuerdatensätze mit unterschiedlichen Daten: Wähle den richtigen in der Rechnung.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Die Rechnungen wurden nicht geladen. Prüfe die Verbindung und versuche es erneut.",
 };
 export default dizionario;

@@ -81033,5 +81033,8 @@ const dizionario: Dizionario = {
   "maturati {importo}": "{importo} مستحقة",
   "maturati {importo} (stima)": "{importo} مستحقة (تقدير)",
   "previsti {importo}": "{importo} متوقعة",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "العميل ده عنده أكتر من بطاقة ضريبية ببيانات مختلفة. اختار الصح:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "العميل عنده أكتر من بطاقة ضريبية ببيانات مختلفة: اختار الصح في الفاتورة.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "الفواتير ماتحمّلتش. اتأكد من الاتصال وجرّب تاني.",
 };
 export default dizionario;

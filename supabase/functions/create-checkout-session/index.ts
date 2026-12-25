@@ -962,22 +962,31 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
     let stripeCouponId: string | null = null;
     let promoToConsume: { id: unknown; used: number } | null = null;
     if (promo_code) {
-      const { data: promoRow } = await supabaseAdmin
+      const { data: promoRow, error: promoError } = await supabaseAdmin
         .from("promo_codes" as never)
-        .select("id, stripe_coupon_id, discount_type, discount_value, max_uses, used_count, expires_at, is_active")
+        .select("id, stripe_coupon_id, discount_type, discount_value, max_uses, uses_count, valid_from, valid_until, is_active")
         .eq("code", (promo_code as string).toUpperCase().trim())
         .eq("is_active", true)
-        .maybeSingle() as { data: Record<string, unknown> | null };
+        .maybeSingle() as { data: Record<string, unknown> | null; error: { message: string } | null };
+
+      // Senza poter leggere il codice non si apre il pagamento: il cliente pagherebbe il prezzo pieno senza saperlo.
+      if (promoError) {
+        console.error("[checkout] codice promozionale non leggibile:", promoError.message);
+        return new Response(JSON.stringify({ error: "Codice promozionale non verificabile in questo momento. Riprova." }), {
+          status: 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
+        });
+      }
 
       if (promoRow) {
         const now = new Date();
-        const expired = promoRow.expires_at ? new Date(promoRow.expires_at as string) < now : false;
-        const exhausted = promoRow.max_uses != null && (promoRow.used_count as number) >= (promoRow.max_uses as number);
+        const expired = (promoRow.valid_until ? new Date(promoRow.valid_until as string) < now : false)
+          || (promoRow.valid_from ? new Date(promoRow.valid_from as string) > now : false);
+        const exhausted = promoRow.max_uses != null && (promoRow.uses_count as number) >= (promoRow.max_uses as number);
         if (!expired && !exhausted) {
           stripeCouponId = (promoRow.stripe_coupon_id as string | null) ?? null;
           // Consuma l'uso SOLO dopo che la sessione Stripe è creata (sotto): così
           // un errore di creazione sessione non "brucia" il codice senza sconto.
-          promoToConsume = { id: promoRow.id, used: promoRow.used_count as number };
+          promoToConsume = { id: promoRow.id, used: (promoRow.uses_count as number | null) ?? 0 };
           console.log(`[checkout] Promo code ${promo_code} valid (coupon: ${stripeCouponId})`);
         } else {
           console.warn(`[checkout] Promo code ${promo_code} invalid: expired=${expired} exhausted=${exhausted}`);
@@ -1080,10 +1089,11 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
 
     // Sessione creata con successo: ora è sicuro consumare l'uso del codice promo.
     if (promoToConsume) {
-      await supabaseAdmin
+      const { error: usoError } = await supabaseAdmin
         .from("promo_codes" as never)
-        .update({ used_count: promoToConsume.used + 1 } as never)
+        .update({ uses_count: promoToConsume.used + 1 } as never)
         .eq("id", promoToConsume.id);
+      if (usoError) console.error("[checkout] uso del codice promozionale non contato:", usoError.message);
     }
 
     return new Response(

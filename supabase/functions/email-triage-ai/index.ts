@@ -280,31 +280,41 @@ function ruleBasedTriage(
   return null;
 }
 
+/** Caselle di tutti: il dominio non dice di quale azienda è l'indirizzo. */
+const DOMINI_PUBBLICI = new Set([
+  "gmail.com", "googlemail.com", "libero.it", "virgilio.it", "tiscali.it", "alice.it", "tim.it", "tin.it",
+  "hotmail.com", "hotmail.it", "outlook.com", "outlook.it", "live.com", "live.it", "msn.com",
+  "yahoo.com", "yahoo.it", "icloud.com", "me.com", "email.it", "fastwebnet.it", "inwind.it", "iol.it",
+  "pec.it", "legalmail.it", "arubapec.it", "pec.libero.it", "postecert.it", "aruba.it",
+]);
+
 async function resolveCompanyByToEmail(
   supa: SupabaseClient,
   toEmail: string,
 ): Promise<string | null> {
   // Strategia: cerca companies dove inbound_email_address matcha to_email
-  // (campo opzionale che l'azienda configura). Fallback: domain match contro
-  // companies.contact_email se semplicemente "info@dominioXYZ.it".
+  // (campo opzionale che l'azienda configura). Altrimenti il dominio dell'email
+  // dell'azienda, se è suo («info@dominioXYZ.it») e di una sola azienda.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: byInbound } = await (supa as any)
+  const { data: byInbound, error: inboundErr } = await (supa as any)
     .from("companies")
     .select("id")
     .eq("inbound_email_address", toEmail.toLowerCase())
     .maybeSingle();
+  if (inboundErr) throw new Error(`Azienda destinataria non leggibile: ${inboundErr.message}`);
   if (byInbound) return byInbound.id;
 
   const domain = toEmail.split("@")[1]?.toLowerCase();
-  if (!domain) return null;
+  if (!domain || DOMINI_PUBBLICI.has(domain)) return null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: byDomain } = await (supa as any)
+  const { data: byDomain, error: domainErr } = await (supa as any)
     .from("companies")
     .select("id")
-    .ilike("contact_email", `%@${domain}`)
-    .limit(1)
-    .maybeSingle();
-  return byDomain?.id ?? null;
+    .ilike("email", `%@${domain.replace(/[\\%_]/g, "\\$&")}`)
+    .limit(2);
+  if (domainErr) throw new Error(`Azienda destinataria non leggibile: ${domainErr.message}`);
+  // Due aziende con lo stesso dominio: non si indovina a chi dare la posta.
+  return byDomain?.length === 1 ? byDomain[0].id : null;
 }
 
 async function triageOneEmail(
@@ -380,11 +390,12 @@ async function processIngest(
     });
   }
 
-  // Insert (UNIQUE su message_id evita duplicati)
+  // Insert semplice: gli indici unici sul message_id sono parziali e PostgREST non può usarli come
+  // `onConflict` (42P10 a ogni email). Il doppione lo segnala il database con 23505.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: inserted, error: insErr } = await (supa as any)
     .from("email_inbox")
-    .upsert({
+    .insert({
       company_id: companyId,
       message_id: body.message_id ?? null,
       from_email: body.from.email,
@@ -396,17 +407,17 @@ async function processIngest(
       attachments: body.attachments ?? [],
       status: "new",
       ai_category: "pending",
-    }, { onConflict: "company_id,message_id", ignoreDuplicates: true })
+    })
     .select("id")
     .maybeSingle();
 
+  if (insErr?.code === "23505") {
+    return new Response(JSON.stringify({ status: "duplicate_skipped" }), { headers: cors });
+  }
   if (insErr) {
     return new Response(JSON.stringify({ error: "db_insert_failed", detail: insErr.message }), {
       status: 500, headers: cors,
     });
-  }
-  if (!inserted) {
-    return new Response(JSON.stringify({ status: "duplicate_skipped" }), { headers: cors });
   }
 
   // Senza carta o con l'abbonamento sospeso l'AI non parte: l'email resta salvata con

@@ -81295,5 +81295,8 @@ const dizionario: Dizionario = {
   "maturati {importo}": "{importo} të maturuara",
   "maturati {importo} (stima)": "{importo} të maturuara (vlerësim)",
   "previsti {importo}": "{importo} të parashikuara",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Ky klient ka disa skeda fiskale me të dhëna të ndryshme. Zgjidh atë të saktën:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Klienti ka disa skeda fiskale me të dhëna të ndryshme: zgjidh atë të saktën në faturë.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Faturat nuk u ngarkuan. Kontrollo lidhjen dhe provo përsëri.",
 };
 export default dizionario;

@@ -8,7 +8,6 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Receipt, User, Check, Loader2 } from "lucide-react";
 import {
@@ -18,9 +17,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCreateDocumento } from "@/hooks/useDocumentiFiscali";
+import { useSchedaFiscaleCliente } from "@/hooks/useSchedaFiscaleCliente";
+import { SceltaSchedaFiscale } from "@/components/fatturazione/SceltaSchedaFiscale";
 import type { ClienteSnapshot, RigaDocumento } from "@/types/fatturazione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -83,20 +83,9 @@ export function CreaFatturaAssistenzaDialog({
     }
   }, [open, defaultDescrizione, defaultImporto, defaultNota, dal, al]);
 
-  const { data: matchedAnagrafica } = useQuery({
-    queryKey: ["anagrafica-match-assistenza", customerId, companyId],
-    enabled: open && !!customerId && !!companyId,
-    queryFn: async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data: byClienteId } = await (supabase as any)
-        .from("anagrafiche_native")
-        .select("*")
-        .eq("company_id", companyId!)
-        .eq("cliente_id", customerId!)
-        .maybeSingle();
-      return (byClienteId as Record<string, string | null> | null) ?? null;
-    },
-  });
+  // Mai per nome: un omonimo intesterebbe il documento alla persona sbagliata.
+  const schedaFiscale = useSchedaFiscaleCliente(companyId, customerId, open);
+  const matchedAnagrafica = schedaFiscale.scheda;
 
   const imponibileNum = Math.max(0, Number((importo || "0").replace(",", ".")) || 0);
   const aliquotaNum = Math.max(0, Number(aliquota) || 0);
@@ -116,9 +105,10 @@ export function CreaFatturaAssistenzaDialog({
     totale_riga: totale,
   }), [descrizione, imponibileNum, aliquotaNum, imposta, totale]);
 
-  const anag = matchedAnagrafica as Record<string, string | null> | null;
+  const anag = matchedAnagrafica;
 
   const crea = () => {
+    if (schedaFiscale.ferma) return;
     if (imponibileNum <= 0) {
       toast.error(t("Indica l'importo della fattura"));
       return;
@@ -190,12 +180,13 @@ export function CreaFatturaAssistenzaDialog({
           <User className="h-4 w-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{customerName || t("Cliente")}</p>
+            <SceltaSchedaFiscale stato={schedaFiscale} />
             {anag ? (
               <span className="mt-0.5 flex items-center gap-1.5 text-xs text-green-700">
                 <Check className="h-3 w-3" /> {t("Anagrafica trovata")}
                 {anag.partita_iva ? t(" · P.IVA {partita_iva}", { partita_iva: String(anag.partita_iva ?? "") }) : ""}
               </span>
-            ) : (
+            ) : !schedaFiscale.ferma && (
               <span className="text-xs text-allerta-600">{t("Anagrafica da scegliere nell'editor")}</span>
             )}
           </div>
@@ -240,7 +231,7 @@ export function CreaFatturaAssistenzaDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Annulla")}</Button>
-          <Button onClick={crea} disabled={createMutation.isPending || imponibileNum <= 0 || !!(contrattoId && (!periodoDal || !periodoAl || periodoDal > periodoAl))}>
+          <Button onClick={crea} disabled={createMutation.isPending || schedaFiscale.ferma || imponibileNum <= 0 || !!(contrattoId && (!periodoDal || !periodoAl || periodoDal > periodoAl))}>
             {createMutation.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Receipt className="mr-1.5 h-4 w-4" />}
             {createMutation.isPending ? t("Creazione…") : t("Crea fattura · {totale}", { totale: fmt(totale) })}
           </Button>

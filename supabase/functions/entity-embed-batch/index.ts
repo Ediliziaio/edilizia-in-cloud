@@ -80,8 +80,8 @@ async function buildCustomerSummary(
     c.email ? `Email: ${c.email}` : null,
     c.phone ? `Tel: ${c.phone}` : null,
     c.city ? `Città: ${c.city}` : null,
-    c.indirizzo ? `Indirizzo: ${c.indirizzo}` : null,
-    c.note_pubbliche ? `Note: ${String(c.note_pubbliche).substring(0, 500)}` : null,
+    c.address ? `Indirizzo: ${c.address}` : null,
+    c.notes ? `Note: ${String(c.notes).substring(0, 500)}` : null,
   ].filter(Boolean);
   return {
     content: parts.join(". "),
@@ -118,18 +118,18 @@ async function buildInvoiceSummary(
   i: any,
 ): Promise<{ content: string; metadata: Record<string, unknown> }> {
   const parts = [
-    `Fattura ${i.numero ?? "—"}`,
-    i.data_emissione ? `del ${i.data_emissione}` : null,
-    i.importo_totale ? `importo €${i.importo_totale}` : null,
+    `Fattura ${i.invoice_number ?? "—"}`,
+    i.issue_date ? `del ${i.issue_date}` : null,
+    i.total ? `importo €${i.total}` : null,
     i.status ? `stato: ${i.status}` : null,
-    i.descrizione ? `desc: ${String(i.descrizione).substring(0, 500)}` : null,
+    i.notes ? `note: ${String(i.notes).substring(0, 500)}` : null,
   ].filter(Boolean);
   return {
     content: parts.join(". "),
     metadata: {
-      importo: i.importo_totale ?? null,
+      importo: i.total ?? null,
       status: i.status ?? null,
-      data_scadenza: i.data_scadenza ?? null,
+      data_scadenza: i.due_date ?? null,
     },
   };
 }
@@ -144,14 +144,14 @@ async function processIngest(
   let totalMarked = 0;
   const errors: string[] = [];
 
-  // CUSTOMERS (profiles role_type=customer)
+  // CUSTOMERS (profili col ruolo «customer» in user_roles)
   if (types.includes("customer")) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let q = (supa as any)
         .from("profiles")
-        .select("id, company_id, first_name, last_name, email, phone, city, indirizzo, note_pubbliche, created_at, updated_at")
-        .eq("role_type", "customer")
+        .select("id, company_id, first_name, last_name, email, phone, city, address, notes, created_at, updated_at, user_roles!inner(role)")
+        .eq("user_roles.role", "customer")
         .gte("updated_at", since)
         .limit(limit);
       if (body.company_id) q = q.eq("company_id", body.company_id);
@@ -208,21 +208,20 @@ async function processIngest(
     } catch (e) { errors.push(`orders crash: ${e instanceof Error ? e.message : e}`); }
   }
 
-  // INVOICES (best effort, schema può variare)
+  // INVOICES
   if (types.includes("invoice")) {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let q = (supa as any)
         .from("invoices")
-        .select("id, company_id, numero, data_emissione, importo_totale, data_scadenza, status, descrizione, updated_at")
+        .select("id, company_id, invoice_number, issue_date, total, due_date, status, notes, updated_at")
         .gte("updated_at", since)
+        .is("deleted_at", null)
         .limit(limit);
       if (body.company_id) q = q.eq("company_id", body.company_id);
       const { data: invoices, error } = await q;
       if (error) {
-        if (!error.message.includes("does not exist") && !error.message.includes("column")) {
-          errors.push(`invoices: ${error.message}`);
-        }
+        errors.push(`invoices: ${error.message}`);
       } else {
         for (const inv of invoices ?? []) {
           const { content, metadata } = await buildInvoiceSummary(inv);

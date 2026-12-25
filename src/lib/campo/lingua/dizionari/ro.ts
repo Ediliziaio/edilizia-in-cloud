@@ -81315,5 +81315,8 @@ const dizionario: Dizionario = {
   "maturati {importo}": "{importo} realizați",
   "maturati {importo} (stima)": "{importo} realizați (estimare)",
   "previsti {importo}": "{importo} prevăzuți",
+  "Questo cliente ha più schede fiscali con dati diversi. Scegli quella giusta:": "Acest client are mai multe fișe fiscale cu date diferite. Alege-o pe cea corectă:",
+  "Il cliente ha più schede fiscali con dati diversi: scegli quella giusta nella fattura.": "Clientul are mai multe fișe fiscale cu date diferite: alege-o pe cea corectă în factură.",
+  "Le fatture non sono state lette. Controlla la connessione e riprova.": "Facturile nu au fost încărcate. Verifică conexiunea și încearcă din nou.",
 };
 export default dizionario;
