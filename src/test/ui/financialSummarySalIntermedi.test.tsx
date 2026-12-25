@@ -38,7 +38,7 @@ describe("il modulo della commessa con un SAL intermedio", () => {
     // campi: totale, acconto, SAL
     expect(campiImporto().slice(1).map((c) => c.value)).toEqual(["300,00", "400,00"]);
     // Saldo da pagare = 1000 − 300 − 400
-    const saldo = screen.getByText("Saldo da Pagare").parentElement!;
+    const saldo = screen.getByText("Saldo da Pagare").closest('[data-testid="riga-rata"]')!;
     expect(saldo.textContent).toMatch(/300,00/);
   });
 
@@ -58,7 +58,7 @@ describe("Riepilogo della finanziaria", () => {
     ];
     mostra({ totalAmount: "10.000,00", installments, paymentType: "financing", financingCost: "300", financingCostMode, onFinancingCostModeChange: () => {}, balance: importoSaldoFinale(installments, 10000, 300, financingCostMode) });
     expect(screen.getByRole("combobox", { name: "Come viene pagato il costo della finanziaria?" })).toHaveTextContent(financingCostMode === "trattenuto" ? "Trattenuto dall’erogazione" : "Pagato separatamente dall’azienda");
-    expect(screen.getByText("Saldo Cliente").parentElement).toHaveTextContent("2.000,00");
+    expect(screen.getByText("Saldo Cliente").closest('[data-testid="riga-rata"]')).toHaveTextContent("2.000,00");
     const preview = screen.getByText(/Incasso previsto dalla finanziaria:/);
     expect(preview).toHaveTextContent(financingCostMode === "trattenuto" ? "5.700,00" : "6.000,00");
     if (financingCostMode === "separato") expect(preview).toHaveTextContent("uscita separata: 300,00");

@@ -52,6 +52,7 @@ import {
   GRUPPI_EVENTO, eventiDelGruppo, dataAttesaRata, giorniAllEvento, statoIncassoRata,
   type DateCommessa,
 } from "@/lib/orders/rateEventi";
+import { TitoloRiquadro } from "@/components/orders/TitoloRiquadro";
 import { BonusLinesCard } from "@/components/orders/BonusLinesCard";
 import { quandoSiIncassa } from "@/lib/orders/modelliPagamento";
 import { indiceSaldoFinale, importoSaldoFinale, conSaldoFinale } from "@/lib/orders/saldoFinale";
@@ -102,12 +103,69 @@ function DatePickerField({ label, date, onDateChange, disabled = false }: {
   );
 }
 
-// ── PaymentStatusRow ────────────────────────────────────────────
+// ── SceltaAliquotaIva ───────────────────────────────────────────
+// L'aliquota si sceglie con un tocco e si legge senza aprire niente (chiesto da Florin il 25/12/2026).
+function SceltaAliquotaIva({ value, onChange, conMista, disabled, nota }: {
+  value: string;
+  onChange: (value: string) => void;
+  conMista: boolean;
+  disabled: boolean;
+  /** Da dove viene l'aliquota proposta. */
+  nota?: string;
+}) {
+  const t = useT();
+  const aliquote = ["0", "4", ...(value === "5" ? ["5"] : []), "10", "22", ...(conMista || value === IVA_MISTA ? [IVA_MISTA] : [])];
+  const riga = !value.trim() ? t("Da confermare dal contratto")
+    : value === "0" ? t("0% · da confermare il regime")
+    : value === "5" ? t("5% · aliquota già impostata")
+    : value === IVA_MISTA ? t("IVA mista · 10% e 22%")
+    : null;
+  return (
+    <div className="min-w-0 flex-[2_1_17rem] space-y-2">
+      <Label asChild><span className="block">{t("Aliquota IVA")}</span></Label>
+      <div role="group" aria-label={t("Aliquota IVA")} className="flex h-10 gap-0.5 rounded-lg border bg-background p-0.5">
+        {aliquote.map((aliquota) => {
+          const scelta = value === aliquota;
+          return (
+            <button
+              key={aliquota}
+              type="button"
+              aria-pressed={scelta}
+              // Il 5% non si sceglie da qui: si vede solo dove era già impostato.
+              disabled={disabled || aliquota === "5"}
+              onClick={() => onChange(aliquota)}
+              className={cn(
+                "min-w-0 flex-auto whitespace-nowrap rounded-md border border-transparent px-1.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed",
+                scelta
+                  ? "border-orange-200 bg-orange-50 font-semibold text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300"
+                  : "text-muted-foreground hover:bg-muted disabled:opacity-50",
+              )}
+            >
+              {aliquota === IVA_MISTA ? t("Mista") : `${aliquota}%`}
+            </button>
+          );
+        })}
+      </div>
+      {/* L'altezza è riservata: cambiando aliquota niente si sposta. */}
+      <p className={cn("min-h-4 text-xs", riga && (!value.trim() || value === "0") ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
+        {[riga, nota].filter(Boolean).join(" · ")}
+      </p>
+    </div>
+  );
+}
+
+// ── RigaRata ────────────────────────────────────────────────────
+// Nome, importo e quando si incassa su una riga; sotto, in piccolo, stato, data e preavviso.
+// Le larghezze minime fanno andare a capo «quando» da sole nelle colonne strette e sul telefono.
 type PaymentStatus = 'non_pagato' | 'pagato';
 
-function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidChange, onPaidDateChange, onExpectedDateChange, readOnly = false,
+function RigaRata({ label, nome, importo, amount, paid, paidDate, expectedDate, onPaidChange, onPaidDateChange, onExpectedDateChange, readOnly = false,
   evento, triggerStatusId, triggerNumero, giorniPreavviso, dateCommessa, statiCommessa, onEventoChange, onTriggerStatusChange, onTriggerNumeroChange, onGiorniPreavvisoChange, nuova = false }: {
+  /** Il nome della rata, per chi legge con lo schermo parlante. */
   label: string;
+  nome: ReactNode;
+  importo: ReactNode;
+  /** Quanto si incassa: sotto zero o a zero non c'è ancora uno stato da segnare. */
   amount: number;
   paid?: boolean;
   paidDate?: Date;
@@ -132,8 +190,6 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
   nuova?: boolean;
 }) {
   const t = useT();
-  if (amount <= 0) return null;
-
   const status: PaymentStatus = paid ? 'pagato' : 'non_pagato';
   const oggi = new Date();
   oggi.setHours(0, 0, 0, 0);
@@ -160,29 +216,50 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
     onPaidChange?.(newStatus === 'pagato');
   };
 
+  const conStato = amount > 0;
+
   return (
-    <div className={`flex flex-col gap-2 p-3 rounded-lg border ${scaduta ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : inPreavviso ? 'border-orange-200 bg-card' : 'bg-muted/30'}`}>
-      <div className="flex justify-between items-center gap-2">
-        <span className="font-medium flex items-center gap-2 min-w-0">
-          <span className="truncate">{label}</span>
-          {inPreavviso && (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
-              <AlertTriangle className="h-3 w-3" />
-              {giorni !== null && giorni <= 1 ? t("Domani") : t("Tra {n} giorni", { n: String(giorni) })}
-            </span>
-          )}
-          {scaduta && (
-            <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-900/50 dark:text-red-300">
-              {t("Scaduta")}
-            </span>
-          )}
-        </span>
-        <span className="font-semibold">{formatCurrency(amount)}</span>
+    <div data-testid="riga-rata" className={cn("space-y-1.5 py-2.5", scaduta && conStato && "-mx-2 rounded-md bg-red-50 px-2 dark:bg-red-950/20")}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <div className="min-w-0 flex-[1_1_10rem]">{nome}</div>
+        <div className="w-[7.5rem] shrink-0">{importo}</div>
+        {/* Quando si incassa: l'evento del cantiere, non solo una data sul
+            calendario. È il modo in cui i pagamenti si pattuiscono davvero
+            ("acconto alla firma, saldo a fine lavori"). */}
+        {/* Già pagata: al posto di «quando» c'è il giorno dell'incasso, così le colonne restano in fila. */}
+        {paid ? (conStato && (
+          <div className="min-w-0 flex-[1_1_10rem] [&>button]:h-9 [&>button]:w-full">
+            <DatePickerField label={t("Data incasso")} date={paidDate} onDateChange={onPaidDateChange || (() => {})} disabled={readOnly} />
+          </div>
+        )) : onEventoChange && (
+          <div className="min-w-0 flex-[1_1_10rem]">
+            <Select value={eventoCorrente} onValueChange={onEventoChange} disabled={readOnly}>
+              <SelectTrigger className="h-9 w-full text-xs" aria-label={t("Quando si incassa {label}", { label })}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {/* Raggruppati per fase del cantiere: contratto, materiali,
+                    lavori, fatture. Dodici voci in fila non si leggono. */}
+                {GRUPPI_EVENTO.map((g) => {
+                  const voci = eventiDelGruppo(g.value)
+                    .filter((e) => e.value !== "stato_commessa" || (statiCommessa?.length ?? 0) > 0);
+                  if (voci.length === 0) return null;
+                  return (
+                    <SelectGroup key={g.value}>
+                      <SelectLabel>{t(g.label)}</SelectLabel>
+                      {voci.map((e) => (
+                        <SelectItem key={e.value} value={e.value}>{t(e.label)}</SelectItem>
+                      ))}
+                    </SelectGroup>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
-      <div className="flex items-center gap-3 flex-wrap">
-        {/* Bottoni segmented al posto della select: 1 tap invece di 2 e lo
-            stato si legge a colpo d'occhio (richiesta utente, mobile-friendly). */}
-        <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+      {conStato && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-muted-foreground">
           <div className="inline-flex rounded-lg border bg-background p-0.5" role="radiogroup" aria-label={t("Stato pagamento {label}", { label })}>
             <button
               type="button"
@@ -190,7 +267,7 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               aria-checked={status === 'non_pagato'}
               disabled={readOnly}
               onClick={() => handleStatusChange('non_pagato')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 ${
                 status === 'non_pagato'
                   ? 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300'
                   : 'text-muted-foreground hover:bg-muted'
@@ -205,7 +282,7 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               aria-checked={status === 'pagato'}
               disabled={readOnly}
               onClick={() => handleStatusChange('pagato')}
-              className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
+              className={`flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition-colors disabled:opacity-60 ${
                 status === 'pagato'
                   ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200'
                   : 'text-muted-foreground hover:bg-muted'
@@ -215,67 +292,22 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               {t("Pagato")}
             </button>
           </div>
-        </div>
-        
-        {paid ? (
-          <DatePickerField
-            label={t("Data incasso")}
-            date={paidDate}
-            onDateChange={onPaidDateChange || (() => {})}
-            disabled={readOnly}
-          />
-        ) : aEvento ? (
-          // Agganciata a un evento: la data la calcola il sistema, e si sposta
-          // insieme al cantiere. Mostrarla comunque, altrimenti non si capisce
-          // quando cade davvero.
-          <div className="flex items-center gap-1.5 rounded-md border bg-background px-2.5 py-1.5 text-xs">
-            <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-            <span className="text-muted-foreground">{t("Scade il")}</span>
-            <span className="font-medium">
-              {dataDaEvento
-                ? format(new Date(`${dataDaEvento}T00:00:00`), "d MMM yyyy", { locale: dateFnsCampo() })
-                : t("quando accadrà")}
+          {!paid && (aEvento ? (
+            // Agganciata a un evento: la data la calcola il sistema, e si sposta insieme al cantiere.
+            // Mostrarla comunque, altrimenti non si capisce quando cade davvero.
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Link2 className="h-3.5 w-3.5 shrink-0" />
+              {t("Scade il")}
+              <span className="font-medium text-foreground">
+                {dataDaEvento
+                  ? format(new Date(`${dataDaEvento}T00:00:00`), "d MMM yyyy", { locale: dateFnsCampo() })
+                  : t("quando accadrà")}
+              </span>
             </span>
-          </div>
-        ) : (
-          <DatePickerField
-            label={t("Data prevista")}
-            date={expectedDate}
-            onDateChange={onExpectedDateChange || (() => {})}
-            disabled={readOnly}
-          />
-        )}
-      </div>
-
-      {/* Quando si incassa: l'evento del cantiere, non solo una data sul
-          calendario. È il modo in cui i pagamenti si pattuiscono davvero
-          ("acconto alla firma, saldo a fine lavori"). */}
-      {!paid && onEventoChange && (
-        <div className="flex flex-wrap items-center gap-2 border-t pt-2">
-          <span className="text-xs text-muted-foreground">{t("Si incassa")}</span>
-          <Select value={eventoCorrente} onValueChange={onEventoChange} disabled={readOnly}>
-            <SelectTrigger className="h-7 w-auto min-w-[190px] text-xs" aria-label={t("Quando si incassa {label}", { label })}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {/* Raggruppati per fase del cantiere: contratto, materiali,
-                  lavori, fatture. Dodici voci in fila non si leggono. */}
-              {GRUPPI_EVENTO.map((g) => {
-                const voci = eventiDelGruppo(g.value)
-                  .filter((e) => e.value !== "stato_commessa" || (statiCommessa?.length ?? 0) > 0);
-                if (voci.length === 0) return null;
-                return (
-                  <SelectGroup key={g.value}>
-                    <SelectLabel>{t(g.label)}</SelectLabel>
-                    {voci.map((e) => (
-                      <SelectItem key={e.value} value={e.value}>{t(e.label)}</SelectItem>
-                    ))}
-                  </SelectGroup>
-                );
-              })}
-            </SelectContent>
-          </Select>
-
+          ) : (
+            <DatePickerField label={t("Data prevista")} date={expectedDate} onDateChange={onExpectedDateChange || (() => {})} disabled={readOnly} />
+          ))}
+          {!paid && onEventoChange && <>
           {eventoCorrente === "stato_commessa" && (statiCommessa?.length ?? 0) > 0 && (
             <Select
               value={triggerStatusId ?? ""}
@@ -309,7 +341,6 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               />
             </span>
           )}
-
           {aEvento && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               {t("· avvisami")}
@@ -324,6 +355,18 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
                 aria-label={t("Giorni di preavviso per {label}", { label })}
               />
               {t("giorni prima")}
+            </span>
+          )}
+          </>}
+          {inPreavviso && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
+              <AlertTriangle className="h-3 w-3" />
+              {giorni !== null && giorni <= 1 ? t("Domani") : t("Tra {n} giorni", { n: String(giorni) })}
+            </span>
+          )}
+          {scaduta && (
+            <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700 dark:bg-red-900/50 dark:text-red-300">
+              {t("Scaduta")}
             </span>
           )}
         </div>
@@ -573,9 +616,11 @@ export function FinancialSummary({
 
   // Render an installment amount input + payment status
   const renderInstallmentInput = (inst: Installment, labelOverride?: string) => (
-    <div key={inst.position} className="space-y-2">
-      {labelOverride || readOnly ? (
-        <Label>{labelOverride || inst.label}</Label>
+    <RigaRata
+      key={inst.position}
+      label={labelOverride || inst.label}
+      nome={labelOverride || readOnly ? (
+        <span className="block text-sm font-medium">{labelOverride || inst.label}</span>
       ) : (
         <div className="flex items-center gap-1">
           <Input
@@ -584,7 +629,8 @@ export function FinancialSummary({
             aria-label={t("Nome della rata {n}", { n: inst.position + 1 })}
             maxLength={60}
             placeholder={t("Nome della rata")}
-            className="h-8 border-transparent bg-transparent px-1 text-sm font-medium hover:border-input focus:border-input"
+            title={inst.label}
+            className="h-9 min-w-0 border-transparent bg-transparent px-1 text-sm font-medium hover:border-input focus:border-input"
           />
           {inst.type !== 'balance' && (
             <Button type="button" variant="ghost" size="sm" className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:text-destructive"
@@ -594,42 +640,40 @@ export function FinancialSummary({
           )}
         </div>
       )}
-      <div className="relative">
-        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
-        <Input
-          type="text" inputMode="decimal"
-          value={rawAmountInputs[inst.position] ?? ""}
-          onChange={(e) => setRawAmountInputs(prev => ({ ...prev, [inst.position]: e.target.value }))}
-          onBlur={() => handleInstallmentAmountBlur(inst.position)}
-          className="pl-8" placeholder="0,00"
-          disabled={readOnly}
-        />
-      </div>
-      {inst.amount > 0 && (
-        <PaymentStatusRow
-          label={t("Stato {nome}", { nome: inst.label })}
-          amount={inst.type === "financing" && financingCostMode === "trattenuto" ? Math.max(0, inst.amount - parseDecimalIT(financingCost || "")) : inst.amount}
-          paid={inst.is_paid}
-          paidDate={inst.paid_date ? new Date(inst.paid_date) : undefined}
-          expectedDate={inst.expected_date ? new Date(inst.expected_date) : undefined}
-          onPaidChange={(paid) => handleInstallmentPaidChange(inst.position, paid)}
-          onPaidDateChange={(date) => handleInstallmentDateChange(inst.position, 'paid_date', date)}
-          evento={inst.trigger_evento}
-          triggerStatusId={inst.trigger_status_id}
-          triggerNumero={inst.trigger_numero}
-          giorniPreavviso={inst.giorni_preavviso}
-          nuova={nuova}
-          dateCommessa={dateCommessa}
-          statiCommessa={statiCommessa}
-          onEventoChange={(ev) => handleInstallmentEventoChange(inst.position, { trigger_evento: ev, trigger_status_id: ev === 'stato_commessa' ? inst.trigger_status_id ?? null : null })}
-          onTriggerStatusChange={(sid) => handleInstallmentEventoChange(inst.position, { trigger_status_id: sid })}
-          onTriggerNumeroChange={(n) => handleInstallmentEventoChange(inst.position, { trigger_numero: n })}
-          onGiorniPreavvisoChange={(g) => handleInstallmentEventoChange(inst.position, { giorni_preavviso: g })}
-          onExpectedDateChange={(date) => handleInstallmentDateChange(inst.position, 'expected_date', date)}
-          readOnly={readOnly}
-        />
-      )}
-    </div>
+      importo={
+        <div className="relative">
+          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
+          <Input
+            type="text" inputMode="decimal"
+            value={rawAmountInputs[inst.position] ?? ""}
+            onChange={(e) => setRawAmountInputs(prev => ({ ...prev, [inst.position]: e.target.value }))}
+            onBlur={() => handleInstallmentAmountBlur(inst.position)}
+            aria-label={t("Importo di {nome}", { nome: labelOverride || inst.label })}
+            className="h-9 pl-7 pr-2 text-right tabular-nums" placeholder="0,00"
+            disabled={readOnly}
+          />
+        </div>
+      }
+      amount={inst.type === "financing" && financingCostMode === "trattenuto" ? Math.max(0, inst.amount - parseDecimalIT(financingCost || "")) : inst.amount}
+      paid={inst.is_paid}
+      paidDate={inst.paid_date ? new Date(inst.paid_date) : undefined}
+      expectedDate={inst.expected_date ? new Date(inst.expected_date) : undefined}
+      onPaidChange={(paid) => handleInstallmentPaidChange(inst.position, paid)}
+      onPaidDateChange={(date) => handleInstallmentDateChange(inst.position, 'paid_date', date)}
+      evento={inst.trigger_evento}
+      triggerStatusId={inst.trigger_status_id}
+      triggerNumero={inst.trigger_numero}
+      giorniPreavviso={inst.giorni_preavviso}
+      nuova={nuova}
+      dateCommessa={dateCommessa}
+      statiCommessa={statiCommessa}
+      onEventoChange={(ev) => handleInstallmentEventoChange(inst.position, { trigger_evento: ev, trigger_status_id: ev === 'stato_commessa' ? inst.trigger_status_id ?? null : null })}
+      onTriggerStatusChange={(sid) => handleInstallmentEventoChange(inst.position, { trigger_status_id: sid })}
+      onTriggerNumeroChange={(n) => handleInstallmentEventoChange(inst.position, { trigger_numero: n })}
+      onGiorniPreavvisoChange={(g) => handleInstallmentEventoChange(inst.position, { giorni_preavviso: g })}
+      onExpectedDateChange={(date) => handleInstallmentDateChange(inst.position, 'expected_date', date)}
+      readOnly={readOnly}
+    />
   );
 
   // Render balance section
@@ -638,14 +682,12 @@ export function FinancialSummary({
     const balanceInst = installments.find(isSaldoFinaleModulo);
     const balanceShown = saldoVisualizzato;
     return (
-      <div className="pt-4 border-t space-y-3">
-        <div className="flex justify-between items-center text-lg font-semibold">
-          <span>{labelText}</span>
-          <span>{formatCurrency(balanceShown)}</span>
-        </div>
-        {balanceShown > 0 && balanceInst && (
-          <PaymentStatusRow
-            label={t("Stato Saldo")}
+      <div className={paymentType === "standard" ? undefined : "border-t"}>
+        {balanceInst ? (
+          <RigaRata
+            label={t("Saldo")}
+            nome={<span className="block px-1 text-sm font-semibold">{labelText}</span>}
+            importo={<span className="block whitespace-nowrap pr-2 text-right text-sm font-semibold tabular-nums">{formatCurrency(balanceShown)}</span>}
             amount={balanceShown}
             paid={balanceInst.is_paid}
             paidDate={balanceInst.paid_date ? new Date(balanceInst.paid_date) : undefined}
@@ -666,6 +708,11 @@ export function FinancialSummary({
             onExpectedDateChange={(date) => handleInstallmentDateChange(balanceInst.position, 'expected_date', date)}
             readOnly={readOnly}
           />
+        ) : (
+          <div className="flex items-center justify-between py-2.5 text-base font-semibold">
+            <span>{labelText}</span>
+            <span className="tabular-nums">{formatCurrency(balanceShown)}</span>
+          </div>
         )}
       </div>
     );
@@ -673,14 +720,11 @@ export function FinancialSummary({
 
   return (
     <Card>
-      <CardHeader className={azioniTestata ? "flex flex-row flex-wrap items-center justify-between gap-2 space-y-0" : undefined}>
-        <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Euro className="h-5 w-5" />
-          {t("Riepilogo Finanziario")}
-        </CardTitle>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3 sm:p-6 sm:pb-3">
+        <TitoloRiquadro icona={<Euro className="h-4 w-4" />}>{t("Riepilogo Finanziario")}</TitoloRiquadro>
         {azioniTestata}
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
         {/* Prima quanto vale il lavoro, poi come si paga: l'importo è quello che serve per salvare. */}
         {/* Amount Input Mode Toggle */}
         {!readOnly && (
@@ -692,10 +736,11 @@ export function FinancialSummary({
           </Tabs>
         )}
 
-        <div className="grid items-start gap-4 sm:grid-cols-2">
+        {/* Importo e IVA affiancati se c'è posto; nelle colonne strette e sul telefono l'IVA va sotto, su una riga sua. */}
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         {/* Total Amount */}
-        <div className="min-w-0 space-y-2">
-          <Label htmlFor="total">
+        <div className="min-w-0 flex-[1_1_11rem] space-y-2">
+          <Label htmlFor="total" className="block">
             {inputMode === 'gross' ? t("Importo Totale (IVA Inclusa)") : t("Importo Totale (Imponibile)")} *
           </Label>
           <div className="relative">
@@ -713,21 +758,13 @@ export function FinancialSummary({
         </div>
 
         {/* VAT Rate */}
-        <div className="min-w-0 space-y-2">
-          <Label>{t("Aliquota IVA")}</Label>
-          <Select value={vatRate} onValueChange={handleVatRateChange} disabled={readOnly}>
-            <SelectTrigger aria-label={t("Aliquota IVA")}><SelectValue placeholder={t("Da confermare dal contratto")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">{t("0% · da confermare il regime")}</SelectItem>
-              <SelectItem value="4">4%</SelectItem>
-              {vatRate === "5" && <SelectItem value="5" disabled>{t("5% · aliquota già impostata")}</SelectItem>}
-              <SelectItem value="10">10%</SelectItem>
-              <SelectItem value="22">22%</SelectItem>
-              {onVatSplitChange && <SelectItem value={IVA_MISTA}>{t("IVA mista · 10% e 22%")}</SelectItem>}
-            </SelectContent>
-          </Select>
-          {notaIva && <p className="text-xs text-muted-foreground">{notaIva}</p>}
-        </div>
+        <SceltaAliquotaIva
+          value={vatRate}
+          onChange={handleVatRateChange}
+          conMista={!!onVatSplitChange}
+          disabled={readOnly}
+          nota={notaIva}
+        />
         </div>
 
         {mista && onVatSplitChange && <QuoteIvaMista value={splitDraft} readOnly={readOnly} error={fiscal.error} onChange={(draft) => {
@@ -793,7 +830,7 @@ export function FinancialSummary({
         )}
 
         {/* VAT Summary */}
-        <div className="p-3 rounded-lg bg-muted/50 space-y-2">
+        <div className="space-y-1 rounded-lg bg-muted/50 px-3 py-2">
           <div className="flex justify-between text-sm">
             <span>{t("Imponibile")}</span>
             <span>{daContratto && !totalAmount.trim() ? t("Da confermare") : formatCurrency(total)}</span>
@@ -803,7 +840,7 @@ export function FinancialSummary({
             <span>{ivaConfermata ? formatCurrency(vatAmount) : "—"}</span>
           </div>
           {mista && fiscal.rounding !== 0 && <div className="flex justify-between text-sm"><span>{t("Arrotondamento")}</span><span>{formatCurrency(fiscal.rounding)}</span></div>}
-          <div className="flex justify-between font-medium border-t pt-2">
+          <div className="flex justify-between border-t pt-1.5 font-medium">
             <span>{t("Totale con IVA")}</span>
             <span>{ivaConfermata ? formatCurrency(totalWithVat) : t("Da definire dopo conferma IVA")}</span>
           </div>
@@ -848,7 +885,21 @@ export function FinancialSummary({
             {!readOnly && !salPayment && (
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Label className="mr-auto">{t("Rate · {n}", { n: installments.length })}</Label>
+                  <div className="mr-auto flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <Label>{t("Rate · {n}", { n: installments.length })}</Label>
+                  {(() => {
+                    // Sintesi a colpo d'occhio: quanto è già allocato in acconti
+                    // e quanto resta a saldo, senza dover scorrere i singoli campi.
+                    const deposits = installments.filter(i => i.type === 'deposit');
+                    if (deposits.length === 0) return null;
+                    const depositsTotal = deposits.reduce((s, d) => s + (d.amount || 0), 0);
+                    return (
+                      <span className="text-xs text-muted-foreground">
+                        {t(deposits.length === 1 ? "{n} acconto per {importo} · Saldo {saldo}" : "{n} acconti per {importo} · Saldo {saldo}", { n: deposits.length, importo: formatCurrency(depositsTotal), saldo: formatCurrency(saldoVisualizzato) })}
+                      </span>
+                    );
+                  })()}
+                  </div>
                   {/* Col contratto importato le rate possono non esserci ancora: si dice
                       com'è, e finché ce ne sono si può tornare a «nessuna». */}
                   {daContratto && (installments.length === 0 ? (
@@ -870,29 +921,19 @@ export function FinancialSummary({
                 {hasLinkedInvoices && <p role="status" className="text-xs text-orange-800">
                   {t("La commessa ha documenti collegati. Cambiando numero o importi delle rate, verifica e riconcilia i collegamenti in «Fatture al cliente»: i documenti restano nell’elenco, ma non vengono ridimensionati automaticamente sul nuovo piano.")}
                 </p>}
-                {(() => {
-                  // Sintesi a colpo d'occhio: quanto è già allocato in acconti
-                  // e quanto resta a saldo, senza dover scorrere i singoli campi.
-                  const deposits = installments.filter(i => i.type === 'deposit');
-                  if (deposits.length === 0) return null;
-                  const depositsTotal = deposits.reduce((s, d) => s + (d.amount || 0), 0);
-                  return (
-                    <p className="text-xs text-muted-foreground">
-                      {t(deposits.length === 1 ? "{n} acconto per {importo} · Saldo {saldo}" : "{n} acconti per {importo} · Saldo {saldo}", { n: deposits.length, importo: formatCurrency(depositsTotal), saldo: formatCurrency(saldoVisualizzato) })}
-                    </p>
-                  );
-                })()}
               </div>
             )}
 
             {/* Acconti e SAL intermedi, in ordine di posizione: ognuno col suo importo */}
+            <div className="!mt-1.5 divide-y">
             {installments
               .filter(i => i.type === 'deposit' || (i.type === 'balance' && !isSaldoFinaleModulo(i)))
               .sort((a, b) => a.position - b.position)
               .map(inst => renderInstallmentInput(inst))}
 
             {/* Balance */}
-            {salPayment ? <div role="status" className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/40 p-3"><p className="text-sm font-semibold">{salPayment.mode==="advance_sal"?t("Acconto + SAL effettivi"):t("Solo SAL effettivi")}</p><div className="flex justify-between gap-3 text-sm"><span>{t("Da maturare con i lavori")}</span><strong className="tabular-nums">{formatCurrency(Math.max(0,totalWithVat-installments.reduce((sum,r)=>sum+r.amount,0)))}</strong></div><p className="text-xs text-muted-foreground">{t("È il residuo del contratto, non una rata già esigibile. Numero, importi e date dei SAL si definiscono durante i lavori. Dalla quota certificata prepari la fattura e la scadenza.")}</p></div> : installments.length > 0 ? renderBalance(t("Saldo da Pagare")) : <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("Pagamenti da confermare. Nessuna rata o scadenza generata dal contratto.")}</p>}
+            {salPayment ? <div role="status" className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/40 p-3"><p className="text-sm font-semibold">{salPayment.mode==="advance_sal"?t("Acconto + SAL effettivi"):t("Solo SAL effettivi")}</p><div className="flex justify-between gap-3 text-sm"><span>{t("Da maturare con i lavori")}</span><strong className="tabular-nums">{formatCurrency(Math.max(0,totalWithVat-installments.reduce((sum,r)=>sum+r.amount,0)))}</strong></div><p className="text-xs text-muted-foreground">{t("È il residuo del contratto, non una rata già esigibile. Numero, importi e date dei SAL si definiscono durante i lavori. Dalla quota certificata prepari la fattura e la scadenza.")}</p></div> : installments.length > 0 ? renderBalance(t("Saldo da Pagare")) : <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">{t("Pagamenti da confermare. Nessuna rata o scadenza generata dal contratto.")}</p>}
+            </div>
           </>
         ) : (
           <>

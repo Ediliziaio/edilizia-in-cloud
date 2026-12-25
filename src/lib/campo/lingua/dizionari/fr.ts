@@ -8709,6 +8709,7 @@ const dizionario: Dizionario = {
   "quando accadrà": "quand cela arrivera",
   "Data prevista": "Date prévue",
   "Si incassa": "Encaissement",
+  "Importo di {nome}": "Montant de {nome}",
   "Quando si incassa {label}": "Quand {label} est encaissée",
   "Stato che fa scadere {label}": "État qui rend {label} exigible",
   "scegli lo stato": "choisis l’état",

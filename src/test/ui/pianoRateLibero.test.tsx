@@ -80,3 +80,23 @@ describe("il piano di pagamento si scrive come si incassa davvero", () => {
     expect(screen.queryByRole("combobox", { name: /Numero Rate/i })).toBeNull();
   });
 });
+
+describe("ogni rata sta su una riga (25/12/2026)", () => {
+  it("nome, importo e quando si incassa sono nella stessa riga, senza ripetere nome e importo sotto", () => {
+    render(<Prova />);
+    const riga = screen.getAllByTestId("riga-rata")[0];
+    const prima = riga.firstElementChild!;
+    expect(prima).toContainElement(screen.getByLabelText("Nome della rata 1"));
+    expect(prima).toContainElement(screen.getByLabelText("Importo di Acconto 1"));
+    expect(prima).toContainElement(screen.getByRole("combobox", { name: "Quando si incassa Acconto 1" }));
+    expect(riga.textContent).not.toContain("300,00");
+  });
+
+  it("segnata pagata, al posto di «quando» c'è il giorno dell'incasso", () => {
+    render(<Prova />);
+    fireEvent.click(screen.getAllByRole("radio", { name: "Pagato" })[0]);
+    expect(screen.queryByRole("combobox", { name: "Quando si incassa Acconto 1" })).toBeNull();
+    const oggi = new Date().toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+    expect(screen.getAllByTestId("riga-rata")[0].firstElementChild!.textContent).toContain(oggi);
+  });
+});

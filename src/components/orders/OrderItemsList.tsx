@@ -42,6 +42,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
+import { TitoloRiquadro } from "./TitoloRiquadro";
 import { dateFnsCampo, intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { quantitaDaCampo } from "@/lib/orders/quantitaDaCampo";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
@@ -1684,16 +1685,15 @@ export function OrderItemsList({
     const totaleCosti = items.reduce((n, i) => n + (i.purchase_price ?? 0) * i.quantity, 0);
     return (
       <Card>
-        <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 pb-3 max-sm:p-3 max-sm:pb-2">
-          <CardTitle className="flex min-w-0 items-center gap-2 text-base">
-            <Package className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="truncate">{tr("Articoli e Materiali")}</span>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-4 pb-3 sm:px-6">
+          <TitoloRiquadro icona={<Package className="h-4 w-4" />}>
+            <span>{tr("Articoli e Materiali")}</span>
             {items.length > 0 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{raggruppaRighe(items).length}</span>}
-          </CardTitle>
+          </TitoloRiquadro>
           {editable && (
             <div className="flex shrink-0 items-center gap-2">
               {azioneTestata}
-              <Button type="button" size="sm" onClick={openAddDialog} className="tap-compact shrink-0">
+              <Button type="button" size="sm" variant="outline" onClick={openAddDialog} className="tap-compact shrink-0">
                 <Plus className="h-4 w-4" aria-hidden />{tr("Aggiungi")}
               </Button>
             </div>
@@ -1701,7 +1701,7 @@ export function OrderItemsList({
         </CardHeader>
         <CardContent className="p-0">
           {items.length === 0 ? (
-            <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">
               {tr("Nessun materiale.")}
             </p>
           ) : (
@@ -1713,7 +1713,7 @@ export function OrderItemsList({
                   const titoloPezzi = tr("{n} pz", { n: voce.pezzi });
                   return (
                     <li key={voce.gruppoId}>
-                      <div className="flex items-center gap-3 px-4 py-2 max-sm:px-3">
+                      <div className="flex items-center gap-3 px-4 py-2 sm:px-6">
                         <button type="button" aria-expanded={aperto} className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                           onClick={() => setGruppiAperti((prec) => { const s = new Set(prec); if (s.has(voce.gruppoId)) s.delete(voce.gruppoId); else s.add(voce.gruppoId); return s; })}>
                           <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aperto && "rotate-90")} aria-hidden />
@@ -1750,7 +1750,7 @@ export function OrderItemsList({
                       {aperto && (
                         <ul className="border-t bg-muted/20 text-sm">
                           {voce.righe.map(({ riga }) => (
-                            <li key={riga.id ?? riga.riferimento ?? riga.position} className="flex items-center gap-3 py-1.5 pl-10 pr-4 max-sm:pl-9 max-sm:pr-3">
+                            <li key={riga.id ?? riga.riferimento ?? riga.position} className="flex items-center gap-3 py-1.5 pl-10 pr-4 sm:pl-12 sm:pr-6">
                               <span className="min-w-0 flex-1 truncate">{riga.riferimento || "—"}</span>
                               <span className="shrink-0 tabular-nums text-muted-foreground">{misureLeggibili(riga.misure_preventivo) ?? tr("misure da scrivere")}</span>
                               <span className="w-10 shrink-0 text-right tabular-nums">{tr("{n} pz", { n: riga.quantity })}</span>
@@ -1773,7 +1773,7 @@ export function OrderItemsList({
                 const fornitore = (dellOrdine !== item.supplier_id && getSupplierName(dellOrdine)) || item.supplier_name || getSupplierName(item.supplier_id);
                 const sotto = [item.stock_item_id ? tr("Da giacenza") : fornitore, item.description].filter(Boolean).join(" · ");
                 return (
-                  <li key={item.id || index} className="flex items-center gap-3 px-4 py-2 max-sm:px-3">
+                  <li key={item.id || index} className="flex items-center gap-3 px-4 py-2 sm:px-6">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{item.name}</p>
                       {sotto && <p className="truncate text-xs text-muted-foreground">{sotto}</p>}
@@ -1818,7 +1818,7 @@ export function OrderItemsList({
             </ul>
           )}
           {canViewCosts && totaleCosti > 0 && (
-            <p className="border-t px-4 py-2 text-right text-sm text-muted-foreground">
+            <p className="border-t px-4 py-2 text-right sm:px-6 text-sm text-muted-foreground">
               {tr("Costo dei materiali")} <strong className="font-semibold tabular-nums text-foreground">{formatCurrency(totaleCosti)}</strong>
             </p>
           )}
