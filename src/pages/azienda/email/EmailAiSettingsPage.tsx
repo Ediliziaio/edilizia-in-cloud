@@ -33,10 +33,11 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email", corni
   const t = useT();
   const access=useEmailRulesAccess();
   const canManage = useNativeEmailAction("email_operativa.11");
-  if (!canManage) return <div role="status" className="p-6">{t("Non hai il permesso di gestire le regole e l’assistente email.")}</div>;
   const telefono = useIsMobile();
   const navigate = useNavigate();
   const [scheda, setScheda] = useState("giornata");
+  // Dopo tutti gli hook: se il permesso cambia a pagina aperta, il loro numero deve restare lo stesso.
+  if (!canManage) return <div role="status" className="p-6">{t("Non hai il permesso di gestire le regole e l’assistente email.")}</div>;
   const sezioni = [
     { id: "giornata", label: t("Giornata"), icon: Sun, contenuto: <DigestCard /> },
     { id: "silvio", label: "Silvio", icon: Bot, contenuto: <SilvioHub /> },

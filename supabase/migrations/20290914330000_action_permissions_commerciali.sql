@@ -238,9 +238,12 @@ BEGIN
   RETURN coalesce(NEW,OLD);
  END IF;
  IF TG_TABLE_NAME IN('automation_nodes','automation_connections','automation_flow_versions')
-  AND private.authorization_flusso_appena_creato(coalesce(NEW.flow_id,OLD.flow_id),io) THEN
-  PERFORM private.authorization_commerciali_assert(azienda,D,2);
-  RETURN coalesce(NEW,OLD);END IF;
+  THEN
+  -- IF annidato: automation_folders non ha flow_id, e un AND nella stessa espressione leggerebbe comunque il campo.
+  IF private.authorization_flusso_appena_creato(coalesce(NEW.flow_id,OLD.flow_id),io) THEN
+   PERFORM private.authorization_commerciali_assert(azienda,D,2);
+   RETURN coalesce(NEW,OLD);END IF;
+ END IF;
  PERFORM private.authorization_commerciali_assert(azienda,D,3);
  RETURN coalesce(NEW,OLD);
 END $fn$;
@@ -276,8 +279,10 @@ BEGIN
   IF EXISTS(SELECT 1 FROM unnest(cambiate)k WHERE k<>'stato') THEN PERFORM private.authorization_commerciali_assert(azienda,D,2);END IF;
   RETURN NEW;
  END IF;
- IF TG_TABLE_NAME='ai_agents_v2' AND TG_OP='INSERT' AND NEW.stato='attivo' THEN
-  PERFORM private.authorization_commerciali_assert(azienda,D,3);END IF;
+ -- IF annidato: ai_knowledge_base_v2 non ha la colonna stato.
+ IF TG_TABLE_NAME='ai_agents_v2' AND TG_OP='INSERT' THEN
+  IF NEW.stato='attivo' THEN PERFORM private.authorization_commerciali_assert(azienda,D,3);END IF;
+ END IF;
  PERFORM private.authorization_commerciali_assert(azienda,D,2);
  RETURN coalesce(NEW,OLD);
 END $fn$;

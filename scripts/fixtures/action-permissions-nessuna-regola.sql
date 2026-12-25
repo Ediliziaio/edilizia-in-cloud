@@ -66,12 +66,16 @@ END $v$;
 
 DO $nessuna_regola$
 DECLARE tab record;col record;attore record;cols text[];vals text[];ok boolean;riga text;v text;ss text;msg text;
- chiave text;inserita boolean;
+ chiave text;inserita boolean;ruolo text;
 BEGIN
  FOR tab IN SELECT DISTINCT c.oid,c.relname FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
   JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE n.nspname='public' AND t.tgname LIKE 'zz\_authorization\_%' AND NOT t.tgisinternal ORDER BY c.relname LOOP
   EXECUTE format('ALTER TABLE public.%I DISABLE TRIGGER USER',tab.relname);
+  -- Molti trigger hanno WHEN (current_user='authenticated'): senza il ruolo vero non scattano e la prova
+  -- direbbe OK senza averli eseguiti. Permessi di tabella e righe si aprono: qui si provano solo i trigger.
+  EXECUTE format('ALTER TABLE public.%I DISABLE ROW LEVEL SECURITY',tab.relname);
+  EXECUTE format('GRANT ALL ON public.%I TO authenticated,service_role',tab.relname);
   -- Restano accesi tutti i trigger del «nega»: quelli di riga zz_authorization_* e quelli che li
   -- accompagnano (authorization_*, es. il contesto per istruzione dei QR).
   FOR col IN SELECT tgname FROM pg_trigger WHERE tgrelid=tab.oid AND NOT tgisinternal
@@ -91,14 +95,17 @@ BEGIN
    WHERE i.indrelid=tab.oid AND i.indisprimary AND i.indnkeyatts=1);
   FOR attore IN SELECT * FROM(VALUES('dipendente','{"sub":"af390000-0000-4000-a000-000000000010","role":"authenticated"}','af390000-0000-4000-a000-000000000010'),
    ('servizio','{"role":"service_role"}',''))x(nome,claims,sub) LOOP
+   ruolo:=CASE attore.nome WHEN 'servizio' THEN 'service_role' ELSE 'authenticated' END;
    PERFORM set_config('request.jwt.claims',attore.claims,true);
    PERFORM set_config('request.jwt.claim.sub',attore.sub,true);
    PERFORM set_config('request.jwt.claim.role',CASE attore.nome WHEN 'servizio' THEN 'service_role' ELSE 'authenticated' END,true);
    -- 1. Inserimento con i trigger del «nega» accesi.
    inserita:=false;riga:=NULL;
    BEGIN
+    EXECUTE format('SET LOCAL ROLE %I',ruolo);
     EXECUTE format('INSERT INTO public.%I(%s) VALUES(%s) RETURNING %s',tab.relname,array_to_string(cols,','),array_to_string(vals,','),
      coalesce(quote_ident(chiave)||'::text','NULL::text')) INTO riga;
+    RESET ROLE;
     inserita:=true;INSERT INTO nessuna_regola_copertura VALUES(tab.relname,attore.nome,'insert');
    EXCEPTION WHEN integrity_constraint_violation THEN INSERT INTO nessuna_regola_copertura VALUES(tab.relname,attore.nome,'insert-fino-ai-vincoli');
     WHEN OTHERS THEN GET STACKED DIAGNOSTICS ss=RETURNED_SQLSTATE,msg=MESSAGE_TEXT;
@@ -119,7 +126,9 @@ BEGIN
     v:=pg_temp.valore(col.atttypid,col.attname,1);
     IF v IS NULL THEN CONTINUE;END IF;
     BEGIN
+     EXECUTE format('SET LOCAL ROLE %I',ruolo);
      EXECUTE format('UPDATE public.%I SET %I=%s WHERE %I::text=$1',tab.relname,col.attname,v,chiave) USING riga;
+     RESET ROLE;
      INSERT INTO nessuna_regola_copertura VALUES(tab.relname,attore.nome,'update '||col.attname);
     EXCEPTION WHEN integrity_constraint_violation THEN NULL;
      WHEN OTHERS THEN GET STACKED DIAGNOSTICS ss=RETURNED_SQLSTATE,msg=MESSAGE_TEXT;
@@ -128,7 +137,9 @@ BEGIN
    END LOOP;
    -- 3. Cancellazione.
    BEGIN
+    EXECUTE format('SET LOCAL ROLE %I',ruolo);
     EXECUTE format('DELETE FROM public.%I WHERE %I::text=$1',tab.relname,chiave) USING riga;
+    RESET ROLE;
     INSERT INTO nessuna_regola_copertura VALUES(tab.relname,attore.nome,'delete');
    EXCEPTION WHEN integrity_constraint_violation THEN NULL;
     WHEN OTHERS THEN GET STACKED DIAGNOSTICS ss=RETURNED_SQLSTATE,msg=MESSAGE_TEXT;

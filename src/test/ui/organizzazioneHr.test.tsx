@@ -79,7 +79,6 @@ vi.mock("@/hooks/useHrSedi", () => ({
   }),
   useHrSedePeople: () => ({
     data: state.profiles,
-    isSuccess: !state.loading && !state.peopleError,
     isLoading: state.loading,
     isError: state.peopleError,
     isSuccess: !state.loading && !state.peopleError,

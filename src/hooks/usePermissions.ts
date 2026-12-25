@@ -877,39 +877,15 @@ function usePermessiGrezzi(): Permissions {
 
   // L'anteprima segue la persona selezionata, anche se chi la apre è amministratore.
   const watchedId = viewAsNeedsDbFetch ? viewAsUserId : needsStaffPermsFetch ? user?.id : null;
-  // Item 10: Realtime invalidation — if an admin updates this user's permissions,
-  // invalidate the cache so the new permissions take effect without a page reload.
-  // Esteso a multi_company_user: anche loro hanno una riga staff_permissions.
+  // Un cambio di permessi arriva con la rilettura periodica. Nessun ascolto in diretta: staff_permissions
+  // non è pubblicata, il canale non riceverebbe mai niente (tolto il 23/12/2026).
   useEffect(() => {
     if (!watchedId || !effectiveCompanyId) return;
     return sharePermissionWatch(queryClient, watchedId, effectiveCompanyId, () => {
-      // Topic canale UNIVOCO per istanza dell'effect. Con un nome fisso
-      // (`staff-permissions-<uid>`) il riuso del topic — quando l'effect ri-gira
-      // durante il caricamento company (effectiveCompanyId null→valore) — faceva
-      // sì che supabase.channel() restituisse un canale GIÀ subscribed: il
-      // successivo .on() lanciava "cannot add postgres_changes after subscribe()"
-      // e l'eccezione buttava giù l'INTERA area azienda (ErrorBoundary) per gli
-      // utenti company_staff. Nome univoco → canale sempre nuovo, .on() valido.
-      const channelUid =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `${watchedId}-${Math.round(Math.random() * 1e9)}`;
-
       const keys = [
         ["staff-permissions", watchedId, effectiveCompanyId],
         ["staff-permissions", "view-as", watchedId, effectiveCompanyId],
       ];
-      // Un evento può arrivare mentre la prima lettura è ancora in volo.
-      // Interrompi anche quella lettura, altrimenti può ripristinare diritti revocati.
-      const invalidate = () => {
-        for (const queryKey of keys) {
-          const scope = { queryKey, exact: true };
-          if (queryClient.getQueryState(queryKey)?.fetchStatus === "fetching") {
-            void queryClient.cancelQueries(scope);
-          }
-          void queryClient.invalidateQueries(scope);
-        }
-      };
       // Un solo timer per utente, azienda e cache. Nessuna lettura in background.
       const timer = setInterval(() => {
         if (!focusManager.isFocused()) return;
@@ -918,31 +894,7 @@ function usePermessiGrezzi(): Permissions {
         }
       }, 30_000);
 
-      // La realtime invalidation è best-effort: un suo errore NON deve mai
-      // crashare l'area azienda. Wrap difensivo in try/catch.
-      let channel: ReturnType<typeof supabase.channel> | null = null;
-      try {
-        const filter = `user_id=eq.${watchedId}`;
-        channel = supabase
-          .channel(`staff-permissions-${channelUid}`)
-          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .on("postgres_changes", { event: "INSERT", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .on("postgres_changes", { event: "DELETE", schema: "public", table: "staff_permissions", filter }, invalidate)
-          .subscribe();
-      } catch (e) {
-        logger.error("staff-permissions realtime subscribe failed (non-bloccante):", e);
-      }
-
-      return () => {
-        clearInterval(timer);
-        if (channel) {
-          try {
-            void supabase.removeChannel(channel).catch((): void => { /* chiusura già avvenuta */ });
-          } catch {
-            /* canale già rimosso — silenzioso */
-          }
-        }
-      };
+      return () => clearInterval(timer);
     });
   }, [watchedId, effectiveCompanyId, queryClient]);
 

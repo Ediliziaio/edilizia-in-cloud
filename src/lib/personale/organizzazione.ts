@@ -1,4 +1,4 @@
-import type { HrSede, OrgPerson, OrgTreeNode } from "@/types/hr";
+import type { HrProfilo, HrSede, OrgPerson, OrgTreeNode } from "@/types/hr";
 
 /** Legacy cycles must not make people disappear. Stored relationships stay untouched. */
 export function buildOrgTree<T extends OrgPerson>(profili: T[]): OrgTreeNode<T>[] {

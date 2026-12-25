@@ -41,7 +41,7 @@ BEGIN
  SELECT p.prosrc,pg_get_functiondef(p.oid) AS definition INTO item FROM pg_proc p
  WHERE p.oid='public.variation_workflow_commit(text,uuid,uuid,uuid,integer,jsonb)'::regprocedure
   AND NOT p.prosecdef;
- IF md5(item.prosrc) IS DISTINCT FROM 'df63805ae70565201c07f9227ce1e904'
+ IF md5(item.prosrc) IS DISTINCT FROM 'e2dcd406c707d93583a3203ac329a14a'
   OR(length(item.prosrc)-length(replace(item.prosrc,approval,'')))/length(approval)<>2
   OR(length(item.prosrc)-length(replace(item.prosrc,evidence,'')))/length(evidence)<>1 THEN
   RAISE EXCEPTION 'Sorgente della transazione varianti cambiata.';END IF;
