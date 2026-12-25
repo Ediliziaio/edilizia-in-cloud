@@ -23,7 +23,7 @@ export const VoceBarra = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTML
  * La barra di vetro di Programmazione: a sinistra le viste, a destra il giorno. Resta ferma in alto mentre si scorrono
  * i lavori, così si cambia vista o giorno da qualunque punto. Dove non ci stanno, il giorno va sulla riga sotto.
  */
-export function BarraProgrammazione({ vista, viste, giorno }: { vista: string; viste: ReactNode; giorno: ReactNode }) {
+export function BarraProgrammazione({ vista, viste, giorno, modi }: { vista: string; viste: ReactNode; giorno: ReactNode; /** I modi di guardare il giorno o il periodo, dove ci stanno tutti in una riga. */ modi?: ReactNode }) {
   const barra = useRef<HTMLDivElement>(null), elenco = useRef<HTMLDivElement>(null);
   useEffect(() => seguiLuce(barra.current?.closest<HTMLElement>(".eic-workspace") ?? null), []);
   // Sul telefono le viste scorrono di lato: quella aperta si deve vedere.
@@ -36,6 +36,7 @@ export function BarraProgrammazione({ vista, viste, giorno }: { vista: string; v
     <div className="eic-barra-fissa print:hidden">
       <div ref={barra} className="eic-workspace-tabs flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div ref={elenco} className="relative flex min-w-0 max-w-full items-center gap-1 max-sm:w-full max-sm:[scrollbar-width:none] max-sm:overflow-x-auto max-sm:p-px">{viste}</div>
+        {modi}
         <div className="flex min-w-0 items-center gap-1 max-sm:w-full">{giorno}</div>
       </div>
     </div>
@@ -62,29 +63,36 @@ export function BarraProgrammazioneTelefono({ vista, viste, giorno, onVista }: {
 
 export interface ModoVista<T extends string> { id: T; nome: string; icona: ElementType }
 
-/**
- * La riga sotto la barra, uguale in tutte le viste: a sinistra quello che riguarda il giorno o il periodo aperto, a destra
- * i modi di guardarlo. Dove non ci stanno insieme i modi vanno sopra, così restano sempre nello stesso punto.
- */
-export function RigaVista<T extends string>({ modi, scelto, onModo, etichetta, children }: {
+/** I modi di guardare il giorno o il periodo aperto. `nellaBarra`: dentro la barra di vetro, solo i nomi. */
+export function ModiVista<T extends string>({ modi, scelto, onModo, etichetta, nellaBarra = false }: {
   modi: readonly ModoVista<T>[];
   scelto: T;
   onModo: (id: T) => void;
   etichetta: string;
-  children?: ReactNode;
+  nellaBarra?: boolean;
 }) {
   return (
-    <div className="relative flex flex-wrap items-start gap-x-2 gap-y-1.5 print:hidden">
-      <div className="order-2 flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden min-[1400px]:order-1 min-[1400px]:flex-1">{children}</div>
-      <div role="group" aria-label={etichetta} className="order-1 flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border bg-card p-0.5 [scrollbar-width:none] max-[1399px]:basis-full min-[1400px]:order-2 min-[1400px]:ml-auto">
-        {modi.map(({ id, nome, icona: Icona }) => (
-          <button key={id} type="button" aria-pressed={scelto === id} onClick={() => onModo(id)}
-            className={cn("inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 max-sm:h-9 max-sm:flex-1 max-sm:px-2",
-              scelto === id ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-500/10 hover:text-slate-900")}>
-            <Icona className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" />{nome}
-          </button>
-        ))}
-      </div>
+    <div role="group" aria-label={etichetta} className={cn("flex max-w-full items-center gap-0.5 rounded-lg p-0.5", nellaBarra ? "bg-slate-500/10" : "overflow-x-auto border bg-card [scrollbar-width:none] max-sm:w-full")}>
+      {modi.map(({ id, nome, icona: Icona }) => (
+        <button key={id} type="button" aria-pressed={scelto === id} onClick={() => onModo(id)}
+          className={cn("inline-flex h-7 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 max-sm:h-9 max-sm:flex-1 max-sm:px-2", nellaBarra ? "px-2" : "px-2.5",
+            scelto === id ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-500/10 hover:text-slate-900")}>
+          {!nellaBarra && <Icona className="h-3.5 w-3.5 max-sm:hidden" aria-hidden="true" />}{nome}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * La riga sotto la barra, uguale in tutte le viste: i numeri, gli avvisi e i comandi del giorno o del periodo aperto.
+ * Dove la barra è stretta (`modi`) i modi di guardarlo stanno qui sopra, sempre nello stesso punto.
+ */
+export function RigaVista({ modi, children }: { modi?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="relative flex min-w-0 flex-wrap items-center gap-1.5 empty:hidden print:hidden">
+      {modi}
+      {children}
     </div>
   );
 }
@@ -114,10 +122,10 @@ export function SceltaGiorno({ giorno, etichetta, breve, prefisso, passo = "gior
   return <>
     {prefisso && <span className="text-xs text-muted-foreground max-2xl:sr-only">{prefisso}</span>}
     <button type="button" aria-label={NOMI_FRECCE[passo][0]} className={FRECCIA} onClick={onPrima}><ChevronLeft className="h-4 w-4" aria-hidden="true" /></button>
-    <label className="relative flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 hover:bg-slate-500/10 max-md:h-10 max-md:flex-1 xl:min-w-[13.5rem]">
+    <label className="relative flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-1.5 hover:bg-slate-500/10 max-md:h-10 max-md:flex-1 min-[1400px]:min-w-[13.5rem]">
       <CalendarDays className="h-4 w-4 shrink-0 text-orange-500 max-[359px]:hidden" aria-hidden="true" />
-      <span className="truncate text-sm font-semibold text-slate-900 max-xl:sr-only">{etichetta}</span>
-      <span aria-hidden="true" className="min-w-0 truncate whitespace-nowrap text-sm font-semibold text-slate-900 xl:hidden">{breve}</span>
+      <span className="truncate text-sm font-semibold text-slate-900 max-[1399px]:sr-only">{etichetta}</span>
+      <span aria-hidden="true" className="min-w-0 truncate whitespace-nowrap text-sm font-semibold text-slate-900 min-[1400px]:hidden">{breve}</span>
       <input type="date" aria-label="Scegli il giorno" value={giorno} onChange={(e) => e.target.value && onGiorno(e.target.value)}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
     </label>

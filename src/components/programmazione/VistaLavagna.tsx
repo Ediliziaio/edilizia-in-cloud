@@ -7,10 +7,12 @@
  * Stato, salvataggio, annulla e trascinamento sono quelli della Programmazione: qui c'è solo il disegno.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useDroppable } from "@dnd-kit/core";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, LayoutGrid, MapPin, Package, Plus, Rows3, ShoppingCart, StickyNote, Truck, Users, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Crown, Eye, GripVertical, HardHat, LayoutGrid, MapPin, Package, Plus, Rows3, ShoppingCart, StickyNote, Truck, Users, X } from "lucide-react";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { weatherCodeToLabel } from "@/hooks/useWeatherForecast";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
@@ -140,14 +142,14 @@ function Avanzamento({ fatto, giorno }: { fatto: number | null; giorno: ReturnTy
   const indietro = fatto != null && tempo != null && fatto + 15 < tempo;
   const testo = [fatto != null ? `${Math.round(fatto)}% fatto` : null, testoGiornoCantiere(giorno)].filter(Boolean).join(" · ");
   return (
-    <div className="mt-1.5" title={tempo != null ? `Tempo passato: ${Math.round(tempo)}% dei giorni previsti` : undefined}>
+    <div className="mx-2.5 mt-1.5 flex items-center gap-2" title={tempo != null ? `Tempo passato: ${Math.round(tempo)}% dei giorni previsti` : undefined}>
       {fatto != null && (
-        <div className="relative h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Avanzamento del lavoro" aria-valuenow={Math.round(fatto)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="relative h-1 min-w-10 flex-1 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Avanzamento del lavoro" aria-valuenow={Math.round(fatto)} aria-valuemin={0} aria-valuemax={100}>
           <div className={cn("h-full rounded-full", indietro ? "bg-orange-500" : "bg-emerald-500")} style={{ width: `${Math.min(100, fatto)}%` }} />
           {tempo != null && <div className="absolute inset-y-0 w-0.5 bg-slate-500" style={{ left: `${tempo}%` }} aria-hidden="true" />}
         </div>
       )}
-      <p className={cn("mt-0.5 text-[11px]", giorno && giorno.ritardo > 0 ? "font-medium text-rose-700" : indietro ? "font-medium text-orange-700" : "text-slate-400")}>
+      <p className={cn("text-[11px]", giorno && giorno.ritardo > 0 ? "font-medium text-rose-700" : indietro ? "font-medium text-orange-700" : "text-slate-500")}>
         {testo}{indietro && !(giorno && giorno.ritardo > 0) ? " · indietro rispetto ai giorni" : ""}
       </p>
     </div>
@@ -157,12 +159,12 @@ function Avanzamento({ fatto, giorno }: { fatto: number | null; giorno: ReturnTy
 /** `fuori`: non è più negli elenchi (vedi `useRisorseMostrate`). Si dice perché, e da qui si può solo togliere. */
 function Chip({ children, onTogli, modificabile, titolo, fuori }: { children: ReactNode; onTogli: () => void; modificabile: boolean; titolo: string; fuori?: string }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-1 rounded-full py-0.5 pl-0.5 pr-0.5 text-[13px] sm:gap-1.5 sm:pr-1 text-slate-800 shadow-sm ring-1", fuori ? "bg-orange-50 ring-orange-200" : "bg-white ring-slate-200")}>
+    <span className={cn("inline-flex max-w-full items-center gap-1 rounded-full pl-0.5 pr-0.5 text-xs text-slate-800 ring-1 max-sm:py-1", fuori ? "bg-orange-50 ring-orange-200" : "bg-white ring-slate-200")}>
       {children}
       {fuori && <span className="shrink-0 pr-1 text-[11px] text-orange-800">{fuori}</span>}
       {modificabile && (
         <button type="button" aria-label={`Togli ${titolo}`} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onTogli(); }}
-          className={cn("flex h-6 min-h-0 w-5 min-w-0 items-center justify-center rounded-full p-0 sm:w-6 hover:bg-slate-100 hover:text-slate-600", fuori ? "text-orange-800" : "text-slate-300")}>
+          className={cn("flex h-6 min-h-0 w-5 min-w-0 items-center justify-center rounded-full p-0 sm:w-4 max-sm:h-7 max-sm:w-7 hover:bg-slate-100 hover:text-slate-600", fuori ? "text-orange-800" : "text-slate-300")}>
           <X className="h-3 w-3" />
         </button>
       )}
@@ -175,7 +177,10 @@ const ORARIO = "peer h-6 min-h-0 w-[2.8rem] max-sm:w-[3.6rem] rounded border-0 b
 const ORARIO_VUOTO = "text-transparent focus:text-slate-700 dark:text-transparent";
 const SEGNAPOSTO = "pointer-events-none absolute right-0 w-[2.8rem] max-sm:w-[3.6rem] text-xs text-slate-400 underline decoration-dotted underline-offset-2 peer-focus:hidden";
 
-function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
+const ICONA = "inline-flex h-6 min-h-0 w-6 min-w-0 items-center justify-center rounded-md p-0 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 max-sm:h-9 max-sm:w-9";
+
+function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto, assegna }: PropsCarta & { assegna?: ReactNode }) {
+  const t = useT();
   const stato = statoLavoro({ i, avvisi, personaDi, mezzoDi });
   const colore = coloreIntervento(i);
   const cantiere = cantiereInCorso(i, info.commessa);
@@ -194,46 +199,41 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   const attrezzi = mezzi.filter((m) => m.attrezzatura);
   const esterni = (i.esterni ?? []).map((id) => esternoDi.get(id)).filter((e): e is EsternoGiorno => !!e);
   const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
-  const vuota = i.persone.length === 0 && mezzi.length === 0 && esterni.length === 0;
-  const seri = avvisi.filter((a) => a.tipo !== "vuoto");
+  const senzaNessuno = i.persone.length === 0 && esterni.length === 0;
+  const metti = attiva && modificabile ? <button type="button" aria-label={t("Assegna qui la risorsa selezionata")} onClick={(e) => { e.stopPropagation(); onTocca(); }} className="h-7 shrink-0 rounded-md bg-orange-50 px-2.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-300 hover:bg-orange-100 max-sm:h-9 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40">{t("Assegna qui")}</button> : assegna;
+  // Lo stesso avviso vale una volta sola, anche se la persona è in più lavori.
+  const problemi = [...new Set(avvisi.filter((a) => a.tipo !== "vuoto").map((a) => testoAvviso(a, personaDi)))];
   const tipo = tipoLavoro(i);
+  const codice = i.codice && i.codice.toLowerCase() !== tipo?.toLowerCase() ? i.codice : null;
   const salvaNota = () => {
     const pulita = nota.trim();
     if (pulita !== (i.note ?? "").trim()) onCambia({ note: pulita || null });
     if (!pulita) setScriviNota(false);
   };
   return (
-    <article ref={setNodeRef} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", isOver && "ring-2 ring-orange-400", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
+    <article ref={setNodeRef} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white pb-2.5 shadow-sm transition-shadow hover:shadow-md", isOver && "ring-2 ring-orange-400", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
       <div className="h-1" style={{ backgroundColor: colore }} aria-hidden="true" />
-      <header className="flex items-start gap-1.5 px-3 pt-2.5">
+      <header className="flex items-start gap-1 px-2.5 pt-1.5">
         {modificabile && (
-          <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-2 mt-0.5 min-h-0 min-w-0 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
+          <Trascinabile dato={{ kind: "carta", id: i.id, da: null }} className="-ml-1.5 mt-0.5 min-h-0 min-w-0 rounded-md p-0.5 text-slate-300 hover:bg-slate-100 hover:text-slate-600">
             <span title="Trascina su una scheda per riordinare o su una data per spostare"><GripVertical className="h-4 w-4" aria-label={`Sposta ${i.titolo} in un altro giorno`} /></span>
           </Trascinabile>
         )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            <span className={cn("rounded-full px-2 py-0.5 normal-case tracking-normal",stato[1])}>{stato[0]}</span>
-            {i.codice && i.codice.toLowerCase() !== tipo?.toLowerCase() && <span className="font-mono normal-case tracking-normal text-slate-500">{i.codice}</span>}
-            {tipo && <span className="inline-flex items-center gap-1 normal-case tracking-normal text-slate-600"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />{tipo}</span>}
-            {info.chiusa && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] normal-case tracking-normal text-slate-700">Commessa chiusa</span>}
-          </div>
-          <h3 className="mt-1 text-sm font-semibold leading-snug text-slate-900"><button type="button" onClick={onDettagli} aria-label={`Apri intervento ${i.titolo}`} className="break-words text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{i.titolo}</button></h3>
-          {i.indirizzo && <p className="mt-0.5 flex items-start gap-1 text-xs text-slate-500"><MapPin className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{i.indirizzo}</span></p>}
-          {(giornoCantiere || avanzamento != null) && <Avanzamento fatto={avanzamento} giorno={giornoCantiere} />}
-        </div>
-        {seri.length > 0 && (
-          <span title={seri.map((a) => testoAvviso(a, personaDi)).join("\n")} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800 ring-1 ring-orange-200">
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" />{seri.length}
-            <span className="sr-only">da controllare: {seri.map((a) => testoAvviso(a, personaDi)).join("; ")}</span>
-          </span>
-        )}
+        <h3 className="min-w-0 flex-1 text-sm font-semibold leading-snug text-slate-900"><button type="button" onClick={onDettagli} aria-label={`Apri intervento ${i.titolo}`} className="block min-h-0 w-full break-words text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{i.titolo}</button></h3>
+        <span className={cn("mt-px shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-semibold", stato[1])}>{stato[0]}</span>
         {modificabile && (
           <MenuLavoro i={i} giorno={giorno} info={info} extra={extra} personaDi={personaDi} onDuplica={onDuplica} onTogli={onTogli} />
         )}
       </header>
-
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 text-xs text-slate-500">
+      {(i.indirizzo || codice || tipo || info.chiusa) && (
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 px-2.5 text-xs text-slate-500">
+          {tipo && <span className="inline-flex shrink-0 items-center gap-1 text-slate-600"><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />{tipo}</span>}
+          {i.indirizzo && <span title={i.indirizzo} className="flex min-w-0 flex-1 items-center gap-1"><MapPin className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{i.indirizzo}</span></span>}
+          {codice && <span className="ml-auto shrink-0 font-mono text-[11px] text-slate-400">{codice}</span>}
+          {info.chiusa && <span className="shrink-0 rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] text-slate-700">Commessa chiusa</span>}
+        </p>
+      )}
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 px-2.5 text-xs text-slate-500">
         <label className="relative inline-flex items-center gap-1.5">
           <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
           <input type="time" aria-label={`Inizio ${i.titolo}`} value={i.inizio ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ inizio: e.target.value || null })}
@@ -254,36 +254,37 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
           </span>
         )}
         {i.momento && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">{i.momento === "prima" ? "Prima del cantiere" : "Dopo il cantiere"}</span>}
-        {i.servono ? <span className={cn("ml-auto inline-flex items-center gap-1 font-medium", i.persone.length < i.servono ? "text-orange-700" : "text-emerald-700")}><Users className="h-3.5 w-3.5" aria-hidden="true" />{i.persone.length}/{i.servono}</span> : null}
+        {i.servono ? <span className={cn("inline-flex items-center gap-1 font-medium", i.persone.length < i.servono ? "text-orange-700" : "text-emerald-700")}><Users className="h-3.5 w-3.5" aria-hidden="true" />{i.persone.length}/{i.servono}</span> : null}
+        <span className="-mr-1 ml-auto flex items-center">
+          {modificabile && !scriviNota && !nota && <button type="button" aria-label="Aggiungi una nota" title="Aggiungi una nota per la squadra" onClick={() => setScriviNota(true)} className={ICONA}><StickyNote className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+          <button type="button" onClick={onDettagli} aria-label={`Dettagli ${i.titolo}`} title="Dettagli" className={ICONA}><Eye className="h-3.5 w-3.5" aria-hidden="true" /></button>
+        </span>
       </div>
 
       {merce.length > 0 && (
-        <ul aria-label="Merce in arrivo" className="mx-3 mt-2 space-y-1">
+        <ul aria-label="Merce in arrivo" className="mx-2.5 mt-1.5 space-y-1">
           {merce.map((m) => (
-            <li key={m.id} className="flex items-start gap-1.5 rounded-lg bg-orange-50 px-2 py-1.5 text-xs text-orange-900 ring-1 ring-orange-100">
-              <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0">
-                <span className="font-semibold">Merce in arrivo</span> · {m.numero}{m.fornitore ? ` · ${m.fornitore}` : ""}
-                <span className="block text-orange-800/80">{m.magazzino ? `Da ritirare: ${m.magazzino}${m.magazzinoIndirizzo ? `, ${m.magazzinoIndirizzo}` : ""}` : "Consegna direttamente in cantiere"}</span>
-              </span>
+            <li key={m.id} className="flex items-start gap-1.5 rounded-md bg-orange-50 px-1.5 py-1 text-xs text-orange-900 dark:bg-orange-500/15 dark:text-orange-200">
+              <Package className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="min-w-0"><span className="font-semibold">Merce in arrivo</span> · {m.numero}{m.fornitore ? ` · ${m.fornitore}` : ""} · {m.magazzino ? `Da ritirare: ${m.magazzino}${m.magazzinoIndirizzo ? `, ${m.magazzinoIndirizzo}` : ""}` : "Consegna direttamente in cantiere"}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <div className={cn("mx-3 mt-2 rounded-xl", attiva && "ring-2 ring-orange-400 ring-offset-1")}>
-        <div role={attiva ? "button" : undefined} tabIndex={attiva ? 0 : undefined} onClick={attiva ? onTocca : undefined}
-          onKeyDown={attiva ? (e) => { if (e.key === "Enter") onTocca(); } : undefined}
-          className={cn("rounded-xl border border-dashed p-2 transition-colors", vuota ? "border-slate-300 bg-slate-50/70" : "border-slate-200 bg-slate-50/40", attiva && "cursor-pointer")}>
-          {vuota ? (
-            <p className="flex min-h-14 flex-col items-center justify-center gap-1 text-center text-xs text-slate-500">
-              <Users className="h-5 w-5 text-slate-300" aria-hidden="true" />
-              {modificabile ? "Trascina qui persone, mezzi e attrezzature" : "Nessuno assegnato"}
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {i.persone.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+      <div className={cn("mx-2.5 mt-1.5 rounded-lg", attiva && "ring-2 ring-orange-400 ring-offset-1")}>
+        {/* Il tocco vale su tutta la zona; da tastiera c'è «Assegna qui». */}
+        <div onClick={attiva ? onTocca : undefined}
+          className={cn("rounded-lg p-1.5 transition-colors", senzaNessuno ? "bg-orange-50/60 dark:bg-orange-500/10" : "bg-slate-50", attiva && "cursor-pointer")}>
+          {/* Una riga sola che dice subito chi manca, col modo di metterlo accanto. */}
+          {senzaNessuno && (
+            <div className="flex min-h-7 items-center justify-between gap-2">
+              <p className={cn("flex min-w-0 items-center gap-1.5 text-xs font-semibold", modificabile ? "text-orange-700 dark:text-orange-300" : "text-slate-500")}><Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{modificabile ? t("Manca la squadra") : t("Nessuno assegnato")}</p>
+              {metti}
+            </div>
+          )}
+            <div className={cn("flex flex-wrap items-center gap-1", senzaNessuno && mezzi.length > 0 && "mt-1.5", senzaNessuno && !mezzi.length && "hidden")}>
+              {i.persone.length > 0 && <>
               {i.persone.length > 1 && modificabile && (
                 <Trascinabile scelto={scelto?.kind==="gruppo" && scelto.da===i.id && scelto.id==="carta"} onScegli={()=>onScegli({kind:"gruppo",id:"carta",da:i.id,persone:i.persone,completa:false})} dato={{ kind: "gruppo", id: "carta", da: i.id, persone: i.persone }} className="inline-flex items-center gap-1 rounded-md px-1 h-6 text-[11px] font-medium text-slate-500 hover:bg-white hover:text-slate-700">
                   <GripVertical className="h-3 w-3" aria-hidden="true" />Squadra · {i.persone.length}<span className="sr-only">: trascina per spostare tutte le persone in un altro cantiere</span>
@@ -313,7 +314,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                           {modificabile ? (
                             <button type="button" aria-label={i.capoId === id ? `Togli ${nome} da capo` : `Fai capo ${nome}`} title={i.capoId === id ? "Capo: tocca per toglierlo" : "Fai capo"}
                               onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onCambia({ capoId: i.capoId === id ? null : id }); }}
-                              className={cn("flex h-6 min-h-0 w-6 min-w-0 items-center justify-center rounded-full p-0", i.capoId === id ? "text-orange-500" : "text-slate-200 hover:text-orange-500 max-sm:hidden")}>
+                              className={cn("flex h-6 min-h-0 w-4 min-w-0 items-center justify-center rounded-full p-0 max-sm:h-7 max-sm:w-7", i.capoId === id ? "text-orange-500" : "text-slate-200 hover:text-orange-500 max-sm:hidden")}>
                               <Crown className="h-3 w-3" />
                             </button>
                           ) : i.capoId === id && <Crown className="h-3 w-3 shrink-0 text-orange-500" aria-label="Capo squadra" />}
@@ -322,14 +323,11 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                     );
                   })}
               {modificabile && !!i.persone.length && !i.esterni?.length && (
-                <Trascinabile scelto={scelto?.kind==="gruppo" && scelto.da===i.id && scelto.id==="completa"} onScegli={()=>onScegli({kind:"gruppo",id:"completa",da:i.id,persone:i.persone,completa:true})} dato={{ kind:"gruppo", id:"completa", da:i.id, persone:i.persone, completa:true }} className="ml-auto inline-flex w-fit h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium text-slate-500 hover:bg-white hover:text-slate-800">
-                  <span title="Trascina su una scheda vuota per spostare squadra, mezzi e orari" className="inline-flex items-center gap-1"><GripVertical className="h-3 w-3" aria-hidden="true"/>Sposta tutto<span className="sr-only">: squadra, mezzi e orari</span></span>
+                <Trascinabile scelto={scelto?.kind==="gruppo" && scelto.da===i.id && scelto.id==="completa"} onScegli={()=>onScegli({kind:"gruppo",id:"completa",da:i.id,persone:i.persone,completa:true})} dato={{ kind:"gruppo", id:"completa", da:i.id, persone:i.persone, completa:true }} className="inline-flex h-6 w-fit items-center rounded-md px-0.5 text-slate-400 hover:bg-white hover:text-slate-800">
+                  <span title="Sposta tutto: trascina su una scheda vuota per spostare squadra, mezzi e orari" className="inline-flex items-center"><GripVertical className="h-3 w-3" aria-hidden="true"/><span className="sr-only">Sposta tutto: squadra, mezzi e orari</span><Truck className="h-3 w-3" aria-hidden="true" /></span>
                 </Trascinabile>
               )}
-                </div>
-              )}
-              {esterni.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+              </>}
                   {esterni.map((e) => {
                     const dato: Trascinato = { kind: "esterno", id: e.id, da: i.id };
                     const chip = (
@@ -341,48 +339,33 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
                     return e.fuoriElenco ? chip
                       : <Trascinabile key={e.id} disabled={!modificabile} dato={dato} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">{chip}</Trascinabile>;
                   })}
-                </div>
-              )}
-              {(veicoli.length > 0 || attrezzi.length > 0) && (
-                <div className="flex flex-wrap gap-1.5 border-t border-dashed border-slate-200 pt-2">
                   {[...veicoli, ...attrezzi].map((m) => {
                     const dato: Trascinato = { kind: "mezzo", id: m.id, da: i.id };
                     const Icona = m.attrezzatura ? Package : Truck;
                     const chip = (
                       <Chip key={m.id} fuori={m.fuoriElenco} modificabile={modificabile} titolo={m.nome} onTogli={() => onTogliRisorsa({ tipo: "mezzo", id: m.id })}>
                         <span className={cn("ml-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", m.attrezzatura ? "bg-teal-50 text-teal-700" : "bg-sky-50 text-sky-700")}><Icona className="h-3 w-3" aria-hidden="true" /></span>
-                        <span className="truncate">{m.nome}</span>
-                        {m.targa && <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">{m.targa}</span>}
+                        <span className="truncate" title={[m.nome, m.targa].filter(Boolean).join(" · ")}>{m.nome}</span>
                       </Chip>
                     );
                     return m.fuoriElenco ? chip
                       : <Trascinabile key={m.id} disabled={!modificabile} dato={dato} scelto={scelto?.kind === "mezzo" && scelto.id === m.id && scelto.da === i.id} onScegli={() => onScegli(dato)} className="max-w-full rounded-full">{chip}</Trascinabile>;
                   })}
-                </div>
-              )}
+              {!senzaNessuno && metti}
             </div>
-          )}
         </div>
       </div>
-      {attiva && modificabile && (
-        <button type="button" onClick={onTocca} className="mx-3 mt-2 min-h-9 rounded-lg bg-orange-500 px-3 text-sm font-semibold text-white hover:bg-orange-600">Assegna qui la risorsa selezionata</button>
-      )}
-      {seri.length > 0 && (
-        <ul aria-label="Da controllare" className="mx-3 mt-2 space-y-0.5 text-xs text-rose-700">
-          {seri.map((a, n) => <li key={n} className="flex items-start gap-1"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span>{testoAvviso(a, personaDi)}</span></li>)}
+      {(problemi.length > 0 || (info.capoProposto && modificabile)) && (
+        <ul aria-label="Da controllare" className="mx-2.5 mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-rose-700 dark:text-rose-300">
+          {problemi.map((testo) => <li key={testo} className="flex min-w-0 items-start gap-1"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span>{t(testo)}</span></li>)}
+          {info.capoProposto && modificabile && <li className="flex items-center gap-1 text-orange-700 dark:text-orange-300">
+            <Crown className="h-3 w-3 shrink-0" aria-hidden="true" />Nessun capo
+            <button type="button" onClick={() => onCambia({ capoId: info.capoProposto })} className="rounded bg-orange-50 px-1.5 font-semibold ring-1 ring-inset ring-orange-200 hover:bg-orange-100 dark:bg-orange-500/15 dark:ring-orange-500/40">Metti {personaDi.get(info.capoProposto)?.nome ?? "lui"}</button>
+          </li>}
         </ul>
       )}
-
-      {info.capoProposto && modificabile && (
-        <p className="mx-3 mt-2 flex items-center gap-1.5 text-xs text-orange-700">
-          <Crown className="h-3 w-3 shrink-0" aria-hidden="true" /> Nessun capo
-          <button type="button" onClick={() => onCambia({ capoId: info.capoProposto })} className="rounded bg-orange-100 px-1.5 py-0.5 font-semibold text-orange-900 hover:bg-orange-200">
-            Metti {personaDi.get(info.capoProposto)?.nome ?? "lui"}
-          </button>
-        </p>
-      )}
       {info.allegati.length > 0 && (
-        <ul aria-label="Giri della stessa squadra" className="mx-3 mt-2 space-y-1">
+        <ul aria-label="Giri della stessa squadra" className="mx-2.5 mt-1.5 space-y-1">
           {info.allegati.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => extra.onStacca(c.id)} title="Apri come carta separata"
@@ -397,57 +380,32 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
       )}
 
       {aperte.length > 0 && (
-        <div className="mt-2 px-3">
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Lavorazione di oggi</p>
-          <div className="flex flex-wrap gap-1">
-            {aperte.slice(0, 6).map((f) => {
-              const sua = i.faseId === f.id;
-              return (
-                <button key={f.id} type="button" disabled={!modificabile} aria-pressed={sua} onClick={() => onCambia({ faseId: sua ? null : f.id })}
-                  className={cn("inline-flex max-w-full items-center gap-1.5 rounded-lg px-2 py-1 text-xs", sua ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40 font-medium ring-1" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300")}>
-                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", sua ? "bg-orange-400" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
-                  <span className="min-w-0 truncate">{f.nome}</span>
-                  <span className={cn("shrink-0 tabular-nums", sua ? "text-orange-600 dark:text-orange-300" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
-                </button>
-              );
-            })}
-            {aperte.length > 6 && <button type="button" onClick={onDettagli} className="rounded-lg px-2 py-1 text-xs text-slate-500 hover:bg-slate-100">+{aperte.length - 6}</button>}
-          </div>
-        </div>
+        <select aria-label={`Lavorazione ${i.titolo}`} title="Lavorazione di oggi" value={i.faseId ?? ""} disabled={!modificabile} onChange={(e) => onCambia({ faseId: e.target.value || null })}
+          className={cn("mx-2.5 mt-1.5 h-7 min-h-0 min-w-0 truncate rounded-md border-0 bg-slate-50 py-0 pl-1.5 pr-6 text-xs hover:bg-slate-100 focus:ring-1 focus:ring-orange-300 disabled:opacity-100 max-sm:h-9", i.faseId ? "font-medium text-slate-800" : "text-slate-500")}>
+          <option value="">{t("Lavorazione da scegliere")}</option>
+          {aperte.map((f) => <option key={f.id} value={f.id}>{f.nome} · {Math.round(f.percentuale)}%{f.attivaOggi ? " · prevista oggi" : ""}</option>)}
+        </select>
       )}
+      {(giornoCantiere || avanzamento != null) && <Avanzamento fatto={avanzamento} giorno={giornoCantiere} />}
 
       {(scriviNota || nota) && (
-        <div className="mt-2 px-3">
+        <div className="mt-1.5 px-2.5">
           <label className="block">
             <span className="sr-only">Nota per la squadra</span>
-            <textarea value={nota} disabled={!modificabile} autoFocus={scriviNota && !i.note} rows={Math.min(5, Math.max(2, nota.split("\n").length))}
+            <textarea value={nota} disabled={!modificabile} autoFocus={scriviNota && !i.note} rows={Math.min(5, Math.max(scriviNota && !i.note ? 2 : 1, nota.split("\n").length))}
               onChange={(e) => setNota(e.target.value)} onBlur={salvaNota}
               placeholder="Nota per la squadra: cosa portare, chi chiamare, dove parcheggiare…"
-              className="w-full resize-none rounded-lg border-0 bg-muted/50 px-2.5 py-2 text-[13px] leading-snug text-slate-800 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300" />
+              className="block w-full resize-none rounded-md border-0 bg-muted/50 px-2 py-1 text-xs leading-snug text-slate-800 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-300" />
             <ContatoreTesto testo={nota} max={MAX_NOTA} />
           </label>
         </div>
       )}
 
-      <footer className="mt-2 flex flex-wrap items-center gap-0.5 border-t border-slate-100 px-1.5 py-1">
-        <button type="button" onClick={onDettagli} aria-label={`Dettagli ${i.titolo}`} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
-          <Eye className="h-3.5 w-3.5" aria-hidden="true" /> Dettagli
-        </button>
-        {modificabile && <>
-          <button type="button" onClick={onDuplica} title="Un altro lavoro sullo stesso cantiere" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
-            <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Altro lavoro qui
-          </button>
-          {!scriviNota && !nota && <button type="button" aria-label="Aggiungi una nota" title="Aggiungi una nota per la squadra" onClick={() => setScriviNota(true)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100">
-            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" /> Nota
-          </button>}
-        </>}
-        {modificabile && info.fineLavori && info.fineLavori>giorno && i.tipo==="commessa" && <button type="button" className="min-h-8 px-2 text-xs font-medium text-primary" onClick={()=>extra.onFisso("fine")}>Continua fino a fine lavori</button>}
-      </footer>
     </article>
   );
 }
 
-export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, partenze, posto, assegnaDi, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
   conNote?: boolean;
   giorno: string;
   interventi: Intervento[];
@@ -461,6 +419,10 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
   infoDi: (i: Intervento) => InfoCarta;
   extraDi: (i: Intervento) => AzioniCarta;
   appenaAggiunto: string | null;
+  /** Dove la pagina vuole i comandi dell'elenco (la riga dei numeri); senza, restano in testa alla lavagna. */
+  posto?: HTMLElement | null;
+  /** «Assegna» di un lavoro: chi mandare, scelto da un elenco. */
+  assegnaDi?: (i: Intervento) => ReactNode;
   /** Scorciatoie per un giorno vuoto (copia il giorno prima, riparti dalle squadre). */
   partenze?: ReactNode;
   azioni: {
@@ -482,39 +444,37 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
     onTocca: () => azioni.onTocca(i.id), onCambia: (patch) => azioni.onCambia(i.id, patch), onTogli: () => azioni.onTogli(i.id),
     onDuplica: () => azioni.onDuplica(i), onDettagli: () => azioni.onDettagli(i.id), onTogliRisorsa: (r) => azioni.onTogliRisorsa(i.id, r),
   });
+  const altrove = posto !== undefined;
+  const comandi = <>
+    {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
+      <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
+        className={cn("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-200 dark:text-orange-300 dark:ring-orange-500/40", soloScoperti ? "bg-orange-50 dark:bg-orange-500/15" : "bg-card hover:bg-orange-50")}>
+        {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
+      </button>
+    )}
+    {interventi.length > 0 && <div role="group" aria-label="Forma dell'elenco" className={cn("flex shrink-0 items-center gap-0.5 rounded-lg border bg-card p-px", altrove && "sm:ml-auto")}>
+      {([["schede", "Schede", LayoutGrid], ["tabella", "Tabella", Rows3]] as const).map(([id, nome, Icona]) => (
+        <button key={id} type="button" aria-pressed={forma === id} aria-label={`Lavori in ${nome.toLowerCase()}`} title={`Lavori in ${nome.toLowerCase()}`} onClick={() => setForma(id)}
+          className={cn("inline-flex h-7 w-8 min-w-0 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", forma === id ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-500/10")}>
+          <Icona className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      ))}
+    </div>}
+    {aggiungi}
+  </>;
   return (
-    <section id="programma-schede" aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-2.5 sm:p-3">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 pl-1">
-          <h2 className="text-sm font-semibold text-slate-950">{conNote ? "Lavori della giornata" : <><span className="sr-only">{titoloGiorno(giorno)}:</span> Lavori</>}</h2>
-        </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
-          {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
-            <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
-              className={cn("h-8 rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset", soloScoperti ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40" : "bg-card text-orange-700 ring-orange-200 hover:bg-orange-50 dark:text-orange-300 dark:ring-orange-500/40")}>
-              {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
-            </button>
-          )}
-          {interventi.length > 0 && <div role="group" aria-label="Forma dell'elenco" className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5">
-            {([["schede", "Schede", LayoutGrid], ["tabella", "Tabella", Rows3]] as const).map(([id, nome, Icona]) => (
-              <button key={id} type="button" aria-pressed={forma === id} aria-label={`Lavori in ${nome.toLowerCase()}`} title={`Lavori in ${nome.toLowerCase()}`} onClick={() => setForma(id)}
-                className={cn("inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", forma === id ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-500/10")}>
-                <Icona className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:sr-only">{nome}</span>
-              </button>
-            ))}
-          </div>}
-          {aggiungi}
-        </div>
-      </div>
+    <section id="programma-schede" aria-label="Lavagna del giorno" className={cn("order-3 min-w-0 md:order-none", !altrove && "rounded-2xl border border-slate-200 bg-white p-2.5 sm:p-3")}>
+      <h2 className={cn(altrove ? "sr-only" : "mb-2 pl-1 text-sm font-semibold text-slate-950")}>{conNote ? "Lavori della giornata" : <><span className="sr-only">{titoloGiorno(giorno)}:</span> Lavori</>}</h2>
+      {altrove ? posto && createPortal(comandi, posto) : <div className="mb-2.5 flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{comandi}</div>}
       {caricamento ? (
-        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-          {[0, 1, 2].map((n) => <div key={n} className="h-64 animate-pulse rounded-2xl bg-slate-50" />)}
+        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+          {[0, 1, 2].map((n) => <div key={n} className="h-40 animate-pulse rounded-xl bg-slate-50" />)}
         </div>
       ) : forma === "tabella" && interventi.length > 0 ? (
         <TabellaLavori lavori={mostrati.map(propsDi)} />
       ) : (
-        <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-          {mostrati.map((i) => <CartaCantiere key={i.id} {...propsDi(i)} />)}
+        <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
+          {mostrati.map((i) => <CartaCantiere key={i.id} {...propsDi(i)} assegna={modificabile ? assegnaDi?.(i) : undefined} />)}
           {modificabile && interventi.length === 0 && partenze && (
             <div className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
               <div>
@@ -526,7 +486,7 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
           )}
           {modificabile && !conNote && (
             <button type="button" onClick={onAggiungi}
-              className="flex min-h-[4.5rem] flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 p-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:border-orange-300 hover:bg-orange-50/40 hover:text-orange-700">
+              className="flex min-h-[4.5rem] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 p-2.5 text-[13px] font-medium text-slate-500 transition-colors hover:border-orange-300 hover:bg-orange-50/40 hover:text-orange-700">
               <span className="inline-flex items-center gap-1.5"><Plus className="h-4 w-4" aria-hidden="true" />Aggiungi cantiere o lavoro</span>
               <span className="mt-0.5 text-center text-[11px] font-normal text-slate-500">Commessa, sopralluogo, assistenza, commissione o lavoro libero</span>
             </button>
