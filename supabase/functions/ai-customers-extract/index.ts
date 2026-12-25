@@ -122,9 +122,12 @@ async function leggiAnagrafiche(
     pagine: pdf?.pagine ?? null,
     pagineBlocco: PAGINE_BLOCCO,
     elenco: "rows",
+    parallelo: Math.min(5, pdf?.insieme ?? 1),
     leggi: async (b) => await aiRouterComplete({
       supabase: supabaseAdmin,
       taskKey: "customers_extract",
+      // Il tempo vale per ogni modello: con una riserva si supererebbero i 150 secondi e si perderebbe tutto.
+      disableModelFallback: true,
       messages: [
         { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
         {

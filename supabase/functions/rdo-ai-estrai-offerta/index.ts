@@ -230,7 +230,7 @@ Deno.serve(async (req) => {
           ],
         },
       ],
-      params: { temperature: 0, max_tokens: 12000 },
+      params: { temperature: 0, max_tokens: 12000, timeoutMs: 110_000 },
       responseFormat: { type: "json_object" },
       companyId: rs.company_id,
       userId,
@@ -258,6 +258,7 @@ Deno.serve(async (req) => {
         aliquota_iva: num(r.aliquota_iva) ?? 22,
         disponibile: r.disponibile !== false,
         confidenza: dubbio ? Math.min(50, confidenza) : confidenza,
+        dubbio,
         nota: [dubbio, r.nota].filter(Boolean).join(" ") || null,
       };
     });

@@ -272,6 +272,7 @@ async function buildParserInvocation(
     fileSize?: number;
     mimeType?: string;
     hint?: string;
+    tempoMs: number;
   },
 ): Promise<ParserInvocation | null> {
   const resolvedFileName = params.fileName ?? params.storagePath.split("/").pop() ?? "documento";
@@ -357,7 +358,8 @@ async function buildParserInvocation(
         if (!listinoStoragePath.startsWith(`${params.userId}/`)) return null;
         return {
           functionName: params.parserName,
-          body: { storage_path: listinoStoragePath, object_type: "product" },
+          // Il gateway conta 150 secondi da quando è partita l'analisi, non da quando parte il lettore.
+          body: { storage_path: listinoStoragePath, object_type: "product", tempo_ms: params.tempoMs },
         };
       }
 
@@ -380,6 +382,16 @@ async function buildParserInvocation(
   }
 }
 
+/** Le pagine o le fasce che il lettore dichiara di non aver letto per intero; `null` se ha letto tutto. */
+function parteNonLetta(res: AnyRecord): string | null {
+  const l = (res.lettura ?? {}) as { pagine_mancanti?: number[]; pagine_parziali?: number[]; parziale?: boolean };
+  const pagine = [...new Set([...(l.pagine_mancanti ?? []), ...(l.pagine_parziali ?? [])])].sort((a, b) => a - b);
+  const fasce = Array.isArray(res.fasce_mancanti) ? res.fasce_mancanti : [];
+  if (pagine.length) return `Lettura incompleta: controlla le pagine ${pagine.join(", ")}.`;
+  if (fasce.length) return `Lettura incompleta: controlla le fasce ${fasce.join(", ")}.`;
+  return l.parziale ? "Lettura incompleta: il documento non è stato letto fino in fondo." : null;
+}
+
 function normalizeParserResult(
   parserName: string,
   parserRes: unknown,
@@ -397,12 +409,14 @@ function normalizeParserResult(
       rows: res.rows ?? [],
       confidence: res.confidence ?? null,
       detected_supplier: res.detected_supplier ?? null,
+      lettura: res.lettura ?? null,
     };
   } else if (parserName === "ai-tabella-finanziamento-extract") {
     extracted = {
       rows: res.rows ?? [],
       detected: res.detected ?? null,
       confidence: res.confidence ?? null,
+      fasce_mancanti: res.fasce_mancanti ?? [],
     };
   } else {
     extracted = res;
@@ -735,6 +749,7 @@ serve(async (req) => {
           fileSize: letto.size,
           mimeType: resolvedMimeType,
           hint,
+          tempoMs: 130_000 - (Date.now() - t0),
         });
 
         if (!invocation) {
@@ -773,6 +788,12 @@ serve(async (req) => {
           } else if (parserRes && typeof parserRes === "object") {
             structuredFields = normalizeParserResult(invocation.functionName, parserRes, invocation.metadata);
             parserUsed = invocation.functionName;
+            // Monca si mostra, ma non si salva come riuscita: rimandare lo stesso file la ridarebbe uguale per sempre.
+            const manca = parteNonLetta(parserRes as AnyRecord);
+            if (manca) {
+              parserFallito = true;
+              parserWarnings.push({ code: "parser_partial", severity: "warn", message: manca });
+            }
           }
         }
       } catch (e) {
@@ -811,7 +832,7 @@ serve(async (req) => {
         structured_fields: structuredFields,
         validation_warnings: warnings,
         status: stato.salvato,
-        error_message: parserFallito ? (parserWarnings.find((w) => w.code === "parser_failed" || w.code === "parser_exception")?.message ?? null) : null,
+        error_message: parserFallito ? (parserWarnings.find((w) => w.code === "parser_failed" || w.code === "parser_partial" || w.code === "parser_exception")?.message ?? null) : null,
         pages_count: pageCount,
         processing_time_ms: processingMs,
         cost_eur: costEur,

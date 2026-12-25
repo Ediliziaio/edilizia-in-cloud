@@ -39,7 +39,9 @@ export function valoriAssenti(valori: ValoreLetto[], testo: string): ValoreLetto
 }
 
 /** Il testo di TUTTE le pagine, o `null`: con una pagina fotografata un numero assente non prova niente. */
-export async function testoPerControllo(bytes: Uint8Array): Promise<string | null> {
+export async function testoPerControllo(bytes: Uint8Array, pagine?: number | null): Promise<string | null> {
+  // Oltre il tetto il testo non sarebbe completo: inutile leggerne una parte e buttarla.
+  if (pagine && pagine > MAX_PAGINE_TESTO) return null;
   try {
     const e = await estraiPagineTestoTabella(bytes, MAX_PAGINE_TESTO, 400_000);
     if (!e.pagine.length || e.illeggibili.length || e.ispezionate !== e.totale) return null;

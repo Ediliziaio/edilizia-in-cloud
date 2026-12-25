@@ -43,6 +43,8 @@ interface ExtractPayload {
   storage_path: string;
   object_type?: "product" | "tariffa";
   max_pages?: number;
+  /** Chi chiama da un'altra funzione ha già consumato parte dei 150 secondi: può solo accorciare. */
+  tempo_ms?: number;
 }
 
 // Prezzi (USD) GPT-4o @ Apr 2026
@@ -97,12 +99,12 @@ REGOLE:
 - Rispondi SOLO con JSON valido. Nessun testo aggiuntivo.`;
 
 /** Prezzi che nel PDF non ci sono, codici con due prezzi, articoli senza prezzo: si vedono senza AI. */
-async function controllaListino(rows: Array<Record<string, unknown>>, bytes: Uint8Array): Promise<ControlliRighe> {
+async function controllaListino(rows: Array<Record<string, unknown>>, bytes: Uint8Array, pagine: number | null): Promise<ControlliRighe> {
   const nome = (r: Record<string, unknown>) => String(r.code || r.name || r.nome || "?").slice(0, 60);
   const prezziDi = (r: Record<string, unknown>) =>
     [r.base_price, r.list_price, r.cost, r.costo_orario, r.prezzo_orario].map(num).filter((n): n is number => n !== null && n !== 0);
   const valori: ValoreLetto[] = rows.flatMap((r) => [...new Set(prezziDi(r))].map((valore) => ({ riga: nome(r), valore })));
-  const testo = valori.length ? await testoPerControllo(bytes) : null;
+  const testo = valori.length ? await testoPerControllo(bytes, pagine) : null;
   const perCodice = new Map<string, Set<number | null>>();
   for (const r of rows) {
     const codice = String(r.code ?? "").trim();
@@ -122,6 +124,7 @@ async function leggiListino(
   supabaseAdmin: any,
   companyId: string | null,
   userId: string | null,
+  durataMs: number,
 ) {
   const { aiOcrComplete: aiRouterComplete } = await import("../_shared/modelloOcr.ts");
   // L'impronta è del contenuto: il percorso cambia a ogni caricamento dello stesso file.
@@ -131,7 +134,8 @@ async function leggiListino(
     pagine: pdf.pagine,
     pagineBlocco: PAGINE_BLOCCO,
     elenco: "rows",
-    parallelo: 6,
+    parallelo: Math.min(6, pdf.insieme),
+    durataMs,
     leggi: async (b) => await aiRouterComplete({
       supabase: supabaseAdmin,
       taskKey: "listino_extract",
@@ -162,7 +166,7 @@ async function leggiListino(
     rows,
     confidence: confidenze.length ? confidenze.reduce((s, n) => s + n, 0) / confidenze.length : 0,
     detected_supplier: esito.blocchi.map((b) => b.dati.detected_supplier).find((v): v is string => typeof v === "string" && !!v.trim()) ?? null,
-    lettura: { ...riepilogoLettura(esito), controlli: await controllaListino(rows, bytes) },
+    lettura: { ...riepilogoLettura(esito), controlli: await controllaListino(rows, bytes, pdf.pagine) },
     tokensIn: token.prompt,
     tokensOut: token.risposta,
   };
@@ -242,7 +246,8 @@ serve(async (req: Request) => {
       return errorResponse("storage_path non valido", 400, corsHeaders);
     }
 
-    const extracted = await leggiListino(await downloadPdf(supabaseAdmin, storagePath), objectType, supabaseAdmin, companyId, userId);
+    const extracted = await leggiListino(await downloadPdf(supabaseAdmin, storagePath), objectType, supabaseAdmin, companyId, userId,
+      Math.min(130_000, Math.max(30_000, Number(body.tempo_ms) || 130_000)));
     const costCents = estimateCostCents(extracted.tokensIn, extracted.tokensOut);
 
     await logAiUsage(

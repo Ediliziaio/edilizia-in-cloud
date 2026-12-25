@@ -20,13 +20,16 @@ it("se manca più di metà dei valori il testo non è affidabile: non accusa la 
   expect(valoriAssenti([], "")).toEqual([]);
 });
 
-it("legge il testo di un PDF vero; un file rovinato vale «nessun controllo»", async () => {
+it("legge il testo di un PDF vero; un file rovinato vale «nessun controllo»", { timeout: 60_000 }, async () => {
   const pdf = new jsPDF();
   pdf.text("Cemento 32.5 sacco 1.234,50", 10, 20);
   pdf.text("Condizioni di vendita: consegna franco cantiere, pagamento a trenta giorni fine mese.", 10, 30);
+  // Il lettore si ferma dopo 8 secondi, caricamento dei moduli compreso: su un computer carico il primo giro serve solo a caricarli.
+  await testoPerControllo(new Uint8Array(pdf.output("arraybuffer")));
   const testo = await testoPerControllo(new Uint8Array(pdf.output("arraybuffer")));
   expect(valoriAssenti([v(1234.5), v(32.5), v(7)], testo!)).toEqual([v(7)]);
   expect(await testoPerControllo(new Uint8Array([1, 2, 3]))).toBeNull();
+  expect(await testoPerControllo(new Uint8Array(pdf.output("arraybuffer")), 21)).toBeNull();
 });
 
 it("codice fiscale e partita IVA: una cifra sbagliata si vede, vuoto ed estero no", () => {

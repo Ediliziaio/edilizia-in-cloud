@@ -474,3 +474,7 @@ I valori sono nella migrazione `20290417120100_ai_ricarico_per_compito_prezzi.sq
     Riscrivere a mano è una chiamata nuova, e si paga.
   - Nessuna riga in `ai_ricarico_compito`: prende la riga `default` (3×). Se diventa frequente,
     si guarda `ai_ricarico_anteprima(30)` e si decide un prezzo suo.
+
+**Letture a blocchi, ripetizioni (25/12/2026).** `leggiAPagine` ripete un blocco solo se il provider l'ha rifiutato
+subito (429, 5xx, rete), mai dopo un tempo scaduto: la prima lettura potrebbe essere già stata pagata. Chi chiede
+risposte lunghe passa `timeoutMs`: senza, il router chiude a 30 secondi e ripete (`tempiLettureAi.test.ts`).

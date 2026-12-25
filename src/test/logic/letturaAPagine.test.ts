@@ -10,6 +10,7 @@ import {
 const ok = (rows: unknown[], altro = {}) => ({ content: JSON.stringify({ rows, ...altro }), rawResponse: { choices: [{ finish_reason: "stop" }] } });
 const tagliata = (content = '{"rows":[{"n":1},{"n":') => ({ content, rawResponse: { choices: [{ finish_reason: "length" }] } });
 const errore = (nome: string, messaggio = "x") => Object.assign(new Error(messaggio), { name: nome });
+const router = (error: string) => Object.assign(errore("AiRouterError"), { attempts: [{ model: "m", error }] });
 const pagine = (b: BloccoPagine) => Array.from({ length: b.al! - b.dal! + 1 }, (_, i) => ({ n: b.dal! + i }));
 const n = (e: Awaited<ReturnType<typeof leggiAPagine>>) => righeLette(e, "rows").map((r) => r.n);
 
@@ -41,17 +42,32 @@ describe("lettura a blocchi di pagine", () => {
   it("un intoppo del provider si ritenta una volta, poi le pagine sono dichiarate mancanti", async () => {
     let cadute = 0;
     const passa = await leggiAPagine({ pagine: 4, pagineBlocco: 2, elenco: "rows",
-      leggi: async (b) => { if (b.dal === 3 && cadute++ === 0) throw errore("AiRouterError"); return ok(pagine(b)); } });
+      leggi: async (b) => { if (b.dal === 3 && cadute++ === 0) throw router("OpenRouter 503: overloaded"); return ok(pagine(b)); } });
     expect(n(passa)).toEqual([1, 2, 3, 4]);
     const manca = await leggiAPagine({ pagine: 4, pagineBlocco: 2, elenco: "rows",
-      leggi: async (b) => { if (b.dal === 3) throw errore("AiRouterError"); return ok(pagine(b)); } });
+      leggi: async (b) => { if (b.dal === 3) throw router("OpenRouter 429: rate"); return ok(pagine(b)); } });
     expect(manca.pagineMancanti).toEqual([3, 4]);
   });
 
   it("anche un documento corto ha il suo secondo tentativo, uno solo", async () => {
-    const leggi = vi.fn(async (_: BloccoPagine) => { throw errore("AiRouterError"); });
+    const leggi = vi.fn(async (_: BloccoPagine) => { throw router("OpenRouter network error: reset"); });
     await expect(leggiAPagine({ pagine: null, pagineBlocco: 3, elenco: "rows", leggi })).rejects.toMatchObject({ name: "AiRouterError" });
     expect(leggi.mock.calls.map(([b]) => b.suffisso)).toEqual(["", ":r1"]);
+  });
+
+  it.each(["OpenRouter timeout (>100s) — modello m non risponde", "OpenRouter 504: gateway", "OpenRouter 400: bad request", "Empty content from model"])(
+    "non si ripete, e non si paga due volte, dopo: %s", async (motivo) => {
+      const leggi = vi.fn(async (b: BloccoPagine) => { if (b.dal === 3) throw router(motivo); return ok(pagine(b)); });
+      const e = await leggiAPagine({ pagine: 4, pagineBlocco: 2, elenco: "rows", leggi });
+      expect(leggi).toHaveBeenCalledTimes(2);
+      expect(e.pagineMancanti).toEqual([3, 4]);
+    });
+
+  it("un JSON senza elenco è una pagina non letta; il nome alternativo dell'elenco vale", async () => {
+    const e = await leggiAPagine({ pagine: 3, pagineBlocco: 1, elenco: "rows", alternativa: "movimenti",
+      leggi: async (b) => b.dal === 2 ? { content: '{"error":"illeggibile"}' } : b.dal === 3 ? { content: '{"movimenti":[{"n":3}]}' } : ok(pagine(b)) });
+    expect(n(e)).toEqual([1, 3]);
+    expect(e.pagineMancanti).toEqual([2]);
   });
 
   it("un esito incerto non si ripete: potrebbe essere già stato pagato", async () => {
@@ -99,6 +115,7 @@ describe("lettura a blocchi di pagine", () => {
     for (let i = 1; i <= 5; i++) pdf.addPage([100 * i, 100]);
     const p = await preparaPdfAPagine(await pdf.save(), 2);
     expect(p.pagine).toBe(5);
+    expect(p.insieme).toBeGreaterThan(6);
     const parte = await PDFDocument.load(base64ToBytes(await p.parte(3, 4)));
     expect(parte.getPages().map((x) => x.getWidth())).toEqual([300, 400]);
     expect((await preparaPdfAPagine(new Uint8Array([1, 2, 3]), 2)).pagine).toBeNull();

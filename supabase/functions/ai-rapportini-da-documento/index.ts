@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         { role: "user", content: contenuto as any },
       ],
-      params: { temperature: 0.05, max_tokens: 14000 },
+      params: { temperature: 0.05, max_tokens: 14000, timeoutMs: 110_000 },
       responseFormat: { type: "json_object" },
       companyId: company_id,
       userId,

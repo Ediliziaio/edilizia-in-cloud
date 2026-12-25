@@ -80,9 +80,13 @@ export function righeComplete(testo: string, elenco: string): unknown[] {
   return righe;
 }
 
-function datiElenco(testo: string, elenco: string): Dati | null {
+/** Un JSON senza l'elenco (`{"error":"…"}`) non è una pagina vuota: è una pagina non letta. */
+function datiElenco(testo: string, elenco: string, alternativa?: string): Dati | null {
   const oggetto = leggiJsonDalModello(testo);
-  if (oggetto) return oggetto;
+  if (oggetto) {
+    const righe = [oggetto[elenco], alternativa ? oggetto[alternativa] : null].find(Array.isArray);
+    return righe ? { ...oggetto, [elenco]: righe } : null;
+  }
   try {
     const v: unknown = JSON.parse(testo.replace(/^\s*```(?:json)?|```\s*$/gi, "").trim());
     return Array.isArray(v) ? { [elenco]: v } : null;
@@ -112,10 +116,23 @@ export interface EsitoAPagine<T> {
 
 const TEMPO_MINIMO_MS = 20_000;
 
+/**
+ * Si ripete solo ciò che il provider ha rifiutato subito: troppe richieste, servizio giù, rete.
+ * Dopo un tempo scaduto la lettura può essere già stata fatta (e pagata); un 400 non cambia riprovando.
+ */
+function intoppoPasseggero(e: unknown): boolean {
+  if (!(e instanceof Error) || e.name !== "AiRouterError") return false;
+  const tentativi = (e as Error & { attempts?: Array<{ error: string }> }).attempts ?? [];
+  const ultimo = tentativi[tentativi.length - 1]?.error ?? "";
+  return /^OpenRouter (?:429|50[0-3]|529)\b|^OpenRouter network error|^OpenRouter error: .*(?:rate|overload|temporar|unavailable)/i.test(ultimo);
+}
+
 export async function leggiAPagine<T extends RispostaLettura>(o: {
   pagine: number | null;
   pagineBlocco: number;
   elenco: string;
+  /** Altro nome con cui il modello a volte chiama lo stesso elenco. */
+  alternativa?: string;
   leggi: (b: BloccoPagine) => Promise<T>;
   contesto?: (dati: Dati) => string | null;
   parallelo?: number;
@@ -150,12 +167,11 @@ export async function leggiAPagine<T extends RispostaLettura>(o: {
     } catch (e) {
       errore ??= e;
       if (bloccoAiPerUtente(e)) { fermo = true; errore = e; return manca(dal, al); }
-      // Un intoppo del provider non deve costare le pagine del blocco (con `timeoutMs` il router fa un tentativo solo). Un esito incerto invece non si ripete.
-      const ripetibile = !ritento && e instanceof Error && e.name === "AiRouterError";
-      return ripetibile ? leggiBlocco(dal, al, true) : manca(dal, al);
+      // Con `timeoutMs` il router fa un tentativo solo per modello: chi chiama tiene spenti i modelli di riserva, o i tempi si sommano.
+      return !ritento && intoppoPasseggero(e) ? leggiBlocco(dal, al, true) : manca(dal, al);
     }
     esito.risposte.push(risposta);
-    const dati = datiElenco(risposta.content, o.elenco);
+    const dati = datiElenco(risposta.content, o.elenco, o.alternativa);
     if (dati) {
       esito.blocchi.push({ dal, al, dati });
       return;
@@ -221,6 +237,9 @@ export const sommaToken = (risposte: RispostaLettura[]) => ({
   totale: risposte.reduce((s, r) => s + (r.totalTokens ?? 0), 0),
 });
 
+/** Caratteri base64 in volo insieme: la funzione ha 256 MB in tutto, PDF aperto compreso. */
+const MEMORIA_BLOCCHI = 24_000_000;
+
 /**
  * Le parti di un PDF, aperto una volta sola: riaprirlo a ogni blocco consuma la CPU della funzione.
  * `pagine` è null se il PDF non si divide (protetto, rovinato): allora si legge intero, come prima.
@@ -228,11 +247,13 @@ export const sommaToken = (risposte: RispostaLettura[]) => ({
 export async function preparaPdfAPagine(bytes: Uint8Array, pagineBlocco: number): Promise<{
   pagine: number | null;
   parte: (dal: number | null, al: number | null) => Promise<string>;
+  /** Quanti blocchi tenere in memoria insieme: le immagini comuni a tutte le pagine si ricopiano in ognuno. */
+  insieme: number;
 }> {
   let intero: string | null = null;
   const tutto = () => (intero ??= bytesToBase64(bytes));
   const pagine = await contaPaginePdfCompleto(bytes);
-  if (!pagine || pagine < 2) return { pagine, parte: async () => tutto() };
+  if (!pagine || pagine < 2) return { pagine, parte: async () => tutto(), insieme: 1 };
   try {
     // eslint-disable-next-line @typescript-eslint/ban-ts-comment
     // @ts-ignore -- URL Deno valido nel server, alias locale nei test frontend
@@ -248,11 +269,12 @@ export async function preparaPdfAPagine(bytes: Uint8Array, pagineBlocco: number)
     const primo = pagine > pagineBlocco ? await estrai(1, Math.min(pagineBlocco, pagine)) : null;
     return {
       pagine,
+      insieme: Math.max(1, Math.floor(MEMORIA_BLOCCHI / (primo?.length ?? 1))),
       parte: async (dal, al) => dal === null || al === null ? tutto()
         : primo && dal === 1 && al === Math.min(pagineBlocco, pagine) ? primo : await estrai(dal, al),
     };
   } catch {
-    return { pagine: null, parte: async () => tutto() };
+    return { pagine: null, parte: async () => tutto(), insieme: 1 };
   }
 }
 

@@ -165,7 +165,7 @@ async function callOpenAIChunk(
       },
     ],
     // Il tetto non si paga: si pagano i token scritti. Con 6000 una fascia fitta si interrompeva.
-    params: { temperature: 0.1, max_tokens: 12000 },
+    params: { temperature: 0.1, max_tokens: 12000, timeoutMs: 100_000 },
     responseFormat: { type: "json_object" },
     companyId: companyId ?? null,
     userId: userId ?? null,

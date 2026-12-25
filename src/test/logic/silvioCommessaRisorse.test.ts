@@ -305,6 +305,13 @@ describe("4.3 Bozze rosse, mai inviate", () => {
     expect(fr.aree.comunicazione?.["comunicazione.avvio_cliente"]?.nota).toMatch(/Silvio non lo invia/);
   });
 
+  it("i dubbi sull'offerta letta arrivano nell'avviso dell'ordine, col nome della riga", () => {
+    const oda = frammentoDaOfferta({ righe: [{ voce_documento: "Sconto cliente", prezzo_unitario: null, dubbio: "Prezzo negativo: controlla sul documento." }], giorni_consegna: 5 },
+      { id: id(61), rfq_number: null, titolo: null, supplier_id: FORNITORE, fornitore: "Prova" }, { aree: {} } as unknown as Parameters<typeof frammentoDaOfferta>[2])
+      .aree.materiali!["materiali.acquisti"].valore as OdaDelPiano[];
+    expect(oda[0].avviso).toContain("Sconto cliente: Prezzo negativo");
+  });
+
   it("un'offerta collegata alla sua richiesta diventa l'ordine in bozza, coi suoi prezzi e i suoi tempi", () => {
     let piano = fondi(pianoConFasi(FASI), proposteRisorse(pianoConFasi(FASI), contesto())!);
     const altro = id(42);

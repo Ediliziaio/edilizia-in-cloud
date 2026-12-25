@@ -127,6 +127,8 @@ Deno.serve(async (req: Request) => {
       pagine: pdf?.pagine ?? null,
       pagineBlocco: PAGINE_BLOCCO,
       elenco: "transactions",
+      alternativa: "movimenti",
+      parallelo: Math.min(5, pdf?.insieme ?? 1),
       // Le pagine dopo la prima non ripetono l'anno: senza, «12/03» non è una data.
       contesto: (d) => typeof d.periodo === "string" && d.periodo.trim() ? `Periodo dell'estratto conto: ${d.periodo.trim().slice(0, 80)}.` : null,
       leggi: async (b) => {
@@ -157,13 +159,12 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    const grezze = righeLette(esito, "transactions");
-    const { movimenti: transactions, scartate } = movimentiLetti(grezze.length ? grezze : righeLette(esito, "movimenti"));
+    const { movimenti: transactions, scartate } = movimentiLetti(righeLette(esito, "transactions"));
     // Coi soli movimenti di metà documento i saldi non possono tornare: si dice cosa manca, non che i conti sono sbagliati.
     const completa = !esito.pagineMancanti.length && !esito.parziale;
     const quadratura = completa ? quadraturaEstratto(esito.blocchi.map((b) => b.dati), transactions) : null;
     // Se i saldi tornano gli importi sono giusti; altrimenti si cercano nel testo del PDF.
-    const testo = isPdf && file_base64 && transactions.length && !quadratura?.quadra ? await testoPerControllo(base64ToBytes(file_base64)) : null;
+    const testo = isPdf && file_base64 && transactions.length && !quadratura?.quadra ? await testoPerControllo(base64ToBytes(file_base64), pdf?.pagine) : null;
     const assenti = testo ? valoriAssenti(transactions.map((m) => ({ riga: m.description, valore: m.amount })), testo) : null;
     const confidenze = esito.blocchi.map((b) => b.dati.confidenza_estrazione);
 

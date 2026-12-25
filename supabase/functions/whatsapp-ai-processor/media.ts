@@ -338,7 +338,7 @@ export async function leggiFotoOperativa(
             { type: "image_url", image_url: { url: immagine } },
           ] },
         ],
-        params: { temperature: 0.05, max_tokens: 6000 },
+        params: { temperature: 0.05, max_tokens: 6000, timeoutMs: 45_000 },
       });
       const trascrizione = (letto.content ?? "").trim();
       if (trascrizione) {
@@ -366,7 +366,7 @@ export async function leggiFotoOperativa(
             ],
           },
         ],
-        params: { temperature: 0.05, max_tokens: 10000 },
+        params: { temperature: 0.05, max_tokens: 10000, timeoutMs: 70_000 },
         responseFormat: { type: "json_object" },
         companyId: opts.companyId,
         userId: opts.userId,
@@ -479,7 +479,7 @@ export async function leggiDocumentoOperativo(
               parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
             ] },
           ],
-          params: { temperature: 0.05, max_tokens: 6000 },
+          params: { temperature: 0.05, max_tokens: 6000, timeoutMs: 45_000 },
         }).catch((): null => null);
         const trascrizione = (trascritto?.content ?? "").trim();
         if (trascrizione) {
@@ -496,7 +496,7 @@ export async function leggiDocumentoOperativo(
             parteFileDdt({ base64: bytesToBase64(bytes), mime: "application/pdf", fileName: "documento-whatsapp.pdf" }),
           ] },
         ],
-        params: { temperature: 0.05, max_tokens: 10000 }, responseFormat: { type: "json_object" },
+        params: { temperature: 0.05, max_tokens: 10000, timeoutMs: 70_000 }, responseFormat: { type: "json_object" },
       });
       const raw = jsonOErrore(letto);
       const documento = normalizzaDdtLetto(raw);
