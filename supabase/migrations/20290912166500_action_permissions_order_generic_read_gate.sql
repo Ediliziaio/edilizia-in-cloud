@@ -57,6 +57,7 @@ DO $economic_projection$
 DECLARE item record;changed text;normal text;cost_name text;cover_name text;
  saved_path text := current_setting('search_path');
  anchor text:='private.office_visible_order(b.id)';
+ wide text:='(b.company_id=(select private.azienda_commesse_tutte_visibili()) or private.office_visible_order(b.id))';
  gate text:='coalesce((((SELECT public.authorization_orders_read_context())->b.company_id::text)->>''allowed'')::boolean,true)';
 BEGIN
  SELECT p.prosrc,pg_get_functiondef(p.oid) AS definition INTO item FROM pg_proc p
@@ -86,6 +87,9 @@ BEGIN
       ('6eaf6ccace1bb7a24b16801e45cd33c2df76b511edd4cfc2c214f42325e8e6b4',
        '3708ac87c89a43f9de372f6de3698b21d2254250bda2e584fd615acfb894f22b'),
       ('a4cc66f86b89c8e0b6f9e37f7d515732938d702ea2ae4fb647460107d0eb4c45',
+       'a6462386c27bbac22c30af14a116d7cb59c61cf432c202176a017763e0fa8550'),
+      -- Ore e rate lette una volta sola (20300130100600, in produzione dal 25/12/2026): stesso filtro, stessa vista di sopra.
+      ('54b44dd64e59a98f12725249d795b989a64965a2b7137514b87a436d26f366c9',
        'a6462386c27bbac22c30af14a116d7cb59c61cf432c202176a017763e0fa8550')
     ) reviewed(projection_hash,view_hash)
     WHERE reviewed.projection_hash = encode(sha256(convert_to(normal,'UTF8')),'hex')
@@ -97,6 +101,11 @@ BEGIN
   ELSIF md5(normal) IS DISTINCT FROM '5e527c85e52a7a15fa31bc8986ade943' THEN
    RAISE EXCEPTION 'Sorgente espansa della proiezione economica commesse cambiata.';END IF;
  END IF;
+ -- Dopo 20300130100600 la visibilità è «(tutta l'azienda OR questa commessa)»: il divieto va FUORI dalla
+ -- parentesi, altrimenti chi vede tutte le commesse lo scavalcherebbe.
+ IF position(wide in item.prosrc)>0 THEN anchor:=wide;
+ ELSIF position('azienda_commesse_tutte_visibili' in item.prosrc)>0 THEN
+  RAISE EXCEPTION 'Visibilità della proiezione economica commesse cambiata.';END IF;
  changed:=replace(item.prosrc,anchor,anchor||' AND '||gate);
  EXECUTE replace(item.definition,item.prosrc,changed);
 END $economic_projection$;
