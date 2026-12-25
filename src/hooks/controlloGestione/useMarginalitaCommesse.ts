@@ -26,6 +26,62 @@ import { normalizeMarginalitaCommesse, type MarginalitaCommesseResult } from "..
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
+/** La lettura della pagina, usata anche dai file scaricati: stessi numeri in tutti e due i posti. */
+export async function leggiMarginalitaCommesse(
+  companyId: string, anno: number | null, statusFilter: string | null, signal: AbortSignal = new AbortController().signal,
+): Promise<MarginalitaCommesseResult> {
+  const [{ data, error }, pesoLetto] = await Promise.all([
+    cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }, signal),
+    supabase.from("company_fasi_settings").select("peso_media").eq("company_id", companyId).abortSignal(signal).maybeSingle(),
+  ]);
+  signal.throwIfAborted();
+  if (error) throw error;
+  if (!data) throw new Error("Marginalità non disponibile.");
+  const result = data;
+  // La RPC risponde per l'azienda della sessione sul server. Se nel frattempo
+  // l'azienda scelta è cambiata (super admin, più aziende), i numeri sarebbero
+  // di un'altra azienda salvati sotto questa: meglio un errore e un nuovo tentativo.
+  if (result?.meta?.company_id && result.meta.company_id !== companyId)
+    throw new Error("I dati sono arrivati per un'altra azienda: riprova tra un attimo.");
+  const righe = result.righe ?? [];
+  const ids = righe.map((r) => r.id);
+
+  const labById = new Map<string, { costo: number; ore: number }>();
+  const avanzamento = new Map<string, number>();
+  if (pesoLetto.error) throw pesoLetto.error;
+  const peso = pesoMediaValido(pesoLetto.data?.peso_media);
+  const ore = await oreCommesse(companyId, ids, signal);
+  // A blocchi di id e a pagine di righe: PostgREST taglia a mille righe
+  // anche dentro un blocco.
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    // Prima del rilascio SQL il campo è assente. Un null esplicito, invece,
+    // va rispettato senza tentare una seconda lettura dei costi.
+    const mancanti: string[] = [];
+    for (const r of righe.slice(i, i + 50)) {
+      if (r.costo_manodopera === undefined) mancanti.push(r.id);
+      else labById.set(r.id, { costo: Number(r.costo_manodopera ?? 0), ore: 0 });
+    }
+    const [costi, fasi] = await Promise.all([
+      mancanti.length ? leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(mancanti, {
+        companyId: companyId, colonne: "id,costo_manodopera", signal,
+      }) : [],
+      peso === "uguale"
+        ? allPaymentRows<FaseAvanzamento & { id: string }>((from, to) =>
+            db.from("order_work_phases").select("id,order_id,status,percentuale").in("order_id", chunk).order("id").abortSignal(signal).range(from, to))
+        : Promise.resolve([] as (FaseAvanzamento & { id: string })[]),
+    ]);
+    for (const v of costi) labById.set(v.id, { costo: Number(v.costo_manodopera ?? 0), ore: 0 });
+    for (const [orderId, pct] of avanzamentoMedioFasi(fasi)) avanzamento.set(orderId, pct);
+  }
+  for (const [id, oreLavorate] of ore) labById.set(id, { costo: labById.get(id)?.costo ?? 0, ore: oreLavorate });
+  const conAvanzamento: MarginalitaCommesseResult = {
+    ...result,
+    righe: righe.map((r) => (avanzamento.has(r.id) ? { ...r, pct_avanzamento: avanzamento.get(r.id)! } : r)),
+  };
+  return normalizeMarginalitaCommesse(conAvanzamento, labById);
+}
+
 export function useMarginalitaCommesse(
   anno: number | null = null,
   statusFilter: string | null = null,
@@ -35,58 +91,7 @@ export function useMarginalitaCommesse(
   return useQuery({
     queryKey: ["cg", "commesse", anno, statusFilter, "reconciled-v2", companyId],
     enabled: enabled && !!companyId,
-    queryFn: async ({ signal }): Promise<MarginalitaCommesseResult> => {
-      const [{ data, error }, pesoLetto] = await Promise.all([
-        cgRpc<MarginalitaCommesseResult>("cg_get_marginalita_commesse_safe", { p_anno: anno, p_status_filter: statusFilter }, signal),
-        supabase.from("company_fasi_settings").select("peso_media").eq("company_id", companyId!).abortSignal(signal).maybeSingle(),
-      ]);
-      signal.throwIfAborted();
-      if (error) throw error;
-      if (!data) throw new Error("Marginalità non disponibile.");
-      const result = data;
-      // La RPC risponde per l'azienda della sessione sul server. Se nel frattempo
-      // l'azienda scelta è cambiata (super admin, più aziende), i numeri sarebbero
-      // di un'altra azienda salvati sotto questa: meglio un errore e un nuovo tentativo.
-      if (result?.meta?.company_id && result.meta.company_id !== companyId)
-        throw new Error("I dati sono arrivati per un'altra azienda: riprova tra un attimo.");
-      const righe = result.righe ?? [];
-      const ids = righe.map((r) => r.id);
-
-      const labById = new Map<string, { costo: number; ore: number }>();
-      const avanzamento = new Map<string, number>();
-      if (pesoLetto.error) throw pesoLetto.error;
-      const peso = pesoMediaValido(pesoLetto.data?.peso_media);
-      const ore = await oreCommesse(companyId!, ids, signal);
-      // A blocchi di id e a pagine di righe: PostgREST taglia a mille righe
-      // anche dentro un blocco.
-      for (let i = 0; i < ids.length; i += 50) {
-        const chunk = ids.slice(i, i + 50);
-        // Prima del rilascio SQL il campo è assente. Un null esplicito, invece,
-        // va rispettato senza tentare una seconda lettura dei costi.
-        const mancanti: string[] = [];
-        for (const r of righe.slice(i, i + 50)) {
-          if (r.costo_manodopera === undefined) mancanti.push(r.id);
-          else labById.set(r.id, { costo: Number(r.costo_manodopera ?? 0), ore: 0 });
-        }
-        const [costi, fasi] = await Promise.all([
-          mancanti.length ? leggiEconomiaCommesse<{ id: string; costo_manodopera: number | string | null }>(mancanti, {
-            companyId: companyId!, colonne: "id,costo_manodopera", signal,
-          }) : [],
-          peso === "uguale"
-            ? allPaymentRows<FaseAvanzamento & { id: string }>((from, to) =>
-                db.from("order_work_phases").select("id,order_id,status,percentuale").in("order_id", chunk).order("id").abortSignal(signal).range(from, to))
-            : Promise.resolve([] as (FaseAvanzamento & { id: string })[]),
-        ]);
-        for (const v of costi) labById.set(v.id, { costo: Number(v.costo_manodopera ?? 0), ore: 0 });
-        for (const [orderId, pct] of avanzamentoMedioFasi(fasi)) avanzamento.set(orderId, pct);
-      }
-      for (const [id, oreLavorate] of ore) labById.set(id, { costo: labById.get(id)?.costo ?? 0, ore: oreLavorate });
-      const conAvanzamento: MarginalitaCommesseResult = {
-        ...result,
-        righe: righe.map((r) => (avanzamento.has(r.id) ? { ...r, pct_avanzamento: avanzamento.get(r.id)! } : r)),
-      };
-      return normalizeMarginalitaCommesse(conAvanzamento, labById);
-    },
+    queryFn: ({ signal }) => leggiMarginalitaCommesse(companyId!, anno, statusFilter, signal),
     staleTime: 60_000,
   });
 }

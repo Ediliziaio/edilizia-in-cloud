@@ -22,6 +22,21 @@ export function costiTotali(voci: VoceCE[]): number {
   return somma(CODICI_COSTO) - somma(CODICI_IN_MENO);
 }
 
+/**
+ * Ricavi e costi di un mese per il controllo della copertura (Verifica costi). Dalla serie classificata
+ * si prendono solo i costi variabili; i fissi sono tutto il resto del conto economico del mese, come nel
+ * pareggio. `da_classificare` dice quanta parte dei fissi è lì solo perché non ha ancora una voce.
+ */
+export function meseCompleto(costiVariabili: number, voci: VoceCE[]) {
+  const variabili = Number(costiVariabili) || 0;
+  return {
+    ricavi: valoreVoce(voci, "01"),
+    costi_var: variabili,
+    costi_fissi: Math.round((costiTotali(voci) - variabili) * 100) / 100,
+    da_classificare: valoreVoce(voci, CODICE_NON_CLASSIFICATI),
+  };
+}
+
 export interface MeseRicaviCosti {
   mese: number;
   ricavi: number;

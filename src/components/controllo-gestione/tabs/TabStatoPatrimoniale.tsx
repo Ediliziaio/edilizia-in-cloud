@@ -16,8 +16,7 @@ import { formatCurrency, formatDate } from "@/lib/formatters";
 import { Link } from "react-router-dom";
 import { indiziQuadratura, vociSenzaFonte } from "@/lib/controlloGestione/statoPatrimoniale";
 import { cn } from "@/lib/utils";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { indiciForti, type Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { Printer } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
@@ -57,8 +56,7 @@ export function TabStatoPatrimoniale({ anno }: TabStatoPatrimonialeProps) {
         {ViewSwitcher}
         <div className="flex items-center gap-2">
           <SPStampaButton anno={anno} />
-          <SPExportButton anno={anno} />
-          <EsportaMenu anno={anno} sezioni={["sp"]} titolo="Stato patrimoniale" />
+          {vista === "anno" && <EsportaMenu anno={anno} sezioni={["sp"]} titolo="Stato patrimoniale" />}
         </div>
       </div>
       {vista === "anno" ? (
@@ -123,79 +121,6 @@ function SPStampaButton({ anno }: { anno: number }) {
         />
       )}
     </>
-  );
-}
-
-function SPExportButton({ anno }: { anno: number }) {
-  const sp = useStatoPatrimoniale(anno);
-  if (!sp.data) return null;
-  const { attivo, passivo } = sp.data;
-
-  const formatRows = () => {
-    const rows: { codice: string; label: string; valore: number; tipo: string }[] = [];
-    // ATTIVO
-    rows.push({ codice: "A", label: "ATTIVO", valore: 0, tipo: "subtot_grasso" });
-    rows.push({ codice: "01", label: "Imm. immateriali", valore: attivo.imm_immateriali, tipo: "voce" });
-    rows.push({ codice: "02", label: "Imm. materiali", valore: attivo.imm_materiali, tipo: "voce" });
-    rows.push({ codice: "03", label: "Imm. finanziarie", valore: attivo.imm_finanziarie, tipo: "voce" });
-    rows.push({ codice: "AF", label: "Attivo fisso TOT", valore: attivo.attivo_fisso, tipo: "subtot" });
-    rows.push({ codice: "04", label: "Rimanenze", valore: attivo.rimanenze, tipo: "voce" });
-    rows.push({ codice: "04b", label: "Lavori in corso", valore: attivo.lavori_in_corso ?? 0, tipo: "voce" });
-    rows.push({ codice: "05", label: "Crediti clienti", valore: attivo.crediti_clienti, tipo: "voce" });
-    rows.push({ codice: "06", label: "Crediti tributari", valore: attivo.crediti_tributari, tipo: "voce" });
-    rows.push({ codice: "07", label: "Anticipi fornitori", valore: attivo.anticipi_fornitori, tipo: "voce" });
-    rows.push({ codice: "LD", label: "Liq. differite TOT", valore: attivo.liquidita_differite, tipo: "subtot" });
-    rows.push({ codice: "08", label: "Cassa", valore: attivo.cassa, tipo: "voce" });
-    rows.push({ codice: "09", label: "Banche +", valore: attivo.banche_positive, tipo: "voce" });
-    rows.push({ codice: "LI", label: "Liq. immediate TOT", valore: attivo.liquidita_immediate, tipo: "subtot" });
-    rows.push({ codice: "AC", label: "Attivo Circ. TOT", valore: attivo.attivo_circolante, tipo: "subtot" });
-    rows.push({ codice: "TA", label: "TOTALE ATTIVO", valore: attivo.totale, tipo: "subtot_grasso" });
-    // PASSIVO
-    rows.push({ codice: "P", label: "PASSIVO", valore: 0, tipo: "subtot_grasso" });
-    rows.push({ codice: "10", label: "Capitale", valore: passivo.capitale_sociale, tipo: "voce" });
-    rows.push({ codice: "11", label: "Riserve", valore: passivo.riserve, tipo: "voce" });
-    rows.push({ codice: "12", label: "Utile esercizio", valore: passivo.utile_esercizio, tipo: "voce" });
-    rows.push({ codice: "MP", label: "Mezzi propri TOT", valore: passivo.mezzi_propri, tipo: "subtot" });
-    rows.push({ codice: "13", label: "TFR", valore: passivo.fondo_tfr, tipo: "voce" });
-    rows.push({ codice: "14", label: "Fondi rischi", valore: passivo.fondi_rischi, tipo: "voce" });
-    rows.push({ codice: "15", label: "Mutui oltre 12 mesi", valore: passivo.mutui_mlt, tipo: "voce" });
-    rows.push({ codice: "PC", label: "Pas. Consol. TOT", valore: passivo.pas_consolidato, tipo: "subtot" });
-    rows.push({ codice: "16", label: "Banche -", valore: passivo.banche_negative, tipo: "voce" });
-    rows.push({ codice: "16b", label: "Mutui entro 12 mesi", valore: passivo.mutui_breve ?? 0, tipo: "voce" });
-    rows.push({ codice: "17", label: "Debiti forn.", valore: passivo.debiti_fornitori, tipo: "voce" });
-    rows.push({ codice: "18", label: "Debiti trib.", valore: passivo.debiti_tributari, tipo: "voce" });
-    rows.push({ codice: "19", label: "Debiti pers.", valore: passivo.debiti_personale, tipo: "voce" });
-    rows.push({ codice: "20", label: "Debiti prev.", valore: passivo.debiti_previdenziali, tipo: "voce" });
-    rows.push({ codice: "PR", label: "Pas. Corrente TOT", valore: passivo.pas_corrente, tipo: "subtot" });
-    rows.push({ codice: "TP", label: "TOTALE PASSIVO", valore: passivo.totale, tipo: "subtot_grasso" });
-    return rows;
-  };
-
-  return (
-    <ExportButton
-      onExport={async () => {
-        await exportXlsx({
-          filename: `stato_patrimoniale_${anno}.xlsx`,
-          brand: { title: "Stato Patrimoniale Riclassificato", subtitle: `Esercizio ${anno}` },
-          sheets: [{
-            name: `SP ${anno}`,
-            columns: [
-              { header: "Cod", key: "codice", width: 6 },
-              { header: "Voce", key: "label", width: 30 },
-              { header: "Importo", key: "valore", width: 18, type: "number" },
-            ],
-            rows: formatRows(),
-            rowStyle: (row) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const t = (row as any).tipo as string;
-              if (t === "subtot_grasso") return "total";
-              if (t === "subtot") return "subtot";
-              return "normal";
-            },
-          }],
-        });
-      }}
-    />
   );
 }
 
@@ -379,11 +304,23 @@ function SPConfrontoView({ anno }: { anno: number }) {
   for (const r of q.data) dataMap.set(r.anno, r.data);
 
   const mancanti = q.data.filter(r => !r.data).map(r => r.anno);
+  const tabelle = (): Tabella[] => ([["impieghi", RIGHE_ATTIVO], ["fonti", RIGHE_PASSIVO]] as const).map(([nome, righe]) => ({
+    titolo: `Stato patrimoniale ${anni[0]}-${anni[2]} · ${nome}`,
+    colonne: ["Voce", ...anni.map((a) => `${a} (€)`), "Variazione sull'anno prima %"],
+    righe: righe.map((r) => {
+      const valori = anni.map((a) => { const sp = dataMap.get(a); return sp ? r.pick(sp) : null; });
+      return [r.label, ...valori, valori[1] === null || valori[2] === null ? null : calcDeltaPct(valori[2], valori[1])];
+    }),
+    forti: indiciForti(righe, (r) => r.livello !== "voce"),
+  }));
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>{t("Confronto Stato Patrimoniale · {da} → {a}", { da: anni[0], a: anni[2] })}</CardTitle>
+          <EsportaMenu anno={anno} sezioni={[]} titolo="Confronto stato patrimoniale" tabelleExtra={tabelle} />
+        </div>
         {mancanti.length > 0 && (
           <div role="alert" className="flex items-center gap-3 text-sm text-orange-800">
             {t("Dati non disponibili per {anniIndisponibili}.", { anniIndisponibili: mancanti.join(", ") })}

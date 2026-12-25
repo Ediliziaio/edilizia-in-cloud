@@ -38,7 +38,7 @@ export function PianoChart({ periodi }: PianoChartProps) {
             axisLine={false}
             tickLine={false}
             tickFormatter={(v: number) => formatEuroBreve(v)}
-            width={84}
+            width={98}
           />
           <YAxis
             yAxisId="right"

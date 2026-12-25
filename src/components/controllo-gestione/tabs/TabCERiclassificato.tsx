@@ -35,12 +35,11 @@ import {
 import { DettaglioVoceMeseSheet } from "@/components/controllo-gestione/ui/DettaglioVoceMeseSheet";
 import { CODICE_NON_CLASSIFICATI, nonClassificati } from "@/lib/controlloGestione/serieMensile";
 import { isDrillDownEnabled } from "@/hooks/controlloGestione/useDettaglioVoceMese";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
 import { Printer } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { htmlContoEconomico } from "@/lib/contabilita/stampaBilancio";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { indiciForti, tabellaCE, tabellaPareggio, type Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { formatNumero, formatPct } from "@/lib/controlloGestione/formatCG";
 import { etichettaVoce, spiegazioneImposte } from "@/lib/controlloGestione/contoEconomico";
 import { useImposte } from "@/hooks/controlloGestione/useImposte";
@@ -282,55 +281,18 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
           <Button variant="outline" size="sm" onClick={() => setStampaCE(htmlCE())}>
             <Printer className="h-4 w-4" />{tr("Stampa")}
           </Button>
-          <EsportaMenu anno={anno} sezioni={["ce", "ce_mensile", "bep", "imposte", "ricavi", "lavori_in_corso"]} titolo="Conto economico" />
-          <ExportButton
-            onExport={async () => {
-              await exportXlsx({
-                filename: `ce_riclassificato_${anno}.xlsx`,
-                brand: { title: "Conto Economico Riclassificato", subtitle: `Esercizio ${anno}` },
-                sheets: [{
-                  name: "Sintesi CFO",
-                  columns: [
-                    { header: "Voce", key: "label", width: 28 },
-                    { header: "Valore", key: "value", width: 26 },
-                    { header: "Nota", key: "note", width: 60 },
-                  ],
-                  rows: [
-                    { label: "Periodo", value: periodoLabel, note: "Periodo selezionato in pagina" },
-                    { label: "Ricavi", value: formatCurrency(ricavi), note: "Ricavi delle vendite" },
-                    { label: "EBITDA", value: formatCurrency(ebitda), note: ebitdaPctPil == null ? "% non disponibile: nessun ricavo" : `${formatPct(ebitdaPctPil)} del valore della produzione` },
-                    { label: "EBIT", value: formatCurrency(ebit), note: ebitPctPil == null ? "% non disponibile: nessun ricavo" : `${formatPct(ebitPctPil)} del valore della produzione` },
-                    { label: "Utile", value: formatCurrency(utile), note: pil !== 0 ? `${formatPct((utile / pil) * 100)} del valore della produzione` : "" },
-                    ...qualityChecks.filter((c) => c.tone !== "ok").map((c) => ({
-                      label: c.label,
-                      value: "Da controllare",
-                      note: c.description,
-                    })),
-                  ],
-                }, {
-                  name: `CE ${anno}`,
-                  columns: [
-                    { header: "Cod", key: "codice", width: 6 },
-                    { header: "Voce", key: "label", width: 35 },
-                    { header: "Importo", key: "valore", width: 16, type: "number" },
-                    { header: "% sui ricavi", key: "pct_disp", width: 12 },
-                  ],
-                  rows: ce.data.voci.map((v) => ({
-                    ...v,
-                    label: etichettaVoce(v.codice, v.label),
-                    pct_disp: pil !== 0 && v.valore !== 0 ? formatPct((v.valore / pil) * 100) : "",
-                  })),
-                  rowStyle: (row) => {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    const t = (row as any).tipo as string;
-                    if (t === "subtot_grasso") return "total";
-                    if (t === "subtot") return "subtot";
-                    return "normal";
-                  },
-                }],
-              });
-            }}
-          />
+          <EsportaMenu anno={anno} sezioni={["ce", "ce_mensile", "bep", "imposte", "ricavi", "lavori_in_corso"]} titolo="Conto economico" tabelleExtra={(): Tabella[] => [{
+            titolo: `Sintesi ${anno} · ${periodoLabel}`,
+            colonne: ["Voce", "Valore", "Nota"],
+            righe: [
+              ["Ricavi (€)", ricavi, "Ricavi delle vendite, IVA esclusa"],
+              ...([["EBITDA (€)", ebitda, ebitdaPctPil], ["EBIT (€)", ebit, ebitPctPil], ["Utile (€)", utile, pil !== 0 ? (utile / pil) * 100 : null]] as const)
+                .map(([nome, valore, pct]) => [nome, valore, pct === null ? "Percentuale non disponibile: nessun ricavo" : `${formatPct(pct)} del valore della produzione`]),
+              ...qualityChecks.filter((c) => c.tone !== "ok").map((c) => [c.label, "Da controllare", c.description]),
+            ],
+          },
+          // Le sezioni lette dal database sono dell'anno intero: il periodo scelto in alto va aggiunto.
+          ...(annoIntero ? [] : [tabellaCE(ce.data.voci, `Conto economico ${anno} · ${periodoLabel}`)])]} />
           </div>
         </div>
         <CEExecutiveSummary
@@ -526,7 +488,10 @@ function PareggioView({ anno }: { anno: number }) {
         </>
       )}
       <Card>
-        <CardHeader><CardTitle>{t("Ricavi e costi progressivi: quando si va in utile")}</CardTitle></CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <CardTitle>{t("Ricavi e costi progressivi: quando si va in utile")}</CardTitle>
+          {d && !mensile.isLoading && <EsportaMenu anno={anno} sezioni={["ce_mensile"]} titolo="Punto di pareggio" tabelleExtra={() => [tabellaPareggio(d, `Punto di pareggio ${anno}`, daClassificare)]} />}
+        </CardHeader>
         <CardContent><BEPChart anno={anno} soglia={soglia} /></CardContent>
       </Card>
     </div>
@@ -667,7 +632,7 @@ export function buildQualityChecks({
   if (periodoLabel !== "Anno completo")
     checks.push({ id: "periodo", label: tr("Periodo parziale"), description: tr("Confrontalo con lo stesso periodo dell'anno prima, non con un anno intero."), tone: "warning" });
   if (!hasCedolini)
-    checks.push({ id: "cedolini", label: tr("Cedolini non caricati"), description: tr("Il costo del personale viene dai costi registrati e può essere incompleto."), tone: "warning", href: "/azienda/personale", cta: tr("Apri il personale") });
+    checks.push({ id: "cedolini", label: tr("Cedolini non compresi"), description: tr("Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero."), tone: "warning", href: "/azienda/personale", cta: tr("Apri il personale") });
   if (ebitdaPctPil == null)
     checks.push({ id: "ricavi", label: tr("Nessun ricavo nel periodo"), description: tr("Le percentuali non sono disponibili."), tone: "warning" });
   else if (ebitdaPctPil > 45)
@@ -758,7 +723,10 @@ function CEMensileView({ anno }: { anno: number }) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>{t("CE Mensile · {anno}", { anno: String(anno ?? "") })}</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>{t("CE Mensile · {anno}", { anno: String(anno ?? "") })}</CardTitle>
+            <EsportaMenu anno={anno} sezioni={["ce_mensile"]} titolo="Conto economico mese per mese" />
+          </div>
           <p className="text-xs text-muted-foreground">{t("Clicca un importo per vedere da cosa è fatto.")}</p>
         </CardHeader>
         <CardContent>
@@ -911,10 +879,26 @@ function CEConfrontoView({ anno, periodoLabel }: { anno: number; periodoLabel: s
     mappa.set(r.anno, valori);
   }
 
+  const tabelle = (): Tabella[] => {
+    const voci = [...schema.values()];
+    return [{
+      titolo: `Conto economico ${anni[0]}-${anni[2]}`,
+      colonne: ["Codice", "Voce", ...anni.map((a) => `${a} (€)`), "Variazione sull'anno prima %"],
+      righe: voci.map((v) => {
+        const valori = anni.map((a) => mappa.get(a)?.get(v.codice) ?? null);
+        return [v.codice, etichettaVoce(v.codice, v.label), ...valori, valori[1] === null || valori[2] === null ? null : calcDeltaPct(valori[2], valori[1])];
+      }),
+      forti: indiciForti(voci, (v) => v.tipo !== "voce"),
+    }];
+  };
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Confronto multi-anno · {valore} → {valore2}", { valore: String(anni[0] ?? ""), valore2: String(anni[2] ?? "") })}</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>{t("Confronto multi-anno · {valore} → {valore2}", { valore: String(anni[0] ?? ""), valore2: String(anni[2] ?? "") })}</CardTitle>
+          {schema.size > 0 && <EsportaMenu anno={anno} sezioni={[]} titolo="Confronto conto economico" tabelleExtra={tabelle} />}
+        </div>
         {periodoLabel !== "Anno completo" && (
           <p className="text-xs text-muted-foreground">{t("Anni interi, anche se in alto hai scelto {periodoLabel}.", { periodoLabel: t(periodoLabel).toLowerCase() })}</p>
         )}

@@ -1,0 +1,25 @@
+/* La barra de «Le mie» conta lo spazio che ha, non lo schermo: col menu aperto è più stretta.
+   Larga: ricerca, pillole, filtri e viste su una riga sola. Altrimenti le pillole vanno sulla seconda. */
+.barra-larga { container: barra / inline-size; }
+.barra-pillole { order: 1; flex-basis: 100%; }
+/* Priorità e ambito: accanto agli altri dove ci stanno, sempre anche dentro «Filtri». */
+.barra-in-piu { display: none; }
+@container barra (min-width: 640px) and (max-width: 999px) {
+  .barra-ricerca { flex: 1 1 10rem; }
+}
+@container barra (min-width: 1000px) {
+  .barra-in-piu { display: block; }
+}
+@container barra (min-width: 1240px) {
+  .barra-attivita { flex-wrap: nowrap; }
+  .barra-ricerca { flex: 1 1 9rem; min-width: 9rem; max-width: 18rem; }
+  .barra-pillole { order: 0; flex: 0 1 auto; }
+  .barra-pillole > * { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+}
+@container barra (min-width: 1240px) and (max-width: 1619px) {
+  .barra-in-piu { display: none; }
+}
+/* Telefono: la ricerca non scende sotto una misura leggibile; se non c'è posto vanno a capo le viste. */
+@media (max-width: 639px) {
+  .barra-attivita > .barra-ricerca { min-width: 9.5rem; }
+}

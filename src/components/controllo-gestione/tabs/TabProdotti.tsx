@@ -21,8 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { formatCurrency } from "@/lib/formatters";
 import { percIt } from "@/lib/controlloGestione/formatoCG";
 import {
@@ -270,45 +268,6 @@ export function TabProdotti({ anno }: Props) {
                   colonne: [colonna, "N. righe", "Righe con listino", "Costo listino (€)", "Costo reale (€)", "Differenza (€)", "Differenza %"],
                   righe: aggregati.map((a) => [a.label, a.n_righe, a.con_baseline, a.costo_standard, a.costo_reale, a.scostamento, a.scostamento_perc ?? null]),
                 }]} />
-          <ExportButton
-            onExport={async () => {
-              const isMarg = vista === "marginalita";
-              await exportXlsx({
-                filename: `prodotti_${isMarg ? "margine" : "costi"}_${dim}_${anno}.xlsx`,
-                brand: {
-                  title: isMarg ? "Margine sui materiali" : "Costo di listino e costo reale",
-                  subtitle: `Esercizio ${anno} · ${colonna}`,
-                },
-                sheets: [{
-                  name: `${isMarg ? "Margine" : "Costi"} ${anno}`,
-                  columns: isMarg
-                    ? [
-                        { header: colonna, key: "label", width: 32 },
-                        { header: "N. righe", key: "n_righe", width: 10, type: "number" },
-                        { header: "Venduto", key: "ricavo", width: 14, type: "number" },
-                        { header: "Costo materiali", key: "costo_con_ricavo", width: 14, type: "number" },
-                        { header: "Margine €", key: "margine", width: 14, type: "number" },
-                        { header: "Margine %", key: "marg_perc", width: 12 },
-                        { header: "Costi senza prezzo di vendita", key: "costo_senza_ricavo", width: 18, type: "number" },
-                      ]
-                    : [
-                        { header: colonna, key: "label", width: 32 },
-                        { header: "N. righe", key: "n_righe", width: 10, type: "number" },
-                        { header: "Righe con listino", key: "con_baseline", width: 12, type: "number" },
-                        { header: "Costo listino", key: "costo_standard", width: 14, type: "number" },
-                        { header: "Costo reale", key: "costo_reale", width: 14, type: "number" },
-                        { header: "Differenza €", key: "scostamento", width: 14, type: "number" },
-                        { header: "Differenza %", key: "scost_perc", width: 12 },
-                      ],
-                  rows: aggregati.map((a) => ({
-                    ...a,
-                    marg_perc: percIt(a.margine_perc),
-                    scost_perc: a.scostamento_perc != null ? `${a.scostamento_perc > 0 ? "+" : ""}${percIt(a.scostamento_perc)}` : "—",
-                  })),
-                }],
-              });
-            }}
-          />
         </div>
       </div>
 
