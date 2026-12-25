@@ -26,14 +26,19 @@ const AnalisiCostiSilvio = lazy(() => import("./AnalisiCostiSilvio"));
 /**
  * La riga con cui la chat legge una voce. La quantità di una voce misurata sta nelle righe di misura, non nel campo «quantità»:
  * senza dirlo la chat la dava «da definire», mostrava «—» al posto dell'importo e, applicando un prezzo, la toglieva dal totale.
- * Una detrazione resta «da completare»: la chat non ha il segno meno, e senza segno finirebbe sommata.
+ * La chat, le sue bozze e il server accettano solo quantità positive: una detrazione ci entra senza segno, e a sottrarla
+ * sono `computo[id].detrazione` (tabella e capitoli) e `commercial.draft.detrazioni` (valori detti in chat).
+ * Il segno torna in `quantitaConSegno`, quando la riga ridiventa una voce del computo.
  */
 function rigaPerChat(v: VoceEditor, ordine: number, companyId: string, draftId: string): NativeComputoRow {
-  const riga = rigaDaVoce(v, ordine, companyId, draftId);
+  const nativa = rigaDaVoce(v, ordine, companyId, draftId);
+  const riga = v.detrazione && nativa.quantita !== null ? { ...nativa, quantita: Math.abs(nativa.quantita) } : nativa;
   if (v.misure.length && riga.quantita !== null && !v.progressione_dati && riga.progressione_dati)
     return { ...riga, progressione_dati: { ...riga.progressione_dati, quantita: { stato: "confermato" } } };
   return riga;
 }
+
+const quantitaConSegno = (v: VoceEditor, n: number) => v.detrazione && n > 0 ? -n : n;
 
 const cifra = (n: number) => (Number.isFinite(n) ? n.toLocaleString(intlCampo(), { useGrouping: false, maximumFractionDigits: 6 }) : "");
 
@@ -53,7 +58,7 @@ function vociDaRigheChat(righe: NativeComputoRow[], prima: VoceEditor[], cambi: 
     const unita = String(r.unita_misura ?? "").trim();
     let misure = vecchia?.misure ?? [];
     if (vecchia && misure.length && calcolaVoce(vecchia).quantita !== null) {
-      misure = rettificaQuantitaMisurata(vecchia, r.quantita, proposte.get(r.id)?.quantityBasis);
+      misure = rettificaQuantitaMisurata(vecchia, quantitaConSegno(vecchia, r.quantita), proposte.get(r.id)?.quantityBasis);
     }
     const testo = descrizioneRigaPerEditor(r.descrizione, r.descrizione_estesa);
     return {
@@ -114,10 +119,10 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       const documento = computoChatDocument(base, titolo);
       documento.lines = documento.lines.map((linea, indice) => {
         const voce = bozza.voci[indice];
-        if (!voce.misure.length) return linea;
+        if (!voce.misure.length && !voce.detrazione) return linea;
         const versioni = [...new Set(voce.misure.flatMap(m => m.dallaPianta ? [m.dallaPianta.versione] : []))];
-        const baseMisure = `Totale da ${voce.misure.length} righe di misura${versioni.length ? ` collegate alla planimetria v${versioni.join(", v")}` : " del computo"}.`;
-        const quantityBasis = `${baseMisure} Qualsiasi variazione è una rettifica da confermare.`.slice(0, 400);
+        const baseMisure = !voce.misure.length ? "Quantità già presente nel computo." : `Totale da ${voce.misure.length} righe di misura${versioni.length ? ` collegate alla planimetria v${versioni.join(", v")}` : " del computo"}.`;
+        const quantityBasis = `${voce.detrazione ? "Voce in detrazione: l’importo si sottrae dal totale. " : ""}${baseMisure} Qualsiasi variazione è una rettifica da confermare.`.slice(0, 400);
         return { ...linea, quantityBasis, original: { ...linea.original, quantityBasis } };
       });
       return { base, documento, errore: null as string | null };
@@ -133,6 +138,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
   const commerciale: WizardAiCommercialDraft = {
     clientName: bozza.committente, discountPercent: 0, prezzoManuale: null, prezzoManualeIvaPct: aliquota,
     nativeTax: { significantGoods: false, significantLineIds: [] },
+    detrazioni: bozza.voci.filter(v => v.detrazione).map(v => v.id),
     items: seme.base.map((r): QuoteItemPro => ({ client_temp_id: r.id, item_type: "service", item_category: "posa", name: r.descrizione,
       description: r.descrizione, quantity: r.quantita, unit_of_measure: r.unita_misura, unit_price: r.prezzo_unitario,
       discount_percent: 0, vat_rate: aliquota, prezzo_acquisto: 0, mostra_nel_pdf: true, is_optional: false, sort_order: r.ordine })),
@@ -159,8 +165,9 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       }
       const prima = calcolaVoce(voce).quantita;
       if (prima === null && cambio.before?.quantity !== cambio.after.quantity) throw new Error("Completa le misure della voce prima di rettificarle.");
-      const nuovo = cambio.after.quantity;
-      if (nuovo === null) throw new Error("Mantieni le misure esistenti o modifica la quantità nelle righe di misura.");
+      const richiesta = cambio.after.quantity;
+      if (richiesta === null) throw new Error("Mantieni le misure esistenti o modifica la quantità nelle righe di misura.");
+      const nuovo = quantitaConSegno(voce, richiesta);
       if (prima === null || Math.abs(prima - nuovo) < 0.005) return cambio;
       rettificaQuantitaMisurata(voce, nuovo);
       return { ...cambio, nota: "Il nuovo totale entra come rettifica. Le misure originali restano nella voce." };

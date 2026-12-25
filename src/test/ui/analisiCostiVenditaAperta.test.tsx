@@ -36,3 +36,16 @@ describe('prezzo obiettivo con vendita ancora da definire',()=>{
   expect(screen.getByText('Completa i costi delle lavorazioni incluse per calcolare l’obiettivo.')).toBeTruthy();
  });
 });
+describe('voce in detrazione',()=>{
+ const apriDetrazione=(costoUnitario:number)=>render(<AnalisiCostiDialog title="Preventivo locale" numero="P-1" revisione="Bozza" open onOpenChange={vi.fn()} analisi={analisiVuota()} imponibile={800}
+  voci={[{...voce,quantita:10,prezzo:100,vendita:1000,costoUnitario:60},{...voce,id:'vano',descrizione:'Vano porta',detrazione:true,quantita:-2,prezzo:100,vendita:-200,costoUnitario}]} />);
+ it('toglie ricavo e costo: non è in perdita se il prezzo copre il costo',()=>{
+  apriDetrazione(60);
+  expect(valore('Margine previsto')).toContain('320,00');
+  expect(screen.queryByText(/^In perdita/)).toBeNull();
+ });
+ it('resta in perdita se il prezzo è sotto il costo',()=>{
+  apriDetrazione(150);
+  expect(screen.getByText(/^In perdita/).textContent).toContain('1');
+ });
+});

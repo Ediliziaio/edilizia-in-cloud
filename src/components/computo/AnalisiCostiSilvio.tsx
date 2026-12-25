@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { risorseDaTariffaAnalisi, useAnalisiCostiPreventivo } from "@/hooks/useAnalisiCostiPreventivo";
 import type { BozzaComputo, VoceEditor } from "@/lib/computo/editorNativo";
 import { formatCurrency } from "@/lib/formatters";
-import { analizzaPreventivo, categorieCosto, costoCompletoVoce, numeroCosto, quoteCostiComuni, soldi } from "@/lib/preventivi/analisiCosti";
+import { analizzaPreventivo, categorieCosto, costoCompletoVoce, numeroCosto, quoteCostiComuni, soldi, voceInPerdita } from "@/lib/preventivi/analisiCosti";
 import { economiaAnalisiComputo } from "@/lib/preventivi/analisiCostiEditor";
 import { risorsaDaComandoCosto, type RichiestaCostoSilvio, type RiscontroCostoSilvio } from "@/lib/preventivi/modificaCostoSilvio";
 import PropostaComposizioneSilvio from "@/components/quotes/PropostaComposizioneSilvio";
@@ -232,7 +232,8 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
           </tr>
         </thead>
         <tbody role="rowgroup" className="divide-y divide-slate-100">
-          {righe.map(({ voce, indice, costoCompleto, dettaglio }) => {
+          {righe.map(riga => {
+            const { voce, indice, costoCompleto, dettaglio } = riga;
             const margine = voce.vendita !== null && costoCompleto !== null && !dati.errore ? voce.vendita - soldi(costoCompleto) : null;
             const quota = quote.get(voce.id);
             const dettaglioVisibile = dettaglioAperto === voce.id;
@@ -256,7 +257,7 @@ export default function AnalisiCostiSilvio({ companyId, draftId, bozza, proposta
               </td>
               <td role="cell" className="whitespace-nowrap text-right tabular-nums"><span aria-hidden="true" className="quote-computo-costi-label">{t("Ricavo netto")}</span>{importo(dati.errore ? null : voce.vendita)}</td>
               <td role="cell" className="whitespace-nowrap text-right tabular-nums"><span aria-hidden="true" className="quote-computo-costi-label">{t("Costo stimato")}</span>{puoModificare && !proposta && versione !== undefined && !dettaglio.righe.length ? <button type="button" aria-label={t('Inserisci costo voce {n}',{n:indice+1})} className="inline-flex min-h-8 items-center justify-end gap-1 rounded-md border border-slate-200 bg-white px-2 text-blue-900 hover:border-blue-300" onClick={() => {setComposizione(null);setRisorseAperte(null);setCostoDiretto({voce,analisi,voci:base.voci,versione,companyId,draftId});}}>{costoCompleto === null ? t('Inserisci costo') : importo(soldi(costoCompleto))}<Pencil className="size-3" aria-hidden="true" /></button> : importo(costoCompleto === null ? null : soldi(costoCompleto))}</td>
-              <td role="cell" className={`whitespace-nowrap text-right font-medium tabular-nums ${margine !== null && margine < 0 ? "text-red-700" : ""}`}>
+              <td role="cell" className={`whitespace-nowrap text-right font-medium tabular-nums ${margine !== null && voceInPerdita(riga, quota) ? "text-red-700" : ""}`}>
                 <span aria-hidden="true" className="quote-computo-costi-label">{t("Margine")}</span>{importo(margine)}
                 {margine !== null && voce.vendita !== null && voce.vendita > 0 && <span className="mt-0.5 block text-[11px] font-normal text-slate-500">{percentuale.format(margine / voce.vendita)}</span>}
               </td>

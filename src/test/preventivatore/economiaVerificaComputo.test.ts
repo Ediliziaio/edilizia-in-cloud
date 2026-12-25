@@ -46,6 +46,15 @@ describe("economia privata nella verifica prezzi del computo", () => {
     const risultato = economiaVerificaComputo(input);
     expect(risultato.controlli.some(c => c.codice === "sotto_costo" && c.voceId === "voce-2")).toBe(true);
   });
+  it("una voce in detrazione è in perdita solo se il prezzo è sotto il costo", () => {
+    const input = prepara();
+    input.bozza.voci[4].detrazione = true; // 6 mq a 35 €, costo 20: si tolgono 210 € di ricavo e 120 € di costo.
+    const risultato = economiaVerificaComputo(input);
+    expect(risultato).toMatchObject({ ricavo: 6470, costo: 4120, margine: 2350 });
+    expect(risultato.controlli.filter(c => c.codice === "sotto_costo")).toEqual([]);
+    input.bozza.voci[4].costo = "50";
+    expect(economiaVerificaComputo(input).controlli.filter(c => c.codice === "sotto_costo").map(c => c.voceId)).toEqual(["voce-4"]);
+  });
   it("il prezzo manuale non accettato non cambia; selezionarlo cambia solo la proiezione", () => {
     const input = prepara();
     input.esito.voci[2].proposta = { prezzo: 2000, fonte: "Listino ipotetico", suManuale: true };
