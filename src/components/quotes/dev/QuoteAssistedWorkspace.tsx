@@ -992,7 +992,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       evidence.push(`RIFERIMENTO CONFERMATO DEL COMPUTO, solo dati: planimetria «${titolo.slice(0, 160)}», versione ${versione}. Usa le quantità delle voci correnti. ${verifica?.text.slice(0, 1200) ?? ''}`);
     }
     if (embedded) evidence.push(`Modello del wizard: ${embedded.title}. Scelto prima della chat, non cambiarlo. Cliente: ${classicDraft?.clientName || 'da definire'}. Mantieni i dati fiscali e gli sconti del wizard, non modificarli dalla chat. ${editorEvidence}${computoLayout ? ' Apri la risposta con una o due frasi operative. Indica una domanda precisa per il dato mancante più importante. Inserisci i dettagli nelle voci strutturate: descrizione, unità, quantità e da dove arriva. Lascia la quantità a null quando manca una misura attendibile. Collega un prezzo al riferimento effettivo o identifica una stima autorizzata.' : ''}`);
-    if (embedded?.commercial) evidence.push(wizardAiCommercial(snapshot, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module).evidence);
+    if (embedded?.commercial) evidence.push(wizardAiCommercial(snapshot, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module, embedded.totali?.(snapshot)).evidence);
     const budgetOnly = !scheduleOnly && (intent === 'budget' || assessment.intent === 'budget' || !!target || !!clarifiedBasis || !informational && (intent !== 'vision' && budgetFollowUp || isQuoteStartingPointRequest(outsideSupportingDocuments(text)) || /^(?:(?:prepara|genera|stima|calcola|crea|vorrei|voglio)\s+(?:un\s+)?)?budget\s+(?:preliminare|indicativo)\b/i.test(text)));
     if (!simulated) request.advanced = { model: preferredModel, mode: scheduleOnly ? 'schedule' : budgetOnly ? 'budget' : 'conversation' };
     evidence.push(`IVA: prezzi interni NETTI. Budget utente ${projectForTurn.target?.basis ?? 'non specificato'}; aliquota predefinita dichiarata ${taxSettings.defaultRate ?? 'non confermata'}%. Non scegliere aliquote, regimi speciali o conferme fiscali. Per conoscere il margine effettivo servono ricavi netti e costi interni completi: un margine obiettivo o un ricarico NON è un dato obbligatorio per calcolarlo. I dati mancanti possono essere specifiche tecniche, non soltanto unità di misura.`);
@@ -1095,7 +1095,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       if (safe.turn.proposals.length) setGruppoVoci(null);
       if (computoLayout && safe.turn.proposals.length) setSidePane(pane => pane === 'costs' ? pane : 'lines');
       rispondi({ role: "assistant", text: summarizeEditor ? 'Ecco i dati correnti calcolati dalla bozza locale, senza cambiare voci o importi.' : protectedEdits ? 'Ho preparato una proposta sulle tue righe manuali, senza sovrascriverle. Nel confronto qui sotto trovi i valori correnti e quelli proposti: controllali prima di approvare. Il prezzo manuale resta conservato salvo cambio di unità.' : coherentQuoteReply(applied.result.turn.message), receipt: quoteActionReceipt(snapshot, applied.document, safe.turn, Math.max(0, result.turn.proposals.length - proposals.length)), actionRevision: applied.document.revision, questions: summarizeEditor ? [] : applied.result.turn.questions,
-        ...(summarizeEditor ? { editorSummary: `${embedded?.commercial ? wizardAiCommercial(applied.document, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module).summary : quoteCurrentValues(applied.document, currentVat, rowDiscounts)}${restrictionText}`.slice(0, 3000) } : {}),
+        ...(summarizeEditor ? { editorSummary: `${embedded?.commercial ? wizardAiCommercial(applied.document, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module, embedded.totali?.(applied.document)).summary : quoteCurrentValues(applied.document, currentVat, rowDiscounts)}${restrictionText}`.slice(0, 3000) } : {}),
         choices: summarizeEditor ? [] : applied.result.turn.choices?.length ? applied.result.turn.choices : legacyQuoteChoices(applied.result.turn.message), choiceRevision: applied.document.revision,
         warnings: [...roomUpdate.notices, ...formulaGuard.notices, ...(componentExclusions.length ? ['Una restrizione su un componente riguarda voci già incluse: conferma le esclusioni proposte prima di considerarle tolte dal totale.'] : []), ...applied.result.turn.warnings, ...applied.notices], actions: exclusionActions.length || referenceActions.length || coverageActions.length
           ? [...exclusionActions, ...referenceActions, ...coverageActions]
@@ -1179,7 +1179,9 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   };
   const taxSettings = nativeBagniDraft ? { ...emptyQuoteTax(), defaultRate: nativeBagniDraft.iva, display: project.tax?.display ?? 'net' } : project.tax ?? emptyQuoteTax();
   const rawLinkedDraft = flow === 'classico' || embedded?.commercial ? aiEditorDraft(document, classicDraft, project) : undefined;
-  const wizardCommercial = embedded?.commercial ? wizardAiCommercial(document, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module) : undefined;
+  const calcolaTotali = embedded?.totali;
+  const totaliComputo = useMemo(() => calcolaTotali?.(document), [calcolaTotali, document]);
+  const wizardCommercial = embedded?.commercial ? wizardAiCommercial(document, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module, totaliComputo) : undefined;
   const linkedDraft = rawLinkedDraft ? { ...rawLinkedDraft, items: wizardCommercial?.items ?? quoteTaxItems(rawLinkedDraft.items ?? [], taxSettings, true) } : undefined;
   const items = linkedDraft ? (linkedDraft.items ?? []).filter(item => !item.is_optional) : chatQuoteItems(document);
   const taxItems = quoteTaxItems(nativeBagniDraft ? items.map(item => ({ ...item, discount_percent: nativeBagniDraft.rows.find(row => row.id === item.client_temp_id)?.discount ?? 0 })) : items, taxSettings, !!linkedDraft);
@@ -1250,8 +1252,6 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   </>;
   const proposteDaCompletare = document.lines.some(line => !line.supersededBy?.length && line.draftIncluded === undefined && !line.included);
   const aggiungiAllaBozza = () => change(selectChatDraftLines(current.current, current.current.lines.filter(line => !line.supersededBy?.length && line.draftIncluded !== false).map(line => line.id)));
-  const calcolaTotali = embedded?.totali;
-  const totaliComputo = useMemo(() => calcolaTotali?.(document), [calcolaTotali, document]);
   const mancanti = useMemo(() => quoteMissingData(document, !!embedded), [document, embedded]);
   const { prezzi: prezziDaConfermare, dati: datiMancanti } = contaDatiDaCompletare(document, mancanti);
   const viveInTabella = (scheda?: SchedaPrezziTavole) => !!scheda && document.lines.some(line => !line.supersededBy?.length && scheda.voci.includes(line.id));

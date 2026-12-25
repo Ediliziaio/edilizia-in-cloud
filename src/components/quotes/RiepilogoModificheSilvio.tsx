@@ -103,7 +103,7 @@ function Righe({ changes, pending, errori, original, document, metadata, chapter
     const origine = line && !esclusa ? origineVoce(t, line) : null;
     return <tr key={vista.id} data-esclusa={esclusa || undefined}>
       <td className="silvio-rm-numero">{numero}</td>
-      <td className="silvio-rm-nome"><strong>{line?.title ?? change.title}</strong>{change.nota && <small>{change.nota}</small>}{origine && <small className="silvio-rm-origine" data-origine={origine.tipo}>{origine.testo}</small>}</td>
+      <td className="silvio-rm-nome"><strong>{line?.title ?? change.title}</strong>{metadata?.[vista.id]?.detrazione && <small>{t("Detrazione")}</small>}{change.nota && <small>{change.nota}</small>}{origine && <small className="silvio-rm-origine" data-origine={origine.tipo}>{origine.testo}</small>}</td>
       <td className="silvio-rm-capitolo" data-label={t("Capitolo")}>{onChapter && !esclusa
         ? <input aria-label={t("Capitolo di {voce}", { voce: change.title })} maxLength={chapterMaxLength} value={chapters[vista.id] ?? change.chapter} onChange={event => onChapter(vista.id, event.target.value)} />
         : change.chapter}</td>
