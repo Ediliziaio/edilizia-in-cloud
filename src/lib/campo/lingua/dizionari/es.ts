@@ -80907,5 +80907,9 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Comprueba y confirma antes de pagar",
   "Sollecita il fornitore": "Reclama al proveedor",
   "Ordina il materiale": "Pide el material",
+  "Aperti di recente": "Abiertos recientemente",
+  "Preferiti e recenti": "Favoritos y recientes",
+  "Puoi tenere al massimo {n} preferiti": "Puedes tener como máximo {n} favoritos",
+  "Tocca le app da tenere in cima": "Toca las apps que quieres tener arriba",
 };
 export default dizionario;

@@ -15,6 +15,9 @@ import { SoftphoneProvider } from "@/components/telephony/SoftphoneProvider";
 import { navigateToSubdomain } from "@/utils/subdomainNav";
 // Apple Guideline 3.1.1 — su iOS nativo nascondiamo voci che linkano a checkout Stripe
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
+import { PreferitiRecenti, StellaPreferito } from "@/components/layouts/PreferitiRecenti";
+import { siPuoPreferire, useMenuPersonale, useSegnaRecenti, type MenuPersonale } from "@/hooks/useMenuPersonale";
+import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
 import { rottaDelGuscio } from "@/components/preventivatore/rotte";
 import { useAuth } from "@/contexts/AuthContext";
@@ -371,7 +374,7 @@ function appendSearchToAziendaUrl(url: string, search: string) {
 // in quella corrente: una voce può stare in un'area e avere l'indirizzo annidato sotto quello di un'altra.
 const ALL_NAV_URLS: string[] = macroAreas.flatMap(a => a.items.map(i => i.url));
 
-function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url, urlAccesa }: {
+function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url, urlAccesa, personale }: {
   area: MacroArea;
   visibleItems: NavItem[];
   pathname: string;
@@ -385,6 +388,8 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   toHref?: (url: string) => string;
   /** La voce accesa, quando la decide chi monta il menu (vista commercialista); null = nessuna. */
   urlAccesa?: string | null;
+  /** Preferiti: con questo ogni voce ha la sua stella. Il menu dello studio non li ha. */
+  personale?: MenuPersonale;
 }) {
   // Helper: è una voce in modalità DEMO (l'utente la vede ma non può agire)?
   const isDemoItem = (item: NavItem): boolean => {
@@ -419,6 +424,10 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
     return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
   };
+
+  const stella = (item: NavItem) => personale && siPuoPreferire(item.url) && (
+    <StellaPreferito nome={t(item.title)} preferito={personale.ePreferito(item.url)} onClick={() => personale.alterna(item.url)} />
+  );
 
   const hasActiveChild = visibleItems.some(item => isActive(item.url));
   const AreaIcon = area.icon;
@@ -479,6 +488,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                 )}
               </MenuLink>
             </SidebarMenuButton>
+            {stella(item)}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroup>
@@ -530,13 +540,14 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                       const active = isActive(item.url);
                       const isDemo = isDemoItem(item);
                       return (
+                        <div key={item.url} className="relative">
                         <MenuLink
-                          key={item.url}
                           to={toHref(item.url)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
                             VOCE_MENU,
                             active && VOCE_MENU_ATTIVA,
+                            personale && "pe-8",
                             isDemo && "opacity-70"
                           )}
                         >
@@ -548,6 +559,8 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">BETA</Badge>
                           )}
                         </MenuLink>
+                        {stella(item)}
+                        </div>
                       );
                     });
 
@@ -639,6 +652,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           )}
                         </MenuLink>
                       </SidebarMenuButton>
+                      {stella(item)}
                     </SidebarMenuItem>
                   );
                 });
@@ -1014,13 +1028,6 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const areeStudio = useMemo(() => (isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : null), [isCommercialistaMode, contabilitaInCasa]);
   const accesaStudio = areeStudio ? voceCommercialistaAccesa(areeStudio, location.pathname, location.search) : null;
 
-  const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
-    location.pathname,
-    areeStudio
-      ? (accesaStudio?.area ?? (location.pathname.startsWith("/azienda/giornale-lavori") ? "area_cantieri" : null))
-      : findActiveAreaId(location.pathname),
-  );
-
   // L'aspetto comune dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
   useLayoutEffect(() => {
     document.body.classList.add("eic-azienda");
@@ -1185,6 +1192,23 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     }));
   }, [showGarePilot, permissions, gatingLoading, isModuleEnabled, billingMode, getFeatureAccessLevel, isLimitedPlan, isDemoBaseline, limitsLoading, currentPlan, isCommercialistaMode, hasMultipleCompanies, schedeManodopera, effectiveCompany?.management_mode]);
 
+  // Preferiti e aperti di recente: solo fra le pagine che questo utente può aprire adesso.
+  const menuPronto = !permissions.isLoading && !gatingLoading && !isCommercialistaMode;
+  const vociAmmesse = useMemo(() => macroAreas.flatMap((a) => filterNavItems(a.items)), [filterNavItems]);
+  const personale = useMenuPersonale(vociAmmesse, menuPronto);
+  useSegnaRecenti(vociAmmesse, menuPronto);
+
+  // Se la pagina aperta sta fra i preferiti la sua sezione non si apre da sola: il menu resta fermo e corto.
+  const apertaDaiPreferiti = !isCommercialistaMode &&
+    (personale.ePreferito(schedaDaIndirizzo(location.pathname)?.k ?? "") ||
+      ALL_NAV_URLS.some((u) => personale.ePreferito(u) && voceSidebarAttiva(u, location.pathname, location.search, ALL_NAV_URLS)));
+  const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
+    location.pathname,
+    areeStudio
+      ? (accesaStudio?.area ?? (location.pathname.startsWith("/azienda/giornale-lavori") ? "area_cantieri" : null))
+      : apertaDaiPreferiti ? null : findActiveAreaId(location.pathname),
+  );
+
   const { state: sidebarState, toggleSidebar, isMobile: sidebarAPannello } = useSidebar();
   const isCollapsed = sidebarState === "collapsed" && !sidebarAPannello;
   const showMenuSkeleton = gatingLoading && !menuLoadingFallback;
@@ -1239,6 +1263,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
 
+            {!isCommercialistaMode && <PreferitiRecenti menu={personale} soloIcone={isCollapsed} />}
+
             {/* Filo fra le voci di tutti i giorni e le sezioni */}
             {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
 
@@ -1269,6 +1295,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       isFeaturePreview={isSuperAdminViewer ? undefined : isFeaturePreview}
                       isModuleDemo={isModuleDemo}
                       toHref={withCommercialistaSearch}
+                      personale={isCommercialistaMode ? undefined : personale}
                       urlAccesa={areeStudio ? accesaStudio?.url ?? null : undefined}
                       onOpenChange={(isOpen) => {
                         const newId = isOpen ? area.id : null;

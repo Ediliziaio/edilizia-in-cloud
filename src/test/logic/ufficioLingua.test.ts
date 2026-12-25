@@ -1116,6 +1116,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/layouts/CompanyLayout.tsx",
     "src/components/layouts/MobileBottomNav.tsx",
     "src/components/layouts/MobileAppGrid.tsx",
+    "src/components/layouts/PreferitiRecenti.tsx",
+    "src/hooks/useMenuPersonale.ts",
     "src/components/layouts/AreaSwitcher.tsx",
     "src/components/layouts/SidebarSubcategory.tsx",
     "src/components/layouts/CompanyContextSwitcher.tsx",

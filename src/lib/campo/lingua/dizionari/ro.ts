@@ -81190,5 +81190,9 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Verifică și confirmă înainte de plată",
   "Sollecita il fornitore": "Contactează furnizorul",
   "Ordina il materiale": "Comandă materialul",
+  "Aperti di recente": "Deschise recent",
+  "Preferiti e recenti": "Favorite și recente",
+  "Puoi tenere al massimo {n} preferiti": "Poți păstra cel mult {n} favorite",
+  "Tocca le app da tenere in cima": "Atinge aplicațiile de ținut sus",
 };
 export default dizionario;

@@ -80907,5 +80907,9 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "راجع وأكّد قبل ما تخلّص",
   "Sollecita il fornitore": "تاصل بالمورّد",
   "Ordina il materiale": "دير كوموند ديال المواد",
+  "Aperti di recente": "تحلّو مؤخرا",
+  "Preferiti e recenti": "المفضلة والجداد",
+  "Puoi tenere al massimo {n} preferiti": "تقدر تخلّي {n} مفضلين على الأكثر",
+  "Tocca le app da tenere in cima": "برك على التطبيقات اللي بغيتي يبقاو الفوق",
 };
 export default dizionario;

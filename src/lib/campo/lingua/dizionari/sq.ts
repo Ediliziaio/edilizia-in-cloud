@@ -81170,5 +81170,9 @@ const dizionario: Dizionario = {
   "Controlla e conferma prima di pagare": "Kontrollo dhe konfirmo para se të paguash",
   "Sollecita il fornitore": "Kontakto furnitorin",
   "Ordina il materiale": "Porosit materialin",
+  "Aperti di recente": "Hapur së fundi",
+  "Preferiti e recenti": "Të preferuarat dhe të fundit",
+  "Puoi tenere al massimo {n} preferiti": "Mund të mbash deri në {n} të preferuara",
+  "Tocca le app da tenere in cima": "Prek aplikacionet që do të mbash lart",
 };
 export default dizionario;
