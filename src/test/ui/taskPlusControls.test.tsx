@@ -51,10 +51,12 @@ it("ricorda la colonna bloccata solo per il profilo attivo", () => {
   const { result, rerender } = renderHook((id) => useTableLayout(id), {
     initialProps: "a",
   });
+  // Il titolo nasce bloccato: la tabella scorre di lato e senza non si sa di quale riga si parla.
+  expect(result.current.pinned).toBe(true);
   act(() => result.current.toggle());
-  expect(result.current.pinned).toBe(true);
-  rerender("b");
   expect(result.current.pinned).toBe(false);
-  rerender("a");
+  rerender("b");
   expect(result.current.pinned).toBe(true);
+  rerender("a");
+  expect(result.current.pinned).toBe(false);
 });

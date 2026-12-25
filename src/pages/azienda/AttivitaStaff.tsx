@@ -4,9 +4,14 @@ import { getTaskStatusEventType, getTaskStatusTransitionDescription } from "@/li
 import { TaskCorrelationPicker, type RelatedPatch } from "@/components/attivita/TaskCorrelationPicker";
 import { useTaskMailbox } from "@/hooks/useTaskMailbox";
 import {TaskWorkspaceDialog,TaskWindowTools} from "@/components/attivita/TaskWorkspaceDialog";
-import { filtroScelto, gruppoViste, segmento, taskViewButton, tendina } from "@/components/attivita/taskViewStyles";
+import { filtroScelto, gruppoViste, taskViewButton, tendina } from "@/components/attivita/taskViewStyles";
 import { useTaskDraft } from "@/lib/attivita/useTaskDraft";
 import {TaskCommands} from "@/components/attivita/TaskCommands";
+import { BarraAttivita, BarraDellaPagina, NuovaAttivita, PilloleQuando, RicercaAttivita, SelettoreViste, type VistaBarra } from "@/components/attivita/BarraAttivita";
+import { CellaTesto, COLONNE, useColonneAttivita, type ChiaveColonna } from "@/components/attivita/colonneAttivita";
+import { pilloleQuando } from "@/components/attivita/pilloleQuando";
+import { TestataAttivita } from "@/components/attivita/RigaAttivita";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { DivisorioColonne } from "@/components/attivita/DivisorioColonne";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import {TaskExtras} from "@/components/attivita/TaskExtras";
@@ -37,7 +42,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
  * Le schede personali HR si aprono dalla barra in alto, anche dai vecchi link.
  */
 import { ArrowDown, ArrowRight, ArrowUp, CalendarRange, Check, CircleDot, Columns3, Flag, FolderKanban, Link2, MessageSquare, Paperclip } from "lucide-react";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, NuovoInTestata, TestataScheda } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { AccantoPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -53,9 +58,9 @@ import {
   Clock, ClipboardCheck, CheckCircle2, PlayCircle,
   CheckCircle, Loader2, ExternalLink,
   CloudSun, ChevronRight, CalendarDays, Droplets,
-  Plus, Pencil, Trash2, X, Search, SlidersHorizontal, Inbox,
+  Plus, Pencil, Trash2, X, SlidersHorizontal, Inbox,
   ArrowUpCircle, Circle, AlertCircle, MoreHorizontal, Tag, Users, User as UserIcon,
-  CalendarClock, Sparkles, ListChecks, ArrowUpDown, Layers,
+  CalendarClock, Sparkles, ListChecks,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,9 +92,9 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuRadioGroup, DropdownMenuRadioItem,
-  DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
@@ -113,7 +118,7 @@ import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { teamWorkload } from "@/lib/attivita/teamWorkload";
-import { dashboardDateKey, dashboardTasksForAssignee, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, ordinaAttivita, pagineAGruppi, GRUPPI_DATA, type DashboardTask, type DashboardTaskFilter, type GruppoInPagina } from "@/lib/attivita/dashboardTasks";
+import { dashboardDateKey, dashboardTasksForAssignee, conteggiQuando, dashboardTaskStats, dashboardTaskDateGroup, filterDashboardTasks, ordinaAttivita, pagineAGruppi, GRUPPI_DATA, type DashboardTask, type DashboardTaskFilter, type GruppoInPagina } from "@/lib/attivita/dashboardTasks";
 import { buildTaskStatusUpdate, getNextTaskStatusForQuickAction, getTaskStatusDefinition, isTaskDoneStatus, isTaskBlockedStatus, TASK_STATUS_TONE_CLASSES } from "@/lib/taskStatuses";
 
 import { ConfermaQuantita, useConfermaQuantita } from "@/components/shared/ConfermaQuantita";
@@ -259,7 +264,7 @@ function MeteoWidget() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Task Manager — Le mie Attività (stile Asana)
-// Features: CRUD, multi-select + bulk actions, grouping, search, compact view
+// Features: CRUD, multi-select + bulk actions, grouping, search
 // ─────────────────────────────────────────────────────────────────────────────
 type GroupBy = "order" | "status" | "assignee" | "none" | "priority" | "category" | "date";
 
@@ -292,21 +297,26 @@ function collegamentoDelTask(t: any): CollegamentoAttivita | null {
   return null;
 }
 
-const ORDINI: [string, string][] = [["priority", "Ritardo e priorità"], ["due", "Scadenza"], ["order", "Commessa"], ["status", "Stato"], ["title", "Titolo"]];
+/** Le colonne di «Le mie»: quelle che si guardano ogni giorno accese, le altre a un clic. */
+const COLONNE_MIE: readonly ChiaveColonna[] = ["scadenza", "commessa", "stato", "priorita", "persona", "collegata", "collaborazione", "categoria", "ore", "creata", "note"];
+const COLONNE_SPENTE: readonly ChiaveColonna[] = ["ore", "creata"];
+const ORDINI: [string, string][] = [["priority", "Ritardo e priorità"], ["due", "Scadenza"], ["order", "Commessa"], ["status", "Stato"], ["prio", "Priorità"], ["person", "Responsabile"], ["title", "Titolo"]];
 const GROUP_OPTIONS: { value: GroupBy; label: string }[] = [
-  { value: "none", label: "Nessuno" },
-  { value: "priority", label: "Priorità" },
-  { value: "category", label: "Categoria" },
-  { value: "date", label: "Data" },
-  { value: "order", label: "Commessa" },
-  { value: "status", label: "Stato" },
-  { value: "assignee", label: "Assegnatario" },
+  { value: "none", label: "Per scadenza" },
+  { value: "order", label: "Per commessa" },
+  { value: "assignee", label: "Per responsabile" },
+  { value: "priority", label: "Per priorità" },
+  { value: "status", label: "Per stato" },
+  { value: "category", label: "Per categoria" },
+  { value: "date", label: "Per data" },
 ];
+// «Per data» divide come «Per scadenza»: resta solo a chi l'aveva già scelta.
+const GRUPPI_SCELTA = (scelto: GroupBy) => GROUP_OPTIONS.filter(g => g.value !== "date" || scelto === "date");
 
 // Una sola posizione, solo in memoria. Nessuna selezione o bozza viene ripristinata.
 type PosizioneElenco = {
   key: string; id: string; areaView: string; ordering: string; searchQuery: string;
-  priorityFilter: string; filter: TaskFilter; calendarDate?: string | null; page: number; compact: boolean; groupBy: GroupBy;
+  priorityFilter: string; filter: TaskFilter; calendarDate?: string | null; page: number; groupBy: GroupBy;
 };
 const ultimoElenco = new WeakMap<object, PosizioneElenco>();
 function useRitornoElenco() {
@@ -339,7 +349,7 @@ const openPicker = (event: React.MouseEvent<HTMLInputElement>) => {
 };
 const PANEL_KEY = "attivita.pannello-chiuso";
 /** Gli stessi colori del pallino negli elenchi. */
-const FLAG_TONE: Record<string, string> = { urgente: "text-destructive", alta: "text-amber-500", normale: "text-blue-500", bassa: "text-slate-400" };
+const FLAG_TONE: Record<string, string> = { urgente: "text-destructive", alta: "text-orange-500", normale: "text-blue-500", bassa: "text-slate-400" };
 
 function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: EditorOptions) {
   const { user, effectiveCompany, role, isImpersonating } = useAuth();
@@ -893,7 +903,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
           </div>
           <DialogFooter className="gap-2">
             {dirty && !readOnlyDialog && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground max-sm:!basis-full sm:me-auto">
-              <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />{tr("Modifiche non salvate")}</p>}
+              <span aria-hidden className="size-1.5 rounded-full bg-orange-500" />{tr("Modifiche non salvate")}</p>}
             <Button type="button" variant="outline" disabled={mutationBusy} onClick={closeDialog}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
             {!readOnlyDialog && <Button type="submit" className={editingTask ? undefined : "bg-eic-orange-deep text-white hover:bg-orange-700"} aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
               {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
@@ -907,7 +917,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     setFormAssignedTo, setFormPriority, setFormStatus, taskSaveRef, defaultAssignee, copyTaskLink };
 }
 
-export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vista, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { calendarDrag?: React.MutableRefObject<((date: string) => void) | null>; teamScope?: boolean; focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
+export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vista, impagina = elenco => elenco, initialDueDate, calendarDate, onCalendarDateClear, openTaskRequest, filter: controlledFilter, onFilterChange }: { calendarDrag?: React.MutableRefObject<((date: string) => void) | null>; teamScope?: boolean; /** Cosa mettere accanto all'elenco: il calendario sta sotto la barra, non di fianco. */ impagina?: (elenco: React.ReactNode) => React.ReactNode; focusRequest?: number; vista?: "elenco"|"progetti"|"pipeline"|"gantt"|"agenda"|"squadra"; initialDueDate?: AddTaskRequest | null; calendarDate?: string | null; onCalendarDateClear?: () => void; openTaskRequest?: { id: string; requestId: number } | null; filter?: TaskFilter; onFilterChange?: (filter: TaskFilter) => void }) {
   const { user, effectiveCompany, role, isImpersonating } = useAuth();
   const tr = useT();
   const platform = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
@@ -941,7 +951,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
-  const [compact, setCompact] = useViewPreference<boolean>("agenda.compact", vista === "elenco" || vista==="agenda", undefined, initial?.compact);
   // Modalità selezione multipla: di default la card mostra SOLO il cerchio
   // "completa"; il checkbox di selezione compare unicamente in questa modalità,
   // così l'utente non vede mai due controlli (cerchio + quadrato) insieme.
@@ -956,7 +965,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const [areaView, setAreaView] = useViewPreference<string>("agenda.area", "all", undefined, initial?.areaView);
   const draft = useTaskDraft(JSON.stringify([scope,areaView,calendarDate,solaLettura]));
   const {text:quickAddTitle, edit:setQuickAddTitle} = draft;
-  const [ordering, setOrdering] = useViewPreference<string>("agenda.order", "priority", ["priority","due","order"], initial?.ordering);
+  const [ordering, setOrdering] = useViewPreference<string>("agenda.order", "priority", v => typeof v === "string" && ORDINI.some(([nome]) => nome === v.replace(/^-/, "")), initial?.ordering);
   const [lastFocus, setLastFocus] = useState(focusRequest);
   if (lastFocus !== focusRequest) {
     setLastFocus(focusRequest);
@@ -992,7 +1001,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   }, [priorityTasks, filter, today, searchQuery, calendarDate, taskStatuses, ordering]);
   const filterTotal = searchQuery.trim() || priorityFilter !== "all" ? filterDashboardTasks(tasksDiChi,filter,today,"",calendarDate,taskStatuses).length : filteredTasks.length;
   const selectedOffice = availableOffices.find(o => o.id === areaView);
-  const stats = useMemo(() => dashboardTaskStats(priorityTasks, today, taskStatuses), [priorityTasks, today, taskStatuses]);
   const filterKey = JSON.stringify([companyId, user?.id, role, isAdmin, solaLettura, seesTeamTasks,
     loadingAccess, vista, areaView, priorityFilter, ordering, filter, searchQuery, calendarDate]);
   const [pagination, setPagination] = useState({ key: filterKey, page: initial?.page ?? 1 });
@@ -1022,7 +1030,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const cambiaPagina = (next: number) => { setPage(next); setSelectedIds(new Set()); primaRiga(elencoRef.current); };
 
   const ricorda = (id: string) => ultimoElenco.set(queryClient, {
-    key: scope, id, areaView, priorityFilter, ordering, searchQuery, filter, calendarDate, page: currentPage, compact, groupBy,
+    key: scope, id, areaView, priorityFilter, ordering, searchQuery, filter, calendarDate, page: currentPage, groupBy,
   });
   const ritornoRef = useRef<HTMLButtonElement>(null);
   const restored = useRef(false);
@@ -1211,27 +1219,15 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const statoFatto = (taskStatuses.find(s => s.value === "completata") ?? taskStatuses.find(s => isTaskDoneStatus(s.value, taskStatuses)))?.value ?? "completata";
 
   // ── Render task card ──
-  const preferenceKey="attivita:colonne:"+companyId+":"+user?.id;
-  const [columns,setColumns]=useState(()=>{
-    const defaults={order:true,status:true,priority:true,activity:true,width:112};
-    try{
-      const data=JSON.parse(localStorage.getItem(preferenceKey)??"null");
-      if(data&&["order","status","priority","activity"].every(k=>typeof data[k]==="boolean")&&Number.isFinite(data.width))
-        return {...defaults,order:!!data.order,status:!!data.status,priority:!!data.priority,activity:!!data.activity,width:Math.max(90,Math.min(250,Number(data.width)))};
-    }catch{ /* Preferenze locali facoltative */ }
-    return defaults;
-  });
-  const saveColumns=(c:typeof columns)=>{
-    setColumns(c);
-    try{localStorage.setItem(preferenceKey,JSON.stringify(c))}catch{ /* navigazione privata */ }
-  };
-  const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
-    columns.activity&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
   // Nell'agenda personale è quasi sempre «Io»: la colonna c'è solo se in pagina compare qualcun altro.
   const colonnaPersona = visibleTasks.some(t => t.assigned_to !== user?.id);
-  const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)} inRiga>{incarichi=>renderRow(t,incarichi)}</TaskBranch>;
+  const { scelte, pannello } = useColonneAttivita("attivita-mie", COLONNE_MIE, COLONNE_SPENTE);
   // Raggruppate per commessa, il codice è già nel titolo del gruppo.
-  const colonnaCommessa = columns.order && groupBy !== "order";
+  const colonne = scelte.filter(c => (c !== "persona" || colonnaPersona) && (c !== "commessa" || groupBy !== "order"));
+  const collaborazione = pannello.visibili.has("collaborazione");
+  const signals=useTaskSignals(companyId,user?.id,JSON.stringify([role,seesTeamTasks,solaLettura]),visibleTasks.map(t=>t.id),
+    collaborazione&&!platform&&!loadingAccess&&!isError&&!isLoading&&(vista==="elenco"||vista==="agenda"));
+  const renderTask=(t:DashboardTask)=><TaskBranch key={t.id} company={companyId??""} scope={JSON.stringify([user?.id,role,seesTeamTasks,solaLettura])} row={signals.get(t.id)} inRiga>{incarichi=>renderRow(t,incarichi)}</TaskBranch>;
   const renderRow = (t: any, incarichi: React.ReactNode) => {
     const indicators=<TaskSignals inRiga row={signals.get(t.id)} open={()=>{openEdit(t);setCollaboration(true)}}/>;
     const cfg = PRIORITY_CONFIG[t.priority ?? "normale"] ?? PRIORITY_CONFIG.normale;
@@ -1257,7 +1253,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     const lateDays = !isDone && t.due_date ? differenceInCalendarDays(today,parseISO(t.due_date.slice(0,10))) : 0;
     const delay = lateDays > 0 ? tr("Giorni di ritardo · {n}", {n:lateDays}) : null;
     // Nella tabella stato, priorità e scadenza si cambiano dalla loro casella: qui non si ripetono.
-    const inTabella = compact && !isMobile;
+    const inTabella = !isMobile;
     const spostabile = !isDone && !blocked && dataModificabile(t);
     const cambiaRiga = (field: Field, value: string) => { void cambia(t, field, value); };
     const azioni = canManage && <DropdownMenu>
@@ -1283,10 +1279,10 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     if (inTabella) {
       // Vista compatta — riga singola
       return (
-        <div key={t.id} className={cn("riga-attivita group flex min-h-10 items-center gap-3 px-3 py-1 text-sm transition-colors", isDone && "text-muted-foreground", isSelected ? "bg-primary/5" : "hover:bg-muted/40")}>
+        <div key={t.id} className={cn("riga-attivita group flex min-h-10 items-center gap-3 px-3 py-1 text-sm", isDone && "text-muted-foreground", isSelected && "riga-scelta")}>
           {/* Un solo controllo a sinistra: in modalità selezione il checkbox,
               altrimenti il cerchio "completa". Mai entrambi insieme. */}
-          {selectionMode && canManage ? (
+          <span className="riga-attivita-prima flex shrink-0 items-center">{selectionMode && canManage ? (
             <input
               type="checkbox"
               checked={isSelected}
@@ -1305,8 +1301,8 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             >
               {isDone ? <CheckCircle className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
             </button>
-          )}
-          {!columns.priority && <span role="img" aria-label={tr("Priorità")+" · "+tr(cfg.label)} title={tr(cfg.label)} className={cn("size-2 shrink-0 rounded-full",pallino)} />}
+          )}</span>
+          {!pannello.visibili.has("priorita") && <span role="img" aria-label={tr("Priorità")+" · "+tr(cfg.label)} title={tr(cfg.label)} className={cn("size-2 shrink-0 rounded-full",pallino)} />}
           {/* Una riga sola (24/12/2026): il titolo si taglia (intero al passaggio del mouse), il resto gli sta accanto. */}
           <div className="riga-attivita-titolo flex min-w-0 items-center gap-2">
           <button draggable={!!calendarDrag && canManage && spostabile}
@@ -1323,36 +1319,40 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
           {/* Incarichi, messaggi, cliente collegato o area, quando ci sono. */}
           <div className="flex min-w-0 max-w-[55%] shrink-0 items-center gap-x-2 whitespace-nowrap text-xs text-muted-foreground empty:hidden">
             {incarichi}
-            {indicators}
-            {colonnaCommessa && t.order_id && <span className="task-under-order max-w-full truncate">{t.order?.order_code || tr("Commessa")}</span>}
+            {colonne.includes("commessa") && t.order_id && <span className="task-under-order max-w-full truncate">{t.order?.order_code || tr("Commessa")}</span>}
             {!t.ufficio_id && t.assigned_to !== user?.id && <span className="task-under-person max-w-full truncate">{assigneeName || (t.assigned_to ? tr("Responsabile assegnato") : tr("Da assegnare"))}</span>}
-            {collegata && (hrefCollegata ? (
-              <Link to={hrefCollegata} onClick={e => { e.stopPropagation(); ricorda(t.id); }}
-                className="max-w-full truncate font-medium text-primary hover:underline" title={collegata.testo}>
-                {collegata.testo}
-              </Link>
-            ) : <span className="max-w-full truncate" title={collegata.testo}>{collegata.testo}</span>)}
             {t.ufficio_id && <span>{(offices.data ?? []).find(o => o.id === t.ufficio_id)?.nome ?? tr("Area")} · {t.assignee ? [t.assignee.first_name,t.assignee.last_name].filter(Boolean).join(" ") : tr("Da prendere in carico")}</span>}
             {t.ufficio_id && !solaLettura && !isDone && (!t.assigned_to || t.assigned_to === user?.id) &&
               <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={claimingTaskId !== null} onClick={() => void claimAreaTask(t.id, !!t.assigned_to)}>{t.assigned_to ? tr("Rilascia all’area") : tr("Me ne occupo io")}</Button>}
           </div>
           </div>
-          <span className="flex w-24 shrink-0"><CellaScadenza task={t} statuses={taskStatuses} attivo={canManage && spostabile} cambia={cambiaRiga} inRiga /></span>
-          {colonnaCommessa&&<span style={{width:columns.width}} className="task-col-order shrink-0 truncate text-xs text-muted-foreground" title={t.order?.order_code}>{t.order?.order_code || (t.order_id ? tr("Commessa") : "—")}</span>}
-          {colonnaPersona && <span className="task-col-person w-24 shrink-0 truncate text-xs" title={assigneeName ?? undefined}>{assigneeName || (t.assigned_to === user?.id ? tr("Io") : t.assigned_to ? "—" : tr("Da assegnare"))}</span>}
-          {columns.status&&<span className="task-col-status flex w-24 shrink-0"><CellaStato task={t} statuses={taskStatuses} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>}
-          {columns.priority&&<span className="task-col-priority flex w-20 shrink-0"><CellaPriorita task={t} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>}
+          {colonne.map(chiave => {
+            const classe = cn("flex shrink-0", COLONNE[chiave].classe);
+            if (chiave === "scadenza") return <span key={chiave} className={classe}><CellaScadenza task={t} statuses={taskStatuses} attivo={canManage && spostabile} cambia={cambiaRiga} inRiga /></span>;
+            if (chiave === "commessa") {
+              const codice = t.order?.order_code || (t.order_id ? tr("Commessa") : "—");
+              return <span key={chiave} className={cn("shrink-0 truncate text-xs text-muted-foreground", COLONNE.commessa.classe)} title={t.order?.order_code}>
+                {!platform && canViewOrders && t.order_id ? <Link to={`/azienda/ordini/${t.order_id}`} onClick={() => ricorda(t.id)} className="hover:text-primary hover:underline">{codice}</Link> : codice}</span>;
+            }
+            if (chiave === "persona") return <span key={chiave} className={cn("shrink-0 truncate text-xs", COLONNE.persona.classe)} title={assigneeName ?? undefined}>{assigneeName || (t.assigned_to === user?.id ? tr("Io") : t.assigned_to ? "—" : tr("Da assegnare"))}</span>;
+            if (chiave === "stato") return <span key={chiave} className={classe}><CellaStato task={t} statuses={taskStatuses} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>;
+            if (chiave === "priorita") return <span key={chiave} className={classe}><CellaPriorita task={t} attivo={canManage && !blocked} cambia={cambiaRiga} /></span>;
+            if (chiave === "collegata") return <span key={chiave} className={cn("shrink-0 truncate text-xs text-muted-foreground", COLONNE.collegata.classe)} title={collegata?.testo}>
+              {collegata && hrefCollegata ? <Link to={hrefCollegata} onClick={() => ricorda(t.id)} className="font-medium text-primary hover:underline">{collegata.testo}</Link> : collegata?.testo ?? "—"}</span>;
+            if (chiave === "collaborazione") return <span key={chiave} className={cn(classe, "items-center text-xs text-muted-foreground")}>{signals.get(t.id) ? indicators : "—"}</span>;
+            return <CellaTesto key={chiave} chiave={chiave} row={t} />;
+          })}
           <div className="flex w-7 shrink-0 justify-end">{azioni}</div>
         </div>
       );
     }
 
-    // Telefono e vista a schede: titolo e una riga sola sotto. Stato e priorità si scrivono solo quando non sono quelli normali.
+    // Telefono: titolo e una riga sola sotto. Stato e priorità si scrivono solo quando non sono quelli normali.
     const oggi = !!t.due_date && isToday(parseISO(t.due_date.slice(0, 10)));
     const rigaInfo = <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       <span role="img" aria-label={tr("Priorità") + " · " + tr(cfg.label)} className={cn("size-2 shrink-0 rounded-full", pallino)} />
       {(t.priority === "urgente" || t.priority === "alta") && <span className="shrink-0">{tr(cfg.label)}</span>}
-      {t.due_date && <span className={cn("shrink-0 tabular-nums", scaduta ? "font-medium text-destructive" : oggi && !isDone && "font-medium text-amber-700 dark:text-amber-400")}>
+      {t.due_date && <span className={cn("shrink-0 tabular-nums", scaduta ? "font-medium text-destructive" : oggi && !isDone && "font-medium text-orange-700 dark:text-orange-400")}>
         {oggi ? tr("Oggi") : dataBreve(t.due_date)}
         {delay && <><span aria-hidden> −{lateDays} {tr("gg")}</span><span className="sr-only"> {delay}</span></>}
       </span>}
@@ -1370,13 +1370,12 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
           : !t.assigned_to && <span className="min-w-0 truncate">{tr("Da assegnare")}</span>}
     </div>;
 
-    // Vista normale — card
     return (
-      <div key={t.id} className={`group flex transition-all ${isMobile ? "relative items-center gap-2 py-1.5 pl-3 pr-1" : "items-start gap-2.5 rounded-lg border bg-card px-3 py-2 hover:border-primary/30"} ${isDone ? "opacity-50" : ""} ${isSelected ? isMobile ? "bg-primary/5" : "ring-2 ring-primary/40 bg-primary/5" : ""}`}>
+      <div key={t.id} className={cn("group relative flex items-center gap-2 py-1.5 pl-3 pr-1", isDone && "opacity-50", isSelected && "bg-primary/5")}>
         {/* Un solo controllo a sinistra: checkbox in modalità selezione,
             altrimenti il cerchio "completa" (gesto to-do naturale). Niente più
             cerchio + quadrato impilati. */}
-        <div className={isMobile ? "relative z-10 shrink-0" : "mt-0.5 shrink-0"}>
+        <div className="relative z-10 shrink-0">
           {selectionMode && canManage ? (
             <input
               type="checkbox"
@@ -1403,7 +1402,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             una sola riga meta. La priorità è un pallino colorato: non ruba
             spazio al titolo e alleggerisce il testo. */}
         <div className="flex-1 min-w-0">
-          <button ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" onClick={() => openEdit(t)} className={`w-full text-left font-medium text-[13px] leading-snug line-clamp-2 ${isMobile ? "!min-h-0 after:absolute after:inset-0" : ""} ${isDone ? "line-through text-muted-foreground" : ""}`}>{t.title}</button>
+          <button ref={initial?.id === t.id ? ritornoRef : undefined} type="button" dir="auto" onClick={() => openEdit(t)} className={`w-full text-left font-medium text-[13px] leading-snug line-clamp-2 !min-h-0 after:absolute after:inset-0 ${isDone ? "line-through text-muted-foreground" : ""}`}>{t.title}</button>
           {rigaInfo}
           {t.ufficio_id && !solaLettura && !isDone && (!t.assigned_to || t.assigned_to === user?.id) &&
             <Button variant="outline" size="sm" className="relative z-10 mt-1 h-8 px-2 text-xs" disabled={claimingTaskId !== null} onClick={() => void claimAreaTask(t.id, !!t.assigned_to)}>{t.assigned_to ? tr("Rilascia all’area") : tr("Me ne occupo io")}</Button>}
@@ -1415,48 +1414,35 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     );
   };
 
-  const table = compact && !isMobile;
-  const righe = table ? "divide-y" : isMobile ? "divide-y overflow-hidden rounded-lg border bg-card" : "space-y-2";
-  // Clic: crescente, poi al contrario, poi si torna a «Ritardo e priorità».
-  const ordinaPer = (colonna: string) => setOrdering(ordering === colonna ? "-" + colonna : ordering === "-" + colonna ? "priority" : colonna);
-  const testa = (colonna: string, label: string) => {
-    const attiva = ordering === colonna || ordering === "-" + colonna;
-    const Freccia = ordering.startsWith("-") ? ArrowDown : ArrowUp;
-    return <button type="button" aria-pressed={attiva} title={tr("Ordina per") + " · " + tr(label)} onClick={() => ordinaPer(colonna)}
-      className={cn("inline-flex max-w-full items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", attiva && "font-semibold text-foreground")}>
-      <span className="truncate">{tr(label)}</span>{attiva && <Freccia aria-hidden className="size-3 shrink-0" />}</button>;
-  };
-  const tableHead = <div role="group" aria-label={tr("Ordina per")} className="riga-attivita testata-righe sticky top-0 z-10 flex min-h-9 items-center gap-3 border-b bg-muted px-3 text-xs font-medium text-muted-foreground">
-    <span aria-hidden className="w-4 shrink-0" />
-    <span className="riga-attivita-titolo flex min-w-0">{testa("title", "Attività")}</span>
-    <span className="w-24 shrink-0">{testa("due", "Scadenza")}</span>
-    {colonnaCommessa && <span style={{width:columns.width}} className="task-col-order shrink-0">{testa("order", "Commessa")}</span>}
-    {colonnaPersona && <span aria-hidden className="task-col-person w-24 shrink-0">{tr("Responsabile")}</span>}
-    {columns.status && <span className="task-col-status w-24 shrink-0">{testa("status", "Stato")}</span>}
-    {columns.priority && <span aria-hidden className="task-col-priority w-20 shrink-0"><span>{tr("Priorità")}</span></span>}
-    <span aria-hidden className="w-7 shrink-0" />
-  </div>;
+  const table = !isMobile;
+  const righe = table ? "divide-y" : "divide-y overflow-hidden rounded-lg border bg-card";
+  const tableHead = <TestataAttivita className="sticky top-0 z-10" prima={<span aria-hidden className="riga-attivita-prima flex shrink-0 items-center"><span className="w-4" /></span>}
+    colonne={colonne} ordine={ordering} ordina={colonna => setOrdering(colonna || "priority")}
+    fine={<SceltaColonne colonne={pannello} compatto />} />;
 
   // Render grouped section
   const renderGroup = ({ nome, totale, righe: rows }: GruppoInPagina<DashboardTask>) => {
     const conta = <span className="text-xs font-normal tabular-nums text-muted-foreground">{totale}</span>;
-    if (perScadenza) return <section key={nome} className={table ? undefined : isMobile ? "space-y-1" : "space-y-2"} aria-label={tr(nome)}>
-      <h3 className={cn("flex items-center gap-2 text-xs font-semibold", table ? "border-b bg-muted/30 px-3 py-1.5" : "text-muted-foreground", nome === "Scadute" && "text-destructive")}>{tr(nome)}{conta}</h3>
+    if (perScadenza) return <section key={nome} className={table ? undefined : "space-y-1"} aria-label={tr(nome)}>
+      <h3 className={cn("text-xs font-semibold", table ? "border-b bg-muted/30 py-1.5" : "text-muted-foreground", nome === "Scadute" && "text-destructive")}>
+        <span className={cn("inline-flex items-center gap-2", table && "sticky start-0 px-3")}>{tr(nome)}{conta}</span></h3>
       <div className={righe}>{rows.map(renderTask)}</div>
     </section>;
     const isCollapsed = collapsedGroups.has(nome);
     return (
       <div key={nome} className={table ? undefined : "space-y-1.5"}>
         <button aria-expanded={!isCollapsed} onClick={() => toggleGroup(nome)} className={cn("flex w-full items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", table ? "min-h-9 bg-muted/30 px-3 hover:bg-muted/60" : "rounded py-1 hover:bg-muted/30")}>
-          <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
-          <span className="truncate text-xs font-semibold">{tr(nome)}</span>{conta}
+          <span className={cn("inline-flex items-center gap-2", table && "sticky start-3")}>
+            <ChevronRight className={cn("size-3.5 text-muted-foreground transition-transform", !isCollapsed && "rotate-90")} />
+            <span className="truncate text-xs font-semibold">{tr(nome)}</span>{conta}
+          </span>
         </button>
         {!isCollapsed && <div className={righe}>{rows.map(renderTask)}</div>}
       </div>
     );
   };
 
-  const vuoto = cn("px-4 py-10 text-center", !table && "rounded-lg border border-dashed bg-muted/20");
+  const vuoto = cn("sticky start-0 px-4 py-10 text-center", !table && "rounded-lg border border-dashed bg-muted/20");
   const comandi = window.location.pathname.includes("/attivita");
   const aggiuntaRapida = <div className={cn("flex flex-wrap items-center gap-x-3 px-3 focus-within:bg-primary/5", isMobile ? "min-h-11" : "min-h-10")}>
     <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
@@ -1486,36 +1472,38 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     return a ? `${a.first_name || ""} ${a.last_name || ""}`.trim() : null;
   };
 
+  const mieAree = (offices.data ?? []).filter(o => o.membri.includes(user?.id ?? ""));
+  const conta = conteggiQuando(priorityTasks, today, taskStatuses);
+  const chiediASilvio = () => {
+    const active = filteredTasks.filter(row => !isTaskDoneStatus(row.status, taskStatuses));
+    const urgent = active.filter(row => row.priority === "urgente").length;
+    const overdue = active.filter(row => row.due_date && row.due_date.slice(0,10) < format(today,"yyyy-MM-dd")).length;
+    const undated = active.filter(row => !row.due_date).length;
+    const draft = `Nella selezione ho ${active.length} attività aperte, di cui ${overdue} scadute, ${urgent} urgenti e ${undated} senza data. Le categorie possono sovrapporsi. Proponi tre passi per organizzare oggi, evidenzia cosa verificare prima di delegare e quali scadenze rivedere. Solo suggerimenti, senza eseguire azioni.`;
+    window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
+  };
+  const filtroDiverso = groupBy !== "none" || ordering !== "priority";
+
   return (
     <>
-      {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<TabFallback/>}>
-        <VisteLavoro search={searchQuery} setSearch={setSearchQuery} suspendedScope={priorityFilter !== "all" || areaView !== "all" || filter !== "tutte" || !!calendarDate} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
+      {(vista === "progetti" || vista === "pipeline" || ((vista==="squadra"||vista==="gantt") && seesTeamTasks)) && companyId && user ? <Suspense fallback={<ElencoInArrivo />}>
+        <VisteLavoro search={searchQuery} setSearch={setSearchQuery} filtro={filter} setFiltro={setFilter} suspendedScope={!teamScope && vista === "pipeline" && (priorityFilter !== "all" || areaView !== "all")} key={companyId+user.id} mode={vista} companyId={companyId} userId={user.id}
           admin={isAdmin} team={teamScope && seesTeamTasks && !loadingAccess} readOnly={solaLettura} busy={mutationBusy} canOpenOffice={!platform && (isAdmin || canViewOrders)} canLink={canLinkOrder && canViewOrders}
-          cambia={(row,field,value)=>void cambia(row,field,value)}
+          cambia={(row,field,value)=>void cambia(row,field,value)} cambiaMolte={cambiaMolte}
           sposta={isAdmin&&canLinkOrder&&!solaLettura&&!mutationBusy?(row,order)=>{openEdit(row);setFormOrder(order);setInternal("");setFormCategory("ordini")}:undefined}
           substitute={isAdmin&&!solaLettura&&!mutationBusy?(row,owner)=>{openEdit(row);setFormAssignedTo(owner)}:undefined}
           open={(row,messaggi)=>{openEdit(row);if(messaggi)setCollaboration(true)}} create={(id,who,title,date,notes,stato)=>{openCreate(date);if(stato)setFormStatus(stato);if(title)setFormTitle(title);if(notes)setFormNotes(notes);if(isAdmin&&who)setFormAssignedTo(who);if(id.startsWith("internal:"))setInternal(id.slice(9));else if(id){setFormOrder(id);setFormCategory("ordini");}}}/>
-      </Suspense> : <Card data-testid="dashboard-task-manager" className="overflow-hidden max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none" role="region" aria-label={tr("Gestione delle attività")}>
-        <CardHeader className="gap-2 space-y-0 p-0 pb-3 sm:p-3">
+      </Suspense> : <div data-testid="dashboard-task-manager" className="space-y-3" role="region" aria-label={tr("Gestione delle attività")}>
           {/* Il nome della pagina è già sulla linguetta qui sopra. */}
           <h2 className="sr-only">{tr("Le mie attività")}</h2>
-          {/* Una riga sola: cerca, filtra, crea. Sul telefono i filtri stanno nel pannello «Filtri». */}
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1 sm:max-w-md">
-              <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                aria-label={tr("Cerca attività")} placeholder={tr("Cerca attività...")}
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className={cn("h-9 text-ellipsis ps-8 sm:h-8 md:text-xs", !comandi ? "pe-9" : searchQuery ? "pe-9 sm:pe-[4.75rem]" : "pe-9 sm:pe-12")}
-              />
-              <div className="absolute inset-y-0 end-1 flex items-center gap-0.5">
-                {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="tap-compact grid size-7 place-items-center rounded text-muted-foreground hover:text-foreground" aria-label={tr("Pulisci ricerca")}><X className="size-3.5" /></button>}
-                {comandi && <TaskCommands soloTasti className="min-h-6 rounded border-0 bg-muted px-1.5 text-[11px] text-muted-foreground max-sm:hidden" rows={allTasks} open={openEdit}
-                  describe={r=>[getAssigneeName(r),r.order?.order_code].filter(Boolean).join(" · ")}
-                  create={solaLettura||mutationBusy?undefined:text=>{const parsed=quickIntent(text,format(today,"yyyy-MM-dd"));openCreate(parsed.due||undefined);setFormTitle(parsed.title);setFormPriority(parsed.priority)}}/>}
-              </div>
-            </div>
+          {/* Computer: apre la scheda completa. Telefono: il «+» apre la riga di aggiunta veloce (titolo e invio). */}
+          <NuovaAttivita crea={() => openCreate(calendarDate || undefined)} creaDaTelefono={apriAggiunta} spento={solaLettura || mutationBusy} perche={creaTitle} />
+          <BarraAttivita ricerca={<RicercaAttivita valore={searchQuery} cambia={setSearchQuery}>
+              {comandi && <TaskCommands soloTasti className="min-h-6 rounded border-0 bg-muted px-1.5 text-[11px] text-muted-foreground max-sm:hidden" rows={allTasks} open={openEdit}
+                describe={r=>[getAssigneeName(r),r.order?.order_code].filter(Boolean).join(" · ")}
+                create={solaLettura||mutationBusy?undefined:text=>{const parsed=quickIntent(text,format(today,"yyyy-MM-dd"));openCreate(parsed.due||undefined);setFormTitle(parsed.title);setFormPriority(parsed.priority)}}/>}
+            </RicercaAttivita>}
+            destra={<Button type="button" variant="outline" size="sm" className="size-8 shrink-0 p-0 text-primary max-sm:hidden" title={tr("Chiedi a Silvio come prioritizzare")} aria-label={tr("Chiedi a Silvio come prioritizzare")} onClick={chiediASilvio}><Sparkles className="size-4" /></Button>}>
             <div className="flex min-w-0 items-center gap-2 max-sm:hidden">
               <select aria-label={tr("Filtro priorità")} value={priorityFilter}
                 onChange={e => setPriorityFilter(e.target.value)}
@@ -1524,18 +1512,22 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
                 {PRIORITA.map(key => <option key={key} value={key}>{tr(PRIORITY_CONFIG[key].label)}</option>)}
               </select>
               <Select value={areaView} onValueChange={setAreaView}>
-                <SelectTrigger aria-label={tr("Ambito attività")} className={cn("h-8 w-auto min-w-0 max-w-[140px] gap-1 text-xs min-[1400px]:max-w-[170px] [&>span]:truncate", areaView !== "all" && filtroScelto)}><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={tr("Ambito attività")} className={cn("h-8 w-auto min-w-0 max-w-[170px] gap-1 text-xs [&>span]:truncate", areaView !== "all" && filtroScelto)}><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="all">{tr("Mie e delle mie aree")}</SelectItem><SelectItem value="direct">{tr("Assegnate a me")}</SelectItem><SelectItem value="personal">{tr("Senza area")}</SelectItem>
-                  {(offices.data ?? []).filter(o => o.membri.includes(user?.id ?? "")).map(o => <SelectItem key={o.id} value={o.id}>{o.nome}</SelectItem>)}
+                  {mieAree.map(o => <SelectItem key={o.id} value={o.id}>{o.nome}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {/* Ordine, gruppi, colonne e selezione multipla si usano di rado: stanno in un menu.
-                  Il pallino dice che l'elenco non è quello di base. */}
+              {/* Raggruppare è la scelta che cambia di più l'elenco: sta in vista, non in un menu. */}
+              <select aria-label={tr("Raggruppa per")} value={groupBy} onChange={e => { setGroupBy(e.target.value as GroupBy); setCollapsedGroups(new Set()); }}
+                className={cn(tendina, "h-8 min-w-0 max-w-[170px] rounded-md border bg-background px-2 text-xs", groupBy !== "none" && filtroScelto)}>
+                {GRUPPI_SCELTA(groupBy).map(g => <option key={g.value} value={g.value}>{tr(g.label)}</option>)}
+              </select>
+              {/* Ordine e selezione multipla si usano di rado. Il pallino dice che l'ordine non è quello di base. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="outline" size="sm" className="relative h-8 w-8 shrink-0 p-0" aria-label={tr("Opzioni della lista")} title={tr("Opzioni della lista")}>
-                    <MoreHorizontal className="h-4 w-4" />
-                    {(groupBy !== "none" || ordering !== "priority" || !compact) && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
+                    <SlidersHorizontal className="h-4 w-4" />
+                    {ordering !== "priority" && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64">
@@ -1543,88 +1535,21 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
                     <ListChecks className="me-2 size-4" />{selectionMode ? tr("Esci dalla selezione") : tr("Seleziona più attività")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  {/* Ogni voce dice già la scelta corrente: si apre solo per cambiarla. */}
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2"><ArrowUpDown className="size-4 shrink-0" /><span className="flex-1 whitespace-nowrap">{tr("Ordina per")}</span>
-                      <span className="max-w-28 truncate text-xs text-muted-foreground">{tr(ORDINI.find(([v]) => v === ordering.replace(/^-/, ""))?.[1] ?? "")}</span></DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      <DropdownMenuRadioGroup value={ordering.replace(/^-/, "")} onValueChange={setOrdering}>
-                        {ORDINI.map(([value, label]) => <DropdownMenuRadioItem key={value} value={value}>{tr(label)}</DropdownMenuRadioItem>)}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2"><Layers className="size-4 shrink-0" /><span className="flex-1 whitespace-nowrap">{tr("Raggruppa per")}</span>
-                      {groupBy !== "none" && <span className="max-w-28 truncate text-xs text-muted-foreground">{tr(GROUP_OPTIONS.find(g => g.value === groupBy)?.label ?? "")}</span>}</DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      <DropdownMenuRadioGroup value={groupBy} onValueChange={v => { setGroupBy(v as GroupBy); setCollapsedGroups(new Set()); }}>
-                        {GROUP_OPTIONS.map(g => <DropdownMenuRadioItem key={g.value} value={g.value}>{g.value === "none" ? tr("Nessun gruppo") : tr(g.label)}</DropdownMenuRadioItem>)}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
-                  {compact && <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2"><Columns3 className="size-4 shrink-0" /><span className="flex-1">{tr("Colonne")}</span></DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent className="w-52">
-                    {([["order","Commessa"],["status","Stato"],["priority","Priorità"],["activity","Collaborazione"]] as const).map(([field,label])=><DropdownMenuCheckboxItem key={field} checked={columns[field]} onSelect={e=>e.preventDefault()} onCheckedChange={v=>saveColumns({...columns,[field]:v===true})}>{tr(label==="Collaborazione"?"Collaborazione ·":label).replace(/ ·$/, "")}</DropdownMenuCheckboxItem>)}
-                    {columns.order&&<label className="block p-2 text-xs">{tr("Larghezza commessa")}<input type="range" className="w-full accent-primary" min={90} max={250} step={10} value={columns.width} onChange={e=>saveColumns({...columns,width:Number(e.target.value)})}/></label>}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuCheckboxItem checked={compact} onCheckedChange={v => setCompact(v === true)}>{tr("Vista compatta")}</DropdownMenuCheckboxItem>
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">{tr("Ordina per")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={ordering.replace(/^-/, "")} onValueChange={setOrdering}>
+                    {ORDINI.map(([value, label]) => <DropdownMenuRadioItem key={value} value={value}>{tr(label)}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => setFiltriAperti(true)} className="relative size-9 shrink-0 p-0 sm:hidden" aria-label={tr("Filtri attività")}>
               <SlidersHorizontal className="size-4" />
-              {(groupBy !== "none" || areaView !== "all" || priorityFilter !== "all" || ordering !== "priority") && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" aria-hidden />}
+              {(filtroDiverso || areaView !== "all" || priorityFilter !== "all") && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" aria-hidden />}
             </Button>
-            <div className="ms-auto flex shrink-0 items-center gap-1.5 max-sm:contents">
-              <Button type="button" variant="outline" size="sm" className="size-8 p-0 text-primary max-sm:hidden" title={tr("Chiedi a Silvio come prioritizzare")} aria-label={tr("Chiedi a Silvio come prioritizzare")}
-                onClick={() => {
-                  const active = filteredTasks.filter(row => !isTaskDoneStatus(row.status, taskStatuses));
-                  const urgent = active.filter(row => row.priority === "urgente").length;
-                  const overdue = active.filter(row => row.due_date && row.due_date.slice(0,10) < format(today,"yyyy-MM-dd")).length;
-                  const undated = active.filter(row => !row.due_date).length;
-                  const draft = `Nella selezione ho ${active.length} attività aperte, di cui ${overdue} scadute, ${urgent} urgenti e ${undated} senza data. Le categorie possono sovrapporsi. Proponi tre passi per organizzare oggi, evidenzia cosa verificare prima di delegare e quali scadenze rivedere. Solo suggerimenti, senza eseguire azioni.`;
-                  window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
-                }}>
-                <Sparkles className="size-4" />
-              </Button>
-              {/* Computer: «Nuova» apre la scheda completa. Telefono: è il «+» della testata, come in ogni pagina, e
-                  apre la riga di aggiunta veloce (titolo e invio). Silvio ha già il bottone centrale in basso. */}
-              <NuovoInTestata dati={{ etichetta: tr("Nuova attività"), onClick: apriAggiunta, disabled: solaLettura, title: creaTitle }}>
-              <Button size="sm" className={cn(BOTTONE_NUOVO, "hidden sm:inline-flex")} disabled={solaLettura || mutationBusy} title={creaTitle} onClick={() => openCreate(calendarDate || undefined)}>
-                <Plus className="h-3.5 w-3.5" />{tr("Nuova")}
-              </Button>
-              <Button size="sm" className={cn(BOTTONE_NUOVO, "h-9 sm:hidden")} disabled={solaLettura} title={creaTitle} onClick={apriAggiunta}>
-                <Plus className="h-4 w-4" />{tr("Nuova")}
-              </Button>
-              </NuovoInTestata>
-            </div>
-          </div>
+          </BarraAttivita>
 
-          {/* «Quando». Da tablet le pillole vanno a capo: col mouse di lato non si scorre. */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide sm:flex-wrap sm:gap-1 sm:overflow-visible">
-            {([
-              { key: "tutte", label: "Aperte", count: stats.total },
-              { key: "scadute", label: "Scadute", count: stats.overdue },
-              { key: "oggi", label: "Oggi", count: stats.today },
-              { key: "settimana", label: "7 giorni", count: stats.week },
-              { key: "revisione", label: "In revisione", count: filterDashboardTasks(priorityTasks,"revisione",today,"",null,taskStatuses).length },
-              { key: "attesa", label: "In attesa", count: priorityTasks.filter(t => isTaskBlockedStatus(t.status,taskStatuses)).length },
-              { key: "senza-data", label: "Senza data", count: stats.undated },
-              { key: "completate", label: "Completate", count: stats.completed },
-            ] as const).map(f => {
-              const attivo = !calendarDate && filter === f.key;
-              return <button type="button" key={f.key} aria-pressed={attivo} onClick={() => { onCalendarDateClear?.(); setFilter(f.key); setSelectedIds(new Set()); }}
-                className={cn("tap-compact inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors sm:px-2.5 md:h-7",
-                  attivo ? filtroScelto : "border-transparent bg-muted/60 text-muted-foreground hover:bg-muted")}>
-                {tr(f.label)}
-                {/* Da tablet il totale è già sulla linguetta «Agenda personale». */}
-                {f.count > 0 && <span className={cn("tabular-nums opacity-80", f.key === "tutte" && "sm:hidden", f.key === "scadute" && "font-semibold text-destructive opacity-100")}>{f.count}</span>}
-              </button>;
-            })}
-          </div>
+          <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={calendarDate ? undefined : filter}
+            scegli={chiave => { onCalendarDateClear?.(); setFilter(chiave); setSelectedIds(new Set()); }} />
 
           {(searchQuery.trim() || priorityFilter !== "all" || areaView !== "all" || calendarDate) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -1640,15 +1565,12 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               <button type="button" className="min-h-7 font-medium text-primary hover:underline" onClick={resetList}>{tr("Azzera filtri")}</button>
             </div>
           )}
-        </CardHeader>
 
-        <CardContent className={cn("p-0", !table && "sm:p-3 sm:pt-0")}>
-          {/* Sul telefono la scelta «di chi» sta nel pannello «Opzioni»: qui era una riga intera
-              in più tra la ricerca e l'elenco. */}
+        {impagina(<div className={cn("min-w-0", table && "overflow-hidden rounded-xl border bg-card")}>
           {/* Bulk action bar — visibile in modalità selezione o quando c'è già
               una selezione; su mobile wrap, su desktop 1 riga */}
           {(hasSelection || selectionMode) && (
-            <div className={cn("flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg bg-primary/5 border border-primary/20", table && "sm:mx-3")}>
+            <div className={cn("flex flex-wrap items-center gap-2 mb-3 p-2 rounded-lg bg-primary/5 border border-primary/20", table && "m-3")}>
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <input type="checkbox" checked={allSelected} disabled={mutationBusy || !selectable.length} onChange={selectAll} className="h-4 w-4 accent-primary shrink-0" aria-label={tr("Seleziona le attività gestibili di questa pagina")} />
                 <span className="text-xs font-medium truncate">
@@ -1677,15 +1599,15 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
           {isError ? (
             <ErroreElenco riprova={() => { void refetch(); }} />
           ) : isLoading ? (
-            <ElencoInArrivo />
+            <ElencoInArrivo nudo={table} />
           ) : (
             <div className="space-y-4">
-              {/* Aggiunta veloce: in tabella è la prima riga; sul telefono compare con «Nuova». */}
-              {!table && (!isMobile || aggiuntaAperta || quickAddTitle) && <div className="rounded-lg border">{aggiuntaRapida}</div>}
+              {/* Aggiunta veloce: in tabella è la prima riga; sul telefono compare col «+». */}
+              {!table && (aggiuntaAperta || quickAddTitle) && <div className="rounded-lg border">{aggiuntaRapida}</div>}
               {/* Solo la tabella scorre da sé, sotto la sua testata; da telefono scorre la pagina. */}
-              <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto border-t bg-card" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
-              {table && visibleTasks.length > 0 && tableHead}
-              {table && !solaLettura && <div className={visibleTasks.length > 0 ? "border-b" : undefined}>{aggiuntaRapida}</div>}
+              <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
+              {table && tableHead}
+              {table && !solaLettura && <div className="border-b">{aggiuntaRapida}</div>}
               {gruppi ? (
                 <div className={table ? "divide-y" : groupBy === "none" ? "space-y-4" : "space-y-3"}>{gruppi.map(renderGroup)}</div>
               ) : filteredTasks.length === 0 ? (
@@ -1726,11 +1648,14 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
                 <div className={righe}>{visibleTasks.map(renderTask)}</div>
               )}
               </div>
-              {pageCount > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"><p role="status" className="text-xs text-muted-foreground">{collapsedGroups.size && groupBy !== "none" ? tr("Pagina {n} di {totale}", { n: currentPage, totale: pageCount }) : tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className="flex gap-1"><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => cambiaPagina(currentPage - 1)}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => cambiaPagina(currentPage + 1)}>{tr("Successive")}</Button></div></div>}
+              {/* Le chiuse sono passate: si aprono da qui, non stanno in mezzo a quelle da fare. */}
+              {filter === "tutte" && !calendarDate && !searchQuery.trim() && conta.completate > 0 && <button type="button" onClick={() => { setFilter("completate"); setSelectedIds(new Set()); }}
+                className={cn("!mt-0 block w-full px-3 py-2 text-start text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", table && "border-t hover:bg-muted/40")}>{tr("Mostra completate ({n})", { n: conta.completate })}</button>}
+              {pageCount > 1 && <div className={cn("flex flex-wrap items-center justify-between gap-2", table ? "!mt-0 border-t px-3 py-2" : "pt-1")}><p role="status" className="text-xs text-muted-foreground">{collapsedGroups.size && groupBy !== "none" ? tr("Pagina {n} di {totale}", { n: currentPage, totale: pageCount }) : tr("{da}–{a} di {totale} attività", { da: (currentPage - 1) * 20 + 1, a: Math.min(currentPage * 20, filteredTasks.length), totale: filteredTasks.length })}</p><div className="flex gap-1"><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === 1} onClick={() => cambiaPagina(currentPage - 1)}>{tr("Precedenti")}</Button><Button variant="outline" size="sm" className="h-8 text-xs" disabled={currentPage === pageCount} onClick={() => cambiaPagina(currentPage + 1)}>{tr("Successive")}</Button></div></div>}
             </div>
           )}
-        </CardContent>
-      </Card>}
+        </div>)}
+      </div>}
 
       {dialog}
 
@@ -1799,7 +1724,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               scelte={[{ value: "all", label: tr("Tutte") }, ...PRIORITA.map(key => ({ value: key, label: tr(PRIORITY_CONFIG[key].label) }))]} />
             <GruppoScelte titolo={tr("Ordina per")} valore={ordering.replace(/^-/, "")} scegli={setOrdering} scelte={ORDINI.map(([value, label]) => ({ value, label: tr(label) }))} />
             <GruppoScelte titolo={tr("Raggruppa per")} valore={groupBy} scegli={v => { setGroupBy(v as GroupBy); setCollapsedGroups(new Set()); }}
-              scelte={GROUP_OPTIONS.map(g => ({ value: g.value, label: tr(g.value === "none" ? "Nessun gruppo" : g.label) }))} />
+              scelte={GRUPPI_SCELTA(groupBy).map(g => ({ value: g.value, label: tr(g.label) }))} />
             <Button className="w-full h-11" onClick={() => setFiltriAperti(false)}>{tr("Fatto")}</Button>
           </div>
         </SheetContent>
@@ -1812,6 +1737,19 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
 // Tab content — Attività (Dashboard Widget)
 // ─────────────────────────────────────────────────────────────────────────────
 const VISTE_PROGETTI = ["progetti", "pipeline", "gantt"];
+/** I tre ambiti: di chi è il lavoro si sceglie per primo, come guardarlo viene dopo, nella barra. */
+const AMBITI = [
+  ["mie", "Le mie", "Le mie attività", "Quello che tocca a te e alle tue aree.", UserIcon],
+  ["team", "Team", "Attività del team", "Il lavoro di tutta la squadra, di chiunque sia.", Users],
+  ["progetti", "Progetti", "Progetti", "Le stesse attività, divise per commessa o progetto.", FolderKanban],
+] as const;
+type Ambito = (typeof AMBITI)[number][0];
+const VISTE_MIE: VistaBarra[] = [{ id: "agenda", etichetta: "Elenco", icona: ListChecks }, { id: "pipeline", etichetta: "Bacheca", icona: Columns3 }];
+const VISTE_DI_PROGETTI: VistaBarra[] = [
+  { id: "progetti", etichetta: "Elenco", icona: ListChecks }, { id: "pipeline", etichetta: "Bacheca", icona: Columns3 },
+  // Sul telefono due viste bastano: il cronoprogramma compare solo se ci si arriva da un link.
+  { id: "gantt", etichetta: "Cronoprogramma", icona: CalendarRange, soloComputer: true },
+];
 export function TabAttivita({ openTeam, teamContent }: {
   openTeam?: () => void;
   teamContent?: React.ReactNode;
@@ -1825,23 +1763,42 @@ export function TabAttivita({ openTeam, teamContent }: {
   const [taskFilter, setTaskFilter] = useViewPreference<TaskFilter>("agenda.filter", "tutte", ["tutte","oggi","scadute","settimana","senza-data","completate","attesa","revisione"], initial?.filter);
   const [openTaskRequest, setOpenTaskRequest] = useState<{ id: string; requestId: number } | null>(null);
   const [paramsVista, cambiaVista] = useSearchParams();
-  const viste = [
-    ["agenda","Agenda personale",CalendarDays],
-    ["progetti","Progetti",FolderKanban],
-    ["team","Attività del team",Users],
-    ["pipeline","Bacheca",Columns3],
-  ] as const;
+  const chiesta = paramsVista.get("vista") ?? "";
+  const conTeam = !!openTeam;
+  const telefono = useIsMobile();
   const teamActive = !!openTeam && !!teamContent;
   const calendarDrag = useRef<((date: string) => void) | null>(null);
-  const teamProjects = teamActive && !paramsVista.has("attivita") && VISTE_PROGETTI.includes(paramsVista.get("vista") ?? "");
-  // Nei progetti la vista dice come guardarli, «Di chi» quali: le mie o quelle di tutto il team.
+  const teamProjects = teamActive && !paramsVista.has("attivita") && VISTE_PROGETTI.includes(chiesta);
+  const ambito: Ambito = teamProjects || (!teamActive && chiesta === "progetti") ? "progetti" : teamActive ? "team" : "mie";
+  const vista = ambito === "progetti" ? chiesta as "progetti" | "pipeline" | "gantt" : ambito === "team" ? "team" : chiesta === "pipeline" ? "pipeline" : "agenda";
+  // Nei progetti si vedono quelli di tutti; «Solo le mie» è un filtro.
   const diTutti = teamProjects && paramsVista.get("di") !== "me";
-  const apriProgetti = (mode: string, tutti: boolean) => {
+  /** Ogni ambito ricorda la vista che aveva; i progetti di chi vede il team stanno nello spazio del team (`tab=regia`). */
+  const vai = (dove: Ambito) => {
+    if (dove === ambito) return;
+    const next = new URLSearchParams(paramsVista);
+    if (ambito === "mie" && chiesta) next.set("vistaPersonale", vista);
+    if (ambito === "team" && chiesta) next.set("vistaRegia", chiesta);
+    for (const chiave of ["vista", "tab", "di", "progetto", "attivita", "commenti"]) next.delete(chiave);
+    if (openTeam && dove !== "mie") next.set("tab", "regia");
+    if (dove === "progetti") next.set("vista", "progetti");
+    else {
+      const salvata = next.get(dove === "mie" ? "vistaPersonale" : "vistaRegia");
+      next.delete(dove === "mie" ? "vistaPersonale" : "vistaRegia");
+      if (salvata && (dove === "mie" ? salvata === "pipeline" : !VISTE_PROGETTI.includes(salvata))) next.set("vista", salvata);
+    }
+    cambiaVista(next);
+    setCalendarDate(null);
+    setMobileAgenda(false);
+    // Una richiesta già servita dal calendario non deve ripartire quando si torna qui.
+    setAddTaskDate(null);
+    setOpenTaskRequest(null);
+  };
+  const cambiaProgetti = (mode: string, tutti: boolean) => {
     const next = new URLSearchParams(paramsVista);
     if (tutti !== diTutti) next.delete("progetto");
-    // Il cronoprogramma sta nello spazio del team anche quando mostra solo le mie.
-    if (tutti || mode === "gantt") next.set("tab", "regia"); else next.delete("tab");
-    if (mode === "gantt" && !tutti) next.set("di", "me"); else next.delete("di");
+    if (openTeam) next.set("tab", "regia");
+    if (tutti || !openTeam) next.delete("di"); else next.set("di", "me");
     next.set("vista", mode);
     cambiaVista(next);
   };
@@ -1856,56 +1813,39 @@ export function TabAttivita({ openTeam, teamContent }: {
   const observedStatuses = useMemo(() => [...new Set((taskQuery.data ?? []).map(t => t.status))], [taskQuery.data]);
   const { statuses } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
   const agendaTasks = dashboardTasksForAssignee(taskQuery.data ?? [], "me", user?.id);
-  const vista = teamActive ? "team" : viste.find(([key]) => key !== "team" && key === paramsVista.get("vista"))?.[0] ?? "agenda";
   const preparaVista = useCallback((key: string) => {
-    if (key === "progetti" || key === "pipeline") void caricaViste().catch((): void => {});
+    if (VISTE_PROGETTI.includes(key)) void caricaViste().catch((): void => {});
   }, []);
   useEffect(() => { preparaVista(vista); }, [vista, preparaVista]);
+  const barra = useMemo(() => ({
+    viste: ambito === "progetti"
+      ? openTeam && <SelettoreViste viste={VISTE_DI_PROGETTI} scelta={vista} scegli={mode => cambiaProgetti(mode, diTutti)} />
+      : <SelettoreViste viste={VISTE_MIE} scelta={vista} scegli={mode => { const next = new URLSearchParams(paramsVista); if (mode === "agenda") next.delete("vista"); else next.set("vista", mode); cambiaVista(next); }} />,
+    filtri: ambito === "progetti" && openTeam ? <select aria-label={tr("Di chi")} value={diTutti ? "tutti" : "mie"} onChange={e => cambiaProgetti(vista, e.target.value === "tutti")}
+      className={cn(tendina, "h-9 min-w-0 rounded-md border bg-background px-2 text-[13px] max-sm:flex-1 sm:h-8 sm:text-xs", !diTutti && filtroScelto)}>
+      <option value="tutti">{tr(telefono ? "Team" : "Tutto il team")}</option><option value="mie">{tr("Solo le mie")}</option>
+    </select> : null,
+  // Il resto (`cambiaProgetti`, `cambiaVista`) dipende solo da queste.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [ambito, vista, diTutti, paramsVista, conTeam, telefono, tr]);
 
   // Quante attività aperte ha l'utente: il numero accanto ad «Agenda».
   const focus = dashboardTaskStats(agendaTasks, new Date(), statuses);
 
   return (
     <div className="space-y-3">
-      {/* Le viste stanno accanto al titolo e i comandi a destra, come nelle altre pagine; fuori da `PaginaAzienda`
+      {/* L'ambito sta accanto al titolo e i comandi a destra, come nelle altre pagine; fuori da `PaginaAzienda`
           (area di piattaforma) restano qui, su una riga. */}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
       <AccantoPagina>
       <nav className={gruppoViste} aria-label={tr("Attività")}>
-        {viste.filter(([key]) => key !== "pipeline" && (key !== "team" || openTeam)).map(([key,label,Icon])=>{
-          const scelta = teamProjects ? key === "progetti" : vista===key || (key==="progetti" && vista==="pipeline");
-          return <button type="button" key={key} aria-label={tr(label)} title={tr(label)} aria-pressed={scelta}
-          onPointerEnter={() => preparaVista(key)} onFocus={() => preparaVista(key)}
-          onClick={()=>{
-          if (key === "team") {
-            if (teamProjects) {
-              const next = new URLSearchParams(paramsVista);
-              next.set("tab","regia");
-              next.delete("vista");
-              next.delete("progetto");
-              cambiaVista(next);
-            } else if (!teamActive) openTeam?.();
-            return;
-          }
-          preparaVista(key);
-          const next = new URLSearchParams(paramsVista);
-          if (teamActive) {
-            next.delete("tab");
-            next.delete("attivita");
-            next.delete("progetto");
-            next.delete("commenti");
-            next.delete("vistaRegia");
-            next.delete("di");
-          }
-          next.set("vista", key);
-          cambiaVista(next);
-          setCalendarDate(null);
-          setMobileAgenda(false);
-        }} className={taskViewButton}>
-          <Icon aria-hidden/>
-          {tr(key === "agenda" ? "Agenda" : key === "team" ? "Team" : label)}
-          {key==="agenda"&&taskQuery.isSuccess&&<span className="tabular-nums opacity-70">{focus.total}</span>}
-        </button>;})}
+        {AMBITI.filter(([key]) => key !== "team" || openTeam).map(([key,label,nome,spiega,Icon]) =>
+          <button type="button" key={key} aria-label={tr(nome)} title={tr(spiega)} aria-pressed={ambito === key}
+            onPointerEnter={() => preparaVista(key)} onFocus={() => preparaVista(key)} onClick={() => vai(key)} className={taskViewButton}>
+            <Icon aria-hidden/>
+            {tr(label)}
+            {key === "mie" && <span className="min-w-[1ch] tabular-nums opacity-70">{taskQuery.isSuccess ? focus.total : ""}</span>}
+          </button>)}
       </nav>
       </AccantoPagina>
       {vista === "agenda" && <TestataScheda className="ms-auto max-sm:!w-auto" azioni={<>
@@ -1917,57 +1857,34 @@ export function TabAttivita({ openTeam, teamContent }: {
           onClick={() => setMobileAgenda(v => !v)}><CalendarDays aria-hidden/><span className="max-sm:hidden">{tr("Calendario")}</span></Button>
       </>} />}
       </div>
-      {(vista === "progetti" || vista === "pipeline" || teamProjects) && (() => {
-        const scelta = teamProjects ? paramsVista.get("vista") : vista;
-        return <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-          <div className={gruppoViste} role="group" aria-label={tr("Vista")}>
-            {/* Sul telefono due viste bastano: il cronoprogramma compare solo se ci si arriva da un link. */}
-            {([["progetti","Elenco",ListChecks],["pipeline","Bacheca",Columns3],["gantt","Cronoprogramma",CalendarRange]] as const)
-              .filter(([mode]) => openTeam || mode !== "gantt")
-              .map(([mode,label,Icon]) => <button key={mode} type="button" aria-pressed={scelta === mode} onClick={() => apriProgetti(mode, diTutti)}
-                className={cn(taskViewButton, mode === "gantt" && scelta !== "gantt" && "max-sm:hidden")}><Icon aria-hidden/>{tr(label)}</button>)}
-          </div>
-          {openTeam && <div role="group" aria-label={tr("Di chi")} className="ms-auto flex shrink-0 items-center gap-0.5 rounded-lg border bg-background p-0.5">
-            {([[false,"Mie"],[true,"Tutto il team"]] as const).map(([tutti,label]) => <button key={label} type="button" className={segmento} aria-pressed={diTutti === tutti}
-              onClick={() => { if (tutti !== diTutti) apriProgetti(scelta ?? "progetti", tutti); }}>{tr(label)}</button>)}
-          </div>}
-        </div>;
-      })()}
-      {vista === "team" ? teamContent : <>
+      {/* Una riga che dice cosa si sta guardando; a destra, solo in «Le mie», quello che aspetta una risposta. */}
+      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:min-h-0">
+        <p className="text-xs text-muted-foreground">{tr(AMBITI.find(([key]) => key === ambito)![3])}</p>
+        {vista === "agenda" && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="ms-auto flex flex-wrap items-center gap-1.5 empty:hidden max-sm:ms-0">
+          <DocumentiDaConfermareBox compatto />
+          <ScadenzeDittaBox compatto />
+          <CantieriTecniciLink compatto />
+        </div>}
+      </div>
+      {ambito === "team" ? teamContent : <BarraDellaPagina.Provider value={barra}>
       {/* La timbratura è nella barra in alto (TimbraHeaderButton), raggiungibile
           da ogni pagina, non più qui nel corpo di Attività. */}
 
-      {/* «Da sistemare» (25/11/2026): cantieri, approvazioni, documenti e carte della ditta
-          in UNA riga di pastiglie. Prima erano quattro riquadri impilati, più tre riquadri
-          «Scadute · Oggi · 7 giorni» che ripetevano le pillole dell'elenco qui sotto: la
-          lista cominciava a metà schermo. Ogni pastiglia si nasconde da sola se non c'è niente;
-          senza nessuna, la riga sparisce (empty:hidden). Le approvazioni si aprono qui sotto. */}
-      {vista === "agenda" && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
-        <DocumentiDaConfermareBox compatto />
-        <ScadenzeDittaBox compatto />
-        <CantieriTecniciLink compatto />
-      </div>}
       {vista === "agenda" && approvareAperto && <DaApprovareCantieri />}
 
-      {/* Sinistra: Meteo + Calendario (integrati) · Destra: le mie attività.
-          Da tablet due colonne con le attività a larghezza fissa: a un terzo
-          di pagina, a 1024px, il pannello restava di 210px e tagliava
-          ricerca e filtri; sotto i 1024 finiva in fondo, dopo il calendario. */}
-      <div className={cn("grid grid-cols-1 items-start gap-4",vista==="agenda" && calendarWidth > 0 && "xl:grid-cols-[minmax(0,1fr)_1rem_minmax(340px,var(--agenda-width))] xl:gap-x-0")} style={{"--agenda-width":calendarWidth+"%"} as React.CSSProperties}>
-        {/* Primaria: le mie attività — è quello che si usa ogni giorno, quindi in colonna larga. */}
-        <div id="le-mie-attivita" className="min-w-0 space-y-4 scroll-mt-20">
-          <MieAttivita calendarDrag={calendarWidth ? calendarDrag : undefined} vista={vista} focusRequest={focusRequest}
-            filter={taskFilter}
-            onFilterChange={setTaskFilter}
+      {/* La barra e le pillole stanno a tutta larghezza; il calendario si apre accanto all'elenco, non accanto ai comandi. */}
+        <div id="le-mie-attivita" className="min-w-0 scroll-mt-20">
+          <MieAttivita key={ambito} teamScope={diTutti} calendarDrag={calendarWidth ? calendarDrag : undefined} vista={vista as "agenda" | "progetti" | "pipeline" | "gantt"} focusRequest={focusRequest}
+            {...(ambito === "mie" ? { filter: taskFilter, onFilterChange: setTaskFilter } : {})}
             initialDueDate={addTaskDate}
             calendarDate={calendarDate}
             onCalendarDateClear={() => setCalendarDate(null)}
             openTaskRequest={openTaskRequest}
-          />
-        </div>
-        {vista==="agenda" && calendarWidth > 0 && <DivisorioColonne className="hidden xl:flex" etichetta={tr("Larghezza calendario")}
+            impagina={elenco => <div className={cn("grid grid-cols-1 items-start gap-4", calendarWidth > 0 && "xl:grid-cols-[minmax(0,1fr)_1rem_minmax(340px,var(--agenda-width))] xl:gap-x-0")} style={{"--agenda-width":calendarWidth+"%"} as React.CSSProperties}>
+        {elenco}
+        {calendarWidth > 0 && <DivisorioColonne className="hidden xl:flex" etichetta={tr("Larghezza calendario")}
           valore={calendarWidth} min={30} max={48} base={30} onChange={misura => { setCalendarWidth(misura); setLastWidth(misura); }} />}
-        {vista==="agenda" && <aside className={cn("min-w-0 space-y-3 max-xl:order-first xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto", !mobileAgenda && "max-xl:hidden", !calendarWidth && "xl:hidden")}>
+        <aside className={cn("min-w-0 space-y-3 max-xl:order-first xl:sticky xl:top-4 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto", !mobileAgenda && "max-xl:hidden", !calendarWidth && "xl:hidden")}>
           <DashboardAgenda
             onTaskDrop={date => {
               const reschedule = calendarDrag.current;
@@ -1980,9 +1897,10 @@ export function TabAttivita({ openTeam, teamContent }: {
             onTaskOpen={id => setOpenTaskRequest({ id, requestId: ++requestSequence.current })}
           />
           <div className="hidden xl:block"><MeteoWidget /></div>
-        </aside>}
-      </div>
-      </>}
+        </aside>
+            </div>} />
+        </div>
+      </BarraDellaPagina.Provider>}
     </div>
   );
 }
@@ -2116,7 +2034,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {assigneeName}
                               {task.category && <> · {CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category}</>}
-                              {dueDate && <> · <span className={cn(scaduta ? "font-medium text-destructive" : isToday(dueDate) && "font-medium text-amber-700")}>{scaduta ? t("scaduta il {dueDate}", { dueDate: format(dueDate, "d MMM", { locale: dateFnsCampo() }) }) : isToday(dueDate) ? t("oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}</span></>}
+                              {dueDate && <> · <span className={cn(scaduta ? "font-medium text-destructive" : isToday(dueDate) && "font-medium text-orange-700 dark:text-orange-400")}>{scaduta ? t("scaduta il {dueDate}", { dueDate: format(dueDate, "d MMM", { locale: dateFnsCampo() }) }) : isToday(dueDate) ? t("oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}</span></>}
                             </p>
                           </div>
                         </div>
@@ -2127,7 +2045,7 @@ export function TeamTaskPulse({ compact = false }: { compact?: boolean }) {
                         <span className="text-xs text-muted-foreground">{assigneeName}</span>
                         {task.category && <Badge variant="outline" className="text-[10px]">{t(CATEGORY_OPTIONS.find(c => c.value === task.category)?.label || task.category)}</Badge>}
                         {dueDate && (
-                          <Badge variant="outline" className={`text-[10px] ${scaduta ? "border-destructive/30 text-destructive" : isToday(dueDate) ? "border-amber-200 bg-amber-50 text-amber-700" : ""}`}>
+                          <Badge variant="outline" className={`text-[10px] ${scaduta ? "border-destructive/30 text-destructive" : isToday(dueDate) ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : ""}`}>
                             {scaduta ? t("Scaduta") : isToday(dueDate) ? t("Oggi") : format(dueDate, "d MMM", { locale: dateFnsCampo() })}
                           </Badge>
                         )}
@@ -2269,9 +2187,7 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
             openTeam={seesRegia ? () => handleTabChange("regia") : undefined}
             teamContent={activeTab === "regia" && seesRegia ? (
             <Suspense fallback={<TabFallback />}>
-              {!searchParams.has("attivita") && VISTE_PROGETTI.includes(teamMode ?? "")
-                ? <MieAttivita teamScope={searchParams.get("di") !== "me"} vista={teamMode as "progetti" | "pipeline" | "gantt"} />
-                : <UnifiedTasks embedded initialTab="all" teamView={<MieAttivita teamScope vista="squadra" />} />}
+              <UnifiedTasks embedded initialTab="all" teamView={<MieAttivita teamScope vista="squadra" />} />
             </Suspense>
           ) : null} />}
         </TabsContent>

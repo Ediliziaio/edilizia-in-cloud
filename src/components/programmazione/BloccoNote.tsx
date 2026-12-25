@@ -70,6 +70,8 @@ function nota<T = Nota>(
     ...params,
   });
 }
+const giornoLungo = (g: string) => new Date(`${g}T12:00:00`).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
 export default function BloccoNote(p: Props) {
   const {
     company,
@@ -464,7 +466,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
       </summary>
       <div className="space-y-2">
       {pendente !== null && pendente !== p.iniziale.testo && (
-        <div role="alert">
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg bg-orange-50 px-3 py-2 text-orange-900 dark:bg-orange-500/15 dark:text-orange-200">
           C’è una copia locale diversa.{" "}
           <Button
             disabled={!modificabile}
@@ -571,7 +573,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         )}
         </div>
       </div>
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {modificabile && (!p.inserimento || !["Salvata", "Modifiche da salvare", "Salvataggio…"].includes(stato)) && (
           <Button
             className="h-9 px-3"
@@ -591,7 +593,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
             }}
             className="min-w-0 open:w-full [&[open]>summary]:mb-2"
           >
-            <summary className="flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-[7px] font-medium">
+            <summary className="flex cursor-pointer items-center gap-1.5 h-9 rounded-md border bg-card px-2.5 text-xs font-medium hover:bg-muted">
               <Mic size={15} aria-hidden="true" /> Detta a voce
             </summary>
             {voceAperta &&
@@ -643,7 +645,6 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           <CalendarMinus size={15}/>Appunti del giorno prima
         </button>}
       {p.inserimento && <button type="button" className="inline-flex h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-600 hover:bg-slate-100" aria-expanded={strumentiAperti} onClick={() => mostraStrumenti(v => !v)}><PanelsTopLeft size={15} aria-hidden="true"/>Modelli e cronologia<ChevronDown size={13}/></button>}
-      <div className="ml-auto min-w-0 max-w-full">
       {modificabile && /\bripeti\b/i.test(testo) ? (
         <RipetiNota
           key={JSON.stringify([testo, versioneNota, p.versioneGiornata])}
@@ -665,7 +666,6 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
         )
       )}
       </div>
-      </div>
       {lettura && <LetturaAppunti esito={lettura} inAttesa={inAttesa}
         seleziona={r=>{
           const campo=edit.current;
@@ -680,11 +680,11 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           campo.setSelectionRange(fascia.da,fascia.a);
           inserisci(nuovo);
         } : undefined}/>}
-      <div hidden={!!p.inserimento && !strumentiAperti}>
+      <div hidden={!!p.inserimento && !strumentiAperti} className="divide-y rounded-lg border bg-card px-3 [&>details>summary]:cursor-pointer [&>details>summary]:py-2.5 [&>details>summary]:font-medium [&>details[open]]:pb-3">
       {modificabile && !p.nascosti?.includes("modelli") &&
         <ModelliAzienda company={company} admin={p.admin} aggiungi={t=>scrivi([valore.current,t].filter(Boolean).join("\n\n"))}/>}
       <details>
-        <summary className="cursor-pointer py-2 font-medium">
+        <summary className="cursor-pointer">
           Strumenti di scrittura
         </summary>
         <div className="flex flex-wrap gap-2">
@@ -739,10 +739,10 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
       )}
       {modificabile && (
         <details>
-          <summary className="cursor-pointer py-2">Esempi di comandi</summary>
-          Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
+          <summary className="cursor-pointer">Esempi di comandi</summary>
+          <p className="text-xs leading-5 text-slate-600">Per copiare più date scrivi “Ripeti giornata per 3 giorni” oppure
           “Ripeti giornata fino al 31/12/2026 feriali tranne venerdì”. Puoi
-          anche scrivere più modifiche, una per riga.
+          anche scrivere più modifiche, una per riga.</p>
         </details>
       )}
       {!p.nascosti?.includes("storico") && (
@@ -752,20 +752,22 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           </summary>
           <div className="my-2 flex flex-wrap gap-2">
             <input
-              className="rounded border p-2"
+              className="h-9 min-w-0 rounded-md border bg-card px-2.5 text-sm"
               aria-label="Data da copiare"
               type="date"
               value={fonte}
               onChange={(e) => data(e.target.value)}
             />
             <Button
+              variant="outline"
+              className="h-9"
               disabled={!modificabile || !fonte}
               onClick={() => void importa(fonte)}
             >
               Aggiungi alla nota
             </Button>
             <input
-              className="rounded border p-2"
+              className="h-9 min-w-0 rounded-md border bg-card px-2.5 text-sm"
               aria-label="Cerca nello storico"
               placeholder="Parola nello storico"
               value={ricerca}
@@ -773,6 +775,7 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
             />
             <Button
               variant="outline"
+              className="h-9"
               onClick={async () => {
                 try {
                   const r = await nota<Riga[]>(company, giorno, {
@@ -791,19 +794,20 @@ function Editor(p: Props & { iniziale: Nota; scope: string }) {
           {righe.map((r) => (
             <button
               key={r.giorno + r.versione}
-              className="block w-full truncate border-b py-2 text-left"
+              title="Aggiungi alla nota"
+              className="block w-full truncate rounded border-b px-1 py-2 text-left hover:bg-muted/40"
               disabled={!modificabile}
               onClick={() => void importa(r.giorno, r.versione)}
             >
-              + {r.giorno} · v{r.versione} · {r.estratto}
+              <span className="font-medium">{giornoLungo(r.giorno)}</span> <span className="text-xs text-slate-500">versione {r.versione}</span> · {r.estratto}
             </button>
           ))}
         </details>
       )}
       {!p.nascosti?.includes("riepilogo") && (
-        <div className="rounded-lg bg-muted p-3">
-          <strong>Programmazione corrente</strong>
-          <pre className="my-2 whitespace-pre-wrap break-words font-sans">
+        <div className="py-2.5">
+          <strong className="font-medium">Programmazione corrente</strong>
+          <pre className="my-2 max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 p-2.5 font-sans text-[13px] leading-5">
             {riepilogo}
           </pre>
           <Button
