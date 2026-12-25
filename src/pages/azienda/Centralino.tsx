@@ -28,10 +28,13 @@ import {
 import { CentralinoCallHistory } from "@/components/telephony/CentralinoCallHistory";
 import { DisponibilitaOperatore } from "@/components/telephony/DisponibilitaOperatore";
 import { RichiamiCentralino } from "@/components/telephony/RichiamiCentralino";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useOperatorePresenza } from "@/hooks/useOperatorePresenza";
+import { useVoiceLines } from "@/lib/centralinoLines";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 
 import "@/components/ui/fish-agent-pipeline.css";
 import "./centralino.css";
@@ -133,7 +136,7 @@ export default function Centralino() {
           <span className="eic-workspace-icon eic-icona-pagina"><Phone aria-hidden="true" className="size-5" /></span>
           <h1 className="text-xl font-bold leading-tight tracking-tight">{t("Centralino")}</h1>
         </div>
-        {canViewCalls && <StatoOperatore />}
+        {canViewCalls && <div className="flex flex-wrap items-center gap-2"><StatoLinea /><StatoOperatore /></div>}
       </header>
       )}
       <Tabs value={activeTab} onValueChange={changeTab}>
@@ -145,7 +148,7 @@ export default function Centralino() {
             onCambia={changeTab}
           />
         </div>
-        {isMobile && canViewCalls && <div className="mt-3"><StatoOperatore /></div>}
+        {isMobile && canViewCalls && <div className="mt-3 flex flex-wrap items-center gap-2"><StatoOperatore /><StatoLinea /></div>}
         {phone?.listening && (
           <p role="status" className="text-sm font-medium text-emerald-700">
             {t("Ricezione browser attiva")} ·{" "}
@@ -207,8 +210,31 @@ export default function Centralino() {
   );
 }
 
+/** La linea funziona? Si vede da ogni scheda, e se manca qualcosa si va dritti a sistemarlo. */
+function StatoLinea() {
+  const t = useT();
+  const linee = useVoiceLines();
+  if (!linee.data && !linee.isError) return null;
+  // La lista porta solo le linee attive da cui questa persona può chiamare.
+  const n = linee.data?.length ?? 0;
+  const daGuardare = linee.isError || !n;
+  return (
+    <Link
+      to="?tab=linee"
+      title={linee.data?.map((l) => l.numero).join(" · ") || undefined}
+      className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full px-2 text-sm underline-offset-4 hover:underline", daGuardare ? "font-medium text-orange-700 dark:text-orange-300" : "text-muted-foreground")}
+    >
+      <Phone aria-hidden="true" className="size-3.5" />
+      {linee.isError ? t("Linee non verificate")
+        : !n ? t("Nessuna linea disponibile")
+        : n === 1 ? t("1 linea attiva") : t("{n} linee attive", { n })}
+    </Link>
+  );
+}
+
 /** Se ricevo o no le chiamate si vede da ogni scheda, non solo da «Telefono». */
 function StatoOperatore() {
+  const t = useT();
   const { disponibile, caricamento, errorePersonale } = useOperatorePresenza();
   if (caricamento || errorePersonale) return null;
   return (
@@ -221,7 +247,7 @@ function StatoOperatore() {
       }`}
     >
       <span aria-hidden="true" className={`size-2 rounded-full ${disponibile ? "bg-emerald-600" : "bg-slate-400"}`} />
-      {disponibile ? "Ricevi le chiamate" : "Non ricevi chiamate"}
+      {disponibile ? t("Ricevi le chiamate") : t("Non ricevi chiamate")}
     </Link>
   );
 }
@@ -233,30 +259,16 @@ function CentralinoChiamate() {
   const { data: logs, isError } = useCallStats(
     centralinoHistoryFilters(params),
   );
-  const stats = logs && [
-    { label: "Chiamate oggi", value: logs.total },
-    { label: t("Senza risposta"), value: logs.missed },
-    { label: t("Completate"), value: logs.completed },
-    { label: "Tempo al telefono", value: fmtDur(logs.seconds) },
-  ];
-
   return (
     <div className="space-y-3">
       {isError && <p role="alert">{t("Riepilogo non disponibile")}</p>}
-      {stats && (
-        <dl
-          aria-label={t("Riepilogo delle chiamate recenti")}
-          className="eic-workspace-header grid grid-cols-2 gap-x-4 gap-y-0 px-3 py-1.5 sm:grid-cols-4"
-        >
-          {stats.map(({ label, value }) => (
-            <div key={label} className="flex flex-wrap items-baseline gap-x-2">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="order-first text-lg font-semibold tabular-nums">
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {!isError && (
+        <FasciaNumeri label={t("Riepilogo delle chiamate recenti")}>
+          <Dato nome={t("Chiamate oggi")} valore={logs?.total ?? null} inAttesa={!logs} />
+          <Dato nome={t("Senza risposta")} valore={logs?.missed ?? null} inAttesa={!logs} tono="fare" />
+          <Dato nome={t("Completate")} valore={logs?.completed ?? null} inAttesa={!logs} />
+          <Dato nome={t("Tempo al telefono")} valore={fmtDur(logs?.seconds ?? 0)} inAttesa={!logs} />
+        </FasciaNumeri>
       )}
       <CentralinoCallHistory
         agentOptions={agents.filter(
@@ -280,7 +292,7 @@ function CentralinoTelefono() {
       {!softphone && (
         <p
           role="status"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900"
         >
           {t("Telefono dal browser non disponibile in questa sessione.")}
         </p>

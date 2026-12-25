@@ -38,10 +38,10 @@ const STATI: Record<string, { label: string; tono: "ok" | "attesa" | "errore" }>
 };
 const TONI = {
   ok: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300",
-  attesa: "bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300",
+  attesa: "bg-orange-50 text-orange-800 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300",
   errore: "bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-300",
 };
-const PUNTINI = { ok: "bg-emerald-500", attesa: "bg-amber-500", errore: "bg-red-500" };
+const PUNTINI = { ok: "bg-emerald-500", attesa: "bg-orange-500", errore: "bg-red-500" };
 
 // Scopo del numero (07/12/2026): gli stessi gruppi della pagina WhatsApp Meta.
 const SCOPI_NUMERO: Record<

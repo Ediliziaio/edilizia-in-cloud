@@ -234,6 +234,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/whatsapp-multi/WhatsAppNumberCard.tsx",
     "src/components/whatsapp-multi/WhatsAppProfiloDialog.tsx",
     "src/components/whatsapp-multi/WhatsAppStatsBar.tsx",
+    "src/components/whatsapp/AnteprimaTelefono.tsx",
+    "src/components/whatsapp/CommesseCliente.tsx",
     "src/components/whatsapp/SourceBadge.tsx",
     "src/components/whatsapp/WhatsAppActivityFeed.tsx",
     "src/components/whatsapp/WhatsAppComposer.tsx",

@@ -1,17 +1,14 @@
-// MP-FINAL — Wizard creazione broadcast 4 step.
-// Step 1: nome + selezione numero commerciale (purpose=marketing)
-// Step 2: template approvato + mapping variabili → campi contatto
-// Step 3: segmento destinatari (tipo + stato + exclude_opt_out) con preview count
-// Step 4: schedulazione (now / data/ora) + finestra oraria + riepilogo
+// Un messaggio a molte persone, in quattro passi: chi lo manda, cosa dice, a chi arriva, quando parte.
+// Il telefono con l'anteprima resta sempre accanto (sotto, dove non c'è posto) e prima di programmare si
+// rilegge tutto: messaggio, numero di persone, orario, chi paga Meta. Niente parte senza quella conferma.
 
-import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
-import { Fragment, useState, useMemo, type ReactNode } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -20,8 +17,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, ArrowRight, Eye, Info, Loader2, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Loader2, Send, Sparkles } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { AnteprimaTelefono, messaggioDaModello } from "@/components/whatsapp/AnteprimaTelefono";
+import { categoriaModello, nomeModello } from "@/lib/whatsapp/modelli";
+import { cn } from "@/lib/utils";
 import { useWhatsAppNumbers } from "@/hooks/whatsapp/useWhatsAppNumbers";
 import { useWAMetaTemplates } from "@/hooks/whatsapp/useWAMetaTemplates";
 import { useCreateBroadcast } from "@/hooks/whatsapp/useWABroadcasts";
@@ -31,14 +34,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useWhatsAppBase } from "./useWhatsAppBase";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Mette pezzi di interfaccia (grassetti, numeri) al posto dei segnaposto di una frase già tradotta. */
-function conPezzi(frase: string, pezzi: Record<string, ReactNode>): ReactNode[] {
-  return frase.split(/(\{\w+\})/).map((p, i) => {
-    const nome = /^\{(\w+)\}$/.exec(p)?.[1];
-    return <Fragment key={i}>{nome && nome in pezzi ? pezzi[nome] : p}</Fragment>;
-  });
-}
-
 type Step = 1 | 2 | 3 | 4;
 
 const CONTACT_FIELD_OPTIONS = [
@@ -46,10 +41,12 @@ const CONTACT_FIELD_OPTIONS = [
   { value: "cognome", label: "Cognome" },
   { value: "telefono", label: "Telefono" },
 ];
+/** Chi legge l'anteprima vede un messaggio vero, con un cliente inventato. */
+const ESEMPIO: Record<string, string> = { nome: "Mario", cognome: "Rossi", telefono: "+39 333 1234567" };
+const AVVISO = "text-xs text-orange-700 dark:text-orange-300";
 
 export default function BroadcastCreatePage() {
   const tr = useT();
-  const telefono = useIsMobile();
   const navigate = useNavigate();
   const { base: waBase } = useWhatsAppBase();
   const companyId = useEffectiveCompanyId();
@@ -173,416 +170,231 @@ export default function BroadcastCreatePage() {
     );
   };
 
-  const headerSteps = [
-    tr("Info base"),
-    tr("Template"),
-    tr("Destinatari"),
-    tr("Schedulazione"),
-  ];
+  const passi = [tr("Chi scrive"), tr("Messaggio"), tr("Destinatari"), tr("Quando")];
+  const mittente = eligibleNumbers.find((n) => n.id === waNumberId);
+  const nomeMittente = mittente?.display_name ?? mittente?.numero ?? null;
+  const persone = previewE164Count ?? 0;
+  const quante = persone.toLocaleString(intlCampo());
+  const quando = scheduleMode === "now" ? tr("tra 1 minuto") : new Date(scheduledDate).toLocaleString(intlCampo(), { dateStyle: "medium", timeStyle: "short" });
 
-  return (
-    <div className="max-w-3xl mx-auto space-y-6 max-md:space-y-3 md:p-6">
-      {telefono ? <TestataScheda titolo={tr("Nuova campagna broadcast")} icona={Send} sotto={tr("Step {step} di 4 — {nome}", { step, nome: headerSteps[step - 1] })} /> : <div>
-        <h1 className="text-2xl font-semibold">{tr("Nuova campagna broadcast")}</h1>
-        <p className="text-sm text-muted-foreground">{tr("Step {step} di 4 — {nome}", { step, nome: headerSteps[step - 1] })}</p>
-      </div>}
-
-      <div className="flex gap-2">
-        {headerSteps.map((label, i) => {
-          const idx = (i + 1) as Step;
-          const state = step === idx ? "active" : step > idx ? "done" : "pending";
-          return (
-            <div
-              key={label}
-              className={`flex-1 h-2 rounded-full transition-colors ${
-                state === "active"
-                  ? "bg-primary"
-                  : state === "done"
-                  ? "bg-primary/60"
-                  : "bg-muted"
-              }`}
-              aria-label={tr("Step {idx}: {label} — {state}", { idx, label, state })}
-            />
-          );
-        })}
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{headerSteps[step - 1]}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* STEP 1 */}
-          {step === 1 && (
-            <>
-              <div className="space-y-1">
-                <Label htmlFor="bc-nome">{tr("Nome campagna")}</Label>
-                <Input
-                  id="bc-nome"
-                  value={nome}
-                  onChange={(e) => setNome(e.target.value)}
-                  placeholder={tr("es. Promo primavera 2026")}
-                  maxLength={80}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="bc-number">{tr("Numero WhatsApp mittente")}</Label>
-                <Select value={waNumberId} onValueChange={setWaNumberId}>
-                  <SelectTrigger id="bc-number">
-                    <SelectValue placeholder={tr("Scegli numero...")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {eligibleNumbers.length === 0 && (
-                      <div className="px-2 py-2 text-sm text-muted-foreground">
-                        {tr("Nessun numero per marketing e invii di massa. Collega prima il WhatsApp commerciale.")}
-                      </div>
-                    )}
-                    {numbersError && (
-                      <div className="px-2 py-2 text-sm text-destructive">
-                        {tr("Errore nel caricamento dei numeri.")}
-                      </div>
-                    )}
-                    {eligibleNumbers.map((n) => (
-                      <SelectItem key={n.id} value={n.id}>
-                        {n.display_name ?? n.numero} ({n.purpose})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </>
-          )}
-
-          {/* STEP 2 */}
-          {step === 2 && (
-            <>
-              <Alert>
-                <Info className="h-4 w-4" />
-                <AlertDescription className="text-xs">
-                  {conPezzi(tr("Solo template {stato} da Meta. Se la lista è vuota, vai in Template e clicca \"Sincronizza\"."), { stato: <b>APPROVED</b> })}
-                </AlertDescription>
-              </Alert>
-              <div className="space-y-1">
-                <Label htmlFor="bc-template">{tr("Template approvato")}</Label>
-                <Select
-                  value={templateName}
-                  onValueChange={(v) => {
-                    setTemplateName(v);
-                    setVariableMapping({});
-                  }}
-                >
-                  <SelectTrigger id="bc-template">
-                    <SelectValue placeholder={tr("Scegli template...")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(templates ?? []).length === 0 && (
-                      <div className="px-2 py-2 text-sm text-muted-foreground">
-                        {tr("Nessun template APPROVED disponibile.")}
-                      </div>
-                    )}
-                    {templatesError && (
-                      <div className="px-2 py-2 text-sm text-destructive">
-                        {tr("Errore nel caricamento dei template.")}
-                      </div>
-                    )}
-                    {(templates ?? []).map((t) => (
-                      <SelectItem key={t.id} value={t.template_name}>
-                        {t.template_name} — {t.category} ({tr("{n} var", { n: t.variables_count ?? 0 })})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {selectedTemplate && variableIds.length > 0 && (
-                <div className="space-y-2">
-                  <Label>{tr("Mapping variabili → campo contatto")}</Label>
-                  {variableIds.map((v) => (
-                    <div key={v} className="flex items-center gap-2">
-                      <span className="font-mono text-sm w-14 text-muted-foreground">{`{{${v}}}`}</span>
-                      <Select
-                        value={variableMapping[v] ?? ""}
-                        onValueChange={(field) =>
-                          setVariableMapping((m) => ({ ...m, [v]: field }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder={tr("Scegli campo...")} />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {CONTACT_FIELD_OPTIONS.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>
-                              {tr(o.label)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* MIGL: anteprima messaggio renderizzato + chip variabili mancanti */}
-              {selectedTemplate && (
-                <TemplatePreviewCard template={selectedTemplate} variableMapping={variableMapping} />
-              )}
-
-              {/* MIGL: CTA Silvio per aiuto configurazione */}
-              {selectedTemplate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const draft =
-                      `Aiutami a configurare un broadcast WhatsApp.\n` +
-                      `Template scelto: "${selectedTemplate.template_name}" (categoria ${selectedTemplate.category}, ${selectedTemplate.variables_count ?? 0} variabili).\n` +
-                      (selectedTemplate.components_json ? `Schema: ${JSON.stringify(selectedTemplate.components_json).slice(0, 500)}\n` : "") +
-                      `Segmento: ${tipoFilter === "all" ? "tutti i contatti" : tipoFilter}${statoFilter ? ` con stato ${statoFilter}` : ""}.\n\n` +
-                      `Dimmi: (1) come mappare le variabili sui campi del contatto, ` +
-                      `(2) se il template è adatto al segmento, (3) eventuali rischi GDPR/Meta da considerare.`;
-                    window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
-                  }}
-                  className="flex items-center gap-1.5 rounded-md border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {tr("Chiedi a Silvio aiuto configurazione")}
-                </button>
-              )}
-            </>
-          )}
-
-          {/* STEP 3 */}
-          {step === 3 && (
-            <>
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="bc-tipo">{tr("Tipo contatto (opzionale)")}</Label>
-                  <Select value={tipoFilter} onValueChange={setTipoFilter}>
-                    <SelectTrigger id="bc-tipo">
-                      <SelectValue placeholder={tr("Tutti i tipi")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">{tr("Tutti i tipi")}</SelectItem>
-                      <SelectItem value="lead">Lead</SelectItem>
-                      <SelectItem value="cliente_prospect">{tr("Cliente prospect")}</SelectItem>
-                      <SelectItem value="cliente">{tr("Cliente")}</SelectItem>
-                      <SelectItem value="lead_qualificato">{tr("Lead qualificato")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="bc-stato">{tr("Stato (opzionale)")}</Label>
-                  <Input
-                    id="bc-stato"
-                    value={statoFilter}
-                    onChange={(e) => setStatoFilter(e.target.value)}
-                    placeholder={tr("es. {esempio}", { esempio: "nuovo" })}
-                  />
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="bc-exclude-optout"
-                  checked={excludeOptOut}
-                  onCheckedChange={setExcludeOptOut}
-                />
-                <Label htmlFor="bc-exclude-optout">{tr("Escludi opt-out (raccomandato)")}</Label>
-              </div>
-              <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="text-sm text-muted-foreground mb-1">{tr("Anteprima destinatari")}</p>
-                <p className="text-3xl font-bold">
-                  {previewE164Count ?? "…"}
-                  <span className="text-sm text-muted-foreground font-normal ml-2">{tr("contatti contattabili")}</span>
-                </p>
-                {(previewE164Count ?? 0) === 0 && (previewCount ?? 0) > 0 && (
-                  <p className="text-xs text-red-600 mt-2">
-                    ⚠️ {conPezzi(tr("{n} contatti hanno telefono ma {evidenza} (es. +39 333 ...). Meta API rifiuta i numeri senza prefisso paese. Sistema il formato dei contatti prima di inviare.", { n: previewCount ?? 0 }), { evidenza: <strong>{tr("nessuno è in formato internazionale")}</strong> })}
-                  </p>
-                )}
-                {(previewE164Count ?? 0) === 0 && (previewCount ?? 0) === 0 && (
-                  <p className="text-xs text-red-600 mt-2">
-                    {tr("Nessun contatto con questi filtri. Allenta i criteri.")}
-                  </p>
-                )}
-                {phonesInvalidCount > 0 && (previewE164Count ?? 0) > 0 && (
-                  <p className="text-xs text-amber-600 mt-2">
-                    🟡 {conPezzi(tr("{esclusi} perché il telefono non è in formato internazionale (+39...). Meta non li accetterà. Correggi i numeri se vuoi includerli."), { esclusi: <strong>{tr("{n} contatti esclusi", { n: phonesInvalidCount })}</strong> })}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-
-          {/* STEP 4 */}
-          {step === 4 && (
-            <>
-              <div className="space-y-2">
-                <Label>{tr("Quando inviare")}</Label>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant={scheduleMode === "now" ? "scelta" : "outline"}
-                    onClick={() => setScheduleMode("now")}
-                  >
-                    {tr("Subito")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={scheduleMode === "later" ? "scelta" : "outline"}
-                    onClick={() => setScheduleMode("later")}
-                  >
-                    {tr("Programma")}
-                  </Button>
-                </div>
-              </div>
-              {scheduleMode === "later" && (
-                <div className="space-y-1">
-                  <Label htmlFor="bc-scheduled">{tr("Data e ora")}</Label>
-                  <Input
-                    id="bc-scheduled"
-                    type="datetime-local"
-                    value={scheduledDate}
-                    onChange={(e) => setScheduledDate(e.target.value)}
-                  />
-                </div>
-              )}
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="bc-win-start">{tr("Finestra oraria (inizio)")}</Label>
-                  <Input
-                    id="bc-win-start"
-                    type="time"
-                    value={windowStart}
-                    onChange={(e) => setWindowStart(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="bc-win-end">{tr("Finestra oraria (fine)")}</Label>
-                  <Input
-                    id="bc-win-end"
-                    type="time"
-                    value={windowEnd}
-                    onChange={(e) => setWindowEnd(e.target.value)}
-                  />
-                </div>
-              </div>
-              <Alert>
-                <Info className="h-4 w-4" />
-                <AlertDescription>
-                  <div className="text-sm space-y-1">
-                    <p><b>{tr("Riepilogo")}</b></p>
-                    <ul className="list-disc pl-5 space-y-0.5 text-xs">
-                      <li>{tr("Campagna: {nome}", { nome })}</li>
-                      <li>{tr("Template: {templateName}", { templateName })}</li>
-                      <li>{tr("Destinatari: ~{n} contattabili", { n: previewE164Count ?? "—" })}{phonesInvalidCount > 0 ? ` ${tr("({n} esclusi per formato telefono)", { n: phonesInvalidCount })}` : ""}</li>
-                      <li>{tr("Invio: {quando}", { quando: scheduleMode === "now" ? tr("tra 1 minuto") : new Date(scheduledDate).toLocaleString(intlCampo()) })}</li>
-                      <li>{tr("Finestra oraria: {windowStart}–{windowEnd}", { windowStart, windowEnd })}</li>
-                    </ul>
-                  </div>
-                </AlertDescription>
-              </Alert>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="flex items-center justify-between">
-        <Button
-          variant="outline"
-          onClick={() => {
-            if (step === 1) navigate(`${waBase}?tab=broadcast`);
-            else setStep((s) => (Math.max(1, s - 1) as Step));
-          }}
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {step === 1 ? tr("Annulla") : tr("Indietro")}
-        </Button>
-
-        {step < 4 && (
-          <Button
-            disabled={!canAdvance()}
-            onClick={() => setStep((s) => ((s + 1) as Step))}
-          >
-            {tr("Avanti")}
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        )}
-        {step === 4 && (
-          <Button onClick={submit} disabled={create.isPending}>
-            {create.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="mr-2 h-4 w-4" />
-            )}
-            {tr("Conferma e invia")}
-          </Button>
-        )}
-      </div>
+  const messaggio = selectedTemplate ? messaggioDaModello(selectedTemplate.components_json) : {};
+  // Dove il campo non è ancora scelto resta lo spazio da riempire: si vede subito cosa manca.
+  const conEsempio = (testo?: string) => testo?.replace(/\{\{\s*(\d+)\s*\}\}/g, (_m, n: string) => ESEMPIO[variableMapping[n]] ?? "______");
+  const anteprima = (
+    <div className="space-y-2">
+      <AnteprimaTelefono mittente={nomeMittente} vuoto={tr("Scegli un modello: qui vedi il messaggio come arriva.")}
+        messaggio={{ ...messaggio, titolo: conEsempio(messaggio.titolo), testo: conEsempio(messaggio.testo) }} />
+      {selectedTemplate && <p className="text-center text-xs text-muted-foreground">{tr("Esempio con un cliente inventato, Mario Rossi.")}</p>}
     </div>
   );
-}
 
-/**
- * MIGL: anteprima messaggio renderizzato — estrae il body dal components_json
- * di Meta e sostituisce le variabili {{1}}, {{2}}, ... con [campo_mappato] o
- * con un valore di esempio. Aiuta a evitare invii con placeholder grezzi.
- */
-function TemplatePreviewCard({
-  template,
-  variableMapping,
-}: {
-  template: { components_json: unknown; template_name: string; category: string | null };
-  variableMapping: Record<string, string>;
-}) {
-  const t = useT();
-  const bodyText = useMemo(() => {
-    const json = template.components_json as { components?: Array<{ type?: string; text?: string }> } | null;
-    if (!json?.components) return null;
-    const body = json.components.find((c) => c?.type === "BODY");
-    return body?.text ?? null;
-  }, [template.components_json]);
-
-  const SAMPLE_VALUES: Record<string, string> = {
-    nome: "Mario",
-    cognome: "Rossi",
-    email: "mario.rossi@example.com",
-    telefono: "+39 333 1234567",
-    citta: "Milano",
-    azienda: "Edilrossi S.r.l.",
+  const chiediASilvio = () => {
+    if (!selectedTemplate) return;
+    const draft =
+      `Aiutami a configurare un broadcast WhatsApp.\n` +
+      `Template scelto: "${selectedTemplate.template_name}" (categoria ${selectedTemplate.category}, ${selectedTemplate.variables_count ?? 0} variabili).\n` +
+      (selectedTemplate.components_json ? `Schema: ${JSON.stringify(selectedTemplate.components_json).slice(0, 500)}\n` : "") +
+      `Segmento: ${tipoFilter === "all" ? "tutti i contatti" : tipoFilter}${statoFilter ? ` con stato ${statoFilter}` : ""}.\n\n` +
+      `Dimmi: (1) come mappare le variabili sui campi del contatto, ` +
+      `(2) se il template è adatto al segmento, (3) eventuali rischi GDPR/Meta da considerare.`;
+    window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
   };
 
-  const renderedBody = useMemo(() => {
-    if (!bodyText) return null;
-    return bodyText.replace(/\{\{\s*(\d+)\s*\}\}/g, (_match, idx: string) => {
-      const field = variableMapping[idx];
-      if (!field) return t("[{variabile} — non mappato]", { variabile: `{{${idx}}}` });
-      return SAMPLE_VALUES[field] ?? `[${field}]`;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bodyText, variableMapping, t]);
-
-  const unmappedVars = useMemo(() => {
-    if (!bodyText) return [] as string[];
-    const matches = [...bodyText.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => m[1]);
-    return [...new Set(matches)].filter((v) => !variableMapping[v]);
-  }, [bodyText, variableMapping]);
-
-  if (!bodyText) return null;
-
   return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
-      <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900">
-        <Eye className="h-3.5 w-3.5" />
-        {t("Anteprima messaggio (cliente di esempio: Mario Rossi)")}
+    <div className="eic-workspace mx-auto max-w-5xl space-y-3">
+      <TestataScheda titolo={tr("Nuovo invio di massa")} icona={Send} />
+
+      <ol className="grid grid-cols-4 gap-2" aria-label={tr("Passi")}>
+        {passi.map((nomePasso, i) => {
+          const n = (i + 1) as Step;
+          const fatto = step > n, qui = step === n;
+          return (
+            <li key={nomePasso}>
+              {/* Si torna indietro toccando un passo già fatto; avanti solo con «Avanti», che controlla. */}
+              <button type="button" disabled={!fatto} aria-current={qui ? "step" : undefined} onClick={() => setStep(n)}
+                className={cn("flex w-full items-center gap-2 border-t-2 pt-2 text-left text-sm max-md:flex-col max-md:items-start max-md:gap-0.5 max-md:text-xs",
+                  qui ? "border-orange-500 font-semibold" : fatto ? "border-orange-300 text-foreground hover:text-orange-700 dark:border-orange-500/50 dark:hover:text-orange-300" : "border-border text-muted-foreground")}>
+                {fatto ? <Check aria-hidden="true" className="size-4 text-orange-600 dark:text-orange-300" /> : <span className="tabular-nums">{n}.</span>}
+                <span>{nomePasso}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <Card>
+          <CardContent className="space-y-4 p-4 md:p-5">
+            {step === 1 && (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="bc-nome">{tr("Nome dell'invio")}</Label>
+                  <Input id="bc-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={tr("es. Promo primavera 2026")} maxLength={80} />
+                  <p className="text-xs text-muted-foreground">{tr("Lo vedi solo tu, per ritrovarlo.")}</p>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="bc-number">{tr("Da quale numero")}</Label>
+                  <Select value={waNumberId} onValueChange={setWaNumberId}>
+                    <SelectTrigger id="bc-number"><SelectValue placeholder={tr("Scegli numero...")} /></SelectTrigger>
+                    <SelectContent>
+                      {eligibleNumbers.map((n) => (
+                        <SelectItem key={n.id} value={n.id}>{[n.display_name, n.numero].filter(Boolean).join(" · ")}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {numbersError ? <p role="alert" className="text-xs text-destructive">{tr("Errore nel caricamento dei numeri.")}</p>
+                    : numbers && eligibleNumbers.length === 0 && <p className={AVVISO}>{tr("Nessun numero per marketing e invii di massa. Collega prima il WhatsApp commerciale.")}</p>}
+                </div>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="bc-template">{tr("Modello di messaggio")}</Label>
+                  <Select value={templateName} onValueChange={(v) => { setTemplateName(v); setVariableMapping({}); }}>
+                    <SelectTrigger id="bc-template"><SelectValue placeholder={tr("Scegli un modello approvato…")} /></SelectTrigger>
+                    <SelectContent>
+                      {(templates ?? []).map((t) => (
+                        <SelectItem key={t.id} value={t.template_name}>{nomeModello(t.template_name)} · {tr(categoriaModello(t.category))}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {templatesError ? <p role="alert" className="text-xs text-destructive">{tr("Modelli non caricati. Riapri la pagina per riprovare.")}</p>
+                    : templates && templates.length === 0
+                      ? <p className={AVVISO}>{tr("Nessun modello approvato su questo numero: creane uno in Modelli e aspetta il sì di Meta.")}</p>
+                      : <p className="text-xs text-muted-foreground">{tr("A chi non ti ha scritto nelle ultime 24 ore WhatsApp accetta solo messaggi già approvati da Meta.")}</p>}
+                </div>
+                {selectedTemplate && variableIds.length > 0 && (
+                  <fieldset className="space-y-2">
+                    <legend className="text-sm font-medium">{tr("Cosa scrivere negli spazi vuoti")}</legend>
+                    {variableIds.map((v) => (
+                      <div key={v} className="flex items-center gap-2">
+                        <Label htmlFor={`bc-var-${v}`} className="w-20 shrink-0 text-muted-foreground">{tr("Spazio {n}", { n: v })}</Label>
+                        <Select value={variableMapping[v] ?? ""} onValueChange={(campo) => setVariableMapping((m) => ({ ...m, [v]: campo }))}>
+                          <SelectTrigger id={`bc-var-${v}`}><SelectValue placeholder={tr("Scegli campo...")} /></SelectTrigger>
+                          <SelectContent>
+                            {CONTACT_FIELD_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </fieldset>
+                )}
+                {selectedTemplate && (
+                  <Button type="button" variant="outline" size="sm" onClick={chiediASilvio}>
+                    <Sparkles className="mr-2 h-4 w-4" />{tr("Chiedi a Silvio")}
+                  </Button>
+                )}
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="bc-tipo">{tr("Tipo contatto (opzionale)")}</Label>
+                    <Select value={tipoFilter} onValueChange={setTipoFilter}>
+                      <SelectTrigger id="bc-tipo"><SelectValue placeholder={tr("Tutti i tipi")} /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{tr("Tutti i tipi")}</SelectItem>
+                        <SelectItem value="lead">Lead</SelectItem>
+                        <SelectItem value="cliente_prospect">{tr("Cliente prospect")}</SelectItem>
+                        <SelectItem value="cliente">{tr("Cliente")}</SelectItem>
+                        <SelectItem value="lead_qualificato">{tr("Lead qualificato")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="bc-stato">{tr("Stato (opzionale)")}</Label>
+                    <Input id="bc-stato" value={statoFilter} onChange={(e) => setStatoFilter(e.target.value)} placeholder={tr("es. {esempio}", { esempio: "nuovo" })} />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch id="bc-exclude-optout" checked={excludeOptOut} onCheckedChange={setExcludeOptOut} />
+                  <Label htmlFor="bc-exclude-optout">{tr("Salta chi ha chiesto di non ricevere messaggi (consigliato)")}</Label>
+                </div>
+                <div role="status" className="border-t pt-4">
+                  <p className="text-3xl font-bold tabular-nums">{previewE164Count == null ? "…" : quante}</p>
+                  <p className="text-sm text-muted-foreground">{tr("persone riceveranno il messaggio")}</p>
+                  {previewE164Count === 0 && previewCount === 0 && <p className={cn(AVVISO, "mt-2")}>{tr("Nessun contatto con questi filtri. Allenta i criteri.")}</p>}
+                  {previewE164Count != null && phonesInvalidCount > 0 && (
+                    <p className={cn(AVVISO, "mt-2")}>{tr("{n} contatti restano fuori: il telefono non ha il prefisso del Paese (es. +39). Correggilo nella loro scheda per includerli.", { n: phonesInvalidCount })}</p>
+                  )}
+                </div>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                <div className="space-y-2">
+                  <Label>{tr("Quando inviare")}</Label>
+                  <div className="flex gap-2">
+                    <Button type="button" variant={scheduleMode === "now" ? "scelta" : "outline"} aria-pressed={scheduleMode === "now"} onClick={() => setScheduleMode("now")}>{tr("Subito")}</Button>
+                    <Button type="button" variant={scheduleMode === "later" ? "scelta" : "outline"} aria-pressed={scheduleMode === "later"} onClick={() => setScheduleMode("later")}>{tr("Programma")}</Button>
+                  </div>
+                </div>
+                {scheduleMode === "later" && (
+                  <div className="space-y-1">
+                    <Label htmlFor="bc-scheduled">{tr("Data e ora")}</Label>
+                    <Input id="bc-scheduled" type="datetime-local" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} />
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="bc-win-start">{tr("Manda solo dalle")}</Label>
+                      <Input id="bc-win-start" type="time" value={windowStart} onChange={(e) => setWindowStart(e.target.value)} />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="bc-win-end">{tr("alle")}</Label>
+                      <Input id="bc-win-end" type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} />
+                    </div>
+                  </div>
+                  {windowStart >= windowEnd && <p className={AVVISO}>{tr("L'ora di fine deve venire dopo quella di inizio.")}</p>}
+                </div>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 border-t pt-4 text-sm [&>dd]:font-medium [&>dt]:text-muted-foreground">
+                  <dt>{tr("Da quale numero")}</dt><dd className="break-words">{nomeMittente}</dd>
+                  <dt>{tr("Messaggio")}</dt><dd className="break-words">{nomeModello(templateName)}</dd>
+                  <dt>{tr("Persone")}</dt><dd className="tabular-nums">{quante}</dd>
+                  <dt>{tr("Parte")}</dt><dd>{quando}, {tr("dalle {inizio} alle {fine}", { inizio: windowStart, fine: windowEnd })}</dd>
+                  <dt>{tr("Costo")}</dt><dd>{tr("Lo addebita Meta sul tuo account, per ogni messaggio consegnato.")} <a className="whitespace-nowrap underline underline-offset-2" href="https://business.whatsapp.com/products/platform-pricing" target="_blank" rel="noreferrer">{tr("Vedi le tariffe Meta")}</a></dd>
+                </dl>
+              </>
+            )}
+          </CardContent>
+        </Card>
+        <div className={cn("lg:sticky lg:top-4", (step === 1 || step === 3) && "max-lg:hidden")}>{anteprima}</div>
       </div>
-      <div className="rounded-md bg-white border border-slate-200 p-3 text-sm leading-relaxed text-slate-900 whitespace-pre-wrap font-[system-ui]">
-        {renderedBody}
+
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="outline" onClick={() => { if (step === 1) navigate(`${waBase}?tab=broadcast`); else setStep((s) => Math.max(1, s - 1) as Step); }}>
+          <ArrowLeft className="mr-2 h-4 w-4" />{step === 1 ? tr("Annulla") : tr("Indietro")}
+        </Button>
+        {step < 4 ? (
+          <Button disabled={!canAdvance()} onClick={() => setStep((s) => (s + 1) as Step)}>{tr("Avanti")}<ArrowRight className="ml-2 h-4 w-4" /></Button>
+        ) : (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button disabled={!canAdvance() || persone === 0 || create.isPending}>
+                {create.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}{tr("Rivedi e conferma")}
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{persone === 1 ? tr("Mandare il messaggio a 1 persona?") : tr("Mandare il messaggio a {n} persone?", { n: quante })}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {tr("Parte {quando}. Puoi annullarlo solo finché non è partito. Ogni messaggio consegnato lo paghi a Meta.", { quando })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{tr("Indietro")}</AlertDialogCancel>
+                <AlertDialogAction onClick={submit}>{persone === 1 ? tr("Conferma per 1 persona") : tr("Conferma per {n} persone", { n: quante })}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
       </div>
-      {unmappedVars.length > 0 && (
-        <p className="text-[11px] text-amber-700">
-          ⚠️ {unmappedVars.length === 1
-            ? t("{n} variabile non mappata: {elenco}. Il messaggio arriverebbe ai destinatari con il placeholder grezzo.", { n: 1, elenco: `{{${unmappedVars[0]}}}` })
-            : t("{n} variabili non mappate: {elenco}. Il messaggio arriverebbe ai destinatari con il placeholder grezzo.", { n: unmappedVars.length, elenco: unmappedVars.map((v) => `{{${v}}}`).join(", ") })}
-        </p>
-      )}
     </div>
   );
 }

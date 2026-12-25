@@ -1,6 +1,5 @@
 // MP-FINAL — Dettaglio broadcast con progress + recipients.
 
-import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,27 +30,12 @@ import {
   useWABroadcast,
   useWABroadcastRecipients,
 } from "@/hooks/whatsapp/useWABroadcasts";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { invioFermo, nomeModello, statoDestinatario, statoInvio } from "@/lib/whatsapp/modelli";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-
-function statusColor(status: string | null): string {
-  switch ((status ?? "").toLowerCase()) {
-    case "scheduled":
-      return "bg-blue-100 text-blue-800";
-    case "sending":
-      return "bg-amber-100 text-amber-800";
-    case "completed":
-      return "bg-green-100 text-green-800";
-    case "cancelled":
-    case "failed":
-      return "bg-red-100 text-red-800";
-    default:
-      return "bg-muted text-muted-foreground";
-  }
-}
 
 export default function BroadcastDetailPage() {
   const t = useT();
-  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const { data: bc, isLoading, isError, error, refetch, isFetching } = useWABroadcast(id);
   const { data: recipients, isError: recipientsError } = useWABroadcastRecipients(id);
@@ -70,9 +54,9 @@ export default function BroadcastDetailPage() {
       <div className="p-6">
         <Card className="p-8 text-center border-destructive/20 bg-destructive/5">
           <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-destructive" />
-          <h1 className="font-semibold">{t("Campagna non caricata")}</h1>
+          <h1 className="font-semibold">{t("Invio non caricato")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {(error as Error)?.message || t("Non riesco a caricare questa campagna.")}
+            {(error as Error)?.message || t("Non riesco a caricare questo invio.")}
           </p>
           <Button className="mt-4" variant="outline" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
@@ -84,26 +68,26 @@ export default function BroadcastDetailPage() {
   }
 
   if (!bc) {
-    return <div className="p-6 text-sm text-muted-foreground">{t("Campagna non trovata.")}</div>;
+    return <div className="p-6 text-sm text-muted-foreground">{t("Invio non trovato.")}</div>;
   }
 
   const total = bc.total_contacts ?? 0;
   const sent = bc.sent_count ?? 0;
   const failed = bc.failed_count ?? 0;
-  const progressPct = total > 0 ? Math.round((sent / total) * 100) : 0;
+  const avanzamento = total > 0 ? Math.round(((sent + failed) / total) * 100) : 0;
+  const stato = statoInvio(bc.status);
+  const fermo = invioFermo(bc);
+  const quando = (iso: string | null) => iso ? new Date(iso).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" }) : "—";
 
   return (
-    <div className="space-y-6 max-md:space-y-3 md:p-6">
-      {telefono && <TestataScheda titolo={bc.nome ?? t("Campagna")} icona={Send} sotto={<>{t("Template")} <code>{bc.template_name}</code></>} />}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        {!telefono && <div>
-          <h1 className="text-2xl font-semibold">{bc.nome ?? t("Campagna")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("Template")} <code>{bc.template_name}</code>
-          </p>
-        </div>}
+    <div className="eic-workspace space-y-3">
+      <TestataScheda titolo={bc.nome ?? t("Invio di massa")} icona={Send} sotto={<>{nomeModello(bc.template_name)} · {quando(bc.scheduled_at)}</>} />
+      {/* Il «sotto» della testata si vede solo sul telefono. */}
+      <p className="text-sm text-muted-foreground max-md:hidden">{nomeModello(bc.template_name)} · {quando(bc.scheduled_at)}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        {fermo && <p role="status" className="min-w-0 flex-1 text-sm text-orange-700 dark:text-orange-300">{t("L'orario previsto è passato e l'invio non è ancora partito. Nessuno ha ricevuto il messaggio: se non parte, annullalo e avvisa l'assistenza.")}</p>}
         <div className="flex items-center gap-3">
-          <Badge className={statusColor(bc.status)}>{bc.status}</Badge>
+          <Badge className={stato.tono}>{t(stato.nome)}</Badge>
           {bc.status === "scheduled" && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -114,7 +98,7 @@ export default function BroadcastDetailPage() {
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>{t("Annullare la campagna?")}</AlertDialogTitle>
+                  <AlertDialogTitle>{t("Annullare l'invio?")}</AlertDialogTitle>
                   <AlertDialogDescription>
                     {t("Impedirà l'invio ai destinatari rimanenti. Quelli già inviati restano.")}
                   </AlertDialogDescription>
@@ -134,27 +118,12 @@ export default function BroadcastDetailPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:gap-4">
-        <Card>
-          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Destinatari")}</CardTitle></CardHeader>
-          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl">{total}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Inviati")}</CardTitle></CardHeader>
-          <CardContent className="max-md:p-3 max-md:pt-1">
-            <p className="text-3xl font-bold max-md:text-2xl text-green-600">{sent}</p>
-            <p className="text-xs text-muted-foreground">{progressPct}%</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Falliti")}</CardTitle></CardHeader>
-          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl text-red-600">{failed}</p></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2 max-md:p-3 max-md:pb-0"><CardTitle className="text-sm">{t("Risposte")}</CardTitle></CardHeader>
-          <CardContent className="max-md:p-3 max-md:pt-1"><p className="text-3xl font-bold max-md:text-2xl">{bc.replied_count ?? 0}</p></CardContent>
-        </Card>
-      </div>
+      <FasciaNumeri label={t("Andamento dell'invio")}>
+        <Dato nome={t("Destinatari")} valore={total} />
+        <Dato nome={t("Inviati")} valore={sent} nota={total > 0 ? `${avanzamento}%` : undefined} />
+        <Dato nome={t("Non riusciti")} valore={failed} tono={failed > 0 ? "urgente" : undefined} />
+        <Dato nome={t("Risposte")} valore={bc.replied_count ?? 0} />
+      </FasciaNumeri>
 
       <Card>
         <CardHeader>
@@ -180,29 +149,29 @@ export default function BroadcastDetailPage() {
                 </TableHeader>
                 <TableBody>
                   {(recipients ?? []).slice(0, 200).map((r) => (
-                    <TableRow key={r.id}>
+                    <TableRow key={r.id} className="whitespace-nowrap">
                       <TableCell className="font-mono text-xs">{r.phone}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">{r.status ?? "—"}</Badge>
+                        <Badge variant="outline" className="text-xs">{t(statoDestinatario(r.status))}</Badge>
                       </TableCell>
                       <TableCell className="text-xs">
-                        {r.sent_at ? new Date(r.sent_at).toLocaleString(intlCampo()) : "—"}
+                        {quando(r.sent_at)}
                       </TableCell>
                       <TableCell className="text-xs">
-                        {r.delivered_at ? new Date(r.delivered_at).toLocaleString(intlCampo()) : "—"}
+                        {quando(r.delivered_at)}
                       </TableCell>
                       <TableCell className="text-xs">
-                        {r.read_at ? new Date(r.read_at).toLocaleString(intlCampo()) : "—"}
+                        {quando(r.read_at)}
                       </TableCell>
-                      <TableCell className="text-xs text-red-600">
-                        {r.error_message ? r.error_message.substring(0, 40) : "—"}
+                      <TableCell className="max-w-64 truncate text-xs text-destructive" title={r.error_message ?? undefined}>
+                        {r.error_message}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
               {(recipients?.length ?? 0) > 200 && (
-                <p className="text-xs text-muted-foreground text-center py-2">{t("Mostrati primi 200 di {n}. Export CSV in arrivo.", { n: recipients?.length })}</p>
+                <p className="text-xs text-muted-foreground text-center py-2">{t("Qui vedi i primi 200.")}</p>
               )}
             </div>
           )}

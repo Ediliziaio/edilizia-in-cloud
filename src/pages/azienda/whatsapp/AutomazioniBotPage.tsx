@@ -165,7 +165,7 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
       <div className="p-4 md:p-0">
         <Card className="p-6">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 text-orange-600 flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="font-semibold">{t("Prima collega il numero dei cantieri")}</h3>
               <p className="text-sm text-muted-foreground mt-1">
@@ -236,7 +236,7 @@ export default function AutomazioniBotPage({ canale = "meta" }: { canale?: Canal
                           {riassuntoChi(r, nomePersona, t)} · {riassuntoQuando(r, t)}
                         </p>
                         {canale !== "openwa" && modelliLetti && r.template_nome && !(modelli ?? []).some((m) => m.template_name === r.template_nome) && (
-                          <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">{t("Manca il modello Meta «{template_nome}» approvato: arriva solo a chi ha scritto al bot nelle ultime 24 ore.", { template_nome: r.template_nome })}</p>
+                          <p className="text-xs text-orange-700 dark:text-orange-400 mt-1">{t("Manca il modello Meta «{template_nome}» approvato: arriva solo a chi ha scritto al bot nelle ultime 24 ore.", { template_nome: r.template_nome })}</p>
                         )}
                       </div>
                     </div>

@@ -48,12 +48,12 @@ const intentLabels: Record<string, string> = {
 };
 
 const statuses: Record<string, { icon: LucideIcon; label: string; className: string }> = {
-  received: { icon: Clock, label: "In attesa", className: "text-amber-600" },
-  processing: { icon: Loader2, label: "In elaborazione", className: "text-amber-600 animate-spin" },
+  received: { icon: Clock, label: "In attesa", className: "text-orange-600" },
+  processing: { icon: Loader2, label: "In elaborazione", className: "text-orange-600 animate-spin" },
   processed: { icon: CheckCircle2, label: "Elaborato", className: "text-green-600" },
   failed: { icon: XCircle, label: "Da verificare", className: "text-red-600" },
   failed_max_retries: { icon: XCircle, label: "Elaborazione interrotta", className: "text-red-600" },
-  requires_confirmation: { icon: Clock, label: "Attende conferma", className: "text-amber-600" },
+  requires_confirmation: { icon: Clock, label: "Attende conferma", className: "text-orange-600" },
 };
 const unknownStatus = { icon: HelpCircle, label: "Stato da verificare", className: "text-muted-foreground" };
 
