@@ -595,6 +595,9 @@ verify_jwt = false
 [functions.admin-change-plan]
 verify_jwt = false
 
+[functions.admin-codici-promo]
+verify_jwt = false
+
 [functions.parse-matrix-image]
 verify_jwt = false
 
