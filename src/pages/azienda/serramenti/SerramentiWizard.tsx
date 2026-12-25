@@ -18,8 +18,6 @@
  * Fluidità: il cambio step salva al volo (autosave) e naviga senza modale di
  * conferma "Modifiche non salvate" — coerente col bottone "Salva e continua".
  */
-import { useIsMobile } from "@/hooks/use-mobile";
-import { TestataScheda } from "@/components/orders/TestataScheda";
 import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { DatiFiscaliCliente, SceltaTipoCliente } from "@/components/preventivatore/DatiFiscaliCliente";
@@ -35,7 +33,6 @@ import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSerramentoPDF } from "@/hooks/useSerramentoPDF";
 import { useTemplatePdf, useAziendaPerPdf } from "@/lib/serramenti/queries";
-import { useColonnaAnteprimaVisibile, useModalitaAnteprima } from "@/components/preventivatore/useModalitaAnteprima";
 import { PdfDatiSalvatiGuard } from "@/components/preventivatore/PdfDatiSalvatiGuard";
 import { AnteprimaPdfLive } from "@/components/serramenti/AnteprimaPdfLive";
 import { Eye, ChevronDown, Copy, GitBranch } from "lucide-react";
@@ -54,7 +51,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  ArrowLeft, ArrowRight, Save, Loader2, RectangleVertical,
+  ArrowLeft, Loader2, RectangleVertical,
   User, Home,
   Users, Sparkles, Camera, Mic,
 } from "lucide-react";
@@ -85,8 +82,7 @@ import { SR_OPERATIONAL_MODELS, isSrQuoteModelId, makeSrQuoteModelSnapshot, read
 import { ModelloDelPreventivo } from "@/components/preventivatore/ModelloDelPreventivo";
 import { findSerramentiTemplateModule } from "@/lib/moduli-vendita/serramentiTemplateModules";
 import {
-  AnteprimaMobile, AnteprimaVeloce, BarraFasi, BottoneTotale, CorpoPreventivatore, EsigenzeCliente, IndirizzoDeiLavori, PannelloAnteprima,
-  BORDI_GUSCIO, PiedePreventivatore, RISERVA_BARRA_INVIO_TELEFONO, StatoDelSalvataggio, STICKY_ALTO, useAnteprimaNascosta, type StatoSalvataggio,
+  EsigenzeCliente, GuscioEdile, IndirizzoDeiLavori, type StatoSalvataggio,
 } from "@/components/preventivatore";
 import { useIndirizzoLavori } from "@/lib/preventivatore/useIndirizzoLavori";
 import { avvisaSalvataggioFallito, type OpzioniAvviso } from "@/lib/preventivatore/salvataggioFallito";
@@ -94,7 +90,8 @@ import { anteprimaSerramenti, ESIGENZE_NEL_PDF_SERRAMENTI } from "@/lib/serramen
 import { esigenzeDelPreventivo, leggiEsigenze } from "@/lib/preventivatore/esigenze";
 import { ESIGENZE_DI_SERIE_SERRAMENTI } from "@/lib/preventivatore/esigenzeDiSerie";
 import { useCostoPosizioneListino } from "@/lib/serramenti/useCostoPosizioneListino";
-import { formattaEuro, righeSenzaPrezzo, type VistaAnteprima } from "@/lib/preventivatore/anteprima";
+import type { VistaAnteprima } from "@/lib/preventivatore/anteprima";
+import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
 import { usePermissions } from "@/hooks/usePermissions";
 
 /** Telefono: i nomi dei passi nello stepper, corti perché stiano tutti in una riga. */
@@ -114,7 +111,6 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function SerramentiWizard() {
   const tr = useT();
-  const telefono = useIsMobile();
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -180,14 +176,6 @@ export default function SerramentiWizard() {
   // La stessa anagrafica del passo PDF, dell'azienda del preventivo: qui
   // mancava il logo chiaro e l'anteprima usciva diversa dal PDF scaricato.
   const { data: pdfCompany } = useAziendaPerPdf(detail?.progetto.company_id);
-
-  // Il pannello a destra: la scheda dei dati o il PDF in tempo reale (la scelta resta per la prossima volta).
-  // Dal 07/11/2026 di serie è il PDF vero, e la scelta è la stessa in tutti i preventivatori.
-  const [modalitaPannello, impostaModalitaPannello] = useModalitaAnteprima();
-  const pdfLive = modalitaPannello === "pdf";
-  // Sotto i 1280 px la colonna non c'è: lì il PDF non si prepara.
-  const colonnaVisibile = useColonnaAnteprimaVisibile();
-  const impostaPdfLive = (v: boolean) => impostaModalitaPannello(v ? "pdf" : "veloce");
 
   // PDF anteprima è disponibile solo se il preventivo è salvato (ha id) e
   // ha almeno 1 serramento o accessorio nel BOM (altrimenti PDF vuoto).
@@ -625,8 +613,6 @@ export default function SerramentiWizard() {
   ];
   const puoVedereImpresa = permissions.canViewMargins || permissions.canViewCosts;
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
-  const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
-  const [anteprimaMobileAperta, setAnteprimaMobileAperta] = useState(false);
   const vistaImpresa = puoVedereImpresa && vistaAnteprima === "impresa";
   const { costoPosizione } = useCostoPosizioneListino(id, detail, vistaImpresa);
   const datiAnteprima = useMemo(
@@ -636,14 +622,6 @@ export default function SerramentiWizard() {
     }),
     [form, detail, pdfCompany?.ragione_sociale, effectiveCompany?.name, vistaImpresa, costoPosizione],
   );
-  const totaleTesto = datiAnteprima.totaleDocumento != null ? formattaEuro(datiAnteprima.totaleDocumento, 2) : null;
-
-  // Cambiando passo si riparte dall'alto: il contenitore che scorre è <main>, non la finestra.
-  const primoPassoRef = useRef(true);
-  useEffect(() => {
-    if (primoPassoRef.current) { primoPassoRef.current = false; return; }
-    document.getElementById("main-content")?.scrollTo?.({ top: 0 });
-  }, [currentStep]);
 
   /** Formatta "Salvato Xs fa" per l'header. Funzione (non useMemo) perché
    *  Date.now() non è una dependency stabile; il re-render è triggered dal
@@ -867,17 +845,6 @@ export default function SerramentiWizard() {
                 </Badge>
               )}
   </>;
-  const salvataggioSr = <>
-              {(updateMut.isPending || pendingWrites > 0) ? (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-1 max-md:order-5 max-md:text-xs md:hidden">
-                  <Loader2 className="h-3 w-3 animate-spin" /> {tr("Salvataggio…")}
-                </span>
-              ) : dirty ? (
-                <span className="text-[10px] text-amber-600 max-md:order-5 max-md:text-xs md:hidden" title={tr("Le modifiche verranno salvate automaticamente entro 2 secondi")}>
-                  ● {tr("Modifiche non salvate")}
-                </span>
-              ) : null}
-  </>;
   const azioniSr = <>
           {!isNew && detail && <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="sr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} altre={altreMosse} />}
           {modelloDelPreventivo}
@@ -932,9 +899,7 @@ export default function SerramentiWizard() {
           )}
   </>;
   return (
-    // -m: il guscio va a bordo pagina (annulla il padding del contenitore che scorre). Al passo PDF da telefono la barra
-    // di invio è fissa: sotto il contenuto serve lo spazio per non coprirne la fine.
-    <div className={cn("preventivo-touch flex min-h-full flex-col bg-slate-50", BORDI_GUSCIO, barraPdfCompatta && RISERVA_BARRA_INVIO_TELEFONO)}>
+    <>
       {/* ── Riprendi bozza: su "nuovo", se esiste una bozza propria ── */}
       <AlertDialog open={Boolean(isNew && !requestedModel && ultimaBozza && !resumeDismissed)}>
         <AlertDialogContent>
@@ -999,123 +964,58 @@ export default function SerramentiWizard() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Testata: codice, stato, cliente, salvataggio e azioni. Non è fissa: la barra delle fasi sotto sì. */}
-      {telefono ? (
-        <div className="px-3 pb-2 pt-3">
-          <TestataScheda titolo={isNew ? modelDefinition?.title ?? tr("Nuovo preventivo") : detail?.progetto.code} azioni={azioniSr}
-            indietro={{ etichetta: tr("Esci dal preventivo"), onClick: () => { void esci(); }, disabled: statoSalvataggio === "salvando" }}
-            sotto={<>
-              {statoSr}{revisioneSr}
-              {detail?.progetto.cliente_nome && <span className="min-w-0 break-words">{[detail.progetto.cliente_nome, detail.progetto.cliente_cognome].filter(Boolean).join(" ")}</span>}
-              {salvataggioSr}
-            </>} />
-        </div>
-      ) : (
-      <div className="border-b bg-white">
-        <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
-          {/* Spenta mentre si salva: la freccia aspetta il salvataggio, e ogni clic in più ne metteva un altro in coda. */}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => { void esci(); }}
-            disabled={statoSalvataggio === "salvando"}
-            className="h-10 w-10 shrink-0"
-            aria-label={tr("Esci dal preventivo")}
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap max-md:gap-y-0.5">
-              <RectangleVertical className="h-4 w-4 text-orange-600 max-md:hidden" />
-              <span className="font-semibold text-sm max-md:order-1 max-md:text-[15px]">
-                {isNew ? modelDefinition?.title ?? tr("Nuovo preventivo") : detail?.progetto.code}
-              </span>
-              {detail?.progetto.cliente_nome && (
-                <Badge variant="outline" className="text-[10px] max-md:order-4 max-md:border-0 max-md:p-0 max-md:text-xs max-md:font-normal max-md:text-muted-foreground">
-                  {[detail.progetto.cliente_nome, detail.progetto.cliente_cognome].filter(Boolean).join(" ")}
-                </Badge>
-              )}
-              {statoSr}
-              {revisioneSr}
-              {!isNew && modelDefinition && (
-                <span className="w-0 flex-1 truncate text-xs text-muted-foreground max-lg:hidden" title={modelDefinition.title}>
-                  {modelDefinition.title}
-                </span>
-              )}
-              {/* Telefono: codice e stato sulla prima riga, cliente e salvataggio sotto. */}
-              <span aria-hidden className="hidden h-0 basis-full max-md:order-3 max-md:block" />
-              {/* Da computer il salvataggio lo dice il piede: qui resta solo da telefono, dove il piede non ha lo stato. */}
-              {salvataggioSr}
-            </div>
-          </div>
-          {azioniSr}
-        </div>
-      </div>
-      )}
-      {modelDefinition && isNew && !modelSupport.supported && (
-        <p role="alert" className="mx-3 my-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm sm:mx-6">
-          {modelSupport.isLoading ? tr("Verifica del salvataggio…") : tr("Attendi l’attivazione del database prima di compilare.")}
-        </p>
-      )}
-
-      {/* Fissa in alto, col totale sempre in vista. Da telefono: pillole col nome corto. */}
-      <BarraFasi
-        className={cn("sticky z-30", STICKY_ALTO)}
+      <GuscioEdile
+        testata={{
+          icona: RectangleVertical,
+          titolo: isNew ? modelDefinition?.title ?? tr("Nuovo preventivo") : detail?.progetto.code ?? tr("Preventivo"),
+          cliente: [detail?.progetto.cliente_nome, detail?.progetto.cliente_cognome].filter(Boolean).join(" ") || null,
+          segni: <>{statoSr}{revisioneSr}</>,
+          intervento: isNew ? null : modelDefinition?.title,
+          azioni: azioniSr,
+          onEsci: () => { void esci(); },
+        }}
         passi={SR_WIZARD_STEPS.map((p) => ({ key: p.key, label: tr(p.label), breve: ETICHETTA_BREVE_PASSO[p.key] ? tr(ETICHETTA_BREVE_PASSO[p.key]!) : undefined }))}
         corrente={currentStep}
         completati={new Set(SR_WIZARD_STEPS.filter((p) => p.key !== currentStep && isWizardStepComplete(p.key, form, detail)).map((p) => p.key))}
-        conAvviso={new Set(SR_WIZARD_STEPS.filter((p, idx) => idx < currentStepIndex && (
-          (p.key === "cliente" && !isWizardStepComplete("cliente", form, detail))
-          || (p.key === "bom" && (!isWizardStepComplete("bom", form, detail) || righeSenzaPrezzo(datiAnteprima) > 0))
-        )).map((p) => p.key))}
-        bloccati={new Set(isNew ? SR_WIZARD_STEPS.slice(1).map((p) => p.key) : [])}
+        mancanze={mancanzeDelPreventivo(datiAnteprima, { cliente: isWizardStepComplete("cliente", form, detail), voci: isWizardStepComplete("bom", form, detail) }, { cliente: "cliente", voci: "bom" })}
+        bloccati={new Set<string>(isNew ? SR_WIZARD_STEPS.slice(1).map((p) => p.key) : [])}
         onSelect={(key) => void handleStepClick(key as SrWizardStep)}
-        totale={totaleTesto ? { valore: totaleTesto } : null}
-        destra={
-          <>
-            {/* Sotto i 1280 px non c'è la colonna: l'anteprima si apre da qui. */}
-            <Button variant="outline" size="sm" className={cn("min-h-11 gap-1.5 xl:hidden", barraPdfCompatta ? "md:max-lg:hidden" : "max-lg:hidden")} onClick={() => setAnteprimaMobileAperta(true)} aria-label={tr("Apri l'anteprima")} title={tr("Apri l'anteprima")}>
-              <Eye className="h-4 w-4" /> <span className="hidden md:max-lg:inline">{tr("Anteprima")}</span>
-            </Button>
-            {/* Computer: se l'hai nascosta, da qui torna. */}
-            {anteprimaNascosta && (
-              <Button variant="outline" size="sm" className="hidden h-8 gap-1.5 xl:inline-flex" onClick={() => impostaAnteprimaNascosta(false)}>
-                <Eye className="h-4 w-4" /> {tr("Mostra anteprima")}
-              </Button>
-            )}
-          </>
-        }
-      />
-
-      <CorpoPreventivatore
-        anteprimaNascosta={anteprimaNascosta}
-        anteprima={
-          <PannelloAnteprima
-            modalita={pdfLive && !isNew && detail ? "pdf" : "veloce"}
-            onModalita={(m) => impostaPdfLive(m === "pdf")}
-            pdfDisponibile={!isNew && !!detail}
-            vista={vistaAnteprima}
-            onVista={setVistaAnteprima}
-            puoVedereImpresa={puoVedereImpresa}
-            onNascondi={() => impostaAnteprimaNascosta(true)}
-            nota={pdfLive && !isNew && detail
-              ? tr("Il documento vero, come lo riceve il cliente: si rifà da solo mentre lavori.")
-              : tr("Bozza visiva: cliente, cantiere e righe sono quelli che usano il PDF, il microsito del cliente e l'AI. Per il documento definitivo apri «PDF vero».")}
-          >
-            {pdfLive && !isNew && detail ? (
-              <AnteprimaPdfLive
-                attivo={colonnaVisibile && !anteprimaNascosta}
-                payload={{
-                  detail: { ...detail, progetto: { ...detail.progetto, ...form } as SrProgettoRow },
-                  template: pdfTemplate ?? null,
-                  company: pdfCompany ?? null,
-                }}
-              />
-            ) : (
-              <AnteprimaVeloce dati={datiAnteprima} vista={vistaImpresa ? "impresa" : "cliente"} />
-            )}
-          </PannelloAnteprima>
-        }
+        anteprima={datiAnteprima}
+        pdfVero={!isNew && detail ? (attivo) => (
+          <AnteprimaPdfLive
+            attivo={attivo}
+            payload={{
+              detail: { ...detail, progetto: { ...detail.progetto, ...form } as SrProgettoRow },
+              template: pdfTemplate ?? null,
+              company: pdfCompany ?? null,
+            }}
+          />
+        ) : undefined}
+        onVista={setVistaAnteprima}
+        sottoAnteprimaTelefono={!isNew && (
+          <Button variant="outline" size="sm" onClick={handlePreviewClick} disabled={!canPreview} className="mt-2 w-full gap-1.5">
+            <Eye className="h-4 w-4" /> {tr("Apri il PDF")}
+          </Button>
+        )}
+        statoSalvataggio={statoSalvataggio}
+        testoSalvataggio={statoSalvataggio === "salvato" ? formatLastSaved() : null}
+        piede={{
+          onIndietro: handleBack,
+          indietroDisabilitato: currentStepIndex === 0,
+          onAvanti: handleSaveAndContinue,
+          onSalva: isNew ? undefined : () => { void saveProgetto(); },
+          etichettaAvanti: isNew ? "Crea e continua" : currentStepIndex === SR_WIZARD_STEPS.length - 1 ? "Salva" : "Salva e continua",
+          avantiDisabilitato: updateMut.isPending || creating || Boolean(isNew && requestedModel && !modelSupport.supported),
+          inCorso: updateMut.isPending || creating,
+          ultimoPasso: currentStepIndex === SR_WIZARD_STEPS.length - 1,
+          // Al passo PDF, sul telefono, la barra la disegna lo step: indietro · PDF · invia.
+          nascostoSuTelefono: barraPdfCompatta,
+        }}
+        sopra={modelDefinition && isNew && !modelSupport.supported && (
+          <p role="alert" className="mx-3 my-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm sm:mx-6">
+            {modelSupport.isLoading ? tr("Verifica del salvataggio…") : tr("Attendi l’attivazione del database prima di compilare.")}
+          </p>
+        )}
       >
             {/* ErrorBoundary granulare per step: se uno step crasha (es. dato
                 corrotto), gli altri step restano navigabili e l'utente vede
@@ -1192,60 +1092,8 @@ export default function SerramentiWizard() {
               </div>
             )}
             </ErrorBoundary>
-      </CorpoPreventivatore>
-
-      {/* Piede fisso. Su telefono sopra la barra in basso dell'app; al passo PDF la barra la disegna lo step: indietro · PDF · invia. */}
-      <PiedePreventivatore
-        className={cn(barraPdfCompatta && "max-md:hidden")}
-        stato={<StatoDelSalvataggio stato={statoSalvataggio} testo={statoSalvataggio === "salvato" ? formatLastSaved() : null} />}
-        telefono={<BottoneTotale valore={totaleTesto ?? "—"} onClick={() => setAnteprimaMobileAperta(true)} />}
-      >
-        <Button
-          variant="outline"
-          onClick={handleBack}
-          disabled={currentStepIndex === 0}
-          className="min-h-11 max-lg:w-11 max-lg:shrink-0 max-lg:px-0"
-        >
-          {/* Telefono: solo la freccia, il pulsante principale prende la riga. */}
-          <ArrowLeft className="h-4 w-4 mr-1 max-lg:mr-0" /> <span className="max-lg:sr-only">{tr("Indietro")}</span>
-        </Button>
-        {!isNew && currentStepIndex < SR_WIZARD_STEPS.length - 1 && (
-          <Button variant="outline" className="min-h-11 max-sm:px-2.5" onClick={() => { void saveProgetto(); }}
-            disabled={statoSalvataggio === "salvando" || creating}>
-            {tr("Salva")}
-          </Button>
-        )}
-        <Button
-          onClick={handleSaveAndContinue}
-          disabled={updateMut.isPending || creating || Boolean(isNew && requestedModel && !modelSupport.supported)}
-          aria-label={isNew ? tr("Crea e continua") : currentStepIndex === SR_WIZARD_STEPS.length - 1 ? tr("Salva") : tr("Salva e continua")}
-          className="min-h-11 gap-1 bg-orange-500 hover:bg-orange-600 max-sm:px-2.5"
-        >
-          {(updateMut.isPending || creating) ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : currentStepIndex === SR_WIZARD_STEPS.length - 1 ? (
-            <Save className="h-4 w-4" />
-          ) : (
-            <ArrowRight className="h-4 w-4 max-[380px]:hidden" />
-          )}
-          <span className="max-lg:hidden">{isNew ? tr("Crea e continua") :
-            currentStepIndex === SR_WIZARD_STEPS.length - 1 ? tr("Salva") : tr("Salva e continua")}</span>
-          <span className="lg:hidden">{currentStepIndex === SR_WIZARD_STEPS.length - 1 ? tr("Salva") : tr("Avanti")}</span>
-        </Button>
-      </PiedePreventivatore>
-
-      {/* Sotto i 1280 px non c'è la colonna: l'anteprima sale dal basso. */}
-      <AnteprimaMobile aperta={anteprimaMobileAperta} onApertaChange={setAnteprimaMobileAperta}>
-        <PannelloAnteprima vista={vistaAnteprima} onVista={setVistaAnteprima} puoVedereImpresa={puoVedereImpresa}>
-          <AnteprimaVeloce dati={datiAnteprima} vista={vistaImpresa ? "impresa" : "cliente"} />
-        </PannelloAnteprima>
-        {!isNew && (
-          <Button variant="outline" size="sm" onClick={handlePreviewClick} disabled={!canPreview} className="mt-2 w-full gap-1.5">
-            <Eye className="h-4 w-4" /> {tr("Apri il PDF")}
-          </Button>
-        )}
-      </AnteprimaMobile>
-    </div>
+      </GuscioEdile>
+    </>
   );
 }
 
@@ -1320,11 +1168,11 @@ function StepCliente({
                 <span className="inline-flex items-center gap-1"><Sparkles className="h-3.5 w-3.5" /> {tr("Testo")}</span>
               </div>
             </div>
-            <Button
+            <Button variant="outline"
               size="sm"
               onClick={onStartAi}
               disabled={creating}
-              className="shrink-0 gap-1.5 bg-orange-500 hover:bg-orange-600"
+              className="shrink-0 gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:border-orange-500/40 dark:text-orange-300"
             >
               {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
               {tr("Avvia con Silvio AI")}

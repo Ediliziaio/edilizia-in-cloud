@@ -205,7 +205,7 @@ function CampoMisura({
   const t = useT();
   return (
     <div className="w-[4.75rem]">
-      <Label htmlFor={id} className={cn("text-[10px]", manca ? "font-semibold text-amber-700" : "text-muted-foreground")}>
+      <Label htmlFor={id} className={cn("text-[10px]", manca ? "font-semibold text-orange-700" : "text-muted-foreground")}>
         {etichetta}
       </Label>
       {/* Anche la finestra cambia le misure dei suoi complementi: il campo le segue. Non valida torna quella salvata; uguale non ricalcola. */}
@@ -218,7 +218,7 @@ function CampoMisura({
         daTesto={misuraDaTesto}
         attesaMs={ATTESA_MISURA_MS}
         onCambia={onCambia}
-        className={cn("h-8 px-2 text-xs", manca && "border-amber-300 bg-amber-50/60")}
+        className={cn("h-8 px-2 text-xs", manca && "border-orange-300 bg-orange-50/60")}
       />
     </div>
   );
@@ -371,12 +371,12 @@ export function ComplementoRiga({
                 attesaMs={ATTESA_MISURA_MS}
                 onCambia={salvaPrezzo}
                 title={prezzoAutomatico && !prezzoAMano ? tr("Dal listino: si ricalcola quando cambi misure, pezzi o varianti.") : undefined}
-                className={cn("h-8 px-2 text-xs", daPrezzare && "border-amber-300 bg-amber-50/60", prezzoAMano && "border-orange-300 font-semibold")}
+                className={cn("h-8 px-2 text-xs", daPrezzare && "border-orange-300 bg-orange-50/60", prezzoAMano && "border-orange-300 font-semibold")}
               />
             </div>
             <div className="ml-auto min-w-[4.5rem] pb-1.5 text-right">
               {daPrezzare ? (
-                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{tr("da prezzare")}</span>
+                <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">{tr("da prezzare")}</span>
               ) : (
                 <span className="text-sm font-semibold tabular-nums text-orange-600">{formatEuro(a.prezzo_totale)}</span>
               )}
@@ -390,7 +390,7 @@ export function ComplementoRiga({
       {fuoriMisura ? (
         <p className="mt-1 text-[10px] font-medium text-rose-700">{tr("Misure fuori dal listino: il prezzo non si aggiorna")}</p>
       ) : mancaMisura ? (
-        <p className="mt-1 text-[10px] font-medium text-amber-700">{tr("Scrivi {misure}: il prezzo del listino si calcola da lì", { misure: misureMancanti })}</p>
+        <p className="mt-1 text-[10px] font-medium text-orange-700">{tr("Scrivi {misure}: il prezzo del listino si calcola da lì", { misure: misureMancanti })}</p>
       ) : null}
 
       {assi.length > 0 && (
@@ -484,7 +484,7 @@ export function ComplementiFinestra({
           {t("Complementi di questa finestra")}{complementi.length > 0 ? ` · ${complementi.length}` : ""}
           {totaleComplementi > 0 ? ` · ${formatEuro(totaleComplementi)}` : ""}
         </h4>
-        <p className={cn("text-[10px]", misure ? "text-muted-foreground" : "font-medium text-amber-700")}>
+        <p className={cn("text-[10px]", misure ? "text-muted-foreground" : "font-medium text-orange-700")}>
           {misure
             ? t("Misure della finestra: {misure}", { misure: String(misure) })
             : t("Scrivi le misure della finestra: i complementi le prendono da qui")}

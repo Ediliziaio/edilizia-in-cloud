@@ -57,7 +57,7 @@ import { leggiClienteDelContatto, riempiClienteVuoto } from "@/lib/preventivator
 import { leggiSopralluogoRst } from "@/lib/ristrutturazione/catenaSopralluogo";
 import { salvaSopralluogoRst, sopralluogoDelProgetto, useRilievoRst } from "@/lib/ristrutturazione/collegamentoSopralluogo";
 import { riempiBagnoVuoto as riempiVuoti } from "@/lib/bagni/catenaSopralluogo";
-import { righeSenzaPrezzo } from "@/lib/preventivatore/anteprima";
+import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
 import * as calcoliRst from "@/lib/ristrutturazione/calcoli";
 import {
   RST_WIZARD_STEPS, RST_STATI_LABEL, stepCompletion,
@@ -565,10 +565,7 @@ export default function RistrutturazioneWizard() {
         passi={RST_WIZARD_STEPS.map((s) => ({ key: s.key, label: s.key === "immobile" && spec ? spec.area.title : s.key === "immobile" && isSport(model?.id) ? tr("Impianto sportivo") : tr(s.label) }))}
         corrente={currentStep}
         completati={new Set(RST_WIZARD_STEPS.filter((s) => s.key !== currentStep && completion[s.key]).map((s) => s.key))}
-        conAvviso={new Set(RST_WIZARD_STEPS.filter((s, idx) => idx < currentStepIndex && (
-          (s.key === "cliente" && !completion.cliente)
-          || (s.key === "computo" && (!completion.computo || righeSenzaPrezzo(datiAnteprima) > 0))
-        )).map((s) => s.key))}
+        mancanze={mancanzeDelPreventivo(datiAnteprima, { cliente: completion.cliente, voci: completion.computo }, { cliente: "cliente", voci: "computo" })}
         bloccati={new Set<string>(isNew ? RST_WIZARD_STEPS.slice(1).map((s) => s.key) : [])}
         onSelect={(key) => void handleStepClick(key as RstWizardStepKey)}
         anteprima={datiAnteprima}
@@ -592,7 +589,7 @@ export default function RistrutturazioneWizard() {
           nascostoSuTelefono: currentStep === "pdf" && Boolean(id && detail) && statoSalvataggio === "salvato",
         }}
         sopra={isNew && model && !modelSupport.supported && (
-          <p role="alert" className="mx-3 my-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm sm:mx-6">
+          <p role="alert" className="mx-3 my-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm sm:mx-6">
             {modelSupport.isLoading ? tr("Verifica del salvataggio…") : tr("Attendi l’attivazione del database prima di compilare.")}
           </p>
         )}

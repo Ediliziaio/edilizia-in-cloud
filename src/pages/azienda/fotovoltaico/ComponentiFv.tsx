@@ -712,7 +712,7 @@ function CollegaListinoDialog({
                       <span className="font-medium text-sm text-slate-800 truncate">{m.nome}</span>
                       {!m.attivo && <Badge variant="secondary" className="text-[10px]">{tr("Macro disattivata")}</Badge>}
                       {r.proposta && (
-                        <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700">
+                        <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-700">
                           {tr("Proposta automatica")}
                         </Badge>
                       )}

@@ -132,7 +132,7 @@ export function MisureForma({ tipologia, definizione, larghezzaMm, altezzaMm, va
         )}
       </div>
       {avvisi.map((a) => (
-        <p key={a.codice} className={"flex items-start gap-1 text-[11px] " + (a.gravita === "errore" ? "text-rose-700" : "text-amber-700")}>
+        <p key={a.codice} className={"flex items-start gap-1 text-[11px] " + (a.gravita === "errore" ? "text-rose-700" : "text-orange-700")}>
           <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" /> {a.testo}
         </p>
       ))}

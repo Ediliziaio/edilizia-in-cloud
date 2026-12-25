@@ -91,7 +91,7 @@ function Workspace({ companyId, base }: { companyId: string; base: Partial<SrTem
           <FileText className="relative h-6 w-6" /><span className="relative text-xs tracking-widest">MODULO {String(index + 1).padStart(2, "0")}</span>
         </div>
         <div className="flex flex-1 flex-col p-5">
-          <span className={`w-fit rounded-full px-2 py-1 text-xs ${fullEdition ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>{fullEdition ? t("Edizione PDF completa") : t("Edizione essenziale · da completare")}</span>
+          <span className={`w-fit rounded-full px-2 py-1 text-xs ${fullEdition ? "bg-emerald-50 text-emerald-800" : "bg-orange-50 text-orange-800"}`}>{fullEdition ? t("Edizione PDF completa") : t("Edizione essenziale · da completare")}</span>
           <h3 className="mt-3 font-semibold">{m.title}</h3><p className="mt-2 text-sm text-muted-foreground">{m.summary}</p>
           <p className="mb-4 mt-3 text-xs text-muted-foreground">{status}</p>
           <Button className="mt-auto justify-between" disabled={!canEdit} onClick={() => open(m.id)} aria-label={t("Configura {title}", { title: String(m.title ?? "") })}>{t("Configura modulo")}<ArrowRight className="h-4 w-4" /></Button>
@@ -126,7 +126,7 @@ function LocalEditor({ companyId, moduleId, base, onDirtyChange }: { companyId: 
         <Button variant="outline" className="mt-3" disabled={editing} onClick={() => setUpgraded(refreshCombinatoVisuals(current))}>{t("Prepara aggiornamento immagini")}</Button>
         {editing && <p className="mt-2">{t("Salva prima le modifiche in corso.")}</p>}
       </div>}
-      {!isFullSerramentiTemplate(current) && <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+      {!isFullSerramentiTemplate(current) && <div className="rounded-lg border border-orange-300 bg-orange-50 p-4 text-sm">
         <p>{t("Questa è la tua copia precedente. Puoi aggiungere le sezioni complete del modello originale conservando i campi che hai personalizzato. Il salvataggio resta manuale.")}</p>
         {editing && <p className="mt-2">{t("Salva le modifiche in corso prima di preparare l'edizione completa.")}</p>}
         <Button disabled={editing} className="mt-3" variant="outline" onClick={() => {

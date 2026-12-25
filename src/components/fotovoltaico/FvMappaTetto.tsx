@@ -539,7 +539,7 @@ export function FvMappaTetto(
               <p role="status">{tr("Caricamento della vista satellitare…")}</p>
             )}
             {satellite.errore && !in3d && (
-              <p role="status" className="mb-3 text-sm text-amber-800">
+              <p role="status" className="mb-3 text-sm text-orange-800">
                 {fotoSolar ? "Mappa interattiva non disponibile · Stai usando la foto Google Solar salvata." : satellite.errore}{" "}
                 <button
                   type="button"
@@ -1226,7 +1226,7 @@ export function FvMappaTetto(
                         </UniformSelect>
                       </label>
                       {selezionata.inclinazioneStimata && (
-                        <span className="text-xs text-amber-800">
+                        <span className="text-xs text-orange-800">
                           {tr("Pendenza da verificare")}
                         </span>
                       )}

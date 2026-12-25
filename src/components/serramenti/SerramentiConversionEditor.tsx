@@ -141,8 +141,8 @@ function SerramentiConversionEditorImpl({
     <div className="space-y-6">
       {!sezioni && (<>
       {/* Intro */}
-      <div className="rounded-md border border-amber-200 bg-amber-50/40 px-3 py-2">
-        <p className="text-xs text-amber-900">
+      <div className="rounded-md border border-orange-200 bg-orange-50/40 px-3 py-2">
+        <p className="text-xs text-orange-900">
           <strong>{t("⚡ Trust & conversione.")}</strong> {t("Elementi psicologici per aumentare il tasso di firma del preventivo: garanzie esplicite, urgenza, prova sociale numerica, value stacking, obiezioni anticipate. Tutti opzionali — attiva solo quelli che applichi davvero (autenticità conta più dell'effetto). Cambiamenti visibili in Anteprima PDF.")}
         </p>
       </div>

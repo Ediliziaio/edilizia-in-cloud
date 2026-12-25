@@ -140,7 +140,7 @@ export function SceltaColoriDentroFuori({ asse, colori, onChange, onScrivi, onEl
             )}
             <PaletteColore asse={{ ...asse, codice: "colore" }} catalogo={catalogo} lato={lato} scelta={scelta} onChange={(id, voce) => onChange(lato, id, voce)} />
             {lato === "esterno" && nota && <p className="pt-0.5 text-[10px] leading-tight text-muted-foreground">{nota}</p>}
-            {lato === "esterno" && verificaColori({ ...asse, codice: "colore" }, colori, catalogo).avvisi.map(avviso => <p key={avviso} className="text-[10px] leading-tight text-amber-800">{avviso}</p>)}
+            {lato === "esterno" && verificaColori({ ...asse, codice: "colore" }, colori, catalogo).avvisi.map(avviso => <p key={avviso} className="text-[10px] leading-tight text-orange-800">{avviso}</p>)}
           </div>
         );
       })}

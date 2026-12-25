@@ -1,6 +1,6 @@
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react';
 import {afterEach,describe,expect,it,vi} from 'vitest';
-import {FvTabBar} from '@/lib/fotovoltaico/wizardUI';
+import {fasiChiuseFv} from '@/lib/fotovoltaico/wizardUI';
 import {BarraFasi} from '@/components/preventivatore/BarraFasi';
 
 afterEach(cleanup);
@@ -9,19 +9,15 @@ const tabs=['Cliente','Immobile','Consumi','Tetto','Impianto','Finanza'].map((la
 describe('Cambio fase rapido su telefono e tablet',()=>{
  it('FV: permette la fase successiva ma mantiene bloccate quelle future',async()=>{
   const select=vi.fn();
-  render(<FvTabBar tabs={tabs} current={3} completed={new Set([1,2])} onSelect={select}/>);
+  render(<BarraFasi passi={tabs.map(t=>({key:String(t.num),label:t.label}))} corrente="3" completati={new Set(['1','2'])} bloccati={fasiChiuseFv(tabs,3,new Set([1,2]))} onSelect={select}/>);
   fireEvent.keyDown(screen.getByRole('button',{name:'Scegli passo del preventivo, 3 di 6'}), {key:'Enter'});
   const menu=await screen.findByRole('menu');
   expect(within(menu).getByRole('menuitem',{name:/5\. Impianto/})).toHaveAttribute('data-disabled');
   fireEvent.click(within(menu).getByRole('menuitem',{name:/4\. Tetto/}));
-  expect(select).toHaveBeenCalledExactlyOnceWith(4);
+  expect(select).toHaveBeenCalledExactlyOnceWith('4');
  });
- it('FV: conserva la possibilità esplicita di saltare alle altre fasi',async()=>{
-  const select=vi.fn();
-  render(<FvTabBar tabs={tabs} current={1} completed={new Set()} allowJumpForward onSelect={select}/>);
-  fireEvent.keyDown(screen.getByRole('button',{name:'Scegli passo del preventivo, 1 di 6'}), {key:'Enter'});
-  fireEvent.click(screen.getByRole('menuitem',{name:/6\. Finanza/}));
-  expect(select).toHaveBeenCalledExactlyOnceWith(6);
+ it('FV: chi torna indietro rientra da dov\'era: aperte le fasi fatte e quella dopo l\'ultima fatta',()=>{
+  expect([...fasiChiuseFv(tabs,2,new Set([1,2,3]))]).toEqual(['5','6']);
  });
  it('moduli edili e serramenti: mantiene stato, avvisi e blocchi nella navigazione diretta',async()=>{
   const select=vi.fn();

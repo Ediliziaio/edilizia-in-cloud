@@ -135,7 +135,7 @@ export function EsigenzeCliente({
           </div>
 
           {massimoNelPdf != null && valore.length > massimoNelPdf && (
-            <p role="status" className="rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <p role="status" className="rounded-md bg-orange-50 px-2.5 py-1.5 text-xs text-orange-900">
               {t("Nel PDF escono le prime {n}, nell'ordine in cui le hai scelte. Le altre restano fuori.", { n: massimoNelPdf })}
             </p>
           )}
@@ -151,7 +151,7 @@ export function EsigenzeCliente({
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-slate-900">
                           {v.titolo}
-                          {soloSue.includes(v) && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-amber-700">{t("solo per questo cliente")}</span>}
+                          {soloSue.includes(v) && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide text-orange-700">{t("solo per questo cliente")}</span>}
                         </p>
                         {!aperto && haTesto && <p className="truncate text-xs text-slate-500">{v.descrizione}</p>}
                       </div>

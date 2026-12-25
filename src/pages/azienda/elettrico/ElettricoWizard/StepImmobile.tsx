@@ -88,7 +88,7 @@ export default function StepImmobile({ form, onChange, model }: Props) {
       <CardContent className="p-4 sm:p-5 space-y-4 max-sm:flex max-sm:flex-col max-sm:gap-3 max-sm:space-y-0 max-sm:p-3">
         {/* Telefono: il titolo lo dice già il passo in alto. */}
         <div className="flex items-center gap-2 max-sm:hidden">
-          <div className="h-8 w-8 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center max-sm:hidden">
+          <div className="h-8 w-8 rounded-md bg-orange-50 text-orange-600 flex items-center justify-center max-sm:hidden">
             <Zap className="h-4 w-4" />
           </div>
           <div>

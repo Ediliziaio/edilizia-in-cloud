@@ -79,7 +79,7 @@ import {
   Package,
   Plus,
   Wallet,
-  CheckCircle2, ChevronDown, Eye,
+  CheckCircle2, ChevronDown, Lock,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SelezionaCliente } from "@/components/preventivatore/SelezionaCliente";
@@ -124,14 +124,12 @@ import type {
   FvTariffaTipo,
 } from "@/lib/fotovoltaico/tipi";
 import {
-  FvTabBar,
-  FvPageHeader,
+  fasiChiuseFv,
   FvPanelTitle,
   FvCard,
   FvKpi,
   FvCallout,
   FvChip,
-  FvFooter,
   FvTabPane,
 } from "@/lib/fotovoltaico/wizardUI";
 import {
@@ -217,11 +215,10 @@ import {
 import { INITIAL, PAGAMENTO_PRESETS } from "./FotovoltaicoWizard/constants";
 import { Button } from "@/components/ui/button";
 import {
-  AnteprimaMobile, AnteprimaVeloce, BottoneTotale, CorpoPreventivatore, PannelloAnteprima,
-  BORDI_GUSCIO, STICKY_ALTO, useAnteprimaNascosta,
+  GuscioEdile,
 } from "@/components/preventivatore";
-import { formattaEuro, type VistaAnteprima } from "@/lib/preventivatore/anteprima";
-import { useColonnaAnteprimaVisibile, useModalitaAnteprima } from "@/components/preventivatore/useModalitaAnteprima";
+import { mancanzeDelPreventivo } from "@/lib/preventivatore/mancanze";
+import { formattaEuro } from "@/lib/preventivatore/anteprima";
 import { PdfVeroFotovoltaico } from "@/components/fotovoltaico/PdfVeroFotovoltaico";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePuoVedereImpresa } from "@/components/preventivatore/usePuoVedereImpresa";
@@ -1910,12 +1907,6 @@ function FotovoltaicoWizard() {
   const titoloHeader = progettoId
     ? nomeCliente || t("Progetto {numero}", { numero: numero ?? t("fotovoltaico") })
     : modelloRichiesto ? t("Nuovo preventivo · {titolo}", { titolo: modelloRichiesto.title }) : t("Nuovo progetto fotovoltaico");
-  const subtitleHeader = progettoId && nomeCliente
-    ? data.indirizzo || t("Indirizzo dell'impianto da scrivere nella fase 2")
-    : nomeCliente || data.indirizzo
-      ? `${nomeCliente}${data.indirizzo ? `${nomeCliente ? " · " : ""}${data.indirizzo}` : ""}`
-      : t("Compila la fase 1 per iniziare");
-
   const lastSaveText = lastSaveAt
     ? t("Ultima modifica {valore}", { valore: lastSaveAt.toLocaleTimeString(intlCampo(), { hour: "2-digit", minute: "2-digit" }) })
     : undefined;
@@ -1925,14 +1916,6 @@ function FotovoltaicoWizard() {
   // ricalcola a ogni modifica: righe come le salva la Fase 5, prezzo come lo calcola il
   // server (`lib/fotovoltaico/anteprima`). «Impresa» solo a chi può vedere i margini.
   const puoVedereImpresa = permessi.canViewMargins || permessi.canViewCosts;
-  const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
-  const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
-  // A destra il documento vero, di serie (07/11/2026), appena il progetto esiste: si rifà a ogni salvataggio.
-  const [modalitaAnteprima, impostaModalitaAnteprima] = useModalitaAnteprima();
-  const colonnaAnteprimaVisibile = useColonnaAnteprimaVisibile();
-  const conDocumentoVero = !!progettoId && modalitaAnteprima === "pdf";
-  const [anteprimaMobileAperta, setAnteprimaMobileAperta] = useState(false);
-  const vistaImpresa = puoVedereImpresa && vistaAnteprima === "impresa";
   const datiAnteprima = useMemo(
     () => anteprimaFotovoltaico(data, {
       emittente: effectiveCompany?.name ?? null,
@@ -1961,7 +1944,6 @@ function FotovoltaicoWizard() {
       return {id:articolo?.listino_family_id,nome:r.descrizione,dettaglio:articolo?.descrizione_estesa,unita:r.unita_misura,quantita:r.quantita,prezzo:r.prezzo_unitario_vendita,foto:articolo?.immagine_url,categoria:r.categoria};
     });
   },[distinta,provaLocale,data,pannelli,inverter,accumuli]);
-  const totaleTesto = datiAnteprima.totaleDocumento != null ? formattaEuro(datiAnteprima.totaleDocumento, 2) : null;
 
   // Stato display nell'header
   const statoHeader = provaLocale ? t("Simulazione locale") : readOnlyMode
@@ -1993,74 +1975,7 @@ function FotovoltaicoWizard() {
   };
 
   return (
-    // A filo coi bordi del contenitore che scorre (<main> ha 12/24 px di spazio): barra e
-    // piede fissi restano a filo, senza la fessura in cui passavano i campi.
-    <div className={`preventivo-touch flex min-h-full flex-col bg-slate-50 ${BORDI_GUSCIO}`}>
-      {(step <= 5 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);segnaModificate(2,3,5);calcoloVecchio.current=true;}}/>}
-      <FvPageHeader
-        numero={numero ?? null}
-        stato={statoHeader}
-        title={titoloHeader}
-        subtitle={subtitleHeader}
-        lastModified={lastSaveText}
-        indietro={{ etichetta: readOnlyMode ? t("Chiudi") : t("Salva e chiudi"), onClick: chiudi }}
-        actions={
-          <>
-            {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
-                Anche a documento emesso: la fase della trattativa non tocca il preventivo. */}
-            {(step !== 8 || readOnlyMode) && effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && progettoEsistente &&
-              !["firmato", "annullato"].includes(progettoEsistente.stato ?? "") &&
-              <FaseCommerciale compatto companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
-            {!readOnlyMode && progettoEsistente && (
-              <ModelloDelPreventivo
-                tabella="fv_progetti"
-                interventi={interventiDelModulo("fotovoltaico").map((i) => ({ id: i.id, title: i.title }))}
-                progetto={progettoEsistente}
-                snapshot={modelloSalvato.snapshot}
-                costruisci={(_companyId, m) => costruisciModelloFv(m)}
-                onVersion={(updated) => {
-                  if (updated.updated_at) configurationVersionRef.current = { projectId: updated.id, updatedAt: updated.updated_at };
-                }}
-                onAggiornato={rileggiProgetto}
-              />
-            )}
-            <button
-              type="button"
-              onClick={chiudi}
-              aria-label={readOnlyMode ? t("Chiudi") : t("Salva e chiudi")}
-              className="px-3 py-1.5 text-sm font-semibold text-slate-500 hover:text-slate-700 inline-flex items-center gap-1.5 max-md:px-2.5"
-            >
-              <X className="h-4 w-4" /> <span className="max-md:hidden">{readOnlyMode ? t("Chiudi") : t("Salva e chiudi")}</span>
-            </button>
-            {progettoId && (
-              <button
-                type="button"
-                onClick={() => void handleDuplica()}
-                disabled={duplicaProgetto.isPending}
-                aria-label={t("Duplica")}
-                className="px-3 py-1.5 text-sm font-semibold text-slate-700 border border-slate-300 rounded-lg bg-white hover:bg-slate-50 inline-flex items-center gap-1.5 max-md:px-2.5"
-              >
-                <Copy className="h-4 w-4" /> <span className="max-md:hidden">{t("Duplica")}</span>
-              </button>
-            )}
-          </>
-        }
-        chips={
-          <>
-            <FvChip variant={readOnlyMode ? "yellow" : "green"}>
-              {readOnlyMode ? "🔒" : <Sun className="h-3 w-3" />}
-              {readOnlyMode ? t("Sola lettura") : (progettoId && intervento?.title) || t("Fotovoltaico")}
-            </FvChip>
-            {readOnlyMode && intervento && <span>{intervento.title}</span>}
-          </>
-        }
-      />
-      {intervento && !progettoId && !modelSupport.supported && (
-        <p role="alert" className="mx-3 my-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm sm:mx-6">
-          {modelSupport.isLoading ? t("Verifica del salvataggio…") : t("Attendi l’attivazione del database prima di compilare.")}
-        </p>
-      )}
-
+    <>
       {/* ── Riprendi bozza: su /nuovo, se esiste una bozza DB dell'utente ── */}
       <AlertDialog open={Boolean(!id && !progettoId && !requestedModel && ultimaBozza && !resumeDismissed && !readOnlyMode)}>
         <AlertDialogContent>
@@ -2160,64 +2075,55 @@ function FotovoltaicoWizard() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Banner read-only (B5/F4 + Sprint3 #21: CTA azioni disponibili) */}
-      {provaLocale && effectiveCompanyId && <VerificaListinoFv azienda={effectiveCompanyId}/>}
-      {provaLocale && <div className="bg-amber-50 px-4 py-2 text-sm">Simulazione locale · Milano Centrale · geometria e dati di esempio · nessun salvataggio</div>}
-      {readOnlyMode && readOnlyReason && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-8 py-3 text-sm text-amber-900 flex items-start gap-3 flex-wrap">
-          <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
-          <div className="flex-1 min-w-[260px]">
-            <strong>{t("Modalità sola lettura ·")} </strong>
-            {readOnlyReason}
-            <span className="block text-xs text-amber-800/80 mt-0.5">
-              {t("Cosa puoi fare: scaricare il preventivo PDF, consultare i dettagli, oppure clonare il progetto per crearne una nuova versione modificabile.")}
-            </span>
-          </div>
-          {progettoId && (
-            <div className="flex gap-3 items-center">
+      <GuscioEdile
+        testata={{
+          icona: Sun,
+          titolo: numero ?? titoloHeader,
+          cliente: progettoId ? nomeCliente || null : null,
+          stato: { label: statoHeader, className: "border-slate-200 bg-slate-50 text-slate-700" },
+          segni: readOnlyMode ? <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" aria-hidden="true" />{t("Sola lettura")}</span> : null,
+          intervento: [intervento?.title, data.indirizzo].filter(Boolean).join(" · ") || null,
+          azioni: <>
+            {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
+                Anche a documento emesso: la fase della trattativa non tocca il preventivo. */}
+            {(step !== 8 || readOnlyMode) && effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && progettoEsistente &&
+              !["firmato", "annullato"].includes(progettoEsistente.stato ?? "") &&
+              <FaseCommerciale compatto companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
+            {!readOnlyMode && progettoEsistente && (
+              <ModelloDelPreventivo
+                tabella="fv_progetti"
+                interventi={interventiDelModulo("fotovoltaico").map((i) => ({ id: i.id, title: i.title }))}
+                progetto={progettoEsistente}
+                snapshot={modelloSalvato.snapshot}
+                costruisci={(_companyId, m) => costruisciModelloFv(m)}
+                onVersion={(updated) => {
+                  if (updated.updated_at) configurationVersionRef.current = { projectId: updated.id, updatedAt: updated.updated_at };
+                }}
+                onAggiornato={rileggiProgetto}
+              />
+            )}
+            {progettoId && (
               <button
                 type="button"
                 onClick={() => void handleDuplica()}
                 disabled={duplicaProgetto.isPending}
-                className="text-xs font-semibold text-amber-900 underline hover:no-underline whitespace-nowrap"
+                aria-label={t("Duplica")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent max-md:px-2.5"
               >
-                {t("⎘ Clona")}
+                <Copy className="h-4 w-4" /> <span className="max-md:hidden">{t("Duplica")}</span>
               </button>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(`/azienda/marketing/fotovoltaico/${progettoId}`)
-                }
-                className="text-xs font-semibold text-amber-900 underline hover:no-underline whitespace-nowrap"
-              >
-                {t("Vai al dettaglio →")}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      <FvTabBar
-        tabs={TABS}
-        current={step}
-        completed={navigableSteps}
-        className={STICKY_ALTO}
-        totale={distinta.length?{valore:formatEur(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota)))}:totaleTesto ? { valore: totaleTesto } : null}
-        destra={
-          <>
-            {/* Sotto i 1280 px non c'è la colonna: l'anteprima si apre da qui. */}
-            <Button variant="outline" size="sm" className="h-6 gap-1 px-2 text-xs xl:hidden" onClick={() => setAnteprimaMobileAperta(true)} aria-label={t("Apri l'anteprima")} title={t("Apri l'anteprima")}>
-              <Eye className="h-3.5 w-3.5" /> {t("Anteprima")}
-            </Button>
-            {/* Computer: se l'hai nascosta, da qui torna. */}
-            {anteprimaNascosta && (
-              <Button variant="outline" size="sm" className="hidden h-6 gap-1 px-2 text-xs xl:inline-flex" onClick={() => impostaAnteprimaNascosta(false)}>
-                <Eye className="h-3.5 w-3.5" /> {t("Mostra anteprima")}
-              </Button>
             )}
-          </>
-        }
-        onSelect={(n) => {
+          </>,
+          onEsci: chiudi,
+        }}
+        ariaLabelFasi={t("Fasi del preventivo fotovoltaico")}
+        passi={TABS.map((f) => ({ key: String(f.num), label: t(f.label), breve: f.breve ? t(f.breve) : undefined }))}
+        corrente={String(step)}
+        completati={new Set([...navigableSteps].map(String))}
+        mancanze={progettoId && !readOnlyMode && !provaLocale ? mancanzeDelPreventivo(datiAnteprima, { cliente: !!nomeCliente, voci: datiAnteprima.totaleDocumento != null }, { cliente: "1", voci: "5" }) : []}
+        bloccati={fasiChiuseFv(TABS, step, navigableSteps)}
+        onSelect={(key) => {
+          const n = Number(key);
           // Tornare INDIETRO è sempre consentito (n <= step): una fase già vista
           // si può sempre rivedere/correggere. In avanti solo verso fasi completate
           // o la fase immediatamente successiva (validazione su "Avanti" invariata).
@@ -2240,38 +2146,79 @@ function FotovoltaicoWizard() {
             void vaiAllaFase(n);
           }
         }}
-      />
+        anteprima={distinta.length ? { ...datiAnteprima, totali: [], totaleDocumento: imponibileProva(distinta) * (1 + aliquotaIvaFv(data.iva_aliquota)) } : datiAnteprima}
+        anteprimaPropria={provaLocale ? <Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url} coloriAzienda={effectiveCompany}/></Suspense> : undefined}
+        notaPdf={t("Il documento vero, come lo riceve il cliente: si rifà dopo ogni salvataggio (passando alla fase dopo).")}
+        pdfVero={progettoId && !provaLocale ? (attivo) => (
+          <PdfVeroFotovoltaico
+            progettoId={progettoId}
+            versione={String(lastSaveAt?.getTime() ?? 0)}
+            extra={{ layout_pannelli: data.layout_tetto ?? null, azimut: data.azimut_tetto ?? null, inclinazione_tetto: data.inclinazione_tetto ?? null }}
+            attivo={attivo}
+          />
+        ) : undefined}
+        statoSalvataggio={salvando || autoSaveState === "saving" ? "salvando" : autoSaveState === "saved" ? "salvato" : autoSaveState === "error" ? "errore" : "nuovo"}
+        testoSalvataggio={autoSaveState === "saved" ? lastSaveText : autoSaveState === "idle" ? t("Pronto") : null}
+        piede={{
+          onIndietro: goPrev,
+          indietroDisabilitato: step === 1 || salvando,
+          onAvanti: step < TOTAL_STEPS && !readOnlyMode ? goNext : undefined,
+          onSalva: progettoId && !readOnlyMode ? () => { void handleSaveDraft(); } : undefined,
+          salvaDisabilitato: salvando,
+          etichettaAvanti: step === 7 ? t("Vai a generazione") : prossimaImpianto != null ? `${t("Avanti")} · ${t(PASSI_IMPIANTO[prossimaImpianto])}` : t("Avanti"),
+          etichettaBreve: step === 7 ? t("Genera") : t("Avanti"),
+          avantiDisabilitato: (!stepValido && prossimaImpianto == null) || analizzandoTetto || calcolandoFinanziario || salvando,
+          inCorso: salvando,
+          ultimoPasso: false,
+          avviso: !stepValido && prossimaImpianto == null && step < TOTAL_STEPS && !readOnlyMode && stepValidation.motivo ? t(stepValidation.motivo)
+            : autoSaveState === "error" ? t("Salvataggio non riuscito. Riprova con Salva.") : null,
+        }}
+        sopra={<>
+      {(step <= 5 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);segnaModificate(2,3,5);calcoloVecchio.current=true;}}/>}
+      {intervento && !progettoId && !modelSupport.supported && (
+        <p role="alert" className="mx-3 my-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm sm:mx-6">
+          {modelSupport.isLoading ? t("Verifica del salvataggio…") : t("Attendi l’attivazione del database prima di compilare.")}
+        </p>
+      )}
 
-      <CorpoPreventivatore
-        anteprimaNascosta={anteprimaNascosta}
-        className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-8 pt-7 pb-28 max-md:pt-4"
-        anteprima={
-          <PannelloAnteprima
-            modalita={conDocumentoVero ? "pdf" : "veloce"}
-            onModalita={impostaModalitaAnteprima}
-            pdfDisponibile={!!progettoId}
-            vista={vistaAnteprima}
-            onVista={setVistaAnteprima}
-            puoVedereImpresa={puoVedereImpresa}
-            onNascondi={() => impostaAnteprimaNascosta(true)}
-            nota={conDocumentoVero
-              ? t("Il documento vero, come lo riceve il cliente: si rifà dopo ogni salvataggio (passando alla fase dopo).")
-              : progettoId
-                ? t("Bozza visiva: cliente, impianto, righe e prezzo sono quelli del preventivo. Il documento vero è in «PDF vero».")
-                : t("Bozza visiva: il documento vero compare qui appena il progetto è salvato.")}
-          >
-            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url} coloriAzienda={effectiveCompany}/></Suspense>:conDocumentoVero ? (
-              <PdfVeroFotovoltaico
-                progettoId={progettoId!}
-                versione={String(lastSaveAt?.getTime() ?? 0)}
-                extra={{ layout_pannelli: data.layout_tetto ?? null, azimut: data.azimut_tetto ?? null, inclinazione_tetto: data.inclinazione_tetto ?? null }}
-                attivo={colonnaAnteprimaVisibile && !anteprimaNascosta}
-              />
-            ) : (
-              <AnteprimaVeloce dati={datiAnteprima} vista={vistaImpresa ? "impresa" : "cliente"} />
-            )}
-          </PannelloAnteprima>
-        }
+      {/* Banner read-only (B5/F4 + Sprint3 #21: CTA azioni disponibili) */}
+      {provaLocale && effectiveCompanyId && <VerificaListinoFv azienda={effectiveCompanyId}/>}
+      {provaLocale && <div className="bg-orange-50 px-4 py-2 text-sm">Simulazione locale · Milano Centrale · geometria e dati di esempio · nessun salvataggio</div>}
+      {readOnlyMode && readOnlyReason && (
+        <div className="bg-orange-50 border-b border-orange-200 px-4 sm:px-8 py-3 text-sm text-orange-900 flex items-start gap-3 flex-wrap">
+          <AlertTriangle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+          <div className="flex-1 min-w-[260px]">
+            <strong>{t("Modalità sola lettura ·")} </strong>
+            {readOnlyReason}
+            <span className="block text-xs text-orange-800/80 mt-0.5">
+              {t("Cosa puoi fare: scaricare il preventivo PDF, consultare i dettagli, oppure clonare il progetto per crearne una nuova versione modificabile.")}
+            </span>
+          </div>
+          {progettoId && (
+            <div className="flex gap-3 items-center">
+              <button
+                type="button"
+                onClick={() => void handleDuplica()}
+                disabled={duplicaProgetto.isPending}
+                className="text-xs font-semibold text-orange-900 underline hover:no-underline whitespace-nowrap"
+              >
+                {t("⎘ Clona")}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(`/azienda/marketing/fotovoltaico/${progettoId}`)
+                }
+                className="text-xs font-semibold text-orange-900 underline hover:no-underline whitespace-nowrap"
+              >
+                {t("Vai al dettaglio →")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+        </>}
       >
         <FvTabPane keyValue={step}>
           {step === 1 && <Step1Cliente data={data} update={update} />}
@@ -2383,7 +2330,7 @@ function FotovoltaicoWizard() {
             </>
           )}
         </FvTabPane>
-      </CorpoPreventivatore>
+      </GuscioEdile>
 
       {prezzoAperto && (
         <FvPrezzoDialog data={data} listino={{ pannelli, inverter, accumuli }} regole={regoleSconto} puoApprovare={permessi.canApproveDiscounts}
@@ -2407,32 +2354,7 @@ function FotovoltaicoWizard() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <FvFooter
-        autoSaveState={autoSaveState}
-        lastSaveText={lastSaveText}
-        avviso={!stepValido && prossimaImpianto == null && step < TOTAL_STEPS && !readOnlyMode && stepValidation.motivo ? t(stepValidation.motivo) : undefined}
-        onPrev={goPrev}
-        onSaveDraft={progettoId && !readOnlyMode ? handleSaveDraft : undefined}
-        onNext={step < TOTAL_STEPS && !readOnlyMode ? goNext : undefined}
-        prevDisabled={step === 1}
-        nextDisabled={(!stepValido && prossimaImpianto == null) || analizzandoTetto || calcolandoFinanziario}
-        nextLabel={step === 7 ? t("Vai a generazione") : prossimaImpianto != null ? `${t("Avanti")} · ${t(PASSI_IMPIANTO[prossimaImpianto])}` : t("Avanti")}
-        saving={salvando}
-        telefono={<BottoneTotale valore={totaleTesto ?? "—"} onClick={() => setAnteprimaMobileAperta(true)} />}
-      />
-
-      {/* Sotto i 1280 px non c'è la colonna: l'anteprima sale dal basso. */}
-      <AnteprimaMobile aperta={anteprimaMobileAperta} onApertaChange={setAnteprimaMobileAperta}>
-        <PannelloAnteprima modalita={conDocumentoVero ? "pdf" : "veloce"} onModalita={impostaModalitaAnteprima}
-          pdfDisponibile={!!progettoId} vista={vistaAnteprima} onVista={setVistaAnteprima} puoVedereImpresa={puoVedereImpresa}>
-          {conDocumentoVero ? <PdfVeroFotovoltaico progettoId={progettoId!}
-            versione={String(lastSaveAt?.getTime() ?? 0)}
-            extra={{ layout_pannelli: data.layout_tetto ?? null, azimut: data.azimut_tetto ?? null, inclinazione_tetto: data.inclinazione_tetto ?? null }}
-            attivo={anteprimaMobileAperta} />
-            : <AnteprimaVeloce dati={datiAnteprima} vista={vistaImpresa ? "impresa" : "cliente"} />}
-        </PannelloAnteprima>
-      </AnteprimaMobile>
-    </div>
+    </>
   );
 }
 
@@ -2799,7 +2721,7 @@ export function Step2Immobile({
             </button>
           )}
           {coordinateDaControllare && coordinateValide && (
-            <p role="status" className="mb-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <p role="status" className="mb-2 rounded-md bg-orange-50 px-2.5 py-1.5 text-xs text-orange-900">
               {t("Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.")}
             </p>
           )}
@@ -2907,7 +2829,7 @@ export function Step2Immobile({
                     <span className={`font-semibold ${!data.prima_casa ? "text-orange-700" : "text-slate-600"}`}>
                       {t("Seconda casa")}
                     </span>
-                    <span className="text-xs font-bold text-amber-600">{t("Detrazione 36%")}</span>
+                    <span className="text-xs font-bold text-orange-600">{t("Detrazione 36%")}</span>
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground max-md:hidden">
@@ -3078,7 +3000,7 @@ export function Step3Consumi({
       </fieldset>}
       <details open={!!data.analisi_consumi} className="my-3 rounded-xl border bg-white p-3">
         <summary className="cursor-pointer text-sm font-medium">{t("Analisi completa · foto, più bollette e spese")}</summary>
-        {!progettoId && <p className="my-2 text-sm text-amber-800">{t("Salva cliente e immobile per caricare i documenti. Per un PDF con testo puoi usare la lettura rapida.")}</p>}
+        {!progettoId && <p className="my-2 text-sm text-orange-800">{t("Salva cliente e immobile per caricare i documenti. Per un PDF con testo puoi usare la lettura rapida.")}</p>}
       <FvBolletteConsumi consumoManuale={data.consumo_annuo_kwh} costoManuale={data.costo_kwh_attuale} progettoId={progettoId} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)} onApplica={r=>{update("consumo_annuo_kwh",r.consumo);update("costo_kwh_attuale",r.costoEvitabile);}} onIndirizzo={indirizzo=>onIndirizzoFornitura?.(indirizzo)}/>
       </details>
       <FvProfiloEnergetico consumoAnnuo={data.consumo_annuo_kwh} value={data.analisi_consumi??null} azienda={data.cliente_tipo==="azienda"} modificabile={!readOnlyMode} onChange={a=>update("analisi_consumi",a)}/>
@@ -3185,7 +3107,7 @@ export function Step4Tetto({
             active={data.fonte_dati_tetto === "pvgis"}
             onClick={() => update("fonte_dati_tetto", "pvgis")}
             disabled={readOnlyMode}
-            icon={<Sun className="h-5 w-5 text-amber-500" />}
+            icon={<Sun className="h-5 w-5 text-orange-500" />}
             title={t("PVGIS (JRC EU)")}
             titleBreve="PVGIS"
             description={t("Dati irradiazione gratuiti europei. Niente geometria del tetto.")}
@@ -3554,7 +3476,7 @@ export function FvScontoCard({
               discountVerdict === "blocked"
                 ? "border-red-400 focus-visible:ring-red-400"
                 : discountVerdict === "approve"
-                  ? "border-amber-400 focus-visible:ring-amber-400"
+                  ? "border-orange-400 focus-visible:ring-orange-400"
                   : ""
             }`}
           />
@@ -3578,7 +3500,7 @@ export function FvScontoCard({
         </p>
       )}
       {scontoAttivo && scontoPctRichiesto != null && discountVerdict === "approve" && (
-        <p className="text-xs text-amber-700 mb-3 flex items-center gap-1.5">
+        <p className="text-xs text-orange-700 mb-3 flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           {t("Sconto")} {numeroIt(scontoPctRichiesto, 1)}{t("% oltre soglia")} {numeroIt(discountEval.approvaOltrePct, 1)}{t("%: richiede")} <strong>{t("l'approvazione di chi gestisce gli sconti")}</strong>.
         </p>
@@ -3596,7 +3518,7 @@ export function FvScontoCard({
         </p>
       )}
       {costi?.sconto_limitato && !scontoDaRicalcolare && (
-        <p className="text-xs text-amber-700 mb-3">
+        <p className="text-xs text-orange-700 mb-3">
           {t("⚠ Lo sconto richiesto superava le regole: il calcolo ha applicato")}{" "}
           <strong>{formatEur(scontoServerApplicato)}</strong>.
         </p>
@@ -4108,15 +4030,15 @@ export function Step5Configurazione({
       {/* Catalogo FV vuoto: il listino non è ancora stato collegato al
           preventivatore (0 pannelli e 0 inverter in articoli_native). */}
       {catalogoFvVuoto && (
-        <div className="mb-4 rounded-xl border-2 border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-          <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
-          <div className="flex-1 text-sm text-amber-900">
+        <div className="mb-4 rounded-xl border-2 border-orange-300 bg-orange-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <AlertTriangle className="h-5 w-5 text-orange-600 shrink-0" />
+          <div className="flex-1 text-sm text-orange-900">
             <strong>{tr("Nessun componente nel catalogo FV.")}</strong>{" "}
             {tr("I prodotti del tuo listino non sono ancora stati collegati al preventivatore.")}
           </div>
           <Link
             to="/azienda/marketing/fotovoltaico/componenti"
-            className="inline-flex items-center gap-1.5 shrink-0 px-4 py-2 text-sm font-semibold rounded-lg text-white bg-amber-600 hover:bg-amber-700 transition-colors"
+            className="inline-flex items-center gap-1.5 shrink-0 px-4 py-2 text-sm font-semibold rounded-lg text-white bg-orange-600 hover:bg-orange-700 transition-colors"
           >
             {tr("Collega il listino al preventivatore")}
           </Link>
@@ -4232,7 +4154,7 @@ export function Step5Configurazione({
                                 <p className="pr-6 text-sm font-semibold text-slate-900">{k.nome}</p>
                                 {moduliDisegnati > 0 && Number(k.descrizione?.match(/^(\d+) pannelli/i)?.[1]) === moduliDisegnati &&
                                   <p className="text-xs text-slate-600">{moduliDisegnati} pannelli come in pianta · verifica le dimensioni</p>}
-                                <span className={conDistinta(k)?"text-xs text-emerald-700":"text-xs text-amber-800"}>{conDistinta(k)?"Distinta prodotti disponibile":k.descrizione?.match(/^\d+ pannelli/i)?"Composizione da verificare":"Solo prezzo · nessun prodotto collegato"}</span>
+                                <span className={conDistinta(k)?"text-xs text-emerald-700":"text-xs text-orange-800"}>{conDistinta(k)?"Distinta prodotti disponibile":k.descrizione?.match(/^\d+ pannelli/i)?"Composizione da verificare":"Solo prezzo · nessun prodotto collegato"}</span>
                                 <div className="mt-2 flex flex-wrap gap-1.5">
                                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                                     {Number(k.fv_kwp).toLocaleString(intlCampo())} kWp
@@ -4588,7 +4510,7 @@ export function Step5Configurazione({
             </Button>
           </div>
         </div>
-        {!!daRivedereAttuali && <p role="alert" className="mt-2 text-xs text-amber-700">{tr("{daRivedereAttuali} pannelli da riposizionare dopo le modifiche. Apri il disegno prima di salvare o generare il PDF.", { daRivedereAttuali: String(daRivedereAttuali ?? "") })}</p>}
+        {!!daRivedereAttuali && <p role="alert" className="mt-2 text-xs text-orange-700">{tr("{daRivedereAttuali} pannelli da riposizionare dopo le modifiche. Apri il disegno prima di salvare o generare il PDF.", { daRivedereAttuali: String(daRivedereAttuali ?? "") })}</p>}
         {!provaKit && !data.kit_bundle_id && !data.pannello_id && <p className="mt-2 text-[11px] text-slate-400">{tr("Puoi preparare ora il tetto con dimensioni indicative. Seleziona poi il pannello dal listino per confermare potenza, quantità e prezzo.")}</p>}
         {data.kit_bundle_id && <p role="status" className="mt-2 text-xs text-slate-600">
           {disegnoAttuale?.pannelli.length
@@ -4659,7 +4581,7 @@ export function Step5Configurazione({
             </div>
             {data.prezzo_vendita_manuale != null && data.prezzo_vendita_manuale > 0 && <p className="text-[11px] text-slate-500 mt-1">{tr("È mantenuto il prezzo a corpo della configurazione.")}</p>}
             {data.kit_bundle_id&&disegnoBozza&&<p role="status" className="my-2 text-sm">Posa di prova · {disegnoBozza.pannelli.length} disegnati su {data.numero_pannelli_scelti} previsti. {disegnoBozza.pannelli.length!==data.numero_pannelli_scelti?"Quantità da verificare.":""}</p>}
-            {!!problemiDisegno.length && <p role="alert" className="text-xs text-amber-700 mt-2">{tr("Riposiziona {n} pannelli evidenziati prima di usare la disposizione.", { n: problemiDisegno.length })}</p>}
+            {!!problemiDisegno.length && <p role="alert" className="text-xs text-orange-700 mt-2">{tr("Riposiziona {n} pannelli evidenziati prima di usare la disposizione.", { n: problemiDisegno.length })}</p>}
             <div className="flex flex-wrap justify-end gap-2">
               {(!readOnlyMode || provaKit) && disegnoBozza && !disegnoBozza.industriale && disegnoBozza.pannelli.length > 1 &&
                 <Button type="button" variant="outline" className="mr-auto" onClick={()=>{
@@ -4770,7 +4692,7 @@ export function Step5Configurazione({
                 <span className="max-md:hidden"> · {tr("scrivi un prezzo solo se ne vuoi uno diverso: lo sconto si toglie da quello.")}</span>
               </p>
               {corpoDaApprovare && (
-                <p className="mt-1 text-[11px] text-amber-800">
+                <p className="mt-1 text-[11px] text-orange-800">
                   {tr("{pct}% sotto il listino: per emettere serve chi approva gli sconti.", { pct: numeroIt(corpoDaApprovare.pct, 1) })}
                 </p>
               )}
@@ -4811,9 +4733,9 @@ export function Step5Configurazione({
             <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t pt-3 text-xs tabular-nums">
               <span>Imponibile <b>{formattaEuro(prezzoLive.imponibile, 2)}</b></span>
               <span>IVA <b>{formattaEuro(prezzoLive.ivaImporto, 2)}</b></span>
-              {prezzoLive.scontoLimitato && <span className="text-amber-800">Sconto limitato a {formattaEuro(prezzoLive.scontoApplicato, 2)}</span>}
+              {prezzoLive.scontoLimitato && <span className="text-orange-800">Sconto limitato a {formattaEuro(prezzoLive.scontoApplicato, 2)}</span>}
               {puoVedereImpresa && (prezzoLive.costiIncompleti ?
-                <span className="text-amber-800">Costi incompleti · margine non disponibile</span> :
+                <span className="text-orange-800">Costi incompleti · margine non disponibile</span> :
                 <span>Costo netto <b>{formattaEuro(prezzoLive.costoNetto, 2)}</b></span>)}
               {puoVedereImpresa && prezzoLive.usaPrezzoManuale && prezzoLive.margineEur != null && (
                 <strong className={prezzoLive.margineEur < 0 ? "text-rose-700" : "text-emerald-800"}>
@@ -5245,13 +5167,13 @@ function ModalitaPagamentoCard({
         </button>
         <div
           className={`text-sm font-bold tabular-nums ${
-            sumOk ? "text-emerald-600" : "text-amber-600"
+            sumOk ? "text-emerald-600" : "text-orange-600"
           }`}
         >{tr("Totale {sommaPct}% · {investimento}", { sommaPct: numeroIt(sommaPct, 0), investimento: formatEur(investimento) })}</div>
       </div>
 
       {!sumOk && (
-        <p className="text-[11px] text-amber-600 mt-1.5">
+        <p className="text-[11px] text-orange-600 mt-1.5">
           {tr("La somma delle percentuali deve essere 100% perché gli importi quadrino col totale.")}
         </p>
       )}
@@ -5910,7 +5832,7 @@ function Step6FinanziarioPrivato({
             label={tr("Base")}
             payback={scenario.payback_anni as number | null}
             npv={scenario.npv_25_anni as number}
-            icon={<Award className="h-4 w-4 text-amber-500" />}
+            icon={<Award className="h-4 w-4 text-orange-500" />}
             highlight
           />
           <ScenarioBox
@@ -6021,7 +5943,7 @@ function ScenarioBox({
   return (
     <div
       className={`rounded-xl border p-3.5 transition-all hover:-translate-y-0.5 hover:shadow ${
-        highlight ? "bg-amber-50 border-amber-300" : "bg-white border-slate-200"
+        highlight ? "bg-orange-50 border-orange-300" : "bg-white border-slate-200"
       }`}
     >
       <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 uppercase tracking-wide">
@@ -6337,7 +6259,7 @@ function Step8Genera({
             )}
           </button>
           {readOnly && (
-            <p className="text-xs text-amber-700 max-w-md mx-auto">
+            <p className="text-xs text-orange-700 max-w-md mx-auto">
               {t("🔒 Progetto in sola lettura: già emesso/firmato. Clona il progetto per generare una nuova versione del preventivo.")}
             </p>
           )}

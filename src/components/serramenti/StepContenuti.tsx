@@ -187,9 +187,9 @@ function ObjectItemsPicker({
             {t("Voci personalizzate")} <strong>{t("solo per questo cliente")}</strong> ({customItemsWithIdx.length})
           </p>
           {customItemsWithIdx.map(({ value: it, realIdx }, displayIdx) => (
-            <div key={realIdx} className="border-l-4 border-amber-300 pl-3 py-1 bg-amber-50/30 rounded-r-md">
+            <div key={realIdx} className="border-l-4 border-orange-300 pl-3 py-1 bg-orange-50/30 rounded-r-md">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-[10px] uppercase tracking-wide text-amber-700 font-semibold">{t("Custom #{displayIdx}", { displayIdx: displayIdx + 1 })}</Label>
+                <Label className="text-[10px] uppercase tracking-wide text-orange-700 font-semibold">{t("Custom #{displayIdx}", { displayIdx: displayIdx + 1 })}</Label>
                 <Button
                   size="sm" variant="ghost"
                   onClick={() => removeCustomByIdx(realIdx)}
@@ -343,7 +343,7 @@ function StringItemsPicker({
           </p>
           {customItemsWithIdx.map(({ value, realIdx }, displayIdx) => (
             <div key={realIdx} className="flex items-center gap-2">
-              <span className="h-7 w-7 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-bold shrink-0">
+              <span className="h-7 w-7 rounded-full bg-orange-100 text-orange-700 flex items-center justify-center text-xs font-bold shrink-0">
                 {displayIdx + 1}
               </span>
               <Input
@@ -540,10 +540,10 @@ export function StepContenuti({ form, onChange, senzaEsigenze = false }: Props) 
           </p>
         </div>
         {hasAnyTemplate && (
-          <Button
+          <Button variant="outline"
             size="sm"
             onClick={preselezionaTutto}
-            className="tap-compact bg-orange-500 hover:bg-orange-600 gap-1 shrink-0 max-md:h-8"
+            className="tap-compact border-orange-300 text-orange-700 hover:bg-orange-50 hover:text-orange-800 dark:border-orange-500/40 dark:text-orange-300 gap-1 shrink-0 max-md:h-8"
           >
             <ChevronRight className="h-3.5 w-3.5" />
             {hasAnySelection ? t("Riapplica tutto") : t("Applica tutto")}

@@ -72,5 +72,5 @@ export function VerificaListinoFv({azienda}:{azienda:string}){
  {q.isError?"Errore di lettura del catalogo":!q.data?"Analisi…":<>
  <p>{q.data.totali}</p><p>{q.data.riepilogo}</p>
  <input className="border p-1 w-72" placeholder="Filtra controlli del listino" value={cerca} onChange={e=>filtra(e.target.value)}/> {righe.length} risultati
- <div className="max-h-52 overflow-auto"><table className="w-full text-left"><thead className="sticky top-0 bg-slate-100"><tr><th>Tipo</th><th>Nome</th><th>Utilizzo</th><th>Controlli</th></tr></thead><tbody>{righe.map((r,i)=><tr className="border-b" key={i}><td>{r.tipo}</td><td>{r.nome}</td><td>{r.esito}</td><td className="text-amber-800">{r.note||"—"}</td></tr>)}</tbody></table></div></>}</details>
+ <div className="max-h-52 overflow-auto"><table className="w-full text-left"><thead className="sticky top-0 bg-slate-100"><tr><th>Tipo</th><th>Nome</th><th>Utilizzo</th><th>Controlli</th></tr></thead><tbody>{righe.map((r,i)=><tr className="border-b" key={i}><td>{r.tipo}</td><td>{r.nome}</td><td>{r.esito}</td><td className="text-orange-800">{r.note||"—"}</td></tr>)}</tbody></table></div></>}</details>
 }

@@ -173,7 +173,9 @@ export function ConvertiInCommessaCard({ modulo, progettoId, ordineId, bloccoMot
         )}
         <Button
           size="sm"
-          className={cn("min-h-11 shrink-0 gap-1.5 bg-orange-500 text-white hover:bg-orange-600 max-md:text-xs", (!contratto || motivo) && "max-lg:hidden")}
+          // Pieno solo quando la commessa si può creare davvero: prima la pagina ha già il suo pulsante principale.
+          variant={contratto && !motivo ? "default" : "outline"}
+          className={cn("min-h-11 shrink-0 gap-1.5 max-md:text-xs", contratto && !motivo ? "bg-orange-500 text-white hover:bg-orange-600" : "max-lg:hidden")}
           disabled={inCorso || !!motivo || !contratto}
           onClick={() => { void mostraRiepilogo(); }}
           title={motivo ?? undefined}

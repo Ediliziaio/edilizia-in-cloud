@@ -145,7 +145,7 @@ function AbbinamentoPrezzi({ companyId, voci, onChange, azioni }: { companyId: s
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="text-slate-500">{results.filter((r) => r.refs.length).length} voci con proposte · {results.filter((r) => r.error).length} ricerche da riprovare</span>
           <button type="button" className="font-medium text-blue-900 underline underline-offset-2" onClick={() => setReviewOpen(true)}>Rivedi abbinamenti</button>
-          {stale && <span role="alert" className="text-amber-800">Computo modificato: ripeti la ricerca.</span>}
+          {stale && <span role="alert" className="text-orange-800">Computo modificato: ripeti la ricerca.</span>}
         </div>
       )}
       <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>

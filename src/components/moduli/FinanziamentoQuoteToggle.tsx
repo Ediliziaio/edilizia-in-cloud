@@ -201,7 +201,7 @@ function Selettore({
           {righeInCaricamento ? (
             <p className="text-[11px] text-muted-foreground">{tr("Carico la tabella…")}</p>
           ) : durate.length === 0 ? (
-            <p role="alert" className="text-[11px] text-amber-700">
+            <p role="alert" className="text-[11px] text-orange-700">
               {importo > 0
                 ? tr("Per questo importo la tabella non ha una rata: scegli un'altra finanziaria o le condizioni del modello.")
                 : tr("Aggiungi voci al computo per calcolare la rata.")}

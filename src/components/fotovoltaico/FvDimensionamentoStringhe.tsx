@@ -83,10 +83,10 @@ export function FvDimensionamentoStringhe({ gruppi, potenzaModuloW, modulo: misu
   const corretto = Object.keys(scritti).length > 0;
 
   return (
-    <section className={cn("rounded-xl border bg-white p-4 max-md:p-3", !valido && "border-amber-300", className)} aria-label={t("Collegamento all’inverter")}>
+    <section className={cn("rounded-xl border bg-white p-4 max-md:p-3", !valido && "border-orange-300", className)} aria-label={t("Collegamento all’inverter")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Cable className="h-4 w-4 text-orange-500"/>{t("Collegamento all’inverter")}</h3>
-        <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium", !valido ? "border-amber-200 bg-amber-50 text-amber-800" : confermati ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-700")}>
+        <span className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium", !valido ? "border-orange-200 bg-orange-50 text-orange-800" : confermati ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-700")}>
           {!valido ? <AlertTriangle className="h-3.5 w-3.5"/> : confermati ? <CheckCircle2 className="h-3.5 w-3.5"/> : <ClipboardCheck className="h-3.5 w-3.5"/>}{!valido ? t("Da rivedere") : confermati ? t("Torna") : t("Da confermare")}
         </span>
       </div>
@@ -94,8 +94,8 @@ export function FvDimensionamentoStringhe({ gruppi, potenzaModuloW, modulo: misu
         {inverter?.nome ? inverter.nome : inverter?.delKit ? t("Inverter compreso nel kit: uso i dati tipici per questa potenza") : t("Inverter non ancora scelto: uso i dati tipici per questa potenza")}
         {quantita > 1 ? ` × ${quantita}` : ""}{inverter?.kw ? ` · ${n(inverter.kw, 1)} kW` : ""} · {t("{n} pannelli", { n: pannelli })} · {n(kwp, 2)} kWp
       </p>
-      {problemi.length > 0 && <ul className="mt-2 space-y-1">{problemi.map((p, i) => <li key={i} className="flex items-start gap-1.5 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{frase(p)}</li>)}</ul>}
-      {vocAlto && filaRischiosa && <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{t("Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.", { volt: n(vocAlto), n: filaRischiosa.pannelli })}</p>}
+      {problemi.length > 0 && <ul className="mt-2 space-y-1">{problemi.map((p, i) => <li key={i} className="flex items-start gap-1.5 text-xs text-orange-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{frase(p)}</li>)}</ul>}
+      {vocAlto && filaRischiosa && <p className="mt-2 flex items-start gap-1.5 text-xs text-orange-800"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0"/>{t("Alcuni pannelli di questa misura arrivano a {volt} V: con {n} in fila l’inverter si guasterebbe. Prima di ordinare scrivi i volt a vuoto dalla scheda del pannello.", { volt: n(vocAlto), n: filaRischiosa.pannelli })}</p>}
       {ottimizzatori ? <p className="mt-2 text-xs text-slate-600">{t("Con gli ottimizzatori la tensione la regola l’inverter: quanti pannelli mettere in ogni fila lo dice la sua scheda.")}</p>
         : <>
           {r.stringhe.length > 0 && <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-xs tabular-nums">
@@ -104,8 +104,8 @@ export function FvDimensionamentoStringhe({ gruppi, potenzaModuloW, modulo: misu
               <th className="py-1 pr-3 text-right font-medium">{t("Volt col gelo")}</th><th className="py-1 text-right font-medium">{t("Volt col caldo")}</th></tr></thead>
             <tbody>{r.stringhe.map((s, i) => <tr key={i} className="border-t border-slate-100">
               <td className="py-1.5 pr-3">{i + 1}</td><td className="py-1.5 pr-3">{s.falda || t("Tutte")}</td><td className="py-1.5 pr-3 text-right">{s.pannelli}</td>
-              <td className={cn("py-1.5 pr-3 text-right", s.vocFreddo > spec.vMaxDc && "font-semibold text-amber-700")}>{n(s.vocFreddo)}</td>
-              <td className={cn("py-1.5 text-right", s.vmpCaldo < spec.vMpptMin && "font-semibold text-amber-700")}>{n(s.vmpCaldo)}</td>
+              <td className={cn("py-1.5 pr-3 text-right", s.vocFreddo > spec.vMaxDc && "font-semibold text-orange-700")}>{n(s.vocFreddo)}</td>
+              <td className={cn("py-1.5 text-right", s.vmpCaldo < spec.vMpptMin && "font-semibold text-orange-700")}>{n(s.vmpCaldo)}</td>
             </tr>)}</tbody></table></div>}
           <details className="mt-3 text-xs"><summary className="cursor-pointer font-medium text-slate-600">{t("Dati delle schede")} · {confermati ? t("confermati") : corretto ? t("corretti a mano") : t("valori tipici, da confermare")}</summary>
             <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 [&_input]:mt-1 [&_input]:h-9 [&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:border-slate-300 [&_input]:px-2 [&_input]:text-sm [&_input:disabled]:bg-slate-50">

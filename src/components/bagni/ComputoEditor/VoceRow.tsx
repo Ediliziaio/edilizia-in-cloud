@@ -66,7 +66,7 @@ const num = (raw: string): number => {
 /** Classe colore del badge margine per fascia % (rosso < 15, ambra < 30, verde). */
 function margineTone(pct: number): string {
   if (pct < 15) return "border-rose-200 bg-rose-50 text-rose-700";
-  if (pct < 30) return "border-amber-200 bg-amber-50 text-amber-700";
+  if (pct < 30) return "border-orange-200 bg-orange-50 text-orange-700";
   return "border-emerald-200 bg-emerald-50 text-emerald-700";
 }
 
