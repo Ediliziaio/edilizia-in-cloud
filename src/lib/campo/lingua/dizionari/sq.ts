@@ -81159,5 +81159,16 @@ const dizionario: Dizionario = {
   "Già compresa": "Tashmë e përfshirë",
   "Ore, mezzi e materiali del giorno": "Orët, mjetet dhe materialet e ditës",
   "Carico, scarico, mezzo, DDT e km": "Ngarkim, shkarkim, mjet, fletëdërgesë dhe km",
+  "+{n} gg oltre la fine lavori": "+{n} ditë përtej përfundimit të punimeve",
+  "Allunga {nome}": "Zgjat {nome}",
+  "Apri tutte le sottofasi": "Hap të gjitha nënfazat",
+  "Chiudi tutte le sottofasi": "Mbyll të gjitha nënfazat",
+  "Filtra le fasi": "Filtro fazat",
+  "Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.": "Tërhiqe për ta zhvendosur, nga skaji i djathtë për ta zgjatur. Një klikim hap datat.",
+  "Trascina una barra da iniziare per spostarla, dal bordo destro per allungarla. Prima di salvare vedi le nuove date.": "Tërhiq një shirit të pafilluar për ta zhvendosur, nga skaji i djathtë për ta zgjatur. Para ruajtjes i sheh datat e reja.",
+  "Ultima fase": "Faza e fundit",
+  "dal {da}, in corso": "nga {da}, në vazhdim",
+  "dal {da}, senza chiusura registrata": "nga {da}, pa mbyllje të regjistruar",
+  "in ritardo di {durata}": "me vonesë {durata}",
 };
 export default dizionario;

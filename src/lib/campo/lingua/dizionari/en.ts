@@ -80897,5 +80897,16 @@ const dizionario: Dizionario = {
   "Già compresa": "Already included",
   "Ore, mezzi e materiali del giorno": "Hours, vehicles and materials for the day",
   "Carico, scarico, mezzo, DDT e km": "Loading, unloading, vehicle, delivery note and km",
+  "+{n} gg oltre la fine lavori": "+{n} days past the end of works",
+  "Allunga {nome}": "Extend {nome}",
+  "Apri tutte le sottofasi": "Open all sub-stages",
+  "Chiudi tutte le sottofasi": "Close all sub-stages",
+  "Filtra le fasi": "Filter the stages",
+  "Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.": "Drag to move, from the right edge to extend. One click opens the dates.",
+  "Trascina una barra da iniziare per spostarla, dal bordo destro per allungarla. Prima di salvare vedi le nuove date.": "Drag a bar that has not started to move it, from the right edge to extend it. You see the new dates before saving.",
+  "Ultima fase": "Last stage",
+  "dal {da}, in corso": "since {da}, in progress",
+  "dal {da}, senza chiusura registrata": "since {da}, no recorded completion",
+  "in ritardo di {durata}": "{durata} late",
 };
 export default dizionario;
