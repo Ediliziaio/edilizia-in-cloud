@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Albanese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "Brenda 14 ditësh",
+  "Canoni all'anno": "Tarifa në vit",
+  "I numeri delle manutenzioni": "Shifrat e mirëmbajtjeve",
+  "{n} proprietari su {totale}": "{n} pronarë nga {totale}",
+  "Lavori comuni": "Punime të përbashkëta",
+  "{importo} senza IVA": "{importo} pa TVSH",
+  "I numeri del condominio": "Shifrat e kondominiumit",
+  "Aggiungi i totali con IVA": "Shto totalet me TVSH",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "Të ardhurat dhe kostot me bazën, TVSH-në dhe totalin. Marzhi mbetet pa TVSH.",
+  "IVA non disponibile": "TVSH nuk është e disponueshme",
   "Venduto delle fasi superiore al contratto di {importo}": "Vlera e shitjeve sipas fazave tejkalon kontratën me {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Porosi blerjeje pas përfundimit të punimeve · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Rrezik në përfundim · {importo} angazhime blerjeje të përfshira në kosto",

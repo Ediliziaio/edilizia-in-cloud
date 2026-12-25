@@ -23,7 +23,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 const MISURE: Record<Misura, { nome: string; colore: string; reale: string; piano: string; verbo: string }> = {
   costi: { nome: "Costi", colore: "#ea580c", reale: "Speso", piano: "Budget del piano", verbo: "spesi" },
   ricavi: { nome: "Ricavi", colore: "#059669", reale: "Ottenuto", piano: "Ricavi previsti", verbo: "ottenuti" },
-  margine: { nome: "Margine", colore: "#4f46e5", reale: "Margine reale", piano: "Margine previsto", verbo: "di margine" },
+  margine: { nome: "Margine", colore: "#1e3a5f", reale: "Margine reale", piano: "Margine previsto", verbo: "di margine" },
 };
 
 const meseBreve = (m: string) => {

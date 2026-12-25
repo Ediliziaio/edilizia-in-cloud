@@ -191,7 +191,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   };
 
   const elencoCommesse = (
-      <section aria-labelledby="figlie-titolo" className="generale-panel generale-children">
+      <section aria-labelledby="figlie-titolo" className={cn("generale-panel generale-children", !immobiliare && "generale-tinta generale-tinta--azzurro")}>
         <header className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
           <h2 id="figlie-titolo" className="flex items-center gap-2 text-base font-semibold">
             <span className="generale-section-icon">{immobiliare ? <Building2 aria-hidden="true" /> : <HardHat aria-hidden="true" />}</span>
@@ -282,7 +282,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
   const panoramica = (
     <div className="generale-panoramica">
       {/* A sinistra cosa resta da fare e a che punto si è, a destra i lavori e i conti. */}
-      <div className="generale-panoramica-lato">
+      <div className={cn("generale-panoramica-lato", conContratto && "generale-panoramica-lato--piena")}>
       <section className="generale-priorita-panoramica generale-panel generale-tinta generale-tinta--arancio" aria-labelledby="generale-da-seguire">
         <h2 id="generale-da-seguire" className="generale-tinta-testa text-sm font-semibold">
           <span className="generale-section-icon"><ListChecks aria-hidden="true" /></span> {t("Da fare")}
@@ -619,7 +619,9 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const quadroCompleto = dettagliAperti && conPrevReale && costruzione;
   const barraLavori = conBudget && !catena;
   const mostraValore = !quadroCompleto;
-  const mostraAvanzamento = !(quadroCompleto && barraLavori);
+  // Senza fasi l'avanzamento non c'è: lo dice il riquadro Cantiere, una fascia intera con un trattino non serve.
+  const senzaAvanzamento = barraLavori || avanzamento === null;
+  const mostraAvanzamento = !(quadroCompleto && senzaAvanzamento);
   const mostraSpeso = !quadroCompleto;
   const mostraVendite = !quadroCompleto;
   const mostraMargine = !quadroCompleto;
@@ -628,7 +630,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const confrontoMargine = immobiliare && !n.isError && !n.isLoading && !!linkPiano && r.permessi.costi && r.permessi.importi && !!n.piano;
   const fabbisognoNelMargine = quadroCompleto && confrontoMargine && conCapitale
     && n.piano!.confronto.totali.ricavi.stima > 0 && n.piano!.confronto.totali.costi.stima > 0;
-  const sintesiVuota = quadroCompleto && barraLavori && fabbisognoNelMargine
+  const sintesiVuota = quadroCompleto && senzaAvanzamento && fabbisognoNelMargine
     && !numeri.some((x) => x.id === "residuo" || x.id === "assegnare");
 
   const [, , pref] = useConIvaRicordato(r.generale.modello, r.generale.id);

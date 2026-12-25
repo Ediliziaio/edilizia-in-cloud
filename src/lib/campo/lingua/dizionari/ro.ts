@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Rumeno — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "În 14 zile",
+  "Canoni all'anno": "Abonamente pe an",
+  "I numeri delle manutenzioni": "Cifrele mentenanțelor",
+  "{n} proprietari su {totale}": "{n} proprietari din {totale}",
+  "Lavori comuni": "Lucrări comune",
+  "{importo} senza IVA": "{importo} fără TVA",
+  "I numeri del condominio": "Cifrele condominiului",
+  "Aggiungi i totali con IVA": "Adaugă totalurile cu TVA",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "Venituri și costuri cu bază, TVA și total. Marja rămâne fără TVA.",
+  "IVA non disponibile": "TVA indisponibilă",
   "Venduto delle fasi superiore al contratto di {importo}": "Valoarea vândută pe faze depășește contractul cu {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Comenzi de achiziție după încheierea lucrărilor · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risc la finalizare · angajamente de achiziție de {importo} incluse în costuri",

@@ -57,7 +57,7 @@ export function ProgettoOperazioneImmobiliare({ dati, generaleId }: { dati?: Dat
   const ipotesiId = puoIpotesi ? origine.data : null;
   if (!(fonte && puoPianta) && !ipotesiId) return null;
   const torna = `/azienda/ordini/${generaleId}`;
-  return <section aria-label={t("Progetto della commessa")} className="generale-panel generale-tinta generale-tinta--viola space-y-2.5 pb-3 [&>*:not(:first-child)]:mx-4">
+  return <section aria-label={t("Progetto della commessa")} className="generale-panel generale-tinta generale-tinta--blu space-y-2.5 pb-3 [&>*:not(:first-child)]:mx-4">
     <h3 className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><LayoutPanelTop aria-hidden="true"/></span>{t("Progetto e verifiche")}</h3>
     {fonte && puoPianta && <p className="text-sm text-muted-foreground">{info.data?.titolo ?? t("Planimetria della variante")} · {t("Versione {n}", { n: fonte.versione })}</p>}
     {confronto && confronto.piano > 0 && <p className="text-sm" role="status">

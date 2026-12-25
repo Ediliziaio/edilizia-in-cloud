@@ -142,7 +142,7 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
   const nota = t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.");
 
   return (
-    <section className="generale-panel generale-tinta generale-tinta--blu px-3 pb-2.5 sm:px-4 sm:pb-3" aria-labelledby="utile-mensile-titolo">
+    <section className="generale-panel generale-tinta generale-tinta--blu generale-utile px-3 pb-2.5 sm:px-4 sm:pb-3" aria-labelledby="utile-mensile-titolo">
       <header className="generale-tinta-testa -mx-3 mb-2.5 flex-wrap justify-between sm:-mx-4">
         <h2 id="utile-mensile-titolo" className="flex items-center gap-2 text-sm font-semibold">
           <span className="generale-section-icon"><TrendingUp aria-hidden="true" /></span> {t("Utile mese per mese")}
@@ -163,7 +163,7 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
         </p>
       </header>
 
-      <div className="mt-1.5 h-40 sm:h-52" role="img"
+      <div className="generale-utile-grafico mt-1.5 h-40 sm:h-52" role="img"
         aria-label={t("Grafico dell'utile previsto e stimato, mese per mese, dall'inizio alla fine del cantiere")}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={serie.punti} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>

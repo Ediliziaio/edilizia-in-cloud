@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Francese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "Sous 14 jours",
+  "Canoni all'anno": "Redevances par an",
+  "I numeri delle manutenzioni": "Chiffres des maintenances",
+  "{n} proprietari su {totale}": "{n} propriétaires sur {totale}",
+  "Lavori comuni": "Travaux communs",
+  "{importo} senza IVA": "{importo} hors TVA",
+  "I numeri del condominio": "Chiffres de la copropriété",
+  "Aggiungi i totali con IVA": "Ajouter les totaux TTC",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "Recettes et coûts avec montant HT, TVA et total. La marge reste hors TVA.",
+  "IVA non disponibile": "TVA non disponible",
   "Venduto delle fasi superiore al contratto di {importo}": "Le montant vendu par phase dépasse le contrat de {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Commandes après la fin des travaux · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Risque à terminaison · {importo} d’engagements d’achat inclus dans les coûts",

@@ -20,6 +20,7 @@ import {
 } from "@/lib/orders/generali/investitoriConti";
 import { avanzamentoOperazione } from "@/lib/orders/generali/investitoriRendiconto";
 import { moduliDelModello, type ModuloGenerale } from "@/lib/orders/generali/moduli";
+import { confrontoConIva, riepilogoIvaVendite, type IvaRiga } from "@/lib/orders/generali/pianoIva";
 import type { PianoCalcolato, RigaConfronto, TotaliColonne } from "@/lib/orders/generali/pianoConti";
 import { nomeVersionePiano, type FotografiaPiano, type VersionePiano } from "@/lib/orders/generali/pianoLettura";
 import { NOMI_STATO, isStatoVendita, prezzoCorrente, unitaVive, type ElencoUnita, type StatoVendita } from "@/lib/orders/generali/unita";
@@ -242,6 +243,14 @@ export interface DatiDossier {
       costoMq: number | null; prezzoMq: number | null; pareggioMq: number | null;
     };
     avvisi: string[];
+    /** Solo se scelto: gli stessi totali con l'IVA. Margine e indicatori restano senza IVA. */
+    conIva?: {
+      righe: { nome: string; colonna: "Previsto" | "Stima finale"; netto: number; /** null = nessuna aliquota: «da definire», mai uno zero che sembra un'esenzione. */ iva: number | null; totale: number | null }[];
+      /** Aliquota ipotizzata sulle vendite che non ne hanno una. */
+      simulata: number | null;
+      /** Qualche voce non ha l'aliquota: resta senza IVA. */
+      incompleta: boolean;
+    } | null;
   } | null;
   andamento: {
     mese: string;
@@ -317,6 +326,11 @@ export interface InputDossier {
   checklist?: ChecklistDocumenti | null;
   foto?: readonly FotoDossier[];
   note?: string | null;
+  /** L'IVA dei documenti già registrati; null = non letta. Entra nel dossier solo con `conIva`. */
+  ivaRighe?: readonly IvaRiga[] | null;
+  /** La simulazione scelta nei numeri della commessa. */
+  ivaSimulata?: number | null;
+  conIva?: boolean;
 }
 
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
@@ -348,6 +362,33 @@ const rigaPiano = (r: RigaConfronto): RigaPianoDossier => ({
 });
 
 /** Mette insieme il dossier: solo le sezioni scelte, disponibili e permesse a chi lo genera. */
+/** Ricavi e costi del piano con l'IVA: stesso conto della vista «Con IVA» (pianoIva.ts), solo i totali. */
+function totaliConIva(pc: PianoCalcolato, righe: readonly IvaRiga[], simulata: number | null): NonNullable<NonNullable<DatiDossier["piano"]>["conIva"]> {
+  const lordo = confrontoConIva(pc.confronto, righe);
+  const c = riepilogoIvaVendite(lordo, simulata);
+  const riga = (nome: string, colonna: "Previsto" | "Stima finale", netto: number, totale: number) => {
+    const iva = arrotonda(totale - netto);
+    const senzaAliquota = iva === 0 && netto !== 0 && (nome === "Ricavi" ? c.ricavi : c.costi).some((r) => r.ivaMancante && r.aliquota == null);
+    return { nome, colonna, netto, iva: senzaAliquota ? null : iva, totale: senzaAliquota ? null : totale };
+  };
+  const n = pc.confronto.totali;
+  return {
+    righe: [
+      riga("Ricavi", "Previsto", n.ricavi.previsto, c.totali.ricavi.previsto), riga("Ricavi", "Stima finale", n.ricavi.stima, c.totali.ricavi.stima),
+      riga("Costi", "Previsto", n.costi.previsto, c.totali.costi.previsto), riga("Costi", "Stima finale", n.costi.stima, c.totali.costi.stima),
+    ],
+    simulata: c === lordo ? null : simulata,
+    incompleta: [...c.ricavi, ...c.costi].some((r) => r.ivaMancante && r.aliquota == null),
+  };
+}
+
+/** La frase sotto gli importi con IVA, uguale nel PDF e nell'Excel. */
+export const notaConIva = (x: { simulata: number | null; incompleta: boolean }) => [
+  "Il margine si calcola sempre senza IVA.",
+  x.simulata !== null ? `Sulle vendite senza aliquota è ipotizzata l'IVA al ${x.simulata}%.` : null,
+  x.incompleta ? "Alcune voci non hanno l'aliquota: per loro il totale è senza IVA." : null,
+].filter(Boolean).join(" ");
+
 export function componiDossier(i: InputDossier): DatiDossier {
   const r = i.riepilogo;
   const def = DEFINIZIONI_MODELLI[r.generale.modello];
@@ -392,6 +433,7 @@ export function componiDossier(i: InputDossier): DatiDossier {
           prezzoMq: pc.indicatori.stima.prezzoMq, pareggioMq: pc.indicatori.stima.pareggioMq,
         },
         avvisi: pc.avvisi,
+        ...(i.conIva && i.ivaRighe ? { conIva: totaliConIva(pc, i.ivaRighe, i.ivaSimulata ?? null) } : {}),
       }
     : null;
 

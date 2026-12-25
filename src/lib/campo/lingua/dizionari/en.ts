@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Inglese — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "Within 14 days",
+  "Canoni all'anno": "Fees per year",
+  "I numeri delle manutenzioni": "Maintenance figures",
+  "{n} proprietari su {totale}": "{n} owners out of {totale}",
+  "Lavori comuni": "Shared works",
+  "{importo} senza IVA": "{importo} excl. VAT",
+  "I numeri del condominio": "Condominium figures",
+  "Aggiungi i totali con IVA": "Add totals incl. VAT",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "Revenue and costs with net amount, VAT and total. The margin stays excl. VAT.",
+  "IVA non disponibile": "VAT not available",
   "Venduto delle fasi superiore al contratto di {importo}": "Phase sales exceed the contract by {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Purchase orders after work end · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Forecast risk · {importo} in purchase commitments included in costs",

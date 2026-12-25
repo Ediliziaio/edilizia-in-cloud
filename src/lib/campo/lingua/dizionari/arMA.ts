@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Arabo marocchino (darija) — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "فـ 14 يوم",
+  "Canoni all'anno": "الاشتراكات فالعام",
+  "I numeri delle manutenzioni": "أرقام الصيانات",
+  "{n} proprietari su {totale}": "{n} ديال المالكين من {totale}",
+  "Lavori comuni": "الأشغال المشتركة",
+  "{importo} senza IVA": "{importo} بلا TVA",
+  "I numeri del condominio": "أرقام العمارة",
+  "Aggiungi i totali con IVA": "زيد المجاميع مع TVA",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "المداخيل والمصاريف بالمبلغ الصافي وTVA والمجموع. الربح كيبقى بلا TVA.",
+  "IVA non disponibile": "TVA ما متوفراش",
   "Venduto delle fasi superiore al contratto di {importo}": "قيمة المبيعات في المراحل تتجاوز العقد بمقدار {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "أوامر الشراء بعد انتهاء الأعمال · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "مخاطر عند الإنجاز · التكاليف تشمل التزامات شراء بقيمة {importo}",

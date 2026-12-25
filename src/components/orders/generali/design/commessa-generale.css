@@ -1911,13 +1911,12 @@ table.unita-griglia .unita-fissa {
 .generale-investitori .generale-investitori-indicators { border-width: 1px 0 0; border-radius: 0; }
 @media (max-width: 1100px) { .generale-indicators--contratto { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Le card a colori (25/12/2026): ogni argomento ha il suo, sempre lo stesso. Arancio da fare, verde vendite, azzurro cantiere,
-   viola progetto, blu conti. Il colore sta su bordo alto, testata e icona: i numeri restano leggibili. */
+/* Le card a colori (25/12/2026): ogni argomento ha il suo, sempre lo stesso. Arancio da fare, verde vendite e contratto, azzurro cantiere,
+   blu progetto e conti. Niente viola. Il colore sta su bordo alto, testata e icona: i numeri restano leggibili. */
 .generale-tinta { --tinta: 213 60%; border-color: hsl(var(--tinta) 82%); border-top: 3px solid hsl(var(--tinta) 42%); }
 .generale-tinta--arancio { --tinta: 24 88%; }
 .generale-tinta--verde { --tinta: 158 62%; }
 .generale-tinta--azzurro { --tinta: 201 80%; }
-.generale-tinta--viola { --tinta: 262 52%; }
 .generale-tinta-testa { display: flex; align-items: center; gap: 8px; padding: 7px 12px 7px 14px; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
 .generale-tinta .generale-section-icon { width: 28px; height: 28px; background: hsl(var(--tinta) 36%); color: #fff; }
 .generale-tinta--arancio .generale-section-icon { background: hsl(var(--tinta) 45%); }
@@ -1940,3 +1939,25 @@ table.unita-griglia .unita-fissa {
 .generale-iva-aliquota select { height: 32px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--foreground)); font-weight: 600; padding: 0 8px; }
 /* Sul telefono «Mostra» da solo non dice cosa. */
 #generale-numeri-sintesi .generale-kpi-toggle-suffisso { display: inline; }
+
+/* Condominio e manutenzioni (25/12/2026): a sinistra i lavori, a destra i proprietari. */
+.generale-panoramica--una { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .generale-panoramica--pari { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); } }
+/* Lavori collegati e contratto dell'appalto: stessa testata colorata delle altre card. */
+.generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { min-height: 0; border-bottom: 1px solid hsl(var(--tinta) 86%); background: linear-gradient(100deg, hsl(var(--tinta) 90%), hsl(var(--tinta) 97%)); }
+.dark .generale-tinta > :is(.generale-panel-heading, header:not(.generale-tinta-testa)) { border-bottom-color: hsl(var(--tinta) 26%); background: linear-gradient(100deg, hsl(var(--tinta) 20%), hsl(var(--tinta) 13%)); }
+/* Nell'appalto il grafico si allunga fino in fondo alla colonna, così a sinistra non resta un vuoto. */
+@media (min-width: 1200px) {
+  .generale-panoramica-lato--piena { display: flex; flex-direction: column; align-self: stretch; }
+  .generale-panoramica-lato--piena > .generale-utile { display: flex; flex: 1; flex-direction: column; }
+  .generale-panoramica-lato--piena .generale-utile-grafico { flex: 1 1 208px; max-height: 480px; }
+}
+.generale-tinta-testa :is(h2, h3), h2.generale-tinta-testa { color: var(--blu, hsl(var(--foreground))); }
+.generale-contract > .generale-panel-heading { padding-block: 8px; }
+/* La tabella dei proprietari è lunga: righe basse, come prima. */
+.generale-design table.condominio-proprietari :is(th, td) { padding-block: 7px; font-size: 13px; }
+.generale-design table.condominio-proprietari thead th { font-size: 12px; }
+@media (max-width: 639px) {
+  .generale-design table.condominio-proprietari { table-layout: fixed; }
+  .generale-design table.condominio-proprietari thead th:last-child { width: 7.5rem; }
+}

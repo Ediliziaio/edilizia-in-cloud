@@ -6,7 +6,7 @@ import { CATEGORIE_PIANO, isCategoriaPiano } from "@/lib/orders/generali/pianoCa
 
 /** I colori delle serie, in ordine: blu, arancio, poi tinte che restano distinte anche in bianco e nero. */
 export const PALETTE_GRAFICI = [
-  "#1E3A5F", "#F97316", "#0E7490", "#7C3AED", "#047857", "#B45309", "#BE185D", "#64748B", "#2563EB", "#A16207",
+  "#1E3A5F", "#F97316", "#0E7490", "#60A5FA", "#047857", "#B45309", "#FCD34D", "#64748B", "#2563EB", "#A16207",
 ] as const;
 
 export interface Fetta {

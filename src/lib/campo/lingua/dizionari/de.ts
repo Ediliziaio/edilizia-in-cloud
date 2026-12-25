@@ -2,6 +2,16 @@ import type { Dizionario } from "../LinguaCampo";
 
 /** Tedesco — area operai. Chiave = frase italiana (vedi LinguaCampo.tsx). Generato il 23/11/2026, da far rivedere a un madrelingua. */
 const dizionario: Dizionario = {
+  "Entro 14 giorni": "Innerhalb 14 Tagen",
+  "Canoni all'anno": "Gebühren pro Jahr",
+  "I numeri delle manutenzioni": "Zahlen der Wartungen",
+  "{n} proprietari su {totale}": "{n} von {totale} Eigentümern",
+  "Lavori comuni": "Gemeinsame Arbeiten",
+  "{importo} senza IVA": "{importo} ohne MwSt.",
+  "I numeri del condominio": "Zahlen der Wohnanlage",
+  "Aggiungi i totali con IVA": "Summen mit MwSt. hinzufügen",
+  "Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.": "Erlöse und Kosten mit Nettobetrag, MwSt. und Summe. Die Marge bleibt ohne MwSt.",
+  "IVA non disponibile": "MwSt. nicht verfügbar",
   "Venduto delle fasi superiore al contratto di {importo}": "Verkaufswert der Phasen übersteigt den Vertrag um {importo}",
   "Ordini di acquisto dopo la fine lavori · {n}": "Bestellungen nach Bauende · {n}",
   "Rischio a finire · {importo} di impegni di acquisto inclusi nei costi": "Prognoserisiko · {importo} an Bestellverpflichtungen in den Kosten enthalten",

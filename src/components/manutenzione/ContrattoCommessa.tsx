@@ -2,7 +2,7 @@
 // Il contratto di una commessa «Manutenzioni», con i canoni da fatturare e il conto dell'anno.
 // Quello che non c'è non occupa spazio.
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { FileText, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CanoniDaFatturare } from "@/components/manutenzione/CanoniDaFatturare";
 import { RinnovaContrattoDialog } from "@/components/manutenzione/RinnovaContrattoDialog";
@@ -35,7 +35,8 @@ export function ContrattoCommessa({ macroId, contratto: c, unaCosa, conto, anno,
   const annuo = c && soldi ? canoneAllAnno(c) : 0;
 
   return (
-    <section aria-label={t("Contratto")} className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm max-sm:rounded-xl">
+    <section aria-labelledby="contratto-manutenzioni" className="generale-panel generale-tinta generale-tinta--verde divide-y overflow-hidden">
+      <h2 id="contratto-manutenzioni" className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><FileText aria-hidden="true" /></span>{t("Contratto")}</h2>
       {c && (
         <div className="flex items-center gap-2 px-4 py-2.5 max-sm:px-3">
           <div className="min-w-0 flex-1 text-sm">

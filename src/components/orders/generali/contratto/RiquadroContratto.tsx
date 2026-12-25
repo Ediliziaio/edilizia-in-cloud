@@ -70,7 +70,7 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
   const apriGrafico = (id: string) => { const p = new URLSearchParams(parametri); p.set("scheda", "contratto"); if (id === "sal") { p.set("sezione", "sal"); p.set("stato-sal", "emessi"); } else { p.delete("sezione"); p.delete("stato-sal"); } setParametri(p); };
 
   return (
-    <section aria-labelledby="riquadro-contratto-titolo" className="generale-panel generale-contract">
+    <section aria-labelledby="riquadro-contratto-titolo" className="generale-panel generale-tinta generale-tinta--verde generale-contract">
       <header className="generale-panel-heading">
         <div className="generale-panel-title"><span className="generale-section-icon"><FileCheck2 aria-hidden="true" /></span><div><h2 id="riquadro-contratto-titolo">{tr("Contratto e SAL")}</h2><p>{tr("Valore contrattuale e somme da svincolare")}</p></div></div>
         {telefono ? (
