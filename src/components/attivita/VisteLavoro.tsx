@@ -1,20 +1,27 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search, X } from "lucide-react";
-import { NuovoInTestata } from "@/components/orders/TestataScheda";
+import { ChevronRight } from "lucide-react";
+import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { BulkActionsBar } from "@/components/tasks/BulkActionsBar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { useDashboardTasks } from "@/hooks/useDashboardTasks";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import type { Field } from "@/lib/attivita/editSubtask";
-import { dashboardTasksForAssignee, matchesTaskSearch, ordinaPerLavoro, type DashboardTask } from "@/lib/attivita/dashboardTasks";
+import { conteggiQuando, dashboardTasksForAssignee, filterDashboardTasks, matchesTaskSearch, ordinaAttivita, ordinaPerLavoro, type DashboardTask, type DashboardTaskFilter } from "@/lib/attivita/dashboardTasks";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { isTaskBlockedStatus } from "@/lib/taskStatuses";
+import { canReceiveTask } from "@/lib/attivita/recipients";
+import { isTaskBlockedStatus, isTaskDoneStatus } from "@/lib/taskStatuses";
 import { cn } from "@/lib/utils";
+import { BarraAttivita, NuovaAttivita, PilloleQuando, RicercaAttivita } from "./BarraAttivita";
+import { useColonneAttivita, type ChiaveColonna } from "./colonneAttivita";
 import { FinestraLavoro } from "./FinestraLavoro";
 import { ProgettiBacheca } from "./ProgettiBacheca";
 import { ProgettiElenco, type GruppoProgetto } from "./ProgettiElenco";
 import { NewProject, useInternalProjects } from "./ProgettiInterni";
+import { pilloleQuando } from "./pilloleQuando";
 import type { RigaLavoro } from "./RigaAttivita";
 import { Squadra } from "./Squadra";
 import { ElencoInArrivo, ErroreElenco } from "./StatiElenco";
@@ -23,6 +30,9 @@ import { filtroScelto, tendina } from "./taskViewStyles";
 type Props = {
   search?: string;
   setSearch?: (value: string) => void;
+  /** La pillola «Quando»: di partenza solo le aperte. */
+  filtro?: DashboardTaskFilter;
+  setFiltro?: (filtro: DashboardTaskFilter) => void;
   suspendedScope?: boolean;
   mode: "progetti" | "pipeline" | "gantt" | "squadra";
   companyId: string;
@@ -39,6 +49,8 @@ type Props = {
   create: (project: string, who?: string, title?: string, date?: string, notes?: string, stato?: string) => void;
   /** Cambia un campo sul posto, con cronologia e «Annulla». */
   cambia: (row: DashboardTask, field: Field, value: string) => void;
+  /** Lo stesso cambio su più righe: senza, non si possono scegliere. */
+  cambiaMolte?: (scelte: DashboardTask[], field: Field, value: string, nome?: string) => Promise<boolean>;
   /** Mette l'attività in una commessa: la conferma si dà nella scheda. */
   sposta?: (row: DashboardTask, order: string) => void;
 };
@@ -46,10 +58,12 @@ const TaskGantt = lazy(() => import("./TaskGantt"));
 const Office = lazy(() => import("@/components/orders/OfficeWorkspace").then(m => ({ default: m.OfficeWorkspace })));
 const persona = (row: DashboardTask) => [row.assignee?.first_name, row.assignee?.last_name].filter(Boolean).join(" ");
 const SENZA = "none";
+const COLONNE_PROGETTI: readonly ChiaveColonna[] = ["scadenza", "persona", "stato", "priorita", "collegata", "categoria", "ore", "creata", "note"];
+const COLONNE_SPENTE: readonly ChiaveColonna[] = ["creata"];
 
 export function VisteLavoro({
-  search: queryText, setSearch: changeSearch, suspendedScope, mode, companyId, userId, admin, team, readOnly, busy,
-  canLink, canOpenOffice, open, substitute, create, cambia, sposta,
+  search: queryText, setSearch: changeSearch, filtro: filtroPagina, setFiltro: cambiaFiltro, suspendedScope, mode, companyId, userId, admin, team, readOnly, busy,
+  canLink, canOpenOffice, open, substitute, create, cambia, cambiaMolte, sposta,
 }: Props) {
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -57,7 +71,15 @@ export function VisteLavoro({
   const [localSearch, setLocalSearch] = useState("");
   const search = queryText ?? localSearch;
   const setSearch = changeSearch ?? setLocalSearch;
+  const [filtroLocale, setFiltroLocale] = useState<DashboardTaskFilter>("tutte");
+  const filtro = filtroPagina ?? filtroLocale, setFiltro = cambiaFiltro ?? setFiltroLocale;
   const [who, setWho] = useState("");
+  const telefono = useIsMobile();
+  const [ordine, setOrdine] = useState("");
+  const [concluse, setConcluse] = useViewPreference<boolean>("attivita.progetti-conclusi", false);
+  const [scelte, setScelte] = useState<ReadonlySet<string>>(new Set());
+  const { scelte: colonne, pannello } = useColonneAttivita("attivita-progetti", COLONNE_PROGETTI, COLONNE_SPENTE);
+  const { data: staff = [] } = useCompanyStaffUsers(admin && mode === "progetti" ? companyId : null);
   const [office, setOffice] = useState("");
   const query = useDashboardTasks(team ? "projects" : "personal");
   const rows = team ? query.data ?? [] : dashboardTasksForAssignee(query.data ?? [], "me", userId);
@@ -88,14 +110,23 @@ export function VisteLavoro({
   );
   const puoCreare = !readOnly && !busy && !(project.startsWith("internal:") && !admin);
   const needle = search.trim().toLowerCase();
-  const visible = ordinaPerLavoro(rows.filter(r => (!project || projectId(r) === project) && (!who || r.assigned_to === who)
-    && matchesTaskSearch(r, needle, nomi.get(projectId(r)))), statuses);
+  const oggi = new Date();
+  // I numeri delle pillole seguono progetto e persona, non la ricerca: dicono quanto c'è, non quanto si è trovato.
+  const nelPerimetro = rows.filter(r => (!project || projectId(r) === project) && (!who || r.assigned_to === who));
+  const conta = query.isSuccess ? conteggiQuando(nelPerimetro, oggi, statuses) : undefined;
+  const cercate = nelPerimetro.filter(r => matchesTaskSearch(r, needle, nomi.get(projectId(r))));
+  // «Aperte» tiene anche le chiuse, che ogni vista mette da parte: ripiegate nell'elenco, colonna stretta in bacheca.
+  const diQuando = filtro !== "tutte" ? filterDashboardTasks(cercate, filtro, oggi, "", null, statuses)
+    : mode === "gantt" && !needle ? cercate.filter(r => !isTaskDoneStatus(r.status, statuses)) : cercate;
+  const visible = ordine && mode === "progetti" ? ordinaAttivita(diQuando, ordine, statuses) : ordinaPerLavoro(diQuando, statuses);
   const filtrato = !!(needle || project || who);
 
   const riga: RigaLavoro = {
     statuses, persona, cambia, apri: (row, messaggi) => messaggi ? open(row, true) : open(row),
     gestibile: r => !busy && !readOnly && (admin || r.assigned_to === userId) && !isTaskBlockedStatus(r.status, statuses),
     dataModificabile: r => admin || !r.ufficio_id || r.created_by === userId,
+    persone: admin && staff.length ? staff.filter(canReceiveTask).map(p => ({ value: p.id, label: [p.first_name, p.last_name].filter(Boolean).join(" ") || t("Utente") })) : undefined,
+    personaModificabile: r => admin && !r.ufficio_id,
   };
   const gruppi: GruppoProgetto[] = projects.map(([id, nome]) => {
     const interno = id.startsWith("internal:");
@@ -105,52 +136,60 @@ export function VisteLavoro({
       conUfficio: canOpenOffice && !interno && id !== SENZA,
     };
   // Un progetto interno ancora vuoto si vede, così si può riempire; una commessa senza attività no.
-  }).filter(g => g.righe.length || (g.id.startsWith("internal:") && !who && !needle && (!project || project === g.id)));
+  }).filter(g => g.righe.length || (g.id.startsWith("internal:") && filtro === "tutte" && !who && !needle && (!project || project === g.id)));
 
-  if (query.isError) return <ErroreElenco riprova={() => void query.refetch()} />;
+  // Un progetto senza niente da fare è concluso: sta in fondo, dietro un comando, finché non lo si cerca.
+  const concluso = (g: GruppoProgetto) => filtro === "tutte" && !needle && !project && g.righe.length > 0 && g.righe.every(r => isTaskDoneStatus(r.status, statuses));
+  const conclusi = gruppi.filter(concluso), inCorso = conclusi.length ? gruppi.filter(g => !concluso(g)) : gruppi;
+  const puoScegliere = mode === "progetti" && !telefono && !readOnly && !!cambiaMolte;
+  const righeScelte = puoScegliere ? visible.filter(r => scelte.has(r.id) && riga.gestibile(r)) : [];
   const attesa = query.isLoading && <ElencoInArrivo />;
-  if (mode === "squadra") return attesa || <Squadra {...{ companyId, userId, admin, busy, canLink, riga, substitute }} rows={ordinaPerLavoro(rows, statuses)}
+  const guasto = query.isError && <ErroreElenco riprova={() => void query.refetch()} />;
+  if (mode === "squadra") return <Squadra {...{ companyId, userId, admin, busy, canLink, riga, substitute }} attesa={attesa || guasto} rows={ordinaPerLavoro(rows, statuses)}
     create={readOnly ? undefined : create} project={r => nomi.get(projectId(r)) ?? "—"} />;
   const nuovoProgetto = mode === "progetti" && admin && !readOnly && !!catalog.data;
-  const scelta = (attiva: boolean) => cn(tendina, "h-9 min-w-0 rounded-md border bg-background px-2 text-[13px] sm:h-8 sm:text-xs", attiva && filtroScelto);
+  const scelta = (attiva: boolean) => cn(tendina, "h-9 min-w-0 rounded-md border bg-background px-2 text-[13px] max-sm:flex-1 sm:h-8 sm:max-w-44 sm:text-xs", attiva && filtroScelto);
+  const spunta = puoScegliere ? (row: DashboardTask) => <label className="riga-attivita-prima tap-compact flex shrink-0 cursor-pointer items-center" onClick={e => e.stopPropagation()}>
+    <input type="checkbox" className="size-4 accent-primary disabled:opacity-40" disabled={!riga.gestibile(row)} checked={scelte.has(row.id)} aria-label={t("Seleziona attività") + ": " + row.title}
+      onChange={() => setScelte(prima => { const dopo = new Set(prima); if (!dopo.delete(row.id)) dopo.add(row.id); return dopo; })} />
+  </label> : undefined;
+  const elenco = (quali: GruppoProgetto[]) => <ProgettiElenco gruppi={quali} riga={riga} aggiungi={id => createFor(id)} apriUfficio={setOffice} colonne={colonne} chiuseRipiegate={filtro === "tutte" && !needle}
+    prima={spunta} scelta={row => scelte.has(row.id)}
+    testata={{ ordine, ordina: setOrdine, fine: !telefono && <SceltaColonne colonne={pannello} compatto />, prima: spunta && <span aria-hidden className="riga-attivita-prima flex shrink-0 items-center"><span className="w-4" /></span> }} />;
   return <div className="min-w-0 space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <h2 className="sr-only">{team ? t("Attività del team") : t("Mie e delle mie aree")}</h2>
-      <div className={cn("relative min-w-0 grow sm:max-w-md sm:basis-56", nuovoProgetto ? "basis-[calc(100%-2.75rem)]" : "basis-full")}>
-        <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label={t("Cerca attività")} placeholder={t("Cerca attività...")} value={search} onChange={e => setSearch(e.target.value)}
-          className="h-9 bg-card pe-9 ps-8 sm:h-8 md:text-xs [&::-webkit-search-cancel-button]:hidden" />
-        {search && <button type="button" onClick={() => setSearch("")} aria-label={t("Pulisci ricerca")}
-          className="tap-compact absolute end-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"><X aria-hidden className="size-3.5" /></button>}
-      </div>
-      {/* Sul telefono «Nuovo progetto» sta accanto alla ricerca: sotto restano i filtri e «Nuova». */}
-      {nuovoProgetto && <div className="sm:order-2 sm:ms-auto"><NewProject companyId={companyId}
-        onCreated={id => { setWho(""); setSearch(""); setProject("internal:" + id); }} /></div>}
-      {projects.length > 1 && <select aria-label={t("Progetto")} className={cn(scelta(!!project), "max-sm:flex-1 sm:order-1 sm:max-w-48")} value={project} onChange={e => setProject(e.target.value)}>
-        <option value="">{t("Tutti i progetti")}</option>
+    <h2 className="sr-only">{team ? t("Attività del team") : t("Mie e delle mie aree")}</h2>
+    <NuovaAttivita crea={() => createFor(project)} spento={!puoCreare} azioni={nuovoProgetto ? <NewProject companyId={companyId}
+      onCreated={id => { setWho(""); setSearch(""); setFiltro("tutte"); setProject("internal:" + id); }} /> : undefined} />
+    <BarraAttivita ricerca={<RicercaAttivita intera valore={search} cambia={setSearch} />}>
+      {projects.length > 1 && <select aria-label={t("Progetto")} className={scelta(!!project)} value={project} onChange={e => setProject(e.target.value)}>
+        <option value="">{t(telefono ? "Progetti" : "Tutti i progetti")}</option>
         {projects.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>}
-      {people.length > 1 && <select aria-label={t("Persona")} className={cn(scelta(!!who), "max-sm:flex-1 sm:order-1 sm:max-w-48")} value={who} onChange={e => setWho(e.target.value)}>
-        <option value="">{t("Tutte le persone")}</option>
+      {people.length > 1 && <select aria-label={t("Persona")} className={scelta(!!who)} value={who} onChange={e => setWho(e.target.value)}>
+        <option value="">{t(telefono ? "Persone" : "Tutte le persone")}</option>
         {people.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
       </select>}
-      <NuovoInTestata dati={{ etichetta: t("Nuova attività"), onClick: () => createFor(project), disabled: !puoCreare }}>
-      <Button size="sm" className={cn("h-9 shrink-0 gap-1 max-sm:ms-auto sm:order-3 sm:h-8", !nuovoProgetto && "sm:ms-auto")} disabled={!puoCreare} onClick={() => createFor(project)}>
-        <Plus aria-hidden className="size-4 sm:size-3.5" />{t("Nuova")}
-      </Button>
-      </NuovoInTestata>
-    </div>
-    <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", (attesa || (!filtrato && !suspendedScope)) && "sr-only !mt-0")}>
+    </BarraAttivita>
+    <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={filtro} scegli={setFiltro} />
+    <div role="status" className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground", (attesa || guasto || (!filtrato && !suspendedScope)) && "sr-only !mt-0")}>
       <span>{t(visible.length === 1 ? "{n} risultato su {totale}" : "{n} risultati su {totale}", { n: visible.length, totale: rows.length })}</span>
       {filtrato && <button type="button" className="font-medium text-primary hover:underline" onClick={() => { setSearch(""); setProject(""); setWho(""); }}>{t("Togli i filtri")}</button>}
       {suspendedScope && <span>{t("Filtro personale sospeso in questa vista")}</span>}
     </div>
     {catalog.isError && <Button size="sm" variant="outline" onClick={() => void catalog.refetch()}>{t("Progetti")} · {t("Riprova")}</Button>}
-    {attesa || (!(mode === "progetti" ? gruppi : visible).length ? <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">{t(filtrato ? "Nessuna attività trovata" : "Nessuna attività")}</p>
+    {righeScelte.length > 0 && cambiaMolte && <BulkActionsBar canAssign={admin} companyId={companyId} scelte={righeScelte} statusOptions={statuses} cambia={cambiaMolte} busy={busy} onClear={() => setScelte(new Set())} />}
+    {attesa || guasto || (!(mode === "progetti" ? gruppi : visible).length ? <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">{t(filtrato || filtro !== "tutte" ? "Nessuna attività trovata" : "Nessuna attività")}</p>
       : mode === "gantt" ? <Suspense fallback={<div aria-busy className="h-64 animate-pulse rounded-xl border bg-muted/40" />}>
         <TaskGantt company={companyId} all={rows} editable={admin && !readOnly && !busy} statuses={statuses} projectId={projectId} rows={visible} open={open}
           person={r => persona(r) || "—"} project={r => nomi.get(projectId(r)) || "—"} /></Suspense>
-        : mode === "progetti" ? <ProgettiElenco gruppi={gruppi} riga={riga} aggiungi={id => createFor(id)} apriUfficio={setOffice} />
+        : mode === "progetti" ? <>
+          {inCorso.length > 0 ? elenco(inCorso) : <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("Nessuna attività aperta")}</p>}
+          {conclusi.length > 0 && <button type="button" aria-expanded={concluse} onClick={() => setConcluse(v => !v)}
+            className="flex min-h-8 items-center gap-1.5 rounded text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronRight aria-hidden className={cn("size-3.5 transition-transform rtl:rotate-180", concluse && "rotate-90 rtl:rotate-90")} />
+            {t("Progetti senza attività aperte ({n})", { n: conclusi.length })}</button>}
+          {concluse && conclusi.length > 0 && elenco(conclusi)}
+        </>
           : <ProgettiBacheca righe={visible} riga={riga} progetto={r => projectId(r) === SENZA ? "" : nomi.get(projectId(r)) ?? ""}
             aggiungi={puoCreare ? stato => createFor(project, stato) : undefined}
             destinazioni={readOnly ? undefined : {

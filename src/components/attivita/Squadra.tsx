@@ -1,11 +1,10 @@
-import { Fragment, lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { addDays, format, parseISO } from "date-fns";
-import { ArrowDown, ArrowUpRight, ChevronRight, Gauge, Plus, Search, TriangleAlert, Workflow, X } from "lucide-react";
+import { ArrowDown, ArrowUpRight, ChevronRight, Gauge, Plus, TriangleAlert, Workflow } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { caricoEntro } from "@/lib/attivita/capacity";
@@ -14,6 +13,7 @@ import { daSistemare } from "@/lib/attivita/daSistemare";
 import { giornoRoma, lavoroSquadra } from "@/lib/attivita/squadra";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
+import { BarraAttivita, NuovaAttivita, RicercaAttivita } from "./BarraAttivita";
 import { Iniziali } from "./CelleAttivita";
 import { RigaAttivita, type RigaLavoro } from "./RigaAttivita";
 import { filtroScelto } from "./taskViewStyles";
@@ -28,6 +28,8 @@ type Props = {
   /** Manca a chi può solo leggere. */
   create?: (project: string, who?: string, title?: string, date?: string, notes?: string) => void;
   substitute?: (row: DashboardTask, owner: string) => void;
+  /** Al posto della tabella mentre si legge, o se la lettura fallisce: la barra resta dov'è. */
+  attesa?: ReactNode;
 };
 const riepilogo = z.object({
   riepilogo: z.array(z.object({ user_id: z.string(), persona: z.string().nullable(), operazioni: z.array(z.object({ numero: z.number() })) })),
@@ -36,7 +38,7 @@ type Lista = "open" | "due" | "overdue" | "active" | "review" | "waiting" | "com
 const PASSO = 20;
 
 /** Chi ha che cosa: una riga per persona, i numeri aprono le sue attività. Il resto sta in finestre a parte. */
-export function Squadra({ companyId, userId, admin, busy, canLink, rows, riga, project, create, substitute }: Props) {
+export function Squadra({ companyId, userId, admin, busy, canLink, rows, riga, project, create, substitute, attesa }: Props) {
   const t = useT();
   const today = giornoRoma(new Date()), until = format(addDays(parseISO(today), 6), "yyyy-MM-dd");
   const [cerca, setCerca] = useState("");
@@ -99,25 +101,17 @@ export function Squadra({ companyId, userId, admin, busy, canLink, rows, riga, p
 
   return <div className="min-w-0 space-y-3">
     <h2 className="sr-only">{t("Persone")}</h2>
-    <div className="flex items-center gap-2">
-      <div className="relative min-w-0 grow sm:max-w-xs">
-        <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label={t("Cerca una persona")} placeholder={t("Cerca una persona")} value={cerca}
-          onChange={e => { setCerca(e.target.value); setAperta(null); }} className="h-9 bg-card pe-9 ps-8 sm:h-8 md:text-xs [&::-webkit-search-cancel-button]:hidden" />
-        {cerca && <button type="button" onClick={() => setCerca("")} aria-label={t("Pulisci ricerca")}
-          className="tap-compact absolute end-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"><X aria-hidden className="size-3.5" /></button>}
-      </div>
-      <div className="ms-auto flex shrink-0 items-center gap-2">
-        <Button size="sm" variant="outline" className="h-9 gap-1.5 sm:h-8" onClick={() => setFinestra("sistemare")}>
-          <TriangleAlert aria-hidden className="size-4" /><span className="max-sm:sr-only">{t("Da sistemare")}</span>
-          {problemi > 0 && <span className={cn("rounded-full border px-1.5 text-[11px] font-semibold tabular-nums leading-4", filtroScelto)}>{problemi}</span>}
-        </Button>
-        {/* Dal telefono si guarda e si interviene: previsioni e regole si preparano al computer. */}
-        <Button size="sm" variant="outline" className="h-8 gap-1.5 max-sm:hidden" onClick={() => setFinestra("carico")}><Gauge aria-hidden className="size-4" />{t("Carico di lavoro")}</Button>
-        {admin && create && <Button size="sm" variant="outline" className="h-8 gap-1.5 max-sm:hidden" onClick={() => setFinestra("regole")}><Workflow aria-hidden className="size-4" />{t("Regole")}</Button>}
-      </div>
-    </div>
-    <div className="overflow-x-auto rounded-xl border bg-card">
+    <NuovaAttivita crea={() => create?.("", admin ? undefined : userId)} spento={!create || busy} />
+    <BarraAttivita ricerca={<RicercaAttivita etichetta="Cerca una persona" valore={cerca} cambia={testo => { setCerca(testo); setAperta(null); }} />}>
+      <Button size="sm" variant="outline" className="h-9 gap-1.5 text-xs sm:h-8" onClick={() => setFinestra("sistemare")}>
+        <TriangleAlert aria-hidden className="size-3.5" /><span className="max-sm:sr-only">{t("Da sistemare")}</span>
+        {problemi > 0 && <span className={cn("rounded-full border px-1.5 text-[11px] font-semibold tabular-nums leading-4", filtroScelto)}>{problemi}</span>}
+      </Button>
+      {/* Dal telefono si guarda e si interviene: previsioni e regole si preparano al computer. */}
+      <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs max-sm:hidden" onClick={() => setFinestra("carico")}><Gauge aria-hidden className="size-3.5" />{t("Carico di lavoro")}</Button>
+      {admin && create && <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs max-sm:hidden" onClick={() => setFinestra("regole")}><Workflow aria-hidden className="size-3.5" />{t("Regole")}</Button>}
+    </BarraAttivita>
+    {attesa || <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full whitespace-nowrap text-center text-sm tabular-nums">
         <thead className="border-b bg-muted text-xs text-muted-foreground max-lg:whitespace-normal [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium">
           <tr>
@@ -187,7 +181,7 @@ export function Squadra({ companyId, userId, admin, busy, canLink, rows, riga, p
           </tr>
         </tfoot>}
       </table>
-    </div>
+    </div>}
     {registro.isError && <p role="alert" className="flex items-center gap-2 text-xs text-muted-foreground">{t("Operazioni di oggi non disponibili")}
       <button type="button" className="font-medium text-primary hover:underline" onClick={() => void registro.refetch()}>{t("Riprova")}</button></p>}
     <Suspense fallback={null}>

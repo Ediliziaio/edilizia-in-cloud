@@ -80,9 +80,9 @@ it("aggiorna la coda dai residui della fonte simulata, anche dopo riapertura",as
     const view=monta(<EccezioniOperative companyId="azienda"/>);
     if(count){
       expect(await screen.findByText(count > 3 ? count+" bolle citate in fattura ancora da caricare o collegare" : "DDT 001 · da reperire")).toBeVisible();
-      fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
+      fireEvent.click(screen.getByRole("button",{name:/^Da assegnare/}));
       expect(screen.queryByText("Verifica bolla")).toBeNull();
-      fireEvent.click(screen.getByRole("button",{name:"In carico a me"}));
+      fireEvent.click(screen.getByRole("button",{name:/^In carico a me/}));
       expect(screen.getByText("Verifica bolla")).toBeVisible();
     }else expect(await screen.findByText("Nessuna attività aperta.")).toBeVisible();
     view.unmount();
@@ -98,10 +98,10 @@ it("cerca anche per fornitore e azzera insieme ricerca e filtro", async () => {
   monta(<EccezioniOperative companyId="azienda"/>);
   fireEvent.change(await screen.findByRole("searchbox"),{target:{value:"rossi"}});
   expect(screen.queryByText("Verifica 1")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"Da assegnare"}));
+  fireEvent.click(screen.getByRole("button",{name:/^Da assegnare/}));
   expect(screen.queryByText("Verifica 0")).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:"Azzera filtri"}));
-  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getAllByRole("rowheader")).toHaveLength(2);
 });
 
 it("incrocia tipo e ricerca per DDT o materiale e ripristina i filtri passando alle chiuse", async () => {
@@ -114,7 +114,7 @@ it("incrocia tipo e ricerca per DDT o materiale e ripristina i filtri passando a
   rpc.mockResolvedValue(rows.map(row => ({ ...row, puo_prendere: true })));
   monta(<EccezioniOperative companyId="azienda" />);
   const search = await screen.findByRole("searchbox");
-  expect(screen.getAllByRole("link").map(l => l.textContent).indexOf("Apri fattura")).toBe(0);
+  expect((await screen.findAllByRole("link")).map(l => l.textContent).indexOf("Apri fattura")).toBe(0);
   fireEvent.change(search, { target: { value: "b-18" } });
   expect(screen.queryByText("Controlla consegna")).toBeNull();
   expect(screen.getByText("Verifica documento")).toBeVisible();
@@ -125,7 +125,7 @@ it("incrocia tipo e ricerca per DDT o materiale e ripristina i filtri passando a
   fireEvent.click(screen.getByRole("button", { name: "Chiuse" }));
   expect(await screen.findByRole("searchbox")).toHaveValue("");
   expect(screen.getByRole("combobox")).toHaveValue("all");
-  expect(screen.getAllByText("Chiusa")).toHaveLength(2);
+  expect(await screen.findAllByText("Chiusa")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Prendi in carico" })).toBeNull();
   expect(rpc).toHaveBeenLastCalledWith("operazioni_eccezioni_elenco", expect.objectContaining({ p_chiuse: true, p_offset: 0 }));
 });

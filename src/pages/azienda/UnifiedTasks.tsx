@@ -1,7 +1,8 @@
-import { filtroScelto, gruppoViste, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
+import { filtroScelto, segmento, taskViewButton } from "@/components/attivita/taskViewStyles";
 import {useTaskRefresh} from "@/hooks/useTaskRefresh";
 import "@/components/tasks/task-editor-dialog.css";
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BarraDellaPagina, NuovaAttivita, SelettoreViste } from "@/components/attivita/BarraAttivita";
 import { useTableLayout } from "@/components/attivita/useTableLayout";
 import { usePendingDelete } from "@/components/attivita/usePendingDelete";
 import { TaskGestures } from "@/components/attivita/TaskGestures";
@@ -142,13 +143,13 @@ const VISTE_MOBILE: ViewMode[] = ["list", "agenda"];
 const TESTATE: Record<string, { ordina?: ColonnaOrdinabile; larghezza: string }> = {
   titolo: { ordina: "title", larghezza: "task-grid-title w-full min-w-[280px]" },
   assegnatario: { ordina: "assignee", larghezza: "min-w-36 lg:min-w-44" },
-  collegamento: { larghezza: "hidden xl:table-cell" },
-  categoria: { larghezza: "hidden xl:table-cell" },
+  collegamento: { larghezza: "min-w-24" },
+  categoria: { larghezza: "min-w-24" },
   priorita: { ordina: "priority", larghezza: "min-w-24" },
-  scadenza: { ordina: "due_date", larghezza: "min-w-24" },
+  scadenza: { ordina: "due_date", larghezza: "min-w-32" },
   stato: { ordina: "status", larghezza: "min-w-24 lg:min-w-28" },
-  creatore: { larghezza: "hidden xl:table-cell" },
-  note: { larghezza: "hidden xl:table-cell" },
+  creatore: { larghezza: "min-w-24" },
+  note: { larghezza: "min-w-24" },
 };
 /** I comandi sopra l'elenco: stessa altezza e stesso testo dell'agenda personale. */
 const comando = "h-8 shrink-0 gap-1.5 px-2.5 text-xs";
@@ -372,7 +373,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
   const revisioni = statusOptions.filter(s => s.stage === "review");
   const doppione = revisioni.length !== 1 ? "" : filterStatus === revisioni[0].value ? TASK_REVIEW_FILTER : revisioni[0].value;
   const scelteStato = [
-    { value: "active", label: tr("Attive") },
+    { value: "active", label: tr("Aperte") },
     { value: "overdue", label: tr("Scadute") },
     { value: "expiring", label: tr("Oggi e domani") },
     { value: "undated", label: tr("Senza data") },
@@ -385,7 +386,19 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
 
   const assignees = (pageAuthorized ? page?.assignees ?? [] : []).filter(person =>
     !(isImpersonating && PLATFORM_ROLES.includes(role) && person.id === user?.id));
-  const stats = pageAuthorized ? page?.stats ?? EMPTY_TASK_STATS : EMPTY_TASK_STATS;
+  // Nel mese il server conta solo quello che ci cade dentro: le pillole devono dire gli stessi numeri dell'elenco,
+  // se no «Aperte» cambia da 235 a 20 solo passando al calendario.
+  const nelMese = vista === "calendar" && !crmIndex;
+  const { data: totaliMese } = useQuery({
+    queryKey: [...queryKeys.tasks.all, "unified-totals", companyId, user?.id, role, isAdmin, seesTeamTasks, filterPriority, filterCategory, filterFonte, filterAssignee, debouncedSearch, todayKey, browserTimezone],
+    enabled: nelMese && pageAuthorized && activeTab === "all" && !!companyId,
+    queryFn: async () => (await fetchTaskPage(companyId!, seesTeamTasks, {
+      status: "active", priority: filterPriority, category: filterCategory, source: filterFonte, assignee: filterAssignee,
+      search: debouncedSearch.trim(), timezone: browserTimezone, scopeStats: "true", fromDay: "", toDay: "", report: "false", columns: "false", sort: "", direction: "asc",
+    }, 0, todayKey, 1)).stats,
+  });
+  const contati = pageAuthorized && (!nelMese || !!totaliMese);
+  const stats = !contati ? EMPTY_TASK_STATS : (nelMese ? totaliMese : page?.stats) ?? EMPTY_TASK_STATS;
 
   const handleStatFilterClick = useCallback((filter: "active" | "expiring" | "overdue" | "done" | "review-stage" | "completed-week") => {
     setActiveTab("all");
@@ -431,11 +444,11 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
   // Colonne a scelta (07/12/2026), di partenza nello stesso ordine degli altri elenchi di attività.
   const colonneAttivita = useColonneTabella("attivita", [
     { chiave: "titolo", etichetta: tr("Attività"), fissa: true, ancorata: "inizio" },
+    { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "collegamento", etichetta: tr("Collegamento") },
     { chiave: "assegnatario", etichetta: tr("Responsabile") },
     { chiave: "stato", etichetta: tr("Stato") },
     { chiave: "priorita", etichetta: tr("Priorità") },
-    { chiave: "scadenza", etichetta: tr("Scadenza") },
     { chiave: "categoria", etichetta: tr("Categoria") },
     ...(crmIndex ? [] : [{ chiave: "creatore", etichetta: tr("Creata da") }, { chiave: "note", etichetta: tr("Note") }]),
   ]);
@@ -452,7 +465,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     const verso = ordina && sort?.col === ordina ? sort.dir : null;
     const Freccia = verso === "desc" ? ArrowDown : ArrowUp;
     return <TableHead key={colonna} style={layout.style(colonna)} aria-sort={verso ? (verso === "asc" ? "ascending" : "descending") : undefined}
-      className={cn("relative whitespace-nowrap", larghezza, crmIndex && colonna === "collegamento" && "!table-cell")}>
+      className={cn("relative whitespace-nowrap", larghezza, crmIndex && ["categoria", "creatore", "note"].includes(colonna) && "hidden xl:table-cell")}>
       {ordina ? <button type="button" onClick={() => toggleSort(ordina)} aria-label={nome}
         title={verso === "asc" ? tr("Ordine crescente (clicca per decrescente)") : verso ? tr("Ordine decrescente (clicca per togliere)") : tr("Ordina per {colonna}", { colonna: nome.toLowerCase() })}
         className={cn("group/ordina inline-flex items-center gap-1 whitespace-nowrap rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", verso && "font-semibold text-foreground")}>
@@ -512,6 +525,20 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
     setEditingTask(options?.defaults ?? null);
     setDialogOpen(true);
   }, [user?.id, solaLettura]);
+
+  /** Dentro «Attività» comandi e viste stanno dove li hanno Le mie e Progetti: in testata e in fondo alla barra. */
+  const nellArea = hasTeamView && !crmIndex;
+  const selettore = nellArea && <SelettoreViste scelta={showTeam ? "squadra" : vista === "agenda" ? "calendar" : vista}
+    viste={[
+      ...VIEW_MODES.filter(m => m.value !== "agenda" && (m.value !== "stats" || (!showTeam && vista === "stats"))).map(m => ({ id: m.value, etichetta: m.label, icona: m.icon, descrizione: m.descr })),
+      ...(seesTeamTasks && !permissionsLoading ? [{ id: "squadra", etichetta: "Persone", icona: Users, descrizione: "Chi ha che cosa: una riga per persona" }] : []),
+    ].sort((a, b) => Number(a.id === "stats") - Number(b.id === "stats"))}
+    scegli={id => {
+      if (id === "squadra") { openTeamView("squadra"); return; }
+      const mode = (isMobile && id === "calendar" ? "agenda" : id) as ViewMode;
+      if (showTeam) openTeamView(mode);
+      setViewMode(mode);
+    }} />;
 
   // Scorciatoie da tastiera (come nei task manager): n = nuova attività, / = cerca.
   // Ignorate mentre si scrive in un campo o con un dialog aperto.
@@ -658,7 +685,13 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
         </div>
         {/* Da sola (super admin, contabile): le approvazioni del cantiere, come in Attività dello staff. */}
         {!embedded && <div className="mt-3"><DaApprovareCantieri /></div>}
-        <div className={cn("flex flex-wrap items-center justify-between gap-2", !embedded && "mt-3")}>
+        {nellArea ? !showTeam && <NuovaAttivita crea={() => openNewTask({ assignedTo: user?.id ?? null })} spento={solaLettura} perche={creaTitle} altre={[
+          ...(seesTeamTasks && !permissionsLoading ? [{ etichetta: tr("Analisi"), icona: BarChart2, onSelect: () => setViewMode("stats") }] : []),
+          { etichetta: tr("Nuova attività per il team"), icona: Users, disabled: solaLettura, onSelect: () => openNewTask({ assignedTo: null }) },
+          // Gli stati sono dell'azienda (company_task_statuses): li cambia chi ha «Personalizzazione» in modifica.
+          ...(canEditSettingsCustomization ? [{ etichetta: tr("Stati delle attività"), icona: SlidersHorizontal, onSelect: () => setStatusSettingsOpen(true) }] : []),
+          { etichetta: tr("Esporta questa pagina in CSV (Excel)"), icona: Download, disabled: vista === "stats" || isLoading || isError, onSelect: esportaCsv },
+        ]} /> : <div className={cn("flex flex-wrap items-center justify-between gap-2", !embedded && "mt-3")}>
           {/* Dentro «Attività» la giornata personale è già la prima linguetta: qui sopra
               ripetuta, la Regia aveva due livelli di linguette e sembrava un'altra pagina
               (25/11/2026). Resta solo «Tutte le attività». */}
@@ -680,27 +713,6 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
             </Select>
           </>}
           {!crmIndex && activeTab === "all" && (
-            hasTeamView ? (
-              <div role="group" aria-label={tr("Vista")} className={cn(gruppoViste, "overflow-x-auto scrollbar-hide max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:px-2 max-sm:[&>button>svg]:hidden")}>
-                {VIEW_MODES.filter(m => m.value !== "stats" && m.value !== "agenda").map(m => {
-                  const mode = isMobile && m.value === "calendar" ? "agenda" : m.value;
-                  return <button type="button" key={m.value} className={taskViewButton}
-                    title={tr(m.descr)}
-                    aria-pressed={!showTeam && (vista === m.value || (m.value === "calendar" && vista === "agenda"))}
-                    onClick={() => {
-                      if (showTeam) openTeamView(mode);
-                      setViewMode(mode);
-                    }}><m.icon className="size-4"/>{tr(m.label)}</button>;
-                })}
-                {seesTeamTasks && !permissionsLoading && <>
-                  <button type="button" className={taskViewButton} aria-pressed={showTeam && teamMode === "squadra"}
-                    onClick={() => openTeamView("squadra")}><Users className="size-4"/>{tr("Persone")}</button>
-                  {!showTeam && vista === "stats" && <button type="button" className={taskViewButton} aria-pressed onClick={() => setViewMode("stats")}>
-                    <BarChart2 className="size-4"/>{tr("Analisi")}
-                  </button>}
-                </>}
-              </div>
-            ) :
             <TooltipProvider delayDuration={200}>
               <div className="flex max-w-full items-center gap-1 overflow-x-auto border-b" role="group" aria-label={tr("Vista")}>
                 {VIEW_MODES.filter(m => !isMobile || VISTE_MOBILE.includes(m.value)).map((m) => (
@@ -779,7 +791,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
             </Button>
           </div>
           </>}
-        </div>
+        </div>}
       </div>
 
         <TabsContent value="myday">
@@ -787,18 +799,11 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
         </TabsContent>
 
         <TabsContent value="all">
-          {showTeam ? teamView : <div ref={cima} className="scroll-mt-20 space-y-3">
+          {showTeam ? <BarraDellaPagina.Provider value={{ viste: selettore }}>{teamView}</BarraDellaPagina.Provider> : <div ref={cima} className="scroll-mt-20 space-y-3">
 
-            <div className="sm:space-y-2">
-              <div className="flex items-center gap-2 sm:flex-wrap">
-              {hasTeamView && !crmIndex && !isMobile && (vista === "calendar" || vista === "agenda") &&
-                <div role="group" aria-label={tr("Calendario")} className="flex items-center gap-0.5 rounded-lg border bg-background p-0.5">
-                  {(["calendar","agenda"] as const).map(mode => <button key={mode} type="button" className={segmento}
-                    aria-pressed={vista === mode} onClick={() => setViewMode(mode)}>
-                    {tr(mode === "calendar" ? "Mese" : "Agenda")}
-                  </button>)}
-                </div>}
-              {(!crmIndex || isMobile) && <div className="relative min-w-0 flex-1 sm:min-w-[220px] sm:max-w-md">
+            <div className={nellArea ? "space-y-3" : "sm:space-y-2"}>
+              <div className={cn("flex items-center gap-2 sm:flex-wrap", nellArea && "max-sm:flex-wrap")}>
+              {(!crmIndex || isMobile) && <div className={nellArea ? RICERCA_BARRA : "relative min-w-0 flex-1 sm:min-w-[220px] sm:max-w-md"}>
                 <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={ricercaRef}
@@ -812,6 +817,13 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                   className="tap-compact absolute end-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>
                   : <kbd aria-hidden className="pointer-events-none absolute end-2 top-1/2 grid h-5 min-w-5 -translate-y-1/2 place-items-center rounded bg-muted px-1 font-sans text-[11px] text-muted-foreground max-sm:hidden">/</kbd>}
               </div>}
+              {hasTeamView && !crmIndex && !isMobile && (vista === "calendar" || vista === "agenda") &&
+                <div role="group" aria-label={tr("Calendario")} className="flex items-center gap-0.5 rounded-lg border bg-background p-0.5">
+                  {(["calendar","agenda"] as const).map(mode => <button key={mode} type="button" className={segmento}
+                    aria-pressed={vista === mode} onClick={() => setViewMode(mode)}>
+                    {tr(mode === "calendar" ? "Mese" : "Agenda")}
+                  </button>)}
+                </div>}
               {conDate && <Button variant={dal || al ? "scelta" : "outline"} size="sm"
                 className={cn(comando, "max-sm:hidden")} aria-label={tr("Filtri") + " · " + tr("Scadenza")} aria-expanded={periodOpen || !!dal || !!al}
                 onClick={() => { if (dal || al) periodStart.current?.focus(); else setPeriodOpen(v => !v); }}>
@@ -829,15 +841,15 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                   <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground">{nFiltri}</span>
                 )}
               </Button>
-              <Button size="sm" className="tap-compact h-9 shrink-0 gap-1 px-3 sm:hidden" disabled={solaLettura} title={creaTitle}
+              {!nellArea && <Button size="sm" className="tap-compact h-9 shrink-0 gap-1 px-3 sm:hidden" disabled={solaLettura} title={creaTitle}
                 onClick={() => openNewTask({ assignedTo: user?.id ?? null })}>
                 <Plus className="h-4 w-4" />{tr("Nuova")}
-              </Button>
+              </Button>}
               {embedded && !crmIndex && <Button type="button" size="sm" variant="outline" aria-expanded={advanced} className={cn(comando, "hidden sm:flex", nFiltri > 0 && filtroScelto)} onClick={()=>setAdvanced(v=>!v)}>
                 <SlidersHorizontal aria-hidden className="size-3.5"/>{tr("Filtri")}{nFiltri>0 && <span className="tabular-nums">{nFiltri}</span>}
               </Button>}
               <div className={crmIndex && !crmFilters ? "hidden":"hidden sm:contents"}>
-              <div className={embedded&&!crmIndex&&!advanced?"hidden":"contents"}>
+              <div className={embedded&&!crmIndex&&!advanced?"hidden":nellArea?"order-last flex w-full flex-wrap items-center gap-2":"contents"}>
               <Select value={filterFonte} onValueChange={setFilterFonte}>
                 <SelectTrigger className={cn("h-8 w-auto gap-1 text-xs", filterFonte !== FILTRI_DEFAULT.fonte && filtroScelto)} aria-label={tr("Filtro fonte")}><span className="text-muted-foreground">{tr("Fonte:")}</span> <SelectValue placeholder={tr("Tutte")} /></SelectTrigger>
                 <SelectContent>
@@ -845,7 +857,7 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                 </SelectContent>
               </Select>
               <Select value={filterStatus} onValueChange={setFilterStatus}>
-                <SelectTrigger className={cn("h-8 w-auto gap-1 text-xs", filterStatus !== FILTRI_DEFAULT.stato && filtroScelto)} aria-label={tr("Filtro stato")}><span className="text-muted-foreground">{tr("Stato:")}</span> <SelectValue placeholder={tr("Attive")} /></SelectTrigger>
+                <SelectTrigger className={cn("h-8 w-auto gap-1 text-xs", filterStatus !== FILTRI_DEFAULT.stato && filtroScelto)} aria-label={tr("Filtro stato")}><span className="text-muted-foreground">{tr("Stato:")}</span> <SelectValue placeholder={tr("Aperte")} /></SelectTrigger>
                 <SelectContent>
                   {scelteStato.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
                 </SelectContent>
@@ -897,8 +909,10 @@ export default function UnifiedTasks({ teamView, platformIndex, embedded = false
                   filtriCorrenti={filtriCorrenti}
                   onApplica={applicaVista}
                 />}
+                {nellArea && !isMobile && selettore}
               </div>
               </div>
+              {nellArea && isMobile && <div className="w-full">{selettore}</div>}
               </div>
               <div className="mt-2 min-w-0">
                 {!isError && vista !== "stats" && <TaskStatCards {...stats}
