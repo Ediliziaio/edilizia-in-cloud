@@ -267,7 +267,7 @@ export const TIPI_SEGNALAZIONE: { value: SegnalazioneTipo; label: string }[] = [
 
 export const STATI_SEGNALAZIONE: { value: SegnalazioneStato; label: string; cls: string }[] = [
   { value: "aperta", label: "Da vedere", cls: "bg-red-50 text-red-700 border-red-200" },
-  { value: "in_lavorazione", label: "In lavorazione", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  { value: "in_lavorazione", label: "In lavorazione", cls: "bg-orange-50 text-orange-800 border-orange-200" },
   { value: "chiusa", label: "Chiusa", cls: "bg-slate-100 text-slate-600 border-slate-200" },
 ];
 
@@ -347,7 +347,7 @@ export const POSSESSI: { value: MezzoPossesso; label: string }[] = [
 
 export const STATI_MEZZO: { value: MezzoStato; label: string; cls: string }[] = [
   { value: "in_servizio", label: "In servizio", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  { value: "in_officina", label: "In officina", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  { value: "in_officina", label: "In officina", cls: "bg-orange-50 text-orange-700 border-orange-200" },
   { value: "fuori_servizio", label: "Fuori servizio", cls: "bg-slate-100 text-slate-600 border-slate-200" },
 ];
 
@@ -457,7 +457,7 @@ export function leggiCodiceScansionato(testo: string): { codice: string; company
 
 export const STATO_SCADENZA_BADGE: Record<StatoScadenza, { label: string; cls: string }> = {
   scaduto: { label: "Scaduto", cls: "bg-red-100 text-red-700 border-red-200" },
-  in_scadenza: { label: "In scadenza", cls: "bg-amber-100 text-amber-800 border-amber-200" },
+  in_scadenza: { label: "In scadenza", cls: "bg-orange-100 text-orange-800 border-orange-200" },
   valido: { label: "In regola", cls: "bg-emerald-100 text-emerald-700 border-emerald-200" },
   senza_scadenza: { label: "Senza scadenza", cls: "bg-muted text-muted-foreground border-transparent" },
   sostituito: { label: "Rinnovato", cls: "bg-slate-100 text-slate-500 border-slate-200" },

@@ -282,12 +282,12 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
     <DialogContent
       {...focusReturn}
       aria-busy={salvando}
-      className="max-h-[90vh] max-w-lg overflow-y-auto"
+      className="max-h-[92vh] max-w-lg gap-3 overflow-y-auto md:max-w-4xl"
       // Un clic fuori per sbaglio non deve buttare via i dati scritti: si chiude con Annulla, X o Esc.
       onInteractOutside={(e) => e.preventDefault()}
     >
       <DialogHeader>
-        <DialogTitle>{titolo}</DialogTitle>
+        <DialogTitle>{tr(titolo)}</DialogTitle>
         <DialogDescription className="max-sm:sr-only">
           {attrezzo
             ? tr("Basta il nome per iniziare. Ponteggi, transenne e reti si registrano a quantità (m², pezzi, metri).")
@@ -295,9 +295,10 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
         </DialogDescription>
       </DialogHeader>
 
-      <fieldset disabled={salvando} className="space-y-4 max-sm:space-y-3">
+      <fieldset disabled={salvando} className="space-y-3">
+        <div className="grid items-center gap-3 md:grid-cols-2 md:gap-x-6">
         {/* Mezzo o attrezzatura: decide quali campi servono. */}
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="radiogroup" aria-label={tr("Mezzo o attrezzatura")}>
+        <div className="grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5" role="radiogroup" aria-label={tr("Mezzo o attrezzatura")}>
           {(["mezzo", "attrezzatura"] as const).map((c) => (
             <button
               key={c}
@@ -317,7 +318,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
         </div>
 
         {!attrezzo && (
-          <div className="rounded-xl border border-dashed border-orange-200 bg-orange-50/50 p-3 max-sm:p-2.5 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <div className="rounded-xl border border-dashed border-orange-200 bg-orange-50/50 px-3 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
             <input
               ref={inputLibretto}
               type="file"
@@ -327,7 +328,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
               aria-label={tr("Carica il libretto di circolazione")}
             />
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-slate-700 max-sm:text-xs dark:text-muted-foreground">
+              <p className="text-xs text-slate-700 dark:text-muted-foreground">
                 {libretto
                   ? tr("Libretto caricato: lo allego al mezzo quando salvi.")
                   : <><span className="max-sm:hidden">{tr("Hai il libretto? Carica una foto o il PDF e compilo io targa, marca, modello e telaio.")}</span><span className="sm:hidden">{tr("Fotografa il libretto: compilo io i dati.")}</span></>}
@@ -340,6 +341,11 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
           </div>
         )}
 
+        </div>
+
+        {/* Da computer due colonne, tutto in una schermata: a sinistra cos'è, a destra chi lo ha e quanto costa. */}
+        <div className="grid gap-3 md:grid-cols-2 md:gap-x-6">
+        <div className="min-w-0 space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor="mezzo-nome">{tr("Nome")}</Label>
           <Input
@@ -362,7 +368,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
                   onClick={() => cambiaGestione(g)}
                   className={cn(
                     "h-9 rounded-md px-2 text-sm font-medium transition-colors",
-                    (form.gestione ?? "singola") === g ? "bg-orange-500 text-white shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    (form.gestione ?? "singola") === g ? "bg-orange-50 font-semibold text-[color:var(--blu)] ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-white" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {g === "singola" ? tr("Un pezzo") : tr("A quantità")}
@@ -517,7 +523,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
                 min={0}
                 value={form.contatore ?? ""}
                 onChange={(e) => set("contatore", e.target.value === "" ? null : Number(e.target.value))}
-                placeholder={attrezzo ? "" : tr("Si aggiornano da soli con tagliandi e segnalazioni")}
+                title={attrezzo ? undefined : tr("Si aggiornano da soli con tagliandi e segnalazioni")}
               />
             </div>
             <Select value={form.contatore_unita ?? "km"} onValueChange={(v) => set("contatore_unita", v as ContatoreUnita)}>
@@ -530,7 +536,13 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 max-sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="mezzo-note">{tr("Note")}</Label>
+          <Textarea id="mezzo-note" rows={2} value={form.note ?? ""} onChange={(e) => set("note", e.target.value)} />
+        </div>
+        </div>
+        <div className="min-w-0 space-y-3">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="mezzo-possesso">{tr("Possesso")}</Label>
             <Select value={form.possesso ?? "proprieta"} onValueChange={(v) => set("possesso", v as MezzoInput["possesso"])}>
@@ -655,10 +667,7 @@ function MezzoForm({ mezzo, onOpenChange, onSalvato, classe: classeIniziale, cod
             )}
           </div>
         </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="mezzo-note">{tr("Note")}</Label>
-          <Textarea id="mezzo-note" rows={2} value={form.note ?? ""} onChange={(e) => set("note", e.target.value)} />
+        </div>
         </div>
       </fieldset>
 

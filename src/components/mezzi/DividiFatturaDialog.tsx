@@ -55,7 +55,7 @@ export function DividiFatturaDialog({ tipo, conti, commesse, fatture, onClose }:
 
         {prese.length > 0 && (
           <>
-            <p role="status" className={confronto.torna ? "flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-400" : "flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"}>
+            <p role="status" className={confronto.torna ? "flex items-start gap-2 text-sm text-emerald-700 dark:text-emerald-400" : "flex items-start gap-2 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:bg-orange-950/40 dark:text-orange-200"}>
               {confronto.torna ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
               <span>{confronto.torna ? t("I conti tornano: file e fattura sono uguali.")
                 : confronto.differenza > 0 ? t("La fattura è più alta del file di {n}: può mancare un file, o esserci il canone.", { n: formatCurrency(confronto.differenza) })
@@ -68,10 +68,10 @@ export function DividiFatturaDialog({ tipo, conti, commesse, fatture, onClose }:
               {generali > 0.004 && <div className="flex justify-between gap-3 text-muted-foreground"><dt>{t("Spese generali")}</dt><dd className="tabular-nums">{formatCurrency(generali)}</dd></div>}
             </dl>
             <p className="text-xs text-muted-foreground">{t("Importi senza IVA. Il costo resta uno solo: quello della fattura.")}</p>
-            {lavori.some((l) => l.stato === "diversa") && <p className="text-sm text-amber-800 dark:text-amber-300">{t("Questa fattura è già su altre commesse: la nuova divisione la sostituisce.")}</p>}
+            {lavori.some((l) => l.stato === "diversa") && <p className="text-sm text-orange-800 dark:text-orange-300">{t("Questa fattura è già su altre commesse: la nuova divisione la sostituisce.")}</p>}
           </>
         )}
-        {conti.daDecidere !== 0 && <p className="text-sm text-amber-800 dark:text-amber-300">{t("Prima decidi i {n} rimasti senza commessa.", { n: formatCurrency(conti.daDecidere) })}</p>}
+        {conti.daDecidere !== 0 && <p className="text-sm text-orange-800 dark:text-orange-300">{t("Prima decidi i {n} rimasti senza commessa.", { n: formatCurrency(conti.daDecidere) })}</p>}
         <DialogFooter>
           <Button variant="outline" disabled={dividi.isPending} onClick={onClose}>{t("Chiudi")}</Button>
           <Button disabled={!daFare.length || conti.daDecidere !== 0 || dividi.isPending}

@@ -5,9 +5,8 @@
  * certo giorno, per le multe.
  */
 import { useMemo, useState } from "react";
-import { History, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +21,7 @@ import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useEliminaPeriodo, useMezzoAssegnazioni, useSalvaPeriodo, type PeriodoConNomi } from "@/hooks/useMezzi";
 import { formatData, giornoItaliano, oggiIso, periodiDelGiorno } from "@/types/mezzi";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const NESSUNO = "__nessuno__";
@@ -34,9 +34,11 @@ function descriviPeriodo(p: PeriodoConNomi, t: ReturnType<typeof useT>): string 
 interface Props {
   mezzoId: string;
   puoModificare: boolean;
+  /** Di un attrezzo non si cercano multe, ma chi l'aveva quando si è rotto o è sparito. */
+  attrezzo?: boolean;
 }
 
-export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
+export function MezzoStoricoSection({ mezzoId, puoModificare, attrezzo = false }: Props) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
   const { data: periodi = [], isLoading, error, refetch } = useMezzoAssegnazioni(mezzoId);
@@ -83,25 +85,32 @@ export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4">
-        <Label htmlFor="storico-giorno" className="text-sm font-medium">{t("Chi aveva il mezzo il giorno…")}</Label>
-        <p className="text-xs text-muted-foreground">{t("Per esempio la data di una multa.")}</p>
-        <div className="mt-2 flex items-center gap-2">
-          <div className="relative w-full max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <Input id="storico-giorno" type="date" value={giorno} max={oggiIso()} onChange={(e) => setGiorno(e.target.value)} className="pl-9" />
-          </div>
-          {giorno && (
-            <Button variant="ghost" size="icon" onClick={() => setGiorno("")} aria-label={t("Cancella la data")}>
+    <section className="min-w-0 space-y-2">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold" title={t("Ogni cambio di persona o di cantiere si segna da solo.")}>{t("Chi l'ha avuto e dove")}</h3>
+        {puoModificare && (
+          <Button size="sm" variant="outline" onClick={nuovo} className="h-8 shrink-0">
+            <Plus className="mr-1 h-4 w-4" />{t("Periodo passato")}
+          </Button>
+        )}
+      </div>
+
+      <div className="rounded-xl border bg-card px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <Label htmlFor="storico-giorno" className="text-[13px] font-medium">{t("Chi ce l'aveva il giorno…")}</Label>
+          <Input id="storico-giorno" type="date" value={giorno} max={oggiIso()} onChange={(e) => setGiorno(e.target.value)} className="h-8 w-40" />
+          {giorno ? (
+            <Button variant="ghost" size="icon" className="size-8" onClick={() => setGiorno("")} aria-label={t("Cancella la data")}>
               <X className="h-4 w-4" />
             </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground max-sm:hidden">{attrezzo ? t("Per esempio quando si è rotto.") : t("Per esempio la data di una multa.")}</span>
           )}
         </div>
         {giorno && (
-          <div className="mt-3 text-sm" aria-live="polite">
+          <div className="mt-2 border-t pt-2 text-sm" aria-live="polite">
             {trovati.length === 0 ? (
-              <p className="text-muted-foreground">{t("Il {giorno} il mezzo non risulta assegnato a nessuno.", { giorno: formatData(giorno) })}</p>
+              <p className="text-muted-foreground">{t("Il {giorno} non risulta assegnato a nessuno.", { giorno: formatData(giorno) })}</p>
             ) : (
               <ul className="space-y-1">
                 {trovati.map((p) => (
@@ -113,20 +122,11 @@ export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
                   </li>
                 ))}
                 {trovati.length > 1 && (
-                  <li className="text-xs text-muted-foreground">{t("Quel giorno il mezzo è passato di mano: controlla l'ora.")}</li>
+                  <li className="text-xs text-muted-foreground">{t("Quel giorno è passato di mano: controlla l'ora.")}</li>
                 )}
               </ul>
             )}
           </div>
-        )}
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{t("Ogni cambio di persona o di cantiere si segna da solo.")}</p>
-        {puoModificare && (
-          <Button size="sm" variant="outline" onClick={nuovo} className="shrink-0">
-            <Plus className="mr-1 h-4 w-4" />{t("Periodo passato")}
-          </Button>
         )}
       </div>
 
@@ -138,35 +138,26 @@ export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
           <button type="button" className="font-semibold underline" onClick={() => refetch()}>{t("Riprova")}</button>
         </div>
       ) : periodi.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
-          <History className="mx-auto mb-2 h-8 w-8 opacity-40" />
-          {t("Ancora nessun periodo: si aggiunge da solo quando assegni il mezzo a una persona o a un cantiere.")}
+        <div className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+          {t("Ancora nessun periodo: si aggiunge da solo quando lo assegni a una persona o a un cantiere.")}
         </div>
       ) : (
-        <ol className="relative space-y-2 border-l border-slate-200 pl-4">
+        <ol className="divide-y rounded-xl border bg-card">
           {periodi.map((p) => (
-            <li key={p.id} className="relative rounded-xl border bg-card p-3">
-              <span
-                className={`absolute -left-[1.4rem] top-4 h-2.5 w-2.5 rounded-full ${p.al ? "bg-slate-300" : "bg-emerald-500"}`}
-                aria-hidden="true"
-              />
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium">{descriviPeriodo(p, t)}</span>
-                    {!p.al && <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700">{t("Adesso")}</Badge>}
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("Dal")} {formatData(giornoItaliano(p.dal))}{p.al ? t(" al {valore}", { valore: formatData(giornoItaliano(p.al)) }) : ""}
-                    {p.note ? ` · ${p.note}` : ""}
-                  </p>
-                </div>
-                {puoModificare && p.al && (
-                  <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0 text-destructive" onClick={() => setDaEliminare(p)} aria-label={t("Elimina il periodo")}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                )}
+            <li key={p.id} className="flex min-h-10 items-center gap-2 px-3 py-1.5 text-sm">
+              <span className={cn("size-2 shrink-0 rounded-full", p.al ? "bg-slate-300 dark:bg-slate-600" : "bg-emerald-500")} aria-hidden="true" />
+              <div className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
+                <span className="min-w-0 font-medium">{descriviPeriodo(p, t)}</span>
+                <span className={cn("text-xs tabular-nums", p.al ? "text-muted-foreground" : "font-medium text-emerald-700 dark:text-emerald-300")}>
+                  {p.al ? `${formatData(giornoItaliano(p.dal))} – ${formatData(giornoItaliano(p.al))}` : t("Adesso, dal {data}", { data: formatData(giornoItaliano(p.dal)) })}
+                </span>
+                {p.note && <span className="w-full text-xs text-muted-foreground">{p.note}</span>}
               </div>
+              {puoModificare && p.al && (
+                <Button size="icon" variant="ghost" className="size-8 shrink-0 text-muted-foreground hover:text-destructive" onClick={() => setDaEliminare(p)} aria-label={t("Elimina il periodo")}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </li>
           ))}
         </ol>
@@ -176,7 +167,7 @@ export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
         <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("Periodo passato")}</DialogTitle>
-            <DialogDescription>{t("Per ricostruire chi aveva il mezzo prima di usare l'app.")}</DialogDescription>
+            <DialogDescription>{t("Per ricostruire chi ce l'aveva prima di usare l'app.")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -245,6 +236,6 @@ export function MezzoStoricoSection({ mezzoId, puoModificare }: Props) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </section>
   );
 }

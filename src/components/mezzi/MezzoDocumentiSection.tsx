@@ -219,7 +219,7 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
       {/* Mobile: niente spiegazione; senza documenti il bottone sta nella riga vuota. */}
       <div className={`flex items-center justify-between gap-2 max-sm:justify-end ${conStato.length === 0 ? "max-sm:hidden" : ""}`}>
         <p className="text-sm text-muted-foreground max-sm:hidden">
-          {t("Assicurazione, bollo, revisione, contratti: ti avvisiamo prima che scadano.")}
+          {classe === "attrezzatura" ? t("Garanzia, manuale, verifiche e tarature: ti avvisiamo prima che scadano.") : t("Assicurazione, bollo, revisione, contratti: ti avvisiamo prima che scadano.")}
         </p>
         {puoModificare && (
           <Button size="sm" onClick={nuovo} aria-label={t("Aggiungi documento")} className="shrink-0 max-sm:h-9 max-sm:w-9 max-sm:rounded-full max-sm:p-0">
@@ -239,7 +239,7 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
       ) : conStato.length === 0 ? (
         <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground max-sm:py-4">
           <FileText className="mx-auto mb-2 h-8 w-8 opacity-40 max-sm:hidden" />
-          {t("Nessun documento")}<span className="max-sm:hidden">. {classe === "attrezzatura" ? t("Garanzia, manuale, verifiche e tarature: con la scadenza arriva l'avviso") : t("Inizia da assicurazione e revisione")}</span>.
+          {t("Nessun documento")}<span className="max-sm:hidden">. {classe === "attrezzatura" ? t("Inizia dalla garanzia o dal manuale") : t("Inizia da assicurazione e revisione")}</span>.
           {puoModificare && (
             <div className="mt-3 max-sm:mt-2">
               <Button size="sm" variant="outline" className="max-sm:h-8 max-sm:text-xs" onClick={nuovo}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi documento")}</Button>
@@ -247,19 +247,19 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
           )}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {conStato.map((d) => {
             const badge = STATO_SCADENZA_BADGE[d.stato];
             const vecchio = d.stato === "sostituito";
             return (
-              <li key={d.id} className={`flex items-start gap-3 rounded-xl border bg-card p-3 ${vecchio ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1">
+              <li key={d.id} className={`flex items-center gap-3 px-3 py-1.5 ${vecchio ? "opacity-60" : ""}`}>
+                <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)] sm:items-center sm:gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{t(categoriaDocumentoLabel(d.categoria))}</span>
                     <Badge variant="outline" className={`px-1.5 py-0 text-[11px] ${badge.cls}`}>{t(badge.label)}</Badge>
                   </div>
-                  <p className="mt-0.5 text-sm text-foreground/80">{quando(d.stato, d.data_scadenza, oggi)}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className={`text-[13px] max-sm:mt-0.5 ${d.stato === "scaduto" ? "text-red-700 dark:text-red-300" : "text-foreground/80"}`}>{quando(d.stato, d.data_scadenza, oggi)}</p>
+                  <p className="truncate text-[13px] text-muted-foreground max-sm:mt-0.5 max-sm:text-xs">
                     {[d.titolo, d.ente, d.importo != null ? euro(d.importo) : null].filter(Boolean).join(" · ") || " "}
                   </p>
                 </div>

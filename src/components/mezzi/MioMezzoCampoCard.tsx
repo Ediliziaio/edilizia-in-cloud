@@ -45,7 +45,7 @@ export function MioMezzoCampoCard() {
         <p className="truncate text-sm font-semibold">{titolo}</p>
         {sotto && <p className="truncate font-mono text-xs text-muted-foreground">{sotto}</p>}
         {urgente && (
-          <p className={`mt-1 flex items-center gap-1 text-xs ${urgente.stato === "scaduto" ? "text-red-700" : "text-amber-800"}`}>
+          <p className={`mt-1 flex items-center gap-1 text-xs ${urgente.stato === "scaduto" ? "text-red-700" : "text-orange-800"}`}>
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">
               {t(categoriaDocumentoLabel(urgente.categoria))}

@@ -146,7 +146,7 @@ export default function MezziPedaggi() {
       </div>
 
       {manca && manca !== mese && (
-        <button type="button" onClick={() => vaiA(manca)} className="tap-compact flex items-center gap-1.5 text-left text-sm font-medium text-amber-800 hover:underline dark:text-amber-300">
+        <button type="button" onClick={() => vaiA(manca)} className="tap-compact flex items-center gap-1.5 text-left text-sm font-medium text-orange-800 hover:underline dark:text-orange-300">
           <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />{t("Manca il file di {mese}", { mese: new Date(`${manca}-15T12:00:00Z`).toLocaleDateString(intlCampo(), { month: "long" }) })}
         </button>
       )}
@@ -218,7 +218,7 @@ function Avanzamento({ conti }: { conti: ReturnType<typeof riepilogo> }) {
   const parti = [
     { nome: t("Sulle commesse"), n: conti.commesse.reduce((s, c) => s + c.importo, 0), colore: "bg-emerald-600", testo: "text-emerald-700 dark:text-emerald-400" },
     { nome: t("Spese generali"), n: conti.generale, colore: "bg-slate-400", testo: "" },
-    { nome: t("Da decidere"), n: conti.daDecidere, colore: "bg-amber-400", testo: "text-amber-700 dark:text-amber-400" },
+    { nome: t("Da decidere"), n: conti.daDecidere, colore: "bg-orange-400", testo: "text-orange-700 dark:text-orange-400" },
   ];
   const base = parti.reduce((s, p) => s + Math.max(p.n, 0), 0) || 1;
   return (
@@ -331,7 +331,7 @@ function Riga({ g, pronta = false, data, puoModificare, occupato, onSalva }: Com
         </div>
         <div className="min-w-0 text-xs text-muted-foreground max-lg:col-span-2 lg:order-5">
           <p>{perche}</p>
-          {g.daControllare && <p className="flex items-start gap-1 text-amber-800 dark:text-amber-300"><TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{t("Fine settimana o notte: da controllare")}</p>}
+          {g.daControllare && <p className="flex items-start gap-1 text-orange-800 dark:text-orange-300"><TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{t("Fine settimana o notte: da controllare")}</p>}
         </div>
       </div>
       {aperta && <Dettaglio g={g} />}

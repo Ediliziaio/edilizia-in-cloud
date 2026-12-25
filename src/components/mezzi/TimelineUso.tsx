@@ -42,10 +42,10 @@ export function TimelineUso({ righe, da, a, className }: { righe: RigaTimeline[]
       </div>
       {righe.map((r) => (
         <div key={r.id} className="flex items-center gap-2">
-          <span className="w-36 shrink-0 truncate text-xs text-slate-700 max-sm:w-[5.5rem]" title={r.etichetta}>{r.etichetta}</span>
-          <div className="relative h-5 flex-1 overflow-hidden rounded bg-slate-100">
+          <span className="w-36 shrink-0 truncate text-xs text-slate-700 dark:text-foreground max-sm:w-[5.5rem]" title={r.etichetta}>{r.etichetta}</span>
+          <div className="relative h-5 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-muted">
             {tacche.map((t) => (
-              <span key={t.g} className="absolute inset-y-0 w-px bg-white" style={{ left: `${pos(t.g)}%` }} aria-hidden="true" />
+              <span key={t.g} className="absolute inset-y-0 w-px bg-white dark:bg-background" style={{ left: `${pos(t.g)}%` }} aria-hidden="true" />
             ))}
             {r.periodi.map((p, i) => {
               const inizio = p.dal < da ? da : p.dal;
@@ -63,7 +63,7 @@ export function TimelineUso({ righe, da, a, className }: { righe: RigaTimeline[]
               );
             })}
           </div>
-          {r.dettaglio && <span className="w-28 shrink-0 text-right text-[11px] tabular-nums text-slate-500 max-sm:hidden">{r.dettaglio}</span>}
+          {r.dettaglio && <span className="w-28 shrink-0 text-right text-[11px] tabular-nums text-slate-500 dark:text-muted-foreground max-sm:hidden">{r.dettaglio}</span>}
         </div>
       ))}
     </div>

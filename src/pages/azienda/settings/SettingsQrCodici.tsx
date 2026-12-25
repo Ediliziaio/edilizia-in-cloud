@@ -19,6 +19,7 @@
  *   - BarcodeScanner per aprire la camera (una scansione sola)
  */
 
+import { LinguetteFiltro } from "@/components/mezzi/LinguetteFiltro";
 import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
@@ -73,6 +74,7 @@ import {
   Copy,
   Download,
   Archive,
+  Pencil,
   ExternalLink,
   ShieldCheck,
   Search,
@@ -256,6 +258,11 @@ function isExpired(expiresAt: string | null) {
   return !!expiresAt && new Date(expiresAt).getTime() <= Date.now();
 }
 
+/** Lo stato che si legge in elenco e si conta nelle linguette: è lo stesso, così i numeri tornano. */
+function statoDaMostrare(qr: Pick<DynamicQrCode, "status" | "expires_at">): "active" | "inactive" | "expired" | "archived" {
+  return qr.status !== "archived" && isExpired(qr.expires_at) ? "expired" : qr.status;
+}
+
 function formDaQr(qr: DynamicQrCode | null): DynamicQrFormData {
   if (!qr) return { ...emptyDynamicQrForm };
   return {
@@ -284,6 +291,7 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [typeFilter, setTypeFilter] = useState("all");
   // La finestra (nuovo QR o QR da modificare) esiste solo da aperta: ogni apertura riparte dai suoi valori.
+  const [anteprima, setAnteprima] = useState<DynamicQrCode | null>(null);
   const [finestra, setFinestra] = useState<{ qr: DynamicQrCode | null } | null>(null);
 
   const { data: qrs = [], isLoading, isError, error, refetch } = useQuery({
@@ -310,19 +318,18 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
         (qr.description ?? "").toLowerCase().includes(q) ||
         qr.destination_url.toLowerCase().includes(q) ||
         (qr.linked_entity_id ?? "").toLowerCase().includes(q);
-      const statusForFilter = isExpired(qr.expires_at) && qr.status === "active" ? "expired" : qr.status;
-      const matchesStatus = statusFilter === "all" || statusForFilter === statusFilter;
+      const matchesStatus = statusFilter === "all" || statoDaMostrare(qr) === statusFilter;
       const matchesType = typeFilter === "all" || qr.qr_type === typeFilter;
       return matchesSearch && matchesStatus && matchesType;
     });
   }, [qrs, search, statusFilter, typeFilter]);
 
-  const stats = useMemo(() => ({
-    total: qrs.length,
-    active: qrs.filter((qr) => qr.status === "active" && !isExpired(qr.expires_at)).length,
-    expired: qrs.filter((qr) => isExpired(qr.expires_at)).length,
-    scans: qrs.reduce((sum, qr) => sum + (qr.scan_count ?? 0), 0),
-  }), [qrs]);
+  const perStato = useMemo(() => qrs.reduce<Record<string, number>>((conti, qr) => {
+    const stato = statoDaMostrare(qr);
+    conti[stato] = (conti[stato] ?? 0) + 1;
+    return conti;
+  }, {}), [qrs]);
+  const scansioni = qrs.reduce((somma, qr) => somma + (qr.scan_count ?? 0), 0);
 
   const archiveMutation = useMutation({
     mutationFn: async (qr: DynamicQrCode) => {
@@ -383,15 +390,8 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard icon={QrCode} label={t("QR totali")} value={String(stats.total)} hint={t("con link")} accent="primary" />
-        <KpiCard icon={CheckCircle2} label={t("Attivi")} value={String(stats.active)} hint={t("accessibili ora")} accent="emerald" />
-        <KpiCard icon={AlertCircle} label={t("Scaduti")} value={String(stats.expired)} hint={t("da verificare")} accent={stats.expired > 0 ? "amber" : "blue"} />
-        <KpiCard icon={ScanLine} label={t("Scansioni")} value={String(stats.scans)} hint={t("totale storico")} accent="primary" />
-      </div>
-
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle aria-level={2} className="text-base flex items-center gap-2">
@@ -412,9 +412,9 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-[1fr_160px_180px]">
-            <div className="relative">
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-72 max-w-full max-sm:w-full">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -424,18 +424,15 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
                 className="pl-9"
               />
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger aria-label={t("Filtra per stato")}><SelectValue placeholder={t("Stato")} /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
-                <SelectItem value="active">{t("Attivi")}</SelectItem>
-                <SelectItem value="inactive">{t("Disattivati")}</SelectItem>
-                <SelectItem value="expired">{t("Scaduti")}</SelectItem>
-                <SelectItem value="archived">{t("Archiviati")}</SelectItem>
-              </SelectContent>
-            </Select>
+            <LinguetteFiltro label={t("Filtra per stato")} scelta={statusFilter} onScegli={setStatusFilter} voci={[
+              { id: "all", nome: t("Tutti"), quanti: qrs.length },
+              { id: "active", nome: t("Attivi"), quanti: perStato.active ?? 0 },
+              { id: "inactive", nome: t("Disattivati"), quanti: perStato.inactive ?? 0 },
+              { id: "expired", nome: t("Scaduti"), quanti: perStato.expired ?? 0 },
+              { id: "archived", nome: t("Archiviati"), quanti: perStato.archived ?? 0 },
+            ]} />
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger aria-label={t("Filtra per tipo")}><SelectValue placeholder={t("Tipo")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("Filtra per tipo")} className="h-9 w-44 text-[13px] max-sm:w-full"><SelectValue placeholder={t("Tipo")} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tutti i tipi")}</SelectItem>
                 {Object.entries(qrTypeLabels).map(([value, label]) => (
@@ -443,6 +440,9 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
                 ))}
               </SelectContent>
             </Select>
+            <p className="ml-auto text-[13px] text-muted-foreground max-sm:hidden">
+              {scansioni === 1 ? t("1 scansione in tutto") : t("{n} scansioni in tutto", { n: scansioni })}
+            </p>
           </div>
 
           {isError ? (
@@ -475,41 +475,47 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
             <TabellaASchede come={Table} className="block md:table">
               <TableHeader className="hidden md:table-header-group">
                 <TableRow>
-                  <TableHead>QR</TableHead>
-                  <TableHead>{t("Tipo")}</TableHead>
-                  <TableHead>{t("Accesso")}</TableHead>
-                  <TableHead>{t("Stato")}</TableHead>
-                  <TableHead className="text-right">{t("Scansioni")}</TableHead>
-                  <TableHead>{t("Ultima scansione")}</TableHead>
-                  <TableHead className="w-[220px]">{t("Azioni")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs">QR</TableHead>
+                  <TableHead className="h-9 px-3 text-xs">{t("Tipo")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Accesso")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs">{t("Stato")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs text-right">{t("Scansioni")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs md:max-lg:hidden">{t("Ultima scansione")}</TableHead>
+                  <TableHead className="h-9 px-3 text-xs w-[220px]">{t("Azioni")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="block space-y-3 md:table-row-group md:space-y-0">
                 {filteredQrs.map((qr) => (
                   <TableRow
                     key={qr.id}
-                    className="flex flex-wrap items-center gap-x-2 gap-y-2 p-3 max-md:rounded-lg max-md:!border md:table-row md:p-0"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 max-md:rounded-lg max-md:!border md:table-row md:p-0"
                   >
-                    <TableCell className="w-full min-w-0 p-0 md:w-auto md:p-4">
-                      <div className="font-medium">{qr.name}</div>
-                      <div className="text-xs text-muted-foreground truncate md:max-w-[320px]">{qr.destination_url}</div>
+                    <TableCell className="w-full min-w-0 max-md:!p-0 md:w-auto md:px-3 md:!py-1.5">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <button type="button" onClick={() => setAnteprima(qr)} aria-label={t("Vedi il QR {name}", { name: qr.name })} title={t("Ingrandisci")}
+                          className="tap-compact shrink-0 rounded-md border bg-[#fff] p-0.5 hover:border-orange-300">
+                          <ImmagineQr indirizzo={getPublicQrUrl(qr.public_token)} className="size-10 md:size-9" />
+                        </button>
+                        <div className="min-w-0">
+                          <div className="font-medium md:max-lg:whitespace-normal">{qr.name}</div>
+                          <div className="truncate text-xs text-muted-foreground md:max-lg:hidden md:max-w-[180px]" title={qr.destination_url}>{qr.destination_url}</div>
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell className="p-0 md:p-4"><Badge variant="outline">{t(qrTypeLabels[qr.qr_type] ?? qr.qr_type)}</Badge></TableCell>
-                    <TableCell className="p-0 md:p-4">
-                      <Badge variant={qr.access_level === "public" ? "default" : "secondary"}>
-                        {qr.access_level === "public" ? t("Chiunque") : t("Solo con accesso")}
-                      </Badge>
+                    <TableCell className="max-md:!p-0 text-[13px] max-md:text-xs md:px-3 md:!py-1.5">{t(qrTypeLabels[qr.qr_type] ?? qr.qr_type)}</TableCell>
+                    <TableCell className="max-md:!p-0 text-[13px] text-muted-foreground max-md:text-xs md:px-3 md:!py-1.5 md:max-lg:hidden">
+                      {qr.access_level === "public" ? t("Chiunque") : t("Solo con accesso")}
                     </TableCell>
-                    <TableCell className="p-0 md:p-4"><QrStatusBadge qr={qr} /></TableCell>
-                    <TableCell className="p-0 text-xs text-muted-foreground md:p-4 md:text-right md:text-sm md:font-medium md:text-foreground">
+                    <TableCell className="max-md:!p-0 text-[13px] max-md:text-xs md:px-3 md:!py-1.5"><QrStatusBadge qr={qr} /></TableCell>
+                    <TableCell className="max-md:!p-0 text-xs text-muted-foreground md:px-3 md:!py-1.5 md:text-right md:text-[13px] md:font-medium md:text-foreground">
                       {qr.scan_count ?? 0}
                       <span className="md:hidden"> {(qr.scan_count ?? 0) === 1 ? t("scansione") : t("scansioni")}</span>
                     </TableCell>
-                    <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
-                      {qr.last_scanned_at ? format(new Date(qr.last_scanned_at), "dd/MM/yyyy HH:mm") : "—"}
+                    <TableCell className="hidden px-3 !py-1.5 text-[13px] text-muted-foreground lg:table-cell">
+                      {qr.last_scanned_at ? format(new Date(qr.last_scanned_at), "dd/MM/yyyy HH:mm") : t("Mai")}
                     </TableCell>
-                    <TableCell className="w-full p-0 md:w-auto md:p-4">
-                      <div className="flex flex-wrap gap-1">
+                    <TableCell className="w-full max-md:!p-0 md:w-auto md:px-3 md:!py-1.5">
+                      <div className="flex gap-0.5 md:flex-nowrap md:justify-end md:[&_button]:h-8 md:[&_button]:w-8 max-md:[&_button]:h-10">
                         <Button variant="ghost" size="icon" onClick={() => void copyLink(qr)} aria-label={t("Copia link {name}", { name: String(qr.name ?? "") })}>
                           <Copy className="h-4 w-4" />
                         </Button>
@@ -520,7 +526,7 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
                           <ExternalLink className="h-4 w-4" />
                         </Button>
                         {puoModificare && (
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(qr)} aria-label={t("Modifica {nome}", { nome: String(qr.name ?? "") })}>{t("Modifica")}</Button>
+                          <Button variant="ghost" size="icon" onClick={() => openEdit(qr)} aria-label={t("Modifica {nome}", { nome: String(qr.name ?? "") })} title={t("Modifica")}><Pencil className="h-4 w-4" /></Button>
                         )}
                         {puoModificare && qr.status !== "archived" && (
                           <Button variant="ghost" size="icon" onClick={() => archiveMutation.mutate(qr)} aria-label={t("Archivia {name}", { name: String(qr.name ?? "") })}>
@@ -537,6 +543,9 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
         </CardContent>
       </Card>
 
+      {anteprima && (
+        <FinestraAnteprima qr={anteprima} onClose={() => setAnteprima(null)} onScarica={() => void downloadPng(anteprima)} onCopia={() => void copyLink(anteprima)} />
+      )}
       {finestra && (
         <FinestraQr
           qr={finestra.qr}
@@ -755,10 +764,56 @@ function FinestraQr({
 
 function QrStatusBadge({ qr }: { qr: DynamicQrCode }) {
   const t = useT();
-  if (qr.status === "archived") return <Badge variant="outline" className="text-muted-foreground">{t("Archiviato")}</Badge>;
-  if (isExpired(qr.expires_at)) return <Badge className="bg-orange-100 text-orange-700 border-orange-200">{t("Scaduto")}</Badge>;
-  if (qr.status === "inactive") return <Badge variant="secondary">{t("Disattivato")}</Badge>;
-  return <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">{t("Attivo")}</Badge>;
+  const stato = statoDaMostrare(qr);
+  if (stato === "archived") return <span className="text-muted-foreground">{t("Archiviato")}</span>;
+  if (stato === "expired") return <span className="font-medium text-orange-700 dark:text-orange-300">{t("Scaduto")}</span>;
+  if (stato === "inactive") return <span className="text-muted-foreground">{t("Disattivato")}</span>;
+  return <span className="text-emerald-700 dark:text-emerald-300">{t("Attivo")}</span>;
+}
+
+/** Il QR vero, quello che si stampa: nero su bianco anche col tema scuro, altrimenti il telefono non lo legge. */
+function ImmagineQr({ indirizzo, className, alt = "" }: { indirizzo: string; className?: string; alt?: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void import("qrcode")
+      .then((QRCode) => QRCode.toDataURL(indirizzo, { width: 512, margin: 1, errorCorrectionLevel: "M" }))
+      .then((url) => { if (vivo) setSrc(url); })
+      .catch(() => { /* senza immagine resta l'icona: link e scaricamento funzionano lo stesso */ });
+    return () => { vivo = false; };
+  }, [indirizzo]);
+  return src
+    ? <img src={src} alt={alt} className={className} />
+    : <span className={`grid place-items-center text-slate-400 ${className ?? ""}`}><QrCode className="size-5" aria-hidden="true" /></span>;
+}
+
+/** Il QR in grande: si inquadra dallo schermo per provarlo, e da qui si scarica o si copia il link. */
+function FinestraAnteprima({ qr, onClose, onScarica, onCopia }: { qr: DynamicQrCode; onClose: () => void; onScarica: () => void; onCopia: () => void }) {
+  const t = useT();
+  const indirizzo = getPublicQrUrl(qr.public_token);
+  return (
+    <Dialog open onOpenChange={(aperta) => { if (!aperta) onClose(); }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{qr.name}</DialogTitle>
+          <DialogDescription>{t("Inquadralo dal telefono per provarlo.")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2 text-center">
+          <div className="mx-auto w-fit rounded-lg border bg-[#fff] p-2">
+            <ImmagineQr indirizzo={indirizzo} alt={t("QR di {codice}", { codice: qr.name })} className="size-56" />
+          </div>
+          <p className="break-all text-xs text-muted-foreground">{t("Porta a {destinazione}", { destinazione: qr.destination_url })}</p>
+          {statoDaMostrare(qr) !== "active" && (
+            <p className="text-xs font-medium text-orange-700 dark:text-orange-300">{t("Adesso non si apre: è scaduto, disattivato o archiviato.")}</p>
+          )}
+        </div>
+        <DialogFooter className="gap-2">
+          <Button type="button" variant="outline" onClick={onCopia}><Copy className="mr-2 h-4 w-4" />{t("Copia link")}</Button>
+          <Button type="button" onClick={onScarica}><Download className="mr-2 h-4 w-4" />{t("Scarica")}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 // ────────────────────────────────────────────────────────────
@@ -872,36 +927,33 @@ function PanoramicaTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* KPI cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <KpiCard
+      <div className={FASCIA}>
+        <Numero
           icon={Package}
           label={t("Articoli")}
           value={statsLoading ? "…" : String(stats?.totalItems ?? 0)}
           hint={t("{n} con codice a barre", { n: stats?.itemsWithBarcode ?? 0 })}
-          accent="primary"
         />
-        <KpiCard
+        <Numero
           icon={QrCode}
           label={t("Articoli con codice")}
           value={statsLoading ? "…" : `${coveragePct}%`}
           hint={t("hanno un codice a barre")}
-          accent={coveragePct >= 50 ? "emerald" : coveragePct >= 20 ? "amber" : "rose"}
+          daVedere={!!stats && stats.totalItems > 0 && coveragePct < 20}
         />
-        <KpiCard
+        <Numero
           icon={Users}
           label={t("Seriali")}
           value={statsLoading ? "…" : String(stats?.unitsAvailable ?? 0)}
           hint={`su ${stats?.totalUnits ?? 0} totali · ${stats?.itemsSerialized ?? 0} articoli`}
-          accent="blue"
         />
-        <KpiCard
+        <Numero
           icon={ScanLine}
           label={t("Scansioni 7 giorni")}
           value={statsLoading ? "…" : String(stats?.scans7d ?? 0)}
           hint={t("{matchRate7d}% trovate", { matchRate7d: String(matchRate7d ?? "") })}
-          accent="primary"
         />
       </div>
 
@@ -968,7 +1020,7 @@ function ResolutionBadge({ status }: { status: string }) {
   const t = useT();
   const cfg: Record<string, { label: string; className: string; icon: typeof CheckCircle2 }> = {
     matched: { label: t("Trovato"), className: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
-    matched_ambiguous: { label: t("Ambiguo"), className: "bg-orange-100 text-orange-700 border-orange-200", icon: HelpCircle },
+    matched_ambiguous: { label: t("Ambiguo"), className: "bg-orange-100 text-orange-800 border-orange-200", icon: HelpCircle },
     new_item_created: { label: t("Nuovo articolo"), className: "bg-blue-100 text-blue-700 border-blue-200", icon: Package },
     unresolved: { label: t("Non trovato"), className: "bg-zinc-100 text-zinc-700 border-zinc-200", icon: HelpCircle },
     rejected: { label: t("Rifiutato"), className: "bg-rose-100 text-rose-700 border-rose-200", icon: AlertCircle },
@@ -983,30 +1035,18 @@ function ResolutionBadge({ status }: { status: string }) {
   );
 }
 
-function KpiCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  accent,
-}: {
-  icon: typeof QrCode;
-  label: string;
-  value: string;
-  hint?: string;
-  accent: "primary" | "emerald" | "amber" | "rose" | "blue";
-}) {
+/** Un numero della fascia: nome, valore e una precisazione, su una riga. */
+function Numero({ icon: Icon, label, value, hint, daVedere }: { icon: typeof QrCode; label: string; value: string; hint?: string; daVedere?: boolean }) {
   return (
-    <div className="rounded-xl border bg-card p-3" data-accento={accent}>
-      <div className="flex items-center justify-between">
-        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </div>
-      <p className="text-xl font-bold mt-1 text-[color:var(--blu)]">{value}</p>
-      {hint ? <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p> : null}
+    <div className="flex min-w-0 items-baseline gap-1.5 text-[13px]">
+      <Icon className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`text-base font-bold tabular-nums ${daVedere ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)] dark:text-white"}`}>{value}</span>
+      {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
   );
 }
+const FASCIA = "flex flex-wrap items-center gap-x-6 gap-y-1.5 rounded-xl border bg-card px-4 py-2.5";
 
 // ────────────────────────────────────────────────────────────
 // Scheda 3 — Per fornitore

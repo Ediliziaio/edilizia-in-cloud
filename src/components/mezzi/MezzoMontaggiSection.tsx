@@ -52,22 +52,15 @@ export function MezzoMontaggiSection({ mezzoId, companyId, unita, totale, puoMod
   const percentuale = totale > 0 ? Math.min(100, Math.round((montato / totale) * 100)) : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm">
-            <span className="text-base font-semibold">{formatQuantita(montato, unita)}</span>
-            <span className="text-muted-foreground">{" "}{tr("montati su {totale}", { totale: formatQuantita(totale, unita) })}</span>
-          </p>
-          <p className="text-sm font-medium text-emerald-700">{tr("{disponibile} in magazzino", { disponibile: formatQuantita(disponibile, unita) })}</p>
-        </div>
-        <Progress value={percentuale} className="mt-2 h-2 bg-emerald-100" indicatorClassName="bg-orange-500" aria-label={tr("{percentuale}% montato", { percentuale: String(percentuale ?? "") })} />
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h3 className="text-sm font-semibold">{tr("Dove è montato adesso")}</h3>
+        <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+          <Progress value={percentuale} className="h-2 min-w-16 flex-1 bg-emerald-100 dark:bg-emerald-500/20" indicatorClassName="bg-orange-500" aria-label={tr("{percentuale}% montato", { percentuale: String(percentuale ?? "") })} />
+          <span className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground">{tr("{percentuale}% montato", { percentuale: String(percentuale ?? "") })}</span>
+        </div>
         {puoModificare && (
-          <Button size="sm" onClick={() => setMonta(true)} disabled={disponibile <= 0} className="shrink-0">
+          <Button size="sm" onClick={() => setMonta(true)} disabled={disponibile <= 0} title={disponibile <= 0 ? tr("È tutto montato: prima segna un rientro.") : undefined} className="shrink-0">
             <Plus className="mr-1 h-4 w-4" />{tr("Monta su un cantiere")}
           </Button>
         )}
@@ -83,17 +76,18 @@ export function MezzoMontaggiSection({ mezzoId, companyId, unita, totale, puoMod
       ) : aperte.length === 0 ? (
         <p className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">{tr("Tutto in magazzino.")}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y rounded-xl border bg-card">
           {aperte.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+            <li key={r.id} className="flex items-center gap-3 px-3 py-2">
+              <span className="w-20 shrink-0 text-right text-sm font-semibold tabular-nums">{formatQuantita(r.quantita, unita)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
                   {r.order_id && r.cantiere ? (
-                    <Link to={`/azienda/ordini/${r.order_id}`} className="text-orange-700 hover:underline">{r.cantiere}</Link>
+                    <Link to={`/azienda/ordini/${r.order_id}`} className="hover:text-orange-700 hover:underline dark:hover:text-orange-300">{r.cantiere}</Link>
                   ) : (r.luogo ?? tr("Altro posto"))}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {tr("{quantita} dal {data}", { quantita: formatQuantita(r.quantita, unita), data: formatData(r.dal) })}{r.al ? tr(" · rientra il {al}", { al: formatData(r.al) }) : ""}{r.note ? ` · ${r.note}` : ""}
+                  {tr("dal {data}", { data: formatData(r.dal) })}{r.al ? tr(" · rientra il {al}", { al: formatData(r.al) }) : ""}{r.note ? ` · ${r.note}` : ""}
                 </p>
               </div>
               {puoModificare && (
@@ -123,7 +117,7 @@ export function MezzoMontaggiSection({ mezzoId, companyId, unita, totale, puoMod
             {tr("Già rientrati ({n})", { n: chiuse.length })}
           </button>
           {storico && (
-            <ul className="mt-2 divide-y rounded-xl border">
+            <ul className="mt-2 divide-y rounded-xl border bg-card">
               {chiuse.map((r) => (
                 <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1 truncate">{r.cantiere ?? r.luogo ?? tr("Altro posto")}</span>

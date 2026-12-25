@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ArrowDownToLine, ArrowLeft, HardHat, Loader2, MapPin, PackageCheck, PackageSearch, ScanLine, Truck, User,
+  AlertTriangle, ArrowDownToLine, ArrowLeft, ChevronRight, HardHat, Loader2, MapPin, PackageCheck, PackageSearch, ScanLine, Truck, User,
   Warehouse, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,11 @@ type Scelta =
   | { tipo: "smarrito" }
   | { tipo: "monta" }
   | { tipo: "rientra"; montaggio: SchedaCampoAttrezzo["montaggi"][number] };
+
+/** Un'azione sull'attrezzo: `perche` c'è solo quando non si può fare, e si legge al posto della spiegazione. */
+interface Azione { icona: typeof User; testo: string; spiega: string; perche?: string; onClick: () => void }
+
+const PROBLEMA = "flex min-h-[52px] items-center justify-center gap-2 rounded-xl border border-red-200 bg-background px-3 text-center text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50";
 
 export default function CampoAttrezzo() {
   const t = useT();
@@ -69,7 +74,7 @@ export default function CampoAttrezzo() {
     return (
       <div className="mx-auto max-w-lg space-y-4">
         {indietro}
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+        <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-orange-900">
           <p className="text-sm font-bold">{t("Codice non letto")}</p>
           <p className="mt-1 text-xs">{error instanceof Error ? error.message : t("La richiesta non ha risposto.")}</p>
           <Button variant="outline" className="mt-3 h-11 bg-background" onClick={() => refetch()}>{t("Riprova")}</Button>
@@ -123,27 +128,60 @@ export default function CampoAttrezzo() {
   };
   const DoveIcona = { magazzino: Warehouse, cantiere: HardHat, persona: User, mezzo: Truck }[m.dove];
 
+  const fermo = m.stato === "in_officina" ? t("È in officina: non si può prendere.") : t("È fuori servizio: non si può prendere.");
+  const prendo: Azione = {
+    icona: User, testo: t("Lo prendo io"), spiega: t("Risulta in carico a te."),
+    perche: !utilizzabile ? fermo : !esito.ho_profilo ? t("Il tuo accesso non è collegato alla scheda dipendente: chiedi all'ufficio.") : undefined,
+    onClick: () => void esegui({ mezzoId: m.id, azione: "prendo" }),
+  };
+  const riporto: Azione = {
+    icona: PackageCheck, testo: t("Riportato in magazzino"), spiega: t("Torna a disposizione di tutti."),
+    onClick: () => void esegui({ mezzoId: m.id, azione: "magazzino" }),
+  };
+  const lascio: Azione = {
+    icona: HardHat, testo: t("Lo lascio in cantiere"),
+    spiega: cantieri.length === 1 ? cantieri[0].nome : t("Scegli tra i tuoi cantieri."),
+    perche: cantieri.length === 0 ? t("Non risulti su nessun cantiere aperto.") : undefined,
+    onClick: () => cantieri.length === 1
+      ? void esegui({ mezzoId: m.id, azione: "cantiere", orderId: cantieri[0].id })
+      : setScelta({ tipo: "cantiere" }),
+  };
+  const carico: Azione = {
+    icona: Truck, testo: t("Lo carico sul furgone"),
+    spiega: veicoli.length === 1 ? veicoli[0].nome : t("Scegli su quale mezzo."),
+    perche: veicoli.length === 0 ? t("Non hai un furgone in carico.") : undefined,
+    onClick: () => veicoli.length === 1
+      ? void esegui({ mezzoId: m.id, azione: "carico_su", suMezzoId: veicoli[0].id })
+      : setScelta({ tipo: "furgone" }),
+  };
+  // Se ce l'ho io (o non si può usare) si riporta; altrimenti si prende. Quello che è già vero non è un bottone.
+  const inMagazzino = m.dove === "magazzino";
+  const principale = !inMagazzino && (m.con_me || prendo.perche) ? riporto : prendo.perche ? null : prendo;
+  const altre = [prendo, lascio, carico, riporto].filter((x) => x !== principale
+    && !(x === riporto && inMagazzino) && !(x === prendo && m.con_me && m.dove === "persona"));
+
   return (
     <div className="mx-auto max-w-lg space-y-4">
       {indietro}
 
-      <section className="overflow-hidden rounded-2xl border bg-background shadow-sm" aria-label={m.nome}>
-        {copertina ? (
-          <img src={copertina} alt={t("Foto di {nome}", { nome: m.nome })} className="h-40 w-full object-cover" />
-        ) : (
-          <div className="flex h-20 items-center justify-center bg-slate-100">
-            <IconaMezzo tipo={m.tipo} className="h-9 w-9 text-slate-400" />
-          </div>
-        )}
+      <section className="overflow-hidden rounded-2xl border bg-background" aria-label={m.nome}>
+        {copertina && <img src={copertina} alt={t("Foto di {nome}", { nome: m.nome })} className="h-36 w-full object-cover" />}
         <div className="space-y-3 p-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-bold leading-tight">{m.nome}</h1>
-              {m.codice && <span className="rounded border px-1.5 font-mono text-xs text-muted-foreground">{m.codice}</span>}
+          <div className="flex items-center gap-3">
+            {!copertina && (
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-muted text-foreground/70">
+                <IconaMezzo tipo={m.tipo} className="h-6 w-6" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 className="text-lg font-bold leading-tight">{m.nome}</h1>
+                {m.codice && <span className="rounded border px-1.5 font-mono text-xs text-muted-foreground">{m.codice}</span>}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {[m.categoria, [m.marca, m.modello].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || t("Attrezzatura")}
+              </p>
             </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {[m.categoria, [m.marca, m.modello].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || t("Attrezzatura")}
-            </p>
           </div>
 
           {aQuantita ? (
@@ -154,18 +192,18 @@ export default function CampoAttrezzo() {
               </p>
             </div>
           ) : (
-            <p className={cn("flex items-center gap-2 rounded-xl p-3 text-sm font-medium", m.con_me ? "bg-emerald-50 text-emerald-800" : "bg-muted/50")}>
-              <DoveIcona className="h-4 w-4 shrink-0" aria-hidden="true" />{doveTesto[m.dove]}
+            <p className={cn("flex items-center gap-2 rounded-xl p-3 text-[15px] font-semibold", m.con_me ? "bg-emerald-50 text-emerald-800" : "bg-muted/50")}>
+              <DoveIcona className="h-5 w-5 shrink-0" aria-hidden="true" />{doveTesto[m.dove]}
             </p>
           )}
 
           {m.stato !== "in_servizio" && (
-            <p className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="flex items-center gap-2 rounded-xl bg-orange-50 p-3 text-xs text-orange-900">
               <AlertTriangle className="h-4 w-4 shrink-0" />{m.stato === "in_officina" ? t("Risulta in officina: non usarlo.") : t("Risulta fuori servizio: non usarlo.")} {t("Puoi segnalarlo o registrare il rientro.")}
             </p>
           )}
           {m.segnalazioni_aperte > 0 && (
-            <p className="text-xs text-amber-800">
+            <p className="text-xs text-orange-800">
               {m.segnalazioni_aperte === 1 ? t("C'è una segnalazione aperta su questo attrezzo.") : t("Ci sono {n} segnalazioni aperte su questo attrezzo.", { n: m.segnalazioni_aperte })}
             </p>
           )}
@@ -204,70 +242,53 @@ export default function CampoAttrezzo() {
               </ul>
             </div>
           )}
+          {cantieri.length > 0 && utilizzabile && (m.disponibile ?? 0) <= 0 && (
+            <p className="text-xs text-muted-foreground">{t("In magazzino non ne resta: prima va segnato un rientro.")}</p>
+          )}
           {cantieri.length === 0 && (
             <p className="text-xs text-muted-foreground">{t("Non risulti su nessun cantiere aperto: montaggi e rientri li segna l'ufficio.")}</p>
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          <Bottone
-            icona={User}
-            testo={m.con_me && m.dove === "persona" ? t("Ce l'ho io") : t("Lo prendo io")}
-            attivo={m.con_me && m.dove === "persona"}
-            disabled={!utilizzabile || azione.isPending || !esito.ho_profilo || (m.con_me && m.dove === "persona")}
-            onClick={() => esegui({ mezzoId: m.id, azione: "prendo" })}
-          />
-          <Bottone
-            icona={HardHat}
-            testo={t("Lo lascio in cantiere")}
-            disabled={azione.isPending || cantieri.length === 0}
-            onClick={() =>
-              cantieri.length === 1
-                ? esegui({ mezzoId: m.id, azione: "cantiere", orderId: cantieri[0].id })
-                : setScelta({ tipo: "cantiere" })
-            }
-          />
-          <Bottone
-            icona={Truck}
-            testo={t("Lo carico sul furgone")}
-            disabled={azione.isPending || veicoli.length === 0}
-            onClick={() =>
-              veicoli.length === 1
-                ? esegui({ mezzoId: m.id, azione: "carico_su", suMezzoId: veicoli[0].id })
-                : setScelta({ tipo: "furgone" })
-            }
-          />
-          <Bottone
-            icona={PackageCheck}
-            testo={t("Riportato in magazzino")}
-            attivo={m.dove === "magazzino"}
-            disabled={azione.isPending || m.dove === "magazzino"}
-            onClick={() => esegui({ mezzoId: m.id, azione: "magazzino" })}
-          />
+        <div className="space-y-2">
+          {/* La cosa che si fa quasi sempre, da sola e grande; le altre sotto, ognuna con una riga che la spiega. */}
+          {principale && (
+            <Button className="h-14 w-full gap-2 text-base font-semibold" onClick={principale.onClick} disabled={azione.isPending}>
+              <principale.icona className="h-5 w-5" aria-hidden="true" />{principale.testo}
+            </Button>
+          )}
+          <ul className="divide-y overflow-hidden rounded-xl border bg-background">
+            {altre.map((x) => (
+              <li key={x.testo}>
+                <button type="button" aria-label={x.testo} onClick={x.onClick} disabled={azione.isPending || !!x.perche}
+                  className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted disabled:hover:bg-transparent">
+                  <x.icona className={cn("h-5 w-5 shrink-0", x.perche ? "text-muted-foreground/60" : "text-primary")} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-[15px] font-semibold", x.perche && "text-muted-foreground")}>{x.testo}</span>
+                    <span className="block text-xs text-muted-foreground">{x.perche ?? x.spiega}</span>
+                  </span>
+                  {!x.perche && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       {/* Problemi: chi l'ha appena letto può segnalarlo anche se non è suo. */}
-      <div className={cn("grid gap-2", !m.veicolo && !aQuantita ? "grid-cols-2" : "grid-cols-1")}>
-        <button
-          type="button"
-          onClick={() => setSegnala(true)}
-          disabled={azione.isPending}
-          className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-dashed px-2 text-center text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-        >
-          <Wrench className="h-4 w-4 shrink-0" />{t("È rotto o danneggiato")}
-        </button>
-        {!m.veicolo && !aQuantita && (
-          <button
-            type="button"
-            onClick={() => setScelta({ tipo: "smarrito" })}
-            disabled={azione.isPending}
-            className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-dashed px-2 text-center text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-          >
-            <PackageSearch className="h-4 w-4 shrink-0" />{t("Non lo trovo")}
+      <section className="space-y-2" aria-labelledby="campo-problema">
+        <h2 id="campo-problema" className="text-sm font-semibold">{t("C'è un problema?")}</h2>
+        <div className={cn("grid gap-2", !m.veicolo && !aQuantita ? "grid-cols-2" : "grid-cols-1")}>
+          <button type="button" onClick={() => setSegnala(true)} disabled={azione.isPending} className={PROBLEMA}>
+            <Wrench className="h-5 w-5 shrink-0" aria-hidden="true" />{t("È rotto o danneggiato")}
           </button>
-        )}
-      </div>
+          {!m.veicolo && !aQuantita && (
+            <button type="button" onClick={() => setScelta({ tipo: "smarrito" })} disabled={azione.isPending} className={PROBLEMA}>
+              <PackageSearch className="h-5 w-5 shrink-0" aria-hidden="true" />{t("Non lo trovo")}
+            </button>
+          )}
+        </div>
+      </section>
 
       {azione.isPending && (
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Segno…")}</p>
@@ -336,25 +357,6 @@ export default function CampoAttrezzo() {
         />
       )}
     </div>
-  );
-}
-
-function Bottone({ icona: Icona, testo, onClick, disabled, attivo }: {
-  icona: typeof User; testo: string; onClick: () => void; disabled?: boolean; attivo?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        "flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-3 text-center text-sm font-semibold transition-colors disabled:opacity-50",
-        attivo ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "bg-background hover:bg-muted",
-      )}
-    >
-      <Icona className="h-5 w-5" aria-hidden="true" />
-      {testo}
-    </button>
   );
 }
 
