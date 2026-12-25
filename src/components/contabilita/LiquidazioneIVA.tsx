@@ -42,13 +42,13 @@ export function LiquidazioneIVA({
             : t("Calcola prospetto")}
       </Button>
       {error && (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">
+        <p role="alert" className="rounded-lg bg-orange-50 p-3 text-sm">
           {error}
         </p>
       )}
       {r && (
         <>
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm">
             <strong>
               {t("Da verificare con il commercialista, non è un importo da versare.")}
             </strong>

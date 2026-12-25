@@ -130,7 +130,7 @@ export function RimanenzeFineAnno({ companyId, anno, chiuso }: { companyId: stri
       </TabellaContabile>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {a.da_aggiornare ? <strong className="text-amber-700">{t("Da aggiornare: i valori di oggi non sono quelli registrati. Premi «Registra».")}</strong>
+          {a.da_aggiornare ? <strong className="text-orange-700">{t("Da aggiornare: i valori di oggi non sono quelli registrati. Premi «Registra».")}</strong>
             : a.registrata ? t("Registrate: se cambi un valore, la scrittura si storna e si rifà.") : t("Non ancora registrate.")}
           {" "}{t("La scrittura chiude le iniziali e apre le finali sulla variazione del conto economico.")}
         </p>

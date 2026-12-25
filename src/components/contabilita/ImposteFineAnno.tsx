@@ -99,7 +99,7 @@ export function ImposteFineAnno({ companyId, anno, chiuso }: { companyId: string
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {e.da_aggiornare ? <strong className="text-amber-700">{tr("Da aggiornare: gli importi o gli acconti sono cambiati dopo la registrazione.")} </strong>
+          {e.da_aggiornare ? <strong className="text-orange-700">{tr("Da aggiornare: gli importi o gli acconti sono cambiati dopo la registrazione.")} </strong>
             : e.registrata ? `${tr("Registrate.")} ` : `${tr("Non ancora registrate.")} `}
           {totale > 0 ? (totale >= e.acconti
             ? tr("Saldo da versare: {valore}.", { valore: euro(totale - e.acconti) })

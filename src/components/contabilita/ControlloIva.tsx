@@ -14,7 +14,7 @@ function Segno({ passo, numero }: { passo: PassoIva; numero: number }) {
   const t = useT();
   const base = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold";
   if (passo.stato === "fatto") return <span className={`${base} bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300`} aria-label={t("fatto")}><Check className="h-3.5 w-3.5" /></span>;
-  if (passo.stato === "avviso") return <span className={`${base} bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300`} aria-label={t("da guardare")}><AlertTriangle className="h-3.5 w-3.5" /></span>;
+  if (passo.stato === "avviso") return <span className={`${base} bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300`} aria-label={t("da guardare")}><AlertTriangle className="h-3.5 w-3.5" /></span>;
   if (passo.stato === "in_attesa") return <span className={`${base} bg-muted text-muted-foreground`} aria-label={t("in attesa")}><Circle className="h-3 w-3" /></span>;
   return <span className={`${base} bg-primary text-primary-foreground`} aria-label={t("da fare")}>{numero}</span>;
 }

@@ -102,7 +102,7 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
       </div>
 
       {mancanti.length > 0 && (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+        <div role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm">
           <strong>{t("Per preparare la LIPE")}</strong> · {mancanti.map((m) => t(m)).join(" · ")}.
         </div>
       )}
@@ -112,7 +112,7 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
         </p>
       )}
       {v.attivita_separate && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm">
+        <p className="rounded-lg bg-orange-50 p-3 text-sm">
           {t("Contabilità separate per più attività: caso non gestito. Il calcolo si fermerà e lo dirà.")}
         </p>
       )}
