@@ -62,7 +62,7 @@ interface SortableTaskRowProps {
   colonne?: readonly string[];
 }
 
-export const COLONNE_ATTIVITA = ["titolo", "collegamento", "assegnatario", "stato", "priorita", "scadenza", "categoria", "creatore", "note"] as const;
+export const COLONNE_ATTIVITA = ["titolo", "scadenza", "collegamento", "assegnatario", "stato", "priorita", "categoria", "creatore", "note"] as const;
 
 export function SortableTaskRow({
   branch, readOnly, compact, task, isSelected, scegliendo = false, onToggleSelect, onSelect, onToggleComplete, dragDisabled = false, statusOptions, azioni,
@@ -207,15 +207,15 @@ export function SortableTaskRow({
       </TableCell>
         ),
         collegamento: (
-      <TableCell className={cn("max-w-[210px] truncate whitespace-nowrap text-xs text-muted-foreground",!compact && "hidden xl:table-cell")}>{renderCorrelation()}</TableCell>
+      <TableCell className={cn("max-w-[210px] truncate whitespace-nowrap text-xs text-muted-foreground")}>{renderCorrelation()}</TableCell>
         ),
         categoria: (
-      <TableCell className="hidden whitespace-nowrap text-xs text-muted-foreground xl:table-cell">
+      <TableCell className={cn("whitespace-nowrap text-xs text-muted-foreground", compact && "hidden xl:table-cell")}>
         {TASK_CATEGORY_LABELS[task.category] ? t(TASK_CATEGORY_LABELS[task.category]) : task.category}
       </TableCell>
         ),
-        creatore: <TableCell className="hidden max-w-[180px] truncate text-xs text-muted-foreground xl:table-cell">{creatorName || "—"}</TableCell>,
-        note: <TableCell className="hidden max-w-[320px] truncate text-xs text-muted-foreground xl:table-cell" title={task.notes || undefined}>{task.notes || "—"}</TableCell>,
+        creatore: <TableCell className={cn("max-w-[180px] truncate text-xs text-muted-foreground", compact && "hidden xl:table-cell")}>{creatorName || "—"}</TableCell>,
+        note: <TableCell className={cn("max-w-[320px] truncate text-xs text-muted-foreground", compact && "hidden xl:table-cell")} title={task.notes || undefined}>{task.notes || "—"}</TableCell>,
         priorita: <TableCell onClick={ferma}><CellaPriorita task={task} attivo={!!azioni} cambia={cambia} /></TableCell>,
         scadenza: <TableCell onClick={ferma}><CellaScadenza task={task} statuses={stati} attivo={!!azioni} cambia={cambia} inRiga /></TableCell>,
         stato: <TableCell onClick={ferma}><CellaStato task={task} statuses={stati} attivo={!!azioni} cambia={cambia} /></TableCell>,

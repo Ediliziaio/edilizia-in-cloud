@@ -269,6 +269,7 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
   const periodoScelto = custom ? "custom" : String(days);
   return (
     <section aria-label={t("Registro operativo")} className="space-y-3 pb-12">
+      <p className="flex min-h-7 items-center text-xs text-muted-foreground">{t("Cosa è stato fatto nel gestionale e da chi.")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-32 lg:hidden">
           <select className={selectStyle} aria-label={t("Periodo")} value={periodoScelto} onChange={e => setPeriod(e.target.value)}>
@@ -338,7 +339,7 @@ export default function RegistroGiornata({ companyId, canOpenTeam, canOpenOrders
           </select>
         </div>
         <div className="col-span-2 flex items-center gap-2 sm:contents">
-          <div className="relative min-w-0 flex-1 sm:max-w-80">
+          <div className="relative min-w-0 flex-1 sm:order-first sm:w-72 sm:flex-none">
             <Search aria-hidden className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input type="search" maxLength={100} className="h-9 ps-9 sm:h-8 md:text-xs" aria-label={t("Cerca")} placeholder={t("Persona, oggetto o commessa")} value={text} onChange={e => setText(e.target.value)} />
           </div>
