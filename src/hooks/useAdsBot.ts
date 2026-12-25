@@ -37,12 +37,12 @@ const WELCOME_MESSAGE: AdsBotMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Ciao! Sono AdsBot, il tuo consulente Meta/Google Ads. Posso aiutarti a impostare budget, scegliere il pubblico, leggere le metriche o risolvere errori. Cosa ti serve?",
+    "Ciao! Ti aiuto con la pubblicità: quanto spendere, a chi mostrarla, come leggere i risultati. Cosa ti serve?",
   timestamp: Date.now(),
   suggestions: [
-    "Quanto budget mi serve per iniziare?",
-    "Cosa è il CPL e qual è un valore buono per edilizia?",
-    "Mi consigli una creatività per ristrutturazione bagni?",
+    "Con quanto conviene partire?",
+    "Quanto dovrebbe costarmi un contatto?",
+    "Che foto uso per vendere bagni?",
   ],
 };
 

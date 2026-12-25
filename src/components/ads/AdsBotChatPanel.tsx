@@ -1,8 +1,8 @@
 /**
- * AdsBotChatPanel — pannello chat AdsBot flottante per il modulo Pubblicità.
+ * AdsBotChatPanel — il consulente della Pubblicità.
  *
  * Patterns:
- *   • Pulsante FAB in basso a destra (collassato per default)
+ *   • Si apre da «Chiedi un consiglio» nella testata: la bolla copriva i pulsanti delle campagne (25/12/2026)
  *   • Espande in card 380x560px con chat history scrollable + textarea
  *   • Quick suggestions cliccabili
  *   • Action buttons (apri wizard / apri settings)
@@ -13,7 +13,6 @@ import { useNavigate } from "react-router-dom";
 import {
   Bot,
   Send,
-  Sparkles,
   Trash2,
   X,
   Loader2,
@@ -22,7 +21,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAdsBot, type AdsBotContext } from "@/hooks/useAdsBot";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -30,12 +28,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 interface Props {
   companyId: string | undefined;
   context?: AdsBotContext;
+  aperto: boolean;
+  onAperto: (aperto: boolean) => void;
 }
 
-export function AdsBotChatPanel({ companyId, context }: Props) {
+export function AdsBotChatPanel({ companyId, context, aperto: isOpen, onAperto: setIsOpen }: Props) {
   const t = useT();
   const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -79,7 +78,7 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
       return;
     }
     if (action.type === "open_wizard") {
-      navigate("/azienda/marketing/pubblicita?mode=create");
+      navigate("/azienda/marketing/pubblicita?mode=guidata");
       setIsOpen(false);
     } else if (action.type === "open_settings") {
       navigate("/azienda/marketing/pubblicita?tab=impostazioni");
@@ -89,48 +88,19 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
 
   if (!companyId) return null;
 
-  // Unread indicator: se ci sono nuovi messaggi assistant dopo l'ultima apertura
-  const lastMsg = messages[messages.length - 1];
-  const hasNew = lastMsg?.role === "assistant" && lastMsg.id !== "welcome";
-
   return (
     <>
-      {/* FAB — impilato SOPRA la bolla di Silvio (che vive a bottom-5 right-5):
-          prima erano nello stesso punto e Silvio copriva AdsBot. Più piccolo
-          per non affollare l'angolo. */}
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          aria-label={t("Apri AdsBot")}
-          title={t("AdsBot — consulente campagne")}
-          // Telefono: niente seconda bolla sopra l'elenco, l'assistente è Silvio nella barra in basso.
-          className="fixed bottom-24 right-6 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 to-orange-600 text-white shadow-lg transition-transform hover:scale-105 active:scale-95 max-sm:hidden"
-        >
-          <Bot className="h-6 w-6" />
-          {hasNew && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-amber-400" />
-            </span>
-          )}
-        </button>
-      )}
-
       {/* PANEL */}
       {isOpen && (
-        <Card className="fixed bottom-5 right-5 z-40 flex h-[560px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden border-orange-200 shadow-2xl">
+        <Card className="fixed bottom-5 right-5 z-40 flex h-[560px] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden shadow-lg">
           {/* Header */}
-          <div className="flex items-center justify-between border-b bg-gradient-to-r from-orange-500 to-orange-600 px-3 py-2.5 text-white">
+          <div className="flex items-center justify-between border-b px-3 py-2.5">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
                 <Bot className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-sm font-semibold leading-tight">AdsBot</p>
-                <p className="text-[10px] leading-tight opacity-80">
-                  {t("Consulente Meta · Google Ads")}
-                </p>
+                <p className="text-sm font-semibold leading-tight">{t("Consulente pubblicità")}</p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -138,7 +108,7 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
                 size="icon"
                 variant="ghost"
                 aria-label={t("Pulisci conversazione")}
-                className="h-7 w-7 text-white hover:bg-white/20"
+                className="h-8 w-8"
                 onClick={() => {
                   if (confirm(t("Vuoi davvero cancellare tutta la conversazione?"))) clear();
                 }}
@@ -148,8 +118,8 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label={t("Chiudi AdsBot")}
-                className="h-7 w-7 text-white hover:bg-white/20"
+                aria-label={t("Chiudi")}
+                className="h-8 w-8"
                 onClick={() => setIsOpen(false)}
               >
                 <X className="h-4 w-4" />
@@ -160,13 +130,13 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
           {/* Messages */}
           <div
             ref={scrollRef}
-            className="flex-1 overflow-y-auto bg-slate-50/40 p-3"
+            className="flex-1 overflow-y-auto bg-muted/30 p-3"
           >
             {messages.length === 0 ? (
               <div className="flex h-full items-center justify-center text-center">
                 <div>
-                  <MessageSquare className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-                  <p className="text-sm text-slate-500">{t("Chiedi qualsiasi cosa su Meta/Google Ads")}</p>
+                  <MessageSquare className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">{t("Chiedi quello che vuoi sulla pubblicità")}</p>
                 </div>
               </div>
             ) : (
@@ -183,9 +153,9 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
                   />
                 ))}
                 {isLoading && (
-                  <div className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-xs text-slate-500 shadow-sm">
+                  <div className="flex items-center gap-2 rounded-2xl bg-card px-3 py-2 text-xs text-muted-foreground">
                     <Loader2 className="h-3 w-3 animate-spin" />
-                    {t("AdsBot sta pensando...")}
+                    {t("Sto pensando…")}
                   </div>
                 )}
               </div>
@@ -193,7 +163,7 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
           </div>
 
           {/* Input */}
-          <div className="border-t bg-white p-2">
+          <div className="border-t p-2">
             <div className="flex items-end gap-2">
               <Textarea
                 ref={textareaRef}
@@ -203,14 +173,14 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
                 placeholder={t("Chiedi consigli, spiegazioni, errori...")}
                 rows={1}
                 disabled={isLoading}
-                className="min-h-[40px] resize-none border-slate-200 text-sm"
+                className="min-h-[40px] resize-none text-sm"
               />
               <Button
                 onClick={handleSend}
                 disabled={!input.trim() || isLoading}
                 size="icon"
                 aria-label={t("Invia")}
-                className="shrink-0 bg-orange-500 hover:bg-orange-600"
+                className="shrink-0"
               >
                 {isLoading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -219,8 +189,8 @@ export function AdsBotChatPanel({ companyId, context }: Props) {
                 )}
               </Button>
             </div>
-            <p className="mt-1 text-[10px] text-muted-foreground">
-              {t("Premi Enter per inviare · Shift+Enter per andare a capo")}
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("Invio per mandare, Maiuscole+Invio per andare a capo")}
             </p>
           </div>
         </Card>
@@ -238,7 +208,6 @@ function MessageBubble({
   onSuggestionClick: (text: string) => void;
   onActionClick: (action: { type: string; url?: string }) => void;
 }) {
-  const t = useT();
   const isUser = message.role === "user";
   return (
     <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
@@ -250,18 +219,12 @@ function MessageBubble({
       >
         <div
           className={cn(
-            "rounded-2xl px-3 py-2 text-sm leading-relaxed shadow-sm",
+            "rounded-2xl px-3 py-2 text-sm leading-relaxed",
             isUser
               ? "rounded-tr-sm bg-orange-500 text-white"
-              : "rounded-tl-sm border bg-white text-slate-900",
+              : "rounded-tl-sm border bg-card",
           )}
         >
-          {!isUser && (
-            <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase text-orange-600">
-              <Sparkles className="h-3 w-3" />
-              AdsBot
-            </div>
-          )}
           <p className="whitespace-pre-wrap">{message.content}</p>
         </div>
 
@@ -273,7 +236,7 @@ function MessageBubble({
                 key={i}
                 type="button"
                 onClick={() => onSuggestionClick(s)}
-                className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] text-orange-700 hover:bg-orange-100"
+                className="rounded-full border px-2.5 py-1 text-left text-xs hover:bg-muted"
               >
                 {s}
               </button>
@@ -299,15 +262,5 @@ function MessageBubble({
         )}
       </div>
     </div>
-  );
-}
-
-export function AdsBotInlineBadge() {
-  const t = useT();
-  return (
-    <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">
-      <Bot className="mr-1 h-3 w-3" />
-      {t("AdsBot disponibile")}
-    </Badge>
   );
 }

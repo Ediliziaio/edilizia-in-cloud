@@ -226,7 +226,7 @@ export function MetaTargetingPanel({
       <section className="rounded-2xl border bg-white p-5">
         <header className="mb-3">
           <h3 className="flex items-center gap-2 text-base font-semibold text-slate-950">
-            <Users className="h-4 w-4 text-violet-600" />
+            <Users className="h-4 w-4 text-blue-600" />
             {tr("Età, genere, lingue")}
           </h3>
           <p className="text-xs text-slate-500">
@@ -269,7 +269,7 @@ export function MetaTargetingPanel({
                   onClick={() => onChange({ gender: g })}
                   className={cn(
                     "flex-1 rounded px-2 py-1 text-xs font-medium",
-                    value.gender === g ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-slate-50",
+                    value.gender === g ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-50",
                   )}
                 >
                   {g === "all" ? tr("Tutti") : g === "men" ? tr("Uomini") : tr("Donne")}
@@ -313,14 +313,14 @@ export function MetaTargetingPanel({
         <header className="mb-3 flex items-start justify-between gap-3">
           <div>
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-950">
-              <Search className="h-4 w-4 text-fuchsia-600" />
+              <Search className="h-4 w-4 text-blue-600" />
               {tr("Interessi e comportamenti")}
             </h3>
             <p className="text-xs text-slate-500">
               {tr("Cerca interessi reali da Meta (ristrutturazione, casa, mutuo, fotovoltaico...). Massimo 25.")}
             </p>
           </div>
-          <Badge variant="outline" className="border-fuchsia-200 bg-fuchsia-50 text-[10px] text-fuchsia-700 max-md:text-[11px]">
+          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[10px] text-blue-700 max-md:text-[11px]">
             {tr("{n} inclusi", { n: value.interestTags.length })}
             {value.excludedInterestTags.length > 0 && (
               <>{" "}{tr("· {n} esclusi", { n: value.excludedInterestTags.length })}</>
@@ -394,7 +394,7 @@ export function MetaTargetingPanel({
 
         {!value.placements.automatic && (
           <div className="space-y-4">
-            <Alert className="border-amber-200 bg-amber-50">
+            <Alert className="border-orange-200 bg-orange-50">
               <AlertDescription className="text-xs">
                 {tr("Placement manuali riducono drasticamente il reach. Usali solo se hai dati storici che mostrano performance migliori su uno specifico posizionamento.")}
               </AlertDescription>
@@ -504,7 +504,7 @@ function InterestSearchInput({
       onSelect={onSelect}
       renderItem={(r) => (
         <div className="flex items-center gap-2">
-          <Sparkles className="h-3.5 w-3.5 text-fuchsia-500" />
+          <Sparkles className="h-3.5 w-3.5 text-blue-500" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm text-slate-900">{r.name}</p>
             {r.audience_size_lower && (
@@ -644,7 +644,7 @@ function SearchInput({ placeholder, icon, companyId, adAccountId, type, onSelect
       {open && results.length > 0 && (
         <div className="absolute z-50 mt-1 max-h-72 w-full overflow-auto rounded-md border border-slate-200 bg-white shadow-lg">
           {fallback && (
-            <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] text-amber-800 max-md:text-[11px]">
+            <div className="border-b border-orange-200 bg-orange-50 px-3 py-1.5 text-[10px] text-orange-800 max-md:text-[11px]">
               {t("Catalogo locale (Meta API non connessa). Connetti l'account Meta in Impostazioni per risultati live.")}
             </div>
           )}
@@ -695,7 +695,7 @@ function TagList({
           variant="secondary"
           className={cn(
             "cursor-pointer text-xs",
-            color === "fuchsia" ? "bg-fuchsia-100 text-fuchsia-900 hover:bg-fuchsia-200" : "bg-rose-100 text-rose-900 hover:bg-rose-200",
+            color === "fuchsia" ? "bg-blue-100 text-blue-900 hover:bg-blue-200" : "bg-rose-100 text-rose-900 hover:bg-rose-200",
           )}
           onClick={() => onRemove(t.key)}
         >

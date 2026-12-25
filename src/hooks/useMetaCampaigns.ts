@@ -103,8 +103,9 @@ export function useMetaCampaigns(companyId: string | undefined) {
         }
         return (data ?? []) as MetaCampaignRow[];
       } catch (err) {
-        console.warn("[useMetaCampaigns] errore, fallback localStorage", err);
-        return [];
+        // Un errore resta un errore: un elenco vuoto farebbe credere che non ci siano campagne.
+        console.warn("[useMetaCampaigns] lettura non riuscita", err);
+        throw err;
       }
     },
     enabled: !!companyId,

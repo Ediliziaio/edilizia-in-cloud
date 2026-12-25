@@ -253,7 +253,7 @@ export function QuickStartCampaign({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-950">
-            <Zap className="h-6 w-6 text-yellow-500" />
+            <Zap className="h-6 w-6 text-orange-500" />
             {tr("Quick Start — campagna pronta in 60 secondi")}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -396,7 +396,7 @@ export function QuickStartCampaign({
           {/* 3. ETÀ + GENERE */}
           <div className="grid gap-4 md:grid-cols-2">
             <FieldCard
-              icon={<Users className="h-4 w-4 text-violet-600" />}
+              icon={<Users className="h-4 w-4 text-blue-600" />}
               title={tr("Fascia di età")}
               description={tr("Da {valore} a {valore2} anni", { valore: String(ageRange[0] ?? ""), valore2: String(ageRange[1] ?? "") })}
             >
@@ -419,7 +419,7 @@ export function QuickStartCampaign({
             </FieldCard>
 
             <FieldCard
-              icon={<Users className="h-4 w-4 text-fuchsia-600" />}
+              icon={<Users className="h-4 w-4 text-blue-600" />}
               title={tr("Genere target")}
               description={tr("Di solito 'tutti'. Restringi solo se sei sicuro.")}
             >
@@ -436,7 +436,7 @@ export function QuickStartCampaign({
                     className={cn(
                       "rounded-lg border p-2 text-center text-xs",
                       gender === g.v
-                        ? "border-fuchsia-500 bg-fuchsia-50"
+                        ? "border-blue-500 bg-blue-50"
                         : "border-slate-200 bg-white hover:border-slate-300",
                     )}
                   >
@@ -449,7 +449,7 @@ export function QuickStartCampaign({
 
           {/* 4. OFFERTA */}
           <FieldCard
-            icon={<Sparkles className="h-4 w-4 text-amber-600" />}
+            icon={<Sparkles className="h-4 w-4 text-orange-600" />}
             title={tr("La tua offerta")}
             description={tr("Sconti, detrazioni, garanzie, materiali, tempi. Ingredienti reali per l'AI.")}
           >
@@ -536,8 +536,8 @@ export function QuickStartCampaign({
           </div>
 
           {/* PREVIEW BRIEF */}
-          <div className="rounded-xl border-2 border-dashed border-violet-200 bg-violet-50/30 p-3">
-            <p className="mb-1 text-[10px] font-semibold uppercase text-violet-700 max-md:text-[11px]">
+          <div className="rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/30 p-3">
+            <p className="mb-1 text-[10px] font-semibold uppercase text-blue-700 max-md:text-[11px]">
               {tr("📝 Brief che l'AI riceverà")}
             </p>
             <p className="text-xs leading-relaxed text-slate-700">{consolidatedBrief}</p>
@@ -569,7 +569,7 @@ export function QuickStartCampaign({
             {companyCity && <> · {companyCity}</>}
           </p>
           {!briefValid && (
-            <Badge variant="outline" className="border-amber-300 text-[10px] text-amber-700 max-md:text-[11px]">
+            <Badge variant="outline" className="border-orange-300 text-[10px] text-orange-700 max-md:text-[11px]">
               {mode === "guided" ? tr("Aggiungi zona + offerta") : tr("Almeno 20 char")}
             </Badge>
           )}
@@ -607,7 +607,7 @@ export function QuickStartCampaign({
                 detail={parsed.suggestedCities.join(" · ")}
               />
               <ResultCard
-                icon={<Users className="h-4 w-4 text-violet-600" />}
+                icon={<Users className="h-4 w-4 text-blue-600" />}
                 title={tr("Pubblico")}
                 value={tr("{min}-{max} anni · {genere}", { min: parsed.ageMin, max: parsed.ageMax, genere: parsed.gender === "all" ? tr("tutti") : parsed.gender === "men" ? tr("uomini") : tr("donne") })}
                 detail={tr("Interessi: {elenco}", { elenco: parsed.suggestedInterests.slice(0, 4).join(", ") })}
@@ -623,7 +623,7 @@ export function QuickStartCampaign({
                 <p className="text-sm leading-relaxed text-slate-800">{parsed.copy}</p>
                 {parsed.hooks?.length > 0 && (
                   <div className="mt-2 border-t pt-2">
-                    <p className="text-[9px] font-semibold uppercase text-fuchsia-700 max-md:text-[11px]">{tr("Hook alternativi")}</p>
+                    <p className="text-[9px] font-semibold uppercase text-blue-700 max-md:text-[11px]">{tr("Hook alternativi")}</p>
                     <ul className="text-xs text-slate-600">
                       {parsed.hooks.map((h, i) => <li key={i}>• {h}</li>)}
                     </ul>
@@ -641,7 +641,7 @@ export function QuickStartCampaign({
                     <button onClick={() => setPreviewPlatform("facebook")} className={cn("rounded px-2 py-1", previewPlatform === "facebook" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
                       <Facebook className="h-3 w-3" />
                     </button>
-                    <button onClick={() => setPreviewPlatform("instagram")} className={cn("rounded px-2 py-1", previewPlatform === "instagram" ? "bg-fuchsia-100 text-fuchsia-700" : "text-slate-500")}>
+                    <button onClick={() => setPreviewPlatform("instagram")} className={cn("rounded px-2 py-1", previewPlatform === "instagram" ? "bg-blue-100 text-blue-700" : "text-slate-500")}>
                       <Instagram className="h-3 w-3" />
                     </button>
                   </div>
@@ -738,7 +738,7 @@ function FacebookPreview({ companyName, copy, hook, cta }: { companyName?: strin
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white text-xs">
       <div className="flex items-center gap-2 p-2">
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-violet-500 text-[10px] font-bold text-white max-md:text-[11px]">
+        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-500 text-[10px] font-bold text-white max-md:text-[11px]">
           {name.slice(0, 2).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
@@ -750,7 +750,7 @@ function FacebookPreview({ companyName, copy, hook, cta }: { companyName?: strin
         {hook && <p className="mb-1 text-[11px] font-semibold text-slate-900">{hook}</p>}
         <p className="text-[10px] leading-snug text-slate-700 line-clamp-3 max-md:text-[11px]">{copy}</p>
       </div>
-      <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-blue-100 via-violet-50 to-amber-50">
+      <div className="flex aspect-video items-center justify-center bg-gradient-to-br from-blue-100 via-blue-50 to-orange-50">
         <p className="text-[10px] text-slate-400 max-md:text-[11px]">{t("🖼️ Immagine")}</p>
       </div>
       <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-3 py-2">
@@ -768,13 +768,13 @@ function InstagramPreview({ companyName, copy, hook, cta }: { companyName?: stri
   const t = useT();
   const name = companyName ?? "La Tua Azienda";
   return (
-    <div className="relative mx-auto aspect-[9/16] w-44 overflow-hidden rounded-xl border-2 border-fuchsia-200 bg-gradient-to-b from-fuchsia-100 via-purple-50 to-amber-50">
+    <div className="relative mx-auto aspect-[9/16] w-44 overflow-hidden rounded-xl border-2 border-blue-200 bg-gradient-to-b from-blue-100 via-blue-50 to-orange-50">
       <div className="absolute left-2 right-2 top-2 z-10">
         <div className="mb-1 flex gap-0.5">
           <div className="h-0.5 flex-1 rounded-full bg-white" />
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-amber-400 text-[9px] font-bold text-white max-md:text-[11px]">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-orange-400 text-[9px] font-bold text-white max-md:text-[11px]">
             {name.slice(0, 1).toUpperCase()}
           </div>
           <p className="text-[10px] font-semibold text-white drop-shadow max-md:text-[11px]">{name}</p>

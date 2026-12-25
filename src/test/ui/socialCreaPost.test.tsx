@@ -177,4 +177,28 @@ describe("Crea post", () => {
     await waitFor(() => expect(scenario.addPost).toHaveBeenCalledTimes(1));
   });
 
+
+  it("chiusa la pagina a metà, il post torna com'era: testo, hashtag, giorno e ora", () => {
+    scenario.stato = PRONTE;
+    const prima = monta();
+    fireEvent.change(screen.getByLabelText("Testo del post"), { target: { value: "Cappotto finito a Lecco" } });
+    fireEvent.click(piattaforma("Instagram"));
+    fireEvent.click(screen.getByRole("button", { name: /^Programma$/ }));
+    fireEvent.change(screen.getByLabelText("Giorno di pubblicazione"), { target: { value: "2030-05-10" } });
+    prima.unmount();
+    monta();
+    expect(screen.getByText("Abbiamo ripreso il post che stavi scrivendo.")).toBeInTheDocument();
+    expect((screen.getByLabelText("Testo del post") as HTMLTextAreaElement).value).toBe("Cappotto finito a Lecco");
+    expect(piattaforma("Instagram").getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByDisplayValue("2030-05-10")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ricomincia da capo" }));
+    expect((screen.getByLabelText("Testo del post") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("aperto e mai toccato non lascia nessuna bozza", () => {
+    scenario.stato = PRONTE;
+    monta().unmount();
+    monta();
+    expect(screen.queryByText("Abbiamo ripreso il post che stavi scrivendo.")).toBeNull();
+  });
 });

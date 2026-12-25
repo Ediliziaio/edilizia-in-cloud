@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface MetaInsightDay {
   date_start: string;
@@ -45,6 +46,7 @@ export function useMetaInsights(opts: {
 }) {
   const { companyId, campaignId, daysBack = 30 } = opts;
   const qc = useQueryClient();
+  const t = useT();
 
   const fromDate = useMemo(() => {
     const d = new Date();
@@ -123,19 +125,20 @@ export function useMetaInsights(opts: {
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["meta-insights", companyId] });
+      void qc.invalidateQueries({ queryKey: ["numeri-inserzioni"] });
       if (data) {
         const errs = data.errors?.length ?? 0;
         if (errs > 0) {
-          toast.warning(`Sync parziale: ${data.insights_rows_written} righe (${errs} errori)`);
+          toast.warning(t("Aggiornati solo in parte: Facebook non ha dato tutti i numeri."));
         } else {
-          toast.success(`Sync completato: ${data.insights_rows_written} righe`);
+          toast.success(t("Numeri aggiornati"));
         }
       } else {
-        toast.success("Sync avviato");
+        toast.success(t("Aggiornamento avviato"));
       }
     },
     onError: (err) => {
-      toast.error("Sync fallito", { description: String((err as Error).message ?? err) });
+      toast.error(t("I numeri non si sono aggiornati"), { description: String((err as Error).message ?? err) });
     },
   });
 
