@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo, useState } from "react";
 import { StatGrafico, TESTO_ASSE, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
@@ -100,11 +101,11 @@ export function CallCenterTrendChart({ data, isLoading }: Props) {
         </CardHeader>
         <CardContent>
           {data.length > 0 && statGiorni && (
-            <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
+            <FasciaNumeri className="mb-3">
               <StatGrafico etichetta={t("Giorno con più chiamate")} valore={String(statGiorni.migliore.nr_chiamate)} nota={`${statGiorni.migliore.giorno_settimana} ${statGiorni.migliore.giorno_label}`} />
               <StatGrafico etichetta={t("Chiamate al giorno")} valore={statGiorni.media.toLocaleString(intlCampo())} nota={t("media su {attivi} giorni con chiamate", { attivi: statGiorni.attivi })} />
               <StatGrafico etichetta={t("Risposte ogni 100 chiamate")} valore={testoPercento(statGiorni.tasso, intlCampo())} nota={t("chiamate con risposta sul totale delle chiamate")} tono={statGiorni.tasso == null ? "neutro" : statGiorni.tasso >= 40 ? "buono" : "cattivo"} />
-            </div>
+            </FasciaNumeri>
           )}
           {data.length === 0 ? (
             <p className="text-center text-muted-foreground py-10">{t("Nessun dato disponibile")}</p>

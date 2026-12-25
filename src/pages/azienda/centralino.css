@@ -12,7 +12,6 @@
 .centralino-vetro[data-colore="arancio"] { --numero: rgb(var(--brand-orange-700, 181 74 8)); }
 .dark .centralino-vetro[data-colore="arancio"] { --numero: rgb(var(--brand-orange-300, 255 178 122)); }
 /* Contatori di «Da gestire»: sono anche i filtri dell'elenco. */
-.centralino-contatori { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 0.5rem; }
 .centralino button:focus-visible, .centralino a:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }
 
 .centralino [data-tono="arancio"] { --fondo: rgb(var(--brand-orange-50, 255 245 234)); --bordo: rgb(var(--brand-orange-200, 244 211 174)); --testo: rgb(var(--brand-orange-700, 181 74 8)); --forte: rgb(var(--brand-accent, 224 106 22)); }
@@ -72,7 +71,6 @@ a.centralino-riga:hover, .centralino-riga-chiamata:hover { background: hsl(var(-
   .centralino .eic-workspace-header { padding-block: 0.4rem; }
   .centralino .centralino-chi > button { min-height: 0 !important; }
   .centralino-riga-chiamata .centralino-chi > span { display: none; }
-  .centralino-contatori { gap: 0.35rem; }
   .centralino-riga { padding-inline: 0.7rem 0.5rem; column-gap: 0.5rem; }
   .centralino-riga-richiamo > .centralino-nota { grid-column: 2 / 4; }
   .centralino-riga-richiamo > .centralino-azioni { grid-column: 1 / 4; grid-row: 3; }

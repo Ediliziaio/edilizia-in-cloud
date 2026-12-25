@@ -9,6 +9,7 @@
  * non quadra, come il Rating.
  */
 
+import { Dato, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useQuery } from "@tanstack/react-query";
@@ -176,7 +177,7 @@ export function TabIndiciAvanzati({ anno }: Props) {
             </p>
           </CardHeader>
           <CardContent>
-            <StrisciaNumeri fuori="rounded-lg" className="grid-cols-2 lg:grid-cols-4">
+            <StrisciaNumeri>
               <BoxImposta titolo="IRES" valore={imp.data.ires.imposta}
                 nota={t("Base {base_imponibile} × {aliquota}", { base_imponibile: formatCurrency(imp.data.ires.base_imponibile), aliquota: formatPct(imp.data.ires.aliquota) })} />
               <BoxImposta titolo="IRAP" valore={imp.data.irap.imposta}
@@ -202,69 +203,42 @@ export function TabIndiciAvanzati({ anno }: Props) {
           </p>
         </CardHeader>
         <CardContent>
-          <StrisciaNumeri fuori="rounded-lg" className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-            <BoxGiorni
-              titolo={t("Giorni medi di incasso")}
-              sigla="DSO"
-              giorni={rot.dso}
-              giudizio={giudizioDso(rot.dso)}
+          <StrisciaNumeri>
+            <BoxGiorni titolo={t("Giorni medi di incasso")} sigla="DSO" giorni={rot.dso} giudizio={giudizioDso(rot.dso)} soglie="Fino a 60 giorni bene · oltre 90 critico" />
+            <BoxGiorni titolo={t("Giorni medi di pagamento")} sigla="DPO" giorni={rot.dpo} giudizio={giudizioDpo(rot.dpo)} soglie="Da 60 giorni in su bene · sotto 30 paghi troppo presto" />
+            <BoxGiorni titolo={t("Giorni medi di magazzino")} sigla="DSI" giorni={rot.dsi} giudizio={giudizioDsi(rot.dsi)} soglie="Fino a 60 giorni bene · oltre 120 materiale fermo" />
+            <Dato nome={t("Ciclo del circolante (CCC)")} valore={formatGiorni(rot.ccc)} nota={<Stato tono={TONO[giudizioCcc(rot.ccc)]}>{t(TESTO_GIUDIZIO[giudizioCcc(rot.ccc)])}</Stato>}
+              spiega={t("Incasso + magazzino − pagamento: i giorni in cui anticipi tu i soldi.")} />
+          </StrisciaNumeri>
+          <div className="mt-3 grid gap-x-6 gap-y-3 text-[11px] text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+            <CalcoloGiorni sigla="DSO" soglie="Fino a 60 giorni bene · oltre 90 critico"
               righe={[
                 ["Crediti verso clienti", rotRpc.crediti_clienti],
                 rotRpc.ricavi_iva_compresa != null ? ["Ricavi del periodo, IVA compresa", rotRpc.ricavi_iva_compresa] : ["Ricavi del periodo", rotRpc.ricavi],
-              ]}
-              soglie="Fino a 60 giorni bene · oltre 90 critico"
-            />
-            <BoxGiorni
-              titolo={t("Giorni medi di pagamento")}
-              sigla="DPO"
-              giorni={rot.dpo}
-              giudizio={giudizioDpo(rot.dpo)}
+              ]} />
+            <CalcoloGiorni sigla="DPO" soglie="Da 60 giorni in su bene · sotto 30 paghi troppo presto" motivo={rot.dpo === null ? rot.motivoDpo : null}
               righe={[
                 [rotRpc.debiti_fornitori_fonte === "scadenzario" ? "Debiti fornitori (scadenzario)" : "Debiti verso fornitori", rotRpc.debiti_fornitori],
                 rotRpc.acquisti_iva_compresa != null ? ["Acquisti del periodo, IVA compresa", rotRpc.acquisti_iva_compresa] : ["Acquisti del periodo", rotRpc.acquisti],
-              ]}
-              soglie="Da 60 giorni in su bene · sotto 30 paghi troppo presto"
-              motivo={rot.motivoDpo}
-            />
-            <BoxGiorni
-              titolo={t("Giorni medi di magazzino")}
-              sigla="DSI"
-              giorni={rot.dsi}
-              giudizio={giudizioDsi(rot.dsi)}
+              ]} />
+            <CalcoloGiorni sigla="DSI" soglie="Fino a 60 giorni bene · oltre 120 materiale fermo" motivo={rot.dsi === null ? "Nessun costo del venduto nel periodo." : null}
               righe={[
                 ["Rimanenze", rotRpc.rimanenze],
                 ["Costo del venduto", rotRpc.costo_venduto],
-              ]}
-              soglie="Fino a 60 giorni bene · oltre 120 materiale fermo"
-              motivo={rot.dsi === null ? "Nessun costo del venduto nel periodo." : null}
-            />
-            <div className="px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium">{t("Ciclo del circolante (CCC)")}</p>
-                </div>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{formatGiorni(rot.ccc)}</p>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {t("Incasso + magazzino − pagamento: i giorni in cui anticipi tu i soldi.")}
-                </p>
-                {rot.ccc !== null && rot.ccc > 0 && (
-                  <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">{t("Il capitale gira {valore} volte l'anno.", { valore: formatNumero(365 / rot.ccc, 1) })}</p>
-                )}
-                {rot.ccc === null && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {t("Non calcolabile senza i giorni di pagamento.")}
-                  </p>
-                )}
-                {giorniPosa.isError && (
-                  <button className="mt-1 text-xs underline" type="button" onClick={() => void giorniPosa.refetch()}>
-                    {t("Durata dei lavori non disponibile. Riprova")}
-                  </button>
-                )}
-                {giorniPosa.data && (
-                  <p className="mt-1 text-[11px] text-muted-foreground">{t("Ultimi 12 mesi · {n} commesse chiuse · durata media dei lavori {media} giorni", { media: String(giorniPosa.data.media ?? ""), n: String(giorniPosa.data.n ?? "") })}</p>
-                )}
-                <Stato className="mt-2" tono={TONO[giudizioCcc(rot.ccc)]}>{t(TESTO_GIUDIZIO[giudizioCcc(rot.ccc)])}</Stato>
+              ]} />
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">CCC</p>
+              <p>{t("Incasso + magazzino − pagamento: i giorni in cui anticipi tu i soldi.")}</p>
+              {rot.ccc !== null && rot.ccc > 0 && <p className="tabular-nums">{t("Il capitale gira {valore} volte l'anno.", { valore: formatNumero(365 / rot.ccc, 1) })}</p>}
+              {rot.ccc === null && <p>{t("Non calcolabile senza i giorni di pagamento.")}</p>}
+              {giorniPosa.isError && (
+                <button className="text-xs underline" type="button" onClick={() => void giorniPosa.refetch()}>
+                  {t("Durata dei lavori non disponibile. Riprova")}
+                </button>
+              )}
+              {giorniPosa.data && <p>{t("Ultimi 12 mesi · {n} commesse chiuse · durata media dei lavori {media} giorni", { media: String(giorniPosa.data.media ?? ""), n: String(giorniPosa.data.n ?? "") })}</p>}
             </div>
-          </StrisciaNumeri>
+          </div>
         </CardContent>
       </Card>
 
@@ -387,45 +361,28 @@ export function TabIndiciAvanzati({ anno }: Props) {
 function BoxImposta({ titolo, valore, nota, testo }: {
   titolo: string; valore: number; nota: string; testo?: string;
 }) {
-  return (
-    <div className="px-4 py-3">
-        <p className="text-xs font-medium text-muted-foreground">{titolo}</p>
-        <p className={cn("mt-1 text-lg font-semibold tabular-nums", testo)}>{formatCurrency(valore)}</p>
-        <p className="mt-1 text-[11px] text-muted-foreground">{nota}</p>
-    </div>
-  );
+  return <Dato nome={titolo} valore={formatCurrency(valore)} nota={nota} tono={tonoDaClasse(testo)} />;
 }
 
-function BoxGiorni({
-  titolo, sigla, giorni, giudizio, righe, soglie, motivo,
-}: {
-  titolo: string;
-  sigla: string;
-  giorni: number | null;
-  giudizio: Giudizio;
-  righe: [string, number | null | undefined][];
-  soglie: string;
-  motivo?: string | null;
+function BoxGiorni({ titolo, sigla, giorni, giudizio, soglie }: {
+  titolo: string; sigla: string; giorni: number | null; giudizio: Giudizio; soglie: string;
+}) {
+  const t = useT();
+  return <Dato nome={`${titolo} (${sigla})`} valore={giorni === null ? "—" : formatGiorni(giorni)} spiega={t(soglie)}
+    nota={<Stato tono={TONO[giudizio]}>{t(TESTO_GIUDIZIO[giudizio])}</Stato>} />;
+}
+
+/** Da dove viene ciascun numero di giorni: sotto la fascia, una colonna per voce. */
+function CalcoloGiorni({ sigla, righe, soglie, motivo }: {
+  sigla: string; righe: [string, number | null | undefined][]; soglie: string; motivo?: string | null;
 }) {
   const t = useT();
   return (
-    <div className="px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-medium">
-            {titolo} <span className="text-muted-foreground">({sigla})</span>
-          </p>
-        </div>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">{giorni === null ? "—" : formatGiorni(giorni)}</p>
-        {giorni === null && motivo && <p className="mt-1 text-[11px] text-muted-foreground">{t(motivo)}</p>}
-        <p className="mt-2 text-[11px] text-muted-foreground">
-          {righe.map(([l, v]) => (
-            <span key={l} className="block">
-              {t(l)}: <span className="font-medium tabular-nums">{formatCurrency(Number(v ?? 0))}</span>
-            </span>
-          ))}
-        </p>
-        <p className="mt-1 text-[11px] text-muted-foreground">{t(soglie)}</p>
-        <Stato className="mt-2" tono={TONO[giudizio]}>{t(TESTO_GIUDIZIO[giudizio])}</Stato>
+    <div className="space-y-1">
+      <p className="font-medium text-foreground">{sigla}</p>
+      {motivo && <p>{t(motivo)}</p>}
+      {righe.map(([l, v]) => <p key={l}>{t(l)}: <span className="font-medium tabular-nums">{formatCurrency(Number(v ?? 0))}</span></p>)}
+      <p>{t(soglie)}</p>
     </div>
   );
 }

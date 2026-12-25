@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import type { ComponentType } from "react";
 import {
   AlertTriangle,
@@ -75,12 +76,12 @@ export function VendorOperationalDiagnosis({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-3 md:grid-cols-4">
+          <FasciaNumeri>
             <LoadingTile label={t("Opportunità senza prossimo step o ferme")} />
             <LoadingTile label={t("Copertura pipeline")} />
             <LoadingTile label={t("Appuntamenti senza esito")} />
             <LoadingTile label={t("Controllo integrazione CRM")} />
-          </div>
+          </FasciaNumeri>
           <div className="grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
             <div className="rounded-lg border bg-card p-4">
               <h3 className="mb-3 text-sm font-semibold text-foreground">{t("Azioni consigliate")}</h3>
@@ -134,7 +135,7 @@ export function VendorOperationalDiagnosis({
       </CardHeader>
 
       <CardContent className="space-y-4 max-sm:space-y-2 max-sm:p-3 max-sm:pt-0">
-        <div className="grid gap-3 md:grid-cols-4 max-sm:grid-cols-2 max-sm:gap-2">
+        <FasciaNumeri>
           <DiagnosisTile
             icon={Route}
             label={t("Opportunità senza prossimo step o ferme")}
@@ -163,7 +164,7 @@ export function VendorOperationalDiagnosis({
             detail={integrationDetail}
             severity={diagnosis.integrationIssues > 0 ? "warning" : "good"}
           />
-        </div>
+        </FasciaNumeri>
 
         <div className="grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
           <div className="rounded-lg border bg-card p-4 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
@@ -236,27 +237,11 @@ function DiagnosisTile({
   detail: string;
   severity: VendorDiagnosisSeverity;
 }) {
-  const style = SEVERITY_STYLES[severity];
-  return (
-    <div className="rounded-lg border bg-card p-3 max-sm:min-w-0 max-sm:px-2.5 max-sm:py-2">
-      <div className="mb-2 flex items-center justify-between gap-2 max-sm:mb-0.5">
-        <p className="text-xs font-medium uppercase text-muted-foreground max-sm:line-clamp-2 max-sm:text-[11px] max-sm:normal-case max-sm:leading-tight">{label}</p>
-        <Icon className={cn("h-4 w-4 max-sm:hidden", style.icon)} />
-      </div>
-      <p className="text-xl font-semibold text-foreground max-sm:truncate max-sm:text-base">{value}</p>
-      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground max-sm:hidden">{detail}</p>
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} nota={detail} spiega={detail} tono={severity === "critical" ? "urgente" : severity === "warning" ? "fare" : undefined} />;
 }
 
 function LoadingTile({ label }: { label: string }) {
-  return (
-    <div className="rounded-lg border bg-card p-3">
-      <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">{label}</p>
-      <Skeleton className="h-7 w-16" />
-      <Skeleton className="mt-2 h-3 w-28" />
-    </div>
-  );
+  return <Dato nome={label} valore={null} nota={"\u00a0"} inAttesa />;
 }
 
 function severityLabel(severity: VendorDiagnosisSeverity) {

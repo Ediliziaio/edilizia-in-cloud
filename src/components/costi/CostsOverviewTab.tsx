@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { COST_ID_PREFIX } from "@/lib/forecastTypes";
 // ============================================================================
 // CostsOverviewTab — "dove vanno i soldi", per mese / trimestre / anno
@@ -331,7 +332,7 @@ export function CostsOverviewTab({
         <>
         {/* Fino a 1280: il periodo sta accanto al titolo, così i numeri tengono tutta la larghezza. */}
         {stretto && <ComandiPagina filtri={periodo} />}
-        <OperationalSummary compatto fascia label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={stretto ? undefined : periodo}>
+        <OperationalSummary label={tr("Panoramica")} title={tr("Riepilogo")} icon={Wallet} destra={stretto ? undefined : periodo}>
           <OperationalSummaryMetric
             label={tr("Totale {labelPeriodo}", { labelPeriodo })}
             value={<>{formatEuroRiquadro(totalePeriodo)}{totalePrec > 0 && <PillolaVariazione pct={((totalePeriodo - totalePrec) / totalePrec) * 100} piuEMeglio={false} titolo={tr("Rispetto al periodo prima")} className="ml-1.5 align-middle" />}</>}
@@ -493,7 +494,7 @@ export function CostsOverviewTab({
           </CardHeader>
           <CardContent>
             {statTrend && (
-              <div className="mb-3 grid grid-cols-3 gap-2 rounded-xl border bg-muted/30 px-3 py-2">
+              <FasciaNumeri className="mb-3">
                 <StatGrafico etichetta={tr("Mese più caro")} valore={formatCurrencyCompact(statTrend.caro.totale)} nota={statTrend.caro.label} />
                 <StatGrafico etichetta={tr("Media")} valore={formatCurrencyCompact(statTrend.media)} nota={tr("al mese")} />
                 <StatGrafico
@@ -506,7 +507,7 @@ export function CostsOverviewTab({
                   }
                   nota={tr("contro la media")}
                 />
-              </div>
+              </FasciaNumeri>
             )}
             <div className="h-[240px]">
               <ResponsiveContainer width="100%" height="100%">

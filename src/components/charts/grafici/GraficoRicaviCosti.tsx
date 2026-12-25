@@ -3,6 +3,7 @@
  * ricavi, linea con ombra per i costi, fondo a puntini. Sopra: mese migliore,
  * mesi in cui i costi hanno superato i ricavi, differenza dell'anno.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo } from "react";
 import { Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { CEMensileRow } from "@/hooks/controlloGestione/useCEriclassificato";
@@ -48,7 +49,7 @@ export function GraficoRicaviCosti({ righe, altezza = 220 }: { righe: RigaMese[]
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri>
         <StatGrafico
           etichetta={t("Mese migliore")}
           valore={formatEuroRiquadro(stat.migliore.ricavi)}
@@ -66,7 +67,7 @@ export function GraficoRicaviCosti({ righe, altezza = 220 }: { righe: RigaMese[]
           nota={t("somma dei mesi")}
           tono={stat.differenza >= 0 ? "buono" : "cattivo"}
         />
-      </div>
+      </FasciaNumeri>
       <div style={{ height: altezza }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={dati} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} barCategoryGap="22%">

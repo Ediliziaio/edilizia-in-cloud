@@ -19,9 +19,9 @@ describe("Lo schema unico delle schede della commessa", () => {
 
   it("un numero è blu; arancione solo se c'è da fare, rosso solo se è urgente", () => {
     render(<NumeriSezione etichetta="Numeri" voci={[{ nome: "Pagato", valore: "10 €" }, { nome: "Da pagare", valore: "5 €", daFare: true }, { nome: "Scaduto", valore: "2 €", daFare: true, urgente: true }]} />);
-    expect(screen.getByText("10 €")).toHaveClass("text-primary");
-    expect(screen.getByText("5 €")).toHaveClass("text-orange-800");
-    expect(screen.getByText("2 €")).toHaveClass("text-red-700");
+    expect(screen.getByText("10 €").closest(".dato")).not.toHaveAttribute("data-tono");
+    expect(screen.getByText("5 €").closest(".dato")).toHaveAttribute("data-tono", "fare");
+    expect(screen.getByText("2 €").closest(".dato")).toHaveAttribute("data-tono", "urgente");
   });
 
   it("i filtri dicono quale è scelto e avvisano al clic", () => {

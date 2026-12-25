@@ -10,9 +10,10 @@
  * I numeri li calcola commessa_quadro_pagamenti() (vedi la migrazione
  * 20281031250000): le stesse regole di chi registra i pagamenti.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
 import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode , type ElementType } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -113,14 +114,14 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
   return (
     <div className="space-y-4">
       {/* ── Lo stato in quattro numeri ── */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <FasciaNumeri>
         {mostraIncassi && <>
-          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-green-700" />} titolo={t("Incassato")} valore={totali.incassato} tono="verde" />
-          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
+          <Kpi icona={ArrowDownLeft} titolo={t("Incassato")} valore={totali.incassato} tono="verde" />
+          <Kpi icona={ArrowDownLeft} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
             nota={totali.incassoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.incassoScaduto) }) : rateAperte[0]?.expected_date ? t("prossima il {data}", { data: dataIt(rateAperte[0].expected_date) }) : undefined} />
         </>}
         {mostraUscite && <KpiUscite totali={totali} />}
-      </div>
+      </FasciaNumeri>
       {mostraIncassi && mostraUscite && (
         <p className="text-sm text-slate-600">
           <Wallet className="mr-1 inline h-4 w-4" aria-hidden="true" />
@@ -407,8 +408,8 @@ function ErroreLettura({ onRiprova }: { onRiprova: () => void }) {
 function KpiUscite({ totali }: { totali: ReturnType<typeof totaliQuadro> }) {
   const t = useT();
   return <>
-    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-slate-700" />} titolo={t("Pagato")} valore={totali.pagato} />
-    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
+    <Kpi icona={ArrowUpRight} titolo={t("Pagato")} valore={totali.pagato} />
+    <Kpi icona={ArrowUpRight} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
       nota={[totali.pagamentoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.pagamentoScaduto) }) : null,
         totali.impegnato > 0 ? t("+ {importo} ordinati senza fattura", { importo: formatCurrency(totali.impegnato) }) : null].filter(Boolean).join(" · ") || undefined} />
   </>;
@@ -441,13 +442,6 @@ function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cli
   );
 }
 
-function Kpi({ icona, titolo, valore, nota, tono }: { icona: ReactNode; titolo: string; valore: number; nota?: string; tono?: "verde" | "ambra" | "rosso" }) {
-  const colore = tono === "verde" ? "text-green-700" : tono === "rosso" ? "text-red-700" : tono === "ambra" ? "text-orange-800 dark:text-orange-300" : "text-slate-900";
-  return (
-    <div className="rounded-lg border bg-white p-3">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{icona}{titolo}</p>
-      <p className={`mt-1 text-lg font-semibold tabular-nums ${colore}`}>{formatCurrency(valore)}</p>
-      {nota && <p className={`text-xs ${tono === "rosso" ? "text-red-700" : "text-muted-foreground"}`}>{nota}</p>}
-    </div>
-  );
+function Kpi({ icona, titolo, valore, nota, tono }: { icona: ElementType; titolo: string; valore: number; nota?: string; tono?: "verde" | "ambra" | "rosso" }) {
+  return <Dato nome={titolo} valore={formatCurrency(valore)} icona={icona} nota={nota} tono={tono === "rosso" ? "urgente" : tono === "ambra" ? "fare" : undefined} />;
 }

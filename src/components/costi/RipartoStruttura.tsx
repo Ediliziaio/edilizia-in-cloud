@@ -186,7 +186,7 @@ function RipartoAzienda({
   const esclusi = riparto?.filter((r) => r.peso === 0).length ?? 0;
   return (
     <>
-      <OperationalSummary compatto fascia label="Struttura" title="Riepilogo" icon={Building2}>
+      <OperationalSummary label="Struttura" title="Riepilogo" icon={Building2}>
         {(
           [
             ["Fissi non imputati", dati.fixedCostsMonthly],

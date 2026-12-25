@@ -851,7 +851,7 @@ export function ForecastWorkspace({
       ...(daSistemare > 0 ? [{ label: tr("Da sistemare"), valore: daSistemare, tono: "text-orange-700 dark:text-orange-300", onClick: apriDaSistemare }] : []),
     ]} coda={mancanze} />
   ) : (
-    <OperationalSummary compatto fascia label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
+    <OperationalSummary label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
       {numeri.map((n) => (
         <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null ? tr("Non disponibile") : [money(n.value), n.hint].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
           onClick={n.vista ? () => openMovements(n.vista) : undefined} />
@@ -2083,7 +2083,7 @@ function NumeriIncassato({
     { label: t("Ritardo medio reale"), valore: ritardo, tono: "text-[color:var(--blu)]" },
   ]} coda={avvisi} />;
   return (
-    <OperationalSummary compatto fascia label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
+    <OperationalSummary label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
       <OperationalSummaryMetric label={t("Incassato nel mese")} value={money(month)} tone="blue" hint={t("Importi registrati, senza ripetere lo stesso pagamento")} />
       <OperationalSummaryMetric label={t("Ritardo medio reale")} value={ritardo} tone="blue" hint={t("{n} incassi con scadenza collegata · ultimi 12 mesi", { n: delay.samples })} />
       {avvisi}

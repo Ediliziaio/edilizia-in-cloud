@@ -10,6 +10,7 @@
  *
  * Il riquadro attorno è `RiquadroCommessa` (TabellaCommessa.tsx). Regole in docs/stile-area-azienda.md.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { createContext, useContext, type ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -67,23 +68,12 @@ export interface NumeroSezione {
   spiega?: string;
 }
 
-/** I numeri della sezione in una striscia sola; `prima` è lo spazio per una barra di avanzamento. */
+/** I numeri della sezione nella fascia comune; `prima` è lo spazio per una barra di avanzamento. */
 export function NumeriSezione({ voci, prima, etichetta }: { voci: ReadonlyArray<NumeroSezione>; prima?: ReactNode; etichetta?: string }) {
   return (
-    <div role={etichetta ? "group" : undefined} aria-label={etichetta} className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border px-3 py-2">
-      {prima}
-      <dl className="flex flex-wrap items-start gap-x-6 gap-y-2">
-        {voci.map((v) => (
-          <div key={v.nome} className="min-w-0" title={v.spiega}>
-            <dt className="text-xs text-muted-foreground">{v.nome}</dt>
-            <dd className={cn("text-sm font-semibold tabular-nums text-primary", v.daFare && "text-orange-800 dark:text-orange-300", v.urgente && "text-red-700 dark:text-red-400")}>
-              {v.valore}{v.nota && <span className="block text-[11px] font-normal text-muted-foreground">{v.nota}</span>}
-              {v.spiega && <span className="sr-only">{v.spiega}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <FasciaNumeri label={etichetta} prima={prima}>
+      {voci.map((v) => <Dato key={v.nome} nome={v.nome} valore={v.valore} nota={v.nota} spiega={v.spiega} tono={v.urgente ? "urgente" : v.daFare ? "fare" : undefined} />)}
+    </FasciaNumeri>
   );
 }
 

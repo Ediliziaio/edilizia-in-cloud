@@ -1616,7 +1616,7 @@ export default function MarketingContacts() {
               }))}
             />
           ) : (
-            <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ContactRound}>
+            <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={ContactRound}>
               {numeri.map(({ chiave, nome, icona, n, daFare }) => (
                 <OperationalSummaryMetric
                   key={chiave}

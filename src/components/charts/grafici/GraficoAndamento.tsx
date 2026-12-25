@@ -4,6 +4,7 @@
  * più alto e il più basso evidenziati, sopra la riga «più alto / più basso /
  * variazione». Gli importi sono quelli veri passati da chi lo usa.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo } from "react";
 import {
   Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -67,7 +68,7 @@ export function GraficoAndamento({
   return (
     <div className="space-y-3">
       {!senzaStatistiche && (
-        <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+        <FasciaNumeri>
           <StatGrafico etichetta={t("Più alto")} valore={formatEuroRiquadro(dati[stat.iMax].valore)} nota={nome(stat.iMax)} />
           <StatGrafico
             etichetta={t("Più basso")}
@@ -86,7 +87,7 @@ export function GraficoAndamento({
             nota={notaVariazione}
             tono={stat.diff > 0 ? "buono" : stat.diff < 0 ? "cattivo" : "neutro"}
           />
-        </div>
+        </FasciaNumeri>
       )}
       <div style={{ height: altezza }} className="w-full">
         <ResponsiveContainer width="100%" height="100%">

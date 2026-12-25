@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import type { FinestraAds } from "@/lib/reporting/reportRows";
 import { AlertTriangle, Clock, PhoneCall, Target, Timer, Users } from "lucide-react";
 
@@ -59,7 +60,7 @@ export function AdsCallCenterReportPanel({
       <CardContent className="space-y-4">
 
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <FasciaNumeri>
           <MetricTile icon={Users} label={t("Lead ads")} value={String(totals.leads)} loading={isLoading} />
           <MetricTile icon={PhoneCall} label={t("Lead chiamati")} value={conQuota(totals.calledLeads, totals.calledRatePct)} loading={isLoading} />
           <MetricTile icon={Target} label={t("Risposte")} value={conQuota(totals.answeredLeads, totals.contactRatePct)} loading={isLoading} />
@@ -72,7 +73,7 @@ export function AdsCallCenterReportPanel({
               <MetricTile icon={Target} label={t("% App. su lead")} value={formatPct(totals.appointmentRatePct)} loading={isLoading} />
             </>
           )}
-        </div>
+        </FasciaNumeri>
 
         {isLoading ? (
           <div className="space-y-2">
@@ -138,15 +139,7 @@ function MetricTile({
   value: string;
   loading: boolean;
 }) {
-  return (
-    <div className="rounded-lg border bg-white p-3">
-      <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase text-slate-500">
-        <Icon className="h-4 w-4 text-slate-400" />
-        {label}
-      </div>
-      {loading ? <Skeleton className="h-7 w-24" /> : <p className="text-xl font-semibold text-slate-950">{value}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} inAttesa={loading} />;
 }
 
 function PlatformBadge({ platform }: { platform: AdsCallCenterPlatform }) {

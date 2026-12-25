@@ -15,7 +15,7 @@ import {
   Unplug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -415,17 +415,11 @@ export default function CompanyWhatsappLocalePanel(
   if (status.isLoading || !status.data?.enabled) return null;
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2 md:gap-3">
-        <div className="eic-numero">
-          <ContenutoNumero icon={Smartphone} valore={collegati} etichetta={collegati === 1 ? "numero collegato" : "numeri collegati"} />
-        </div>
-        <div className="eic-numero" data-colore="arancio">
-          <ContenutoNumero icon={QrCode} valore={Math.max(0, massimo - sessions.length)} etichetta={massimo - sessions.length === 1 ? "posto libero" : "posti liberi"} nota={`su ${massimo}`} />
-        </div>
-        <div className="eic-numero" data-cifra={daRicollegare > 0 ? "urgente" : undefined}>
-          <ContenutoNumero icon={RefreshCw} valore={daRicollegare} etichetta="da ricollegare" />
-        </div>
-      </div>
+      <FasciaNumeri>
+        <Dato icona={Smartphone} valore={collegati} nome={collegati === 1 ? "numero collegato" : "numeri collegati"} />
+        <Dato icona={QrCode} valore={Math.max(0, massimo - sessions.length)} nome={massimo - sessions.length === 1 ? "posto libero" : "posti liberi"} dettaglio={`su ${massimo}`} spiega={`su ${massimo}`} />
+        <Dato icona={RefreshCw} valore={daRicollegare} nome="da ricollegare" tono={daRicollegare > 0 ? "fare" : undefined} />
+      </FasciaNumeri>
       {!sessions.length && !canManage && <p role="status">Nessun numero collegato.</p>}
 
       <div className={compatto ? "divide-y rounded-lg border" : "grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"}>

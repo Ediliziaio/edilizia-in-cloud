@@ -266,7 +266,7 @@ export default function FabbisognoMateriali({ orderId, inFinestra = false }: { o
             tono: n > 0 && tono !== "blue" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
           }))} />
         ) : (
-          <OperationalSummary compatto fascia label={t("Filtra per priorità")} title={t("Riepilogo")} icon={PackageSearch}>
+          <OperationalSummary label={t("Filtra per priorità")} title={t("Riepilogo")} icon={PackageSearch}>
             {indicatori.map(({ id, nome, n, tono }) => (
               <OperationalSummaryMetric key={id} label={t(nome)} value={isError ? "—" : n} tone={tono} isLoading={isLoading} active={vista === id} onClick={isError ? undefined : () => scegliVista(id)} />
             ))}

@@ -3,6 +3,7 @@
  * d'imposta pagano la fattura al netto e versano loro la ritenuta. Per l'impresa è un acconto d'imposta,
  * da usare in dichiarazione: prima stava solo dentro ogni fattura, senza un posto che le sommasse.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -77,7 +78,7 @@ export function RitenuteSubiteFatture({ anno, primoMese, ultimoMese }: { anno: n
           {tr("Condominio (4%) e altri sostituti d’imposta: pagano la fattura al netto e versano loro la ritenuta. È un acconto d’imposta dell’impresa, da riportare in dichiarazione con la loro certificazione.")}
         </p>
       </div>
-      <div className="grid gap-3 md:grid-cols-2">
+      <FasciaNumeri>
         <FiscalMetric
           label={tr("Ritenute sulle fatture del periodo")}
           value={formatCurrency(somma(righe))}
@@ -88,7 +89,7 @@ export function RitenuteSubiteFatture({ anno, primoMese, ultimoMese }: { anno: n
           value={formatCurrency(somma(incassate))}
           description={tr("La ritenuta conta quando il cliente paga la fattura")}
         />
-      </div>
+      </FasciaNumeri>
       <ul className="divide-y rounded-xl border text-sm">
         {righe.slice(0, 50).map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">

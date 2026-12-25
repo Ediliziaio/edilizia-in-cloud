@@ -5,6 +5,7 @@
  * a pagine. Numeri veri dalla RPC `silvio_quanto_lavora`; finché Silvio non ha lavorato su nessuna
  * commessa, una frase al posto dei riquadri a zero.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -33,13 +34,7 @@ const data = (s: string) => (s ? new Date(s).toLocaleDateString(intlCampo(), { t
 const dataLunga = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s);
 
 function Numero({ titolo, valore, nota }: { titolo: string; valore: string; nota?: string }) {
-  return (
-    <div className="min-w-0 rounded-lg border bg-white px-3 py-2">
-      <p className="truncate text-xs text-slate-500">{titolo}</p>
-      <p className="text-lg font-semibold tabular-nums text-slate-900">{valore}</p>
-      {nota && <p className="text-[11px] leading-tight text-slate-500">{nota}</p>}
-    </div>
-  );
+  return <Dato nome={titolo} valore={valore} nota={nota} spiega={nota} />;
 }
 
 export default function QuantoLavoraSilvio({ companyId, leggi = leggiVero }: { companyId: string; leggi?: Lettura }) {
@@ -69,7 +64,7 @@ export default function QuantoLavoraSilvio({ companyId, leggi = leggiVero }: { c
   return (
     <div className="space-y-3 p-3 sm:p-4" aria-label={tr("Quanto lavora Silvio")}>
       <p className="text-sm text-slate-600">{tr("Dal {inizio} al {fine}", { inizio: String(dataLunga(d.dal) ?? ""), fine: String(dataLunga(d.al) ?? "") })}</p>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <FasciaNumeri>
         <Numero titolo={tr("Commesse create")} valore={String(d.totali.commesse_create)} nota={tr("{n} completate", { n: String(d.totali.commesse_completate ?? "") })} />
         <Numero titolo={tr("Completezza media")} valore={d.totali.punteggio_medio == null ? "—" : `${d.totali.punteggio_medio} %`}
           nota={d.totali.punteggio_medio == null ? tr("ancora nessun dato") : tr("di oggi, sulle commesse di Silvio")} />
@@ -80,7 +75,7 @@ export default function QuantoLavoraSilvio({ companyId, leggi = leggiVero }: { c
         <Numero titolo={tr("Costo AI")} valore={euro(d.costo_ai_eur)} nota={tr("letture e chat del popup")} />
         <Numero titolo={tr("Controlli prima della partenza")} valore={String(voloTot)}
           nota={voloTot ? tr("{confermate} confermate · {aperte} aperte · {chiuse} chiuse", { confermate: volo.confermata ?? 0, aperte: volo.aperta ?? 0, chiuse: (volo.scartata ?? 0) + (volo.scaduta ?? 0) }) : tr("ancora nessun dato")} />
-      </div>
+      </FasciaNumeri>
       {peggiori.length > 0 && (
         <p className="text-xs text-slate-600">
           {tr("Dove lo correggi di più:")} {peggiori.map(([a, x]) => `${NOMI_AREE[a as Area] ? tr(NOMI_AREE[a as Area]) : a} (${x})`).join(", ")}.

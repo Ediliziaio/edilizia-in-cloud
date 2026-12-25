@@ -21,12 +21,12 @@ describe("Riepilogo operativo condiviso", () => {
   });
   it("nella fascia compatta mantiene filtri cliccabili e segnala gli errori", () => {
     const click = vi.fn();
-    const view = render(<OperationalSummary fascia label="Riepilogo firme" title="Firme" icon={ClipboardList}><OperationalSummaryMetric label="Da firmare" value={3} active onClick={click} /></OperationalSummary>);
+    const view = render(<OperationalSummary label="Riepilogo firme" title="Firme" icon={ClipboardList}><OperationalSummaryMetric label="Da firmare" value={3} active onClick={click} /></OperationalSummary>);
     const bottone = screen.getByRole("button", { name: "Da firmare 3" });
     expect(bottone).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(bottone);
     expect(click).toHaveBeenCalledOnce();
-    view.rerender(<OperationalSummary fascia label="Riepilogo firme" title="Firme" icon={ClipboardList} error><OperationalSummaryMetric label="Da firmare" value={3} /></OperationalSummary>);
+    view.rerender(<OperationalSummary label="Riepilogo firme" title="Firme" icon={ClipboardList} error><OperationalSummaryMetric label="Da firmare" value={3} /></OperationalSummary>);
     expect(screen.getByRole("alert")).toHaveTextContent("Riepilogo non disponibile");
     expect(screen.queryByText("Da firmare")).not.toBeInTheDocument();
   });

@@ -20,7 +20,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Json } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -367,12 +367,12 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
         </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <FasciaNumeri>
         <MetricCard icon={Clock3} label={t("Da controllare")} value={pendingCount} tone={pendingCount > 0 ? "amber" : "emerald"} />
         <MetricCard icon={AlertTriangle} label={t("Priorità alte")} value={highPriorityMessages + openSignals.length} tone={highPriorityMessages + openSignals.length > 0 ? "amber" : "emerald"} />
         <MetricCard icon={FileText} label={t("Rapportini WhatsApp")} value={data?.reports?.length ?? 0} />
         <MetricCard icon={Bot} label={t("Azioni AI riuscite")} value={toolSuccessRate == null ? "—" : `${toolSuccessRate}%`} tone={toolSuccessRate != null && toolSuccessRate < 85 ? "amber" : "emerald"} />
-      </div>
+      </FasciaNumeri>
 
       {data?.failures?.length ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
@@ -687,12 +687,7 @@ function MetricCard({
   value: string | number;
   tone?: "default" | "amber" | "emerald";
 }) {
-  const daFare = tone === "amber";
-  return (
-    <div className="eic-numero" data-colore={daFare ? "arancio" : undefined} data-cifra={daFare ? "urgente" : undefined}>
-      <ContenutoNumero icon={Icon} valore={value} etichetta={label} />
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} tono={tone === "amber" ? "fare" : undefined} />;
 }
 
 function SetupItem({ ok, title, text }: { ok: boolean; title: string; text: string }) {

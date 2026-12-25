@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Phone, Users, Zap, CalendarCheck, Timer, Target, PhoneCall, Clock } from "lucide-react";
 import { KPICard, type ColorKey } from "@/components/reporting/shared/KPICard";
 import type { CallCenterKPI } from "@/hooks/useCallCenterReport";
@@ -125,10 +126,10 @@ export function CallCenterKPISection({ kpi, prima, isLoading }: Props) {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-sm:grid-cols-2 max-sm:gap-2">
+    <FasciaNumeri>
       {cards.map(card => (
         <KPICard key={card.title} {...card} isLoading={isLoading} />
       ))}
-    </div>
+    </FasciaNumeri>
   );
 }

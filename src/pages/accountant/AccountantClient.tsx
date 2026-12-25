@@ -1,4 +1,5 @@
 /** /commercialista/clienti/:companyId — tutto quello che serve allo studio su un cliente, in una pagina. */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { MessaggiImpresa } from "@/components/accountant/area/MessaggiImpresa";
@@ -104,12 +105,12 @@ export default function AccountantClient() {
           </div>
 
           <StatoLettura q={andamento}>
-            <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+            <FasciaNumeri>
               <Numero titolo={`Imponibile emesso ${anno}`} valore={formatCurrency(a.totale("emesse_imponibile"))} nota={a.confronto("emesse_imponibile") ?? `${formatCount(a.totale("emesse"))} documenti`} />
               <Numero titolo={`Imponibile ricevuto ${anno}`} valore={formatCurrency(a.totale("ricevute_imponibile"))} nota={a.confronto("ricevute_imponibile") ?? `${formatCount(a.totale("ricevute"))} documenti`} />
               <Numero titolo="IVA delle fatture emesse" valore={formatCurrency(a.totale("emesse_iva"))} nota="Per data fattura" />
               <Numero titolo="IVA delle fatture ricevute" valore={formatCurrency(a.totale("ricevute_iva"))} nota="Per data fattura" />
-            </div>
+            </FasciaNumeri>
           </StatoLettura>
 
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

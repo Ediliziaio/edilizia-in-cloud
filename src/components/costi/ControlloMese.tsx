@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ProvaCassa } from "./ScenariAnno";
 import { useEffect, useMemo, useState } from "react";
 import { destinazioneCosto } from "@/lib/controlloGestione/strutturaCommessa";
@@ -399,7 +400,7 @@ export function ControlloMese({
           <div>
             <h2 className="font-semibold">Margine e struttura</h2>
           </div>
-          <div className="grid gap-2 eic-riepilogo p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <FasciaNumeri>
             {(
               [
                 ["Ricavi meno costi diretti", m?.margine],
@@ -415,15 +416,8 @@ export function ControlloMese({
                 ],
                 ["Stima parziale dopo struttura", m?.risultato],
               ] as const
-            ).map(([k, v]) => (
-              <div key={k}>
-                <div className="text-xs text-muted-foreground">{k}</div>
-                <strong className="text-lg tabular-nums text-[color:var(--blu)]">
-                  {typeof v === "string" ? v : euro(v ?? null)}
-                </strong>
-              </div>
-            ))}
-          </div>
+            ).map(([k, v]) => <Dato key={k} nome={k} valore={typeof v === "string" ? v : euro(v ?? null)} />)}
+          </FasciaNumeri>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Stima gestionale.{" "}
             {ce

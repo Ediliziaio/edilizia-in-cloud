@@ -83,7 +83,7 @@ afterEach(cleanup);
 it("separates annual unassigned records from the monthly total without writing", () => {
   setup();
   expect(
-    screen.getByRole("group", { name: "Registrazioni da pagare nel periodo" }),
+    screen.getByRole("button", { name: /^Registrazioni da pagare nel periodo / }),
   ).toHaveTextContent("100,00");
   expect(
     screen.getByText(/1 registrazione del 2026 senza mese valido/),
@@ -99,7 +99,7 @@ it("separates annual unassigned records from the monthly total without writing",
 it("uses the entire selected quarter, not the annual unassigned amount", () => {
   setup("periodo=trimestrale&trimestre=4&mese=10");
   expect(
-    screen.getByRole("group", { name: "Registrazioni da pagare nel periodo" }),
+    screen.getByRole("button", { name: /^Registrazioni da pagare nel periodo / }),
   ).toHaveTextContent("300,00");
   expect(screen.getByText("Voce 6002")).toBeVisible();
   expect(state.save).not.toHaveBeenCalled();

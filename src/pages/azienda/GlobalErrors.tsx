@@ -64,7 +64,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import {
   BarChart,
   Bar,
@@ -1196,7 +1196,7 @@ export default function GlobalErrors() {
         nuovo={canEdit ? { etichetta: t("Nuova anomalia"), onClick: () => setCreating(true) } : undefined}
       />
 
-      <OperationalSummary compatto fascia inLinea label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} columns={3} note={t("Indicatori riferiti ai filtri attivi.")}>
+      <OperationalSummary label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} note={t("Indicatori riferiti ai filtri attivi.")}>
         <OperationalSummaryMetric isLoading={isLoading} label={t("Anomalie aperte")} value={String(openRows.length)} hint={t("Da verificare, assegnare o risolvere")} icon={AlertTriangle} tone="orange" />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Interventi scaduti")} value={String(overdueRows.length)} hint={t("Scadenza correttiva superata, caso ancora aperto")} icon={Clock3} tone={overdueRows.length ? "red" : "green"} />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Costo stimato problemi aperti")} value={formatCurrency(openRows.reduce((sum, e) => sum + anomalyNotes(e).estimate, 0))} hint={t("Stime dei casi aperti nei filtri attivi")} icon={TrendingDown} tone="red" />
@@ -1235,11 +1235,11 @@ export default function GlobalErrors() {
           </Button>
       </BarraElenco>
       {view === "analytics" && <div className="space-y-5">
-      <div><h2 className="text-base font-semibold">{t("Impatto economico")}</h2><p className="mt-1 mb-3 text-xs text-muted-foreground">{t("Importo complessivo: {importo} · comprende stime e costi finali netti. I tre valori sotto distinguono solo i costi confermati e non vanno sommati.", { importo: formatCurrency(stats.totalLoss) })}</p><div className="grid gap-3 sm:grid-cols-3">
-        <OperationalKpiCard label={t("Costi finali confermati")} value={formatCurrency(filtered.reduce((sum, e) => sum + (anomalyNotes(e).finalCost ?? 0), 0))} hint={t("Solo casi con costo finale registrato")} icon={TrendingDown} tone="orange" />
-        <OperationalKpiCard label={t("Importi recuperati")} value={formatCurrency(filtered.reduce((sum, e) => sum + anomalyNotes(e).recovered, 0))} hint={t("Recuperi già sottratti ai costi finali")} icon={CheckCircle2} tone="green" />
-        <OperationalKpiCard label={t("Perdita finale netta")} value={formatCurrency(filtered.reduce((sum, e) => { const n = anomalyNotes(e); return sum + (n.finalCost == null ? 0 : n.finalCost - n.recovered); }, 0))} hint={t("Costo finale meno recuperi; stime escluse")} icon={Target} tone="red" />
-      </div></div>
+      <div><h2 className="text-base font-semibold">{t("Impatto economico")}</h2><p className="mt-1 mb-3 text-xs text-muted-foreground">{t("Importo complessivo: {importo} · comprende stime e costi finali netti. I tre valori sotto distinguono solo i costi confermati e non vanno sommati.", { importo: formatCurrency(stats.totalLoss) })}</p><FasciaNumeri>
+        <Dato nome={t("Costi finali confermati")} valore={formatCurrency(filtered.reduce((sum, e) => sum + (anomalyNotes(e).finalCost ?? 0), 0))} nota={t("Solo casi con costo finale registrato")} spiega={t("Solo casi con costo finale registrato")} icona={TrendingDown} tono="fare" />
+        <Dato nome={t("Importi recuperati")} valore={formatCurrency(filtered.reduce((sum, e) => sum + anomalyNotes(e).recovered, 0))} nota={t("Recuperi già sottratti ai costi finali")} spiega={t("Recuperi già sottratti ai costi finali")} icona={CheckCircle2} />
+        <Dato nome={t("Perdita finale netta")} valore={formatCurrency(filtered.reduce((sum, e) => { const n = anomalyNotes(e); return sum + (n.finalCost == null ? 0 : n.finalCost - n.recovered); }, 0))} nota={t("Costo finale meno recuperi; stime escluse")} spiega={t("Costo finale meno recuperi; stime escluse")} icona={Target} tono="urgente" />
+      </FasciaNumeri></div>
       <div className="flex flex-wrap items-center gap-2 border-y py-3" aria-label={t("Priorità e azioni anomalie")}>
         <span className="mr-1 text-xs font-semibold text-muted-foreground">{t("Vai ai casi")}</span>
         <Button size="sm" variant="outline" onClick={() => { applyQuickFilter({severity:"high"}); setView("register"); }}>{t("{n} critiche", { n: stats.critical.length })}</Button>

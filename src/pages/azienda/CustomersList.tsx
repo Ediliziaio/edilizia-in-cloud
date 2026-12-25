@@ -920,7 +920,7 @@ function CustomersListInner() {
     >
       {/* Da telefono no: si cerca un cliente, i numeri sono da scrivania. */}
       <div className="max-sm:hidden">
-        <OperationalSummary compatto fascia label={t("Anagrafica")} title={t("Anagrafica")} icon={Users} error={!!statsError}>
+        <OperationalSummary label={t("Anagrafica")} title={t("Anagrafica")} icon={Users} error={!!statsError}>
           <OperationalSummaryMetric label={t("Totale clienti")} value={stats?.total ?? 0} hint={t("In anagrafica")} isLoading={statsLoading} />
           <OperationalSummaryMetric
             label={t("Nuovi questo mese")}

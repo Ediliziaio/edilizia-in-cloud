@@ -3,7 +3,7 @@ import { COLORI_GRAFICO, TESTO_ASSE, defsGrafico, idSvg } from "@/components/cha
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { AlertTriangle, Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, Target } from "lucide-react";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
@@ -115,8 +115,7 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
   return (
     <>
       {/* La situazione dell'anno, col selettore dell'anno a destra. */}
-      <OperationalSummary
-        compatto fascia label={t("Pianificazione")} title={t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })} icon={Target}
+      <OperationalSummary label={t("Pianificazione")} title={t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })} icon={Target}
         destra={availableYears.length > 2 ? (
               <Select value={String(selectedYear)} onValueChange={(v) => onYearChange(Number(v))}>
                 <SelectTrigger className="h-8 w-auto gap-1 text-xs">
@@ -177,46 +176,38 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
       {/* Card periodo cliccabili. "Sostenuti" e "Da pagare (scaduti)" non ci
           sono più: erano gli stessi numeri di "Pagato" e "Scaduti" qui sopra,
           che ora sono cliccabili loro. Dieci riquadri → otto. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <button type="button" className="eic-numero" aria-pressed={activeStatusTab === "previsti"} onClick={() => handleCardClick("previsti")}>
-          <ContenutoNumero
-            icon={TrendingUp}
-            valore={formatCurrency(yearlyStats.totalPrevisti)}
-            etichetta={t("Previsti nel {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
-            nota={t("{previstiCount} da pagare, non scaduti", { previstiCount: String(yearlyStats.previstiCount ?? "") })}
-          />
-        </button>
+      <FasciaNumeri>
+        <Dato attivo={activeStatusTab === "previsti"} onClick={() => handleCardClick("previsti")}
+          icona={TrendingUp}
+          valore={formatCurrency(yearlyStats.totalPrevisti)}
+          nome={t("Previsti nel {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+          spiega={t("{previstiCount} da pagare, non scaduti", { previstiCount: String(yearlyStats.previstiCount ?? "") })}
+        />
 
-        <button type="button" className="eic-numero" data-colore={yearlyStats.expiringSoonCount > 0 ? "arancio" : undefined} aria-pressed={activeStatusTab === "in_scadenza"} onClick={() => handleCardClick("in_scadenza")}>
-          <ContenutoNumero
-            icon={Clock}
-            valore={formatCurrency(yearlyStats.totalExpiringSoon)}
-            etichetta={t("In scadenza (7gg)")}
-            nota={t("{expiringSoonCount} in scadenza", { expiringSoonCount: String(yearlyStats.expiringSoonCount ?? "") })}
-          />
-        </button>
+        <Dato tono={yearlyStats.expiringSoonCount > 0 ? "fare" : undefined} attivo={activeStatusTab === "in_scadenza"} onClick={() => handleCardClick("in_scadenza")}
+          icona={Clock}
+          valore={formatCurrency(yearlyStats.totalExpiringSoon)}
+          nome={t("In scadenza (7gg)")}
+          spiega={t("{expiringSoonCount} in scadenza", { expiringSoonCount: String(yearlyStats.expiringSoonCount ?? "") })}
+        />
 
-        <div className="eic-numero">
-          <ContenutoNumero
-            icon={Calculator}
-            valore={formatCurrency(yearlyStats.vatYear)}
-            etichetta={t("IVA stimata sulle spese {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
-            nota={t("su spese aperte {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}
-          />
-        </div>
+        <Dato
+          icona={Calculator}
+          valore={formatCurrency(yearlyStats.vatYear)}
+          nome={t("IVA stimata sulle spese {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+          spiega={t("su spese aperte {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}
+        />
 
         {/* Al posto del vecchio "Scostamento" (previsti futuri − pagato storico:
             due grandezze non confrontabili): i costi che NESSUN totale può
             contenere perché senza scadenza, resi visibili e cliccabili. */}
-        <button type="button" className="eic-numero" aria-pressed={activeStatusTab === "senza_scadenza"} onClick={() => handleCardClick("senza_scadenza")}>
-          <ContenutoNumero
-            icon={ArrowUpDown}
-            valore={formatCurrency(senzaScadenza?.totale ?? 0)}
-            etichetta={t("Senza scadenza")}
-            nota={t("{n} costi fuori dai totali di periodo · importo senza IVA", { n: senzaScadenza?.count ?? 0 })}
-          />
-        </button>
-      </div>
+        <Dato attivo={activeStatusTab === "senza_scadenza"} onClick={() => handleCardClick("senza_scadenza")}
+          icona={ArrowUpDown}
+          valore={formatCurrency(senzaScadenza?.totale ?? 0)}
+          nome={t("Senza scadenza")}
+          spiega={t("{n} costi fuori dai totali di periodo · importo senza IVA", { n: senzaScadenza?.count ?? 0 })}
+        />
+      </FasciaNumeri>
 
       {/* Monthly Distribution Chart */}
       <Card>

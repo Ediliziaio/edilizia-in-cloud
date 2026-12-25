@@ -81,7 +81,7 @@ export function TabUffici() {
     <div className="space-y-3">
       {staffQuery.isError && <HrQueryError label={t("Membri aziendali non disponibili")} onRetry={staffQuery.refetch} />}
       <ComandiPagina nuovo={canEdit ? { etichetta: t("Nuovo ufficio"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true), disabled: !puoCambiare } : undefined} />
-      <OperationalSummary compatto fascia label={t("Uffici")} title={t("Riepilogo")} icon={Building2}
+      <OperationalSummary label={t("Uffici")} title={t("Riepilogo")} icon={Building2}
         note={t("Un passo del flusso commessa può essere assegnato a un ufficio invece che a una persona.")}>
         <OperationalSummaryMetric tone="blue" label={t("Uffici")} value={uffici.length} isLoading={isLoading} />
         {uffici.length > 0 && senzaUfficio.length > 0 && (

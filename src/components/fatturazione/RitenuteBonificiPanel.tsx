@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useRitenuteBonifici } from "@/hooks/useRitenuteBonifici";
@@ -120,7 +121,7 @@ export default function RitenuteBonificiPanel() {
         </div>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-3">
+          <FasciaNumeri>
             <FiscalMetric
               label={t("Ritenute verificate nel periodo")}
               value={formatCurrency(sum(active))}
@@ -140,7 +141,7 @@ export default function RitenuteBonificiPanel() {
               )}
               description={t("Non equivale a credito fiscale già utilizzabile")}
             />
-          </div>
+          </FasciaNumeri>
           <div className="flex flex-wrap gap-2">
             <Input
               aria-label={t("Cerca ritenute bancarie")}

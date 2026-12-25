@@ -9,6 +9,7 @@
  * e nella funzione SQL `analisi_acquisti`.
  */
 
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
@@ -264,7 +265,7 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
         <Vuoto titolo={t("Nessuna spesa nel periodo")} guida={t("Il grafico si riempie con gli ordini d'acquisto e le fatture ricevute.")} />
       ) : (
         <>
-          <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
+          <FasciaNumeri className="mb-3">
             <StatGrafico etichetta={t("Mese più caro")} valore={formatCurrencyCompact(caro.questo)} nota={caro.lungo} />
             <StatGrafico etichetta={t("Totale")} valore={formatCurrencyCompact(totale)} nota={serie === "ordinato" ? t("ordinato nel periodo") : t("fatturato nel periodo")} />
             <StatGrafico
@@ -277,7 +278,7 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
               }
               nota={t("stessi mesi")}
             />
-          </div>
+          </FasciaNumeri>
           <div className="h-56 sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={righe} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -759,7 +760,7 @@ export default function AnalisiAcquisti() {
           ...(senzaCommessa > 0.5 ? [{ label: tr("Senza commessa"), valore: formatCurrencyCompact(senzaCommessa), tono: "text-orange-700 dark:text-orange-300", onClick: () => imposta({ scheda: "commesse" }) }] : []),
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={tr("Analisi Acquisti")} title={tr("Riepilogo")} icon={BarChart3}
+        <OperationalSummary label={tr("Analisi Acquisti")} title={tr("Riepilogo")} icon={BarChart3}
           note={tr("Da chi compri, per quale commessa e quanto devi pagare. Importi senza IVA.")} destra={periodoScelto}>
           <OperationalSummaryMetric label={tr("Ordinato")} tone="blue" isLoading={caricaNumeri}
             value={t ? <>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
@@ -907,7 +908,7 @@ export default function AnalisiAcquisti() {
               { label: tr("Risparmio potenziale"), valore: eur0(prezziQuery.data.totalSaving), tono: "text-[color:var(--blu)]" },
             ]} />
           ) : (
-            <OperationalSummary compatto fascia label={tr("Confronto prezzi dello stesso articolo")} title={tr("Riepilogo")} icon={PiggyBank}
+            <OperationalSummary label={tr("Confronto prezzi dello stesso articolo")} title={tr("Riepilogo")} icon={PiggyBank}
               destra={<OperationalHelp>{tr("Risparmio potenziale: quanto avresti risparmiato se avessi pagato il prezzo migliore degli ultimi 12 mesi. Prezzi netti di sconto, stesso articolo e stessa unità di misura; le voci «a corpo» e le righe generiche non entrano. Confronto aziendale sugli ultimi 12 mesi: i filtri periodo, commessa, fornitore e categoria delle altre schede non si applicano. Il risparmio mostrato riguarda l’intera azienda.")}</OperationalHelp>}>
               <OperationalSummaryMetric label={tr("Articoli")} value={benchmarks.length} tone="blue" hint={tr("Confronto prezzi dello stesso articolo")} />
               <OperationalSummaryMetric label={tr("Risparmio potenziale")} value={eur0(prezziQuery.data.totalSaving)} tone="blue" />

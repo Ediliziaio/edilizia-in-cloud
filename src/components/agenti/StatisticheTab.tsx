@@ -1,4 +1,4 @@
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import {AndamentoAI} from "./AndamentoAI";
 import {useCompanyAiSpendStats} from "@/hooks/ai-provider";
 import {giorniAI,importoAI,scaricaDatiAI,tassoAI} from "@/lib/agentMeasures";
@@ -88,12 +88,12 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
   const complete=analytics.chiamate.completate;
   const durata=Math.round(analytics.chiamate.durata_media_sec);
   const kpis = [
-    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone, colore: "blu" },
-    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp, colore: "blu" },
-    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare, colore: "arancio" },
-    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock, colore: "arancio" },
-    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard, colore: "blu" },
-    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot, colore: "arancio" },
+    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone },
+    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp },
+    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare },
+    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock },
+    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard },
+    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot },
   ];
 
   const agentiAttivi = analytics.agenti.map((a) => ({
@@ -135,16 +135,9 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
       </div> : <>
       <p className="text-xs text-muted-foreground">{t("Le chat includono il widget del sito. Per i messaggi WhatsApp consulta il numero collegato nella scheda dell’agente.")}</p>
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="eic-numero" data-colore={kpi.colore}>
-              <ContenutoNumero icon={Icon} valore={kpi.value} etichetta={kpi.label} />
-            </div>
-          );
-        })}
-      </div>
+      <FasciaNumeri>
+        {kpis.map((kpi) => <Dato key={kpi.label} nome={kpi.label} valore={kpi.value} icona={kpi.icon} />)}
+      </FasciaNumeri>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="min-w-0">

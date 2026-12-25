@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { PercorsoIncassi, PerditePeriodo } from "./PercorsoIncassi";
 import { lazy, Suspense } from "react";
 import { useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
@@ -269,7 +270,7 @@ export function CrmSalesReportPanel({
 
       {/* Telefono: i quattro numeri 2×2, senza titolo, periodo e spiegazione (li dice già la pagina). */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+        <div>
           <div className="max-w-2xl max-sm:hidden">
             {!shared && <Badge variant="outline" className="mb-3 border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200">
               {periodLabelUi}
@@ -279,42 +280,41 @@ export function CrmSalesReportPanel({
               {tr("Pipeline, preventivi, margini e campagne che generano vendite — con le azioni da fare per prime.")}
             </p>
           </div>
-
-          <div className="grid w-full gap-3 sm:grid-cols-2 xl:max-w-3xl max-sm:grid-cols-2 max-sm:gap-2">
-            <ExecutiveKpi
-              icon={CircleDollarSign}
-              label={tr("Valore vinto da Meta e Google")}
-              value={ads.error ? "N/D" : formatMoney(ads.totals.revenueCents)}
-              detail={ads.error ? tr("Campagne non disponibili") : tr("{n} vendite vinte da Meta + Google", { n: ads.totals.won })}
-              loading={loading}
-              tone="green"
-            />
-            <ExecutiveKpi
-              icon={LineChart}
-              label={tr("Pipeline aperta")}
-              value={formatMoney(report.forecast.openValueCents)}
-              detail={tr("{importo} attesi entro 30 giorni", { importo: formatMoney(report.forecast.weighted30Cents) })}
-              loading={commercial.isLoading}
-            />
-            <ExecutiveKpi
-              icon={FileSignature}
-              label={tr("Preventivi emessi")}
-              value={String(report.quotes.issued)}
-              detail={report.quotes.acceptanceRate === null
-                ? tr("nessun preventivo emesso nel periodo")
-                : tr("{percentuale}% accettazione · {importo} medio", { percentuale: report.quotes.acceptanceRate, importo: formatMoney(report.quotes.averageValueCents) })}
-              loading={commercial.isLoading}
-            />
-            <ExecutiveKpi
-              icon={ShieldAlert}
-              label={tr("Salute CRM")}
-              value={`${report.sync.healthScore}/100`}
-              detail={tr("{n} criticità da sistemare", { n: report.sync.totalIssues })}
-              loading={commercial.isLoading}
-              tone={report.sync.healthScore >= 90 ? "green" : report.sync.healthScore >= 70 ? "amber" : "red"}
-            />
-          </div>
         </div>
+        <FasciaNumeri className="sm:mt-4">
+        <ExecutiveKpi
+          icon={CircleDollarSign}
+          label={tr("Valore vinto da Meta e Google")}
+          value={ads.error ? "N/D" : formatMoney(ads.totals.revenueCents)}
+          detail={ads.error ? tr("Campagne non disponibili") : tr("{n} vendite vinte da Meta + Google", { n: ads.totals.won })}
+          loading={loading}
+          tone="green"
+        />
+        <ExecutiveKpi
+          icon={LineChart}
+          label={tr("Pipeline aperta")}
+          value={formatMoney(report.forecast.openValueCents)}
+          detail={tr("{importo} attesi entro 30 giorni", { importo: formatMoney(report.forecast.weighted30Cents) })}
+          loading={commercial.isLoading}
+        />
+        <ExecutiveKpi
+          icon={FileSignature}
+          label={tr("Preventivi emessi")}
+          value={String(report.quotes.issued)}
+          detail={report.quotes.acceptanceRate === null
+            ? tr("nessun preventivo emesso nel periodo")
+            : tr("{percentuale}% accettazione · {importo} medio", { percentuale: report.quotes.acceptanceRate, importo: formatMoney(report.quotes.averageValueCents) })}
+          loading={commercial.isLoading}
+        />
+        <ExecutiveKpi
+          icon={ShieldAlert}
+          label={tr("Salute CRM")}
+          value={`${report.sync.healthScore}/100`}
+          detail={tr("{n} criticità da sistemare", { n: report.sync.totalIssues })}
+          loading={commercial.isLoading}
+          tone={report.sync.healthScore >= 90 ? "green" : report.sync.healthScore >= 70 ? "amber" : "red"}
+        />
+        </FasciaNumeri>
 
         {errors.length > 0 && (
           <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10 p-3 text-sm text-amber-800">
@@ -657,26 +657,7 @@ function ExecutiveKpi({
   loading: boolean;
   tone?: "default" | "green" | "amber" | "red";
 }) {
-  return (
-    // Telefono: nome e cifra; senza icona né riga di dettaglio.
-    <div className={cn("rounded-lg border bg-card px-3 py-2 max-sm:min-w-0 max-sm:px-2.5 max-sm:py-2", toneClassName(tone))}>
-      <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground max-sm:mb-0.5 max-sm:truncate max-sm:text-[11px] max-sm:font-medium max-sm:normal-case">
-        <Icon className="h-4 w-4 max-sm:hidden" />
-        {label}
-      </div>
-      {loading ? (
-        <>
-          <Skeleton className="h-7 w-28 max-sm:h-6 max-sm:w-20" />
-          <Skeleton className="mt-2 h-4 w-44 max-sm:hidden" />
-        </>
-      ) : (
-        <>
-          <p className="text-lg font-semibold tracking-tight text-foreground max-sm:truncate max-sm:text-base">{value}</p>
-          <p className="mt-0.5 text-xs leading-5 text-muted-foreground max-sm:hidden">{detail}</p>
-        </>
-      )}
-    </div>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} nota={detail} spiega={detail} inAttesa={loading} tono={tone === "red" ? "urgente" : tone === "amber" ? "fare" : undefined} />;
 }
 
 function FocusCard({
@@ -1102,11 +1083,11 @@ function TrendChart({ data, metric }: { data: CommercialTrendPoint[]; metric: Co
     <div className="space-y-3">
       {/* Senza nessun valore diverso da zero la riga direbbe tre volte «0». */}
       {alto && basso && media != null && alto.v !== 0 && (
-        <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+        <FasciaNumeri>
           <StatGrafico etichetta={t("Più alto")} valore={fmt(alto.v)} nota={alto.d.label} />
           <StatGrafico etichetta={t("Più basso")} valore={fmt(basso.v)} nota={basso.d.label} />
           <StatGrafico etichetta={t("Media")} valore={fmt(isMoney ? Math.round(media) : Math.round(media * 10) / 10)} nota={t("su {n} punti", { n: valori.length })} />
-        </div>
+        </FasciaNumeri>
       )}
       <div className="h-56 w-full">
         <ResponsiveContainer width="100%" height="100%">

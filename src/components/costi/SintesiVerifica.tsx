@@ -115,7 +115,7 @@ export function SintesiVerifica({
   ] as const;
   return (
     <div className="space-y-3">
-      <OperationalSummary compatto fascia label="Situazione del mese" title="Riepilogo" icon={ReceiptText}>
+      <OperationalSummary label="Situazione del mese" title="Riepilogo" icon={ReceiptText}>
         <OperationalSummaryMetric label="Spese del mese" value={euro(importo)} hint={spese.length + " in scadenza · IVA esclusa"} tone="blue" />
         {cassa && (
           <>

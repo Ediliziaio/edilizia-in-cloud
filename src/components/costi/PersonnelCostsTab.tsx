@@ -589,8 +589,7 @@ export function PersonnelCostsTab({
         </Alert>
       )}
 
-      <OperationalSummary
-        compatto fascia label={t("Personale")} title={t("Riepilogo")} icon={Users}
+      <OperationalSummary label={t("Personale")} title={t("Riepilogo")} icon={Users}
         destra={<MonthPicker month={month} onChange={onMonthChange} />}
       >
         <OperationalSummaryMetric

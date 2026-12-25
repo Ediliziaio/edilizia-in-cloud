@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
@@ -58,13 +59,7 @@ function Kpi({
   value: string;
   note: string;
 }) {
-  return (
-    <div>
-      <small>{label}</small>
-      <strong>{value}</strong>
-      <span>{note}</span>
-    </div>
-  );
+  return <Dato nome={label} valore={value} nota={note} spiega={note} />;
 }
 export function QuadroFinanza({
   costi,
@@ -250,7 +245,7 @@ export function QuadroFinanza({
               </div>
             </div>
           </div>
-          <div className="qf-grid">
+          <FasciaNumeri>
             <Kpi
               label="Imponibile"
               value={money(somma("netto"))}
@@ -296,7 +291,7 @@ export function QuadroFinanza({
                     ) + " di imponibile"
               }
             />
-          </div>
+          </FasciaNumeri>
           <p>
             {vista === "Competenza"
               ? "Mese di competenza, poi documento o scadenza in mancanza di dati."

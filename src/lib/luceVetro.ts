@@ -5,7 +5,7 @@
  * La posizione si scrive sui riquadri vicini al mouse, non sulla pagina: sulla pagina la ereditava ogni elemento, e con
  * una tabella lunga ogni movimento ricalcolava migliaia di celle (8-17 ms a fotogramma, misurati il 24/12/2026).
  */
-const ACCESI = ".bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro";
+const ACCESI = ".bg-card, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro";
 /** Raggio della luce nel CSS (13rem), con un po' di margine. */
 const RAGGIO = 224;
 

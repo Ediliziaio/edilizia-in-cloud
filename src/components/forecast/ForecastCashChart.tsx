@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -288,7 +289,7 @@ export function ForecastCashChart({
       ) : (
         <>
           {estremi && (
-            <div className="mx-5 mt-4 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2 sm:mx-6">
+            <FasciaNumeri className="mx-5 mt-4 sm:mx-6 w-auto">
               <StatGrafico etichetta={t("Più alto")} valore={money(estremi.alto.balance)} nota={dateLabel(estremi.alto.start)} />
               <StatGrafico
                 etichetta={t("Più basso")}
@@ -312,7 +313,7 @@ export function ForecastCashChart({
                 nota={t("a fine periodo")}
                 tono={opening !== null && closing !== null ? (closing >= opening ? "buono" : "cattivo") : "neutro"}
               />
-            </div>
+            </FasciaNumeri>
           )}
           <div
             className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 text-[11px] text-muted-foreground sm:px-6"

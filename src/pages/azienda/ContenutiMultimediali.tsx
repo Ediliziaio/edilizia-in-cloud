@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useIsMobile } from "@/hooks/use-mobile";
 import "@/components/ui/fish-agent-pipeline.css";
 import {interpretaDrive, risultatiDriveAI, indicizzaCommesseDrive, type RiferimentoDrive} from "@/lib/ricercaDriveAI";
@@ -2030,13 +2031,13 @@ function DriveAzienda() {
         <span>{t("Dimensione sconosciuta")} · {spazio.ignoti}</span>
         <Button variant="outline" size="sm" onClick={()=>{ordina("peso");setPaginaMobile(1);}}>{t("Prima i più grandi")}</Button>
       </div>}
-      {!parziale && <div className="grid gap-3 md:grid-cols-5 max-sm:hidden">
+      {!parziale && <FasciaNumeri className="max-sm:hidden">
         <MetricCard label={t("Documenti")} value={summary.total} icon={Archive} loading={isInitialMediaLoading} />
         <MetricCard label={t("Inbox AI")} value={summary.aiInbox} icon={Brain} loading={isInitialMediaLoading} />
         <MetricCard label={t("Da verificare")} value={summary.reviewRequired} icon={AlertTriangle} tone="warning" loading={isInitialMediaLoading} />
         <MetricCard label={t("Collegati")} value={summary.linked} icon={Link2} tone="success" loading={isInitialMediaLoading} />
         <MetricCard label={t("Riservati")} value={summary.reserved} icon={ShieldCheck} tone="restricted" loading={isInitialMediaLoading} />
-      </div>}
+      </FasciaNumeri>}
 
       {/* Mobile: due numeri; «Da classificare» apre la cartella omonima.
           Dopo i riquadri del desktop: da primo figlio nascosto li sposterebbe. */}
@@ -2828,29 +2829,7 @@ function MetricCard({
   tone?: "neutral" | "success" | "warning" | "restricted";
   loading?: boolean;
 }) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <div
-          className={cn(
-            "flex h-10 w-10 items-center justify-center rounded-md",
-            tone === "success" && "bg-emerald-50 text-emerald-700",
-            tone === "warning" && "bg-amber-50 text-amber-700",
-            tone === "restricted" && "bg-rose-50 text-rose-700",
-            tone === "neutral" && "bg-muted text-muted-foreground",
-          )}
-        >
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <div className="text-xl font-semibold leading-tight">
-            {loading ? <Skeleton className="h-6 w-12" /> : value}
-          </div>
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} inAttesa={loading} tono={tone === "warning" ? "fare" : undefined} />;
 }
 
 function IntegrationCoveragePanel({

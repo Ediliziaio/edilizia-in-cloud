@@ -1,6 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { AlertTriangle, UserMinus, ShieldAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface StatsData {
@@ -58,26 +57,11 @@ export function CampaignStatsCards({ stats }: CampaignStatsCardsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+    <FasciaNumeri>
       {cards.map((c) => (
-        <Card key={c.label} className={cn(c.warn && c.count > 0 && "border-red-200 bg-red-50/40")}>
-          <CardContent className="flex flex-col gap-1 p-4">
-            <div className="flex items-center gap-2">
-              <c.icon className={cn("h-4 w-4", c.warn && c.count > 0 ? "text-red-600" : "text-muted-foreground")} />
-              <span className="text-sm text-muted-foreground">{c.label}</span>
-            </div>
-            <div className="flex items-baseline gap-2">
-              <p className={cn("text-2xl font-bold tabular-nums", c.warn && c.count > 0 ? "text-red-700" : "text-[color:var(--blu)]")}>
-                {c.rate.toFixed(2)}%
-              </p>
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {c.count.toLocaleString(intlCampo())}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground">{c.hint}</p>
-          </CardContent>
-        </Card>
+        <Dato key={c.label} nome={c.label} valore={`${c.rate.toFixed(2)}%`} extra={c.count.toLocaleString(intlCampo())} icona={c.icon} spiega={c.hint}
+          tono={c.warn && c.count > 0 ? "urgente" : undefined} />
       ))}
-    </div>
+    </FasciaNumeri>
   );
 }

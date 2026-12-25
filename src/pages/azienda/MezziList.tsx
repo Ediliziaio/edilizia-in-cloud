@@ -389,7 +389,7 @@ export default function MezziList() {
           )}
         </div>
       ) : (
-        <OperationalSummary compatto fascia label={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} title={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} icon={vista === "mezzo" ? Truck : Wrench} destra={sceltaElenco}>
+        <OperationalSummary label={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} title={vista === "mezzo" ? tr("Mezzi") : tr("Attrezzature")} icon={vista === "mezzo" ? Truck : Wrench} destra={sceltaElenco}>
           <OperationalSummaryMetric
             label={tr("Totale")}
             value={diQuesti.length}

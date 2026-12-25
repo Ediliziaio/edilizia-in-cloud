@@ -4,6 +4,7 @@
  * comparsa a cascata dei riquadri. I colori vengono dalle variabili del tema
  * (--chart-N, --border…), così il tema scuro funziona da solo.
  */
+import { Dato } from "@/components/shared/FasciaNumeri";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
@@ -192,7 +193,7 @@ export function PillolaVariazione({
   );
 }
 
-/** Una statistica della riga sopra il grafico: etichetta piccola, numero, nota. */
+/** Una voce della fascia dei numeri accanto a un grafico: va dentro `FasciaNumeri`. */
 export function StatGrafico({
   etichetta, valore, nota, tono = "neutro",
 }: {
@@ -201,21 +202,7 @@ export function StatGrafico({
   nota?: ReactNode;
   tono?: "neutro" | "buono" | "cattivo";
 }) {
-  return (
-    <div className="min-w-0">
-      <p className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{etichetta}</p>
-      <p
-        className={cn(
-          "text-sm font-bold tabular-nums leading-tight sm:text-base",
-          tono === "buono" && "text-emerald-600 dark:text-emerald-400",
-          tono === "cattivo" && "text-red-600 dark:text-red-400",
-        )}
-      >
-        {valore}
-      </p>
-      {nota && <p className="truncate text-[10px] text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  return <Dato nome={etichetta} valore={valore} nota={nota} tono={tono === "cattivo" ? "urgente" : undefined} />;
 }
 
 /** Testo della legenda nel colore del tema (con la sfumatura restava nero). */

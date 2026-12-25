@@ -3,6 +3,7 @@
  * quanti lavori, consegne e appuntamenti (dall'agenda vera), in barre
  * impilate. Sopra: il giorno più pieno, il totale, i giorni liberi.
  */
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useMemo } from "react";
 import { addDays, format } from "date-fns";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -61,7 +62,7 @@ export function CaricoSettimana({ giorni }: { giorni: GiornoCarico[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri>
         <StatGrafico etichetta={t("In settimana")} valore={String(stat.totale)} nota={t("impegni in agenda")} />
         <StatGrafico
           etichetta={t("Giorno più pieno")}
@@ -69,7 +70,7 @@ export function CaricoSettimana({ giorni }: { giorni: GiornoCarico[] }) {
           nota={stat.pieno && stat.pieno.totale > 0 ? stat.pieno.lungo : t("nessun impegno")}
         />
         <StatGrafico etichetta={t("Giorni liberi")} valore={t("{n} su 7", { n: stat.liberi })} nota={t("senza impegni")} tono={stat.liberi === 7 ? "neutro" : "buono"} />
-      </div>
+      </FasciaNumeri>
       <div className="h-[170px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={giorni} margin={{ top: 6, right: 4, bottom: 0, left: 0 }} barCategoryGap="26%">

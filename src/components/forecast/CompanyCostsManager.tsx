@@ -815,7 +815,7 @@ export default function CompanyCostsManager({
           ]}
         />
       ) : (
-        <OperationalSummary compatto fascia label={typeLock === "fixed" ? t("Spese fisse") : t("Spese variabili")} title={t("Riepilogo")} icon={WalletCards}>
+        <OperationalSummary label={typeLock === "fixed" ? t("Spese fisse") : t("Spese variabili")} title={t("Riepilogo")} icon={WalletCards}>
           <OperationalSummaryMetric label={t("Totale")} value={eur0(sommaVoci(vociTipo))} hint={`${vociTipo.length} voci · senza IVA`} tone="blue" />
           <OperationalSummaryMetric
             label={t("Scaduti")}

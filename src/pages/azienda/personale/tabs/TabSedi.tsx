@@ -186,7 +186,7 @@ function SediContent() {
         nuovo={canEdit ? { etichetta: t("Nuova sede"), breve: t("Nuova"), onClick: () => setShowNew(true), disabled: sites.isError } : undefined}
       />
       {!sites.isError && (
-        <OperationalSummary compatto fascia label={t("Sedi")} title={t("Riepilogo")} icon={MapPin}>
+        <OperationalSummary label={t("Sedi")} title={t("Riepilogo")} icon={MapPin}>
           <OperationalSummaryMetric tone="blue" label={t("Tutte le sedi")} value={sedi.length} isLoading={sites.isLoading} active={filter === "all"} onClick={() => setFilter("all")} />
           <OperationalSummaryMetric tone="blue" label={t("Attive")} value={sedi.filter((s) => s.attiva).length} isLoading={sites.isLoading} active={filter === "active"} onClick={() => setFilter("active")} />
           <OperationalSummaryMetric tone="orange" label={t("Area da impostare")} value={senzaArea} isLoading={sites.isLoading} active={filter === "missing"} onClick={() => setFilter("missing")} />

@@ -914,7 +914,7 @@ export default function SicurezzaCantiere() {
           label: s.label, valore: s.value, tono: s.value > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ShieldCheck}>
+        <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={ShieldCheck}>
           {safetyStats.map((stat) => (
             <OperationalSummaryMetric key={stat.id} label={stat.label} value={stat.value} hint={stat.helper}
               tone={stat.daFare ? "orange" : "blue"} onClick={() => vaiAllaScheda(stat.tab)} />

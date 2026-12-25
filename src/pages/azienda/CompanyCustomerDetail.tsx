@@ -61,7 +61,6 @@ import {
   Wrench as WrenchIcon, CalendarDays as CalendarDaysIcon,
   CreditCard as CreditCardIcon, Mail as MailIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { euro, oggiRoma, rateConResiduo, totaleDaIncassare, type SchedaCliente } from "@/lib/clienti/schedaCliente";
 import { azioniSuggerite } from "@/lib/clienti/cosaFareAdesso";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
@@ -543,20 +542,9 @@ export default function CompanyCustomerDetail() {
         )}
         {!scheda && schedaLoading && <p role="status" className="mt-3 text-sm text-muted-foreground">{tr("Caricamento riepilogo cliente…")}</p>}
         {scheda && <>
-        {/* Telefono: i quattro numeri in una riga di testo, non quattro tessere strette
-            (le etichette maiuscole a 9px andavano a capo o uscivano dal bordo). */}
-        <p className="mt-3 md:hidden text-[13px] leading-snug text-muted-foreground">
-          <span className="font-semibold text-foreground tabular-nums">{orderCount}</span> {orderCount === 1 ? tr("commessa") : tr("commesse")}
-          {" · "}
-          <span className={cn("font-semibold tabular-nums", daIncassare?.scaduto ? "text-red-700" : "text-foreground")}>{daIncassare ? euro(daIncassare.totale) : "—"}</span> {tr("da incassare")}
-          {" · "}
-          <span className="font-semibold text-foreground tabular-nums">{preventivi.length}</span> {preventivi.length === 1 ? tr("preventivo") : tr("preventivi")}
-          {" · "}
-          <span className="font-semibold text-foreground tabular-nums">{openTickets}</span> {tr("in assistenza")}
-        </p>
-
         {/* Cinque numeri che dicono come sta il cliente; ognuno apre il suo pannello. */}
         <RigaNumeri
+          className="mt-2"
           numeri={[
             { label: tr("Commesse"), value: orderCount, sub: orderCount === 0 ? tr("Nessuna commessa") : tr("l'ultima del {data}", { data: new Date(orders[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apri("ordini") },
             { label: tr("Valore lavori"), value: euro(totalOrderValue), sub: tr("IVA esclusa"), onClick: () => apri("ordini") },

@@ -16,7 +16,7 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useSmsDashboard } from "@/hooks/useSmsDashboard";
@@ -104,15 +104,9 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
       )}
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        {kpis.map((kpi) => {
-          return (
-            <div key={kpi.label} title={tr("Mese corrente")} className="eic-numero" data-colore={kpi.arancio ? "arancio" : undefined}>
-              <ContenutoNumero icon={kpi.icon} valore={kpi.value} etichetta={kpi.label} />
-            </div>
-          );
-        })}
-      </div>
+      <FasciaNumeri>
+        {kpis.map((kpi) => <Dato key={kpi.label} nome={kpi.label} valore={kpi.value} icona={kpi.icon} spiega={tr("Mese corrente")} />)}
+      </FasciaNumeri>
 
       <div className="grid gap-3 md:grid-cols-3">
         {/* Grafico trend */}

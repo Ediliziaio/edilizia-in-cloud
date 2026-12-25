@@ -8,6 +8,7 @@
  * sconto, fase e fornitore. Le commesse cancellate non contano.
  * Calcoli in `@/lib/controlloGestione/prodottiMargine`.
  */
+import { Dato, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import type { Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { useMemo, useState, type ReactNode } from "react";
@@ -185,7 +186,7 @@ export function TabProdotti({ anno }: Props) {
 
       {vista === "marginalita" && (
         <>
-          <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+          <StrisciaNumeri>
             <KPI label={t("Venduto (dai preventivi)")} value={formatCurrency(totali.ricavo)} sub={t("Prezzo di vendita delle righe, sconti tolti")} />
             <KPI label={t("Costo materiali")} value={formatCurrency(totali.costo_con_ricavo)} sub={t("Delle stesse righe")} />
             <KPI
@@ -213,7 +214,7 @@ export function TabProdotti({ anno }: Props) {
       )}
 
       {vista === "costi" && (
-        <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
+        <StrisciaNumeri>
           <KPI label={t("Costo reale")} value={formatCurrency(totali.costo_reale)} sub={t("Tutte le righe")} />
           <KPI label={t("Costo di listino")} value={formatCurrency(totali.costo_standard)} sub={t("Sulle {n} righe che lo hanno", { n: totali.con_baseline })} />
           <KPI
@@ -402,15 +403,7 @@ function KPI({ label, value, sub, valueClass, title, alert = false, icon }: {
   alert?: boolean;
   icon?: ReactNode;
 }) {
-  return (
-    <div className="px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 flex items-center gap-1 break-words text-lg font-semibold leading-tight tabular-nums", valueClass)} title={title}>
-        {icon}{value}
-      </p>
-      {sub && <p className={cn("mt-0.5 text-[11px]", alert ? "font-medium text-amber-700" : "text-muted-foreground")}>{sub}</p>}
-    </div>
-  );
+  return <Dato nome={label} valore={<>{icon}{value}</>} nota={sub} spiega={title} tono={tonoDaClasse(valueClass) ?? (alert ? "fare" : undefined)} />;
 }
 
 export default TabProdotti;

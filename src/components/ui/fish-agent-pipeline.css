@@ -417,14 +417,14 @@ button .eic-voice-bars { color: inherit; }
 @property --luce-y { syntax: "<length>"; inherits: false; initial-value: -9999px; }
 @property --luce-mouse { syntax: "*"; inherits: false; }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro),
+  .eic-workspace :is(.bg-card, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro),
   .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after {
     --luce-mouse: radial-gradient(13rem circle at var(--luce-x, -99rem) var(--luce-y, -99rem), rgb(var(--luce-arancio)), rgb(var(--luce-arancio) / 0));
   }
   .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after { --luce-x: inherit; --luce-y: inherit; }
 }
 .dark .eic-workspace { --vetro: #202226; --vetro-filo: #383b41; --luce-blu: 150 180 220; }
-.eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header):not([aria-pressed="true"], [class*="border-l-"], [class*="border-orange"]) {
+.eic-workspace :is(.bg-card, .centralino-righe, .centralino-vetro, .eic-workspace-header):not([aria-pressed="true"], [class*="border-l-"], [class*="border-orange"]) {
   border-color: transparent; --tw-shadow: var(--ombra-pannello, 0 0 #0000);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
   background:
@@ -435,7 +435,6 @@ button .eic-voice-bars { color: inherit; }
 }
 /* Un riquadro dentro un altro resta neutro: si accende solo vicino al mouse. */
 .eic-workspace .bg-card .bg-card:not(.eic-tipo) { --luce-angoli: none; --ombra-pannello: 0 0 #0000; }
-.eic-workspace .eic-numero-testo > strong { font-size: 1.375rem; line-height: 1.15; letter-spacing: -0.01em; }
 
 .eic-workspace-header {
   border: 1px solid var(--vetro-bordo, hsl(var(--border)));
@@ -564,31 +563,6 @@ body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
   .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; }
   .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab { padding-inline: 0.55rem; }
   .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab > svg { display: none; }
-}
-
-/* Riquadri con un numero (components/ui/riquadro-numero.tsx). */
-.eic-numero {
-  --tinta: var(--blu); --tinta-fondo: hsl(var(--primary) / 0.08);
-  display: flex; min-width: 0; align-items: center; gap: 0.7rem; text-align: left;
-  border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: var(--vetro); padding: 0.5rem 0.75rem;
-}
-.eic-numero[data-colore="arancio"] { --tinta: var(--scelta-testo); --tinta-fondo: var(--scelta-fondo); }
-.eic-numero-icona { box-sizing: content-box; flex: none; width: 1rem; height: 1rem; border-radius: 0.55rem; background: var(--tinta-fondo); color: var(--tinta); padding: 0.5rem; }
-.eic-numero-testo { display: grid; min-width: 0; line-height: 1.25; }
-/* L'arancione sulla cifra vuol dire «c'è qualcosa da fare»; altrimenti è blu. L'icona tiene la sua tinta. */
-.eic-workspace .eic-numero { --cifra: var(--blu); }
-.eic-workspace .eic-numero[data-cifra="urgente"] { --cifra: var(--scelta-testo); }
-.eic-numero-testo > strong { color: var(--cifra, var(--tinta)); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.eic-numero-testo > span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
-.eic-numero-nota::before { content: "\00a0· "; }
-button.eic-numero { transition: border-color 150ms ease-out; }
-button.eic-numero:hover { border-color: var(--tinta); }
-button.eic-numero[aria-pressed="true"] { border-color: var(--scelta-bordo); background: var(--scelta-fondo); }
-@media (max-width: 700px) {
-  .eic-numero { padding: 0.45rem 0.6rem; }
-  .eic-numero-icona { display: none; }
-  .eic-numero-nota { display: block; }
-  .eic-numero-nota::before { content: none; }
 }
 
 .eic-workspace-card {

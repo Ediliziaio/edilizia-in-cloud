@@ -146,7 +146,7 @@ export function PresenzeHrCalendar({ periodo, mese, oggi, giornoSelezionato, onA
       {/* Se la lettura non riesce, niente numeri a zero. */}
       {!query.isError && (telefono ? <KpiMobili voci={numeri.filter(([, value]) => value !== "—").map(([label, value, daFare]) => ({
         label, valore: query.isLoading ? "…" : value, tono: daFare && value ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
-      }))} /> : <OperationalSummary compatto fascia label={t("Riepilogo delle giornate visibili")} title={t("Riepilogo")} icon={CalendarDays}>
+      }))} /> : <OperationalSummary label={t("Riepilogo delle giornate visibili")} title={t("Riepilogo")} icon={CalendarDays}>
         {numeri.map(([label, value, daFare, nota]) => <OperationalSummaryMetric key={label} tone={daFare ? "orange" : "blue"} label={label} value={value} hint={nota} isLoading={query.isLoading} />)}
       </OperationalSummary>)}
       <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap" sotto={

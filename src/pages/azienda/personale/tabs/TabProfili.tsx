@@ -190,7 +190,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
       {/* Telefono no: il numero di persone sta nel bottone «Mostra» dei filtri. */}
       <div className="max-sm:hidden">
-        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Users}
+        <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={Users}
           destra={daDareApp.length > 0 ? <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setAppOpen(true)}>
             <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />{t("Dai l'app ({n})", { n: daDareApp.length })}
           </Button> : undefined}>

@@ -590,7 +590,7 @@ export default function SubappaltatoriPage() {
       {/* I numeri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
           accesa) non diceva niente a chi guarda le ditte, e stava quasi sempre a 0. */}
       <div className="max-sm:hidden">
-        <OperationalSummary compatto fascia label={tr("Subappaltatori")} title={tr("Subappaltatori")} icon={HardHat}>
+        <OperationalSummary label={tr("Subappaltatori")} title={tr("Subappaltatori")} icon={HardHat}>
           <OperationalSummaryMetric label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} isLoading={isLoading}
             active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
           <OperationalSummaryMetric label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} isLoading={isLoading}

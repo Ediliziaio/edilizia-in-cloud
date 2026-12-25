@@ -24,7 +24,7 @@ export function RiepilogoConti({ scritture, conti, anno, onRiprova }: { scrittur
   const righe = dati[gruppo].filter(s => `${s.conto.codice} ${s.conto.descrizione}`.toLocaleLowerCase().includes(q));
   if (dati.incompleto) return <FiscalQueryState loading={false} error onRetry={onRiprova} />;
   return <section className="space-y-3" aria-label={t("Costi e incassi")}>
-    <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Wallet}>
+    <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={Wallet}>
       <OperationalSummaryMetric tone="blue" label={t("Costi contabilizzati")} value={euro(dati.totaleCosti)} />
       <OperationalSummaryMetric tone="blue" label={t("Ricavi contabilizzati")} value={euro(dati.totaleRicavi)} />
       <OperationalSummaryMetric tone="blue" label={t("Entrate registrate")} value={euro(dati.entrate)} />

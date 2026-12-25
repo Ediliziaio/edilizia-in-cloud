@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { previsioneMensile } from "@/lib/reporting/commercialPerformanceReport";
 import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOggi";
 import React, { useEffect, useState, useMemo } from "react";
@@ -339,24 +340,12 @@ function SalesVelocityCard({ companyId, daysBack, periodLabel, pipelineId, onAll
             )}
           </p>
         )}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-sm">
-          <div>
-            <p className="font-semibold">{velocity.open_opportunities}</p>
-            <span className="text-muted-foreground">{t("Opp. aperte")}</span>
-          </div>
-          <div>
-            <p className="font-semibold">{pct(velocity.win_rate)}</p>
-            <span className="text-muted-foreground">{t("Tasso di chiusura")}</span>
-          </div>
-          <div>
-            <p className="font-semibold">{fmt(velocity.avg_deal_size)}</p>
-            <span className="text-muted-foreground">{t("Ticket medio")}</span>
-          </div>
-          <div>
-            <p className="font-semibold">{velocity.avg_cycle_days == null ? "—" : t("{avg_cycle_days} gg", { avg_cycle_days: velocity.avg_cycle_days.toLocaleString(intlCampo()) })}</p>
-            <span className="text-muted-foreground">{t("Ciclo medio")}</span>
-          </div>
-        </div>
+        <FasciaNumeri className="mt-3">
+          <Dato nome={t("Opp. aperte")} valore={velocity.open_opportunities} />
+          <Dato nome={t("Tasso di chiusura")} valore={pct(velocity.win_rate)} />
+          <Dato nome={t("Ticket medio")} valore={fmt(velocity.avg_deal_size)} />
+          <Dato nome={t("Ciclo medio")} valore={velocity.avg_cycle_days == null ? "—" : t("{avg_cycle_days} gg", { avg_cycle_days: velocity.avg_cycle_days.toLocaleString(intlCampo()) })} />
+        </FasciaNumeri>
       </CardContent>
     </Card>
   );
@@ -443,36 +432,11 @@ function QuoteRevenueCard({
       <CardContent>
         <div className="text-lg font-bold">{fmt(data.actual_revenue)}</div>
         <p className="text-xs text-muted-foreground mt-0.5">{t("{signed_quotes_count} preventivi firmati · ticket medio {avg_signed_ticket}", { signed_quotes_count: String(data.signed_quotes_count ?? ""), avg_signed_ticket: fmt(data.avg_signed_ticket) })}</p>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-1 text-sm">
-          <button
-            onClick={() => navigate(`/azienda/marketing/preventivi?stato=in_corso`)}
-            className="text-left rounded-md hover:bg-muted/50 p-1 -m-1 transition"
-          >
-            <p className="font-semibold flex items-center gap-1">
-              <FileSignature className="h-3.5 w-3.5 text-amber-500" />
-              {fmt(data.active_quotes_value)}
-            </p>
-            <span className="text-muted-foreground text-xs">{t("{active_quotes_count} preventivi inviati", { active_quotes_count: String(data.active_quotes_count ?? "") })}</span>
-          </button>
-          <button
-            onClick={() => navigate(`/azienda/marketing/opportunita?status=open`)}
-            className="text-left rounded-md hover:bg-muted/50 p-1 -m-1 transition"
-          >
-            <p className="font-semibold">{data.opportunities_with_quote}</p>
-            <span className="text-muted-foreground text-xs">
-              {t("Opp. con preventivo attivo")}
-            </span>
-          </button>
-          <div>
-            <p className="font-semibold flex items-center gap-1">
-              <Percent className="h-3.5 w-3.5 text-emerald-600" />
-              {pct(data.acceptance_rate)}
-            </p>
-            <span className="text-muted-foreground text-xs">
-              {t("Tasso di accettazione")}
-            </span>
-          </div>
-        </div>
+        <FasciaNumeri className="mt-3">
+          <Dato icona={FileSignature} nome={t("{active_quotes_count} preventivi inviati", { active_quotes_count: String(data.active_quotes_count ?? "") })} valore={fmt(data.active_quotes_value)} onClick={() => navigate(`/azienda/marketing/preventivi?stato=in_corso`)} />
+          <Dato nome={t("Opp. con preventivo attivo")} valore={data.opportunities_with_quote} onClick={() => navigate(`/azienda/marketing/opportunita?status=open`)} />
+          <Dato icona={Percent} nome={t("Tasso di accettazione")} valore={pct(data.acceptance_rate)} />
+        </FasciaNumeri>
       </CardContent>
     </Card>
   );
@@ -764,11 +728,11 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
           <Bar dataKey="Valore pesato" fill="url(#salesos-pipeline-barra-pesato)" maxBarSize={22} radius={[6, 6, 0, 0]} style={{ cursor: "pointer" }} isAnimationActive={!fermo} animationBegin={150} />
         </BarChart>
       </ResponsiveContainer>
-      <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri>
         <StatGrafico etichetta={t("Valore pipeline")} valore={fmt(stages.some(s=>s.total_value==null)?null:stages.reduce((a,s)=>a+s.total_value,0))} nota={t("trattative aperte")} />
         <StatGrafico etichetta={t("Valore pesato")} valore={fmt(stages.some(s=>s.weighted_value==null)?null:stages.reduce((a,s)=>a+s.weighted_value,0))} nota={t("per la probabilità")} />
         <StatGrafico etichetta={t("Opportunità")} valore={String(stages.reduce((a, s) => a + s.opportunity_count, 0))} nota={t("in {n} fasi", { n: stages.length })} />
-      </div>
+      </FasciaNumeri>
     </div>
   );
 }
@@ -810,11 +774,11 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+      <FasciaNumeri>
         <StatGrafico etichetta={tr("Pesato 3 mesi")} valore={chartData.some(r=>r.Pesato==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Pesato??0), 0))} nota={tr("atteso × probabilità")} />
         <StatGrafico etichetta={tr("Atteso 3 mesi")} valore={chartData.some(r=>r.Atteso==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Atteso??0), 0))} nota={tr("se chiudessero tutte")} />
         <StatGrafico etichetta={tr("Opportunità")} valore={String(chartData.reduce((a, r) => a + r["N° opp"], 0))} nota={tr("con data di chiusura")} />
-      </div>
+      </FasciaNumeri>
       {soloAggregato && <p className="text-xs">{tr("Previsione aggregata aziendale. Può includere chiusure scadute nel mese corrente.")}</p>}
       {!!scadute?.n && (
         <button

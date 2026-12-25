@@ -1,13 +1,11 @@
 /**
- * I numeri del motore delle automazioni: quattro riquadri bassi su una riga, gli stessi di
- * Centralino e Agenti AI (23/12/2026). «Flussi» e «Attivi» no: li danno già le pastiglie Tutti
+ * I numeri del motore delle automazioni, in fascia (23/12/2026). «Flussi» e «Attivi» no: li danno già le pastiglie Tutti
  * e Pubblicato. La cifra è arancione solo se ci sono errori da guardare; i passaggi falliti
  * ancora aperti stanno sotto, in rosso, e solo quando ce ne sono.
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { AlertTriangle, CheckCircle2, Users, Zap, type LucideIcon } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -16,7 +14,6 @@ interface Props {
 }
 
 const MS_DAY = 86400 * 1000;
-const GRIGLIA = "grid grid-cols-2 gap-2 lg:grid-cols-4";
 
 export function AutomationOverviewStats({ companyId }: Props) {
   const t = useT();
@@ -64,27 +61,25 @@ export function AutomationOverviewStats({ companyId }: Props) {
     refetchInterval: 30 * 1000,
   });
 
+  // La cifra ha il suo posto: dalla frase tradotta si toglie il posto del numero.
+  const nome = (frase: string) => t(frase, { n: "" }).replace(/^[%\s]+/, "").trim();
+
   if (error) return <p role="status" className="text-sm text-amber-700">{t("Statistiche non disponibili: impossibile verificare gli esiti.")}</p>;
 
   if (isLoading || !data) {
-    return (
-      <div className={GRIGLIA}>
-        {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[3.25rem] rounded-xl" />)}
-      </div>
-    );
+    const attese = ["{n} iscrizioni in corso", "{n} passaggi eseguiti nelle ultime 24 ore", "{n}% riusciti in 7 giorni", "{n} errori nelle ultime 24 ore"];
+    return <FasciaNumeri>{attese.map((frase) => <Dato key={frase} nome={nome(frase)} valore={null} inAttesa />)}</FasciaNumeri>;
   }
 
   const successRate = data.runs7d > 0
     ? Math.round((data.runs7dSuccess / data.runs7d) * 100)
     : null;
   const n = (v: number) => v.toLocaleString(intlCampo());
-  // La cifra sta nel riquadro, grande: dalla frase tradotta si toglie il posto del numero.
-  const nome = (frase: string) => t(frase, { n: "" }).replace(/^[%\s]+/, "").trim();
 
-  const riquadri: { icona: LucideIcon; valore: string; etichetta: string; titolo?: string; arancio?: boolean; urgente?: boolean }[] = [
+  const riquadri: { icona: LucideIcon; valore: string; etichetta: string; titolo?: string; urgente?: boolean }[] = [
     { icona: Users, valore: n(data.enrollmentsActive), etichetta: nome(data.enrollmentsActive === 1 ? "{n} iscrizione in corso" : "{n} iscrizioni in corso") },
     {
-      icona: Zap, arancio: true, valore: n(data.runs24h),
+      icona: Zap, valore: n(data.runs24h),
       etichetta: nome(data.runs24h === 1 ? "{n} passaggio eseguito nelle ultime 24 ore" : "{n} passaggi eseguiti nelle ultime 24 ore"),
       titolo: t("{n} in 7 giorni", { n: n(data.runs7d) }),
     },
@@ -93,20 +88,16 @@ export function AutomationOverviewStats({ companyId }: Props) {
       titolo: successRate === null ? undefined : t("{n} su {totale}", { n: n(data.runs7dSuccess), totale: n(data.runs7d) }),
     },
     {
-      icona: AlertTriangle, arancio: true, urgente: data.errors24h > 0, valore: n(data.errors24h),
+      icona: AlertTriangle, urgente: data.errors24h > 0, valore: n(data.errors24h),
       etichetta: nome(data.errors24h === 1 ? "{n} errore nelle ultime 24 ore" : "{n} errori nelle ultime 24 ore"),
     },
   ];
 
   return (
     <div className="space-y-2">
-      <div className={GRIGLIA}>
-        {riquadri.map(({ icona, valore, etichetta, titolo, arancio, urgente }) => (
-          <div key={etichetta} title={titolo} className="eic-numero" data-colore={arancio ? "arancio" : undefined} data-cifra={urgente ? "urgente" : undefined}>
-            <ContenutoNumero icon={icona} valore={valore} etichetta={etichetta} />
-          </div>
-        ))}
-      </div>
+      <FasciaNumeri>
+        {riquadri.map(({ icona, valore, etichetta, titolo, urgente }) => <Dato key={etichetta} nome={etichetta} valore={valore} icona={icona} spiega={titolo} tono={urgente ? "fare" : undefined} />)}
+      </FasciaNumeri>
       {data.unresolvedErrors > 0 && (
         <p className="flex items-center gap-1.5 text-sm font-medium text-destructive" title={t("Errori definitivi ancora aperti, anche precedenti agli ultimi 7 giorni. Nessun reinvio automatico.")}>
           <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />

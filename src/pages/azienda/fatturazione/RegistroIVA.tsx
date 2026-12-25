@@ -297,7 +297,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           </>
         }
       />
-      <OperationalSummary compatto fascia label={tr("Registro IVA documentale")} title={tr("Riepilogo")} icon={Percent}>
+      <OperationalSummary label={tr("Registro IVA documentale")} title={tr("Riepilogo")} icon={Percent}>
         {(["vendite", "acquisti"] as const).map((s) => {
           const t = fiscalTotals(rows.filter((r) => r.side === s));
           return (
