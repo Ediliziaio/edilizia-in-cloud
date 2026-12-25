@@ -82104,5 +82104,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "From quote to final payment, all in one place",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Jobs, crews, materials, SAL and invoices: office and site work on the same data.",
   "Crea la tua azienda gratis": "Create your company for free",
+  "Già contate con l'approvazione": "Already counted on approval",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Its invoice is still a draft: the payment will count in the totals once you issue it.",
 };
 export default dizionario;

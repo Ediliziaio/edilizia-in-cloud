@@ -82366,5 +82366,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "Nga preventivi te pagesa përfundimtare, në një vend të vetëm",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Porosi pune, skuadra, materiale, SAL dhe fatura: zyra dhe kantieri punojnë mbi të njëjtat të dhëna.",
   "Crea la tua azienda gratis": "Krijo firmën tënde falas",
+  "Già contate con l'approvazione": "Të numëruara tashmë me miratimin",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Fatura është ende draft: arkëtimi hyn në totale kur ta lëshosh.",
 };
 export default dizionario;

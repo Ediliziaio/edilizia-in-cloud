@@ -13,6 +13,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { ImgRiservata } from "@/components/common/ImgRiservata";
 import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
+import { quantitaContateConApprovazione } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
 import { useNomiVociCommessa, usePrevistoMateriali } from "@/hooks/useRapportiniMese";
 import { CampiDaCompletare, campiMancanti, rapportinoSenzaAvviso, type Rapportino } from "@/components/orders/CampiDaCompletare";
@@ -630,7 +631,8 @@ export function OrdineRapportiniCampo({ orderId, azioniInRiga = false, soloDaApp
                               <section className="rounded-xl border p-3">
                                 <h4 className="mb-2 text-sm font-semibold">{t("Avanzamento del giorno")}</h4>
                                 <AvanzamentoDelGiorno orderId={orderId} documentoId={r.id} data={String(r.data_lavoro)}
-                                  origine="rapportino" puoModificare={canEditOrders} chiuso={!!r.annullato_at} />
+                                  origine="rapportino" puoModificare={canEditOrders} chiuso={!!r.annullato_at}
+                                  giaContate={quantitaContateConApprovazione(r)} />
                               </section>
                             )}
 

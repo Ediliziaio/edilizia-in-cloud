@@ -474,7 +474,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       // Una lettura fallita non è «zero opportunità»: i numeri restano «—».
       const fallita = oppsRes.error ?? apptRes.error ?? prossimoRes.error;
       if (fallita) throw fallita;
-      const opps = (oppsRes.data ?? []) as Array<{ name: string | null; status: string; value: number | null; next_action: string | null; next_action_date: string | null }>;
+      const opps = (oppsRes.data ?? []) as Array<{ id: string; name: string | null; status: string; value: number | null; next_action: string | null; next_action_date: string | null }>;
       const openOpps = opps.filter((o) => o.status === "open");
       const wonOpps = opps.filter((o) => o.status === "won");
       const openValue = openOpps.reduce((s, o) => s + (Number(o.value) || 0), 0);
@@ -482,6 +482,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       return {
         totalOpps: opps.length,
         openOppsCount: openOpps.length,
+        // Una sola aperta: il preventivo fatto da qui è suo. Con più d'una non si indovina.
+        opportunitaUnica: openOpps.length === 1 ? openOpps[0].id : null,
         wonOppsCount: wonOpps.length,
         openValue,
         wonValue,
@@ -1874,7 +1876,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
           {telefono ? (
             <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
               azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
-              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} />} />
+              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} opportunityId={kpis?.opportunitaUnica} size="sm" label={tr("Nuovo preventivo")} />} />
           ) : (
           <div className="flex items-center gap-2.5">
             <Avatar className="h-10 w-10 shrink-0">
@@ -1919,7 +1921,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             )}
             {!isPlatformContext && !telefono && (
               <div className="min-w-0 flex-1 [&>button]:w-full [&>a]:w-full">
-                <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
+                <NewPreventivoMenu contactId={id ?? null} opportunityId={kpis?.opportunitaUnica} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
               </div>
             )}
           </div>
@@ -2046,7 +2048,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </Button>
               )}
                 {/* Solo area azienda: nel CRM di piattaforma i preventivi non esistono. */}
-                {!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Preventivo")} />}
+                {!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} opportunityId={kpis?.opportunitaUnica} size="sm" label={tr("Preventivo")} />}
               </>
             }
           />

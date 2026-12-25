@@ -82104,5 +82104,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "Du devis au solde, au même endroit",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Chantiers, équipes, matériaux, SAL et factures : le bureau et le chantier travaillent sur les mêmes données.",
   "Crea la tua azienda gratis": "Crée ton entreprise gratuitement",
+  "Già contate con l'approvazione": "Déjà comptées avec l'approbation",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Sa facture est encore un brouillon : l'encaissement entre dans les totaux quand vous l'émettez.",
 };
 export default dizionario;

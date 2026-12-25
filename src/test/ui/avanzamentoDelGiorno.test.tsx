@@ -12,7 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { AvanzamentoDelGiorno } from "@/components/orders/AvanzamentoDelGiorno";
-import type { LavorazioneDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno";
+import { quantitaContateConApprovazione, type LavorazioneDelGiorno } from "@/lib/rendiconti/avanzamentoDelGiorno";
 import { NUMERI_BATTUTI, battiTasti, riscrivi } from "../helpers/battiTasti";
 
 const m = vi.hoisted(() => ({
@@ -309,5 +309,27 @@ describe("un testo che non si legge", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Salva/ }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("03 - Opere murarie interne · Numero non valido"));
     expect(m.salvate).toEqual([]);
+  });
+});
+
+describe("Quantità già contate approvando il rapportino", () => {
+  const rapportino = { stato: "approvato", fasi_lavorate: [{ phase_id: "f07", sottofasi_avanzate: [{ id: "s2", quantita: 12 }] }] };
+
+  it("si vedono in «Oggi» e non si possono riscrivere: si conterebbero due volte", async () => {
+    m.lavorazioni = [sottofase({ quantita_fatta: 12, percentuale: 30 }), sottofase({ sottofase_id: "s3", lavorazione: "Battiscopa" })];
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AvanzamentoDelGiorno orderId="o1" documentoId="r1" data="2026-12-24" origine="rapportino" puoModificare
+        giaContate={quantitaContateConApprovazione(rapportino)} />
+    </QueryClientProvider>);
+    expect(await screen.findByText("Già contate con l'approvazione")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Quantità fatta oggi di Posa pavimento gres 60x60")).toBeNull();
+    expect(screen.getByLabelText("Quantità fatta oggi di Battiscopa")).toBeEnabled();
+  });
+
+  it("non conta un rapportino da approvare né la conferma del cliente", () => {
+    expect(quantitaContateConApprovazione(rapportino).get("s2")).toBe(12);
+    expect(quantitaContateConApprovazione({ ...rapportino, stato: "inviato" }).size).toBe(0);
+    expect(quantitaContateConApprovazione({ ...rapportino, lavoro_completato: true }).size).toBe(0);
+    expect(quantitaContateConApprovazione({ ...rapportino, firma_cliente_url: "firma.png" }).size).toBe(0);
   });
 });

@@ -82386,5 +82386,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "De la ofertă la plata finală, într-un singur loc",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Lucrări, echipe, materiale, SAL și facturi: biroul și șantierul lucrează pe aceleași date.",
   "Crea la tua azienda gratis": "Creează-ți firma gratuit",
+  "Già contate con l'approvazione": "Deja numărate la aprobare",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Factura este încă o ciornă: încasarea intră în totaluri când o emiți.",
 };
 export default dizionario;

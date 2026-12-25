@@ -82104,5 +82104,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo sitio",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Obras, cuadrillas, materiales, SAL y facturas: la oficina y la obra trabajan con los mismos datos.",
   "Crea la tua azienda gratis": "Crea tu empresa gratis",
+  "Già contate con l'approvazione": "Ya contadas con la aprobación",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Su factura todavía es un borrador: el cobro entra en los totales cuando la emitas.",
 };
 export default dizionario;

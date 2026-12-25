@@ -82104,5 +82104,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "Vom Angebot bis zur Schlusszahlung, alles an einem Ort",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Aufträge, Teams, Material, SAL und Rechnungen: Büro und Baustelle arbeiten mit denselben Daten.",
   "Crea la tua azienda gratis": "Lege deine Firma kostenlos an",
+  "Già contate con l'approvazione": "Mit der Freigabe bereits gezählt",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "Die Rechnung ist noch ein Entwurf: Der Zahlungseingang zählt erst, wenn du sie ausstellst.",
 };
 export default dizionario;

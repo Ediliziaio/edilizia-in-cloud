@@ -64,6 +64,12 @@ interface Props {
   puoModificare: boolean;
   /** Il documento è chiuso (rendiconto confermato): si legge, non si scrive. */
   chiuso?: boolean;
+  /**
+   * Quantità di questo documento già contate per un'altra strada, per sottofase. L'approvazione di un
+   * rapportino aggiunge le sue quantità direttamente alle lavorazioni non ancora nel registro: la griglia
+   * mostrava «Oggi» vuoto e chi lo riempiva le contava due volte.
+   */
+  giaContate?: ReadonlyMap<string, number>;
 }
 
 const DOVE: Record<string, string> = {
@@ -83,7 +89,7 @@ export function AvanzamentoDelGiorno(props: Props) {
   return <GrigliaGiorno key={[props.orderId, props.origine, props.documentoId, props.data].join("/")} {...props} />;
 }
 
-function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false }: Props) {
+function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false, giaContate }: Props) {
   const t = useT();
   const qc = useQueryClient();
   // Si tiene il testo com'è stato battuto, e il numero se ne ricava: col numero nello stato la virgola
@@ -222,7 +228,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     const p = anteprimaAOggi(l, valoreDelGiorno(l)).percentuale;
     return p > 0 && p < 100;
   };
-  const compilata = (l: LavorazioneDelGiorno) => chiaveLavorazione(l) in testi || !!valoreDelGiorno(l);
+  const compilata = (l: LavorazioneDelGiorno) => chiaveLavorazione(l) in testi || !!valoreDelGiorno(l) || !!contataConApprovazione(l);
   const nInCorso = righe.filter(inCorso).length;
   const vista: Vista = scelta ?? (righe.length > RIGHE_TUTTE && nInCorso > 0 ? "corso" : "tutte");
   const cercato = cerca.trim().toLocaleLowerCase("it");
@@ -244,9 +250,19 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
   };
 
   /** Il campo che si scrive: la quantità del giorno, o la percentuale raggiunta. */
+  const contataConApprovazione = (l: LavorazioneDelGiorno) =>
+    l.modo === "quantita" && !l.a_movimenti && !valoreDelGiorno(l) && l.sottofase_id
+      ? giaContate?.get(l.sottofase_id) ?? null : null;
   const campo = (l: LavorazioneDelGiorno) => {
     const chiave = chiaveLavorazione(l);
     const aQuantita = l.modo === "quantita";
+    const contata = contataConApprovazione(l);
+    if (contata) return (
+      <div>
+        <span className="font-semibold tabular-nums">{quantita(contata)} {l.unita ?? ""}</span>
+        <small className="sal-cell-helper text-muted-foreground">{t("Già contate con l'approvazione")}</small>
+      </div>
+    );
     return (
       <div className={aQuantita ? "sal-quantity-field" : "sal-percent-field"}>
         <CampoNumeroIT className="h-8 text-right" disabled={!siScrive || salva.isPending}

@@ -82104,5 +82104,7 @@ const dizionario: Dizionario = {
   "Dal preventivo al saldo, in un posto solo": "من عرض السعر لحد آخر دفعة، في مكان واحد",
   "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "الشغلانات والفرق والخامات وSAL والفواتير: المكتب والموقع شغالين على نفس البيانات.",
   "Crea la tua azienda gratis": "اعمل شركتك مجانًا",
+  "Già contate con l'approvazione": "اتحسبت خلاص مع الموافقة",
+  "La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.": "الفاتورة لسه مسودة: التحصيل هيدخل في الإجمالي لما تصدرها.",
 };
 export default dizionario;

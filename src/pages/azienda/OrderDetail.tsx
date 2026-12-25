@@ -1086,7 +1086,10 @@ function OrderDetailInner() {
       toast.success(paid ? t("{rata} segnato come pagato", { rata: installment.label }) : t("{rata} segnato come da pagare", { rata: installment.label }), {
         description: installment.documento_fiscale_id && numero && !numero.startsWith("Bozza")
           ? (paid ? t("Incasso registrato sulla fattura n. {numero}.", { numero }) : t("Incasso tolto dalla fattura n. {numero}.", { numero }))
-          : undefined,
+          // Il database non incassa una bozza: senza dirlo, la rata è pagata e i totali restano a zero.
+          : paid && installment.documento_fiscale_id && numero?.startsWith("Bozza")
+            ? t("La sua fattura è ancora una bozza: l'incasso entra nei totali quando la emetti.")
+            : undefined,
       });
     },
     onError: (error) => {
