@@ -329,12 +329,12 @@ function getActionHint(
   category: NormalizedCategory,
 ): string {
   if (category === "misura") return "Rivedi rilievi, tolleranze e approvazione misure prima dell'ordine.";
-  if (category === "ritardo") return "Controlla lead time, DDT collegati e promesse fornitore.";
-  if (category === "danno_materiale") return "Apri verifica ricezione/DDT e raccogli foto del danno.";
+  if (category === "ritardo") return "Controlla lead time, bolle collegate e promesse fornitore.";
+  if (category === "danno_materiale") return "Apri verifica ricezione/bolla e raccogli foto del danno.";
   if (responsibility === "supplier") return "Verifica fornitore, reclamo e impatto su prossimi ordini.";
   if (responsibility === "site_team") return "Collega squadra, lavorazione e azione correttiva sul cantiere.";
   if (responsibility === "internal") return "Allinea note, messaggi e passaggi di consegna interni.";
-  return "Assegna un responsabile e collega commessa, fornitore o DDT.";
+  return "Assegna un responsabile e collega commessa, fornitore o bolla.";
 }
 
 function extractStructuredField(description: string | null | undefined, label: string): string | null {
@@ -484,7 +484,7 @@ function getAttributionAction(item: {
 }) {
   if (item.actor.kind === "supplier") {
     return item.high > 0
-      ? "Apri verifica fornitore: DDT, foto danni, reclamo e blocco riordini critici."
+      ? "Apri verifica fornitore: bolla, foto danni, reclamo e blocco riordini critici."
       : "Controlla condizioni fornitore e ricorrenza su materiali/ritardi.";
   }
   if (item.actor.kind === "employee") {

@@ -275,7 +275,7 @@ export function useBolleCommessa(orderId: string, abilitato = true) {
 export const ORIGINE: Record<RigaBolla["origine"], { testo: string; classe: string }> = {
   fornitore: { testo: "Dal fornitore", classe: "bg-blue-50 text-blue-800" },
   cantiere: { testo: "Foto dal cantiere", classe: "bg-orange-50 text-orange-800" },
-  cliente: { testo: "DDT al cliente", classe: "bg-slate-100 text-slate-700" },
+  cliente: { testo: "Bolle al cliente", classe: "bg-slate-100 text-slate-700" },
 };
 
 const VERIFICA: Record<NonNullable<RigaBolla["verifica"]>, { testo: string; tono: TonoStato }> = {
@@ -405,7 +405,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
     <RiquadroCommessa vista={vista}
       icona={<Truck aria-hidden="true" />}
       descrizione={t("Merce ricevuta, provenienza e verifica delle consegne, anche senza ordine d’acquisto.")}
-      titolo={t("Bolle e DDT")} conteggio={data.length}
+      titolo={t("Bolle / DDT")} conteggio={data.length}
       azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
         <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} tutti={t("Tutte")} totale={data.length} attivo={filtro} onScegli={setFiltro} voci={[
@@ -414,7 +414,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
           { chiave: "aPosto", etichetta: t("A posto"), valore: conta("aPosto") },
           { chiave: "fornitore", etichetta: t("Dal fornitore"), valore: conta("fornitore") },
           { chiave: "cantiere", etichetta: t("Dal cantiere"), valore: conta("cantiere") },
-          { chiave: "cliente", etichetta: t("DDT al cliente"), valore: conta("cliente") },
+          { chiave: "cliente", etichetta: t("Bolle al cliente"), valore: conta("cliente") },
         ]} />
       ) : undefined}
     >
@@ -425,7 +425,7 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }:
         ) : data.length === 0 ? (
           <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna bolla su questa commessa. Caricala da «Carica bolla» (foto o PDF, l’AI legge le righe), oppure arriva quando registri la merce sull’ordine d’acquisto.")}</p>
         ) : (
-          <TabellaCommessa etichetta={t("Bolle e DDT della commessa")} colonne={colonne} righe={visibili} chiave={(r) => `${r.origine}-${r.id}`}
+          <TabellaCommessa etichetta={t("Bolle / DDT della commessa")} colonne={colonne} righe={visibili} chiave={(r) => `${r.origine}-${r.id}`}
             // Le bolle fotografate in cantiere non hanno una pagina loro: si verificano nel Diario.
             onRiga={(r) => {
               const link = linkDi(r) ?? (r.origine === "cantiere" ? `/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario` : null);

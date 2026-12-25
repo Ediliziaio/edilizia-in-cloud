@@ -108,7 +108,7 @@ describe("prezzo d'acquisto proposto: priorità delle fonti", () => {
     expect(prezzoAttuale({ purchase_price: 3, prezzo_fonte: "offerta" })?.fonte).toBe("offerta");
     expect(prezzoAttuale({ purchase_price: 3, prezzo_fonte: "fattura" })?.fonte).toBe("fattura");
     expect(ETICHETTA_FONTE_PREZZO.fattura).toBe("Fattura ricevuta");
-    expect(ETICHETTA_FONTE_PREZZO.ddt).toBe("DDT confermato");
+    expect(ETICHETTA_FONTE_PREZZO.ddt).toBe("Bolla confermata");
     expect(prezzoAttuale({ purchase_price: 0, prezzo_fonte: "fattura" })).toMatchObject({ prezzo: 0, fonte: "fattura" });
     expect(prezzoAttuale({ purchase_price: 0 })).toBeNull();
     expect(prezzoAttuale({ purchase_price: 3, article_template_id: "a" })?.fonte).toBe("listino");

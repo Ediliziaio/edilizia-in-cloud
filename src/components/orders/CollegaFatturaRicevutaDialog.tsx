@@ -89,7 +89,7 @@ export function CollegaFatturaRicevutaDialog({ open, onOpenChange, orderId, comp
             ))}
             {(f.riferimenti ?? []).map((r) => (
               <span key={r} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground" title={r.includes("→") ? "Bolla collegata e commessa della bolla" : undefined}>
-                {r.startsWith("DDT") ? <Truck className="h-3 w-3" aria-hidden="true" /> : <FileText className="h-3 w-3" aria-hidden="true" />}{r}
+                {r.startsWith("DDT") ? <Truck className="h-3 w-3" aria-hidden="true" /> : <FileText className="h-3 w-3" aria-hidden="true" />}{r.replace(/^DDT\b/, "Bolla")}
               </span>
             ))}
             {pct > 0 && (

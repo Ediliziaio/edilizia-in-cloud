@@ -547,7 +547,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
             {tr("Uscita merce")}
           </DialogTitle>
           <DialogDescription className="text-xs leading-5 sm:pl-9">
-            {tr("La giacenza diminuisce alla conferma. Puoi creare il DDT subito dopo o dalla scheda Uscite.")}
+            {tr("La giacenza diminuisce alla conferma. Puoi creare la bolla subito dopo o dalla scheda Uscite.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -584,7 +584,7 @@ export function UscitaMerceSheet({ open, onOpenChange, initialOrder, initialWare
                   placeholder={tr("Cerca il cliente per nome o P.IVA…")}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  {tr("I dati anagrafici del cliente vengono ripresi nel DDT (ragione sociale, P.IVA, indirizzo).")}
+                  {tr("I dati anagrafici del cliente vengono ripresi nella bolla (ragione sociale, P.IVA, indirizzo).")}
                 </p>
               </div>
             )}

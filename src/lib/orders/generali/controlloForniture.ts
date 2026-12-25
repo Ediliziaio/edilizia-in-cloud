@@ -171,7 +171,7 @@ export function riconciliaRiga(r: RigaOrdinata, consegne: RigaConsegnata[], fatt
       );
   const avvisi: string[] = [];
   if (prezzo === null) avvisi.push("Prezzo d'ordine da definire");
-  if (!ricevutaCompleta) avvisi.push("Quantità di DDT da completare");
+  if (!ricevutaCompleta) avvisi.push("Quantità delle bolle da completare");
   if (ricevuta > Number(r.quantity) + 0.0001) avvisi.push("Consegnato oltre l'ordinato");
   if (qFatturata !== null && qFatturata > ricevuta + 0.0001)
     avvisi.push("Quantità fatturata oltre il ricevuto");

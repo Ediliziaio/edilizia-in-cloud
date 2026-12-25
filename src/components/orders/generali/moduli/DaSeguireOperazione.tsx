@@ -119,11 +119,11 @@ export function DaSeguireOperazione({
       };
     }),
     ...(solo("ddt") ? (dati?.ddt ?? []) : []).map((d): VocePriorita => ({
-      id: d.id, orderId: d.order_id, titolo: d.numero_ddt ?? "DDT",
-      tipo: d.stato === "non_conforme" ? "DDT non conforme" : "DDT da verificare",
+      id: d.id, orderId: d.order_id, titolo: d.numero_ddt ?? "Bolla",
+      tipo: d.stato === "non_conforme" ? "Bolla non conforme" : "Bolla da verificare",
       icona: Truck, ordine: d.stato === "non_conforme" ? 0 : 2, data: d.data_ricezione, href: `/azienda/ddt/${d.id}`,
       quando: t("Scadenza da impostare"), dataOrigine: d.data_ricezione,
-      prossima: "Apri DDT",
+      prossima: "Apri bolla",
     })),
     ...(solo("rapportini") ? (dati?.rapportini ?? []) : []).map((r): VocePriorita => ({
       id: r.id, orderId: r.order_id, titolo: r.descrizione_lavori || t("Rapportino"), tipo: "Rapportino da approvare",
@@ -251,7 +251,7 @@ function ListaPriorita({ voci, commesse, edificioPerCommessa, apriConsegna }: {
                     {voce.href ? <Link to={voce.href} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</Link>
                       : <button type="button" onClick={voce.azione} aria-label={etichetta} title={titoloCompleto} className={classe}>{contenuto}</button>}
                   </td>,
-                  priorita: <td className="generale-priorita-stato"><span className="generale-registro-stato" data-tono={voce.tipo === "DDT non conforme" ? "rosso" : voce.ordine <= 1 ? "arancio" : "blu"}>
+                  priorita: <td className="generale-priorita-stato"><span className="generale-registro-stato" data-tono={voce.tipo === "Bolla non conforme" ? "rosso" : voce.ordine <= 1 ? "arancio" : "blu"}>
                     <Icona className="size-3.5" aria-hidden="true" /> {t(voce.tipo)}
                   </span></td>,
                   commessa: <td className="generale-priorita-meta" data-etichetta={t("Commessa")} title={nome}><span className="block max-w-40 truncate">{nome || "—"}</span></td>,

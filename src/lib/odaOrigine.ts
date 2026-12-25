@@ -93,7 +93,7 @@ export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
     azione: "Registra acquisto",
     statoDopoAzione: "ricevuto",
     vuoleDocumento: true,
-    documentoLabel: "Scontrino o DDT",
+    documentoLabel: "Scontrino o bolla",
     riferimentoLabel: "Numero scontrino",
   },
 };

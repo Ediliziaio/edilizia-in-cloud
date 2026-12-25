@@ -63,14 +63,14 @@ beforeEach(() => {
 describe("Uscite di magazzino e DDT", () => {
   it("dice quante uscite sono partite senza DDT", () => {
     disegna();
-    expect(screen.getByText(/2 uscite sono partite senza DDT/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Senza DDT · 2" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Con DDT · 1" })).toBeTruthy();
+    expect(screen.getByText(/2 uscite sono partite senza bolla/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Senza bolla · 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Con bolla · 1" })).toBeTruthy();
   });
 
   it("il filtro «Senza DDT» lascia solo quelle da documentare", () => {
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Senza DDT · 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Senza bolla · 2" }));
     expect(screen.getByText("U-2026-0004")).toBeTruthy();
     expect(screen.getByText("U-2026-0001")).toBeTruthy();
     expect(screen.queryByText("U-2026-0002")).toBeNull();
@@ -79,13 +79,13 @@ describe("Uscite di magazzino e DDT", () => {
   it("per un cantiere propone «Trasferimento a cantiere» e manda i dati di trasporto", async () => {
     disegna();
     const riga = screen.getByText("U-2026-0004").closest("div.flex.items-center.gap-3") as HTMLElement;
-    fireEvent.click(within(riga).getByRole("button", { name: /Crea DDT/ }));
+    fireEvent.click(within(riga).getByRole("button", { name: /Crea bolla/ }));
     const finestra = await screen.findByRole("dialog");
     expect(within(finestra).getByText("Trasferimento a cantiere")).toBeTruthy();
     // Le righe dell'uscita sono proposte come colli.
     expect((within(finestra).getByLabelText("Colli") as HTMLInputElement).value).toBe("2");
     fireEvent.change(within(finestra).getByLabelText("Aspetto dei beni"), { target: { value: "Bancale" } });
-    fireEvent.click(within(finestra).getByRole("button", { name: /Crea il DDT/ }));
+    fireEvent.click(within(finestra).getByRole("button", { name: /Crea la bolla/ }));
     await vi.waitFor(() => expect(stato.chiamate).toHaveLength(1));
     expect(stato.chiamate[0]).toEqual({
       uscitaId: "u1",
@@ -97,7 +97,7 @@ describe("Uscite di magazzino e DDT", () => {
   it("per un destinatario libero propone «Vendita»", async () => {
     disegna();
     const riga = screen.getByText("U-2026-0001").closest("div.flex.items-center.gap-3") as HTMLElement;
-    fireEvent.click(within(riga).getByRole("button", { name: /Crea DDT/ }));
+    fireEvent.click(within(riga).getByRole("button", { name: /Crea bolla/ }));
     const finestra = await screen.findByRole("dialog");
     expect(within(finestra).getByText("Vendita")).toBeTruthy();
   });
@@ -108,8 +108,8 @@ describe("Uscite P0: permessi ed errori", () => {
   it("lascia aprire i documenti esistenti ma non crearne senza permesso", () => {
     stato.writable = false;
     disegna();
-    expect(screen.queryByRole("button", { name: "Crea DDT" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Apri DDT" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Crea bolla" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Apri bolla" })).toBeTruthy();
   });
   it("non mostra assenza di uscite se il caricamento è fallito", () => {
     stato.error = true;

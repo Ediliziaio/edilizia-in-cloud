@@ -53,7 +53,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const TIPO_OPTIONS: { value: TipoAgente; label: string; icon: typeof Phone; desc: string; examples: string }[] = [
   { value: "vocale", label: "Vocale", icon: Phone, desc: "Gestisce chiamate in/out via AI", examples: "Assistente clienti, prenotazioni, qualificazione lead" },
   { value: "chat", label: "Chat", icon: MessageSquare, desc: "Widget chat per il sito web", examples: "Supporto live, FAQ, raccolta contatti" },
-  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, desc: "Bot per WhatsApp Business", examples: "Lead, sopralluoghi, rapportini e DDT" },
+  { value: "whatsapp", label: "WhatsApp", icon: MessageSquare, desc: "Bot per WhatsApp Business", examples: "Lead, sopralluoghi, rapportini e bolle" },
   { value: "interno", label: "Interno", icon: Users, desc: "Assistente AI per il team", examples: "Ricerca documenti, FAQ interne, onboarding" },
   { value: "campagna", label: "Campagna", icon: Megaphone, desc: "Chiamate in uscita su conferma", examples: "Follow-up, recall, sondaggi" },
 ];
@@ -72,7 +72,7 @@ const PURPOSE_OPTIONS: Record<TipoAgente, { id: string; label: string; prompt: s
   ],
   whatsapp: [
     {id:"lead_edilizia",label:"Qualifica lead e prenota",prompt:"Presentati come assistente virtuale. Chiedi una cosa alla volta: intervento, comune, tempi e recapito. Verifica la zona servita. Proponi solo orari restituiti dal calendario e conferma dopo la prenotazione riuscita. Se manca un dato o la persona lo chiede, passa a un collega. Rispetta le richieste di non essere ricontattati."},
-    {id:"cantiere",label:"Rapportini e DDT",prompt:"Assisti il personale di cantiere. Chiedi commessa, data, ore, materiali e lavorazioni. Riepiloga e chiedi conferma prima di registrare. Non dichiarare salvati rapportini, foto o DDT senza un esito positivo dal gestionale. Se mancano strumenti, passa la richiesta all’ufficio."},
+    {id:"cantiere",label:"Rapportini e bolle",prompt:"Assisti il personale di cantiere. Chiedi commessa, data, ore, materiali e lavorazioni. Riepiloga e chiedi conferma prima di registrare. Non dichiarare salvati rapportini, foto o bolle senza un esito positivo dal gestionale. Se mancano strumenti, passa la richiesta all’ufficio."},
     { id: "notifiche", label: "Notifiche", prompt: "Sei un bot WhatsApp per l'invio di notifiche e aggiornamenti ai clienti. Comunica in modo chiaro e conciso." },
     { id: "ordini", label: "Gestione ordini", prompt: "Sei un bot WhatsApp per la gestione degli ordini. Aiuta i clienti a verificare lo stato degli ordini, effettuare resi e richiedere assistenza." },
   ],

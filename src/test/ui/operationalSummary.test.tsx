@@ -16,7 +16,7 @@ describe("Riepilogo operativo condiviso", () => {
     expect(screen.getByRole("status", { name: "Caricamento In ritardo" })).toBeVisible(); expect(screen.queryByText("0")).not.toBeInTheDocument(); fireEvent.click(screen.getByRole("button")); expect(click).not.toHaveBeenCalled();
   });
   it("non mostra importi o conteggi quando la lettura fallisce", () => {
-    render(<OperationalSummary label="Riepilogo DDT" title="Ricezioni" icon={ClipboardList} error><OperationalSummaryMetric label="Attesi" value={0} /></OperationalSummary>);
+    render(<OperationalSummary label="Riepilogo bolle" title="Ricezioni" icon={ClipboardList} error><OperationalSummaryMetric label="Attesi" value={0} /></OperationalSummary>);
     expect(screen.getByRole("alert")).toHaveTextContent("Riepilogo non disponibile"); expect(screen.queryByText("Attesi")).not.toBeInTheDocument();
   });
   it("nella fascia compatta mantiene filtri cliccabili e segnala gli errori", () => {

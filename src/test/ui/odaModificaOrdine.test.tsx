@@ -62,8 +62,8 @@ it("un ordine ricevuto permette il collegamento DDT senza nuova ricezione", () =
 it.each([["parziale", 1200, true], ["ricevuto", 2880, false]])("ordine %s con una bolla già registrata: la prossima si registra dal menu solo se manca merce", (status, ricevuti, possibile) => {
  m.status=status as string;m.ricevuti=ricevuti as number;m.bolle=[{id:"ddt-1",numero_ddt:"15",data_ricezione:"2026-11-10",stato:"ricevuto",arrivo:"tutta"}];apri();
  fireEvent.keyDown(screen.getByRole("button",{name:"Altre azioni"}),{key:"ArrowDown"});
- if (possibile) expect(screen.getByRole("menuitem",{name:"Registra DDT"})).toBeInTheDocument();
- else expect(screen.queryByRole("menuitem",{name:"Registra DDT"})).not.toBeInTheDocument();
+ if (possibile) expect(screen.getByRole("menuitem",{name:"Registra bolla"})).toBeInTheDocument();
+ else expect(screen.queryByRole("menuitem",{name:"Registra bolla"})).not.toBeInTheDocument();
 });
 it("non offre il collegamento DDT a chi non può modificare il magazzino", () => {
  m.status="ricevuto";m.canWarehouse=false;apri();

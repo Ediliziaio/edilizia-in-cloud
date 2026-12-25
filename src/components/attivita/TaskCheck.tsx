@@ -13,7 +13,7 @@ type Check = {
   remaining: number | null;
   term: string | null;
 };
-const fonti = { invoices: "Fattura", purchase_orders: "Ordine di acquisto", ddt_ricezione: "DDT" };
+const fonti = { invoices: "Fattura", purchase_orders: "Ordine di acquisto", ddt_ricezione: "Bolla" };
 
 /** Il documento collegato può bloccare la chiusura finché non è a posto. */
 export function TaskCheck({ company, id }: { company: string; id: string }) {

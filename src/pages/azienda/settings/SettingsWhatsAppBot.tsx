@@ -236,7 +236,7 @@ export default function SettingsWhatsAppBot() {
         <CardHeader>
           <CardTitle>{t("Attivazione del bot")}</CardTitle>
           <CardDescription>
-            {t("Quando attivo, i messaggi WhatsApp degli operai vengono processati dall'AI per estrarre rapportini, DDT, presenze e foto cantiere automaticamente.")}
+            {t("Quando attivo, i messaggi WhatsApp degli operai vengono processati dall'AI per estrarre rapportini, bolle, presenze e foto cantiere automaticamente.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

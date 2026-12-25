@@ -15,6 +15,6 @@ export function fornitoreDaBolla(
     province: testo(m.provincia),
     postal_code: testo(m.cap),
     notes:
-      "Anagrafica proposta dalla lettura di un DDT. Dati verificati alla creazione.",
+      "Anagrafica proposta dalla lettura di una bolla. Dati verificati alla creazione.",
   };
 }

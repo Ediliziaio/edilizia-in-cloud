@@ -2120,7 +2120,7 @@ export function OrderItemsList({
                       })()}
                     </div>
 
-                    {item.ddt_riga_origine_id && <p className="text-xs text-muted-foreground">{tr("Materiale da DDT · ricevuto {quantita} {unita}", { quantita: Number(item.quantity_received ?? 0).toLocaleString(intlCampo(), { useGrouping: true }), unita: item.unita_misura || "" })}</p>}
+                    {item.ddt_riga_origine_id && <p className="text-xs text-muted-foreground">{tr("Materiale da bolla · ricevuto {quantita} {unita}", { quantita: Number(item.quantity_received ?? 0).toLocaleString(intlCampo(), { useGrouping: true }), unita: item.unita_misura || "" })}</p>}
                     {/* Colonna 3 — costo e pagamento, allineati a destra */}
                     <div className="flex min-w-0 flex-col gap-1 text-sm lg:items-end lg:text-right">
                       {canViewCosts && item.prezzo_da_definire && <p className="text-xs font-medium text-orange-800">{tr("Prezzo da definire con il fornitore")}</p>}

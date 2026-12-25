@@ -67,7 +67,7 @@ export function PreparazioneForniture({ sceltaFase, forniture, onFornitureChange
         <p className="text-xs text-muted-foreground">{t("Le voci del listino mantengono il proprio fornitore. Questo vale per le nuove righe senza un fornitore già indicato.")}</p></div>
       <Button type="button" variant="outline" className="sm:ml-auto sm:mt-6" onClick={onNuova} disabled={salvando}><Plus className="h-4 w-4" />{t("Aggiungi riga libera")}</Button>
     </div>
-    {canViewCosts && righe.length > 0 && <p className="text-xs text-muted-foreground">{t("Qui prepari articoli e prezzi stimati, anche da definire. I prezzi confermati seguono gli ODA, i DDT e le fatture ricevute collegati.")}</p>}
+    {canViewCosts && righe.length > 0 && <p className="text-xs text-muted-foreground">{t("Qui prepari articoli e prezzi stimati, anche da definire. I prezzi confermati seguono gli ODA, le bolle e le fatture ricevute collegati.")}</p>}
     {righe.length === 0 && <div className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">{t("Cerca gli articoli a sinistra o aggiungi una riga libera. Puoi preparare più prodotti e posizioni prima di salvarli insieme.")}</div>}
     {[...gruppi].map(([id, gruppo]) => {
       const s = stato(id), calcoli = gruppo.map(calcolaPreparazione);
@@ -105,7 +105,7 @@ export function PreparazioneForniture({ sceltaFase, forniture, onFornitureChange
                 <Button type="button" size="icon" variant="ghost" className="mt-5 self-start" aria-label={t("Togli {nome}", { nome: r.articolo.name || t("riga") })} onClick={() => onChange(righe.filter(x => x.chiave !== r.chiave))}><Trash2 className="h-4 w-4" /></Button>
               </div>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">{canViewCosts ? r.prezzo.ripartizione ? t("Stima ripartita dal totale fornitura") : c.daDefinire ? t("Prezzo da definire con ODA, DDT o fattura collegata") : `${t("Stima")} · ${r.prezzo.modo === "totale" ? t("Totale riga mantenuto") : t("Prezzo unitario mantenuto")} · ${valutaIvata ? t("IVA inclusa") : t("IVA esclusa")}` : t("Articolo in preparazione")}</p>
+                <p className="text-xs text-muted-foreground">{canViewCosts ? r.prezzo.ripartizione ? t("Stima ripartita dal totale fornitura") : c.daDefinire ? t("Prezzo da definire con ODA, bolla o fattura collegata") : `${t("Stima")} · ${r.prezzo.modo === "totale" ? t("Totale riga mantenuto") : t("Prezzo unitario mantenuto")} · ${valutaIvata ? t("IVA inclusa") : t("IVA esclusa")}` : t("Articolo in preparazione")}</p>
                 <div className="flex flex-wrap gap-1">{!r.articolo.gruppo_id && <Button type="button" variant="ghost" size="sm" onClick={() => { try { onDettagli(r.chiave); } catch(e) { setErrore((e as Error).message); } }}>{t("Dettagli")}</Button>}
                 <Button type="button" variant="ghost" size="sm" onClick={() => { try { onMisure(r.chiave); } catch(e) { setErrore((e as Error).message); } }}><Ruler className="h-3.5 w-3.5" />{r.articolo.gruppo_id ? t("Modifica misure") : t("Posizioni e misure")}</Button></div>
               </div>

@@ -49,8 +49,8 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Commesse",
     description: "Commesse, clienti, documenti di trasporto e ordini d'acquisto",
     scopes: [
-      { id: "orders:read", label: "Leggi commesse", description: "Commesse con conto economico, clienti, rapportini, DDT e ordini d'acquisto" },
-      { id: "orders:write", label: "Modifica commesse", description: "Crea e aggiorna commesse e clienti, registra DDT, prepara ordini e bozze di fattura" },
+      { id: "orders:read", label: "Leggi commesse", description: "Commesse con conto economico, clienti, rapportini, bolle e ordini d'acquisto" },
+      { id: "orders:write", label: "Modifica commesse", description: "Crea e aggiorna commesse e clienti, registra bolle, prepara ordini e bozze di fattura" },
     ],
   },
   {

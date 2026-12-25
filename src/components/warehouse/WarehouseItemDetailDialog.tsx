@@ -547,7 +547,7 @@ export default function WarehouseItemDetailDialog({
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5" />
-                  {t("DDT e ricezioni merce")}
+                  {t("Bolle e ricezioni merce")}
                 </span>
                 <div className="flex items-center gap-2">
                   {!readOnly && (
@@ -560,7 +560,7 @@ export default function WarehouseItemDetailDialog({
                       disabled={isUpdating}
                     >
                       <FileText className="h-3 w-3" />
-                      {t("Carica DDT")}
+                      {t("Carica bolla")}
                     </Button>
                   )}
                 </div>
@@ -571,7 +571,7 @@ export default function WarehouseItemDetailDialog({
               ) : receipts.length + bolle.length === 0 ? (
                 // Una riga: «Carica DDT» sta già in testata della sezione (prima c'era anche un secondo bottone).
                 <p className="text-xs text-muted-foreground">
-                  {t("Nessun DDT collegato a questo articolo. Carica qui il DDT di arrivo merce, collega il documento all'ordine e registra quantità, magazzino e allegati.")}
+                  {t("Nessuna bolla collegata a questo articolo. Carica qui la bolla di arrivo merce, collega il documento all'ordine e registra quantità, magazzino e allegati.")}
                 </p>
               ) : (
                 <div className="divide-y">
@@ -579,8 +579,8 @@ export default function WarehouseItemDetailDialog({
                     <div key={c.id} className="flex items-center justify-between gap-2 py-1.5">
                       <div className="min-w-0">
                         {c.ddt ? (
-                          <Link to={`/azienda/ddt/${c.ddt.id}`} className="block truncate text-sm font-medium text-primary hover:underline">{c.ddt.numero_ddt || t("DDT non indicato")}</Link>
-                        ) : <p className="truncate text-sm font-medium">{t("DDT non indicato")}</p>}
+                          <Link to={`/azienda/ddt/${c.ddt.id}`} className="block truncate text-sm font-medium text-primary hover:underline">{c.ddt.numero_ddt || t("Bolla non indicato")}</Link>
+                        ) : <p className="truncate text-sm font-medium">{t("Bolla non indicato")}</p>}
                         <p className="truncate text-xs tabular-nums text-muted-foreground">
                           {[giorno(c.ddt?.data_ricezione || c.created_at), `${c.tipo === "reso" ? "−" : ""}${conUnita(Number(c.quantita))}`,
                             c.destinazione === "cantiere" ? t("In cantiere") : c.magazzino?.name ?? t("In magazzino"),
@@ -595,7 +595,7 @@ export default function WarehouseItemDetailDialog({
                     </div>
                   ))}
                   {receipts.map((receipt) => {
-                    const ddtNumber = receipt.ddt?.numero_ddt || receipt.ddt_number || t("DDT non indicato");
+                    const ddtNumber = receipt.ddt?.numero_ddt || receipt.ddt_number || t("Bolla non indicato");
                     const receiptDate = receipt.ddt?.data_ricezione || receipt.receipt_date;
                     const fileUrl = receipt.ddt?.ddt_file_url || receipt.ddt_photo_url;
                     return (
@@ -624,7 +624,7 @@ export default function WarehouseItemDetailDialog({
                             <Button variant="outline" size="sm" asChild className="h-7 px-2 text-xs">
                               <Link to={`/azienda/ddt/${receipt.ddt_ricezione_id}`}>
                                 <ExternalLink className="h-3 w-3" />
-                                {t("Apri DDT")}
+                                {t("Apri bolla")}
                               </Link>
                             </Button>
                           )}

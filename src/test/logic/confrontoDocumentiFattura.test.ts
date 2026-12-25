@@ -175,8 +175,8 @@ describe("salvataggio e ricerca", () => {
     const e = { code: "42501", message: "denied" };
     expect(() => esigiRigaSalvata({ data: null, error: e })).toThrow();
     expect(messaggioSalvataggio(e)).toContain("Acquisti");
-    expect(messaggioSalvataggio({ message: "DDT non trovato" })).toBe(
-      "DDT non trovato",
+    expect(messaggioSalvataggio({ message: "Bolla non trovata" })).toBe(
+      "Bolla non trovata",
     );
   });
   it("cerca la targa con e senza spazi e impedisce l’iniezione di filtri", () => {

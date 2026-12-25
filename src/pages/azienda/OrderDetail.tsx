@@ -512,7 +512,7 @@ function OrderDetailInner() {
   const isNativeBilling = (effectiveCompany as { billing_mode?: string } | null | undefined)?.billing_mode === "native";
   // Fattura, proforma, DDT e note di credito dal sistema: lo stesso stato in testata e nella sezione (15/11/2026).
   const documentiBloccati = !isNativeBilling || permissions.solaLettura;
-  const motivoDocumentiBloccati = permissions.solaLettura ? t("Accesso in sola lettura") : t("Per creare fatture, proforma, DDT e note di credito dal sistema attiva la fatturazione nativa in Impostazioni > Fatturazione.");
+  const motivoDocumentiBloccati = permissions.solaLettura ? t("Accesso in sola lettura") : t("Per creare fatture, proforma, bolla e note di credito dal sistema attiva la fatturazione nativa in Impostazioni > Fatturazione.");
 
   const { getPDFBlob, isGenerating: isGeneratingPDF } = useOrdinePDF();
   const [riepilogoAperto, setRiepilogoAperto] = useState(false);
@@ -1280,7 +1280,7 @@ function OrderDetailInner() {
     const name = documento.file_name.toLowerCase();
     if (name.includes("collaudo") || name.includes("verbale")) return t("Collaudo");
     if (name.includes("contratto")) return t("Contratto");
-    if (name.includes("ddt")) return "DDT";
+    if (name.includes("ddt")) return t("Bolla");
     if (documento.file_type.includes("image")) return t("Foto");
     return t("Documento");
   };
@@ -1550,7 +1550,7 @@ function OrderDetailInner() {
         <DropdownMenuContent align="end">
           {!documentiBloccati && <>
             {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaProformaOpen(true)}><FileText className="mr-2 h-3.5 w-3.5" />Proforma</DropdownMenuItem>)}
-            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />DDT</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setCreaDDTOpen(true)}><Truck className="mr-2 h-3.5 w-3.5" />{t("Bolla")}</DropdownMenuItem>
             {permissions.canViewBilling && (<DropdownMenuItem onSelect={() => setCreaNotaCreditoOpen(true)}><FileWarning className="mr-2 h-3.5 w-3.5" />{t("Nota di credito")}</DropdownMenuItem>)}
             {altre && <DropdownMenuSeparator />}
           </>}

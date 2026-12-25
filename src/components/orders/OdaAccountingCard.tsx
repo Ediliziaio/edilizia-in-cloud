@@ -62,7 +62,7 @@ export function OdaAccountingCard({
       <div className="space-y-2.5 text-sm">
         {data?.daVerificare && <div role="status" className="rounded-md border border-orange-200 bg-card p-3 text-xs">
           {data.documentiDaVerificare.some(d => d.iva) && <p>{t("La quota IVA di una fattura non è determinabile dai dati disponibili. Apri il documento e controlla aliquote e ripartizione tra ordini.")}</p>}
-          {data.documentiDaVerificare.some(d => d.rettifica) && <p>{t("La valorizzazione o le quantità di una ricezione richiedono verifica. Apri la fattura e controlla il collegamento al DDT e le quantità.")}</p>}
+          {data.documentiDaVerificare.some(d => d.rettifica) && <p>{t("La valorizzazione o le quantità di una ricezione richiedono verifica. Apri la fattura e controlla il collegamento alla bolla e le quantità.")}</p>}
           <ul className="mt-2 space-y-1">
             {data.documentiDaVerificare.map(d => <li key={d.id}><a className="font-medium underline underline-offset-2" href={`/azienda/documenti/fatture-ricevute?fattura=${encodeURIComponent(d.id)}`}>{d.numero ? t("Apri fattura {numero}", { numero: d.numero }) : t("Apri fattura ricevuta")}</a></li>)}
           </ul>

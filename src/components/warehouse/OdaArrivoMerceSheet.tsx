@@ -337,7 +337,7 @@ export function OdaArrivoMerceSheet({
         .filter((r) => r.quantity > 0);
       if (payload.length === 0) throw new Error(t("Non hai indicato nessuna quantità arrivata."));
       if (payload.some((r) => !r.stock_item_id)) throw new Error("Una o più righe non sono abbinate in modo univoco a un articolo del magazzino scelto. Verifica gli articoli prima di registrare.");
-      if (numeroBolla.trim()) throw new Error("Per ricevere con un DDT usa Documenti in ingresso: questo pannello registra solo ricezioni senza DDT.");
+      if (numeroBolla.trim()) throw new Error("Per ricevere con una bolla usa Documenti in ingresso: questo pannello registra solo ricezioni senza bolla.");
       {
         if (payload.some((r) => daRicevere.find(item => item.id === r.item_id)?.stock_item_id !== r.stock_item_id)) {
           throw new Error("Collega prima ogni riga dell'ordine all'articolo del magazzino scelto: la proposta per nome o codice va verificata.");
@@ -357,7 +357,7 @@ export function OdaArrivoMerceSheet({
             completaRichiestaRicezione(sessionStorage, chiaveRichiesta, requestId);
             setRichiestaPendente(false);
           }
-          if (error.code === "PGRST202") throw new Error("Il servizio di ricezione senza DDT non è disponibile. Aggiorna il database locale prima di riprovare.");
+          if (error.code === "PGRST202") throw new Error("Il servizio di ricezione senza bolla non è disponibile. Aggiorna il database locale prima di riprovare.");
           throw error;
         }
         completaRichiestaRicezione(sessionStorage, chiaveRichiesta, requestId);
@@ -430,7 +430,7 @@ export function OdaArrivoMerceSheet({
     : daRicevere.length > 0
     ? t("Le quantità sono già quelle che mancavano. Se è arrivato tutto conferma, altrimenti correggi solo la riga che non torna.")
     : null;
-  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza DDT") : t("Conferma ricezione senza DDT")}</Button>;
+  const azioneRegistra = <Button className="w-full min-h-11" disabled={registra.isPending || richiestaPendente || !!numeroBolla.trim() || righeSelezionate === 0 || !user?.id || !permissions.canEditWarehouse || permissions.solaLettura} onClick={()=>registra.mutate()}>{registra.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{mancaQualcosa ? t("Conferma ricezione parziale senza bolla") : t("Conferma ricezione senza bolla")}</Button>;
   const apriBolla = !onOpenDdt ? null : popup ? () => setModalitaDdt("scelta") : onOpenDdt;
   const azioneBolla = apriBolla
     ? <Button className="w-full min-h-11" onClick={apriBolla}>{t("Registra la bolla")}</Button>
@@ -486,18 +486,18 @@ export function OdaArrivoMerceSheet({
         ) : (
           <div className="mt-4 space-y-4">
             {!mostraDocumento && <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3 text-sm">
-              <p className="font-semibold text-slate-900">{t("Hai ricevuto anche un DDT?")}</p>
-              <p className="mt-1 text-xs text-slate-600">{popup ? t("Carica o compila la bolla collegata a questo ordine, poi verifica e conferma le quantità arrivate.") : t("Registra la bolla oppure apri i DDT già collegati. Se la merce è già stata registrata, collega la ricezione senza creare un altro carico.")}</p>
+              <p className="font-semibold text-slate-900">{t("Hai ricevuto anche una bolla?")}</p>
+              <p className="mt-1 text-xs text-slate-600">{popup ? t("Carica o compila la bolla collegata a questo ordine, poi verifica e conferma le quantità arrivate.") : t("Registra la bolla oppure apri le bolle già collegate. Se la merce è già stata registrata, collega la ricezione senza creare un altro carico.")}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {onOpenDdt && <Button type="button" size="sm" variant="outline" onClick={popup ? () => setModalitaDdt("scelta") : onOpenDdt}>{popup ? t("Carica o compila DDT") : t("Registra DDT")}</Button>}
-                {!popup && onShowDdt && <Button type="button" size="sm" variant="ghost" onClick={onShowDdt}>{t("Vedi DDT collegati")}</Button>}
+                {onOpenDdt && <Button type="button" size="sm" variant="outline" onClick={popup ? () => setModalitaDdt("scelta") : onOpenDdt}>{popup ? t("Carica o compila bolla") : t("Registra bolla")}</Button>}
+                {!popup && onShowDdt && <Button type="button" size="sm" variant="ghost" onClick={onShowDdt}>{t("Vedi bolle collegate")}</Button>}
               </div>
             </div>}
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-900">{t("Ricezione senza DDT")}</p>
+              <p className="text-sm font-semibold text-slate-900">{t("Ricezione senza bolla")}</p>
               <p className="text-xs text-muted-foreground">{t("Usa questo modulo se la merce arriva senza bolla. Registra solo articoli già collegati all’ordine nel magazzino selezionato; per consegne in cantiere o articoli con matricola usa il relativo percorso dedicato.")}</p>
             </div>
-            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">{t("Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza DDT.")}</p>}
+            {numeroBolla.trim() && <p role="alert" className="rounded-lg border border-orange-200 bg-card p-3 text-sm">{t("Per registrare una bolla usa Documenti in ingresso. Questo pannello registra solo ricezioni senza bolla.")}</p>}
             {inline && suMisura.size > 0 && <h3 className="text-sm font-semibold">{t("Gli altri articoli")}</h3>}
             <div className="flex flex-wrap items-center gap-2">
               {mancaQualcosa && <Button size="sm" variant="outline" onClick={tuttoArrivato}>
@@ -560,10 +560,10 @@ export function OdaArrivoMerceSheet({
             </div>
 
             {mostraDocumento && <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <RigaApribile className="font-medium text-slate-700">{t("Hai un DDT o una bolla?")}</RigaApribile>
+              <RigaApribile className="font-medium text-slate-700">{t("Hai una bolla?")}</RigaApribile>
               <div className="mt-3 space-y-3">
-              <p className="text-xs text-muted-foreground">{t("Registra il DDT nel flusso documentale. Se la merce è già stata registrata, potrai collegarla senza creare un altro carico.")}</p>
-              {onOpenDdt ? <Button type="button" size="sm" variant="outline" onClick={onOpenDdt}>{t("Registra DDT")}</Button> : <Button asChild size="sm" variant="outline"><Link to={`/azienda/ordini-acquisto/${odaId}`}>{t("Apri l'ordine per registrare il DDT")}</Link></Button>}
+              <p className="text-xs text-muted-foreground">{t("Registra la bolla nel flusso documentale. Se la merce è già stata registrata, potrai collegarla senza creare un altro carico.")}</p>
+              {onOpenDdt ? <Button type="button" size="sm" variant="outline" onClick={onOpenDdt}>{t("Registra bolla")}</Button> : <Button asChild size="sm" variant="outline"><Link to={`/azienda/ordini-acquisto/${odaId}`}>{t("Apri l'ordine per registrare la bolla")}</Link></Button>}
               <Button
                 size="sm"
                 variant="outline"
@@ -658,7 +658,7 @@ export function OdaArrivoMerceSheet({
       <DialogContentOperativo struttura="contenuta" ampiezza="modulo">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-primary" aria-hidden="true" />{t("Registra arrivo merce")}</DialogTitle>
-          <DialogDescription>{modalitaDdt ? t("Carica il DDT e verifica gli articoli prima di registrarlo.") : avviso}</DialogDescription>
+          <DialogDescription>{modalitaDdt ? t("Carica la bolla e verifica gli articoli prima di registrarla.") : avviso}</DialogDescription>
         </DialogHeader>
         <div className="commessa-modal-body">{modalitaDdt ? <NewDDTDialog incorporata open prefillPurchaseOrderId={odaId} restaQui merceArrivata onOpenChange={(v) => { if (v) return; if (modalitaDdt === "subito") chiudi(false); else setModalitaDdt(false); }} onCreated={() => {
           void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.detail(odaId) });

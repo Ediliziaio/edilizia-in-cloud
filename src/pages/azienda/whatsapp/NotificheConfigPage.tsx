@@ -61,7 +61,7 @@ const DEFAULT_TEMPLATES: Record<NotificaKind, string> = {
 
 const TRIGGER_DESCRIPTIONS: Record<NotificaKind, string> = {
   fattura_scaduta: "Alert al titolare quando una fattura è scaduta da N giorni.",
-  ddt_pendente: "Alert al titolare quando un DDT è ricevuto da N ore ma non validato.",
+  ddt_pendente: "Alert al titolare quando una bolla è ricevuta da N ore ma non validata.",
   margine_basso: "Alert al titolare quando un cantiere scende sotto soglia margine %.",
   approvazione_pendente: "Alert al titolare per approvazioni pending da N giorni.",
   preventivo_inviato: "Notifica al cliente quando gli invii un preventivo.",

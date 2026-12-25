@@ -214,7 +214,7 @@ export function useWarehouses(onlyActive = true) {
       toast.error("Impossibile eliminare il magazzino", {
         description:
           err.message ||
-          "Il magazzino potrebbe essere collegato a ordini, DDT, giacenze o movimenti.",
+          "Il magazzino potrebbe essere collegato a ordini, bolle, giacenze o movimenti.",
       });
     },
   });

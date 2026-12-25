@@ -244,7 +244,7 @@ describe("DDT: il carico di magazzino si conferma dall'elenco e chiude la bozza"
     db.carichi = [carico];
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore b/ }));
-    expect(await screen.findByText(/Carico da DDT n\. 88/)).toBeInTheDocument();
+    expect(await screen.findByText(/Carico da bolla n\. 88/)).toBeInTheDocument();
     expect(screen.getByText("Tubo PVC")).toBeInTheDocument();
     // …e solo il carico di QUESTA bozza
     const lettura = db.letture.find((l) => l.tabella === "email_ddt_carico")!;
@@ -280,7 +280,7 @@ describe("DDT: il carico di magazzino si conferma dall'elenco e chiude la bozza"
     db.permessi = { ...db.permessi, canEditWarehouse: false };
     mostra();
     fireEvent.click(await screen.findByRole("button", { name: /Fornitore b/ }));
-    await screen.findByText(/Carico da DDT n\. 88/);
+    await screen.findByText(/Carico da bolla n\. 88/);
     expect(screen.queryByRole("button", { name: /Registra la bolla/ })).not.toBeInTheDocument();
   });
 });

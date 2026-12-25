@@ -62,7 +62,7 @@ it("un giorno misto resta sull'economia, col viaggio nella nota della riga", () 
   expect(titoloDocumento(d)).toBe("Rendiconto giornaliero");
   // Le righe seguono l'ordine delle categorie: prima la manodopera, poi i trasporti.
   expect(d.righe.map((r) => r.gruppo)).toEqual(["Manodopera", "Trasporti"]);
-  expect(d.righe[1].nota).toBe("Cava Rossi, Verona → Cantiere Via Po · AB 123 CD · DDT 418 · 55 km");
+  expect(d.righe[1].nota).toBe("Cava Rossi, Verona → Cantiere Via Po · AB 123 CD · Bolla 418 · 55 km");
 });
 
 it("un trasporto senza viaggio non cambia modello: resta l'economia", () => {

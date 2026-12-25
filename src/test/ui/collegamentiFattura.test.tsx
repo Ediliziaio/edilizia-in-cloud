@@ -72,7 +72,7 @@ describe("Collegamenti della fattura, come righe del riepilogo", () => {
     monta();
     expect(await screen.findByText(/Gru · AB123CD/)).toBeTruthy();
     expect(screen.getByText("da confermare")).toBeTruthy();
-    expect(screen.queryByPlaceholderText("Numero DDT")).toBeNull();
+    expect(screen.queryByPlaceholderText("Numero bolla")).toBeNull();
     expect(screen.getByText("DDT-5")).toBeTruthy();
     expect(screen.queryByText("DDT-6")).toBeNull();
     expect(screen.getByRole("button", { name: "Altri 2" })).toBeTruthy();

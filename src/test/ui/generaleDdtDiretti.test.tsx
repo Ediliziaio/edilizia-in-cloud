@@ -83,8 +83,8 @@ const mostra = () =>
 
 it("mostra il percorso diretto senza un falso avviso di riga d'ordine mancante", () => {
   mostra();
-  const tabella = within(screen.getByRole("table", { name: "Riconciliazione DDT senza ordine" }));
-  expect(tabella.getByRole("link", { name: "DDT DIR-1" })).toHaveAttribute("href", "/azienda/ddt/ddt");
+  const tabella = within(screen.getByRole("table", { name: "Riconciliazione bolle senza ordine" }));
+  expect(tabella.getByRole("link", { name: "Bolla DIR-1" })).toHaveAttribute("href", "/azienda/ddt/ddt");
   expect(tabella.getByText("Importi coerenti")).toBeVisible();
   expect(screen.queryByText(/non sono abbinate a una riga d'ordine/)).not.toBeInTheDocument();
   expect(screen.getByLabelText("Solo righe da controllare (0)")).toBeVisible();
@@ -110,6 +110,6 @@ it("non presenta come scostamento il totale di una fattura che copre altre bolle
   m.fatture = [{ ...(m.fatture[0] as Record<string, unknown>), imponibile_totale: 100 }];
   m.legami.push({ id: "l2", fattura_ricevuta_id: "f", ddt_ricezione_id: "altro-ddt" });
   mostra();
-  expect(screen.getByText("Fattura su più DDT: importi non ripartiti tra le bolle.")).toBeVisible();
+  expect(screen.getByText("Fattura su più bolle: importi non ripartiti tra le bolle.")).toBeVisible();
   expect(screen.queryByText(/Importi della bolla e delle fatture diversi/)).not.toBeInTheDocument();
 });

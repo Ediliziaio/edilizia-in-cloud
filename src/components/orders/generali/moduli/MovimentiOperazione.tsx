@@ -500,15 +500,15 @@ export function MovimentiOperazione({
             nome="ddt"
             righe={data.ddt}
             ordinamento={ordinamentoDi("ddt")} onOrdina={ordina("ddt")}
-            icona={PackageCheck} titolo={t("DDT ricevuti")} strumenti={strumenti}
-            sintesi={quante(data.ddt.length, "{n} DDT", "{n} DDT")} vuoto={t("Nessun DDT sull'operazione.")}
+            icona={PackageCheck} titolo={t("Bolle ricevute")} strumenti={strumenti}
+            sintesi={quante(data.ddt.length, "{n} bolle", "{n} bolle")} vuoto={t("Nessuna bolla sull'operazione.")}
             paginazione={impagina("ddt")} onCambiaPagina={cambiaPagina}
             colonne={[
               { chiave: "arrivato", etichetta: "Arrivato il", ordina: "data_ricezione", classe: "whitespace-nowrap", cella: (x) => dataBreve(x.data_ricezione) },
               piuCommesse && { chiave: "commessa", etichetta: "Commessa", cella: (x) => <Commessa id={x.order_id} /> },
               colonnaEdificio,
               { chiave: "numero", etichetta: "Numero", fissa: true, ordina: "numero_ddt", classe: "font-mono text-xs", cella: (x) => (
-                <Link className="text-primary hover:underline" to={`/azienda/ddt/${x.id}`}>{x.numero_ddt ?? t("Apri DDT")}</Link>) },
+                <Link className="text-primary hover:underline" to={`/azienda/ddt/${x.id}`}>{x.numero_ddt ?? t("Apri bolla")}</Link>) },
               { chiave: "fornitore", etichetta: "Fornitore", cella: (x) => fornitore(x.supplier_id) },
               { chiave: "ordine", etichetta: "Ordine", cella: (x) => x.purchase_order_id ? <Link className="text-primary hover:underline"
                 to={`/azienda/ordini-acquisto/${x.purchase_order_id}`}>{x.purchase_orders?.oda_number ?? t("Apri OdA")}</Link> : t("Senza ordine") },

@@ -31,7 +31,7 @@ export interface FattureIncassiDati {
   /** «Crea fattura» sulla rata che non ne ha una. */
   onCreaFattura?: (rata: Installment) => void;
 }
-const tipiDocumento: Record<string,string> = {fattura:'Fattura',fattura_pa:'Fattura PA',parcella:'Parcella',fattura_accompagnatoria:'Fattura accompagnatoria',acconto_fattura:'Fattura di acconto',acconto_parcella:'Acconto parcella',fattura_differita_b:'Fattura differita',fattura_riepilogativa:'Fattura riepilogativa',nota_credito:'Nota di credito',nota_debito:'Nota di debito',ddt:'DDT',proforma:'Proforma',preventivo:'Preventivo',invoice:'Fattura',credit_note:'Nota di credito'};
+const tipiDocumento: Record<string,string> = {fattura:'Fattura',fattura_pa:'Fattura PA',parcella:'Parcella',fattura_accompagnatoria:'Fattura accompagnatoria',acconto_fattura:'Fattura di acconto',acconto_parcella:'Acconto parcella',fattura_differita_b:'Fattura differita',fattura_riepilogativa:'Fattura riepilogativa',nota_credito:'Nota di credito',nota_debito:'Nota di debito',ddt:'Bolla',proforma:'Proforma',preventivo:'Preventivo',invoice:'Fattura',credit_note:'Nota di credito'};
 const dataIt = (v?: string | null) => v ? v.slice(0,10).split('-').reverse().join('/') : '—';
 const urlDocumentoIncasso = (d: FatturaCommessa) => d.origine === 'importata' ? `/azienda/documenti/importata/${d.id}` : `/azienda/documenti/${d.id}/dettaglio`;
 

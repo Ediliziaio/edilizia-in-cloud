@@ -712,7 +712,7 @@ export function useAggiornaStatoCaricoDdt() {
             .update({ stato: "confermato", confirmed_by: u.user?.id ?? null, confirmed_at: new Date().toISOString() })
             .eq("id", input.documento_estratto_id)
             .eq("stato", "da_confermare");
-          if (errBozza) console.warn("[email-ai] bozza del DDT non segnata come confermata:", errBozza.message);
+          if (errBozza) console.warn("[email-ai] bozza della bolla non segnata come confermata:", errBozza.message);
         }
         return {
           ...input, caricati: esito.caricati?.length ?? 0, daAbbinare: esito.da_abbinare?.length ?? 0,

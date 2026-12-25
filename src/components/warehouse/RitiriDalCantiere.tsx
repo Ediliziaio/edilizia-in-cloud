@@ -114,7 +114,7 @@ export function RitiriDalCantiere({ sottoViste }: { sottoViste?: ReactNode }) {
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr className="[&>th]:whitespace-nowrap [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
-                <th>Quando</th><th>Chi</th><th>Cantiere</th><th>Materiale</th><th>DDT</th><th>Stato</th>
+                <th>Quando</th><th>Chi</th><th>Cantiere</th><th>Materiale</th><th>Bolla</th><th>Stato</th>
               </tr>
             </thead>
             <tbody className="divide-y">

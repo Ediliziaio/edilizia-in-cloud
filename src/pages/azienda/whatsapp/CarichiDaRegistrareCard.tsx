@@ -86,7 +86,7 @@ function CaricoRow({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">DDT {carico.ddt_numero ?? "s/n"}</Badge>
+            <Badge variant="secondary">Bolla {carico.ddt_numero ?? "s/n"}</Badge>
             {carico.senza_ordine ? (
               <Badge variant="outline">{t("Senza ordine collegato")}</Badge>
             ) : (
@@ -134,7 +134,7 @@ export default function CarichiDaRegistrareCard({ companyId }: { companyId: stri
         <CardTitle className="flex items-center justify-between gap-3 text-base">
           <span className="flex items-center gap-2">
             <PackageCheck className="h-4 w-4 text-emerald-600" />
-            {t("DDT da registrare a magazzino")}
+            {t("Bolle da registrare a magazzino")}
           </span>
           <Badge variant={list.length > 0 ? "default" : "outline"}>{t("{n} da confermare", { n: list.length })}</Badge>
         </CardTitle>
@@ -152,7 +152,7 @@ export default function CarichiDaRegistrareCard({ companyId }: { companyId: stri
         ) : null}
         {!isLoading && list.length === 0 ? (
           <div className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">
-            {t("Nessun DDT da cantiere in attesa di registrazione.")}
+            {t("Nessuna bolla da cantiere in attesa di registrazione.")}
           </div>
         ) : null}
         {list.map((carico) => (

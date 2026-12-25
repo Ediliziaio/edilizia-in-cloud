@@ -232,7 +232,7 @@ function Arrivato({ o }: { o: PurchaseOrder }) {
           className="text-[11px] text-muted-foreground"
           title={ddt === 1 ? t("{n} bolla registrata", { n: 1 }) : t("{n} bolle registrate", { n: ddt })}
         >
-          · {ddt} DDT
+          · {ddt} {ddt === 1 ? t("bolla") : t("bolle")}
         </span>
       )}
     </div>
@@ -958,7 +958,7 @@ export default function PurchaseOrdersList() {
                 <DropdownMenuItem
                   onSelect={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}
                 >
-                  {tTesto("Ricezioni e DDT")}
+                  {tTesto("Ricezioni e bolle")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

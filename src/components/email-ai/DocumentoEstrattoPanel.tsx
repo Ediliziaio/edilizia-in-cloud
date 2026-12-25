@@ -131,7 +131,7 @@ export function CarichiSection({ emailId, documentoId }: { emailId?: string | nu
         <div key={c.id} className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 text-xs">
           <div className="mb-2 flex items-center gap-2">
             <PackageCheck className="h-4 w-4 text-indigo-600" />
-            <span className="font-semibold text-indigo-900">{c.ddt_numero ? t("Carico da DDT n. {numero}", { numero: String(c.ddt_numero) }) : t("Carico da DDT")}</span>
+            <span className="font-semibold text-indigo-900">{c.ddt_numero ? t("Carico da bolla n. {numero}", { numero: String(c.ddt_numero) }) : t("Carico da bolla")}</span>
             {c.purchase_order_numero ? (
               <Badge variant="outline" className="bg-white text-[10px]">ODA {c.purchase_order_numero}</Badge>
             ) : (

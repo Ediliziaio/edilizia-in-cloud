@@ -136,8 +136,8 @@ export function predictEmailReconciliation(input: PredictiveEmailInput): Predict
     addTarget(targets, "oda", "Ordine di acquisto", 0.82);
   }
   if (includesAny(text, ["ddt", "documento di trasporto", "bolla", "colli", "bancali"])) {
-    score("supplier", 22, "rilevato DDT/logistica");
-    addTarget(targets, "ddt", "DDT", 0.88);
+    score("supplier", 22, "rilevata bolla/logistica");
+    addTarget(targets, "ddt", "Bolla", 0.88);
   }
 
   if (includesAny(text, ["fattura", "ricevuta", "iva", "bonifico", "pagamento", "scadenza", "insoluto", "estratto conto"])) {

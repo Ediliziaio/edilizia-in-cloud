@@ -36,10 +36,10 @@ export type TaskKind =
 // l'azienda le descrizioni arrivano da ai_pricing_markup.display_label.
 export const TASK_META: Record<TaskKind, { label: string; desc: string }> = {
   bot_operativo_titolare: { label: "Bot — Titolare", desc: "Interrogazioni titolare su cantieri/margini/scadenze" },
-  bot_operativo_operaio: { label: "Bot — Operaio", desc: "Rapportini, DDT, foto, presenze via WhatsApp" },
+  bot_operativo_operaio: { label: "Bot — Operaio", desc: "Rapportini, bolle, foto, presenze via WhatsApp" },
   assistenza_clienti: { label: "Assistenza Clienti", desc: "Chat AI con clienti finali" },
   lead_qualificazione: { label: "Qualifica Lead", desc: "Conversazione commerciale con lead" },
-  vision_ddt: { label: "Analisi DDT", desc: "Estrazione dati da foto DDT" },
+  vision_ddt: { label: "Analisi bolle", desc: "Estrazione dati da foto di bolle" },
   vision_cantiere: { label: "Foto Cantiere", desc: "Descrizione immagini cantiere" },
   parse_rapportino: { label: "Parse Rapportino", desc: "Estrazione strutturata da testo" },
   computo_metrico: { label: "Computo Metrico", desc: "Parsing computi metrici" },

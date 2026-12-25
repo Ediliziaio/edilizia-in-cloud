@@ -265,7 +265,7 @@ export function EmployeeDialog({
                     <Input placeholder={t("+39 333 1234567 (per il bot cantiere)")} {...field} />
                   </FormControl>
                   <FormDescription>
-                    {t("Numero WhatsApp per inviare rapportini, DDT e foto via bot AI.")}
+                    {t("Numero WhatsApp per inviare rapportini, bolle e foto via bot AI.")}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

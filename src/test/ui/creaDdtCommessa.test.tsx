@@ -36,7 +36,7 @@ const apri = async () => {
   );
   await screen.findAllByText("Gres");
   const [colli, peso] = screen.getAllByPlaceholderText("0") as HTMLInputElement[];
-  return { colli, peso, crea: () => fireEvent.click(screen.getByRole("button", { name: "Crea DDT" })) };
+  return { colli, peso, crea: () => fireEvent.click(screen.getByRole("button", { name: "Crea bolla" })) };
 };
 beforeEach(() => { m.crea.mockReset(); m.errore.mockReset(); });
 afterEach(cleanup);

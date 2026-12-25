@@ -197,7 +197,7 @@ function ContenutoDDTRicezioneDetail() {
   const saveEditHeader = () => {
     if (!ddt || !editHeader) return;
     if (!editHeader.numero_ddt.trim()) {
-      toast.error(t("Numero DDT obbligatorio"));
+      toast.error(t("Numero bolla obbligatorio"));
       return;
     }
     const quantitaScritta = numeroScritto(editHeader.quantita_ricevuta) ?? 0;
@@ -228,7 +228,7 @@ function ContenutoDDTRicezioneDetail() {
 
   const handleDelete = () => {
     if (!ddt) return;
-    if (!confirm(t("Eliminare il DDT {numero_ddt}? L'operazione non è reversibile.", { numero_ddt: String(ddt.numero_ddt ?? "") }))) return;
+    if (!confirm(t("Eliminare la bolla {numero_ddt}? L'operazione non è reversibile.", { numero_ddt: String(ddt.numero_ddt ?? "") }))) return;
     deleteDDT.mutate(ddt.id, {
       onSuccess: () => {
         if (po?.id) navigate(`/azienda/ordini-acquisto/${po.id}`);
@@ -348,7 +348,7 @@ function ContenutoDDTRicezioneDetail() {
   const markVerified = async () => {
     if (!ddt || ddt.stato === "verificato" || updateDDT.isPending) return;
     if (!(await confermaVerifica({
-      title: t("Segnare il DDT come verificato?"),
+      title: t("Segnare la bolla come verificata?"),
       description: t("Conferma che hai controllato la bolla e che la merce è conforme."),
       confirmLabel: t("Segna verificato"),
     }))) return;
@@ -537,10 +537,10 @@ function ContenutoDDTRicezioneDetail() {
     return (
       <div className="text-center py-12 space-y-3">
         <FileCheck className="h-12 w-12 mx-auto text-muted-foreground/40" />
-        <p role={erroreDDT ? "alert" : undefined} className="text-muted-foreground">{erroreDDT ? t("Non riesco a caricare il DDT. Riprova; il documento non è stato eliminato.") : t("DDT non trovato")}</p>
+        <p role={erroreDDT ? "alert" : undefined} className="text-muted-foreground">{erroreDDT ? t("Non riesco a caricare la bolla. Riprova; il documento non è stato eliminato.") : t("Bolla non trovata")}</p>
         {erroreDDT && <Button variant="outline" onClick={() => rileggiDDT()}>{t("Riprova")}</Button>}
         <Button variant="outline" onClick={() => navigate("/azienda/ordini?tab=ddt")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai DDT")}
+          <ArrowLeft className="h-4 w-4" /> {t("Torna alle bolle")}
         </Button>
       </div>
     );
@@ -613,7 +613,7 @@ function ContenutoDDTRicezioneDetail() {
           )}
           {!isEditingHeader && canVerify && !daConfermare && (
             <Button size="sm" onClick={markVerified} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")} disabled={updateDDT.isPending}>
-              <ShieldCheck className="h-4 w-4" />{t("Marca verificato")}
+              <ShieldCheck className="h-4 w-4" />{t("Segna come verificata")}
             </Button>
           )}
           <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, conOriginale && "lg:hidden")} onClick={() => setOriginaleAperto(true)}>
@@ -630,14 +630,14 @@ function ContenutoDDTRicezioneDetail() {
               {/* Le azioni rare (correzioni, non conforme, elimina) stanno qui anche al computer: erano sette pulsanti pari grado. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni sul DDT")}>
+                  <Button variant="outline" size="icon" className="h-8 w-8" aria-label={t("Altre azioni sulla bolla")}>
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   {daConfermare && (
                     <DropdownMenuItem onSelect={() => void markVerified()} disabled={updateDDT.isPending}>
-                      <ShieldCheck className="mr-2 h-4 w-4" />{t("Marca verificato")}
+                      <ShieldCheck className="mr-2 h-4 w-4" />{t("Segna come verificata")}
                     </DropdownMenuItem>
                   )}
                   {ddt.stato !== "non_conforme" && (
@@ -650,7 +650,7 @@ function ContenutoDDTRicezioneDetail() {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => void handleDelete()} className="text-destructive focus:text-destructive">
-                    <Trash2 className="mr-2 h-4 w-4" />{t("Elimina il DDT")}
+                    <Trash2 className="mr-2 h-4 w-4" />{t("Elimina la bolla")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -681,11 +681,11 @@ function ContenutoDDTRicezioneDetail() {
           HEADER — back + title + status + azioni rapide
           ═══════════════════════════════════════════════════════════ */}
       {telefono ? (
-        <TestataScheda titolo={conSigla("DDT", ddt.numero_ddt)} icona={FileCheck} azioni={azioniDdt} sotto={<>{statoDdt}{dettagliDdt}</>}
+        <TestataScheda titolo={conSigla(t("Bolla"), ddt.numero_ddt)} icona={FileCheck} azioni={azioniDdt} sotto={<>{statoDdt}{dettagliDdt}</>}
           indietro={inPopup || aspettoGenerale ? undefined : { etichetta: t("Indietro"), onClick: indietroDdt }}
           nuovo={isEditingHeader ? { etichetta: t("Salva"), icona: Save, disabled: updateDDT.isPending, onClick: () => void saveEditHeader() }
             : daConfermare ? { etichetta: t("Conferma l'arrivo"), icona: PackageCheck, onClick: confermaArrivo }
-            : canVerify ? { etichetta: t("Marca verificato"), icona: ShieldCheck, disabled: updateDDT.isPending, onClick: () => void markVerified() } : undefined} />
+            : canVerify ? { etichetta: t("Segna come verificata"), icona: ShieldCheck, disabled: updateDDT.isPending, onClick: () => void markVerified() } : undefined} />
       ) : (
       <div className={cn("commessa-document-header flex items-start justify-between gap-3 flex-wrap", inPopup && isEditingHeader && "sticky top-0 z-20 rounded-lg bg-background p-3 shadow-sm")}>
         {/* Il numero della bolla tiene tutto lo spazio che gli serve (con sei bottoni accanto si leggeva «DDT TES…», 25/11/2026):
@@ -704,7 +704,7 @@ function ContenutoDDTRicezioneDetail() {
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-xl font-bold truncate">
-                {conSigla("DDT", ddt.numero_ddt)}
+                {conSigla(t("Bolla"), ddt.numero_ddt)}
               </h1>
               {statoDdt}
             </div>
@@ -732,7 +732,7 @@ function ContenutoDDTRicezioneDetail() {
           ) : editHeader ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="ddt-edit-numero" className="text-xs">{t("Numero DDT *")}</Label>
+                <Label htmlFor="ddt-edit-numero" className="text-xs">{t("Numero bolla *")}</Label>
                 <Input
                   id="ddt-edit-numero"
                   value={editHeader.numero_ddt}
@@ -764,10 +764,10 @@ function ContenutoDDTRicezioneDetail() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="atteso">{t("Atteso (pre-avviso)")}</SelectItem>
+                    <SelectItem value="atteso">{t("In arrivo (preavviso)")}</SelectItem>
                     <SelectItem value="ricevuto">{t("Ricevuto completo")}</SelectItem>
                     <SelectItem value="parziale">{t("Parziale")}</SelectItem>
-                    <SelectItem value="verificato">{t("Verificato")}</SelectItem>
+                    <SelectItem value="verificato">{t("Verificata")}</SelectItem>
                     <SelectItem value="non_conforme">{t("Non conforme")}</SelectItem>
                     <SelectItem value="attesa">{t("In attesa (legacy)")}</SelectItem>
                   </SelectContent>
@@ -856,7 +856,7 @@ function ContenutoDDTRicezioneDetail() {
             <DialogContent className={`${CLASSE_DIALOG_CONFRONTO} max-w-5xl`}>
               <DialogHeader className="border-b px-4 py-3 pr-12">
                 <DialogTitle>{t("Bolla originale")}</DialogTitle>
-                <DialogDescription>{conSigla("DDT", ddt.numero_ddt)}</DialogDescription>
+                <DialogDescription>{conSigla(t("Bolla"), ddt.numero_ddt)}</DialogDescription>
               </DialogHeader>
               <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
                 {originaleBolla}
@@ -878,7 +878,7 @@ function ContenutoDDTRicezioneDetail() {
               </span>
             </div>
           )}
-          <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne del DDT">
+          <div id="consegne-ddt" className="scroll-mt-5" tabIndex={-1} aria-label="Consegne della bolla">
             <div ref={(el) => {
               // Dal caricamento (?conferma=1) si arriva qui, una volta sola.
               if (el && daCaricamento && !portatoAlleConsegne.current) {

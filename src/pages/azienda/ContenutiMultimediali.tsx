@@ -359,7 +359,7 @@ const TAB_DESCRIPTIONS: Record<DriveTab, string> = {
   computi: "Computi metrici e CME importati nei preventivi",
   render: "Render, immagini AI e media di progetto",
   preventivi: "Offerte, proposte e documenti commerciali",
-  fiscale: "Fatture, DDT, ricevute e note",
+  fiscale: "Fatture, bolle, ricevute e note",
   cantieri: "Foto, verbali, SAL e documenti di commessa",
   crm: "Clienti, contatti, opportunità e lead",
   foto_media: "Foto, video e asset multimediali",
@@ -2761,7 +2761,7 @@ function NavigazioneClienti({ vista, clienti, commesse, cartelle, caricamento, e
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label={t("Cartelle del cliente")}>{griglia}</div>
     </div>
   </div>;
-  if (clienti.length === 0) return <p className="text-xs text-muted-foreground">{t("Nessun documento nelle commesse: le cartelle dei clienti si riempiono da sole quando carichi documenti, ordini, DDT o fatture su una commessa.")}</p>;
+  if (clienti.length === 0) return <p className="text-xs text-muted-foreground">{t("Nessun documento nelle commesse: le cartelle dei clienti si riempiono da sole quando carichi documenti, ordini, bolle o fatture su una commessa.")}</p>;
   return <div className="space-y-2">
     {cercaInput(clienti.length, t("Cerca cliente"))}
     <div className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3" aria-label={t("Clienti")}>

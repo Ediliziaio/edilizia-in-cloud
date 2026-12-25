@@ -69,7 +69,7 @@ const KNOW_HOW_TIPS: Array<{
 }> = [
   {
     title: "🧠 Documento intelligente",
-    body: "Carica QUALSIASI documento (PDF, foto, Excel). L'AI capisce se è un computo, DDT, fattura o contratto e lo smista al modulo giusto. Per i DDT, lo allega da sola all'OdA aperto.",
+    body: "Carica QUALSIASI documento (PDF, foto, Excel). L'AI capisce se è un computo, una bolla, fattura o contratto e lo smista al modulo giusto. Le bolle le allega da sola all'OdA aperto.",
     cta: { label: "Prova ora", action: "smart_doc" },
   },
   {
@@ -83,13 +83,13 @@ const KNOW_HOW_TIPS: Array<{
     cta: { label: "Prova", action: "import_computo" },
   },
   {
-    title: "🚚 DDT al volo dalla foto",
-    body: "Fai la foto a un DDT cartaceo dal cantiere. L'AI riconosce mittente, merce e quantità, poi lo collega da sola all'Ordine d'Acquisto giusto.",
+    title: "🚚 Bolla al volo dalla foto",
+    body: "Fai la foto a una bolla cartacea dal cantiere. L'AI riconosce mittente, merce e quantità, poi la collega da sola all'Ordine d'Acquisto giusto.",
     cta: { label: "Prova", action: "smart_doc" },
   },
   {
     title: "🛡️ Auto + Conferma differenziati",
-    body: "Per DDT, foto cantiere e biglietti da visita l'AI agisce autonomamente (con annulla rapido). Per fatture, contratti e polizze ti chiede sempre conferma — sicurezza prima di tutto.",
+    body: "Per bolle, foto cantiere e biglietti da visita l'AI agisce autonomamente (con annulla rapido). Per fatture, contratti e polizze ti chiede sempre conferma — sicurezza prima di tutto.",
   },
   {
     title: "📊 Decision Log automatico",
@@ -135,8 +135,8 @@ const MODE_CONTENT: Record<"azienda" | "admin", ModeContent> = {
     uploadCard: {
       visible: true,
       title: "Carica documento",
-      description: "Silvio classifica PDF, foto, computi, fatture, DDT e contratti.",
-      chips: ["Computo", "Foto/voce", "DDT", "Fatture"],
+      description: "Silvio classifica PDF, foto, computi, fatture, bolle e contratti.",
+      chips: ["Computo", "Foto/voce", "Bolle", "Fatture"],
     },
     // 2026-06-11 (richiesta utente): niente griglia "Hub AI" nel popover
     // azienda — le stesse destinazioni restano in sidebar e ⌘K.

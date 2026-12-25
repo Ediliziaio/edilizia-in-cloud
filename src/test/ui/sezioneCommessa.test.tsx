@@ -4,9 +4,9 @@ import { CercaSezione, FiltriSezione, NumeriSezione, TestataSezione } from "@/co
 
 describe("Lo schema unico delle schede della commessa", () => {
   it("titolo, conteggio, avvisi e pulsanti stanno nella stessa testata", () => {
-    render(<TestataSezione icona={<i />} titolo="Bolle e DDT" conteggio={3} avvisi={<button>2 da verificare</button>} sotto="Dal 1 dicembre"
+    render(<TestataSezione icona={<i />} titolo="Bolle / DDT" conteggio={3} avvisi={<button>2 da verificare</button>} sotto="Dal 1 dicembre"
       etichettaAzioni="Azioni bolle" azioni={<button>Carica bolla</button>} />);
-    expect(screen.getByRole("heading", { level: 2, name: "Bolle e DDT" })).toHaveClass("text-[15px]", "font-bold");
+    expect(screen.getByRole("heading", { level: 2, name: "Bolle / DDT" })).toHaveClass("text-[15px]", "font-bold");
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "2 da verificare" })).toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Azioni bolle" })).getByRole("button", { name: "Carica bolla" })).toBeInTheDocument();

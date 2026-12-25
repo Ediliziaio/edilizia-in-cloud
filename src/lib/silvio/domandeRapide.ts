@@ -50,7 +50,7 @@ export const DOMANDE_PER_AREA: Record<AreaSilvio, readonly DomandaRapida[]> = {
     d("Rate da incassare", "Quali rate devo incassare questo mese?"),
   ],
   acquisti: [
-    d("DDT senza ordine", "Quali DDT non sono ancora abbinati a un ordine?"),
+    d("Bolle senza ordine", "Quali bolle non sono ancora abbinate a un ordine?"),
     d("Ordini in ritardo", "Quali ordini ai fornitori sono in ritardo?"),
     d("Cosa ordinare", "Cosa devo ordinare questa settimana?"),
   ],

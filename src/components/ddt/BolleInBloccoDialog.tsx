@@ -589,7 +589,7 @@ function BolleAperte({
             silenzioso: true,
           });
         if ("righeIncomplete" in creata && creata.righeIncomplete) {
-          cambia(b.id, { esito: "errore", motivoEsito: "DDT incompleto: apri la testata salvata e aggiungi le righe prima di registrare la merce." });
+          cambia(b.id, { esito: "errore", motivoEsito: "Bolla incompleta: apri la testata salvata e aggiungi le righe prima di registrare la merce." });
           setSelezionate((ids) => new Set([...ids].filter((id) => id !== b.id)));
           return;
         }
@@ -782,7 +782,7 @@ function BolleAperte({
         <DialogHeader className="border-b bg-muted/20 px-6 py-5">
           <DialogTitle>{t("Carica più bolle")}</DialogTitle>
           <DialogDescription>
-            {t("Scegli i file: conserviamo gli originali e leggiamo le bolle. La lettura continua anche se chiudi; il DDT viene registrato solo quando confermi.")}
+            {t("Scegli i file: conserviamo gli originali e leggiamo le bolle. La lettura continua anche se chiudi; la bolla viene registrata solo quando confermi.")}
           </DialogDescription>
         </DialogHeader>
         <div
@@ -1164,7 +1164,7 @@ function BolleAperte({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        {t("Apri DDT registrato")}
+                        {t("Apri bolla registrata")}
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
@@ -1195,7 +1195,7 @@ function BolleAperte({
                       <>
                         <div className="grid gap-2 sm:grid-cols-[minmax(9rem,12rem)_9rem_minmax(0,1fr)_8rem]">
                           <p className="hidden text-xs font-medium text-muted-foreground sm:block">
-                            {t("Numero DDT")}
+                            {t("Numero bolla")}
                           </p>
                           <p className="hidden text-xs font-medium text-muted-foreground sm:block">
                             {t("Data documento")}
@@ -1356,7 +1356,7 @@ function BolleAperte({
                             role="alert"
                             className="text-xs font-medium text-orange-800"
                           >
-                            {t("Documento da verificare: reso, noleggio o destinazioni miste. Le righe non verranno caricate automaticamente in magazzino; verifica dalla scheda DDT.")}
+                            {t("Documento da verificare: reso, noleggio o destinazioni miste. Le righe non verranno caricate automaticamente in magazzino; verifica dalla scheda della bolla.")}
                           </p>
                         )}
                         <Button

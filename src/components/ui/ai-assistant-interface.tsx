@@ -142,7 +142,7 @@ export function AIAssistantInterface({
             disabled={disabled}
             className="tap-compact p-2 rounded-full text-slate-400 transition-colors hover:text-slate-600 max-sm:p-2.5"
             aria-label={tr("Allega un documento o una foto")}
-            title={tr("Allega contratto, DDT, fattura o foto")}
+            title={tr("Allega contratto, bolla, fattura o foto")}
           >
             <Paperclip className="w-5 h-5 max-sm:h-4 max-sm:w-4" />
           </button>

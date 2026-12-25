@@ -544,9 +544,9 @@ function ContenutoPurchaseOrderDetail() {
                     {(mostraAzioneDdt || vociMenu.length > 0 || puoAnnullare) && <DropdownMenuSeparator />}
                   </>}
                   {(mostraAzioneDdt || vociMenu.length > 0) && <DropdownMenuLabel>{t("Ordine e consegne")}</DropdownMenuLabel>}
-                  {mostraAzioneDdt && <DropdownMenuItem onSelect={() => { if (ddtOrdine.isError) void ddtOrdine.refetch(); else if (ddtList.length === 1) apriConfrontoDdt(ddtList[0].id); else if (ddtList.length > 1) sezioneDdt.current?.scrollIntoView({ block: "start" }); else setDdtDialogOpen(true); }}><FileCheck className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{ddtOrdine.isError ? t("Riprova a caricare i DDT") : ddtList.length ? t("DDT collegati") : t("Registra DDT")}</span></DropdownMenuItem>}
+                  {mostraAzioneDdt && <DropdownMenuItem onSelect={() => { if (ddtOrdine.isError) void ddtOrdine.refetch(); else if (ddtList.length === 1) apriConfrontoDdt(ddtList[0].id); else if (ddtList.length > 1) sezioneDdt.current?.scrollIntoView({ block: "start" }); else setDdtDialogOpen(true); }}><FileCheck className="h-3.5 w-3.5" aria-hidden="true" /><span className="ml-2">{ddtOrdine.isError ? t("Riprova a caricare le bolle") : ddtList.length ? t("Bolle collegate") : t("Registra bolla")}</span></DropdownMenuItem>}
                   {/* Un ordine può arrivare con più bolle: finché manca merce si registra anche la prossima. */}
-                  {puoRegistrareDDT && arrivoPossibile && !ddtOrdine.isError && ddtList.length > 0 && <DropdownMenuItem onSelect={() => setDdtDialogOpen(true)}><Plus className="mr-2 size-4" aria-hidden="true" />{t("Registra DDT")}</DropdownMenuItem>}
+                  {puoRegistrareDDT && arrivoPossibile && !ddtOrdine.isError && ddtList.length > 0 && <DropdownMenuItem onSelect={() => setDdtDialogOpen(true)}><Plus className="mr-2 size-4" aria-hidden="true" />{t("Registra bolla")}</DropdownMenuItem>}
                   {vociMenu.map((v) => (
                     <DropdownMenuItem key={v.id} className="[&>svg]:mr-2 [&>svg]:size-4" disabled={updateStatus.isPending} onSelect={v.azione}>{v.icona}{v.etichetta}</DropdownMenuItem>
                   ))}
@@ -869,11 +869,11 @@ function ContenutoPurchaseOrderDetail() {
       <div className="min-w-0 space-y-3">
       <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className={cn("grid min-w-0 gap-3 [&>*]:min-w-0", (order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && "md:grid-cols-2")}>
         <div className="min-w-0 space-y-3">
-          <section ref={sezioneDdt} aria-label={t("DDT collegati all’ordine")} className="scroll-mt-4">
+          <section ref={sezioneDdt} aria-label={t("Bolle collegate all’ordine")} className="scroll-mt-4">
           <QuoteCard
             title={
               <span className="flex items-center gap-2">
-                {t("DDT collegati")}
+                {t("Bolle collegate")}
                 {ddtList.length > 0 && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-700">{ddtList.length}</span>
                 )}
@@ -889,11 +889,11 @@ function ContenutoPurchaseOrderDetail() {
             <div>
               {ddtList.length > 3 && <p className="mt-1 text-xs text-muted-foreground">{riepilogoBolle}</p>}
               {ddtOrdine.isError ? (
-                <p role="alert" className="py-3 text-xs text-destructive">{t("DDT non disponibili.")} <button type="button" className="underline" onClick={() => void ddtOrdine.refetch()}>{t("Riprova")}</button></p>
+                <p role="alert" className="py-3 text-xs text-destructive">{t("Bolle non disponibili.")} <button type="button" className="underline" onClick={() => void ddtOrdine.refetch()}>{t("Riprova")}</button></p>
               ) : ddtOrdine.isLoading ? (
-                <p role="status" className="py-3 text-xs text-muted-foreground">{t("Caricamento DDT…")}</p>
+                <p role="status" className="py-3 text-xs text-muted-foreground">{t("Caricamento bolle…")}</p>
               ) : ddtList.length === 0 ? (
-                <p className="py-3 text-center text-xs text-slate-500">{t("Nessun DDT registrato")}</p>
+                <p className="py-3 text-center text-xs text-slate-500">{t("Nessuna bolla registrata")}</p>
               ) : (
                 <div className="space-y-1.5 mt-2 max-h-80 overflow-y-auto pr-1">
                   {(ddtList as (DocumentoQuantitaDDT & {
@@ -951,7 +951,7 @@ function ContenutoPurchaseOrderDetail() {
                         <DDTStatusBadge stato={ddt.stato} arrivo={ddt.arrivo} size="sm" className="shrink-0" />
                       </button>
                       <Button type="button" variant="ghost" size="icon" className="mr-1 size-8 shrink-0 text-primary"
-                        aria-label={t("Confronta DDT {numero_ddt}", { numero_ddt: String(ddt.numero_ddt ?? "") })} title={t("Confronta con l’ordine")}
+                        aria-label={t("Confronta bolla {numero_ddt}", { numero_ddt: String(ddt.numero_ddt ?? "") })} title={t("Confronta con l’ordine")}
                         onClick={() => apriConfrontoDdt(ddt.id)}>
                         <ArrowLeftRight className="size-4" aria-hidden="true" />
                       </Button>

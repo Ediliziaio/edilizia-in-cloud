@@ -34,8 +34,8 @@ describe("consegne della fattura in un clic (23/11/2026)", () => {
     const db = { from: vi.fn(), rpc: vi.fn() };
     const esito = await confermaConsegneFattura(["b1", "b2", "b1"], db);
     expect(esito).toEqual({ confermate: 0, righe: 0, saltate: [
-      { numero: "b1", motivo: "apri il DDT e verifica le righe prima di confermare la ricezione" },
-      { numero: "b2", motivo: "apri il DDT e verifica le righe prima di confermare la ricezione" },
+      { numero: "b1", motivo: "apri la bolla e verifica le righe prima di confermare la ricezione" },
+      { numero: "b2", motivo: "apri la bolla e verifica le righe prima di confermare la ricezione" },
     ] });
     expect(db.rpc).not.toHaveBeenCalled();
     expect(db.from).not.toHaveBeenCalled();

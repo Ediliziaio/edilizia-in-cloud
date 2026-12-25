@@ -228,7 +228,7 @@ function emailCategoryLabel(category: string | null): string | null {
     customer: "Cliente",
     fornitore: "Fornitore",
     supplier: "Fornitore",
-    ddt: "DDT",
+    ddt: "Bolla",
     fattura: "Fattura",
     invoice: "Fattura",
     quote_request: "Preventivo",

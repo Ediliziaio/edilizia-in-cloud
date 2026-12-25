@@ -247,7 +247,7 @@ function Giro({ company, ordine, mezzi = [], modifica = false, acquistiVisibili 
             {(oda.avanzamento.aperto || documenti.length > 0) && <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground sm:col-start-1 sm:row-start-2">
               {oda.avanzamento.aperto && <span>{oda.indirizzo ?? tr("Indirizzo di ritiro da impostare")}</span>}
               {documenti.map(b => <span key={b.id}>
-                {b.link ? <Link className="font-medium text-primary underline" to={b.link}>DDT {b.numero ?? ""}</Link> : <span>DDT {b.numero ?? ""}</span>} · {b.stato}
+                {b.link ? <Link className="font-medium text-primary underline" to={b.link}>Bolla {b.numero ?? ""}</Link> : <span>Bolla {b.numero ?? ""}</span>} · {b.stato}
               </span>)}
             </div>}
           </li>;

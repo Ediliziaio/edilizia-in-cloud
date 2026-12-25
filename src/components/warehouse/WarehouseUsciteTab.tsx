@@ -25,7 +25,7 @@ type Filtro = "tutte" | "senza_ddt" | "con_ddt";
 
 const STATO_BADGE: Record<UscitaRow["stato"], { label: string; variant: "default" | "secondary" | "outline"; colore: string }> = {
   registrata: { label: "Registrata", variant: "outline", colore: "border-orange-200 bg-orange-50 text-orange-800" },
-  ddt_creato: { label: "DDT creato", variant: "outline", colore: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  ddt_creato: { label: "Bolla creata", variant: "outline", colore: "border-emerald-200 bg-emerald-50 text-emerald-700" },
   annullata: { label: "Annullata", variant: "outline", colore: "border-slate-200 bg-slate-50 text-slate-500" },
 };
 
@@ -61,15 +61,15 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
         </div>
         <VisteElenco label={t("Filtra le uscite")} valore={filtro} onCambia={setFiltro} viste={[
           { id: "tutte", nome: `${t("Tutte")} · ${isLoading || isError ? "—" : uscite.length}` },
-          { id: "senza_ddt", nome: `${t("Senza DDT")} · ${isLoading || isError ? "—" : senzaDdt}` },
-          { id: "con_ddt", nome: `${t("Con DDT")} · ${isLoading || isError ? "—" : uscite.length - senzaDdt}` },
+          { id: "senza_ddt", nome: `${t("Senza bolla")} · ${isLoading || isError ? "—" : senzaDdt}` },
+          { id: "con_ddt", nome: `${t("Con bolla")} · ${isLoading || isError ? "—" : uscite.length - senzaDdt}` },
         ]} />
         {/* Era una striscia gialla sopra l'elenco (23/12/2026). */}
         {!isLoading && !isError && senzaDdt > 0 && (
-          <p className="min-w-0 text-xs text-orange-700 dark:text-orange-300" title={t("La merce che viaggia su strada deve avere il suo documento: crealo con «Crea DDT».")}>
+          <p className="min-w-0 text-xs text-orange-700 dark:text-orange-300" title={t("La merce che viaggia su strada deve avere il suo documento: crealo con «Crea bolla».")}>
             {senzaDdt === 1
-              ? t("1 uscita è partita senza DDT.")
-              : t("{senzaDdt} uscite sono partite senza DDT.", { senzaDdt: String(senzaDdt ?? "") })}
+              ? t("1 uscita è partita senza bolla.")
+              : t("{senzaDdt} uscite sono partite senza bolla.", { senzaDdt: String(senzaDdt ?? "") })}
           </p>
         )}
       </BarraElenco>
@@ -113,11 +113,11 @@ export function WarehouseUsciteTab({ warehouseFilter, readOnly = false, sottoVis
                 </div>
                 {u.stato === "registrata" && canWrite ? (
                   <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => setPerDdt(uscitaPerDdt(u))}>
-                    <FileText className="h-3.5 w-3.5" /> {t("Crea DDT")}
+                    <FileText className="h-3.5 w-3.5" /> {t("Crea bolla")}
                   </Button>
                 ) : u.documento_id ? (
                   <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={() => navigate(`/azienda/documenti/${u.documento_id}`)}>
-                    <ExternalLink className="h-3.5 w-3.5" /> {t("Apri DDT")}
+                    <ExternalLink className="h-3.5 w-3.5" /> {t("Apri bolla")}
                   </Button>
                 ) : null}
               </div>
