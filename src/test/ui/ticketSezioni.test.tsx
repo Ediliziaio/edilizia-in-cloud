@@ -4,9 +4,14 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const permessi = vi.hoisted(() => ({ canEditTickets: true, canViewCosts: true, canViewBilling: true, canViewOrders: true, canManagePurchasing: true, solaLettura: false }));
-const statoTicket = vi.hoisted(() => ({ orderId: null as string | null }));
+const statoTicket = vi.hoisted(() => ({ bloccaChiusura: false, orderId: null as string | null }));
 const chat = vi.hoisted(() => ({ errore: false, refetch: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" } }) }));
+vi.mock("@/contexts/ActionPermissionsContext", () => ({
+  useActionPermissions: () => ({ loading: false, decide: (id: string, legacy: boolean) => ({
+    allowed: legacy && !(statoTicket.bloccaChiusura && id === "can_view_tickets.5"),
+  }) }),
+}));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => permessi }));
 vi.mock("@/hooks/useUnreadTicketCounts", () => ({ useUnreadTicketCounts: () => ({ markTicketAsRead: vi.fn() }) }));
 vi.mock("@/hooks/useTicketMessages", () => ({ useTicketMessages: () => ({ messages: [] as never[], olderMessages: false, isError: chat.errore, refetch: chat.refetch }) }));
@@ -40,7 +45,7 @@ vi.mock("@/components/contacts/QuickContactSendDialog", () => ({ QuickContactSen
 vi.mock("@/components/shared/CampoIndirizzo", () => ({ CampoIndirizzo: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} /> }));
 import TicketDetail from "@/pages/azienda/TicketDetail";
 
-afterEach(() => { cleanup(); statoTicket.orderId = null; permessi.canEditTickets = true; permessi.canViewCosts = true; permessi.canViewBilling = true; permessi.canViewOrders = true; permessi.canManagePurchasing = true; permessi.solaLettura = false; chat.errore = false; chat.refetch.mockReset(); });
+afterEach(() => { cleanup(); statoTicket.bloccaChiusura = false; statoTicket.orderId = null; permessi.canEditTickets = true; permessi.canViewCosts = true; permessi.canViewBilling = true; permessi.canViewOrders = true; permessi.canManagePurchasing = true; permessi.solaLettura = false; chat.errore = false; chat.refetch.mockReset(); });
 function apri(url = "/azienda/assistenza/t1") {
   render(<MemoryRouter initialEntries={[url]}><Routes><Route path="/azienda/assistenza/:id" element={<TicketDetail />} /></Routes></MemoryRouter>);
 }
@@ -87,6 +92,15 @@ describe("scheda assistenza", () => {
     expect(screen.queryByText("Conversazione test")).not.toBeInTheDocument();
     expect(screen.getByText("Attività test")).toBeVisible();
   });
+  it("blocca la chiusura anche con modifica ticket consentita", () => {
+    statoTicket.bloccaChiusura = true;
+    apri();
+    const chiudi = screen.getByRole("button", { name: "Chiudi" });
+    expect(chiudi).toBeDisabled();
+    fireEvent.click(chiudi);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("chiede se compilare il rapportino prima della chiusura", () => {
     apri();
     fireEvent.click(screen.getByRole("button", { name: "Chiudi" }));

@@ -379,8 +379,20 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   });
 
   // Chiudi intervento: set status=risolto + data_intervento_effettiva=now
+  const isIntervento = (ticket?.tipo ?? "supporto") === "intervento" || (ticket?.tipo ?? "") === "emergenza";
+  const isEmergenza = ticket?.tipo === "emergenza";
+  const isClosed = ticket?.status === "risolto" || ticket?.status === "chiuso";
+  // Sugli interventi le azioni proprie si sommano a quelle del ticket (20290914071000).
+  const puoInIntervento = (azione: boolean) => !isIntervento || azione;
+  const statoConsentito = (stato: string) => {
+    const chiusura = isClosed || stato === "risolto" || stato === "chiuso";
+    if (chiusura) return azioniTicket.chiudi && puoInIntervento(azioniIntervento.chiudi);
+    return azioniTicket.modifica && (stato !== "in_lavorazione" || puoInIntervento(azioniIntervento.esegui));
+  };
+  const puoChiudere = !!ticket && puoModificare && statoConsentito("risolto");
   const chiudiMutation = useMutation({
     mutationFn: async () => {
+      if (!puoChiudere) throw new Error("Operazione non consentita");
       if (!id || !effectiveCompany?.id) throw new Error("Dati mancanti");
       const { error } = await supabase
         .from("tickets")
@@ -408,6 +420,11 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
   const updateTicketMutation = useMutation({
     mutationFn: async (updates: Record<string, unknown>) => {
+      if (!puoModificare || !ticket ||
+        ("status" in updates && !statoConsentito(String(updates.status))) ||
+        (("priority" in updates || "internal_notes" in updates) && !azioniTicket.modifica) ||
+        (("assigned_to" in updates || "squadra_id" in updates) && (!azioniTicket.assegna || !puoInIntervento(azioniIntervento.assegna)))
+      ) throw new Error("Operazione non consentita");
       if (!id || !effectiveCompany?.id) throw new Error("Dati mancanti");
       const { data, error } = await supabase
         .from("tickets")
@@ -439,7 +456,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
   // Triage AI: l'AI analizza oggetto + thread e suggerisce la priorità.
   const handleAiTriage = async () => {
-    if (aiTriaging || !ticket) return;
+    if (aiTriaging || !ticket || !puoModificare || !azioniTicket.modifica) return;
     setAiTriaging(true);
     try {
       const content = [ticket.subject, ...messages.map((m) => m.message)]
@@ -513,16 +530,6 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
 
   const statusColor = getTicketStatusColor(ticket.status);
   const priorityColor = getTicketPriorityColor(ticket.priority);
-  const isIntervento = (ticket.tipo ?? "supporto") === "intervento" || (ticket.tipo ?? "") === "emergenza";
-  const isEmergenza = ticket.tipo === "emergenza";
-  const isClosed = ticket.status === "risolto" || ticket.status === "chiuso";
-  // Sugli interventi le azioni proprie si sommano a quelle del ticket (20290914071000).
-  const puoInIntervento = (azione: boolean) => !isIntervento || azione;
-  const statoConsentito = (stato: string) => {
-    const chiusura = isClosed || stato === "risolto" || stato === "chiuso";
-    if (chiusura) return azioniTicket.chiudi && puoInIntervento(azioniIntervento.chiudi);
-    return azioniTicket.modifica && (stato !== "in_lavorazione" || puoInIntervento(azioniIntervento.esegui));
-  };
   const emailCliente=emailVera(ticket.customer?.email);
   const inizio=istanteRoma(campiIntervento.data);
   const fineMs=inizio ? Date.parse(inizio)+Number(campiIntervento.durata)*3600000 : NaN;
@@ -546,7 +553,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   const chiAperto = <>
               {clienteNome || tr("Nessun cliente collegato")} · {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
   </>;
-  const azioniTicket = <>
+  const pulsantiTicket = <>
           {/* Azioni rapide come nelle commesse: scrivi al cliente senza uscire. */}
           {ticket.customer?.phone && (
             <Button
@@ -604,7 +611,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               aria-label={tr("Chiudi")}
               className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50 max-md:hidden"
               onClick={() => setConfermaChiusura(true)}
-              disabled={!puoModificare || !azioniTicket.chiudi || !puoInIntervento(azioniIntervento.chiudi) || chiudiMutation.isPending}
+              disabled={!puoChiudere || chiudiMutation.isPending}
             >
               {chiudiMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
@@ -613,9 +620,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
   </>;
   return (
     <div className="space-y-4 pb-6 max-sm:space-y-3">
-      {telefono && <TestataScheda titolo={ticket.subject} indietro={{ etichetta: tr("Torna alle assistenze"), onClick: tornaAllaLista }} azioni={azioniTicket}
+      {telefono && <TestataScheda titolo={ticket.subject} indietro={{ etichetta: tr("Torna alle assistenze"), onClick: tornaAllaLista }} azioni={pulsantiTicket}
         sotto={<>{tipoTicket}<span className="min-w-0 break-words">{chiAperto}</span></>}
-        nuovo={isClosed ? undefined : { etichetta: tr("Chiudi"), icona: CheckCircle2, disabled: !puoModificare || chiudiMutation.isPending, onClick: () => setConfermaChiusura(true) }} />}
+        nuovo={isClosed ? undefined : { etichetta: tr("Chiudi"), icona: CheckCircle2, disabled: !puoChiudere || chiudiMutation.isPending, onClick: () => setConfermaChiusura(true) }} />}
       <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
         {!telefono && (
         <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
@@ -632,7 +639,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
-            {azioniTicket}
+            {pulsantiTicket}
           </div>
         </div>
         )}
@@ -743,7 +750,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                     size="icon"
                     className="h-8 w-8 text-violet-600 hover:text-violet-700 dark:text-violet-400"
                     onClick={handleAiTriage}
-                    disabled={!puoModificare || aiTriaging || updateTicketMutation.isPending}
+                    disabled={!puoModificare || !azioniTicket.modifica || aiTriaging || updateTicketMutation.isPending}
                     title={tr("Triage AI: suggerisci priorità")}
                   >
                     {aiTriaging ? (
@@ -1029,7 +1036,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                 <CardContent className="pt-0 px-4 pb-4 space-y-2">
                   <Textarea
                     value={internalNotes}
-                    disabled={!puoModificare}
+                    disabled={!puoModificare || !azioniTicket.modifica}
                     onChange={(e) => setBozzaNote(e.target.value)}
                     placeholder={tr("Note visibili solo allo staff...")}
                     rows={3}
@@ -1040,7 +1047,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
                     size="sm"
                     variant="outline"
                     className="w-full"
-                    disabled={!puoModificare || updateTicketMutation.isPending || internalNotes === (ticket.internal_notes || "")}
+                    disabled={!puoModificare || !azioniTicket.modifica || updateTicketMutation.isPending || internalNotes === (ticket.internal_notes || "")}
                     onClick={() => updateTicketMutation.mutate({ internal_notes: internalNotes || null })}
                   >
                     <Save className="h-3.5 w-3.5 mr-1.5" />
@@ -1156,14 +1163,14 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
       </div>
 
       {puoModificare && bozzaAttivita && bozzaAttivita.ticket_id===ticket.id && <Suspense fallback={<Skeleton className="h-12"/>}><NuovaAttivita open onOpenChange={v=>{if(!v)preparaAttivita(null)}} task={bozzaAttivita} defaultTicketId={ticket.id} defaultCategory="assistenza" onSaved={()=>{void queryClient.invalidateQueries({queryKey:queryKeys.tasks.all});preparaAttivita(null)}}/></Suspense>}
-      <Dialog open={confermaChiusura} onOpenChange={setConfermaChiusura}>
+      <Dialog open={confermaChiusura && puoChiudere} onOpenChange={setConfermaChiusura}>
         <DialogContent>
           <DialogHeader><DialogTitle>{tr("Chiudi intervento")}</DialogTitle></DialogHeader>
           <p role="status" className="rounded-md bg-slate-50 p-3 text-sm">{verificaRapportino.isFetching ? tr("Verifica rapportini…") : verificaRapportino.isError ? tr("Verifica rapportini non disponibile.") : !verificaRapportino.data?.length ? tr("Nessun rapportino registrato.") : verificaRapportino.data.every(r=>!r.stato||r.stato==="bozza") ? tr("Sono presenti solo bozze di rapportino.") : tr("Rapportino presente.")}</p>
           <p className="text-sm text-muted-foreground">{tr("Puoi compilare il rapportino con note, ore e firma, oppure chiudere senza rapportino se non è necessario.")}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setConfermaChiusura(false); navigate(`/azienda/assistenza/${ticket.id}/chiudi`); }}>{tr("Compila rapportino")}</Button>
-            <Button disabled={!puoModificare || chiudiMutation.isPending} onClick={() => { chiudiMutation.mutate(); setConfermaChiusura(false); }}>{tr("Chiudi senza rapportino")}</Button>
+            <Button disabled={!puoChiudere || chiudiMutation.isPending} onClick={() => { chiudiMutation.mutate(); setConfermaChiusura(false); }}>{tr("Chiudi senza rapportino")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
