@@ -36,7 +36,7 @@ describe("Le pillole contano quello che poi si vede", () => {
 describe("Eccezioni: motivo e passo da fare in parole semplici", () => {
   it("le bolle poche si nominano, tante si contano", () => {
     const bolle = (n: number) => ecc({ dati: { ddt: Array.from({ length: n }, (_, i) => ({ numero: String(i + 1), candidati: i })) } });
-    expect(motiviInBreve(bolle(3), t)).toEqual(["DDT 3 · più bolle possibili", "DDT 1 · da reperire", "DDT 2 · da collegare"]);
+    expect(motiviInBreve(bolle(3), t)).toEqual(["Bolla 3 · più bolle possibili", "Bolla 1 · da reperire", "Bolla 2 · da collegare"]);
     expect(motiviInBreve(ecc({ dati: { ddt: Array.from({ length: 9 }, () => ({ candidati: 0 })) } }), t)).toEqual(["9 bolle citate in fattura ancora da caricare o collegare"]);
     expect(cosaFare(bolle(1))).toBe("Carica la bolla o collegala");
     expect(cosaFare(ecc({ dati: { ddt: [{ numero: "1", candidati: 2 }] } }))).toBe("Scegli la bolla giusta");

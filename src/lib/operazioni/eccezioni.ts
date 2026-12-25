@@ -28,7 +28,7 @@ export function motiviInBreve(e: Pick<EccezioneOperativa, "tipo" | "dati">, t: T
     return [t("{quantita} {unita} senza consegna in tempo", { quantita: numeroOperativo(m.mancante), unita: m.unita ?? "" }) + " · " + t("serve il {data}", { data: formatDateIt(m.serve) })];
   }
   const { ddt = [], problemi = [] } = e.dati as ControlloPagamento;
-  const nome = (d: (typeof ddt)[number]) => d.numero ? "DDT " + d.numero : t("Riferimento DDT incompleto");
+  const nome = (d: (typeof ddt)[number]) => d.numero ? `${t("Bolla")} ${d.numero}` : t("Riferimento bolla incompleto");
   const ambigue = ddt.filter(d => d.candidati > 1), altre = ddt.filter(d => !(d.candidati > 1));
   const tipi = [...new Set(problemi.map(p => MOTIVI[p.tipo] ?? "Controlla i riferimenti del documento"))];
   const motivi = [
