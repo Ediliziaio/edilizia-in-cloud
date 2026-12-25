@@ -559,6 +559,36 @@ describe("popup e registro dei movimenti", () => {
   });
 });
 
+describe("proposta accanto al movimento", () => {
+  const riga = { ...movement, links: { ...movement.links, remaining: 1000 } };
+  const forte = { key: "doc:z", tipo: "documento", id: "z", titolo: "Fattura Z", controparte: "Cliente Test", residuo: 1000, forte: true, incongruenze: [] as string[] };
+  async function cerca(proposte: unknown[]) {
+    mock.load.mockResolvedValue({ rows: [riga], count: 1, totals: [{ currency: "EUR", n: 1, income: 1000, expenses: 0, net: 1000 }] });
+    mock.rpc.mockImplementation(async (name: string) => name === "bank_proposte_lotto" ? { tx: proposte } : name === "bank_conferma_lotto" ? { items: [] } : []);
+    view(<TransactionsFeed companyId="company" mode="reconcile" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cerca proposta" }));
+  }
+  it("una sola proposta certa e al centesimo si conferma con un clic", async () => {
+    await cerca([forte]);
+    expect(mock.rpc.mock.calls.some(([n]) => n === "bank_conferma_lotto")).toBe(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Conferma l'abbinamento con Fattura Z" }));
+    await waitFor(() => expect(mock.toast.success).toHaveBeenCalledWith("Movimento abbinato", expect.anything()));
+    const conferme = mock.rpc.mock.calls.filter(([n]) => n === "bank_conferma_lotto");
+    expect(conferme).toHaveLength(1);
+    expect(conferme[0][1]).toMatchObject({ p_company: "company", p_items: [{}] });
+  });
+  it.each([
+    ["due certe", [forte, { ...forte, key: "doc:y", id: "y", titolo: "Fattura Y" }]],
+    ["importo diverso", [{ ...forte, residuo: 900 }]],
+    ["con incongruenze", [{ ...forte, incongruenze: ["IBAN diverso"] }]],
+    ["non certa", [{ ...forte, forte: false }]],
+  ])("con proposta dubbia (%s) sceglie la persona", async (_caso, proposte) => {
+    await cerca(proposte);
+    expect(await screen.findByRole("button", { name: "Scegli" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Conferma l'abbinamento/ })).not.toBeInTheDocument();
+  });
+});
+
 /** L'esportazione sta nel menu «Altre azioni» della testata. */
 async function esportaDalMenu() {
   fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter" });

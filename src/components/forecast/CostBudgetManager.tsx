@@ -187,13 +187,13 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
       {budgetAnno && budgetAnno.budget > 0 && (
         <div className="grid gap-4 rounded-xl border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-500 md:grid-cols-[280px_minmax(0,1fr)]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}</p>
             <div className="mt-1.5 flex items-baseline gap-2">
-              <span className="text-3xl font-bold tabular-nums tracking-tight">{Math.round(pctBudget)}%</span>
+              <span className="text-2xl font-semibold tabular-nums tracking-tight">{Math.round(pctBudget)}%</span>
               <span className="text-xs text-muted-foreground">{t(budgetAnno.mesi === 1 ? "speso, su {n} mese con budget" : "speso, su {n} mesi con budget", { n: budgetAnno.mesi })}</span>
             </div>
             <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(pctBudget, 100))} aria-label={t("Budget {annoBudget}", { annoBudget: String(annoBudget ?? "") })}>
-              <div className={`cg-barra-cresce h-full rounded-full ${pctBudget > 100 ? "bg-red-500" : pctBudget > 85 ? "bg-amber-400" : "bg-emerald-500"}`} style={{ width: `${Math.max(2, Math.min(pctBudget, 100))}%` }} />
+              <div className={`cg-barra-cresce h-full rounded-full ${pctBudget > 100 ? "bg-red-500" : pctBudget > 85 ? "bg-orange-400" : "bg-emerald-500"}`} style={{ width: `${Math.max(2, Math.min(pctBudget, 100))}%` }} />
             </div>
             <dl className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
               <div><dt className="text-muted-foreground">{t("Budget")}</dt><dd className="font-semibold tabular-nums">{formatCurrencyCompact(budgetAnno.budget)}</dd></div>
@@ -202,7 +202,7 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
             </dl>
           </div>
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Categorie fuori budget")}</p>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("Categorie fuori budget")}</p>
             {budgetAnno.fuori.length === 0 ? (
               <p className="text-xs text-emerald-700 dark:text-emerald-400">{t("Nessuna: ogni categoria con un budget ci sta dentro.")}</p>
             ) : (
@@ -220,12 +220,12 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
       )}
       {/* Month selector + add form */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Target className="h-5 w-5" /> {t("Budget per Categoria")}
+        <CardHeader className="p-4 pb-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
+            <Target className="h-4 w-4" /> {t("Budget per Categoria")}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3 p-4 pt-0">
           {soloLettura ? (
             <AvvisoSolaLettura>
               {t("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.")}
@@ -259,7 +259,7 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
                 <Input type="number" step="0.01" value={newAmount} onChange={e => setNewAmount(e.target.value)} placeholder="0.00" />
               </div>
               <div className="flex items-end">
-                <Button size="sm" onClick={handleAdd} disabled={addBudgetMutation.isPending} className="gap-1">
+                <Button size="sm" variant="outline" onClick={handleAdd} disabled={addBudgetMutation.isPending} className="gap-1">
                   <Plus className="h-4 w-4" /> {t("Aggiungi")}
                 </Button>
               </div>
@@ -325,14 +325,14 @@ export function CostBudgetManager({ dynamicCategories, allCostsSorted, soloLettu
       {/* Budget vs Actual Chart */}
       {chartData.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("Budget vs Effettivo — {label}", { label: String(monthOptions.find(o => o.value === selectedMonth)?.label ?? "") })}</CardTitle>
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Budget vs Effettivo — {label}", { label: String(monthOptions.find(o => o.value === selectedMonth)?.label ?? "") })}</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-[280px]">
+          <CardContent className="p-4 pt-0">
+            <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="24%">
-                  {defsGrafico(idBudget, { budget: "hsl(var(--muted-foreground))", ok: COLORI_GRAFICO.verde, fuori: COLORI_GRAFICO.rosso })}
+                  {defsGrafico(idBudget, { budget: "hsl(var(--muted-foreground))", ok: COLORI_GRAFICO.verde, fuori: COLORI_GRAFICO.arancio })}
                   <CartesianGrid fill={`url(#${idBudget}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="category" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
                   <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={60} tickFormatter={formatCurrencyCompact} />

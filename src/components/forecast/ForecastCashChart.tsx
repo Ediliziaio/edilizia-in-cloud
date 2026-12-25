@@ -1,4 +1,4 @@
-import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { calendarDate } from "@/lib/finance/forecastLedger";
 import { cashChartScale } from "@/lib/finance/forecastChart";
-import { PillolaVariazione, StatGrafico, defsGrafico } from "@/components/charts/grafici/comune";
+import { defsGrafico } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -210,63 +210,34 @@ export function ForecastCashChart({
   return (
     <section
       aria-label={t("Andamento della cassa")}
-      className="overflow-hidden rounded-2xl border border-border/70 bg-card text-card-foreground shadow-sm"
+      className="flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground"
     >
-      <div className="flex flex-col gap-5 px-5 pt-5 sm:flex-row sm:items-start sm:justify-between sm:px-6 sm:pt-6">
+      <div className="flex flex-col gap-2 px-3 pt-3 sm:flex-row sm:items-start sm:justify-between sm:px-4 sm:pt-4">
         <div>
-          <h2 className="text-base font-semibold tracking-tight">
+          <h2 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
             {t("Andamento della cassa")}
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {rows.length
               ? `${dateLabel(rows[0].start)} – ${dateLabel(rows[rows.length - 1].end)} · `
               : ""}
             {t("Saldi previsti, non incassi garantiti")}
           </p>
-          <p className="mt-4 text-[11px] font-medium text-muted-foreground">
-            {t("Saldo a fine periodo")}
-          </p>
-          <p
-            className={cn(
-              "mt-0.5 text-lg font-semibold tracking-tight tabular-nums sm:text-xl",
-              closing !== null && closing < threshold
-                ? "text-destructive"
-                : "text-primary",
-            )}
-          >
-            {money(closing)}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <div
-            aria-label={t("Dettaglio temporale del grafico")}
-            role="group"
-            className="inline-flex rounded-xl bg-muted/70 p-1"
-          >
-            {(["giorni", "settimane"] as const).map((g) => (
-              <button
-                key={g}
-                type="button"
-                aria-pressed={granularity === g}
-                onClick={() => onGranularity(g)}
-                className={cn(
-                  "min-h-8 rounded-lg px-3 text-xs transition-colors",
-                  granularity === g
-                    ? "bg-background font-medium shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {g === "giorni" ? t("Per giorno") : t("Per settimana")}
-              </button>
-            ))}
-          </div>
+          <VisteElenco
+            label={t("Dettaglio temporale del grafico")}
+            valore={granularity}
+            onCambia={(v) => onGranularity(v as "giorni" | "settimane")}
+            viste={[{ id: "giorni", nome: t("Per giorno") }, { id: "settimane", nome: t("Per settimana") }]}
+          />
           {hasEstimates && (
             <button
               type="button"
               aria-pressed={comparison}
               onClick={() => setCompare((v) => !v)}
               className={cn(
-                "min-h-10 rounded-xl border px-3 text-xs transition-colors",
+                "h-8 rounded-md border px-3 text-xs transition-colors",
                 comparison
                   ? "border-primary/30 bg-primary/5 text-primary"
                   : "border-border/70 text-muted-foreground hover:bg-muted/50",
@@ -279,6 +250,9 @@ export function ForecastCashChart({
       </div>
       {opening === null ? (
         <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
+          <p className="text-xs text-muted-foreground">
+            {t("Saldo a fine periodo")} <strong className="font-semibold text-foreground">{money(closing)}</strong>
+          </p>
           <p className="text-sm text-muted-foreground">
             {t("Il grafico del saldo richiede una disponibilità iniziale.")}
           </p>
@@ -288,35 +262,47 @@ export function ForecastCashChart({
         </div>
       ) : (
         <>
-          {estremi && (
-            <FasciaNumeri className="mx-5 mt-4 sm:mx-6 w-auto">
-              <StatGrafico etichetta={t("Più alto")} valore={money(estremi.alto.balance)} nota={dateLabel(estremi.alto.start)} />
-              <StatGrafico
-                etichetta={t("Più basso")}
-                valore={money(estremi.basso.balance)}
-                nota={dateLabel(estremi.basso.start)}
-                tono={(estremi.basso.balance ?? 0) < threshold ? "cattivo" : "neutro"}
-              />
-              {/* Il saldo a fine periodo è già scritto grande qui sopra: qui la
-                  differenza da oggi, che dice se la cassa cresce o cala. */}
-              <StatGrafico
-                etichetta={t("Rispetto a oggi")}
-                valore={
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {opening !== null && closing !== null ? `${closing - opening > 0 ? "+" : ""}${money(closing - opening)}` : "—"}
-                    {/* Una percentuale su una base negativa (+993% partendo da −48.514 €) non dice niente. */}
-                    {opening !== null && opening > 0 && closing !== null && (
-                      <PillolaVariazione pct={((closing - opening) / Math.abs(opening)) * 100} titolo={t("Saldo a fine periodo rispetto alla disponibilità di oggi")} />
-                    )}
-                  </span>
+          {/* Il giorno più basso è la risposta: per primo, evidenziato, e si apre. Gli altri due sono contorno, in riga. */}
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 text-xs sm:px-4">
+            {minimum !== null && minimumDate && (
+              <button
+                type="button"
+                onClick={() =>
+                  onPeriod({
+                    start: minimumRow?.start ?? minimumDate,
+                    end: minimumRow?.end ?? minimumDate,
+                  })
                 }
-                nota={t("a fine periodo")}
-                tono={opening !== null && closing !== null ? (closing >= opening ? "buono" : "cattivo") : "neutro"}
-              />
-            </FasciaNumeri>
-          )}
+                className={cn(
+                  "inline-flex min-h-8 flex-wrap items-center gap-x-2 rounded-lg px-2.5 py-1 transition-colors",
+                  minimum < threshold
+                    ? "bg-red-50 text-red-900 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-200"
+                    : "bg-muted/60 hover:bg-muted",
+                )}
+              >
+                <span className="size-2 rounded-full bg-orange-500" />
+                {t("Minimo previsto")}{" "}
+                <strong className="text-sm font-semibold tabular-nums">{money(minimum)}</strong>
+                <span>· {dateLabel(minimumDate)}</span>
+              </button>
+            )}
+            {estremi && (
+              <span className="text-muted-foreground">
+                {t("Più alto")} <strong className="font-semibold text-foreground tabular-nums">{money(estremi.alto.balance)}</strong> · {dateLabel(estremi.alto.start)}
+              </span>
+            )}
+            {closing !== null && (
+              <span className="text-muted-foreground">
+                {t("Rispetto a oggi")}{" "}
+                <strong className={cn("font-semibold tabular-nums", closing >= opening ? "text-success" : "text-destructive")}>
+                  {closing - opening > 0 ? "+" : ""}{money(closing - opening)}
+                </strong>{" "}
+                {t("a fine periodo")}
+              </span>
+            )}
+          </div>
           <div
-            className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 px-5 text-[11px] text-muted-foreground sm:px-6"
+            className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 px-3 text-[11px] text-muted-foreground sm:px-4"
             aria-label={t("Legenda del grafico")}
           >
             <span className="inline-flex items-center gap-2">
@@ -333,9 +319,17 @@ export function ForecastCashChart({
               <span className="w-4 border-t border-dashed border-orange-400" />
               {t("Soglia {importo}", { importo: money(threshold) })}
             </span>
+            <button
+              type="button"
+              onClick={onTable}
+              className="ml-auto inline-flex min-h-8 items-center gap-1.5 text-xs transition-colors hover:text-primary"
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              {t("Tabella settimanale")}
+            </button>
           </div>
           <div
-            className="mt-2 h-[300px] w-full px-1 sm:h-[330px] sm:px-3"
+            className="mt-1 h-[260px] w-full grow px-1 sm:h-[340px] sm:px-3"
             aria-label={t("Grafico saldo con entrate e uscite")}
           >
             <ResponsiveContainer width="100%" height="100%">
@@ -443,46 +437,36 @@ export function ForecastCashChart({
                       strokeWidth={2.5}
                     />
                   )}
+                {/* La riga verticale sul giorno più basso: si trova a colpo d'occhio anche sul telefono. */}
+                {minimumRow && minimum !== null && minimum < threshold && (
+                    <ReferenceLine
+                      x={minimumRow.label}
+                      stroke={orange}
+                      strokeDasharray="3 4"
+                      label={{ value: dateLabel(minimumDate!), position: "insideTopRight", fontSize: 11, fontWeight: 600, fill: "hsl(var(--foreground))" }}
+                    />
+                  )}
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 text-xs sm:px-6">
-            {minimum !== null && minimumDate && (
-              <button
-                type="button"
-                onClick={() =>
-                  onPeriod({
-                    start: minimumRow?.start ?? minimumDate,
-                    end: minimumRow?.end ?? minimumDate,
-                  })
-                }
-                className="inline-flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-orange-50 px-2.5 py-1.5 text-orange-900 transition-colors hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-200"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-                {t("Minimo previsto")}{" "}
-                <strong className="font-semibold tabular-nums">
-                  {money(minimum)}
-                </strong>
-                <span className="opacity-75">· {dateLabel(minimumDate)}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onTable}
-              className="inline-flex min-h-8 items-center gap-1.5 text-muted-foreground transition-colors hover:text-primary"
-            >
-              <Table2 className="h-3.5 w-3.5" />
-              {t("Tabella settimanale")}
-            </button>
-          </div>
-          <div className="border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-6">
-            <FasciaNumeri destra={
+          <div className="border-t px-3 py-1.5 sm:px-4">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <ArrowDownLeft className="size-3.5 text-success" />
+                <span>{t("Entrate del periodo")}</span>
+                <strong className="font-semibold text-foreground tabular-nums">{money(income)}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <ArrowUpRight className="size-3.5 text-destructive" />
+                <span>{t("Uscite del periodo")}</span>
+                <strong className="font-semibold text-foreground tabular-nums">{money(expense)}</strong>
+              </span>
               <button
                 type="button"
                 aria-expanded={showFlows}
                 aria-controls={`${id}-flows`}
                 onClick={() => setShowFlows((v) => !v)}
-                className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
+                className="ml-auto inline-flex min-h-8 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground"
               >
                 {showFlows ? t("Nascondi flussi") : t("Mostra entrate e uscite")}
                 <ChevronDown
@@ -492,14 +476,11 @@ export function ForecastCashChart({
                   )}
                 />
               </button>
-            }>
-              <Dato icona={ArrowUpRight} nome={t("Entrate del periodo")} valore={money(income)} />
-              <Dato icona={ArrowDownLeft} nome={t("Uscite del periodo")} valore={money(expense)} />
-            </FasciaNumeri>
+            </div>
             {showFlows && (
               <div
                 id={`${id}-flows`}
-                className="mt-4 h-[110px] motion-safe:animate-in motion-safe:fade-in"
+                className="mt-1 h-[110px] motion-safe:animate-in motion-safe:fade-in"
                 aria-label={t("Grafico dettagliato entrate e uscite")}
               >
                 <ResponsiveContainer width="100%" height="100%">

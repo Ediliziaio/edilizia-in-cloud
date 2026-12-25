@@ -67,6 +67,10 @@ describe("confronto prezzi dello stesso articolo", () => {
       line({ description: "Cemento 32.5 sacco 25kg", quantity: 100, unit_price: 10, discount_percent: 20, supplier_id: "s2", supplier_name: "Economico", issue_date: "2026-05-10" }),
     ];
     const [b] = computePriceBenchmarks(lines, { oggi: OGGI });
+    // Gli acquisti dell'articolo, dal più vecchio: sono quelli del grafico e dei link agli ordini.
+    expect(b.acquisti).toHaveLength(b.purchaseCount);
+    expect(b.acquisti.map((a) => a.data)).toEqual(b.acquisti.map((a) => a.data).sort());
+    expect(Math.min(...b.acquisti.map((a) => a.prezzo))).toBe(b.minPrice);
     expect(b.minPrice).toBe(8);
     expect(b.maxPrice).toBe(10);
     expect(b.potentialSaving).toBe(200);

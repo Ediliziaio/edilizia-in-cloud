@@ -160,7 +160,7 @@ export function CostFormDialog({
           </DialogDescription>
         </DialogHeader>
         {annullato && (
-          <div role="status" className="rounded-md border border-amber-300 bg-amber-50/70 p-3 text-sm dark:bg-amber-950/20">
+          <div role="status" className="rounded-md border border-orange-300 bg-orange-50/70 p-3 text-sm dark:bg-orange-950/20">
             <p className="font-medium">{t("Costo annullato · era {valore}", { valore: formatCurrency(importoOriginale(editingCost as unknown as CostoForseAnnullato)) })}</p>
             <p className="text-muted-foreground">{(editingCost as unknown as CostoForseAnnullato).annullato_motivo ?? ""} {t("Non conta in controllo di gestione, commesse e cassa. Per cambiarlo, prima ripristinalo.")}</p>
           </div>
@@ -430,7 +430,7 @@ export function CostFormDialog({
                     <Repeat className="h-3 w-3" /> {editingCost ? t("Verranno creati {count} nuovi costi aggiuntivi", { count: String(periodsPreview.count ?? "") }) : periodsPreview.count === 1 ? t("Verrà creato un solo costo") : t("Verranno creati {count} costi da {from} a {to}", { count: String(periodsPreview.count ?? ""), from: String(periodsPreview.from ?? ""), to: String(periodsPreview.to ?? "") })}
                   </p>
                 ) : formData.due_date && !formData.end_date && !formData.recurrence_auto ? (
-                  <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <p className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
                     <Info className="h-3 w-3" /> {t("Senza data fine verrà salvata solo questa scadenza ricorrente")}
                   </p>
                 ) : null}

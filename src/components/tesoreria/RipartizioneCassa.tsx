@@ -148,7 +148,7 @@ export function RipartizioneCassa({
         >
           <Plus className="mr-1 h-3.5 w-3.5" /> {t("Aggiungi voce")}
         </Button>
-        <span role="status" className={cn("tabular-nums", stato.resta === 0 ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+        <span role="status" className={cn("tabular-nums", stato.resta === 0 ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-400")}>
           {stato.resta === 0 ? t("Quadra con il movimento") : stato.resta > 0 ? t("Da ripartire: {valore}", { valore: formatEuro(stato.resta / 100) }) : t("Oltre l'importo di {valore}", { valore: formatEuro(-stato.resta / 100) })}
         </span>
       </div>

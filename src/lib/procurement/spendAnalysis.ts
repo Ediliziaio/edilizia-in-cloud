@@ -124,6 +124,19 @@ export interface PurchaseLine {
   supplier_id: string | null;
   supplier_name: string | null;
   issue_date: string | null;
+  /** L'ordine d'acquisto da cui viene la riga: dal prezzo si torna al documento. */
+  purchase_order_id?: string | null;
+  oda_number?: string | null;
+}
+
+/** Un acquisto dell'articolo: quando, da chi, a che prezzo e con quale ordine. */
+export interface AcquistoArticolo {
+  data: string;
+  prezzo: number;
+  quantita: number;
+  fornitore: string | null;
+  ordineId: string | null;
+  ordineNumero: string | null;
 }
 
 export interface PriceBenchmark {
@@ -148,6 +161,8 @@ export interface PriceBenchmark {
   /** Quanto si sarebbe risparmiato pagando ogni acquisto al prezzo minimo. */
   potentialSaving: number;
   bestSupplierName: string | null;
+  /** Gli acquisti uno per uno, dal più vecchio al più recente. */
+  acquisti: AcquistoArticolo[];
 }
 
 /**
@@ -258,7 +273,7 @@ export function computePriceBenchmarks(
     key: string;
     label: string;
     unitOfMeasure: string | null;
-    rows: Array<{ price: number; qty: number; supplierName: string | null; issueDate: string }>;
+    rows: Array<{ price: number; qty: number; supplierName: string | null; issueDate: string; ordineId: string | null; ordineNumero: string | null }>;
     suppliers: Set<string>;
   }
   const groups = new Map<string, Group>();
@@ -285,6 +300,8 @@ export function computePriceBenchmarks(
       qty: num(line.quantity),
       supplierName: (line.supplier_name ?? "").trim() || null,
       issueDate: data,
+      ordineId: line.purchase_order_id ?? null,
+      ordineNumero: line.oda_number ?? null,
     });
     g.suppliers.add(line.supplier_id || normalizeText(line.supplier_name) || "?");
   }
@@ -321,6 +338,9 @@ export function computePriceBenchmarks(
       totalSpend,
       potentialSaving,
       bestSupplierName: bestRow?.supplierName ?? null,
+      acquisti: [...g.rows]
+        .sort((a, b) => a.issueDate.localeCompare(b.issueDate))
+        .map((r) => ({ data: r.issueDate, prezzo: r.price, quantita: r.qty, fornitore: r.supplierName, ordineId: r.ordineId, ordineNumero: r.ordineNumero })),
     });
   }
   return out.sort((a, b) => b.potentialSaving - a.potentialSaving);

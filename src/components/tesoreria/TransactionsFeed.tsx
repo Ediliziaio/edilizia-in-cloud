@@ -15,6 +15,8 @@ import {
   ArrowDownLeft,
   ExternalLink,
   MessageSquare,
+  Check,
+  Unlink,
   Loader2,
   Receipt,
   Sparkles,
@@ -56,6 +58,10 @@ import {
   type BankMovement,
   type BankPage,
 } from "@/lib/finance/bankWorkspace";
+import { draftPayload, draftProblem, cents, proposalClaims, strongProposal, type BankDraft, type BankProposal } from "@/lib/finance/bankReconciliationBatch";
+import { syncBankExternalPayments, type BankBatchResult } from "@/lib/finance/bankExternalPayments";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { BankMovementDetail, type BankDetailSection } from "./BankMovementDetail";
 const BankReconciliationWorkspace = lazy(() => import("./BankReconciliationWorkspace").then(m => ({ default: m.BankReconciliationWorkspace })));
 import { prettyTxDesc } from "./txLabel";
@@ -124,6 +130,27 @@ const categoryChoices = [
   "Bancario",
   "Entrata",
 ];
+/** Gli stati in cui c'è ancora qualcosa da abbinare: solo lì ha senso la proposta accanto alla riga. */
+const STATI_APERTI = ["work", "suggestion", "pending", "partial"];
+
+/** I filtri stanno nell'indirizzo, in un parametro solo (`filtri`): si apre un documento, si torna indietro e l'elenco è quello di prima. */
+function filtriDaIndirizzo(testo: string | null): { filtri: BankFilters; pagina: number } | null {
+  if (!testo) return null;
+  const letti = new URLSearchParams(testo);
+  const filtri = { ...EMPTY_BANK_FILTERS };
+  for (const k of Object.keys(filtri) as (keyof BankFilters)[]) {
+    const v = letti.get(k);
+    if (v !== null) (filtri as Record<string, string>)[k] = v;
+  }
+  if (!Object.hasOwn(states, filtri.state)) filtri.state = "all";
+  return { filtri, pagina: Math.max(0, Math.trunc(Number(letti.get("pagina")) || 0)) };
+}
+function filtriInIndirizzo(filtri: BankFilters, pagina: number) {
+  const scritti = new URLSearchParams();
+  for (const [k, v] of Object.entries(filtri)) if (v !== EMPTY_BANK_FILTERS[k as keyof BankFilters]) scritti.set(k, v);
+  if (pagina) scritti.set("pagina", String(pagina));
+  return scritti.toString();
+}
 type FeedProps = {
   companyId: string;
   refreshKey?: number;
@@ -172,15 +199,17 @@ function ScopedFeed({
   const [params, setParams] = useSearchParams();
   const [speseBancarie, setSpeseBancarie] = useState(false);
   const until = params.get("apertiAl");
+  const [daIndirizzo] = useState(() => filtriDaIndirizzo(params.get("filtri")));
   const [filters, setFilters] = useState<BankFilters>(() =>
-    mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
+    daIndirizzo ? daIndirizzo.filtri
+    : mode==="reconcile" && until && /^\d{4}-\d{2}-\d{2}$/.test(until)
       ? bankFiltriApertiVecchi({fino_al:until})
       : ({
     ...EMPTY_BANK_FILTERS,
     state: mode === "reconcile" ? "work" : "all",
   }));
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
+  const [search, setSearch] = useState(filters.search);
+  const [page, setPage] = useState(daIndirizzo?.pagina ?? 0);
   const [expanded, setExpanded] = useState(false);
   const exportContext = useMemo(() => ({ companyId, userId: user?.id }), [companyId, user?.id]);
   const [pendingExport, setPendingExport] = useState<typeof exportContext | null>(null);
@@ -203,6 +232,19 @@ function ScopedFeed({
     }, 300);
     return () => clearTimeout(t);
   }, [search, filters.search]);
+  const partenza = filtriInIndirizzo({ ...EMPTY_BANK_FILTERS, state: mode === "reconcile" ? "work" : "all" }, 0);
+  const scritti = filtriInIndirizzo(filters, page);
+  useEffect(() => {
+    setParams((prima) => {
+      // Un filtro tolto del tutto in «da riconciliare» va scritto lo stesso, o al ritorno tornerebbe quello di partenza.
+      const voluto = scritti === partenza ? null : scritti || "state=all";
+      if (prima.get("filtri") === voluto) return prima;
+      const dopo = new URLSearchParams(prima);
+      if (voluto) dopo.set("filtri", voluto); else dopo.delete("filtri");
+      return dopo;
+    }, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `setParams` cambia a ogni indirizzo: conta solo cosa si filtra.
+  }, [scritti, partenza]);
   const change = (key: keyof BankFilters, value: string) => {
     setFilters((f) => ({ ...f, [key]: value }));
     setPage(0);
@@ -272,6 +314,81 @@ function ScopedFeed({
     return stato && stato !== "automatico";
   });
   const attesa = aperti.filter(r => !analisi.data?.[r.id]?.esito).length;
+  // La proposta accanto al movimento si chiede col pulsante, una volta per pagina: aprire l'elenco non legge niente in più.
+  const abbinabile = (m: BankMovement) => m.status === "booked" && m.currency === "EUR" && !m.chiuso_senza_documento && m.links.remaining > 0;
+  const conProposte = perms.canReconcileBankTransactions && STATI_APERTI.includes(filters.state);
+  const [cercaProposte, setCercaProposte] = useState(false);
+  const idsAbbinabili = (data.data?.rows ?? []).filter(abbinabile).map((r) => r.id);
+  const proposte = useQuery({
+    queryKey: ["bank-movimenti-workspace", companyId, "proposte", idsAbbinabili, refreshKey],
+    queryFn: () => bankRpc<Record<string, BankProposal[]>>("bank_proposte_lotto", { p_company: companyId, p_ids: idsAbbinabili }),
+    enabled: cercaProposte && conProposte && idsAbbinabili.length > 0,
+    retry: false,
+  });
+  const contese = useMemo(() => proposalClaims(proposte.data ?? {}), [proposte.data]);
+  const [confermando, setConfermando] = useState<string | null>(null);
+  // Se la risposta si perde e si riprova, la stessa conferma riparte con lo stesso numero: il server non la registra due volte.
+  const richieste = useRef(new Map<string, string>());
+  /** La proposta che si conferma con un clic: una sola, certa, e che chiude il movimento al centesimo. Negli altri casi sceglie la persona. */
+  function bozzaCerta(m: BankMovement): BankDraft | null {
+    const c = strongProposal(proposte.data?.[m.id] ?? [], contese);
+    if (!c || !abbinabile(m) || cents(c.residuo) !== cents(m.links.remaining)) return null;
+    const bozza: BankDraft = {
+      movement: m, mode: "documents", category: "", note: "", differenceReason: "", reviewed: true, strongKey: c.key,
+      rows: { [c.key]: { candidate: c, amount: String(m.links.remaining) } },
+    };
+    return draftProblem(bozza, [bozza]) ? null : bozza;
+  }
+  async function confermaProposta(bozza: BankDraft) {
+    if (confermando) return;
+    setConfermando(bozza.movement.id);
+    try {
+      const item = draftPayload(bozza);
+      const chiave = JSON.stringify(item);
+      if (!richieste.current.has(chiave)) richieste.current.set(chiave, crypto.randomUUID());
+      const esito = await bankRpc<BankBatchResult>("bank_conferma_lotto", {
+        p_company: companyId, p_request: richieste.current.get(chiave), p_items: [item],
+      });
+      refreshFinancialQueries(client);
+      toast.success(tr("Movimento abbinato"), {
+        description: Object.values(bozza.rows)[0].candidate.titolo,
+        action: { label: tr("Rivedi o annulla"), onClick: () => openMovement(bozza.movement.id, "documents") },
+      });
+      const fallite = await syncBankExternalPayments(esito.items);
+      if (fallite.length) toast.warning(tr("Registrazioni salvate; sincronizzazione esterna da riprovare: {elenco}", { elenco: fallite.join(", ") }));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : tr("Conferma non riuscita. Le selezioni sono conservate."));
+    } finally {
+      setConfermando(null);
+    }
+  }
+  function proposta(m: BankMovement) {
+    if (!abbinabile(m)) return <span className="text-xs text-muted-foreground">—</span>;
+    const scegli = (testo: string) => (
+      <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => openMovement(m.id, "documents")}>{testo}</Button>
+    );
+    if (!cercaProposte) return <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setCercaProposte(true)}>{tr("Cerca proposta")}</button>;
+    if (proposte.isError) return <button type="button" className="text-xs underline" onClick={() => void proposte.refetch()}>{tr("Non lette · Riprova")}</button>;
+    if (!proposte.data) return <Loader2 role="status" aria-label={tr("Cerco le proposte…")} className="h-3.5 w-3.5 animate-spin text-muted-foreground" />;
+    const candidati = proposte.data[m.id] ?? [];
+    const certa = bozzaCerta(m);
+    if (certa) {
+      const c = Object.values(certa.rows)[0].candidate;
+      return <>
+        <span className="block min-w-0 flex-1 truncate text-left text-xs" title={[c.titolo, c.controparte, money(c.residuo, "—", "EUR")].filter(Boolean).join(" · ")}>{c.titolo}</span>
+        <Button size="sm" variant="outline" className="h-7 border-emerald-600 px-2 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+          disabled={!!confermando} onClick={() => void confermaProposta(certa)} aria-label={tr("Conferma l'abbinamento con {documento}", { documento: c.titolo })}>
+          {confermando === m.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Check className="mr-1 h-3 w-3" />}{tr("Conferma")}
+        </Button>
+      </>;
+    }
+    return <>
+      <span className="block min-w-0 flex-1 truncate text-left text-xs text-muted-foreground" title={candidati.map((c) => c.titolo).join(" · ") || undefined}>
+        {candidati.length === 1 ? candidati[0].titolo : candidati.length ? tr("{n} documenti possibili", { n: candidati.length }) : tr("Nessun documento trovato")}
+      </span>
+      {scegli(candidati.length ? tr("Scegli") : tr("Collega"))}
+    </>;
+  }
   const vociPagina = useVociMovimenti(
     visible.includes("category") ? companyId : null,
     (data.data?.rows ?? []).map((r) => r.id),
@@ -295,6 +412,8 @@ function ScopedFeed({
   const active = Object.entries(filters).filter(
     ([k, v]) => v !== EMPTY_BANK_FILTERS[k as keyof BankFilters],
   );
+  // Stato e conto si leggono già nelle loro tendine: qui sotto si ripetono solo i filtri che non si vedono.
+  const nascosti = active.filter(([k]) => k !== "state" && k !== "account" && k !== "search");
   const shown = Object.keys(columns).filter((k) =>
     visible.includes(k as Column),
   ) as Column[];
@@ -340,6 +459,7 @@ function ScopedFeed({
       });
       refreshFinancialQueries(client);
       change("state", "suggestion");
+      setCercaProposte(true);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : tr("Analisi non riuscita"));
     } finally {
@@ -674,7 +794,7 @@ function ScopedFeed({
           </UniformSelect>
           <Button variant={expanded ? "scelta" : "outline"} size="sm" className={BOTTONE_SECONDARIO} onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
             <SlidersHorizontal />
-            {tr("Filtri")} {active.length > 0 && `(${active.length})`}
+            {tr("Filtri")} {nascosti.length > 0 && `(${nascosti.length})`}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -802,9 +922,9 @@ function ScopedFeed({
             ))}
           </div>
         )}
-        {active.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {active.map(([k, v]) => (
+        {nascosti.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {nascosti.map(([k, v]) => (
               <button
                 key={k}
                 onClick={() => {
@@ -839,13 +959,34 @@ function ScopedFeed({
           </div>
         )}
       </div>
+      {!validation && !data.isError && (data.data?.totals.length ? data.data.totals : [null]).map((t, i) => {
+        const euro = (v: number | null | undefined) => !t || v == null ? "—" : t.currency === "EUR" ? formatEuroRiquadro(v) : money(v, "—", t.currency);
+        const intero = (v: number | null | undefined) => !t || v == null ? undefined : money(v, "—", t.currency);
+        const attesa = !t && data.isPending;
+        const verso = (v: "credit" | "debit") => change("direction", filters.direction === v ? "all" : v);
+        return (
+          <FasciaNumeri key={t?.currency ?? "attesa"} label={t && t.currency !== "EUR" ? tr("Totali dei movimenti in {valuta}", { valuta: t.currency }) : tr("Totali dei movimenti")}>
+            <Dato nome={t && t.currency !== "EUR" ? tr("Movimenti in {valuta}", { valuta: t.currency }) : tr("Movimenti")} valore={t?.n ?? 0} inAttesa={attesa} />
+            <Dato nome={tr("Entrate")} valore={euro(t?.income ?? 0)} spiega={intero(t?.income)} inAttesa={attesa} attivo={filters.direction === "credit"} onClick={() => verso("credit")} />
+            <Dato nome={tr("Uscite")} valore={euro(t?.expenses ?? 0)} spiega={intero(t?.expenses)} inAttesa={attesa} attivo={filters.direction === "debit"} onClick={() => verso("debit")} />
+            <Dato nome={tr("Saldo dei movimenti")} valore={euro(t?.net ?? 0)} spiega={intero(t?.net)} inAttesa={attesa} />
+            <Dato nome={tr("Da riconciliare")} valore={t?.unreconciled_count ?? 0} dettaglio={t?.unreconciled_count ? euro(t.unreconciled_amount ?? 0) : undefined} spiega={intero(t?.unreconciled_amount)}
+              tono="fare" inAttesa={attesa} attivo={filters.state === "work" && !guardandoVecchi} onClick={() => change("state", filters.state === "work" && !guardandoVecchi ? "all" : "work")} />
+            {i === 0 && (vecchi.isError
+              ? <Dato nome={tr("Aperti da oltre 30 giorni")} valore="—" spiega={tr("Non letti: tocca per riprovare")} onClick={() => void vecchi.refetch()} />
+              : <Dato nome={tr("Aperti da oltre 30 giorni")} valore={vecchi.data?.numero ?? 0} dettaglio={vecchi.data?.numero ? formatEuroRiquadro(vecchi.data.importo) : undefined}
+                  spiega={vecchi.data?.numero ? [money(vecchi.data.importo, "—", "EUR"), tr("tutta l'azienda, dal più grande"), vecchi.data.piu_vecchio && tr("il più vecchio del {data}", { data: formatDateIt(vecchi.data.piu_vecchio) })].filter(Boolean).join(" · ") : undefined}
+                  tono="fare" inAttesa={vecchi.isPending} attivo={guardandoVecchi} onClick={guardandoVecchi ? reset : mostraVecchi} />)}
+          </FasciaNumeri>
+        );
+      })}
       {!validation && !data.isFetching && !data.isError && <DuplicateChecks rows={data.data?.rows ?? []} open={openMovement} />}
       {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && analisi.isError &&
         <button className="text-sm underline" onClick={() => void analisi.refetch()}>{tr("Analisi non disponibile · Riprova")}</button>}
       {perms.canReconcileBankTransactions && !validation && !data.isFetching && !data.isError && !analisi.isError && aperti.length > 0 && (
-        <details className="rounded-xl border bg-card px-4 py-3 text-sm">
+        <details className="px-1 text-xs text-muted-foreground [&[open]]:rounded-xl [&[open]]:border [&[open]]:bg-card [&[open]]:p-3">
           <summary className="cursor-pointer">
-            <strong>{tr("Regole automatiche · pagina corrente")}</strong> · {daControllare.length} {tr("da verificare")} · {aperti.length - daControllare.length - attesa} {tr("con riscontro univoco")} · {attesa} {tr("in attesa di analisi")}
+            <strong className="font-semibold text-foreground">{tr("Regole automatiche · pagina corrente")}</strong> · {daControllare.length} {tr("da verificare")} · {aperti.length - daControllare.length - attesa} {tr("con riscontro univoco")} · {attesa} {tr("in attesa di analisi")}
           </summary>
           <p className="my-2 text-xs text-muted-foreground">{tr("Ultimi esiti salvati sui movimenti aperti. Apri una riga per aggiornare la verifica prima di confermare.")}</p>
           {daControllare.map(r => {
@@ -860,33 +1001,6 @@ function ScopedFeed({
             </button>;
           })}
         </details>
-      )}
-      {(vecchi.data?.numero ?? 0) > 0 && vecchi.data && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-2 text-sm text-orange-950 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-100"
-        >
-          <span>
-            <strong>{vecchi.data.numero}</strong>{" "}
-            {tr("aperti da oltre {giorni} giorni ·", { giorni: String(vecchi.data.giorni) })}{" "}
-            <strong>{money(vecchi.data.importo, "—", "EUR")}</strong>
-            {vecchi.data.piu_vecchio && (
-              <span className="text-orange-800 dark:text-orange-300">
-                {" "}
-                {tr("· il più vecchio del {data}", { data: formatDateIt(vecchi.data.piu_vecchio) })}
-              </span>
-            )}
-          </span>
-          <Button
-            size="sm"
-            variant={guardandoVecchi ? "secondary" : "outline"}
-            className="h-7 border-orange-200 bg-white text-xs dark:bg-card"
-            disabled={guardandoVecchi}
-            onClick={mostraVecchi}
-          >
-            {guardandoVecchi ? tr("In vista, dal più grande") : tr("Mostra dal più grande")}
-          </Button>
-        </div>
       )}
       {validation && (
         <p
@@ -914,33 +1028,6 @@ function ScopedFeed({
       )}
       {!validation && !data.isError && (
         <>
-          {data.data?.totals.map((t) => (
-            <div
-              key={t.currency}
-              className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border bg-muted/20 px-4 py-3 text-sm"
-            >
-              <span className="font-medium">{tr("{n} movimenti · {currency}", { n: String(t.n ?? ""), currency: String(t.currency ?? "") })}</span>
-              <span>
-                {tr("Entrate")}{" "}
-                <strong className="text-emerald-700">
-                  {money(t.income, "—", t.currency)}
-                </strong>
-              </span>
-              <span>
-                {tr("Uscite")}{" "}
-                <strong className="text-red-700">
-                  {money(t.expenses, "—", t.currency)}
-                </strong>
-              </span>
-              <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-900">
-                <strong>{t.unreconciled_count ?? 0}</strong> {tr("da riconciliare ·")} <strong>{money(t.unreconciled_amount ?? 0, "—", t.currency)}</strong>
-              </span>
-              <span>
-                {tr("Saldo dei movimenti")}{" "}
-                <strong>{money(t.net, "—", t.currency)}</strong>
-              </span>
-            </div>
-          ))}
           {telefono && !!data.data?.rows.length ? (
             <ElencoTelefono etichetta={tr("Movimenti")}>
               {data.data.rows.map((m) => (
@@ -958,22 +1045,22 @@ function ScopedFeed({
             <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:py-2 [&_th]:py-2.5">
               <thead className="sticky top-0 z-20 bg-muted text-xs text-muted-foreground">
                 <tr>
-                  <th className="sticky left-0 top-0 z-30 min-w-[112px] bg-muted px-4 py-3 text-left max-sm:static">
+                  <th className="sticky left-0 top-0 z-30 bg-muted px-3 text-left">
                     {tr("Data")}
                   </th>
-                  <th className="min-w-48 px-4 py-3 text-left">{tr("Controparte")}</th>
-                  <th className="min-w-36 px-4 py-3 text-right">{tr("Importo")}</th>
-                  <th className="min-w-64 px-4 py-3 text-left">
+                  <th className="px-3 text-left">{tr("Controparte")}</th>
+                  <th className="px-3 text-right">{tr("Importo")}</th>
+                  <th className="px-3 text-left">
                     {tr("Causale")}
                   </th>
-                  <th className="min-w-44 px-4 py-3 text-left">{tr("Conto")}</th>
+                  <th className="px-3 text-left">{tr("Conto")}</th>
                   {shown.map((k) => (
-                    <th key={k} className="px-4 py-3 text-left">
+                    <th key={k} className="px-3 text-left">
                       {tr(columns[k])}
                     </th>
                   ))}
-                  <th className="sticky right-0 bg-card px-3 py-3 text-right">
-                    {tr("Dettaglio")}
+                  <th className={cn("right-0 z-30 bg-muted px-3 text-left lg:sticky lg:shadow-[-1px_0_0_hsl(var(--border)),-10px_0_10px_-10px_rgb(15_23_42/0.25)]", conProposte && "w-72 min-w-72")}>
+                    {conProposte ? tr("Proposta di abbinamento") : <span className="sr-only">{tr("Dettaglio")}</span>}
                   </th>
                 </tr>
               </thead>
@@ -1005,31 +1092,32 @@ function ScopedFeed({
                   </tr>
                 ) : (
                   data.data?.rows.map((m) => (
-                    <tr key={m.id} className="border-t hover:bg-muted/20">
-                      <td className="sticky left-0 z-10 min-w-[112px] bg-card px-4 py-3 max-sm:static">
+                    <tr key={m.id} className="group border-t hover:bg-muted/20">
+                      <td className="sticky left-0 z-10 bg-card px-3 tabular-nums text-muted-foreground">
                         {formatDateIt(m.booking_date)}
                       </td>
-                      <td className="max-w-56 px-4 py-3">
+                      <td className="max-w-48 px-3">
                         {cell(m, "counterparty")}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-700" : "text-red-700"}`}
+                        className={`px-3 text-right font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}`}
                       >
                         {money(m.amount, "—", m.currency)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3">
                         <button
                           type="button"
                           className="flex max-w-full items-center gap-2 text-left font-medium hover:text-primary"
                           onClick={() => openMovement(m.id)}
                           title={bankCausale(m)}
                         >
-                          {m.transaction_type === "credit" ? (
+                          {/* Il segno, non il tipo: alcune banche scrivono «bonifico» per entrambi i versi. */}
+                          {m.amount >= 0 ? (
                             <ArrowDownLeft className="h-4 w-4 shrink-0 text-emerald-600" />
                           ) : (
                             <ArrowUpRight className="h-4 w-4 shrink-0 text-red-600" />
                           )}
-                          <span className="block max-w-[360px] truncate">{bankCausale(m)}</span>
+                          <span className="block max-w-72 truncate">{bankCausale(m)}</span>
                           {m.status !== "booked" && (
                             <span className="shrink-0 text-xs font-normal text-muted-foreground">
                               {tr("· in attesa in banca")}
@@ -1037,23 +1125,33 @@ function ScopedFeed({
                           )}
                         </button>
                       </td>
-                      <td className="max-w-52 px-4 py-3">
+                      <td className="max-w-40 px-3">
                         {cell(m, "account")}
                       </td>
                       {shown.map((k) => (
-                        <td key={k} className="max-w-80 px-4 py-3">
+                        <td key={k} className="max-w-80 px-3">
                           {cell(m, k)}
                         </td>
                       ))}
-                      <td className="sticky right-0 bg-card px-3 py-3 text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={tr("Dettaglio movimento: {m}", { m: String(prettyTxDesc(m) ?? "") })}
-                          onClick={() => openMovement(m.id)}
-                        >
-                          <ExternalLink className="h-4 w-4" />
-                        </Button>
+                      <td className="right-0 z-10 bg-card px-2 !py-1 lg:sticky lg:shadow-[-1px_0_0_hsl(var(--border)),-10px_0_10px_-10px_rgb(15_23_42/0.25)]">
+                        <div className={cn("flex items-center justify-end gap-1.5", conProposte && "w-72")}>
+                          {conProposte && <div className="flex min-w-0 flex-1 items-center gap-1.5">{proposta(m)}</div>}
+                          {perms.canReconcileBankTransactions && !conProposte && (m.links.matched > 0 || m.chiuso_senza_documento) && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" title={tr("Rivedi o annulla l'abbinamento")}
+                              aria-label={tr("Rivedi o annulla l'abbinamento: {m}", { m: String(prettyTxDesc(m) ?? "") })} onClick={() => openMovement(m.id, "documents")}>
+                              <Unlink className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            aria-label={tr("Dettaglio movimento: {m}", { m: String(prettyTxDesc(m) ?? "") })}
+                            onClick={() => openMovement(m.id)}
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))

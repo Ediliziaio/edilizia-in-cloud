@@ -933,8 +933,6 @@ export function ForecastWorkspace({
       <p className="sr-only" role="status" aria-live="polite">
         {refreshing ? tr("Caricamento dei dati in corso…") : quando}
       </p>
-      {incassato ? <NumeriIncassato data={data} delay={delay} avvisi={mancanze} /> : riepilogo}
-
       {/* I filtri valgono per tutte le schede: a sinistra le ipotesi del piano, in «Filtri avanzati» cosa entra
           e quali movimenti guardare. */}
       <div role="group" aria-label={tr("Filtri del previsionale")} className="print:hidden">
@@ -1111,6 +1109,7 @@ export function ForecastWorkspace({
           {!telefono && soglia}
       </BarraElenco>
       </div>
+      {incassato ? <NumeriIncassato data={data} delay={delay} avvisi={mancanze} /> : riepilogo}
 
         {/* ── Panoramica ── */}
         <TabsContent value="panoramica" className="mt-0 space-y-3">
@@ -1119,16 +1118,8 @@ export function ForecastWorkspace({
               <EmptyState title={tr("Importi non visibili con i tuoi permessi")} hint={tr("Entrate e saldi non si calcolano. Le uscite restano qui sotto.")} />
             </div>
           ) : <>
-          <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
-            partial={filtered || !!data.issues.length || !!projection.undated.length}
-            select={(days)=>{
-              setPeriod(null);
-              setChartPeriod(null);
-              setGranularity("giorni");
-              setFilter({giorni:String(days)});
-            }} />
-          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,26%)]">
-            <div className="min-w-0">
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,27%)]">
+            <div className="min-w-0 [&>section]:h-full">
               <ForecastCashChart
                 rows={chartRows}
                 opening={data.opening.cents}
@@ -1148,23 +1139,20 @@ export function ForecastWorkspace({
                 onTable={() => setFilter({ scheda: "settimane" })}
               />
             </div>
-            <div
-              className={cn(
-                "min-w-0 space-y-4 rounded-xl border bg-card p-4 max-xl:order-first",
-                negative && "border-red-300",
-              )}
-            >
+            {/* A destra la risposta, poi le tre distanze. Sul telefono la risposta sta prima della curva e le distanze dopo. */}
+            <div className="contents min-w-0 xl:flex xl:flex-col xl:gap-3">
+            <div className={cn(section, "min-w-0 space-y-3 p-3 max-xl:order-first sm:p-4")}>
               <div className="space-y-1">
                 <div
                   className={cn(
-                    "mb-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold",
+                    "mb-1.5 inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 text-xs font-semibold",
                     unknown
                       ? "bg-muted"
                       : negative
-                        ? "bg-red-100 text-red-900"
+                        ? "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-200"
                         : caution
                           ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
-                          : "bg-emerald-100 text-emerald-900",
+                          : "bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200",
                   )}
                 >
                   <span className="size-2 rounded-full bg-current" />
@@ -1184,7 +1172,7 @@ export function ForecastWorkspace({
                       )
                     : tr("Piano delle scadenze")}
                 </p>
-                <h2 className="mt-0.5 text-xl leading-tight font-semibold tracking-tight">
+                <h2 className="mt-0.5 text-lg leading-tight font-semibold tracking-tight">
                   {data.opening.cents == null
                     ? tr("Completa il saldo per conoscere la cassa futura")
                     : projection.firstBelow
@@ -1279,34 +1267,18 @@ export function ForecastWorkspace({
                   </p>
                 )}
               </div>
-              <dl className="divide-y border-y text-sm">
-                <div className="py-3">
-                  <dt className="text-xs text-muted-foreground">
-                    {tr("Punto più basso")}{" "}
-                    {projection.minimumDate &&
-                      " · " + shortDate(projection.minimumDate)}
-                  </dt>
-                  <dd className="text-lg font-semibold tabular-nums">
-                    {money(projection.minimum)}
-                  </dd>
-                </div>
-                <div className="py-3">
-                  <dt>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 text-left text-xs text-muted-foreground hover:underline"
-                      onClick={() => openMovements("incassi-scaduti")}
-                    >
-                      {tr("Incassi scaduti da sollecitare")}
-                      <ArrowRight className="size-4" />
-                    </button>
-                  </dt>
-                  <dd className="text-lg font-semibold tabular-nums">
-                    {money(sum(overdueIncome))}
-                  </dd>
-                </div>
-              </dl>
-              <div className="grid gap-2">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 border-y py-2 text-left text-xs hover:text-primary"
+                onClick={() => openMovements("incassi-scaduti")}
+              >
+                <span className="min-w-0 text-muted-foreground">{tr("Incassi scaduti da sollecitare")}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums">
+                  {money(sum(overdueIncome))}
+                  <ArrowRight className="size-3.5" />
+                </span>
+              </button>
+              <div className="grid grid-cols-2 gap-2 [&>:first-child]:col-span-2">
                 <PaymentPreview
                   plan={projection}
                   threshold={f.threshold}
@@ -1325,9 +1297,17 @@ export function ForecastWorkspace({
                   onClick={() => openMovements("piano")}
                 >
                   {tr("Esamina i movimenti")}
-                  <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
+            </div>
+            <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
+              partial={filtered || !!data.issues.length || !!projection.undated.length}
+              select={(days)=>{
+                setPeriod(null);
+                setChartPeriod(null);
+                setGranularity("giorni");
+                setFilter({giorni:String(days)});
+              }} />
             </div>
           </div>
           <ForecastBreakdown
@@ -1347,49 +1327,59 @@ export function ForecastWorkspace({
           />
           </>}
           <div className="grid gap-3 lg:grid-cols-2">
-            <section
-              aria-label={tr("Composizione delle uscite")}
-              className="rounded-xl border bg-card p-3"
-            >
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(["uscite-registrate", "uscite-stimate"] as const).map(
-                  (tipo) => {
-                    const stime = tipo === "uscite-stimate";
-                    const righe = projection.included.filter(
-                      (m) => m.direction === "out" && m.estimated === stime,
-                    );
-                    return (
-                      <button
-                        key={tipo}
-                        type="button"
-                        className="min-w-0 rounded-xl bg-muted/50 p-3 text-left hover:bg-muted"
-                        onClick={() => openMovements(tipo)}
-                      >
-                        <span className="flex items-center justify-between gap-1 text-sm">
-                          {stime
-                            ? tr("Uscite stimate incluse")
-                            : tr("Uscite non stimate incluse")}
-                          <ArrowRight className="size-4" />
-                        </span>
-                        <strong className="text-lg tabular-nums">
-                          {money(sum(righe))}
-                        </strong>{" "}
-                        · {countLabel(righe.length)}
-                      </button>
-                    );
-                  },
-                )}
+            <section aria-label={tr("Composizione delle uscite")} className={cn(section, "p-3 sm:p-4")}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{tr("Certo e previsto nelle uscite")}</h2>
+                <p className="text-xs text-muted-foreground">
+                  {tr(
+                    "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.",
+                  )}
+                </p>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                {tr(
-                  "Importi già compresi nel piano filtrato. Il riparto dei costi di struttura non genera altre uscite.",
-                )}
-              </p>
+              {(() => {
+                const voci = (["uscite-registrate", "uscite-stimate"] as const).map((tipo) => {
+                  const stime = tipo === "uscite-stimate";
+                  const righe = projection.included.filter((m) => m.direction === "out" && m.estimated === stime);
+                  return { tipo, stime, righe, cents: sum(righe) };
+                });
+                const tutto = voci.reduce((n, v) => n + v.cents, 0);
+                return (
+                  <>
+                    <div aria-hidden className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
+                      {tutto > 0 && voci.map((v) => (
+                        <span
+                          key={v.tipo}
+                          className={v.stime ? "bg-[repeating-linear-gradient(135deg,hsl(var(--chart-3))_0_4px,transparent_4px_7px)]" : "bg-primary"}
+                          style={{ width: `${(v.cents * 100) / tutto}%` }}
+                        />
+                      ))}
+                    </div>
+                    <div className="mt-2 divide-y">
+                      {voci.map((v) => (
+                        <button
+                          key={v.tipo}
+                          type="button"
+                          className="flex w-full items-center gap-2 py-2 text-left text-sm hover:text-primary"
+                          onClick={() => openMovements(v.tipo)}
+                        >
+                          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", v.stime ? "bg-orange-500" : "bg-primary")} />
+                          <span className="min-w-0 flex-1 truncate">
+                            {v.stime ? tr("Uscite stimate incluse") : tr("Uscite non stimate incluse")}
+                            <span className="ml-1.5 text-xs text-muted-foreground">{countLabel(v.righe.length)}</span>
+                          </span>
+                          <strong className="shrink-0 tabular-nums">{money(v.cents)}</strong>
+                          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                );
+              })()}
             </section>
             {usciteCategoria.length > 1 && (
-              <div className="rounded-xl border bg-card p-4">
+              <div className={cn(section, "p-3 sm:p-4")}>
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
                     {tr("Dove va la cassa")}
                   </p>
                   <p className="text-xs text-muted-foreground">

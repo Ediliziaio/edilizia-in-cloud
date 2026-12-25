@@ -21,6 +21,8 @@ export interface ManualAccount {
   currency: string | null;
   opening_balance: number | null;
   current_balance: number | null;
+  /** Quando il saldo è stato ricalcolato; vuoto sui conti mai toccati. */
+  balance_updated_at?: string | null;
   is_active: boolean;
 }
 
@@ -47,7 +49,7 @@ export function useManualTreasury() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("bank_accounts_operativi")
-        .select("id, display_name, account_name, iban, currency, opening_balance, current_balance, is_active")
+        .select("id, display_name, account_name, iban, currency, opening_balance, current_balance, balance_updated_at, is_active")
         .eq("company_id", companyId!)
         .eq("is_manual", true)
         .order("created_at");

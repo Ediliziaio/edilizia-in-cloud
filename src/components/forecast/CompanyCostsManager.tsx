@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { format, addMonths, endOfMonth, startOfMonth } from "date-fns";
 import {
-  AlertTriangle, ArrowRight, CalendarIcon, ChevronLeft, ChevronRight, Download, FilterX, Landmark, ListChecks, Search, Settings2, Upload, Users, WalletCards,
+  AlertTriangle, ArrowRight, CalendarIcon, ChevronLeft, ChevronRight, Download, FilterX, Landmark, Search, Settings2, Upload, Users, WalletCards,
 } from "lucide-react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -124,72 +124,52 @@ export function CostIntegrationPanel({
   // In EURO, non in righe: prima 100 stipendi contavano quanto 100 fatture.
   const paidPct = summary.amountWithoutEstimates > 0 ? Math.round((summary.paidAmount / summary.amountWithoutEstimates) * 100) : null;
 
+  const link = "h-auto px-0 py-0 text-xs";
   return (
-    <div className="rounded-xl border border-border bg-card p-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-foreground">{t("I costi, in ordine")}</h3>
-            <Badge variant={qualityIssues > 0 ? "outline" : "secondary"} className={qualityIssues > 0 ? "border-orange-300 text-orange-700" : ""}>
-              {qualityIssues > 0 ? t("{qualityIssues} da sistemare", { qualityIssues: String(qualityIssues ?? "") }) : t("Tutto in ordine")}
-            </Badge>
-          </div>
-        </div>
-
-      </div>
-
-      <div className="mt-3 grid gap-3 md:grid-cols-3">
-        <div className="rounded-xl border border-border bg-muted/50/70 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da dove arrivano")}</span>
-            <Landmark className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="mt-2 text-lg font-semibold">{t("{manual} costi registrati", { manual: summary.manual + summary.linked })}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{t("{manual} inseriti a mano · {linked} arrivati da ordini, personale e provvigioni", { manual: String(summary.manual ?? ""), linked: String(summary.linked ?? "") })}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{t("{totalAmount} in tutto lo storico, stipendi prossimi 12 mesi inclusi", { totalAmount: formatCurrency(summary.totalAmount) })}</p>
-          <Button variant="link" size="sm" className="mt-1 h-auto px-0 text-xs" onClick={onShowOrderCosts}>
-            {t("Vedi costi collegati")} <ArrowRight className="h-3.5 w-3.5" />
+    <section className="rounded-xl border bg-card px-3 sm:px-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-2.5">
+        <h3 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("I costi, in ordine")}</h3>
+        <Badge variant={qualityIssues > 0 ? "outline" : "secondary"} className={qualityIssues > 0 ? "border-orange-300 text-orange-700 dark:text-orange-300" : ""}>
+          {qualityIssues > 0 ? t("{qualityIssues} da sistemare", { qualityIssues: String(qualityIssues ?? "") }) : t("Tutto in ordine")}
+        </Badge>
+        <span className="ml-auto flex gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
+            <Link to="/azienda/impostazioni/categorie-costi">
+              <Settings2 className="h-3.5 w-3.5" /> {t("Categorie")}
+            </Link>
           </Button>
-        </div>
-
-        <div className="rounded-xl border border-border bg-muted/50/70 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Da sistemare")}</span>
-            <ListChecks className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="mt-2 text-lg font-semibold">{qualityIssues > 0 ? t("{qualityIssues} costi incompleti", { qualityIssues: String(qualityIssues ?? "") }) : t("Niente da sistemare")}</div>
-          <p className="mt-1 text-xs text-muted-foreground">{t("{missingCategory} senza categoria · {missingSupplier} senza fornitore · {unscheduled} senza scadenza", { missingCategory: String(missingCategory ?? ""), missingSupplier: String(missingSupplier ?? ""), unscheduled: String(unscheduled ?? "") })}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {missingCategory > 0 && <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onShowMissingCategories}>{t("Categorie")}</Button>}
-            {missingSupplier > 0 && <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onShowMissingSuppliers}>{t("Fornitori")}</Button>}
-            {unscheduled > 0 && <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={onShowUnscheduled}>{t("Scadenze")}</Button>}
-            {qualityIssues === 0 && <span className="text-xs text-emerald-700 dark:text-emerald-400">{t("Tutti i costi hanno categoria, fornitore e scadenza.")}</span>}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border bg-muted/50/70 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("Già pagato")}</span>
-            <WalletCards className="h-4 w-4 text-muted-foreground" />
-          </div>
-          <div className="mt-2 text-lg font-semibold">{paidPct == null ? "—" : t("{paidPct}% escluse le stime del personale", { paidPct: String(paidPct) })}</div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          {puoVedereFornitori && (
             <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
-              <Link to="/azienda/impostazioni/categorie-costi">
-                <Settings2 className="h-3.5 w-3.5" /> {t("Categorie")}
+              <Link to="/azienda/impostazioni/fornitori">
+                <Users className="h-3.5 w-3.5" /> {t("Fornitori")}
               </Link>
             </Button>
-            {puoVedereFornitori && (
-              <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
-                <Link to="/azienda/impostazioni/fornitori">
-                  <Users className="h-3.5 w-3.5" /> {t("Fornitori")}
-                </Link>
-              </Button>
-            )}
-          </div>
-        </div>
+          )}
+        </span>
       </div>
-    </div>
+      <dl className="divide-y text-sm">
+        <div className="grid items-baseline gap-x-4 gap-y-0.5 py-2 lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
+          <dt className="text-xs text-muted-foreground">{t("Da dove arrivano")}</dt>
+          <dd className="min-w-0"><strong className="font-semibold">{t("{manual} costi registrati", { manual: summary.manual + summary.linked })}</strong>
+            <span className="text-xs text-muted-foreground"> · {t("{manual} inseriti a mano · {linked} arrivati da ordini, personale e provvigioni", { manual: String(summary.manual ?? ""), linked: String(summary.linked ?? "") })} · {t("{totalAmount} in tutto lo storico, stipendi prossimi 12 mesi inclusi", { totalAmount: formatCurrency(summary.totalAmount) })}</span></dd>
+          <dd><Button variant="link" size="sm" className={link} onClick={onShowOrderCosts}>{t("Vedi costi collegati")} <ArrowRight className="h-3.5 w-3.5" /></Button></dd>
+        </div>
+        <div className="grid items-baseline gap-x-4 gap-y-0.5 py-2 lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
+          <dt className="text-xs text-muted-foreground">{t("Da sistemare")}</dt>
+          <dd className="min-w-0"><strong className="font-semibold">{qualityIssues > 0 ? t("{qualityIssues} costi incompleti", { qualityIssues: String(qualityIssues ?? "") }) : t("Niente da sistemare")}</strong>
+            <span className="text-xs text-muted-foreground"> · {qualityIssues > 0 ? t("{missingCategory} senza categoria · {missingSupplier} senza fornitore · {unscheduled} senza scadenza", { missingCategory: String(missingCategory ?? ""), missingSupplier: String(missingSupplier ?? ""), unscheduled: String(unscheduled ?? "") }) : t("Tutti i costi hanno categoria, fornitore e scadenza.")}</span></dd>
+          <dd className="flex flex-wrap gap-x-4">
+            {missingCategory > 0 && <Button variant="link" size="sm" className={link} onClick={onShowMissingCategories}>{t("Categorie")}</Button>}
+            {missingSupplier > 0 && <Button variant="link" size="sm" className={link} onClick={onShowMissingSuppliers}>{t("Fornitori")}</Button>}
+            {unscheduled > 0 && <Button variant="link" size="sm" className={link} onClick={onShowUnscheduled}>{t("Scadenze")}</Button>}
+          </dd>
+        </div>
+        <div className="grid items-baseline gap-x-4 gap-y-0.5 py-2 lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
+          <dt className="text-xs text-muted-foreground">{t("Già pagato")}</dt>
+          <dd className="font-semibold">{paidPct == null ? "—" : t("{paidPct}% escluse le stime del personale", { paidPct: String(paidPct) })}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 
@@ -273,9 +253,11 @@ export default function CompanyCostsManager({
   };
 
   // Dialog states
-  const [dialogOpen, setDialogOpen] = useState(false);
+  // «Nuovo costo» dalla panoramica: arriva qui con ?nuovo=1 e la scheda è già aperta.
+  const nuovoDaLink = view === "spese" && !soloLettura && searchParams.get("nuovo") === "1";
+  const [dialogOpen, setDialogOpen] = useState(nuovoDaLink);
   const [editingCost, setEditingCost] = useState<UnifiedCost | null>(null);
-  const [formData, setFormData] = useState<CostFormData>(defaultFormData);
+  const [formData, setFormData] = useState<CostFormData>(nuovoDaLink ? { ...defaultFormData, cost_type: typeLock } : defaultFormData);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [payDialogOpen, setPayDialogOpen] = useState(false);
   const [payingCostId, setPayingCostId] = useState<string | null>(null);
@@ -325,13 +307,14 @@ export default function CompanyCostsManager({
   // Ripulisci il preset dalla URL dopo averlo applicato (evita ri-applicazioni
   // al prossimo mount della tab).
   useEffect(() => {
-    if (view !== "spese" || !searchParams.get("preset")) return;
+    if (view !== "spese" || (!searchParams.get("preset") && !searchParams.get("nuovo"))) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         // Conserva la scheda risolta prima di consumare il preset dei link storici.
         if (next.get("tab") === "spese") next.set("tab", typeLock === "fixed" ? "spese-fisse" : "spese-variabili");
         next.delete("preset");
+        next.delete("nuovo");
         return next;
       },
       { replace: true },
@@ -1052,14 +1035,12 @@ export default function CompanyCostsManager({
             };
             return (
               // Mobile no: grafico a doppio asse illeggibile a 375px.
-              <div className="rounded-xl border border-border bg-card p-3 sm:p-4 max-sm:hidden">
+              <div className="rounded-xl border bg-card p-3 sm:p-4 max-sm:hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-muted-foreground">{t("Andamento 12 mesi")}</p>
-                    <h3 className="mt-0.5 text-base font-semibold text-foreground">
-                      {typeLock === "fixed" ? t("Spese fisse e pagamenti") : t("Spese variabili e pagamenti")}
-                    </h3>
-                  </div>
+                  <h3 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
+                    {typeLock === "fixed" ? t("Spese fisse e pagamenti") : t("Spese variabili e pagamenti")}
+                    <span className="ml-2 text-xs font-normal text-muted-foreground">{t("Andamento 12 mesi")}</span>
+                  </h3>
                   <div className="flex flex-wrap items-center justify-end gap-3 text-xs">
                     <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-blue-600" /> {t("Spese")}</span>
                     <span className="inline-flex items-center gap-1 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-orange-500" /> {t("Pagato")}</span>
@@ -1067,9 +1048,9 @@ export default function CompanyCostsManager({
                     <span className="text-muted-foreground">{t("clicca un mese per filtrarlo")}</span>
                   </div>
                 </div>
-                <div className="mt-3 h-[220px] rounded-xl border border-border/60 bg-card p-3">
+                <div className="mt-2 h-[190px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <ComposedChart data={serie} margin={{ top: 8, right: 2, left: -10, bottom: 0 }}>
+                    <ComposedChart data={serie} margin={{ top: 8, right: 2, left: 0, bottom: 0 }}>
                       <defs>
                         <pattern id="spese-punti" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="hsl(var(--muted-foreground))" fillOpacity={0.22} /></pattern>
                         <linearGradient id="spese-tot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="hsl(var(--chart-1))" stopOpacity={0.95} /><stop offset="100%" stopColor="hsl(var(--chart-1))" stopOpacity={0.55} /></linearGradient>
@@ -1116,7 +1097,7 @@ export default function CompanyCostsManager({
                         yAxisId="money"
                         dataKey="totale"
                         radius={[6, 6, 0, 0]}
-                        maxBarSize={22}
+                        maxBarSize={30}
                         className="cursor-pointer"
                         onClick={(entry: { ym?: string; payload?: { ym?: string } }) => clickMese(entry?.ym ?? entry?.payload?.ym)}
                       >
@@ -1129,7 +1110,7 @@ export default function CompanyCostsManager({
                         dataKey="pagato"
                         fill="url(#spese-pag)"
                         radius={[6, 6, 0, 0]}
-                        maxBarSize={22}
+                        maxBarSize={30}
                         className="cursor-pointer"
                         onClick={(entry: { ym?: string; payload?: { ym?: string } }) => clickMese(entry?.ym ?? entry?.payload?.ym)}
                       />

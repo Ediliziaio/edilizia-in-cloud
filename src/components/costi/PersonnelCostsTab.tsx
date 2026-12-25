@@ -82,7 +82,7 @@ function SaturazioneBar({ value }: { value: number }) {
       : pct < 65
         ? "bg-red-400"
         : pct < 75
-          ? "bg-amber-400"
+          ? "bg-orange-400"
           : pct <= 105
             ? "bg-emerald-500"
             : "bg-orange-500";
@@ -510,7 +510,7 @@ function DoveVannoLeOre({ dipendenti, totali }: { dipendenti: DipendenteMese[]; 
                   </span>
                 </div>
                 <div className="mt-1 h-2 overflow-hidden rounded-full bg-muted">
-                  <div className="cg-barra-cresce h-full rounded-full bg-gradient-to-r from-orange-500 to-amber-400" style={{ width: `${Math.max(2, (r.ore / max) * 100)}%`, animationDelay: `${250 + i * 80}ms` }} />
+                  <div className="cg-barra-cresce h-full rounded-full bg-gradient-to-r from-orange-500 to-orange-400" style={{ width: `${Math.max(2, (r.ore / max) * 100)}%`, animationDelay: `${250 + i * 80}ms` }} />
                 </div>
               </li>
             ))}
@@ -528,7 +528,7 @@ function DoveVannoLeOre({ dipendenti, totali }: { dipendenti: DipendenteMese[]; 
         </div>
         <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
           <div><dt className="text-muted-foreground">{t("Ordinarie")}</dt><dd className="font-semibold tabular-nums">{fmtOre(totali.oreLavorate)}</dd></div>
-          <div><dt className="text-muted-foreground">{t("Straordinari")}</dt><dd className="font-semibold tabular-nums text-amber-700 dark:text-amber-300">{fmtOre(totali.oreStraordinario)}</dd></div>
+          <div><dt className="text-muted-foreground">{t("Straordinari")}</dt><dd className="font-semibold tabular-nums text-orange-700 dark:text-orange-300">{fmtOre(totali.oreStraordinario)}</dd></div>
         </dl>
         {satMedia != null && (
           <p className="mt-3 border-t border-border pt-2 text-[11px] text-muted-foreground">
