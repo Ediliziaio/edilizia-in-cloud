@@ -5,7 +5,7 @@ import{CompanyAssets}from'../dossier/CompanyAssets';
 import{CompanyFactsPanel}from'../journey/JourneyData';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Plus,Pencil,FileCheck2,ShieldCheck,Clock3,Search,ArrowLeft } from 'lucide-react';
+import { Plus,Pencil,Search,ArrowLeft } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';

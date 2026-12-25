@@ -1,6 +1,6 @@
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useId, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ClipboardList, FileText, Gavel, Info, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Info, ShieldCheck } from 'lucide-react';
 import { Panel } from '../components';
 import { money } from '../domain';
 import { useWorkspace } from '../WorkspaceContext';
