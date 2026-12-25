@@ -12,7 +12,9 @@ import { TRIGGER_MAP } from "@/lib/flow-node-catalog";
 import { ShieldCheck, CheckCircle, XCircle } from "lucide-react";
 import type { AutomationFlow } from "@/types/automationBuilder";
 import { filterErrors, matchesAutomationTriggerConfig } from "../../../supabase/functions/_shared/automationFilters";
-import { compareAutomationPaths, previewAutomationConfiguration, previewAutomationPath, type PreviewEdge } from "@/lib/automationPreview";
+import { nomeCampo } from "@/lib/automations/fraseAutomazione";
+import { nomeScelto, nomeVoce } from "./catalog/nomiPassi";
+import { compareAutomationPaths, previewAutomationPath, type PreviewEdge } from "@/lib/automationPreview";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -75,7 +77,8 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     setScenarioJson(JSON.stringify({ ...scenarioPayload, [key]: value }, null, 2));
     setChecked(false);
   };
-  const results = checked && contact ? triggers.map(n => {
+  // Le partenze che non riguardano la scheda del contatto si leggono già nel percorso, come primo passo.
+  const results = checked && contact ? triggers.filter((n) => /^(contatto_|tag_|contact_|contact_tag|compleanno_contatto)/.test(String(n.data.itemId ?? n.data.item_id ?? n.data.trigger_event ?? ""))).map(n => {
     const cfg = n.data;
     const id = String(cfg.itemId ?? cfg.item_id ?? cfg.trigger_event ?? "");
     // A contact is not an invoice, appointment or stock movement. Do not present
@@ -94,7 +97,7 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
     };
   }) : [];
   const path = checked && selectedRecord && !scenarioError ? previewAutomationPath(nodes, edges, selectedRecord, timeZone,
-    platform && scenarioPayload ? { triggerId: scenarioTriggerId, payload: scenarioPayload } : undefined) : [];
+    platform && scenarioPayload ? { triggerId: scenarioTriggerId, payload: scenarioPayload } : undefined, true) : [];
   const stats = useQuery({
     queryKey: ["step-results", companyId, flow?.id], enabled: !!(open && checked && companyId && flow?.id),
     queryFn: async () => {
@@ -103,25 +106,28 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
       return data;
     },
   });
-  const configuration = checked ? previewAutomationConfiguration(nodes) : [];
+  const nomeDelPasso = (step: { nodeId: string; label: string }) => {
+    const id = String(nodes.find((n) => n.id === step.nodeId)?.data.itemId ?? "");
+    return id ? nomeScelto(id, step.label) ?? t(nomeVoce(id)) : t(step.label);
+  };
+  /** Il testo come lo leggerebbe la persona: niente etichette HTML né codici. */
+  const inChiaro = (testo: string) => testo.replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
+    .replace(/\{\{\s*[^{}]+?\s*\}\}/g, (tag) => `[${t(nomeCampo(tag))}]`).trim();
   const close = () => { setCompare(false); setSearch(""); setSelectedId(""); setChecked(false); setScenarioTriggerId(""); setScenarioJson("{}"); onClose(); };
   return (
     <Dialog open={open} onOpenChange={v => { if (!v) close(); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Verifica il flusso")}</DialogTitle>
-          <DialogDescription>{t("Filtri, percorso e testi della bozza aperta. Non è una prova di consegna né un’esecuzione delle azioni.")}</DialogDescription>
+          <DialogTitle>{t("Prova senza spedire")}</DialogTitle>
+          <DialogDescription>{t("Scegli una persona: vedi quali passi farebbe e con quali testi, anche per le modifiche non ancora salvate.")}</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
-          <ShieldCheck className="h-4 w-4 shrink-0" />
-          <p>{t("Nessun messaggio inviato, nessun dato modificato e nessuna iscrizione creata. Le azioni e i servizi esterni non vengono eseguiti.")}</p>
-        </div>
+        <p className="flex gap-2 text-sm"><ShieldCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{t("Nessun messaggio inviato, nessun dato modificato: è solo un'anteprima.")}</p>
         <Input aria-label={platform ? t("Cerca azienda per anteprima") : t("Cerca contatto per anteprima")} placeholder={platform ? t("Cerca un’azienda per nome…") : t("Cerca un contatto per nome o email…")}
           value={search} onChange={e => { setSearch(e.target.value); setCompare(false); setSelectedId(""); setChecked(false); }} />
         {(platform ? companyError : error) && <p role="alert" className="text-sm text-destructive">{t("Impossibile leggere i dati per l’anteprima. Riprova.")}</p>}
         <div className="max-h-52 overflow-y-auto divide-y rounded-lg border">
           {platform && (loadingCompanies ? <p className="p-3 text-sm">{t("Caricamento aziende…")}</p> : companies.map(c => (
-            <button key={c.id} type="button" aria-pressed={selectedId === c.id} className={"w-full p-3 text-left text-sm hover:bg-muted " + (selectedId === c.id ? "bg-primary/10" : "")}
+            <button key={c.id} type="button" aria-pressed={selectedId === c.id} className={"w-full p-3 text-left text-sm hover:bg-muted " + (selectedId === c.id ? "bg-orange-50 dark:bg-orange-500/15" : "")}
               onClick={() => {
                 setSelectedId(c.id); setChecked(false);
                 setScenarioJson(JSON.stringify({ "azienda.id": c.id, "azienda.name": c.name, "azienda.email": c.email, "azienda.status": c.status,
@@ -133,8 +139,8 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
           )))}
           {!platform && (isLoading ? <p className="p-3 text-sm">{t("Caricamento…")}</p> : contacts.map(c => (
             <button key={c.id} type="button" aria-pressed={selectedId === c.id}
-              className={"w-full p-3 text-left text-sm hover:bg-muted " + (selectedId === c.id ? "bg-primary/10" : "")}
-              onClick={() => { setSelectedId(c.id); setChecked(false); }}>
+              className={"w-full p-3 text-left text-sm hover:bg-muted " + (selectedId === c.id ? "bg-orange-50 dark:bg-orange-500/15" : "")}
+              onClick={() => { setSelectedId(c.id); setChecked(true); }}>
               <span className="font-medium">{c.first_name} {c.last_name}</span>
               <span className="block text-xs text-muted-foreground">{c.email || t("Senza email")}</span>
             </button>
@@ -163,24 +169,24 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
           </details>
           {scenarioError && <p role="alert" className="text-xs text-destructive">{scenarioError}</p>}
         </div>}
-        {!triggers.length && <p className="text-xs text-muted-foreground">{t("Il flusso non ha una partenza: può ricevere contatti da un’altra automazione.")}</p>}
+        {!triggers.length && <p className="text-xs text-muted-foreground">{t("Senza una partenza riceve persone solo da un'altra automazione.")}</p>}
         {!platform && contacts.length > 1 && !error && (
           <section className="space-y-2">
             <Button type="button" size="sm" variant="outline" aria-expanded={compare}
               onClick={() => setCompare(!compare)}>
-              {compare ? t("Nascondi") : t("Confronta")} · {t("Contatti")} ({contacts.length})
+              {compare ? t("Nascondi il confronto") : t("Confronta {n} contatti insieme", { n: contacts.length })}
             </Button>
             {compare && <div className="overflow-auto rounded-lg border">
               <table className="w-full text-center text-xs">
-                <caption className="p-2 text-left font-medium">{t("Simulazione")} · {t("Percorso previsto")}</caption>
+                <caption className="p-2 text-left font-medium">{t("Quanti passi farebbe ognuno")}</caption>
                 <thead className="bg-muted"><tr>
                   <th className="p-2 text-left">{t("Contatti")}</th>
-                  <th className="p-2">{t("Previsto")}</th><th className="p-2">{t("Non attivato")}</th>
-                  <th className="p-2">{t("Da verificare")}</th><th className="p-2">{t("Da correggere")}</th>
+                  <th className="p-2">{t("Lo farebbe")}</th><th className="p-2">{t("Non ci passa")}</th>
+                  <th className="p-2">{t("Dipende dai dati veri")}</th><th className="p-2">{t("Da correggere")}</th>
                 </tr></thead>
-                <tbody>{compareAutomationPaths(nodes, edges, contacts, timeZone).map(({ id, counts }, index) => {
+                <tbody>{compareAutomationPaths(nodes, edges, contacts, timeZone, true).map(({ id, counts }, index) => {
                   const row = contacts[index];
-                  return <tr key={id} className={selectedId === id ? "bg-primary/10" : "border-t"}>
+                  return <tr key={id} className={selectedId === id ? "bg-orange-50 dark:bg-orange-500/15" : "border-t"}>
                     <th scope="row" className="p-2 text-left font-normal">
                       <button type="button" className="text-primary underline underline-offset-2"
                         onClick={() => { setSelectedId(id); setChecked(true); }}>
@@ -192,52 +198,40 @@ export function TestFlowDialog({ open, onClose, onShowPath, flow, companyId, nod
                   </tr>;
                 })}</tbody>
               </table>
-              <p className="p-2 text-xs text-muted-foreground">{t("“Da verificare” non significa riuscito: per le azioni servono anche record, permessi e servizi disponibili.")}</p>
+              <p className="p-2 text-xs text-muted-foreground">{t("«Dipende dai dati veri» vuol dire che qui non si può sapere: lo si vede quando l'automazione lavora davvero.")}</p>
             </div>}
           </section>
         )}
         {results.length > 0 && <div className="max-h-48 space-y-2 overflow-y-auto" aria-live="polite">
-          {results.map(r => <div key={r.id} className="rounded-lg border p-3 text-sm">
+          {results.map(r => <div key={r.id} className="py-1 text-sm">
             <div className="flex items-center gap-2 font-medium">{r.matched ? <CheckCircle className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-orange-600" />}{r.label}</div>
             <p className="mt-1 text-xs text-muted-foreground">{r.detail}</p>
           </div>)}
         </div>}
-        {configuration.length > 0 && <details className="rounded-lg border p-3 text-sm">
-          <summary className="cursor-pointer font-medium">{t("Controlli base di tutti i {n} passi", { n: configuration.length })}</summary>
-          <p className="mt-2 text-xs text-muted-foreground">{t("Campi obbligatori e valori di configurazione, inclusi i passi non percorsi. Non verifica i servizi esterni.")}</p>
-          <ul className="mt-2 space-y-2">
-            {configuration.map(step => <li key={step.nodeId} className="text-xs">
-              <span className="font-medium">{step.label}: </span>
-              <span className={step.errors.length ? "text-destructive" : "text-muted-foreground"}>
-                {step.errors.length ? step.errors.join(" ") : t("nessun errore nei controlli base")}
-              </span>
-            </li>)}
-          </ul>
-        </details>}
         {path.length > 0 && <section className="space-y-2" aria-label={t("Anteprima percorso")}>
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">{t("Percorso previsto")}</h3>
-            {onShowPath && <Button size="sm" onClick={()=>{onShowPath(path);close();}}>{t("Mostra sul diagramma")}</Button>}
+            <h3 className="text-sm font-medium">{t("Cosa farebbe")}</h3>
+            {onShowPath && <Button size="sm" variant="outline" onClick={()=>{onShowPath(path);close();}}>{t("Mostra nel disegno")}</Button>}
           </div>
           {stats.isError && <Button variant="outline" onClick={()=>stats.refetch()}>{t("Riprova")} · {t("Statistiche")}</Button>}
-          <p className="text-xs text-muted-foreground">{t("“Da verificare” non significa riuscito: per le azioni servono anche record, permessi e servizi disponibili.")}</p>
+          <p className="text-xs text-muted-foreground">{t("«Dipende dai dati veri» vuol dire che qui non si può sapere: lo si vede quando l'automazione lavora davvero.")}</p>
           <ol className="max-h-64 space-y-2 overflow-y-auto">
             {path.map((step, index) => <li key={step.nodeId} className="rounded-lg border p-3 text-sm">
-              <div className="flex items-center justify-between gap-2"><span className="font-medium">{index + 1}. {step.label}</span>
+              <div className="flex items-center justify-between gap-2"><span className="font-medium">{index + 1}. {nomeDelPasso(step)}</span>
                 <span className={step.status === "blocked" ? "text-destructive" : "text-muted-foreground"}>
-                  {t({ planned: "Previsto", blocked: "Da correggere", skipped: "Non attivato", unverified: "Da verificare" }[step.status])}
+                  {t({ planned: "Lo farebbe", blocked: "Da correggere", skipped: "Non ci passa", unverified: "Dipende dai dati veri" }[step.status])}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-muted-foreground">{step.detail}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{step.detail.split(/(?<=\.) (?=Le parti|Da qui)/).map((frase) => t(frase)).join(" ")}</p>
               {stats.data?.filter(row=>row.node_id===(nodes.find(n=>n.id===step.nodeId)?.data.dbNodeId ?? step.nodeId)).map(row=>
                 <div key={row.node_id} className="mt-2 text-xs tabular-nums">{t("30 giorni")} · OK {row.ok} · {t("Errori")} {row.errors} · {t("Saltati")} {row.skipped}</div>)}
-              {step.text && <pre className="mt-2 whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs font-sans">{step.text}</pre>}
+              {step.text && <pre className="mt-2 whitespace-pre-wrap break-words rounded bg-muted p-2 text-xs font-sans">{inChiaro(step.text)}</pre>}
             </li>)}
           </ol>
         </section>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={close}>{t("Chiudi")}</Button>
-          <Button disabled={!selectedRecord || (platform && (!!scenarioError || (!!triggers.length && !scenarioTriggerId)))} onClick={() => setChecked(true)}>{t("Verifica percorso e testi")}</Button>
+          {platform && <Button disabled={!selectedRecord || !!scenarioError || (!!triggers.length && !scenarioTriggerId)} onClick={() => setChecked(true)}>{t("Fai la prova")}</Button>}
         </div>
       </DialogContent>
     </Dialog>

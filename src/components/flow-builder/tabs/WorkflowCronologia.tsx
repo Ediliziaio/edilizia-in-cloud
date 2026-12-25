@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -32,16 +33,16 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   completed: { label: "Completato", color: "text-green-600 bg-green-50 dark:bg-green-950/30" },
   removed:   { label: "Rimosso",    color: "text-red-600 bg-red-50 dark:bg-red-950/30" },
   canceled:  { label: "Fermato",    color: "text-slate-600 bg-slate-100 dark:bg-slate-800/40" },
-  paused:    { label: "In pausa",   color: "text-yellow-600 bg-yellow-50 dark:bg-yellow-950/30" },
+  paused:    { label: "In pausa",   color: "text-orange-600 bg-orange-50 dark:bg-orange-950/30" },
   failed:    { label: "Errore",     color: "text-red-600 bg-red-50 dark:bg-red-950/30" },
-  waiting:   { label: "In attesa",  color: "text-purple-600 bg-purple-50 dark:bg-purple-950/30" },
+  waiting:   { label: "In attesa",  color: "text-sky-600 bg-sky-50 dark:bg-sky-950/30" },
 };
 
 const NODE_ICON: Record<string, React.ReactNode> = {
   trigger:   <Play className="h-3 w-3 text-emerald-500" />,
   action:    <Activity className="h-3 w-3 text-blue-500" />,
   condition: <ChevronRight className="h-3 w-3 text-orange-500" />,
-  delay:     <Clock className="h-3 w-3 text-purple-500" />,
+  delay:     <Clock className="h-3 w-3 text-sky-500" />,
   goal:      <CheckCircle className="h-3 w-3 text-green-500" />,
   end:       <XCircle className="h-3 w-3 text-muted-foreground" />,
 };
@@ -60,14 +61,15 @@ function nomePasso(step: { node_type?: string; input_json?: { config?: Record<st
 /** `aggiornato`: quando l'iscrizione avanza, il percorso già aperto si rilegge. */
 function ContactJourney({ enrollmentId, aggiornato }: { enrollmentId: string; aggiornato?: string | null }) {
   const t = useT();
-  const { data: steps = [], isLoading } = useQuery({
+  const { data: steps = [], isLoading, isError } = useQuery({
     queryKey: ["enrollment-journey", enrollmentId, aggiornato ?? ""],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("automation_execution_log")
         .select("*")
         .eq("enrollment_id", enrollmentId)
         .order("created_at", { ascending: true });
+      if (error) throw error;
       return data ?? [];
     },
   });
@@ -80,6 +82,7 @@ function ContactJourney({ enrollmentId, aggiornato }: { enrollmentId: string; ag
     );
   }
 
+  if (isError) return <p role="alert" className="px-4 py-3 text-xs text-destructive">{t("Il percorso non è stato letto. Chiudi e riapri la riga.")}</p>;
   if (steps.length === 0) {
     return (
       <div className="px-4 py-3 text-xs text-muted-foreground">
@@ -270,7 +273,7 @@ export function EnrollContactDialog({
 
         <div className="space-y-4 pt-1">
           {!triggerEvent && (
-            <div className="rounded-lg bg-yellow-500/10 px-3 py-2 text-xs text-yellow-700 dark:text-yellow-400">
+            <div className="rounded-lg bg-orange-500/10 px-3 py-2 text-xs text-orange-700 dark:text-orange-400">
               {t("Nessuna partenza scelta — senza, il flusso non può far entrare contatti.")}
             </div>
           )}
@@ -369,7 +372,7 @@ export function WorkflowCronologia({ flowId }: Props) {
   });
   const companyId = flowData?.company_id;
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["flow-enrollments", flowId, statusFilter, search, page],
     queryFn: async () => {
       let q = (supabase as any)
@@ -388,7 +391,8 @@ export function WorkflowCronologia({ flowId }: Props) {
           .select("id")
           .eq("company_id", companyId!);
         for (const filtro of filtriRicercaContatti(search)) cercaContatti = cercaContatti.or(filtro);
-        const { data: matches } = await cercaContatti.limit(100);
+        const { data: matches, error: erroreRicerca } = await cercaContatti.limit(100);
+        if (erroreRicerca) throw erroreRicerca;
         const ids = (matches ?? []).map((m: any) => m.id);
         if (ids.length === 0) return { rows: [], total: 0 };
         q = q.in("entity_id", ids);
@@ -418,10 +422,11 @@ export function WorkflowCronologia({ flowId }: Props) {
   const { data: statsData } = useQuery({
     queryKey: ["flow-enrollments-stats", flowId],
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("automation_enrollments")
         .select("status")
         .eq("flow_id", flowId!);
+      if (error) throw error;
       const all = data ?? [];
       // Gli stati ammessi da automation_enrollments_status_check sono:
       // active | paused | completed | canceled | waiting | removed | failed.
@@ -517,7 +522,7 @@ export function WorkflowCronologia({ flowId }: Props) {
   const isBulkBusy = bulkRemoveMutation.isPending || bulkPauseMutation.isPending;
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-4">
+    <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
       <div className="flex items-start justify-between">
         <div>
           <h2 className="text-lg font-semibold">{t("Cronologia contatti")}</h2>
@@ -525,7 +530,7 @@ export function WorkflowCronologia({ flowId }: Props) {
             {t("Tutti i contatti che sono entrati in questo flusso e il loro percorso.")}
           </p>
         </div>
-        <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setEnrollDialogOpen(true)}>
+        <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5" onClick={() => setEnrollDialogOpen(true)}>
           <UserPlus className="h-3.5 w-3.5" />
           {t("Aggiungi contatto")}
         </Button>
@@ -533,17 +538,12 @@ export function WorkflowCronologia({ flowId }: Props) {
 
       {/* Stats cards */}
       {statsData && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <StatsCard label={t("Totale iscritti")} value={statsData.total} color="text-foreground" />
-          <StatsCard label={t("Attivi")} value={statsData.active} color="text-blue-600" />
-          <StatsCard
-            label={t("Completati")}
-            value={statsData.completed}
-            color="text-green-600"
-            extra={statsData.total > 0 ? `${Math.round((statsData.completed / statsData.total) * 100)}%` : undefined}
-          />
-          <StatsCard label={t("Errori")} value={statsData.error} color="text-destructive" />
-        </div>
+        <FasciaNumeri>
+          <Dato nome={t("Totale iscritti")} valore={statsData.total} />
+          <Dato nome={t("Attivi")} valore={statsData.active} />
+          <Dato nome={t("Completati")} valore={statsData.completed} nota={statsData.total > 0 ? `${Math.round((statsData.completed / statsData.total) * 100)}%` : undefined} />
+          <Dato nome={t("Errori")} valore={statsData.error} />
+        </FasciaNumeri>
       )}
 
       {/* Bulk action bar */}
@@ -585,7 +585,7 @@ export function WorkflowCronologia({ flowId }: Props) {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(0); }}>
-          <SelectTrigger className="w-[160px] h-8 text-sm">
+          <SelectTrigger aria-label={t("Stato")} className="w-[160px] h-8 text-sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -610,7 +610,7 @@ export function WorkflowCronologia({ flowId }: Props) {
           />
         </div>
 
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()}>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Aggiorna")} title={t("Aggiorna")} onClick={() => refetch()}>
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
         </Button>
 
@@ -638,7 +638,13 @@ export function WorkflowCronologia({ flowId }: Props) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
+            {isError ? (
+              <TableRow>
+                <TableCell colSpan={7} role="alert" className="py-6 text-sm text-destructive">
+                  {t("La cronologia non è stata letta.")} <Button size="sm" variant="outline" className="ml-2 h-8" onClick={() => refetch()}>{t("Riprova")}</Button>
+                </TableCell>
+              </TableRow>
+            ) : isLoading ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-48 text-center text-muted-foreground">
                   {t("Caricamento...")}
@@ -694,9 +700,7 @@ export function WorkflowCronologia({ flowId }: Props) {
                               <p className="text-xs text-muted-foreground">{contact.email || contact.phone || "—"}</p>
                             </div>
                           ) : (
-                            <span className="font-mono text-xs text-muted-foreground">
-                              {row.entity_id?.slice(0, 12)}...
-                            </span>
+                            <span className="text-xs text-muted-foreground">{t("Scheda non trovata fra i contatti")}</span>
                           )}
                         </div>
                       </TableCell>
@@ -754,28 +758,6 @@ export function WorkflowCronologia({ flowId }: Props) {
         flowId={flowId}
         companyId={companyId}
       />
-    </div>
-  );
-}
-
-function StatsCard({
-  label,
-  value,
-  color,
-  extra,
-}: {
-  label: string;
-  value: number;
-  color: string;
-  extra?: string;
-}) {
-  return (
-    <div className="border rounded-lg p-3 bg-muted/20">
-      <p className="text-[11px] text-muted-foreground">{label}</p>
-      <div className="flex items-baseline gap-1.5">
-        <p className={`text-xl font-bold ${color}`}>{value}</p>
-        {extra && <span className="text-xs text-muted-foreground">{extra}</span>}
-      </div>
     </div>
   );
 }
