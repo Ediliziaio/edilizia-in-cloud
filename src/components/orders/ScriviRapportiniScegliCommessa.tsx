@@ -7,6 +7,7 @@
  * (RapportiniUfficio invalida le liste dei rapportini al salvataggio).
  */
 import { useState } from "react";
+import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useNavigate } from "react-router-dom";
 import { NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,8 @@ export function ScriviRapportiniScegliCommessa({ className, contestoIniziale, co
   const [giorno, setGiorno] = useState<string>();
 
   const apri = () => { setCommessa(null); setTipo("lavori"); setScelta(true); };
+  // Nella pagina vuota ce ne sono due: risponde quello della testata.
+  useApriDaIndirizzo("scrivi", !contorno, apri);
   const continua = (v: DestinazioneDocumento) => {
     if (v.tipo === "assistenza") {
       navigate(`/azienda/assistenza/${v.assistenza.id}/chiudi`);

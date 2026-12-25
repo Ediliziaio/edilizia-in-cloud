@@ -1,4 +1,5 @@
 import { IndietroApp } from "@/components/shared/TestataTelefono";
+import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
 import { haPaginaPrima, paginaSopra } from "@/lib/ui/indietro";
 import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { toast as supportToast } from "sonner";
@@ -1394,6 +1395,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     setReplyThread(firstThread);
     setSupportOpen(true);
   };
+  const apriAssistenza = () => { if (unreadCount) handleOpenChat(); else setChannelDialogOpen(true); };
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
     : <CompanyPageOutlet />;
@@ -1445,7 +1447,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AnnouncementBanner />
           {/* Apple Guideline 3.1.1 — SubscriptionBanner contiene CTA upgrade Stripe, nascosto su iOS native */}
           {!isIOSNativePlatform && <SubscriptionBanner />}
-          <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
+          <header data-app-header className="flex h-14 shrink-0 items-center gap-0.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
             {/* Mobile: back arrow on sub-pages (no hamburger — bottom nav "App" replaces sidebar) */}
             {isSubPage && (
               <Button data-indietro-app variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={tornaIndietro} aria-label={t("Torna indietro")}>
@@ -1511,10 +1513,6 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                 <ChangelogDrawer />
               </div>
             )}
-            {/* 29/10/2026 — Via anche il cervello di Silvio dall'intestazione:
-                sul telefono Silvio e' gia' il bottone grande al centro della
-                barra in basso, dove il pollice arriva. Due porte per la stessa
-                stanza, in una testata da 375px, erano una di troppo. */}
             {/* v8.6.71 — Chat Team header button (solo mobile).
                 Sostituisce SilvioBellPopover su mobile (che resta su desktop
                 accanto alla campanella notifiche). Mostra badge con il numero
@@ -1531,10 +1529,9 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             )}
             {deferredRealtimeReady && <NotificationsRealtime />}
             <NotificationsBellPopover badgePronti={deferredRealtimeReady} />
-            {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
-                il bottone verde da 150px spingeva fuori le icone. */}
-            {showSupport && (
-              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
+            {/* Da telefono sta nelle Impostazioni (25/12/2026): qui restano timbratura, chat e notifiche. */}
+            {showSupport && !isMobile && (
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={apriAssistenza}>
                 <HeadphonesIcon className="h-4 w-4 lg:mr-2" />
                 <span className="hidden lg:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
@@ -1568,6 +1565,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                 </div>
               }>
                 <SoftphoneProvider>
+                  <AssistenzaApp.Provider value={showSupport ? { apri: apriAssistenza, daLeggere: unreadCount } : null}>
                   <IndietroApp.Provider value={isSubPage && !location.pathname.startsWith("/azienda/impostazioni") ? tornaIndietro : null}>
                   {verificareDelega ? (
                     <DelegatedCompanyContent companyId={commercialistaCompanyId} effectiveCompanyId={effectiveCompany?.id}>
@@ -1575,6 +1573,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                     </DelegatedCompanyContent>
                   ) : contenutoAzienda}
                   </IndietroApp.Provider>
+                  </AssistenzaApp.Provider>
                   {!deferredRealtimeReady && <DopoPrimaPagina onReady={attivaServiziSecondari} />}
                 </SoftphoneProvider>
               </Suspense>

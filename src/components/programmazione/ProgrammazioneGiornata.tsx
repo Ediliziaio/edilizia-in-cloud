@@ -99,6 +99,10 @@ import { NuovaPersonaVeloce } from "@/components/programmazione/NuovaPersonaVelo
 
 import {ControlloPubblicazione} from "./ControlloPubblicazione";
 import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
+import { GiornataTelefono, type CosaCambiare } from "./telefono/GiornataTelefono";
+import { ProgrammaLavoro } from "./telefono/ProgrammaLavoro";
+import { CambiaLavoro } from "./telefono/CambiaLavoro";
+import { useSalvaLavoro } from "./telefono/useSalvaLavoro";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazyWithRetry(() => import("./BloccoNote"));
 /** Le quattro voci della barra. «Giorno» e i due periodi si guardano in più modi: stanno nella riga sotto (25/12/2026). */
@@ -306,6 +310,11 @@ export default function ProgrammazioneGiornata() {
   const mobile = useIsMobile();
   /** Dai 1280 px viste, modi e giorno stanno in una barra sola; sotto, i modi hanno una riga loro. */
   const barraStretta = useSottoLarghezza(1280);
+  /** Sul telefono il giorno è una pagina sua: le altre viste (settimana, mese, mappa, appunti) restano quelle. */
+  const giornoTelefono = mobile && ["lavagna", "giorno", "ibrida"].includes(vista);
+  const percorsoAperto = mobile && parametri.get("programma") === "1";
+  const [daSpostare, setDaSpostare] = useState<string | null>(null);
+  const [cambiaTelefono, setCambiaTelefono] = useState<{ id: string; cosa: CosaCambiare } | null>(null);
   const idPannelli = useId();
   const lavagnaVisibile = vista === "lavagna" || vista === "ibrida" || vista === "note";
   const [pannelli,cambiaPannelli]=usePannelli(user?.id && companyId ? "eic.pannelli."+JSON.stringify([companyId,user.id,auth.viewAsUserId,auth.viewAsRole,mobile]) : null,mobile);
@@ -331,7 +340,7 @@ export default function ProgrammazioneGiornata() {
    * interventi che non ci sono più («Riempi i buchi» andava in errore) e le
    * schede staccate non valgono più.
    */
-  const setGiorno = (v: string | ((g: string) => string)) => {
+  const apriGiorno = (data: string) => {
     setScelto(null);
     setNuovoAperto(false);
     setRiempi(null);
@@ -342,8 +351,13 @@ export default function ProgrammazioneGiornata() {
     setRipeti(false);
     setStaccati(new Set());
     setAppenaAggiunto(null);
-    const data=typeof v==="function"?v(giorno):v;
+    setCambiaTelefono(null);
+    setDaSpostare(null);
     setGiornoGrezzo(data);
+  };
+  const setGiorno = (v: string | ((g: string) => string)) => {
+    const data=typeof v==="function"?v(giorno):v;
+    apriGiorno(data);
     if(config)setParametri(prima=>{const p=new URLSearchParams(prima);p.set("giorno",data);return p;},{replace:true});
   };
 
@@ -392,6 +406,18 @@ export default function ProgrammazioneGiornata() {
     { completo: dati.elencoCompleto ?? false, fermi: fontiFerme, aggiorna: dati.aggiornaElenchi });
   const nomePersona = (id: string) => { const p = mostrate.personaDi.get(id); return p ? `${p.nome} ${p.cognome}`.trim() : null; };
   const { copia: copiaConEsclusi, finestra: chiRestaFuori } = useCopiaConEsclusi({ salva: (giornate, versioni) => dati.salvaAltriGiorni(giornate, { versioni }), nomeDi: nomePersona });
+  const { salva: salvaDalTelefono, avvisa: avvisaTelefono } = useSalvaLavoro({ dati, giorno, cambia, copia: copiaConEsclusi });
+  /** Finito il percorso si torna al giorno, con la scheda in evidenza; l'indirizzo non lo ricorda più. */
+  const chiudiPercorso = (id: string | null) => {
+    setParametri((prima) => {
+      const p = new URLSearchParams(prima);
+      for (const k of ["programma", "passo", "commessa", "torna"]) p.delete(k);
+      p.set("giorno", giorno);
+      if (id) p.set("vista_programmazione", vistaSchede);
+      return p;
+    }, { replace: true });
+    if (id) setAppenaAggiunto(id);
+  };
   const risorseCondivisione = useMemo(() => {
     const interventi = giornataCondivisione?.interventi ?? [];
     const idsPersone = new Set(interventi.flatMap(i => i.persone));
@@ -681,9 +707,9 @@ export default function ProgrammazioneGiornata() {
         description: [
           feste.length > 0 && `Feste e chiusure saltate: ${feste.map(giornoBreve).join(", ")}.`,
           i.fonteId && `Sono lavori a sé: in agenda ${i.tipo === "manutenzione" ? "l'assistenza resta" : "l'uscita resta"} nel suo giorno.`,
-          "Si somma a quello che c'è già; Ctrl+Z non lo toglie, si toglie giorno per giorno.",
+          mobile ? "Si somma a quello che c'è già." : "Si somma a quello che c'è già; Ctrl+Z non lo toglie, si toglie giorno per giorno.",
         ].filter(Boolean).join(" "),
-        action: { label: "Vedi i giorni", onClick: () => setVista("lavagna") },
+        action: mobile ? undefined : { label: "Vedi i giorni", onClick: () => setVista("lavagna") },
       });
     } catch (e) {
       toast.error("Non riuscito", { description: messaggioErrore(e) });
@@ -716,6 +742,13 @@ export default function ProgrammazioneGiornata() {
       return;
     }
     rinvia({scope:scopeCondivisione,versione:dati.server?.versione??0,ids:id?[id]:[],verso,nuova,previsioni:maltempo?previsioni:undefined});
+  };
+  // Spostare vuole la giornata già scritta. Sul telefono non lo si fa fare a chi tocca: prima si salva, poi si apre la domanda.
+  const giornataScritta = giornataVerificabile && !!dati.server?.esiste && !dati.propostaAttiva;
+  if (daSpostare && giornataScritta) { setDaSpostare(null); spostaInGiorno(daSpostare, prossimi[0]); }
+  const spostaDalTelefono = (id: string) => {
+    setDaSpostare(id);
+    if (!giornataScritta) cambia((g) => ({ ...g, interventi: [...g.interventi] }));
   };
 
 
@@ -840,12 +873,30 @@ export default function ProgrammazioneGiornata() {
     <PopoverTrigger asChild><button type="button" className="-ml-2 inline-flex h-7 items-center rounded-md px-1 text-xs font-medium text-slate-600 underline decoration-dotted underline-offset-2 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">{tr("Cosa vuol dire")}</button></PopoverTrigger>
     <PopoverContent align="start" className="w-72 max-w-[calc(100vw-1rem)] p-3 text-sm">Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</PopoverContent>
   </Popover>;
+  // ── Il giorno sul telefono ─────────────────────────────────────────────────
+  const programma = () => setParametri((prima) => { const p = new URLSearchParams(prima); p.set("programma", "1"); p.set("giorno", giorno); return p; }, { state: { programma: 1 } });
+  const nonPubblicata = modificabile && dati.nelDatabase && !dati.erroreServer && giorno >= oggiR && lavori > 0 && !["errore", "conflitto"].includes(dati.salvataggio)
+    && !(dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo);
+  const vociTelefono: VoceAltre[] = giornoTelefono ? [
+    { etichetta: tr("Settimana"), gruppo: tr("Vedi"), icona: CalendarDays, onSelect: () => vaiA("settimana") },
+    { etichetta: tr("Mese"), gruppo: tr("Vedi"), icona: CalendarRange, onSelect: () => vaiA("mese") },
+    { etichetta: tr("Persone"), gruppo: tr("Vedi"), icona: UserRound, onSelect: () => setVista("persone") },
+    { etichetta: tr("Mappa"), gruppo: tr("Vedi"), icona: MapPin, onSelect: () => setVista("mappa") },
+    { etichetta: tr("Incarichi"), gruppo: tr("Vedi"), icona: HardHat, onSelect: () => setVista("tutti_cantieri") },
+    ...(config ? [{ etichetta: tr("Appunti"), gruppo: tr("Vedi"), icona: PenLine, onSelect: () => setVista("note") }] : []),
+    { etichetta: tr("Annulla l'ultima modifica"), gruppo: tr("Giornata"), icona: Undo2, disabled: !modificabile || !dati.puoAnnullare, onSelect: dati.annulla },
+    ...vociPrepara.filter((v) => ["Copia e ripeti", "Sposta"].includes(v.gruppo) || v.nome === "Riempi i buchi").map((v) => ({ etichetta: v.nome, gruppo: tr("Giornata"), icona: v.icona, disabled: v.spento, onSelect: v.esegui })),
+    { etichetta: tr("Riepilogo e messaggio"), gruppo: tr("Giornata"), icona: MessageCircle, disabled: !puoCondividere || !lavori, onSelect: () => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); } },
+    ...vociAltre.filter((v) => v.etichetta !== "Stampa la giornata"),
+  ] : [];
   const testoUscite = `${usciteMancanti.length} ${usciteMancanti.length === 1 ? "assistenza o sopralluogo non ancora nella giornata" : "assistenze o sopralluoghi non ancora nella giornata"}`;
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
       <div className="eic-workspace eic-pagina space-y-3">
         {mobile ? (
-          <TestataScheda titolo="Programmazione" icona={CalendarRange}
+          giornoTelefono ? <TestataScheda titolo={tr("Programmazione")} icona={CalendarRange} altre={vociTelefono}
+            nuovo={modificabile ? { etichetta: tr("Programma un lavoro"), disabled: !giornata, onClick: programma } : undefined} />
+          : <TestataScheda titolo="Programmazione" icona={CalendarRange}
             azioni={vistaDellaGiornata ? riepilogoEMessaggio : undefined}
             altre={[...(vistaDellaGiornata ? annullaRifai : []), ...vociAltre]}
             nuovo={vistaDellaGiornata ? { etichetta: typeof etichettaPubblica === "string" ? etichettaPubblica : "Controlla e pubblica", icona: Send, disabled: !modificabile || dati.pubblicando, onClick: () => void pubblica() } : undefined} />
@@ -875,15 +926,25 @@ export default function ProgrammazioneGiornata() {
         </header>
         )}
         <Suspense fallback={null}><ImpostazioniProgrammazione aperto={impostazioni} onAperto={setImpostazioni} /></Suspense>
-        {mobile ? <BarraProgrammazioneTelefono vista={voce} viste={VOCI} giorno={sceltaGiorno} onVista={(v) => vaiA(v as Voce)} /> : <BarraProgrammazione vista={voce}
+        {giornoTelefono ? <GiornataTelefono giorno={giorno} oggi={oggiR} onGiorno={setGiorno} giornata={caricamento ? null : giornata} lavori={visibili}
+          persone={persone} personaDi={mostrate.personaDi} mezzoDi={mostrate.mezzoDi} esternoDi={mostrate.esternoDi} commessaDi={commessaDi} avvisi={elencoAvvisi} modificabile={modificabile} evidenzia={appenaAggiunto}
+          stato={!statoInTestata ? stato(false) : nonPubblicata && dati.server?.modificata_dopo ? null : stato(true)}
+          pubblica={nonPubblicata ? { onClick: () => void pubblica(), inCorso: dati.pubblicando, dopo: !!dati.server?.modificata_dopo } : null}
+          avviso={usciteMancanti.length > 0 && <div className="flex items-center gap-3 rounded-xl border bg-card py-2 pl-3 pr-2">
+            <p className="min-w-0 flex-1 text-[13px] leading-snug">{testoUscite}</p>
+            <Button type="button" variant="outline" className="h-11 shrink-0 text-[15px]" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>{tr("Aggiungi")}</Button>
+          </div>}
+          prossimi={prossimi} fineLavori={fineLavoriDi} onProgramma={programma} onCopia={() => void copiaIeri()} onRipeti={(i, quanti) => void fissaFinoAFine(i, quanti)} onCambia={(id, cosa) => setCambiaTelefono({ id, cosa })} onSposta={spostaDalTelefono} onDettagli={setSchedaId}
+          onTogli={(i) => { cambia((g) => togliIntervento(g, i.id)); avvisaTelefono(tr("Lavoro tolto"), i.titolo); }} />
+        : mobile ? <BarraProgrammazioneTelefono vista={voce} viste={VOCI} giorno={sceltaGiorno} onVista={(v) => vaiA(v as Voce)} /> : <BarraProgrammazione vista={voce}
           viste={<nav aria-label="Viste della programmazione" className="flex items-center gap-1">
             {VOCI.map(({ id, label }) => <VoceBarra key={id} scelta={voce === id} aria-pressed={voce === id} onClick={() => vaiA(id)}>{label}</VoceBarra>)}
           </nav>}
           modi={!barraStretta && vista !== "tutti_cantieri" ? modiVista(true) : undefined}
           giorno={sceltaGiorno}
         />}
-        {conStato && !statoInTestata && stato(false)}
-        {vista === "tutti_cantieri" ? <p className="text-xs text-muted-foreground">Il giorno serve solo per preparare interventi giornalieri.</p>
+        {!giornoTelefono && conStato && !statoInTestata && stato(false)}
+        {giornoTelefono ? null : vista === "tutti_cantieri" ? <p className="text-xs text-muted-foreground">Il giorno serve solo per preparare interventi giornalieri.</p>
         : <RigaVista modi={mobile || barraStretta ? modiVista(false) : undefined}>
           {!vistaDellaGiornata ? <div ref={setPostoNumeri} className="contents" /> : <>
             {giornata && <span className="flex items-center"><NumeriGiornata g={giornata} persone={persone} apri={(v) => setVista(v === "lavagna" ? vistaSchede : v)} /></span>}
@@ -932,7 +993,7 @@ export default function ProgrammazioneGiornata() {
             <button type="button" onClick={() => setGiorno(domaniR)} className="shrink-0 whitespace-nowrap rounded-md border border-orange-300 px-2.5 py-1 font-semibold text-orange-800 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-500/15">Prepara domani</button>
           </div>
         )}
-        {vistaDellaGiornata && promemoria === "pubblica" && (
+        {vistaDellaGiornata && !giornoTelefono && promemoria === "pubblica" && (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>{dati.server?.esiste === false ? "Per domani c'è solo una proposta, non ancora salvata: gli operai non la vedono." : "Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora."}</span>
             <button type="button" onClick={() => void pubblica()} className="shrink-0 rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
@@ -956,7 +1017,7 @@ export default function ProgrammazioneGiornata() {
             Non riesco a leggere le lavorazioni delle commesse: le schede le mostrano vuote.
           </p>
         )}
-        {vistaDellaGiornata && cantieriFuori && (
+        {vistaDellaGiornata && !giornoTelefono && cantieriFuori && (
           <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-orange-700">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
@@ -965,7 +1026,7 @@ export default function ProgrammazioneGiornata() {
             </span>
           </p>
         )}
-        {vistaDellaGiornata && cantieriConclusi.length > 0 && <p className="flex flex-wrap gap-x-3 px-1 text-[11px] text-slate-500">
+        {vistaDellaGiornata && !giornoTelefono && cantieriConclusi.length > 0 && <p className="flex flex-wrap gap-x-3 px-1 text-[11px] text-slate-500">
           {cantieriConclusi.length > 0 && <span>{testoConclusi(cantieriConclusi)}</span>}
         </p>}
 
@@ -1066,7 +1127,7 @@ export default function ProgrammazioneGiornata() {
               <Button key={i.id} className="m-1" variant="outline" onClick={() => cambia(g => g.interventi.some(x=>x.id===i.id) ? g : {...g,interventi:[...g.interventi,i]})}>+ {i.titolo}</Button>)}
           </details>}
         </>}
-        {lavagnaVisibile && (
+        {lavagnaVisibile && !giornoTelefono && (
           <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-3",colonne)}>
             <div id={idPannelli+"-date"} hidden={!pannelli.date}
               className="order-1 min-w-0 md:col-span-full lg:col-span-1 lg:sticky lg:top-[4.25rem]">
@@ -1159,7 +1220,7 @@ export default function ProgrammazioneGiornata() {
           </div>
         )}
 
-        {vista === "giorno" && <div className="grid items-start gap-3 md:grid-cols-[17.5rem_minmax(0,1fr)]">
+        {vista === "giorno" && !giornoTelefono && <div className="grid items-start gap-3 md:grid-cols-[17.5rem_minmax(0,1fr)]">
           {/* Su telefono prima gli interventi: l'elenco di chi c'è è lungo una
               schermata intera e li spingeva tutti sotto la piega. Si apre quando
               serve, e si richiude da solo appena si sceglie qualcuno. */}
@@ -1274,6 +1335,13 @@ export default function ProgrammazioneGiornata() {
           lavorativo={lavorativo} chiusure={chiusure} onFatto={(esito) => { const n = esito.giornate.length; toast.success(`Giornata copiata su ${n} ${n === 1 ? "giorno" : "giorni"}`, { description: "Le trovi andando avanti coi giorni: lì si ritoccano." }); }} />
       )}
       {chiRestaFuori}
+      {percorsoAperto && modificabile && <ProgrammaLavoro key={pickerScope} dati={dati} giorno={giorno} ambito={`${companyId ?? ""}:${user?.id ?? ""}`} lavorativo={lavorativo}
+        onGiorno={apriGiorno} onSalva={salvaDalTelefono} onChiudi={chiudiPercorso} />}
+      {(() => {
+        const i = giornoTelefono && cambiaTelefono && !percorsoAperto ? giornata?.interventi.find((x) => x.id === cambiaTelefono.id) : undefined;
+        return i && giornata && <CambiaLavoro key={`${i.id}:${cambiaTelefono!.cosa}`} i={i} cosa={cambiaTelefono!.cosa} giornata={giornata} persone={persone} squadre={squadre} mezzi={mezzi}
+          onChiudi={() => setCambiaTelefono(null)} onSalva={(f) => { cambia(f); avvisaTelefono(tr("Salvato"), i.titolo); }} />;
+      })()}
 
       <DragOverlay dropAnimation={null}>
         {trascinato?.kind === "carta" ? (

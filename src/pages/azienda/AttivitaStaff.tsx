@@ -49,6 +49,7 @@ import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEf
 import { flushSync } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
+import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   format, isToday, isBefore, startOfDay, addDays, differenceInCalendarDays,
@@ -1142,6 +1143,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
       filteredTasks, taskStatuses, ricorda,
       busy: deleteTask.isPending || bulkDelete.isPending || inCorso,
     });
+  useApriDaIndirizzo("nuova", !solaLettura, () => isMobile ? apriAggiunta() : openCreate());
 
   const openedRequest = useRef<number | null>(null);
   useEffect(() => {

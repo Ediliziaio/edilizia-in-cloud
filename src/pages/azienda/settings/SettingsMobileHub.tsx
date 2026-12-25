@@ -4,7 +4,7 @@
  * telefono i gruppi si aprono con un tocco, la ricerca sta in cima e in fondo c'è l'uscita dall'account.
  */
 import { Link } from "react-router-dom";
-import { createElement, useEffect, useMemo, useState } from "react";
+import { createElement, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { GRUPPO_AVANZATE, type SettingsNavGroup, type SettingsNavItem } from "@/lib/impostazioni/navigazioneImpostazioni";
 import { cercaImpostazioni } from "@/lib/impostazioni/indiceImpostazioni";
@@ -21,9 +21,10 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, ListChecks, Loader2, LogOut } from "lucide-react";
+import { ChevronDown, Headphones, ListChecks, Loader2, LogOut } from "lucide-react";
 import { RIAPRI_GUIDA } from "@/lib/onboarding/primiPassi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AssistenzaApp } from "@/lib/navigazione/assistenzaApp";
 import { cn } from "@/lib/utils";
 
 // Sezioni NASCOSTE nell'hub mobile: configurazioni avanzate/desktop che sul
@@ -99,6 +100,7 @@ export default function SettingsMobileHub() {
   const { signOut, user, profile } = useAuth();
   const permissions = usePermissions();
   const isMobile = useIsMobile();
+  const assistenza = useContext(AssistenzaApp);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [filtro, setFiltro] = useState("");
   const q = filtro.trim();
@@ -174,6 +176,15 @@ export default function SettingsMobileHub() {
           <ListChecks aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0"><span className="font-medium">{t("Primi passi")}</span> <span className="text-xs text-muted-foreground">{t("Riapri la guida per cominciare")}</span></span>
         </Link>
+      )}
+
+      {/* Da telefono l'assistenza si chiede da qui; da tablet in su ha il suo pulsante in testata. */}
+      {!q && isMobile && assistenza && (
+        <button type="button" onClick={assistenza.apri} className={cn(SCHEDA, "flex min-h-14 w-full items-center gap-3 px-4 py-2 text-start text-sm active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary")}>
+          <Headphones aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1"><span className="block font-medium">{t("Assistenza")}</span><span className="block text-xs text-muted-foreground">{t("Scrivi o chiama Edilizia in Cloud")}</span></span>
+          {assistenza.daLeggere > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs font-semibold text-destructive-foreground">{assistenza.daLeggere}</span>}
+        </button>
       )}
 
       {/* Da telefono è l'unico punto da cui uscire: il menu con l'utente c'è solo da tablet in su. */}

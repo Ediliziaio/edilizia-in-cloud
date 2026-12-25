@@ -7,6 +7,7 @@ import type { WarehouseMetricCard } from "@/components/warehouse/WarehouseMetric
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useState, useCallback, useMemo, useRef, lazy, Suspense } from "react";
+import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import type { OrderItemStatus } from "@/types/warehouse";
@@ -478,6 +479,8 @@ function WarehousePage() {
     // Modalita commercialista: il magazzino e' consultabile ma non modificabile.
   }, []);
 
+  const apriArrivoMerce = (item?: StockItem) => { if (!isReadOnly) { setArrivalItem(item); setArrivoChooserOpen(true); } };
+  useApriDaIndirizzo("arrivo", !isReadOnly && !isScopriPlan, () => apriArrivoMerce());
   if (isScopriPlan) return <UpgradeScopriWall type="magazzino" inline />;
 
   if (!effectiveCompany) {
@@ -525,7 +528,6 @@ function WarehousePage() {
   };
 
 
-  const apriArrivoMerce = (item?: StockItem) => { if (!isReadOnly) { setArrivalItem(item); setArrivoChooserOpen(true); } };
 
   const openStockAction = (type: "receive" | "ship", item?: StockItem) => {
     if (isReadOnly) return;

@@ -9,64 +9,27 @@
  *   3) Badge notifiche su icone (chat/email/attività non letti)
  *   4) Layout compatto: meno padding verticale → +30% info a colpo d'occhio
  */
-import { isCompanyPathAvailable } from "@/lib/companyManagementMode";
 import { useMemo, useState, useCallback } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, X, Search, Star, Settings as SettingsIcon } from "lucide-react";
+import { Check, ChevronRight, X, Search, Star, Settings as SettingsIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { macroAreas, type NavItem } from "@/lib/sidebarConfig";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
-import { useBillingMode } from "@/contexts/BillingModeContext";
-import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
-import { isDemoCompanyId } from "@/lib/constants/demoCompany";
-import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
+import { useVociTelefono } from "@/hooks/useVociTelefono";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, siPuoPreferire, useMenuPersonale, useNomiSchede } from "@/hooks/useMenuPersonale";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
+import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface MobileAppGridProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-
-/**
- * Voci nascoste SOLO sul menu app mobile (la sidebar desktop le mostra
- * comunque se l'utente ha i permessi). Richiesta utente: snellire l'app
- * mobile rimuovendo tool marketing/automazione poco usati in mobilità.
- */
-const MOBILE_HIDDEN_URLS = new Set<string>([
-  "/azienda/marketing/pubblicita",
-  "/azienda/marketing/social",
-  "/azienda/marketing/reputazione",
-  "/azienda/marketing/email",
-  // 2026-07-16 (richiesta utente): anche WhatsApp esce dall'app mobile,
-  // insieme all'intera sezione "Automazioni & AI" (vedi MOBILE_HIDDEN_AREAS).
-  "/azienda/whatsapp",
-  "/azienda/agenti-ai",
-  "/azienda/sms",
-  // 2026-09-05: strumenti da scrivania (analisi, previsionale, contabilità,
-  // authoring corsi, simulatore e report commerciali) fuori dal menu mobile.
-  // «Il meno c'è, meglio è»: sul telefono resta quello che serve in cantiere
-  // e in giro. La sidebar desktop non cambia.
-  "/azienda/controllo-gestione",
-  "/azienda/analisi-acquisti",
-  "/azienda/previsionale",
-  "/azienda/prima-nota",
-  "/azienda/corsi",
-  "/azienda/marketing/reportistica",
-  // 23/11/2026 (founder): da telefono non compaiono proprio; da tablet sì. Se ci si arriva da un
-  // link, la pagina dice dove trovarla (SoloDaTabletOComputer).
-  "/azienda/contabilita-generale",
-  "/azienda/planimetrie",
-  "/azienda/fabbisogno-materiali",
-]);
 
 /**
  * Intere sezioni escluse dal menu app mobile (richiesta utente 2026-07-16:
@@ -117,13 +80,13 @@ const AREA_TONES: Record<string, AreaTone> = {
     sectionLabel: "text-blue-700",
   },
   area_controllo_gestione: {
-    iconBg: "bg-violet-50",
-    iconColor: "text-violet-600",
-    iconBorder: "border-violet-100",
-    activeBg: "bg-violet-500",
+    iconBg: "bg-teal-50",
+    iconColor: "text-teal-600",
+    iconBorder: "border-teal-100",
+    activeBg: "bg-teal-500",
     activeColor: "text-white",
-    activeBorder: "border-violet-500",
-    sectionLabel: "text-violet-700",
+    activeBorder: "border-teal-500",
+    sectionLabel: "text-teal-700",
   },
   area_cantieri: {
     iconBg: "bg-orange-50",
@@ -153,13 +116,13 @@ const AREA_TONES: Record<string, AreaTone> = {
     sectionLabel: "text-cyan-700",
   },
   area_formazione: {
-    iconBg: "bg-indigo-50",
-    iconColor: "text-indigo-600",
-    iconBorder: "border-indigo-100",
-    activeBg: "bg-indigo-500",
+    iconBg: "bg-sky-50",
+    iconColor: "text-sky-600",
+    iconBorder: "border-sky-100",
+    activeBg: "bg-sky-500",
     activeColor: "text-white",
-    activeBorder: "border-indigo-500",
-    sectionLabel: "text-indigo-700",
+    activeBorder: "border-sky-500",
+    sectionLabel: "text-sky-700",
   },
   area_marketing: {
     iconBg: "bg-pink-50",
@@ -199,6 +162,9 @@ const DEFAULT_TONE: AreaTone = {
   activeBorder: "border-blue-500",
   sectionLabel: "text-muted-foreground",
 };
+
+/** Ha la sua riga in cima, non un riquadro; con la ricerca torna fra gli altri. */
+const SILVIO = "/azienda/silvio-ai";
 
 /** Quanti recenti: una riga di riquadri. */
 const RECENTI_SUL_TELEFONO = 5;
@@ -253,60 +219,14 @@ function badgeForUrl(url: string, notifications: NotificationLike[]): number {
 export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
   const t = useT();
   const permissions = usePermissions();
-  const { isModuleEnabled, isLoading: limitsLoading } = useSubscriptionLimits({ includeUsageCounts: false });
-  const { mode: billingMode } = useBillingMode();
-  const { isFeatureEnabled, isLoading: flagsLoading } = useFeatureFlags();
-  const gatingLoading = limitsLoading || flagsLoading;
-  const { role, effectiveCompany } = useAuth();
+  const { filtra: filterNavItems, inArrivo: gatingLoading } = useVociTelefono();
+  const { role } = useAuth();
   const { notifications } = useNotifications(open);
-  const isDemoBaseline = isDemoCompanyId(effectiveCompany?.id);
   const location = useLocation();
   const [search, setSearch] = useState("");
   /** Si stanno scegliendo i preferiti: toccare un riquadro mette o toglie la stella invece di aprirlo.
    *  Intanto le righe in cima restano com'erano all'inizio: se crescessero, il resto scapperebbe da sotto il dito. */
   const [scelta, setScelta] = useState<{ preferiti: string[]; recenti: string[] } | null>(null);
-
-  const showGarePilot = !!useGarePilot().role;
-  const filterNavItems = useMemo(() => {
-    return (items: NavItem[]) => {
-      if (permissions.isLoading) {
-        return items.filter((item) => {
-        if (item.garePilotOnly && !showGarePilot) return false;
-          if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
-          if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
-          if (item.url === "/azienda/contenuti-multimediali") return true;
-          if (item.demoCompanyOnly && !isDemoBaseline) return false;
-          if (item.featureKey === "billing_external" && billingMode !== "external") return false;
-          if (item.featureKey === "billing_native" && billingMode !== "native") return false;
-          if (item.featureKey && item.featureKey !== "billing_external" && item.featureKey !== "billing_native" && !isFeatureEnabled(item.featureKey)) return false;
-          return true;
-        });
-      }
-      return items.filter((item) => {
-        if (item.garePilotOnly && !showGarePilot) return false;
-        if (!isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)) return false;
-          if (MOBILE_HIDDEN_URLS.has(item.url) && !(effectiveCompany?.management_mode === "accounting" && item.url === "/azienda/prima-nota")) return false;
-        if (item.url === "/azienda/contenuti-multimediali" && !canAccessMediaLibrary(permissions)) return false;
-        if (item.demoCompanyOnly && !isDemoBaseline) return false;
-        if (item.url === "/azienda/cruscotto") {
-          if (!permissions.canViewCruscotto && !permissions.canViewDashboard && !permissions.canViewMarketingDashboard && !permissions.canViewCallcenterDashboard) return false;
-        } else if (
-          item.permissionKey &&
-          permissions[item.permissionKey as keyof typeof permissions] !== true &&
-          !(item.orPermissionKey && permissions[item.orPermissionKey as keyof typeof permissions] === true)
-        ) {
-          return false;
-        }
-        if (item.moduleKey && !isModuleEnabled(item.moduleKey)) return false;
-        // billing_* = billingMode + flag di piano (fatturazione/documenti),
-        // come la sidebar desktop e le FeatureRoute.
-        if (item.featureKey === "billing_external" && (billingMode !== "external" || !isFeatureEnabled("fatturazione"))) return false;
-        if (item.featureKey === "billing_native" && (billingMode !== "native" || !isFeatureEnabled("documenti"))) return false;
-        if (item.featureKey && item.featureKey !== "billing_external" && item.featureKey !== "billing_native" && !isFeatureEnabled(item.featureKey)) return false;
-        return true;
-      });
-    };
-  }, [showGarePilot, permissions, isModuleEnabled, billingMode, isFeatureEnabled, isDemoBaseline, effectiveCompany?.management_mode]);
 
   const areeVisibili = useMemo(() => {
     return macroAreas
@@ -326,7 +246,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
           const q = search.toLowerCase();
           // Si cerca sia nel nome italiano sia in quello tradotto.
           items = items.filter((item) => item.title.toLowerCase().includes(q) || t(item.title).toLowerCase().includes(q));
-        }
+        } else items = items.filter((item) => item.url !== SILVIO);
         return { ...area, items };
       })
       .filter((area) => area.items.length > 0);
@@ -349,6 +269,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
       : aree;
   }, [areeVisibili, search, t]);
 
+  const conSilvio = areeVisibili.some((a) => a.items.some((i) => i.url === SILVIO));
   const vociVisibili = useMemo(() => areeVisibili.flatMap((a) => a.items), [areeVisibili]);
   const menu = useMenuPersonale(vociVisibili, !permissions.isLoading && !gatingLoading, RECENTI_SUL_TELEFONO);
   const nomeDi = useNomiSchede([...new Set([...menu.preferiti, ...menu.recenti, ...(scelta?.preferiti ?? [])])], open);
@@ -469,7 +390,7 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
           <div className="flex items-center justify-between px-3 sm:px-5 pt-3 sm:pt-5 pb-2">
             {scelta
               ? <p role="status" className="min-w-0 text-[13px] font-medium leading-tight text-foreground">{t("Tocca le app da tenere in cima")}</p>
-              : <h2 className="text-lg font-bold text-foreground">{t("App")}</h2>}
+              : <h2 className="text-lg font-bold text-foreground">{t("Altro")}</h2>}
             <button
               type="button"
               aria-pressed={!!scelta}
@@ -505,6 +426,15 @@ export function MobileAppGrid({ open, onOpenChange }: MobileAppGridProps) {
               />
             </div>
           </div>
+
+          {/* Silvio sta qui dal 25/12/2026: non più in mezzo alla barra in basso, dove serve il «+». */}
+          {conSilvio && !scelta && !search.trim() && (
+            <Link to="/azienda/silvio-ai" onClick={chiudi} className="mx-3 mb-2 flex min-h-12 items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50/60 px-3 text-foreground active:bg-orange-100 sm:mx-5 dark:border-orange-500/30 dark:bg-orange-500/10">
+              <span className="flex h-11 w-9 shrink-0 items-end overflow-hidden"><SilvioVivo altezza={46} /></span>
+              <span className="min-w-0 flex-1 text-sm font-semibold">{t("Chiedi a Silvio")}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          )}
 
           {/* Grid content */}
           <div className="flex-1 overflow-y-auto px-2 sm:px-5 pb-8">

@@ -239,15 +239,16 @@ describe("riposi, feste e chiusure (PRG-07)", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("lun 21 dic");
   });
 
-  it("dal telefono le voci stanno nel menu della scheda: un sottomenu a fianco usciva dallo schermo", async () => {
+  it("dal telefono si ripete dalla scheda aperta, senza menu a fianco", async () => {
     const largo = Object.getOwnPropertyDescriptor(window, "innerWidth")!;
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
     try {
       pagina();
-      fireEvent.keyDown(screen.getByRole("button", { name: "Azioni Via Tigli" }), { key: "Enter" });
-      expect(await screen.findByRole("menuitem", { name: "Anche lun 21 dic" })).toBeVisible();
-      expect(screen.queryByRole("menuitem", { name: "Ripeti nei giorni dopo" })).toBeNull();
-      fireEvent.click(screen.getByRole("menuitem", { name: "Per 5 giorni, fino a lun 28 dic" }));
+      expect(screen.queryByRole("button", { name: "Azioni Via Tigli" })).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: /Via Tigli/, expanded: false }));
+      fireEvent.click(screen.getByRole("button", { name: "Anche altri giorni" }));
+      expect(screen.getByRole("button", { name: "Anche lun 21 dic" })).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Per 5 giorni, fino a lun 28 dic" }));
       await waitFor(() => expect(Object.keys(scritte())).toEqual(["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"]));
     } finally { Object.defineProperty(window, "innerWidth", largo); }
   });
