@@ -79,7 +79,7 @@ export function CassaLiberaAzienda() {
             {anticipatoDaiCantieri > 0 && (
               <p className={daIncassare > 0 ? "mt-0.5" : undefined}>
                 {t("I cantieri aperti hanno pagato {importo} più di quanto hanno incassato: li stai finanziando tu. Quei soldi sono già usciti dal conto, non vanno tolti un\u2019altra volta.", { importo: formatCurrency(anticipatoDaiCantieri) })}{" "}
-                <Link to="/azienda/ordini?tab=marginalita" className="font-medium underline underline-offset-2">{t("Vedi quali")}</Link>
+                <Link to="/azienda/ordini?tab=marginalita" className="font-medium underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center">{t("Vedi quali")}</Link>
               </p>
             )}
           </div>

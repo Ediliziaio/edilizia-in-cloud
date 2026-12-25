@@ -243,6 +243,8 @@ span.striscia-commessa-riga { height: 1rem; overflow: hidden; }
 }
 .numeri-apri { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; padding: 0 0.75rem; color: var(--blu); font-size: 0.75rem; font-weight: 600; }
 .numeri-ridotti > .numeri-apri { border-left: 1px solid var(--numeri-divisore); }
+/* Telefono: la freccia che apre i numeri si prende col pollice (25/12/2026). */
+@media (max-width: 767.98px) { .numeri-apri { min-width: 2.75rem; min-height: 2.75rem !important; justify-content: center; } }
 :not(.numeri-ridotti) > .numeri-apri { min-height: 2rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; }
 button.numero-ridotto:hover .striscia-commessa-valore, .numeri-apri:hover > span { text-decoration: underline; text-decoration-color: rgb(var(--brand-accent, 249 115 22)); text-underline-offset: 3px; }
 button.numero-ridotto:focus-visible, .numeri-apri:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: 0.625rem; }
