@@ -81770,5 +81770,8 @@ const dizionario: Dizionario = {
   "Nome e cosa fa": "Nombre y qué hace",
   "Quando {cosa}": "Cuando {cosa}",
   "Che agente ti serve?": "¿Qué agente necesitas?",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo sitio",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Obras, cuadrillas, materiales, SAL y facturas: la oficina y la obra trabajan con los mismos datos.",
+  "Crea la tua azienda gratis": "Crea tu empresa gratis",
 };
 export default dizionario;

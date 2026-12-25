@@ -81770,5 +81770,8 @@ const dizionario: Dizionario = {
   "Nome e cosa fa": "الاسم وبتعمل إيه",
   "Quando {cosa}": "لما {cosa}",
   "Che agente ti serve?": "محتاج أنهي وكيل؟",
+  "Dal preventivo al saldo, in un posto solo": "من عرض السعر لحد آخر دفعة، في مكان واحد",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "الشغلانات والفرق والخامات وSAL والفواتير: المكتب والموقع شغالين على نفس البيانات.",
+  "Crea la tua azienda gratis": "اعمل شركتك مجانًا",
 };
 export default dizionario;

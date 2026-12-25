@@ -12,6 +12,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { getRoleHomePath } from "@/lib/auth/appHome";
 import { motivoPasswordRifiutata } from "@/lib/auth/cambioPassword";
 import { credenzialiNonValide, messaggioErroreLogin } from "@/lib/auth/erroriLogin";
+import { GuscioAccesso } from "@/components/auth/accesso/GuscioAccesso";
+import { STILE_BOTTONE } from "@/components/auth/accesso/pezzi";
+import { useMarchioAccesso } from "@/components/auth/accesso/useMarchioAccesso";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,9 +32,9 @@ function CampoPassword({ id, etichetta, valore, onCambia, autoComplete, errore, 
       <Label htmlFor={id}>{etichetta}</Label>
       <div className="relative">
         <Input id={id} type={mostra ? "text" : "password"} value={valore} onChange={(e) => onCambia(e.target.value)} autoComplete={autoComplete} autoFocus={autoFocus}
-          autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={occupato} aria-invalid={Boolean(errore)} aria-describedby={`${id}-nota`} className="h-11 pr-12 text-base" />
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={occupato} aria-invalid={Boolean(errore)} aria-describedby={`${id}-nota`} className="h-12 rounded-lg pr-12 text-base md:text-[15px] focus-visible:border-eic-orange focus-visible:ring-1 focus-visible:ring-eic-orange focus-visible:ring-offset-0" />
         <button type="button" onClick={onMostra} aria-label={mostra ? t("Nascondi password") : t("Mostra password")} aria-pressed={mostra}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eic-orange">
           {mostra ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
         </button>
       </div>
@@ -50,6 +53,7 @@ function SceltaPassword() {
   const t = useT();
   const { user, role, isLoading: leggeAccesso, signOut } = useAuth();
   const navigate = useNavigate();
+  const marchio = useMarchioAccesso();
   const [attuale, setAttuale] = useState("");
   const [nuova, setNuova] = useState("");
   const [vedeAttuale, setVedeAttuale] = useState(false);
@@ -94,9 +98,9 @@ function SceltaPassword() {
   };
 
   return (
-    <main className="flex min-h-dvh items-start justify-center bg-muted/30 p-4 pt-10 sm:items-center sm:pt-4">
-      <div className="w-full max-w-md rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
-        <h1 className="text-xl font-bold text-[color:var(--testo-titolo)]">{t("Scegli la tua password")}</h1>
+    <GuscioAccesso porta="azienda" marchio={marchio}>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("Scegli la tua password")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("Quella che hai ricevuto è provvisoria: da adesso entri con la tua.")}</p>
         <form onSubmit={salva} noValidate className="mt-5 space-y-3">
           <input type="email" name="email" autoComplete="username" value={user.email ?? ""} readOnly hidden />
@@ -107,14 +111,14 @@ function SceltaPassword() {
           {errore?.campo === "pagina" && (
             <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"><AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{di("pagina")}</p>
           )}
-          <Button type="submit" className="h-11 w-full font-semibold" disabled={occupato}>
+          <Button type="submit" className={STILE_BOTTONE} disabled={occupato}>
             {occupato && <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />}{occupato ? t("Un momento…") : t("Salva ed entra")}
           </Button>
         </form>
-        <button type="button" onClick={() => { void signOut(); }} className="mt-2 flex h-11 w-full items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <button type="button" onClick={() => { void signOut(); }} className="mt-2 flex h-11 w-full items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eic-orange">
           {t("Non è il tuo account? Esci")}
         </button>
       </div>
-    </main>
+    </GuscioAccesso>
   );
 }

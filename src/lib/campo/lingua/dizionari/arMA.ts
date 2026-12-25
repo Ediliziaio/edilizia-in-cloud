@@ -81770,5 +81770,8 @@ const dizionario: Dizionario = {
   "Nome e cosa fa": "السمية وشنو كتدير",
   "Quando {cosa}": "ملي {cosa}",
   "Che agente ti serve?": "شنو من أجون محتاج؟",
+  "Dal preventivo al saldo, in un posto solo": "من الدوفي حتى للخلاص الأخير، فبلاصة وحدة",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "الكوميسات، الفرق، السلعة، SAL والفواتير: البيرو والشانطي خدامين على نفس المعلومات.",
+  "Crea la tua azienda gratis": "صاوب الشركة ديالك فابور",
 };
 export default dizionario;

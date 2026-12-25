@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { LoginForm } from "@/components/auth/LoginForm";
-import { Loader2 } from "lucide-react";
+import { AttesaAccesso } from "@/components/auth/accesso/GuscioAccesso";
 import { logger } from "@/utils/logger";
 import { ADMIN_PLATFORM_ROLES, type AppRole } from "@/types/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -83,14 +83,7 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
 
   // Show loading while auth is loading
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground">Caricamento...</p>
-        </div>
-      </div>
-    );
+    return <AttesaAccesso />;
   }
 
   // If user is logged in, wait for password check to complete before redirecting
@@ -98,14 +91,7 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
     // For staff, wait until password check is complete
     if (["company_staff", "salesperson", "call_center"].includes(role || "")) {
       if (checkingPassword || mustChangePassword === null) {
-        return (
-          <div className="min-h-screen flex items-center justify-center bg-background">
-            <div className="flex flex-col items-center gap-4">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <p className="text-muted-foreground">Verifica in corso...</p>
-            </div>
-          </div>
-        );
+        return <AttesaAccesso testo="Verifica in corso..." />;
       }
       
       // Staff must change password on first login
@@ -146,10 +132,7 @@ const Login = forwardRef<HTMLDivElement>(function Login(_props, _ref) {
     }
   }
 
-  if (import.meta.env.VITE_FREE_SIGNUP === "true") {
-    return <><LoginForm /><a href="/registrati" className="fixed bottom-4 right-4 rounded-lg border bg-background px-4 py-2 text-sm shadow">Crea la tua azienda gratis</a></>;
-  }
-  return <LoginForm />;
+  return <LoginForm registrazione={import.meta.env.VITE_FREE_SIGNUP === "true"} />;
 });
 
 export default Login;

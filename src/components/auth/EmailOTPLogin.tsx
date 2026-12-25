@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, Mail, ArrowLeft, CheckCircle2, ShieldCheck } from "lucide-react";
+import { STILE_BOTTONE, STILE_LINK } from "./accesso/pezzi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Props {
@@ -92,7 +93,7 @@ function OtpInput({ value, onChange, disabled, onComplete }: OtpInputProps) {
           onKeyDown={(e) => handleKeyDown(idx, e)}
           onPaste={handlePaste}
           disabled={disabled}
-          className="h-12 w-10 text-center text-lg font-bold tabular-nums"
+          className="h-12 w-full max-w-12 px-0 text-center text-lg font-bold tabular-nums focus-visible:ring-1 focus-visible:ring-eic-orange focus-visible:ring-offset-0"
           autoComplete="one-time-code"
           aria-label={t("Cifra {idx} di 6", { idx: idx + 1 })}
         />
@@ -227,10 +228,10 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
   return (
     <div className="animate-in fade-in-0 duration-300 space-y-5">
       <div className="text-center space-y-2">
-        <div className="mx-auto h-12 w-12 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
-          <ShieldCheck className="h-6 w-6 text-amber-600 dark:text-amber-400" />
+        <div className="mx-auto h-12 w-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+          <ShieldCheck className="h-6 w-6 text-orange-600 dark:text-orange-400" />
         </div>
-        <h2 className="text-xl font-bold text-foreground">{t("Verifica di sicurezza")}</h2>
+        <h1 className="text-xl font-bold text-foreground">{t("Verifica di sicurezza")}</h1>
         <p className="text-sm text-muted-foreground">
           {demoCode ? (
             <>
@@ -246,14 +247,14 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
       </div>
 
       {demoCode && (
-        <div className="rounded-lg border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-4 py-3 text-center">
-          <p className="text-xs uppercase tracking-wide text-amber-700 dark:text-amber-300 font-semibold mb-1">
+        <div className="rounded-lg border-2 border-orange-300 bg-orange-50 dark:bg-orange-950/30 dark:border-orange-800 px-4 py-3 text-center">
+          <p className="text-xs uppercase tracking-wide text-orange-700 dark:text-orange-300 font-semibold mb-1">
             {t("Codice demo")}
           </p>
-          <p className="text-2xl font-mono font-bold tracking-[0.4em] text-amber-900 dark:text-amber-100">
+          <p className="text-2xl font-mono font-bold tracking-[0.4em] text-orange-900 dark:text-orange-100">
             {demoCode}
           </p>
-          <p className="text-[11px] text-amber-700/80 dark:text-amber-400/80 mt-1.5">
+          <p className="text-[11px] text-orange-700/80 dark:text-orange-400/80 mt-1.5">
             {t("Già inserito sotto · premi \"Conferma e accedi\"")}
           </p>
         </div>
@@ -271,7 +272,7 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
 
       <Button
         onClick={() => void verifyOtp()}
-        className="w-full"
+        className={STILE_BOTTONE}
         disabled={isLoading || otp.replace(/\D/g, "").length !== 6}
       >
         {isLoading ? (
@@ -297,7 +298,7 @@ export function EmailOTPLogin({ email, onCancel, onVerified }: Props) {
               type="button"
               onClick={() => void sendCode(true)}
               disabled={isLoading}
-              className="text-primary hover:underline font-medium"
+              className={STILE_LINK}
             >
               {t("Reinvia codice")}
             </button>

@@ -82052,5 +82052,8 @@ const dizionario: Dizionario = {
   "Nome e cosa fa": "Nume și ce face",
   "Quando {cosa}": "Când {cosa}",
   "Che agente ti serve?": "Ce agent îți trebuie?",
+  "Dal preventivo al saldo, in un posto solo": "De la ofertă la plata finală, într-un singur loc",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Lucrări, echipe, materiale, SAL și facturi: biroul și șantierul lucrează pe aceleași date.",
+  "Crea la tua azienda gratis": "Creează-ți firma gratuit",
 };
 export default dizionario;

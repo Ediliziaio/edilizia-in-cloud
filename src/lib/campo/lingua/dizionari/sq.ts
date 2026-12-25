@@ -82032,5 +82032,8 @@ const dizionario: Dizionario = {
   "Nome e cosa fa": "Emri dhe çfarë bën",
   "Quando {cosa}": "Kur {cosa}",
   "Che agente ti serve?": "Çfarë agjenti të duhet?",
+  "Dal preventivo al saldo, in un posto solo": "Nga preventivi te pagesa përfundimtare, në një vend të vetëm",
+  "Commesse, squadre, materiali, SAL e fatture: ufficio e cantiere lavorano sugli stessi dati.": "Porosi pune, skuadra, materiale, SAL dhe fatura: zyra dhe kantieri punojnë mbi të njëjtat të dhëna.",
+  "Crea la tua azienda gratis": "Krijo firmën tënde falas",
 };
 export default dizionario;

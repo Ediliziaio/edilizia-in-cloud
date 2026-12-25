@@ -13530,5 +13530,7 @@ const dizionario: Dizionario = {
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribí para encontrar los demás.",
   "Puoi tenere al massimo {n} preferiti": "Podés tener como máximo {n} favoritos",
   "Tocca le app da tenere in cima": "Tocá las apps que querés tener arriba",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
+  "Crea la tua azienda gratis": "Creá tu empresa gratis",
 };
 export default dizionario;
