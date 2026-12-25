@@ -4,6 +4,7 @@ import type React from "react";
 import { useState, useRef } from "react";
 import { Mic, ArrowUp, Loader2, Square, Paperclip } from "lucide-react";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
+import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
@@ -67,7 +68,8 @@ export function AIAssistantInterface({
         transition={{ duration: 0.4, ease: "easeOut" }}
         className="mb-3 sm:mb-5"
       >
-        <SilvioAvatar size={64} bg="white" />
+        <span className="silvio-stacco block max-md:hidden"><SilvioVivo altezza={64} benvenuto="saluto" title="Silvio AI" /></span>
+        <SilvioAvatar size={64} className="md:hidden" />
       </motion.div>
 
       <motion.div

@@ -42,6 +42,7 @@ import {
   FileText,
 } from "lucide-react";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
+import { SilvioVivo } from "@/components/silvio/SilvioVivo";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 // Lazy load: il SmartDocumentImportModal e il SilvioChatSheet sono pesanti
@@ -204,6 +205,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   const pageContext = useSilvioPageContext();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [sopra, setSopra] = useState(false);
   // Audit UX 2026-09: il FAB (105×56 col testo) copriva la colonna Azioni
   // delle tabelle e l'ultima card di ogni pagina. Ora: sola icona 56×56 e
   // auto-hide quando si scrolla in giù (torna scrollando in su) — così in
@@ -416,10 +418,12 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
 	            aria-label={tr("Apri assistente Silvio")}
               aria-expanded={open}
 	            className={cn(
-                "fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber text-white shadow-xl shadow-orange-300/40 transition-all hover:scale-105 hover:shadow-2xl md:bottom-6 md:right-6 md:flex",
+                "fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full text-white transition-all hover:scale-105 md:bottom-6 md:right-6 md:flex",
+                // Chiuso c'è Silvio in persona, senza cerchio; aperto torna il tondo con la X.
+                open && "bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber shadow-xl shadow-orange-300/40 hover:shadow-2xl",
                 // Tablet (24/12/2026): il tondo copriva gli importi a destra delle prime righe. Diventa una linguetta
                 // larga 28px attaccata al bordo, che sta nel margine della pagina e non sopra i numeri.
-                "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
+                "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:bg-gradient-to-br md:max-lg:from-orange-500 md:max-lg:via-orange-500 md:max-lg:to-eic-amber md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
                 senzaTondo && "md:hidden",
               )}
               style={{
@@ -430,17 +434,10 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                 y: scrollHidden && !open ? 110 : 0,
                 opacity: scrollHidden && !open ? 0 : 1,
               }}
-	            whileHover={{ rotate: [0, -5, 5, 0] }}
+              onMouseEnter={() => setSopra(true)}
+              onMouseLeave={() => setSopra(false)}
 	            transition={{ duration: 0.35 }}
 	          >
-            {/* Glow pulsante quando chiuso */}
-            {!open && (
-              <motion.span
-                className="absolute inset-0 rounded-full bg-orange-400 md:max-lg:hidden"
-                animate={{ scale: [1, 1.4], opacity: [0.5, 0] }}
-                transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
-              />
-            )}
             <AnimatePresence mode="wait">
               {open ? (
                 <motion.span
@@ -458,9 +455,10 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   initial={{ scale: 0.5, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.5, opacity: 0 }}
-                  className="relative z-10 flex items-center justify-center"
+                  className="relative z-10 flex h-14 items-center justify-center"
                 >
-                  <span className="md:max-lg:scale-[0.7]"><SilvioAvatar size={30} bg="orange" /></span>
+                  <span title="Silvio AI" className="silvio-stacco absolute bottom-0 left-1/2 -translate-x-1/2 md:max-lg:hidden"><SilvioVivo altezza={76} benvenuto="saluto" richiamo={sopra} /></span>
+                  <SilvioAvatar size={24} className="hidden md:max-lg:block" />
                 </motion.span>
 	              )}
             </AnimatePresence>

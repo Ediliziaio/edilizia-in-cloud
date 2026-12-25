@@ -28,6 +28,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Silvio senza cerchio: un filo bianco lo stacca dalle righe che ha dietro e dal tema scuro. */
+.silvio-stacco { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgb(15 35 75 / 0.25)); }
+
 @layer utilities {
   .scrollbar-none {
     scrollbar-width: none;
