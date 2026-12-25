@@ -1,7 +1,6 @@
 -- I totali dell'azienda arrivano solo a chi ha il permesso di vederli.
 --
--- IN ATTESA DEL SÌ DEL TITOLARE. Prima di spostarla in supabase/migrations/ ricontrollare che la versione sia ancora
--- libera e successiva all'ultima registrata. Va online PRIMA l'app (che scrive «—» dove il numero manca), poi questa.
+-- Applicata col sì del titolare il 25/12/2026, dopo l'app: quella di prima, dove il numero manca, scriveva 0.
 --
 -- Prima: chi non ha «Venduto e importi» vedeva la commessa senza prezzo, ma le funzioni che sommano le commesse gli
 -- davano lo stesso il totale dell'impresa: il venduto a dodici mesi, l'incassato, il da incassare, il valore di ogni
