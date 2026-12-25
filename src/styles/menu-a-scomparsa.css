@@ -27,6 +27,8 @@
 .menu-passaggio :is(.menu-sfuma, .menu-voce > :not(svg), .menu-area-titolo > :not(:first-child), .menu-area-titolo > :first-child > :not(svg)) { transition: opacity 160ms ease 40ms; }
 .menu-passaggio[data-stretto] :is(.menu-sfuma, .menu-voce > :not(svg), .menu-area-titolo > :not(:first-child), .menu-area-titolo > :first-child > :not(svg)) { opacity: 0; pointer-events: none; transition: opacity 100ms ease; }
 .menu-passaggio :is(.menu-voce > span, .menu-sfuma) { white-space: nowrap; }
+/* Una frase su più righe: larghezza ferma, così va a capo sempre negli stessi punti. */
+.menu-passaggio .menu-nota { width: var(--sidebar-width); white-space: normal; }
 .menu-passaggio[data-stretto] .menu-voce { padding-inline-end: 0; }
 .menu-passaggio [data-sidebar="group-label"] { white-space: nowrap; transition: opacity 160ms ease 40ms; }
 .menu-passaggio[data-stretto] [data-sidebar="group-label"] { opacity: 0; transition: opacity 100ms ease; }
