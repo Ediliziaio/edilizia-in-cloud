@@ -668,7 +668,7 @@ export function AdminLayout() {
             </ErrorBoundary>
           </main>
         </div>
-        {!soloCrm && <SilvioFAB mode="admin" />}
+        {!soloCrm && <SilvioFAB mode="admin" hidden={location.pathname === "/admin/chat"} />}
         <AdminFirstRunTour />
       </div>
     </SidebarProvider>

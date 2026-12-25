@@ -97,6 +97,7 @@ export function CampoBottomNav({ unreadCount = 0, onTimbraClick }: Props) {
 
   return (
     <nav
+      data-campo-nav
       // Overlay flottante: la pillola NON occupa una fascia di layout, il contenuto
       // scorre dietro il vetro. pointer-events-none sul contenitore + auto sulla pillola.
       className="pointer-events-none fixed inset-x-0 bottom-0 z-50 bg-transparent px-3 md:hidden"
