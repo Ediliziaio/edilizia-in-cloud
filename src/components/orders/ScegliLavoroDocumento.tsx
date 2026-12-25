@@ -16,7 +16,7 @@ import { CreateCustomerDialog } from "./CreateCustomerDialog";
 import { AssistenzaCombobox, type AssistenzaScelta } from "./AssistenzaCombobox";
 import { ManutenzioneCombobox, type ManutenzioneScelta } from "./ManutenzioneCombobox";
 import { creaInterventoDocumento, InterventoDocumentoRifiutato, type NuovoInterventoDocumento } from "@/lib/orders/interventoDocumento";
-import { campoWorkDay } from "@/lib/campo/workDay";
+import { campoWorkDay, shiftWorkDay } from "@/lib/campo/workDay";
 import { creaLavoroRapido, LavoroRapidoRifiutato, type NuovoLavoroRapido } from "@/lib/orders/lavoroRapido";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -132,6 +132,18 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
       ? !!lavoroIntervento.trim() && lavoroIntervento.trim().length <= 500 && (manutenzione.attivo !== false || !!tentativoIntervento)
       : !!intervento && intervento.impianto_id === manutenzione.id)
     : !!cliente && !!descrizione.trim() && descrizione.trim().length <= 500 && (tentativo || (!limiti.isLoading && limiti.canCreateOrder)));
+  // Quasi sempre si scrive il lavoro di oggi o di ieri: due tocchi, senza aprire il calendario.
+  const oggi = campoWorkDay();
+  const ieri = shiftWorkDay(oggi, -1);
+  const campoGiorno = <div className="space-y-1.5">
+    <div className="flex h-5 items-center justify-between gap-2">
+      <Label htmlFor="documento-giorno">{t("Giorno")}</Label>
+      <span className="flex gap-3 text-xs">{([[oggi, t("Oggi")], [ieri, t("Ieri")]] as const).map(([g, nome]) =>
+        <button key={g} type="button" aria-pressed={giorno === g} onClick={() => setGiorno(g)}
+          className={giorno === g ? "font-semibold text-[color:var(--blu)] dark:text-white" : "text-muted-foreground hover:text-foreground"}>{nome}</button>)}</span>
+    </div>
+    <Input id="documento-giorno" type="date" value={giorno} onChange={(e) => setGiorno(e.target.value)} />
+  </div>;
   const interventoScelto = contesto === "assistenza" ? assistenza : contesto === "manutenzione" && !nuovoIntervento ? intervento : null;
 
   return <>
@@ -152,7 +164,7 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
             })}
           </div>
           {!rendiconto && (contesto === "assistenza" || contesto === "manutenzione") && <p className="text-sm text-muted-foreground">{t("Aprirai il modulo dell’intervento, con firma del tecnico e scelta dello stato finale.")}</p>}
-          {contesto === "commessa" ? <div className="space-y-1.5"><Label>{t("Commessa")}</Label><CommessaCombobox obbligatoria conDettagli value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>
+          {contesto === "commessa" ? <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12.5rem]"><div className="min-w-0 space-y-1.5"><Label className="flex h-5 items-center">{t("Commessa")}</Label><CommessaCombobox obbligatoria conDettagli value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} /></div>{campoGiorno}</div>
             : contesto === "assistenza" ? <div className="space-y-1.5"><Label>{t("Assistenza")}</Label><AssistenzaCombobox value={assistenza} onChange={setAssistenza} />{trasporti && <p role="alert" className="text-sm">{t("Per un’assistenza scegli Lavori.")}</p>}</div>
             : contesto === "manutenzione" ? <div className="space-y-3">
               <div className="space-y-1.5"><Label>{t("Manutenzione")}</Label><ManutenzioneCombobox value={manutenzione} onChange={(v) => { setManutenzione(v); setIntervento(null); if (v.attivo === false) setNuovoIntervento(false); }} /></div>
@@ -175,11 +187,11 @@ export function ScegliLavoroDocumento({ open, onOpenChange, titolo, children, tr
               <div className="space-y-1.5"><Label htmlFor="documento-lavorazione">{t("Lavoro da eseguire o eseguito")}</Label><Input id="documento-lavorazione" value={descrizione} maxLength={500} onChange={(e) => setDescrizione(e.target.value)} placeholder={t("Es. Riparazione urgente della perdita")} /></div>
               <div className="space-y-1.5"><Label htmlFor="documento-indirizzo">{t("Indirizzo del lavoro · facoltativo")}</Label><Input id="documento-indirizzo" value={indirizzo} maxLength={500} onChange={(e) => setIndirizzo(e.target.value)} /></div>
               <p className="text-sm text-muted-foreground">{t("Creo la commessa collegata al documento. Potrai completarla e chiuderla dalla sezione Commesse.")}</p>
-              {!limiti.isLoading && !limiti.canCreateOrder && !tentativo && <p role="alert" className="text-sm text-amber-800">{t("Hai raggiunto il limite di commesse del piano. Puoi usare una commessa o un’assistenza esistente.")}</p>}
+              {!limiti.isLoading && !limiti.canCreateOrder && !tentativo && <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">{t("Hai raggiunto il limite di commesse del piano. Puoi usare una commessa o un’assistenza esistente.")}</p>}
             </div>}
           {rendiconto && interventoScelto?.order_id && <p className="text-sm text-muted-foreground">{t("Questo intervento è collegato a una commessa: il rendiconto verrà aperto lì.")}</p>}
           {rendiconto && interventoScelto && !interventoScelto.order_id && <p className="text-sm text-muted-foreground">{t("Se l’intervento ha già un rendiconto, apro quello esistente.")}</p>}
-          {(rendiconto || (contesto !== "assistenza" && contesto !== "manutenzione")) && <div className="space-y-1.5"><Label htmlFor="documento-giorno">{t("Giorno")}</Label><Input id="documento-giorno" type="date" value={giorno} onChange={(e) => setGiorno(e.target.value)} /></div>}
+          {(contesto === "nuovo" || (rendiconto && contesto !== "commessa")) && campoGiorno}
         </fieldset>
         {continua.isError && tentativo && <p role="status" className="text-sm">{t("Riprova l’apertura con gli stessi dati: recupero la commessa del tentativo precedente.")}</p>}
         {continua.isError && tentativoIntervento && <p role="status" className="text-sm">{t("Riprova con gli stessi dati: recupero l’intervento del tentativo precedente.")}</p>}

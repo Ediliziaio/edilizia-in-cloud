@@ -80884,5 +80884,18 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "Services enregistrés en brouillon. Publiez depuis Planification.",
   "senza persone": "sans personne",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Seuls les plus récents sont affichés : écrivez pour trouver les autres.",
+  "Quali voci mostrare": "Quels postes afficher",
+  "Lavorate": "Travaillés",
+  "Come sono i prezzi": "Comment sont les prix",
+  "Vale per tutti i rendiconti della commessa.": "Valable pour tous les relevés du chantier.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "La facture l'ajoute. Valable pour tous les relevés du chantier.",
+  "IVA {pct}%": "TVA {pct} %",
+  "Senza nessuno": "Sans personne",
+  "Quali fasi mostrare": "Quelles phases afficher",
+  "Commessa e contratto": "Chantier et contrat",
+  "Contratti della ditta": "Contrats de l'entreprise",
+  "Già compresa": "Déjà comprise",
+  "Ore, mezzi e materiali del giorno": "Heures, véhicules et matériaux du jour",
+  "Carico, scarico, mezzo, DDT e km": "Chargement, déchargement, véhicule, BL et km",
 };
 export default dizionario;

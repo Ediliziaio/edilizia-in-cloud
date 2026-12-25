@@ -186,6 +186,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
   const [certVarianti, setCertVarianti] = useState<number | null>(null);
   /** Il corpo del modulo che scorre: a ogni passo si riparte dall'alto, dove stanno errori e avvisi. */
   const corpoModulo = useRef<HTMLDivElement>(null);
+  const [indiceFasi, setIndiceFasi] = useState<HTMLDivElement | null>(null);
   const inCima = () => { if (corpoModulo.current) corpoModulo.current.scrollTop = 0; };
   // Il SAL di cui è aperto il modulo del certificato, dal menu della sua scheda.
   const [certificatoDi, setCertificatoDi] = useState<string | null>(null);
@@ -1087,18 +1088,18 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             </ol>
           </DialogHeader>
 
+          {/* Fuori dalla parte che scorre: in fondo al modulo non si vedeva, e il pulsante sembrava non fare niente. */}
+          {formError && <p role="alert" className="sal-draft-errore">{formError}</p>}
+          <div className="sal-draft-corpo">
+          {/* Come nel rapportino: a sinistra il conto e l'indice delle fasi, a destra le voci da compilare. */}
+          <aside className="sal-draft-lato">
           <div role="group" className="sal-draft-overview" aria-label={tr("Riepilogo economico del verbale")}>
             <div><span>{tr("Eseguito a oggi")}</span><strong>{formatCurrency(totalDialogImporto)}</strong><small>{tr("Tutti i lavori, dall’inizio")}</small></div>
             <div data-segno="−"><span>{tr("Già riconosciuto")}</span><strong>{formatCurrency(precedenteNuovo)}</strong><small>{tr("Nei SAL precedenti")}</small></div>
             <div data-segno="=" data-rettifica={nuoviLavori < 0}><span>{tr("Nuovi lavori")}</span><strong>{formatCurrency(nuoviLavori)}</strong><small>{nuoviLavori < 0 ? tr("In calo") : tr("In questo SAL")}</small></div>
             <div data-rettifica={daPagare !== null && daPagare < 0}><span>{daPagare !== null && daPagare < 0 ? tr("Rettifica") : tr("Da pagare per questo SAL")}</span><strong>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</strong><small>{tr("IVA esclusa")}</small></div>
           </div>
-
-          {/* Fuori dalla parte che scorre: in fondo al modulo non si vedeva, e il pulsante sembrava non fare niente. */}
-          {formError && <p role="alert" className="sal-draft-errore">{formError}</p>}
-          <div ref={corpoModulo} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-3">
-          <fieldset hidden={review} className="space-y-4 min-w-0" disabled={review || createSalMutation.isPending || !puoFareSal}>
-
+            {!review && <>
             {Math.round(totalDialogImporto * 100) > Math.round(orderTotalAmount * 100) && orderTotalAmount > 0 && <p role="alert" className="rounded-lg border p-3 text-sm text-orange-800 dark:text-orange-300">{tr("Le voci riconoscono {differenza} in più rispetto al contratto netto di {contratto}. Verifica gli importi delle fasi e le eventuali varianti prima di emettere il SAL.", { differenza: formatCurrency(totalDialogImporto - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
 
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
@@ -1108,6 +1109,12 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             {nuoviLavori < 0 && <p className="sal-contract-gap" data-avviso role="note">{precedentiVoci.numero !== null && !voci.some((v) => percentualePrecedenteVoce(v, precedentiVoci) !== null)
               ? tr("Il SAL n. {numero} non era diviso in queste lavorazioni, quindi il confronto è solo sul totale: a oggi riconosci {importo} in meno. Controlla le percentuali, o prosegui se è una rettifica.", { numero: precedentiVoci.numero, importo: formatCurrency(-nuoviLavori) })
               : tr("A oggi riconosci {importo} in meno dei SAL precedenti. Controlla le percentuali, o prosegui se è una rettifica.", { importo: formatCurrency(-nuoviLavori) })}</p>}
+            </>}
+            <div ref={setIndiceFasi} hidden={review} className="sal-draft-indice" />
+          </aside>
+          <div ref={corpoModulo} className="sal-draft-centro">
+          <fieldset hidden={review} className="space-y-4 min-w-0" disabled={review || createSalMutation.isPending || !puoFareSal}>
+
             {/* Voci */}
             <div className="space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1160,7 +1167,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
               )}
               <SalDraftPhases key={`${formError ? "errore" : "bozza"}-${voci.length}`} lines={voci} previous={precedentiVoci} unchanged={fasiInvariate} showAll={mostraTutte}
                 onShowAll={() => setMostraTutte(true)} onChange={updateVoce} onSubphaseChange={updateSottofase} onRemove={removeVoce}
-                periodo={periodoDaiGiorni.data} />
+                periodo={periodoDaiGiorni.data} indice={indiceFasi} />
             </div>
 
             {/* Sempre aperta (22/12/2026): chiusa dietro una freccia nascondeva il motivo per cui il SAL non si salvava. */}
@@ -1329,6 +1336,7 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             </table></div>
             <p className="text-xs text-muted-foreground">{tr("Salva una bozza per il controllo interno, oppure emetti il verbale per fissare il contratto e le varianti approvate a oggi.")}</p>
           </section>}
+          </div>
           </div>
 
           <div className="sal-draft-piede">

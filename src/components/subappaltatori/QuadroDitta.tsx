@@ -1,3 +1,4 @@
+import { ContrattiDittaTabella } from "./ContrattiDittaTabella";
 import { IndicatoriDitta } from "./IndicatoriDitta";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
@@ -119,13 +120,20 @@ export function QuadroDitta({ subId, apri, documenti, durc }: {
   return (
     <section className="min-w-0 space-y-4 max-sm:space-y-3">
       {righe.length > 0 && <IndicatoriDitta dati={dati} />}
+      {righe.length > 0 && (
+        <section aria-label={t("Contratti della ditta")} className="overflow-hidden rounded-xl border bg-card">
+          <h3 className="px-3 py-2.5 text-[13px] font-bold text-[color:var(--blu)] dark:text-white">{t("Contratti della ditta")}</h3>
+          <ContrattiDittaTabella onApri={(cid) => apri(cid, "panoramica")}
+            righe={[...righe].sort((a, b) => Number(b.contratto.stato === "attivo") - Number(a.contratto.stato === "attivo"))} />
+        </section>
+      )}
       <Card>
-        <CardHeader className="pb-3 max-sm:p-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+        <CardHeader className="p-3">
+          <CardTitle className="flex items-center gap-2 text-[13px] font-bold">
             {azioni.length
               ? (
                 <>
-                  <AlertCircle className="size-4 text-amber-700" />
+                  <AlertCircle className="size-4 text-orange-700 dark:text-orange-300" />
                   {t("Da verificare")} · {azioni.length}
                 </>
               )
@@ -139,14 +147,14 @@ export function QuadroDitta({ subId, apri, documenti, durc }: {
               )}
           </CardTitle>
         </CardHeader>
-        <CardContent className="pt-0 max-sm:px-3 max-sm:pb-3">
+        <CardContent className="px-3 pb-3 pt-0">
           {azioni.slice(0, tutte ? undefined : 3).map((a, i) => (
             <div
               key={i}
-              className="flex flex-wrap items-center justify-between gap-2 border-t py-3 last:pb-0"
+              className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
             >
               <div className="min-w-0 flex-1 basis-64">
-                <p className="text-sm font-medium">{a.titolo}</p>
+                <p className="text-[13px] font-medium">{a.titolo}</p>
                 <p className="break-words text-xs text-muted-foreground">
                   {a.nota}
                 </p>
@@ -154,7 +162,7 @@ export function QuadroDitta({ subId, apri, documenti, durc }: {
               <Button
                 variant="outline"
                 size="sm"
-                className="max-sm:w-full"
+                className="h-8 max-sm:w-full"
                 onClick={a.vai}
               >
                 {a.azione}

@@ -118,9 +118,8 @@ describe("le quantità si vedono", () => {
 describe("una fase senza lavorazioni", () => {
   it("si vede, e si misura da sé a percentuale", async () => {
     disegna([fase()]);
-    // Il nome compare due volte: nell'elenco delle fasi a sinistra e nella riga da misurare.
     expect(await screen.findByText("Senza lavorazioni: si misura a percentuale")).toBeInTheDocument();
-    expect(screen.getAllByText("03 - Opere murarie interne").length).toBeGreaterThan(1);
+    expect(screen.getByText("03 - Opere murarie interne")).toBeInTheDocument();
     expect(screen.getByLabelText("Percentuale raggiunta oggi di 03 - Opere murarie interne")).toBeInTheDocument();
   });
 

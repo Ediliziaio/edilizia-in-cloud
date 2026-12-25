@@ -46,6 +46,12 @@ describe("Rendiconto: l'IVA", () => {
     expect(t).not.toContain("Totale IVA esclusa");
   });
 
+  it("IVA allo 0%: è una scelta, non l'assenza di scelta, e il PDF la scrive", () => {
+    const d = rendiconto({ ivaRendiconto: { pct: 0, compresa: false } });
+    expect(totaliDocumento(d)).toEqual({ imponibile: 256, iva: 0, totale: 256 });
+    expect(testo(creaPdfOperativo(d, azienda))).toMatch(/IVA 0%/i);
+  });
+
   it("IVA compresa: il totale è la somma delle righe, imponibile e IVA si ricavano all'indietro", () => {
     const d = rendiconto({ ivaRendiconto: { pct: 10, compresa: true } });
     expect(totaliDocumento(d)).toEqual({ imponibile: 232.73, iva: 23.27, totale: 256 });

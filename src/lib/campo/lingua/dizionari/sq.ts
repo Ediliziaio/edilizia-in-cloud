@@ -81147,5 +81147,17 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "Turnet u ruajtën si draft. Publiko nga Planifikimi.",
   "senza persone": "pa persona",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Shfaqen vetëm më të fundit: shkruaj për të gjetur të tjerat.",
+  "Quali voci mostrare": "Cilat zëra të shfaqen",
+  "Lavorate": "Të punuara",
+  "Come sono i prezzi": "Si janë çmimet",
+  "Vale per tutti i rendiconti della commessa.": "Vlen për të gjitha pasqyrat e punës.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "E shton fatura. Vlen për të gjitha pasqyrat e punës.",
+  "Senza nessuno": "Pa askënd",
+  "Quali fasi mostrare": "Cilat faza të shfaqen",
+  "Commessa e contratto": "Puna dhe kontrata",
+  "Contratti della ditta": "Kontratat e firmës",
+  "Già compresa": "Tashmë e përfshirë",
+  "Ore, mezzi e materiali del giorno": "Orët, mjetet dhe materialet e ditës",
+  "Carico, scarico, mezzo, DDT e km": "Ngarkim, shkarkim, mjet, fletëdërgesë dhe km",
 };
 export default dizionario;

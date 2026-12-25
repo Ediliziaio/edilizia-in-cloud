@@ -16,9 +16,9 @@ export function TipoRapportino({ tipo, onChange, trasporti, rendiconto, riquadri
   const gruppo = useId();
   const opzioni = [
     { valore: "lavori", nome: rendiconto ? t("Lavori") : t("Rapportino lavori"), titolo: t("Lavori"), Icona: Hammer,
-      testo: t("Lavori, ore, mezzi e materiali della giornata") },
+      testo: t("Ore, mezzi e materiali del giorno") },
     { valore: "trasporti", nome: rendiconto ? t("Solo trasporti") : t("Rapportino trasporti"), titolo: t("Solo trasporti"), Icona: Truck,
-      testo: trasporti ? t("Ogni giorno un viaggio: carico, scarico, mezzo, DDT, km") : t("Serve il permesso Costi o Acquisti") },
+      testo: trasporti ? t("Carico, scarico, mezzo, DDT e km") : t("Serve il permesso Costi o Acquisti") },
   ] as const;
   if (riquadri) return (
     <fieldset className="min-w-0">

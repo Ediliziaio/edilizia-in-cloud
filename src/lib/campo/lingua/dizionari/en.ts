@@ -80884,5 +80884,18 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "Shifts saved as a draft. Publish from Scheduling.",
   "senza persone": "no people",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Only the most recent are shown: type to find the others.",
+  "Quali voci mostrare": "Which items to show",
+  "Lavorate": "Worked on",
+  "Come sono i prezzi": "How prices are shown",
+  "Vale per tutti i rendiconti della commessa.": "Applies to all statements for this job.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "The invoice adds it. Applies to all statements for this job.",
+  "IVA {pct}%": "VAT {pct}%",
+  "Senza nessuno": "Nobody assigned",
+  "Quali fasi mostrare": "Which phases to show",
+  "Commessa e contratto": "Job and contract",
+  "Contratti della ditta": "Company contracts",
+  "Già compresa": "Already included",
+  "Ore, mezzi e materiali del giorno": "Hours, vehicles and materials for the day",
+  "Carico, scarico, mezzo, DDT e km": "Loading, unloading, vehicle, delivery note and km",
 };
 export default dizionario;

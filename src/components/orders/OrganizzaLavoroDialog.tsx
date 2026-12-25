@@ -11,6 +11,7 @@ import { selezionaLavorazione, type AmbitoLavoro } from "@/lib/orders/previsiona
 import type { AperturaSubappalto } from "./SubappaltoLavorazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { OrderWorkspaceNav } from "./OrderWorkspaceNav";
+import "./fasi-griglia.css";
 
 export type SezioneLavoro = "sottofasi" | "economia" | "chi" | "mezzi" | "materiali" | "note" | "subappalto" | "previsionale";
 export interface AperturaLavoro {
@@ -43,6 +44,7 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [testata, setTestata] = useState<HTMLDivElement | null>(null);
   const [cerca, setCerca] = useState("");
+  const [soloScoperte, setSoloScoperte] = useState(false);
   const [esteso, estendi] = useState(false);
   const [indice, mostraIndice] = useState(true);
   const [naviga, setNaviga] = useState(false);
@@ -64,6 +66,8 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
     setNaviga(false);
   };
   const q = cerca.trim().toLocaleLowerCase("it");
+  const nScoperte = scoperte?.size ?? 0;
+  const filtraScoperte = soloScoperte && nScoperte > 0 && !q;
   const gruppi = useMemo(() => {
     const voci = new Map<string, AmbitoLavoro[]>();
     for (const r of albero) {
@@ -77,8 +81,9 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
       const tutte = voci.get(fase.id) ?? [];
       const corrisponde = !q || fase.nome.toLocaleLowerCase("it").includes(q);
       return { fase, tutte, viste: corrisponde ? tutte : tutte.filter((v) => v.nome.toLocaleLowerCase("it").includes(q)), corrisponde };
-    }).filter(({ corrisponde, viste }) => corrisponde || viste.length > 0);
-  }, [albero, q]);
+    }).filter(({ corrisponde, viste }) => corrisponde || viste.length > 0)
+      .filter(({ fase }) => !filtraScoperte || scoperte?.has(fase.id));
+  }, [albero, q, filtraScoperte, scoperte]);
 
   const riga = (r: AmbitoLavoro, guida?: ReactNode) => (
     <div className={cn("flex min-w-0 items-center gap-2 rounded-lg px-2",
@@ -96,7 +101,7 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
         onClick={() => vai(r)}>
         <span className="line-clamp-2 break-words">{titoloAmbito(r)}</span>
       </button>
-      {scoperte?.has(r.id) && <span className="shrink-0 text-[11px] font-medium text-orange-700 dark:text-orange-300" title={t("Nessuna persona, squadra o ditta assegnata.")}>{t("nessuno")}</span>}
+      {scoperte?.has(r.id) && !filtraScoperte && <span className="shrink-0 text-[11px] font-medium text-orange-700 dark:text-orange-300" title={t("Nessuna persona, squadra o ditta assegnata.")}>{t("nessuno")}</span>}
     </div>
   );
   return (
@@ -125,6 +130,11 @@ export function OrganizzaLavoroDialog({ apertura, albero, sezioni, conteggi, sco
                 <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground sm:top-2" />
                 <Input type="search" className="h-9 pl-8 sm:h-8 md:text-[13px]" aria-label={t("Cerca fasi e voci")} placeholder={t("Cerca fase o voce")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
               </div>
+              {/* Con tante fasi la domanda è una: dove manca ancora qualcuno? */}
+              {nScoperte > 0 && <div role="group" aria-label={t("Quali fasi mostrare")} className="sal-viste mt-2">
+                {[false, true].map((solo) => <button key={String(solo)} type="button" className="flex-1" aria-pressed={!q && soloScoperte === solo}
+                  onClick={() => { setSoloScoperte(solo); setCerca(""); }}>{solo ? t("Senza nessuno") : t("Tutte")} <span>{solo ? nScoperte : albero.filter((r) => r.id === r.faseId).length}</span></button>)}
+              </div>}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3">
               {albero[0] && riga(albero[0], <Layers3 size={16} className="mx-1 shrink-0 text-muted-foreground" aria-hidden="true" />)}

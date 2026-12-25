@@ -335,10 +335,13 @@ it("rilegge il ricavo e il margine tornando dal rendiconto dopo avere cambiato l
 
   page.rerender(view("rendiconti"));
   fireEvent.click(await screen.findByText(/Massetto piano terra/));
-  const select = await screen.findByRole("combobox", { name: "IVA dei rendiconti di questa commessa" });
-  fireEvent.keyDown(select, { key: "ArrowDown" });
-  fireEvent.click(await screen.findByRole("option", { name: "IVA 22% compresa" }));
-  await waitFor(() => expect(select).toHaveTextContent("IVA 22% compresa"));
+  const iva = await screen.findByRole("group", { name: "IVA dei rendiconti di questa commessa" });
+  // Le aliquote stanno tutte in vista, zero compreso.
+  for (const pct of ["0%", "4%", "10%", "22%"]) expect(within(iva).getByRole("button", { name: pct })).toBeVisible();
+  await waitFor(() => expect(within(iva).getByRole("button", { name: "22%" })).toHaveAttribute("aria-pressed", "true"));
+  const nelPrezzo = screen.getByRole("button", { name: "Già compresa" });
+  fireEvent.click(nelPrezzo);
+  await waitFor(() => expect(nelPrezzo).toHaveAttribute("aria-pressed", "true"));
   expect(m.rpc).toHaveBeenCalledWith("rendiconto_iva_imposta", { p_order: "o", p_pct: 22, p_compresa: true });
 
   page.rerender(view("confronto"));

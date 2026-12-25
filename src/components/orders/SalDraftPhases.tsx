@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { createPortal } from "react-dom";
 import { Search, StickyNote, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
@@ -27,7 +28,12 @@ interface Props {
    * lavorazione. Vuota dove nessun rendiconto o rapportino ha ancora dichiarato niente.
    */
   periodo?: ReadonlyMap<string, PeriodoDaiMovimenti>;
+  /** Dove disegnare l'indice delle fasi: la colonna di sinistra della finestra. Senza, sta sopra la tabella. */
+  indice?: HTMLElement | null;
 }
+
+/** Lavorate: qualcosa è stato fatto e non era già tutto nel SAL prima. Da fare: ancora a zero. */
+type Vista = "lavorate" | "dafare" | "tutte";
 
 const amount = (v: SalDraftLine) => {
   const a = salNumber(v.importo_contrattuale), p = salNumber(v.percentuale_avanzamento);
@@ -52,7 +58,7 @@ const CON_CENTESIMI = { minimumFractionDigits: 2, maximumFractionDigits: 2, useG
 const VOCI_APERTE = 40;
 
 /** La stessa gerarchia del cantiere: fase → voci. I filtri cambiano solo la vista, mai il verbale. */
-export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll, onChange, onSubphaseChange, onRemove, periodo }: Props) {
+export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll, onChange, onSubphaseChange, onRemove, periodo, indice }: Props) {
   const t = useT();
   const fraseOltre = useFraseOltreContratto();
   const [selection, setSelection] = useState<string | null>(null);
@@ -67,15 +73,45 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
   const selected = lines.some((v, i) => keyOf(v, i) === selection) ? selection : null;
   const isUnchanged = (v: SalDraftLine) => !!v.fase_id && unchanged.has(v.fase_id);
   const conDettaglio = lines.some(v => !!v.sottofasi?.length);
-  const visible = lines.map((v, i) => ({ v, i, key: keyOf(v, i) })).filter(({ v, key }) => {
+  // In quale gruppo sta una riga. Quello che non si legge sta in tutti: non deve sparire dietro un filtro.
+  const gruppoDi = (testo: string, prima: number | null | undefined): Vista | null => {
+    const p = salNumber(testo);
+    if (p === null || p > 100) return null;
+    if (p === 0 && !prima) return "dafare";
+    return prima != null && prima >= 100 && p >= 100 ? "tutte" : "lavorate";
+  };
+  const gruppi = new Map<string, Vista | null>();
+  lines.forEach((v, i) => {
+    if (!v.sottofasi?.length) gruppi.set(keyOf(v, i), isUnchanged(v) ? "tutte" : gruppoDi(v.percentuale_avanzamento, percentualePrecedenteVoce(v, previous)));
+    v.sottofasi?.forEach((d, j) => gruppi.set(`${keyOf(v, i)}/${j}`, misurata(d) && quantitaIllegibile(d) ? null
+      : gruppoDi(d.percentuale_avanzamento, d.sottofase_id ? previous.perSottofase.get(d.sottofase_id) : undefined)));
+  });
+  const quante = (g: Vista) => g === "tutte" ? gruppi.size : [...gruppi.values()].filter(x => x === g || x === null).length;
+  const nelGruppo = (g: Vista) => new Set([...gruppi].filter(([, x]) => x === g || x === null).map(([k]) => k));
+  // Con un computo lungo si parte da quello che si è fatto davvero. Le righe del gruppo si fissano quando lo si
+  // apre: una riga non sparisce da sotto le dita perché si è scritto un numero.
+  const [vista, setVista] = useState<Vista>(() => gruppi.size > VOCI_APERTE && quante("lavorate") > 0 ? "lavorate" : "tutte");
+  const [fissate, setFissate] = useState<ReadonlySet<string>>(() => nelGruppo(vista));
+  const mostraVista = (g: Vista) => {
+    setFissate(nelGruppo(g)); setVista(g); setSelection(null); setSearch(""); setExpansion({});
+    if (g === "tutte") onShowAll();
+  };
+  const filtrata = vista !== "tutte" && !selected && !search.trim();
+  const cercato = search.trim().toLocaleLowerCase("it");
+  const visible = lines.map((v, i) => {
+    const key = keyOf(v, i), tutte = (v.sottofasi ?? []).map((d, j) => ({ d, j }));
+    const nomeTrovato = !cercato || v.descrizione.toLocaleLowerCase("it").includes(cercato);
+    const voci = filtrata ? tutte.filter(({ j }) => fissate.has(`${key}/${j}`) || gruppi.get(`${key}/${j}`) === null)
+      : nomeTrovato ? tutte : tutte.filter(({ d }) => d.descrizione.toLocaleLowerCase("it").includes(cercato));
+    return { v, i, key, voci, nomeTrovato };
+  }).filter(({ v, key, voci, nomeTrovato }) => {
     if (selected && key !== selected) return false;
+    if (filtrata) return voci.length > 0 || (!v.sottofasi?.length && (fissate.has(key) || gruppi.get(key) === null)) || daCorreggere(v);
     if (!selected && !showAll && isUnchanged(v)) return false;
-    const text = [v.descrizione, ...(v.sottofasi ?? []).map(d => d.descrizione)].join(" ").toLocaleLowerCase("it");
-    return text.includes(search.trim().toLocaleLowerCase("it"));
+    return nomeTrovato || voci.length > 0;
   });
 
-  return <div className="sal-phase-workspace">
-    <nav aria-label={t("Fasi del verbale")} className="sal-phase-nav" data-single={lines.length === 1}>
+  const elencoFasi = <nav aria-label={t("Fasi del verbale")} className="sal-phase-nav" data-single={lines.length === 1}>
       <button type="button" aria-pressed={!selected} onClick={() => { setSelection(null); setSearch(""); onShowAll(); }} className="sal-phase-nav-all">{t("Tutte le fasi")} <span>{lines.length}</span></button>
       <div className="sal-phase-nav-list">
       {lines.map((v, i) => <button key={keyOf(v, i)} type="button" aria-pressed={selected === keyOf(v, i)} onClick={() => {
@@ -85,16 +121,24 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
         setExpansion(current => ({ ...current, [key]: true }));
       }} className="sal-phase-nav-item">
         <span title={v.descrizione}>{v.descrizione || t("Voce {n}", { n: i + 1 })}</span>
-        {/* Percentuale e importo stanno già nella tabella: qui solo quello che chiede attenzione. */}
-        {daCorreggere(v) ? <small className="sal-illegibile">{t("Da correggere")}</small> : isUnchanged(v) && <small>{t("Invariata")}</small>}
+        {/* L'importo sta già nella tabella: qui a che punto è la fase, o quello che chiede attenzione. */}
+        {daCorreggere(v) ? <small className="sal-illegibile">{t("Da correggere")}</small> : isUnchanged(v) ? <small>{t("Invariata")}</small>
+          : indice && <small>{virgola(Math.round(salNumber(v.percentuale_avanzamento) ?? 0))}%</small>}
       </button>)}
       </div>
-    </nav>
+    </nav>;
+
+  return <div className="sal-phase-workspace">
+    {indice ? createPortal(elencoFasi, indice) : elencoFasi}
     <div className="min-w-0 space-y-2">
       <div className="sal-phase-tools">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden /><Input aria-label={t("Cerca nelle fasi e nelle voci del SAL")} placeholder={t("Cerca una fase o una voce…")} className="h-9 pl-8" value={search} onChange={e => setSearch(e.target.value)} /></div>
-        {unchanged.size > 0 && !showAll && <Button type="button" size="sm" variant="outline" onClick={() => { setSelection(null); setSearch(""); onShowAll(); }}>{t("Mostra tutte le voci")}</Button>}
-        {conDettaglio && !selected && !search.trim() && lines.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => {
+        <div role="group" aria-label={t("Quali voci mostrare")} className="sal-viste">
+          {([["lavorate", t("Lavorate")], ["dafare", t("Da fare")], ["tutte", t("Tutte")]] as const).map(([g, nome]) => (
+            <button key={g} type="button" aria-pressed={vista === g && !selected && !cercato && (g !== "tutte" || showAll || !unchanged.size)} onClick={() => mostraVista(g)}>{nome} <span>{quante(g)}</span></button>
+          ))}
+        </div>
+        {conDettaglio && !selected && !filtrata && !search.trim() && lines.length > 1 && <Button type="button" size="sm" variant="ghost" onClick={() => {
           setExpansion({});
           setExpandAll(!expandAll);
         }}>{expandAll ? t("Chiudi le voci") : t("Apri le voci")}</Button>}
@@ -106,7 +150,7 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
           <caption className="sr-only">{t("Lavorazioni del verbale SAL: importi netti e avanzamento cumulativo")}</caption>
           <colgroup><col className="sal-col-name" /><col className="sal-col-quantity" />{confronto && <col className="sal-col-previous" />}<col className="sal-col-progress" /><col className="sal-col-money" /><col className="sal-col-money" /><col className="sal-col-action" /></colgroup>
           <thead><tr><th>{t("Fase / voce")}</th><th>{t("Quantità a oggi")}</th>{confronto && <th>{colonnaPrima}</th>}<th>{t("% a oggi")}</th><th className="text-right">{t("Contrattuale €")}</th><th className="text-right">{t("Eseguito €")}</th><th><span className="sr-only">{t("Azioni")}</span></th></tr></thead>
-          <tbody>{visible.map(({ v, i, key }) => {
+          <tbody>{visible.map(({ v, i, key, voci }) => {
             const nome = v.descrizione || t("Voce {n}", { n: i + 1 });
             const sottofasi = v.sottofasi ?? [];
             const before = percentualePrecedenteVoce(v, previous);
@@ -116,7 +160,7 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
             const importoSbagliato = !!v.importo_contrattuale.trim() && salNumber(v.importo_contrattuale) === null;
             // Una quantità che non si legge, o oltre il contratto, non resta nascosta in una fase chiusa.
             const daVedere = sottofasi.some(d => misurata(d) && (quantitaIllegibile(d) || !!quantitaOltreContratto(d)));
-            const open = sottofasi.length > 0 && (expansion[key] ?? (expandAll || daVedere || !!search.trim()));
+            const open = sottofasi.length > 0 && (expansion[key] ?? (expandAll || daVedere || filtrata || !!search.trim()));
             const notaAperta = noteAperte[key] ?? !!v.note;
             return <Fragment key={key}>
               <tr className="sal-phase-main">
@@ -142,7 +186,7 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
                   {lines.length > 1 && <Button type="button" size="icon" variant="ghost" title={t("Rimuovi voce {nome}", { nome: v.descrizione || i + 1 })} onClick={() => onRemove(i)} aria-label={t("Rimuovi voce {nome}", { nome: v.descrizione || i + 1 })} className="h-7 w-7 text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" aria-hidden /></Button>}
                 </div>}</td>
               </tr>
-              {open && sottofasi.map((d, j) => {
+              {open && voci.map(({ d, j }) => {
                   const previousPct = d.sottofase_id ? previous.perSottofase.get(d.sottofase_id) : undefined;
                   const previousQuantity = d.sottofase_id ? previous.quantitaPerSottofase?.get(d.sottofase_id) : undefined;
                   const measured = misurata(d);
@@ -173,7 +217,7 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
             </Fragment>;
           })}</tbody>
         </table>
-        {!visible.length && <div className="p-4 text-sm text-muted-foreground">{t("Nessuna voce in questa vista.")} <button type="button" className="underline" onClick={() => { setSearch(""); setSelection(null); onShowAll(); }}>{t("Mostra tutte le fasi")}</button></div>}
+        {!visible.length && <div className="p-4 text-sm text-muted-foreground">{t("Nessuna voce in questa vista.")} <button type="button" className="underline" onClick={() => { mostraVista("tutte"); }}>{t("Mostra tutte le fasi")}</button></div>}
       </div>
 
     </div>

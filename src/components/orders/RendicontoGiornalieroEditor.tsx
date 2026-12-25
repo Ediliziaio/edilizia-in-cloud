@@ -60,6 +60,9 @@ const RIGA_DAL_NUMERO: Record<CampoNumericoRiga, (n: number | null) => Partial<R
   maggiorazione_pct: (n) => ({ maggiorazione_pct: n ?? 0 }),
 };
 
+/** Un pulsante di una scelta a segmenti: quello premuto è bianco, come nel rapportino. */
+const SEGMENTO = "h-8 rounded-md px-1.5 text-[13px] font-medium text-muted-foreground tabular-nums disabled:cursor-default aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm";
+
 /** La riga di un viaggio appena aggiunto: prezzo da scrivere, i campi del viaggio pronti. */
 function rigaViaggioNuova(descrizione: string): RigaRendiconto {
   return {
@@ -162,6 +165,16 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
       return (data as { modalita_lavoro?: string | null } | null)?.modalita_lavoro ?? "semplice";
     },
   });
+  // Di quale lavoro è il foglio, come in testa al rapportino. Se non si legge, la finestra funziona uguale.
+  const intestazione = useQuery({
+    queryKey: ["rendiconto-giornaliero-intestazione", orderId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("orders").select("order_code, description").eq("id", orderId).maybeSingle();
+      if (error) throw error;
+      return data as { order_code?: string | null; description?: string | null } | null;
+    },
+  });
+  const commessaTesto = [intestazione.data?.order_code, intestazione.data?.description].filter(Boolean).join(" · ");
   const sulComputo = siMisuraSulComputo(commessa.data);
   const lavorazioniComputo = useQuery({
     queryKey: ["avanzamento-del-giorno-voci", orderId],
@@ -240,7 +253,10 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
     staleTime: 60_000,
     queryFn: () => leggiIvaRendiconto(orderId),
   });
-  const iva = ivaCommessa.data ?? null;
+  // Appena si tocca un'aliquota si vede già quella, coi conti rifatti; se il server rifiuta torna com'era.
+  const [ivaScelta, setIvaScelta] = useState<{ pct: number | null; compresa: boolean } | null>(null);
+  const ivaSalvata = ivaCommessa.data ?? null;
+  const iva = useMemo(() => ivaScelta && !ivaSalvata?.inversione ? { inversione: false, iva_pct: ivaScelta.pct, iva_compresa: ivaScelta.compresa } : ivaSalvata, [ivaScelta, ivaSalvata]);
   const totale = useMemo(() => righe.reduce((s, r) => s + importoRiga(r), 0), [righe]);
   // Quello che il committente legge: somma delle righe, poi la scelta dell'IVA della commessa.
   const conIva = useMemo(() => totaleConIva(totale, iva), [totale, iva]);
@@ -330,6 +346,8 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   const errore = (e: unknown) => toast.error(messaggioErrore(e, tr("Operazione non riuscita")));
   const cambiaIva = useMutation({
     mutationFn: ({ pct, compresa }: { pct: number | null; compresa: boolean }) => salvaIvaRendiconto(orderId, pct, compresa),
+    onMutate: setIvaScelta,
+    onSettled: () => setIvaScelta(null),
     onSuccess: (nuova) => {
       qc.setQueryData(["rendiconto-iva", orderId], nuova);
       void qc.invalidateQueries({ queryKey: ["rendiconti-giornalieri", orderId] });
@@ -581,6 +599,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
         {lettura.isLoading ? <p className="flex-1 py-6 text-center text-sm text-muted-foreground">{tr("Caricamento…")}</p> : (
           <section ref={sezione} aria-label={tr("Rendiconto del giorno")} className="md:grid md:min-h-0 md:flex-1 md:grid-cols-[310px_minmax(0,1fr)]">
             <aside className="min-w-0 space-y-4 border-b bg-muted/30 p-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-5">
+            {commessaTesto && <h3 className="truncate text-[13px] font-bold text-[color:var(--blu)] dark:text-white" title={commessaTesto}>{commessaTesto}</h3>}
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Giorno")}
                 <Input type="date" aria-label={tr("Data")} className="h-9 w-40 text-foreground" value={data} disabled={!modificabile} onChange={(e) => setData(e.target.value)} />
@@ -609,25 +628,29 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 onChange={(e) => setLavori(e.target.value)} placeholder={tr("Cosa si è fatto, per il committente")} />
             </label>
 
-            <div className="space-y-1.5">
+            <div className="grid gap-1 text-xs text-muted-foreground">{tr("IVA")}
                 {/* La scelta vale per tutti i rendiconti della commessa: lo dice l'etichetta. */}
                 {iva?.inversione ? (
                   <span className="text-xs text-muted-foreground">{tr("Inversione contabile: fattura senza IVA")}</span>
                 ) : (
-                  <OfficeSelect
-                    label={tr("IVA dei rendiconti di questa commessa")}
-                    className="h-9 w-full text-[13px]"
-                    value={iva?.iva_pct == null ? "" : `${iva.iva_compresa ? "c" : "a"}${iva.iva_pct}`}
-                    disabled={!puoModificare || cambiaIva.isPending}
-                    placeholder={tr("IVA esclusa")}
-                    onValueChange={(v) => cambiaIva.mutate(v === "-"
-                      ? { pct: null, compresa: false }
-                      : { pct: Number(v.slice(1)), compresa: v.startsWith("c") })}
-                    options={[
-                      { value: "-", label: tr("IVA esclusa (la mette la fattura)") },
-                      ...[22, 10, 4].map((p) => ({ value: `a${p}`, label: tr("+ IVA {pct}%", { pct: p }), group: tr("IVA aggiunta al totale") })),
-                      ...[22, 10, 4].map((p) => ({ value: `c${p}`, label: tr("IVA {pct}% compresa", { pct: p }), group: tr("Prezzi che la comprendono già") })),
-                    ]} />
+                  <>
+                    <div role="group" aria-label={tr("IVA dei rendiconti di questa commessa")} className="flex rounded-lg bg-muted p-0.5">
+                      {[null, 0, 4, 10, 22].map((p) => (
+                        <button key={p ?? "esclusa"} type="button" aria-pressed={(iva?.iva_pct ?? null) === p} disabled={!puoModificare || cambiaIva.isPending}
+                          className={`${SEGMENTO} ${p === null ? "flex-[1.5]" : "flex-1"}`}
+                          onClick={() => cambiaIva.mutate({ pct: p, compresa: !!p && !!iva?.iva_compresa })}>{p === null ? tr("Esclusa") : `${p}%`}</button>
+                      ))}
+                    </div>
+                    {!!iva?.iva_pct && (
+                      <div role="group" aria-label={tr("Come sono i prezzi")} className="flex rounded-lg bg-muted p-0.5">
+                        {[false, true].map((c) => (
+                          <button key={String(c)} type="button" aria-pressed={iva.iva_compresa === c} disabled={!puoModificare || cambiaIva.isPending}
+                            className={`${SEGMENTO} flex-1`} onClick={() => cambiaIva.mutate({ pct: iva.iva_pct, compresa: c })}>{c ? tr("Già compresa") : tr("Da aggiungere")}</button>
+                        ))}
+                      </div>
+                    )}
+                    <span className="text-[11px]">{iva?.iva_pct == null ? tr("La mette la fattura. Vale per tutti i rendiconti della commessa.") : tr("Vale per tutti i rendiconti della commessa.")}</span>
+                  </>
                 )}
             </div>
             <label className="grid gap-1 text-xs text-muted-foreground">{tr("Note (facoltative)")}
@@ -639,9 +662,9 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                   .filter((x) => x.n > 0).map(({ c, somma }) => (
                     <div key={c.valore} className="flex justify-between gap-2"><dt className="text-muted-foreground">{tr(c.valore === "mezzo" ? "Mezzi e attrezzature" : c.titolo)}</dt><dd className="tabular-nums">{formatCurrency(somma)}</dd></div>
                   ))}
-                {conIva.iva > 0 && <>
+                {iva?.iva_pct != null && !iva.inversione && <>
                   <div className="flex justify-between gap-2 border-t pt-1"><dt className="text-muted-foreground">{tr("Imponibile")}</dt><dd className="tabular-nums">{formatCurrency(conIva.imponibile)}</dd></div>
-                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{tr("IVA")}</dt><dd className="tabular-nums">{formatCurrency(conIva.iva)}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{tr("IVA {pct}%", { pct: iva.iva_pct })}</dt><dd className="tabular-nums">{formatCurrency(conIva.iva)}</dd></div>
                 </>}
               </dl>
             )}
@@ -657,7 +680,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                     <div className="overflow-hidden rounded-lg border">
                     <div aria-hidden className="flex items-center gap-2 border-b bg-muted/60 px-2 py-1.5 text-xs font-medium text-muted-foreground max-md:hidden">
                       <span className="flex-1">{tr("Voce")}</span><span className="w-20 text-right">{tr("Quantità")}</span><span className="w-[4.75rem]">{tr("Unità")}</span>
-                      <span className="w-24 text-right">{tr("Prezzo")}</span><span className="w-24 text-right">{tr("Importo")}</span>{modificabile && <span className="w-40" />}
+                      <span className="w-24 text-right">{tr("Prezzo")}</span><span className="w-24 text-right">{tr("Importo")}</span>{modificabile && <span className="w-14" />}
                     </div>
                     <ul aria-label={tr(c.titolo)} className="divide-y">
                       {dentro.map((r) => {
@@ -676,7 +699,16 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                 ? <span className="block truncate text-sm">{r.descrizione}</span>
                                 : <Input aria-label={tr("Descrizione")} className="h-7 text-sm" value={r.descrizione} disabled={!modificabile}
                                     onChange={(e) => aggiorna(r.chiave, { descrizione: e.target.value })} />}
-                              <span className="block text-[11px]">{fonteRiga(r)}</span>
+                              <span className="flex flex-wrap items-center gap-x-2 text-[11px]">{fonteRiga(r)}
+                                {mostraStraord ? (
+                                  <span className="flex items-center gap-1 text-muted-foreground">
+                                    {campoNumero(r, "maggiorazione_pct", tr("Maggiorazione straordinario %"), "w-14")}{tr("% straord.")}
+                                  </span>
+                                ) : modificabile && c.valore === "manodopera" && (
+                                  <button type="button" className="text-muted-foreground underline-offset-2 hover:underline"
+                                    onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
+                                )}
+                              </span>
                               {duplicati.has(r.chiave) && <span className="text-xs font-medium text-amber-700">{tr("Possibile duplicato")}</span>}
                               {r.categoria === "materiale" && companyId && (
                                 <PrelievoRendiconto riga={r} azienda={companyId} confermato={stato === "confermato"}
@@ -698,22 +730,13 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                                   onChange={(e) => aggiorna(r.chiave, { unita: e.target.value })} />}
                             {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-24")}
                             <span className="w-24 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
-                            <span className="flex items-center justify-end gap-1.5 max-md:ml-auto md:w-40">
-                            {mostraStraord && (
-                              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                                {campoNumero(r, "maggiorazione_pct", tr("Maggiorazione straordinario %"), "w-14")}{tr("% straord.")}
-                              </span>
-                            )}
+                            <span className="flex items-center justify-end gap-1.5 max-md:ml-auto md:w-14">
                             {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
                               <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}
                                 applica={(n, pct) => aggiorna(r.chiave, {
                                   prezzo_unitario: n, prezzo_a_mano: true, prezzo_fonte: "manuale",
                                   ...(pct && r.prezzo_unitario ? {note: notaSconto(r.note, r.prezzo_unitario, pct, n)} : {}),
                                 })} />
-                            )}
-                            {modificabile && c.valore === "manodopera" && !mostraStraord && (
-                              <button type="button" className="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
-                                onClick={() => setConStraord((x) => new Set(x).add(r.chiave))}>{tr("+% straord.")}</button>
                             )}
                             {modificabile && (
                               <button type="button" aria-label={tr("Togli la riga")} className="text-muted-foreground hover:text-rose-600"

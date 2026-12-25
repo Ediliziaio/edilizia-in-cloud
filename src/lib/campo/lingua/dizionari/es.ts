@@ -80884,5 +80884,18 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "Turnos guardados en borrador. Publica desde Planificación.",
   "senza persone": "sin personas",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribe para encontrar los demás.",
+  "Quali voci mostrare": "Qué partidas mostrar",
+  "Lavorate": "Trabajadas",
+  "Come sono i prezzi": "Cómo son los precios",
+  "Vale per tutti i rendiconti della commessa.": "Vale para todas las liquidaciones de la obra.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "La añade la factura. Vale para todas las liquidaciones de la obra.",
+  "IVA {pct}%": "IVA {pct}%",
+  "Senza nessuno": "Sin nadie",
+  "Quali fasi mostrare": "Qué fases mostrar",
+  "Commessa e contratto": "Obra y contrato",
+  "Contratti della ditta": "Contratos de la empresa",
+  "Già compresa": "Ya incluido",
+  "Ore, mezzi e materiali del giorno": "Horas, vehículos y materiales del día",
+  "Carico, scarico, mezzo, DDT e km": "Carga, descarga, vehículo, albarán y km",
 };
 export default dizionario;

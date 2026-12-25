@@ -81167,5 +81167,17 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "Ture salvate ca schiță. Publică din Programare.",
   "senza persone": "fără persoane",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Vezi doar cele mai recente: scrie ca să le găsești pe celelalte.",
+  "Quali voci mostrare": "Ce articole să fie afișate",
+  "Lavorate": "Lucrate",
+  "Come sono i prezzi": "Cum sunt prețurile",
+  "Vale per tutti i rendiconti della commessa.": "Valabil pentru toate situațiile lucrării.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "O adaugă factura. Valabil pentru toate situațiile lucrării.",
+  "Senza nessuno": "Fără nimeni",
+  "Quali fasi mostrare": "Ce faze să fie afișate",
+  "Commessa e contratto": "Lucrare și contract",
+  "Contratti della ditta": "Contractele firmei",
+  "Già compresa": "Deja inclus",
+  "Ore, mezzi e materiali del giorno": "Orele, vehiculele și materialele zilei",
+  "Carico, scarico, mezzo, DDT e km": "Încărcare, descărcare, vehicul, aviz și km",
 };
 export default dizionario;

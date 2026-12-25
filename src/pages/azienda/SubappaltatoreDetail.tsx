@@ -23,6 +23,7 @@ import { SubcontractorSupplierLink } from "@/components/suppliers/SubcontractorS
 import { FattureDebitiSubappaltatore } from "@/components/suppliers/FattureDebitiSubappaltatore";
 import { usePermissions } from "@/hooks/usePermissions";
 import { QuadroDitta } from "@/components/subappaltatori/QuadroDitta";
+import { ScegliContrattoDitta } from "@/components/subappaltatori/ContrattiDittaTabella";
 import { riepilogoContratto } from "@/lib/subappaltatori/riconciliazioneContratto";
 import { euroSub } from "@/lib/subappaltatori/lavoriMisure";
 import { differenceInCalendarDays } from "date-fns";
@@ -110,12 +111,12 @@ function DurcBadge({ scadenza, hasDoc }: { scadenza: string | null; hasDoc?: boo
     // del tutto assente. Prima mostrava sempre "DURC mancante" → confondeva quando
     // il file DURC c'era (es. import massivo) ma la scadenza non era stata salvata.
     return hasDoc
-      ? <Badge className="bg-amber-500 text-white">{t("DURC · scadenza mancante")}</Badge>
+      ? <Badge className="bg-orange-500 text-white">{t("DURC · scadenza mancante")}</Badge>
       : <Badge variant="outline">{t("DURC assente")}</Badge>;
   }
   const daysLeft = differenceInCalendarDays(parseISO(scadenza), new Date());
   if (daysLeft < 0) return <Badge className="bg-red-600 text-white">{t("DURC scaduto")}</Badge>;
-  if (daysLeft <= 30) return <Badge className="bg-yellow-500 text-white">{t("DURC {daysLeft}gg", { daysLeft: String(daysLeft ?? "") })}</Badge>;
+  if (daysLeft <= 30) return <Badge className="bg-orange-500 text-white">{t("DURC {daysLeft}gg", { daysLeft: String(daysLeft ?? "") })}</Badge>;
   return <Badge className="bg-green-600 text-white">{t("DURC") + " · " + format(parseISO(scadenza),"dd/MM/yyyy")}</Badge>;
 }
 
@@ -943,6 +944,7 @@ export default function SubappaltatoreDetail() {
   const telefono=String(sub.telefono??"").replace(/[^0-9+]/g,"").replace(/^00/,"+");
   const wa=/^\+[1-9]\d{7,14}$/.test(telefono)?telefono.slice(1):/^3\d{8,9}$/.test(telefono)?"39"+telefono:null;
   const economico=permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts;
+  const contrattoDaScegliere=!contratto&&contratti.length>1&&!contrattoSelId&&["sal","ritenute"].includes(vistaContabilita);
   return (
     <div className={`${schedaCommessa ? 'space-y-3' : 'space-y-4'} max-sm:space-y-3`}>
       {/* Da telefono la testata è quella di tutte le pagine; dentro la commessa resta il titolo piccolo. */}
@@ -953,19 +955,19 @@ export default function SubappaltatoreDetail() {
           ...(sub.telefono ? [{ etichetta: t("Chiama"), icona: Phone, href: `tel:${sub.telefono}` }] : []),
           { etichetta: t("Documenti e sicurezza"), icona: FileText, onSelect: () => setTabAttiva("documenti") },
         ]}
-        azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 ${schedaCommessa ? 'py-3' : 'py-5'} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
+        azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 py-3 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between max-sm:gap-2">
           <div className="flex min-w-0 items-start gap-3">
         {!schedaCommessa && <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>
           <ArrowLeft className="h-5 w-5" />
         </Button>}
         <div className="flex-1 min-w-0">
-              <h1 className={`${schedaCommessa ? 'text-lg' : 'text-xl sm:text-2xl'} font-bold break-words max-sm:text-lg max-sm:leading-tight`}>{sub.ragione_sociale}</h1>
+              <h1 className={`${schedaCommessa ? 'text-lg' : 'text-xl'} font-bold break-words max-sm:text-lg max-sm:leading-tight`}>{sub.ragione_sociale}</h1>
               <p className="text-sm text-muted-foreground max-sm:text-xs">{sub.tipo_lavori ?? t("Subappaltatore")}</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="text-sm font-medium underline-offset-4 hover:underline" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-amber-100 text-amber-950 hover:bg-amber-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button>
+            <button type="button" className="text-sm font-medium underline-offset-4 hover:underline" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-orange-100 text-orange-950 hover:bg-orange-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button>
             {/* «Collega app cantiere» qui non c'è più: era lo stesso bottone del
                 riquadro «Account app cantiere» in Anagrafica, dove si spiega cosa fa. */}
             {sub.telefono && (
@@ -984,7 +986,7 @@ export default function SubappaltatoreDetail() {
       <Tabs value={tabAttiva === 'contratto' ? 'lavori' : tabAttiva} onValueChange={setTabAttiva} activationMode="manual" className={schermoTelefono && !schedaCommessa ? "eic-workspace" : undefined}>
         <PercorsiSubappaltatore mostraListino={!!permessi.canViewCosts} barra={schermoTelefono && !schedaCommessa ? { aperta: tabAttiva === 'contratto' ? 'lavori' : tabAttiva, onCambia: setTabAttiva } : undefined} />
         {schermoTelefono && !schedaCommessa && <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{sub.tipo_lavori ?? t("Subappaltatore")}
-          <button type="button" className="inline-flex min-h-10 items-center" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-amber-100 text-amber-950 hover:bg-amber-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button></p>}
+          <button type="button" className="inline-flex min-h-10 items-center" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-orange-100 text-orange-950 hover:bg-orange-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button></p>}
         {prezziPendenti && tabAttiva!=="listino" && <Button variant="outline" onClick={()=>setTabAttiva("listino")}>{t("Prezzi non salvati · Torna al listino")}</Button>}
 
         {/* ─── Tab 1: Anagrafica ─────────────────────────────────────────────── */}
@@ -995,10 +997,14 @@ export default function SubappaltatoreDetail() {
             {permessi.canViewSicurezzaCantiere && <Button size="sm" variant="outline" onClick={()=>setTabAttiva("operai")}><HardHat className="mr-1 size-4"/>{t("Pianifica squadra")}</Button>}
             {economico && <Button size="sm" variant="outline" onClick={()=>cambia("contabilita",contratto?.id??null,"fatture")}><FileText className="mr-1 size-4"/>{t("Controlla fatture")}</Button>}
           </div>
+          {/* Sul computer: contratti e cose da sistemare a sinistra, chi è la ditta a destra. */}
+          <div className={economico ? "grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px] [&>*]:min-w-0" : "space-y-4"}>
+          <div className="space-y-4 empty:hidden">
           {economico&&<QuadroDitta key={id} subId={id!} durc={notaDurc} documenti={()=>setTabAttiva("documenti")} apri={(cid,dest)=>{setSezione(dest);setContrattoDaAprire(cid);cambia("contratto",cid)}}/>}
           {permessi.canViewSicurezzaCantiere && id && <ScadenzeFascicoloDitta companyId={companyId} subId={id}
             apri={doc=>{setDocumentoMirato(doc);cambia("documenti")}}/>}
-          <div className="grid items-start gap-4 xl:grid-cols-2 [&>*]:min-w-0">
+          </div>
+          <div className={`grid items-start gap-4 [&>*]:min-w-0 ${economico ? "" : "xl:grid-cols-2"}`}>
           <Card>
             <CardHeader className="pb-3 max-sm:p-3">
               <CardTitle className="text-base flex items-center gap-2">
@@ -1006,7 +1012,7 @@ export default function SubappaltatoreDetail() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 max-sm:space-y-2 max-sm:p-3">
-              <div className="rounded-lg border bg-slate-50 p-3 max-sm:px-2.5 max-sm:py-2">
+              <div className="rounded-lg border bg-muted/40 p-3 max-sm:px-2.5 max-sm:py-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between">
                   <div className="min-w-0">
                     <p className="text-sm font-medium max-sm:text-[13px]">{hasAppCantiere ? t("Account app cantiere") : <><span className="sm:hidden">{t("App cantiere non collegata")}</span><span className="max-sm:hidden">{t("Account app cantiere")}</span></>}</p>
@@ -1036,7 +1042,7 @@ export default function SubappaltatoreDetail() {
                   )}
                 </div>
               </div>
-              <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              <dl className={`grid gap-x-4 gap-y-2 sm:grid-cols-2 ${economico ? "xl:grid-cols-1" : ""}`}>
                 {[
                   { label: t("Partita IVA"), value: sub.piva },
                   { label: t("Codice fiscale"), value: sub.codice_fiscale },
@@ -1082,6 +1088,7 @@ export default function SubappaltatoreDetail() {
           </Card>
 
           <IncarichiCantiere key={`${companyId}:${id}`} companyId={companyId} subId={id!} />
+          </div>
           </div>
         </TabsContent>
         <TabsContent value="operai" className="mt-4">
@@ -1261,7 +1268,7 @@ export default function SubappaltatoreDetail() {
         {/* ─── Tab 3: SAL Ricevuti ────────────────────────────────────────────── */}
         <TabsContent value="contabilita" className="space-y-4 mt-4 max-sm:mt-3 max-sm:space-y-3">
           {!contratto&&!caricoContratti&&contrattoSelId&&["sal","ritenute"].includes(vistaContabilita)&&<p role="alert">{t("Contratto non disponibile. Scegli un contratto della ditta.")}</p>}
-          {contratti.length>0&&vistaContabilita!=="fatture"&&vistaContabilita!=="mensili"&&(
+          {contratti.length>0&&!(contrattoDaScegliere&&economico)&&vistaContabilita!=="fatture"&&vistaContabilita!=="mensili"&&(
             <div className="grid items-center gap-4 rounded-xl border bg-card p-4 lg:grid-cols-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <div className="min-w-0 flex-1 basis-48"><SceltaContratto contratti={contratti} valore={contratto?.id??""} onCambia={setContrattoSelId}/></div>
@@ -1274,9 +1281,10 @@ export default function SubappaltatoreDetail() {
               </div>}
             </div>)}
           {erroreContratti&&vistaContabilita==="sal"&&<p role="alert">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p>}
-          {!contratto&&contratti.length>1&&!contrattoSelId&&["sal","ritenute"].includes(vistaContabilita)&&<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{t("Seleziona un contratto per consultare i suoi SAL e le ritenute.")}</p>}
+          {contrattoDaScegliere&&!economico&&<p role="status" className="rounded-lg bg-muted p-3 text-sm">{t("Seleziona un contratto per consultare i suoi SAL e le ritenute.")}</p>}
           <Tabs value={vistaContabilita} onValueChange={setVistaContabilita}>
             <TabsList className="h-auto flex-wrap"><TabsTrigger value="sal">{t("SAL e verbali")}</TabsTrigger><TabsTrigger value="fatture">{t("Fatture e pagamenti")}</TabsTrigger><TabsTrigger value="ritenute">{t("Ritenute")}</TabsTrigger>{permessi.canViewSubappaltatoriAmministrazione && <TabsTrigger value="mensili">{t("Documenti mensili")}</TabsTrigger>}</TabsList>
+            {contrattoDaScegliere&&economico&&<div className="mt-4"><ScegliContrattoDitta subId={id!} onApri={setContrattoSelId}/></div>}
             {permessi.canViewSubappaltatoriAmministrazione && <TabsContent value="mensili" className="mt-4">{caricoContratti ? <p className="text-sm text-muted-foreground">{t("Caricamento contratti…")}</p> : erroreContratti ? <p role="alert" className="text-sm text-destructive">{t("Contratti non disponibili.")} <Button variant="link" onClick={()=>void ricaricaContratti()}>{t("Riprova")}</Button></p> : <DocumentiMensiliSub key={`${companyId}:${id}`} companyId={companyId} subId={id!} contratti={contratti}/>}</TabsContent>}
             <TabsContent value="fatture" className="mt-4"><div className="mb-3 flex flex-wrap items-center gap-2 text-sm"><strong>{t("Fatture dell’intera ditta")}</strong>{!sub.piva&&!permessi.solaLettura&&<Button variant="outline" onClick={openAnagraficaDialog}>{t("Completa anagrafica")}</Button>}</div><FattureDebitiSubappaltatore subId={id!} partitaIva={sub.piva ?? null} /></TabsContent>
             <TabsContent value="sal" className="space-y-4 mt-4">

@@ -80884,5 +80884,18 @@ const dizionario: Dizionario = {
   "Turni salvati in bozza. Pubblica da Programmazione.": "تم حفظ المناوبات كمسودة. انشر من البرمجة.",
   "senza persone": "بدون أشخاص",
   "Vedi solo le più recenti: scrivi per trovare le altre.": "كيبانو غير الأخيرين: كتب باش تلقى الباقي.",
+  "Quali voci mostrare": "أشمن بنود يبانو",
+  "Lavorate": "تخدمو",
+  "Come sono i prezzi": "كيفاش الأثمنة",
+  "Vale per tutti i rendiconti della commessa.": "كتطبق على ݣاع كشوفات الورش.",
+  "La mette la fattura. Vale per tutti i rendiconti della commessa.": "الفاتورة هي اللي كتزيدها. كتطبق على ݣاع كشوفات الورش.",
+  "IVA {pct}%": "ضريبة {pct}%",
+  "Senza nessuno": "بلا حتى واحد",
+  "Quali fasi mostrare": "أشمن مراحل يبانو",
+  "Commessa e contratto": "الورش والعقد",
+  "Contratti della ditta": "عقود الشركة",
+  "Già compresa": "داخلة من قبل",
+  "Ore, mezzi e materiali del giorno": "سوايع ومعدات ومواد ديال النهار",
+  "Carico, scarico, mezzo, DDT e km": "شحن وتفريغ ومركبة وبون التسليم وكيلومترات",
 };
 export default dizionario;
