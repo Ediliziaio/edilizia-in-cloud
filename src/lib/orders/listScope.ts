@@ -18,7 +18,17 @@ export async function readOrderRowsById<T extends {id: string}>(
   readDetails: (ids: string[]) => PromiseLike<{data: T[] | null; error: unknown}>,
   signal?: AbortSignal,
 ): Promise<T[]> {
-  const ids = [...new Set((await readAllOrderRows(readIds)).map(row => row.id))];
+  const ids = (await readAllOrderRows(readIds)).map(row => row.id);
+  return readOrderDetails(ids, readDetails, signal);
+}
+
+/** Condivide il limite di due letture tra pagine, esportazioni e riepiloghi. */
+export async function readOrderDetails<T extends {id: string}>(
+  selected: string[],
+  readDetails: (ids: string[]) => PromiseLike<{data: T[] | null; error: unknown}>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const ids = [...new Set(selected)];
   const byId = new Map<string, T>();
   for (let offset = 0; offset < ids.length; offset += 100) {
     signal?.throwIfAborted();

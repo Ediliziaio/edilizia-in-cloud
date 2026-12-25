@@ -77,17 +77,17 @@ interface RispostaPagina<T> {
 
 /**
  * Legge TUTTE le righe di una query, a pagine. La prima risposta dice quante righe ci sono in tutto
- * (`count: "exact"`), le altre pagine si chiedono poche per volta. `leggi(da, a)` deve ordinare per una colonna
+ * (`count: "exact"`), le altre pagine si chiedono poche per volta. `leggi(da, a, opzioni)` deve passare le opzioni a select e ordinare per una colonna
  * stabile, altrimenti due pagine potrebbero ripetere o saltare delle righe.
  *
  * Se il server restituisce meno di mille righe per pagina (tetto più basso del solito) si usa la misura che ha
  * dimostrato di avere; se il totale non arriva, si va avanti finché una pagina non è incompleta.
  */
-export async function leggiTutteLeRighe<T>(leggi: (da: number, a: number) => PromiseLike<RispostaPagina<T>>): Promise<T[]> {
-  const prima = await leggi(0, RIGHE_PER_PAGINA - 1);
+export async function leggiTutteLeRighe<T>(leggi: (da: number, a: number, opzioni: { count?: "exact" }) => PromiseLike<RispostaPagina<T>>): Promise<T[]> {
+  const prima = await leggi(0, RIGHE_PER_PAGINA - 1, { count: "exact" });
   if (prima.error) throw prima.error;
   const righe: T[] = [...(prima.data ?? [])];
-  const pagina = (n: number, misura: number) => leggi(n * misura, (n + 1) * misura - 1);
+  const pagina = (n: number, misura: number) => leggi(n * misura, (n + 1) * misura - 1, {});
 
   if (prima.count == null) {
     let ultima = righe.length;
@@ -124,10 +124,10 @@ export async function leggiUsoTag(companyId: string): Promise<LetturaUsoTag> {
       RispostaPagina<RigaValoreContatti>
     >,
     leggiTutteLeRighe<{ id: string; tags: string[] | null }>(
-      (da, a) =>
+      (da, a, opzioni) =>
         supabase
           .from("marketing_opportunities")
-          .select("id, tags", { count: "exact" })
+          .select("id, tags", opzioni)
           .eq("company_id", companyId)
           .not("tags", "is", null)
           .order("id")

@@ -181,9 +181,9 @@ async function completaNomiClienti(companyId: string, rows: MarginalitaRow[]): P
   if (!rows.some((row) => !row.cliente_nome?.trim())) return rows;
   let data: { id: string; client_company: string | null; client_name: string | null }[];
   try {
-    data = await leggiTutteLeRighe((da, a) => supabase
+    data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
       .from("orders")
-      .select("id, client_company, client_name", { count: "exact" })
+      .select("id, client_company, client_name", opzioniPagina)
       .eq("company_id", companyId)
       .is("customer_id", null)
       .order("id").range(da, a));
@@ -345,9 +345,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   } = useQuery({
     queryKey: ["marginalita-costi-mezzi-stimati", companyId],
     queryFn: async () => {
-      return await leggiTutteLeRighe<VehicleEstimateRow>((da, a) => supabase
+      return await leggiTutteLeRighe<VehicleEstimateRow>((da, a, opzioniPagina) => supabase
         .from("v_ordine_costi_mezzi_stimati")
-        .select("order_id, costo_mezzi_stimato, mezzi_usati, giorni_mezzo, mezzi_senza_costo, dati_mezzi_visibili", { count: "exact" })
+        .select("order_id, costo_mezzi_stimato, mezzi_usati, giorni_mezzo, mezzi_senza_costo, dati_mezzi_visibili", opzioniPagina)
         .eq("company_id", companyId!)
         .order("order_id").range(da, a));
     },

@@ -56,6 +56,18 @@ describe("contaOpportunitaPerTag", () => {
 });
 
 describe("leggiTutteLeRighe", () => {
+  it("chiede il conteggio esatto una sola volta anche con un tetto ridotto", async () => {
+    const s = server(1250, { tetto: 500 });
+    const richieste: Array<{ count?: "exact" }> = [];
+    const righe = await leggiTutteLeRighe(async (da, a, opzioni) => {
+      richieste.push(opzioni);
+      const pagina = await s.leggi(da, a);
+      return { ...pagina, count: opzioni.count ? pagina.count : null };
+    });
+    expect(richieste).toEqual([{ count: "exact" }, {}, {}]);
+    expect(righe).toHaveLength(1250);
+  });
+
   it("2.500 righe sono tre pagine da mille", async () => {
     const s = server(2500);
     const righe = await leggiTutteLeRighe(s.leggi);

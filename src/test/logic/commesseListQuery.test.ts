@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from "vitest";
 const mock=vi.hoisted(()=>({from:vi.fn(),rpc:vi.fn(),calls:[] as Array<[string,...unknown[]]>,rows:[] as Array<{id:string;current_status_id:string;company_id:string}>,links:{} as Record<string,Array<Record<string,string>>>,error:null as Error|null,reverseDetails:false,hiddenDetails:[] as string[],detailsError:null as Error|null}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from:mock.from,rpc:mock.rpc}}));
-import {readOrdersPage,type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import {readOrdersPage,readOrdersPreview,type OrdersReaderFilters} from "@/lib/orders/listQuery";
 const filters:OrdersReaderFilters={companyId:"company-a",focusIds:null,paymentIds:null,salespersonFilter:"all",laborFilter:"all",supplierFilter:"all",sidebarFilters:{dateFrom:"",dateTo:"",createdFrom:"",createdTo:"",orderSearch:"",includeStatuses:[],excludeStatuses:[],paymentStatus:"all",amountMin:"",amountMax:"",salespersonId:"",laborIds:[]},customerFilter:"all",debouncedSearch:"",statusFilter:"all",supportStatusId:"support",lastStatusId:"done",hideCompleted:false,amountMin:"",amountMax:"",isYearCorrente:false,monthFilter:"all",currentYear:2026,hasSelectedYear:false,selectedYear:null,contractDateRange:{from:undefined,to:undefined},warehouseDateRange:{from:undefined,to:undefined},expectedDateRange:{from:undefined,to:undefined},sortField:"id",sortDir:"asc"};
 beforeEach(()=>{
   mock.rpc.mockReset().mockImplementation(async (_name:string,args:{p_company_id:string;p_ids:string[]})=>({data:args.p_ids.map(id=>({id})),error:null as null}));
@@ -9,7 +9,7 @@ beforeEach(()=>{
   mock.from.mockImplementation((table:string)=>{
     let rows:Array<Record<string,string>>=table==="orders"?[...mock.rows]:[...(mock.links[table]??[])],start=0,end=1000,projection="";
     const query={
-      select:vi.fn((columns:string)=>{projection=columns;mock.calls.push(["select",columns]);return query;}),
+      select:vi.fn((columns:string,options?:{count?:string})=>{if(options?.count)mock.calls.push(["count",options.count]);projection=columns;mock.calls.push(["select",columns]);return query;}),
       eq:vi.fn((key:string,value:string)=>{mock.calls.push(["eq",key,value]);rows=rows.filter(row=>row[key as keyof typeof row]===value);return query;}),
       is:vi.fn((key:string,value:unknown)=>{mock.calls.push(["is",key,value]);return query;}),
       in:vi.fn((key:string,ids:string[])=>{mock.calls.push(["in",key,ids]);rows=rows.filter(row=>ids.includes(row[key as keyof typeof row]));return query;}),
@@ -27,6 +27,31 @@ beforeEach(()=>{
   });
 });
 describe("Filtri prima della paginazione delle commesse",()=>{
+  it("calcola il totale solo per la pagina definitiva", async () => {
+    const preview = await readOrdersPreview(filters, 20);
+    expect(mock.calls.filter(([key]) => key === "count")).toEqual([]);
+    const page = await readOrdersPage(filters, 0, 19);
+    expect(preview).toEqual({ orders: page.orders });
+    expect(mock.calls.filter(([key]) => key === "count")).toEqual([["count", "exact"]]);
+  });
+
+  it("esclude le pipeline con una sola scansione degli ID anche oltre mille commesse", async () => {
+    mock.rows = Array.from({length: 1200}, (_, i) => ({...mock.rows[0], id: String(i)}));
+    const page = await readOrdersPage({...filters, excludeOrderIds: ["0", "501", "999"]}, 499, 518);
+    expect(page.totalCount).toBe(1197);
+    expect(page.orders.map(r => r.id)).toEqual(["500", ...Array.from({ length: 19 }, (_, i) => String(i + 502))]);
+    expect(mock.calls.filter(([key]) => key === "range")).toHaveLength(3);
+  });
+
+  it("non ripete la lettura dello stesso commerciale nei due pannelli", async () => {
+    mock.links.order_salespeople = [{ id: "link", salesperson_id: "s1", order_id: "043" }];
+    const page = await readOrdersPage({
+      ...filters, salespersonFilter: "s1", sidebarFilters: {...filters.sidebarFilters, salespersonId: "s1"},
+    }, 0, 19);
+    expect(page.orders.map(r => r.id)).toEqual(["043"]);
+    expect(mock.calls.filter(([op, key]) => op === "eq" && key === "salesperson_id")).toHaveLength(1);
+  });
+
   it("limita i join ai soli venti ID selezionati prima della lettura completa",async()=>{
     const result=await readOrdersPage(filters,20,39);
     expect(result.totalCount).toBe(65);
@@ -105,7 +130,7 @@ describe("Filtri prima della paginazione delle commesse",()=>{
     expect(result.totalCount).toBe(2);expect(result.orders.map(row=>row.id)).toEqual(["043","062"]);
   });
   it("non interroga altre commesse quando il filtro non ha corrispondenze",async()=>{
-    mock.from.mockClear();expect(await readOrdersPage({...filters,focusIds:[]},0,19)).toEqual({orders:[],totalCount:0});expect(mock.from).not.toHaveBeenCalled();
+    mock.from.mockClear();expect(await readOrdersPage({...filters,focusIds:[],supplierFilter:"supplier"},0,19)).toEqual({orders:[],totalCount:0});expect(mock.from).not.toHaveBeenCalled();
   });
   it("pipeline ed export usano gli stessi filtri, leggendo tutte le pagine",async()=>{
     const result=await readOrdersPage({...filters,sidebarFilters:{...filters.sidebarFilters,includeStatuses:["risk"]}},0,Infinity);

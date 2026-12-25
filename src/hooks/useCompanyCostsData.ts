@@ -83,9 +83,9 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const suppliersQuery = useQuery({
     queryKey: queryKeys.costs.suppliers(companyId),
     queryFn: async () => {
-      const data = await leggiTutteLeRighe((da, a) => supabase
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("suppliers")
-        .select("id, name, product_category, vat_rate", { count: "exact" })
+        .select("id, name, product_category, vat_rate", opzioniPagina)
         .eq("company_id", companyId!)
         .order("name").order("id").range(da, a));
       return data || [];
@@ -100,9 +100,9 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const orderItemsQuery = useQuery({
     queryKey: queryKeys.costs.orderItems(companyId),
     queryFn: async () => {
-      const data = await leggiTutteLeRighe((da, a) => supabase
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("order_items")
-        .select("id, name, quantity, purchase_price, status, payment_method, supplier_id, deposit_amount, deposit_expected_date, deposit_paid, deposit_paid_date, balance_amount, balance_paid, balance_paid_date, balance_expected_date, is_paid, paid_date, supplier:suppliers(name, vat_rate), order:orders!inner(id, order_code, company_id)", { count: "exact" })
+        .select("id, name, quantity, purchase_price, status, payment_method, supplier_id, deposit_amount, deposit_expected_date, deposit_paid, deposit_paid_date, balance_amount, balance_paid, balance_paid_date, balance_expected_date, is_paid, paid_date, supplier:suppliers(name, vat_rate), order:orders!inner(id, order_code, company_id)", opzioniPagina)
         .not("supplier_id", "is", null)
         .is("stock_item_id", null)
         .eq("order.company_id", companyId!)
@@ -133,16 +133,16 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
   const externalTeamsQuery = useQuery({
     queryKey: queryKeys.costs.externalTeams(companyId),
     queryFn: async () => {
-      const data = await leggiTutteLeRighe((da, a) => supabase
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("order_external_teams")
-        .select("id, total_cost, vat_rate, payment_date, is_paid, paid_date, external_team:external_teams(name), order:orders!inner(id, order_code, company_id)", { count: "exact" })
+        .select("id, total_cost, vat_rate, payment_date, is_paid, paid_date, external_team:external_teams(name), order:orders!inner(id, order_code, company_id)", opzioniPagina)
         .eq("order.company_id", companyId!)
         .is("order.deleted_at", null)
         .order("id").range(da, a));
       // La squadra che ha già il suo costo in elenco (collegato alla squadra) non si conta due volte.
-      const collegati = await leggiTutteLeRighe((da, a) => supabase
+      const collegati = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("company_costs")
-        .select("order_external_team_id", { count: "exact" })
+        .select("order_external_team_id", opzioniPagina)
         .eq("company_id", companyId!)
         .not("order_external_team_id", "is", null)
         .is("annullato_il", null)
@@ -261,9 +261,9 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     queryFn: async () => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => (supabase as any)
         .from("order_installments")
-        .select("order_id, type, amount, paid_date, is_paid, orders!inner(company_id)", { count: "exact" })
+        .select("order_id, type, amount, paid_date, is_paid, orders!inner(company_id)", opzioniPagina)
         .eq("orders.company_id", companyId!)
         .eq("is_paid", true)
         .not("paid_date", "is", null)
@@ -578,8 +578,8 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     queryKey: ["costs-andamento-base", companyId],
     queryFn: async () => {
       const mese=startOfMonth(new Date());
-      return leggiTutteLeRighe((da,a)=>supabase.from("company_costs")
-        .select("due_date, amount, cost_type, is_paid",{count:"exact"})
+      return leggiTutteLeRighe((da,a, opzioniPagina)=>supabase.from("company_costs")
+        .select("due_date, amount, cost_type, is_paid",opzioniPagina)
         .eq("company_id",companyId!).is("annullato_il",null)
         .gte("due_date",format(subMonths(mese,11),"yyyy-MM-dd"))
         .lt("due_date",format(addMonths(mese,1),"yyyy-MM-dd"))

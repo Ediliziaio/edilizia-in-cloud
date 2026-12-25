@@ -14,12 +14,12 @@ export function useRicorrenzeCosti(
     enabled: !!companyId && enabled,
     staleTime: 60000,
     queryFn: async () => {
-      const rows = await leggiTutteLeRighe((da, a) =>
+      const rows = await leggiTutteLeRighe((da, a, opzioniPagina) =>
         supabase
           .from("company_costs")
           .select(
             "id,name,amount,category,cost_type,recurrence,recurrence_auto,recurrence_end_date,due_date",
-            { count: "exact" },
+            opzioniPagina,
           )
           .eq("company_id", companyId!)
           .is("annullato_il", null)

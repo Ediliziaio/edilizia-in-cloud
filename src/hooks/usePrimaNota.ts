@@ -285,10 +285,10 @@ export function usePrimaNota(
    */
   const fetchAllForExport = async (): Promise<PrimaNotaEntry[]> => {
     if (!companyId) return [];
-    return leggiTutteLeRighe<PrimaNotaEntry>((da, a) => applyFilters(
+    return leggiTutteLeRighe<PrimaNotaEntry>((da, a, opzioniPagina) => applyFilters(
       supabase
         .from("prima_nota_entries")
-        .select(SELECT_PRIMA_NOTA, { count: "exact" })
+        .select(SELECT_PRIMA_NOTA, opzioniPagina)
         .eq("company_id", companyId)
     ).order("entry_date", { ascending: false }).order("created_at", { ascending: false })
       .order("id", { ascending: false }).range(da, a));

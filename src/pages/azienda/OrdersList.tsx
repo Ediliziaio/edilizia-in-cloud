@@ -11,7 +11,7 @@ import { OrderTrashConfirmDialog } from "@/components/orders/OrderTrashConfirmDi
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from '@/components/ui/alert-dialog';
 import {currentManagementScope, orderEconomicsRow, summarizeOrderEconomics, orderYear, previousOrderReasons, orderScopeGroupIds, type OrderScopeGroup} from "@/lib/orders/annualScope";
 import {TICKET_STATI_CHIUSI} from "@/types/tickets";
-import {readOrdersPage, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
+import {readOrdersPage, readOrdersPreview, soloQuesteCommesse, type OrdersReaderFilters} from "@/lib/orders/listQuery";
 import { parseOrderAdvancedFilters } from "@/lib/orders/advancedFilters";
 import { ordiniNelleFasi } from "@/lib/orders/filtriPipeline";
 import { useState, useMemo, useCallback, useEffect, useRef, Suspense } from "react";
@@ -551,9 +551,9 @@ function OrdersListInner() {
   const {data: primaPagina} = useQuery({
     queryKey: ["orders", effectiveCompany?.id, "prima-pagina", currentYear, pageSize, soloPrimoLivello],
     enabled: !!effectiveCompany?.id && puoAnticipareElenco && !ordersResult,
-    queryFn: ({ signal }) => withAbortableClientTimeout((readSignal) => readOrdersPage({
+    queryFn: ({ signal }) => withAbortableClientTimeout((readSignal) => readOrdersPreview({
       ...filtriLettura, isYearCorrente: false, hasSelectedYear: true, selectedYear: currentYear, periodIds: null,
-    }, 0, pageSize - 1, readSignal), "Prima pagina commesse", 12_000, signal),
+    }, pageSize, readSignal), "Prima pagina commesse", 12_000, signal),
     staleTime: 60_000,
     retry: false,
   });

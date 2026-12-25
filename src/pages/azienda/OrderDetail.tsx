@@ -602,9 +602,9 @@ function OrderDetailInner() {
       if (permissions.canViewCosts) campi.push("costo_interno");
       if (permissions.canViewCosts && permissions.canViewMargins) campi.push("margine");
       type RigaConSal = RigaPerTotali & { appalto_sal?: { stato?: string | null } | null };
-      const data = await leggiTutteLeRighe((da, a) => supabase
+      const data = await leggiTutteLeRighe((da, a, opzioniPagina) => supabase
         .from("appalto_rendiconto_righe")
-        .select(campi.join(","), { count: "exact" })
+        .select(campi.join(","), opzioniPagina)
         .eq("order_id", id!).eq("company_id", companyId!)
         .order("id").range(da, a).overrideTypes<RigaConSal[], { merge: false }>());
       /* Lo stato del rendiconto arriva annidato: lo appiattiamo qui, cosi' i
