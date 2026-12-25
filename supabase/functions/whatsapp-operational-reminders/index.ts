@@ -6,6 +6,9 @@ import { corsHeaders } from "../_shared/headers.ts";
 import { normalizeOperationalSettings } from "../whatsapp-ai-processor/settings.ts";
 import { chiamataInternaValida, rispostaNonAutorizzata } from "../_shared/chiamataInterna.ts";
 import { eRapportoCliente } from "../_shared/rapportoGiornaliero.ts";
+import { copertiDaRapportini } from "../_shared/todoOperaio.ts";
+import { pianoDelGiorno, squadreSenzaGiorno } from "../_shared/pianoDelGiorno.ts";
+import { serveConMetricheRapida } from "../_shared/withMetricsRapida.ts";
 
 interface ReminderRunBody {
   force?: boolean;
@@ -18,13 +21,8 @@ interface WaNumberRow {
   operational_settings: unknown;
 }
 
-interface AssignmentRow {
-  user_id: string;
-  order_id: string;
-  orders?: { order_code?: string | null; description?: string | null } | null;
-}
-
 interface EmployeeRow {
+  id: string;
   user_id: string | null;
   first_name: string | null;
   last_name: string | null;
@@ -67,11 +65,16 @@ function employeeName(employee: EmployeeRow) {
   return `${employee.first_name ?? ""} ${employee.last_name ?? ""}`.trim() || "ciao";
 }
 
-function orderLabel(order?: AssignmentRow["orders"]) {
-  return [order?.order_code, order?.description].filter(Boolean).join(" - ") || "il cantiere assegnato";
+interface RapportinoRow {
+  user_id: string | null;
+  order_id: string;
+  presenze: unknown;
+  ufficio_employee_id: string | null;
+  lavoro_completato: boolean | null;
+  firma_cliente_url: string | null;
 }
 
-Deno.serve(async (req) => {
+serveConMetricheRapida("whatsapp-operational-reminders", async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") {
     return new Response(JSON.stringify({ error: "method_not_allowed" }), {
@@ -123,70 +126,88 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    const { data: assignments, error: assignmentsError } = await supabase
-      .from("order_campo_assignments")
-      .select("user_id, order_id, orders(order_code, description)")
-      .eq("company_id", waNumber.company_id)
-      .or(`data_inizio.is.null,data_inizio.lte.${today}`)
-      .or(`data_fine_prevista.is.null,data_fine_prevista.gte.${today}`);
+    const { company_id } = waNumber;
 
-    if (assignmentsError) {
+    // Se sullo stesso numero è accesa la routine «Rapportino della sera», ci pensa lei: niente doppioni.
+    const { data: routineSera, error: routineError } = await supabase.from("bot_routine").select("id")
+      .eq("company_id", company_id).eq("wa_number_id", waNumber.id).eq("tipo", "rapportino_sera").eq("attiva", true).limit(1);
+    // Chi ha già mandato. Una lettura fallita non vuol dire «non l'ha mandato nessuno»: non si scrive a nessuno.
+    const { data: reports, error: reportsError } = await supabase
+      .from("campo_rapportini")
+      .select("user_id, order_id, presenze, ufficio_employee_id, lavoro_completato, firma_cliente_url")
+      .eq("company_id", company_id)
+      .eq("data_lavoro", today)
+      .is("annullato_at", null)
+      .in("stato", ["inviato", "approvato"]);
+    if (routineError || reportsError) {
       failed++;
-      details.push({ wa_number_id: waNumber.id, error: assignmentsError.message });
+      details.push({ wa_number_id: waNumber.id, error: (routineError ?? reportsError)?.message });
       continue;
     }
-
-    const assignmentRows = ((assignments ?? []) as unknown as AssignmentRow[])
-      .filter((a) => !!a.user_id && !!a.order_id);
-    const userIds = Array.from(new Set(assignmentRows.map((a) => a.user_id)));
-    if (userIds.length === 0) {
+    if (routineSera?.length) {
       skipped++;
       continue;
     }
 
-    const { data: employees } = await supabase
-      .from("employees")
-      .select("user_id, first_name, last_name, phone, phone_whatsapp")
-      .eq("company_id", waNumber.company_id)
-      .eq("is_active", true)
-      .in("user_id", userIds);
-
-    const employeeByUser = new Map(
-      ((employees ?? []) as EmployeeRow[])
-        .filter((e) => !!e.user_id)
-        .map((e) => [e.user_id as string, e]),
-    );
-
-    const { data: existingReports } = await supabase
-      .from("campo_rapportini")
-      .select("user_id, order_id, lavoro_completato, firma_cliente_url")
-      .eq("company_id", waNumber.company_id)
-      .eq("data_lavoro", today)
-      .in("user_id", userIds);
+    // Chi oggi è in cantiere: squadre delle fasi, squadre interne e assegnazioni dirette (25/12/2026).
+    // Prima si leggevano solo le assegnazioni dirette, e chi non ha l'account non riceveva mai niente.
+    const { lavoro, empById, empByUser, infoOrdine } = await pianoDelGiorno(supabase, { company_id }, today);
 
     // Un collaudo col cliente non vale come rapportino della giornata: il promemoria resta.
-    const alreadyDone = new Set(
-      ((existingReports ?? []) as Array<{ user_id: string; order_id: string; lavoro_completato?: boolean | null; firma_cliente_url?: string | null }>)
-        .filter((r) => !eRapportoCliente(r))
-        .map((r) => `${r.user_id}:${r.order_id}`),
-    );
+    // Il rapportino del capocantiere vale anche per la squadra che ha nelle presenze.
+    const copertiPerCantiere = new Map<string, Set<string>>();
+    const giornalieri = ((reports ?? []) as RapportinoRow[]).filter((x) => !eRapportoCliente(x));
+    for (const orderId of new Set(giornalieri.map((x) => x.order_id))) {
+      copertiPerCantiere.set(orderId, copertiDaRapportini(
+        giornalieri.filter((x) => x.order_id === orderId), (userId) => empByUser.get(userId)?.id ?? null,
+      ));
+    }
 
-    for (const assignment of assignmentRows) {
-      if (alreadyDone.has(`${assignment.user_id}:${assignment.order_id}`)) {
-        skipped++;
-        continue;
+    const daChiedere = new Map<string, Array<{ id: string; titolo: string }>>();
+    for (const [employeeId, perOrdine] of lavoro) {
+      daChiedere.set(employeeId, [...perOrdine.keys()].flatMap((id) => {
+        const info = infoOrdine.get(id);
+        return info && !copertiPerCantiere.get(id)?.has(employeeId) ? [{ id, titolo: info.titolo }] : [];
+      }));
+    }
+
+    // Chi è in squadra su una commessa ma senza un giorno preciso: si chiede solo nei feriali
+    // e solo se oggi non ha mandato nessun rapportino, perché non sappiamo su quale cantiere era.
+    const giornoSettimana = new Date(`${today}T12:00:00Z`).getUTCDay();
+    if (giornoSettimana >= 1 && giornoSettimana <= 5) {
+      const conRapportino = new Set([...copertiPerCantiere.values()].flatMap((x) => [...x]));
+      const altri = ([...empById.values()] as EmployeeRow[])
+        .filter((x) => !lavoro.has(x.id) && !conRapportino.has(x.id) && numeroWhatsAppOperativo(x.phone_whatsapp || x.phone))
+        .map((x) => x.id);
+      const senzaGiorno = await squadreSenzaGiorno(supabase, company_id, altri, today);
+      for (const [employeeId, ids] of senzaGiorno.cantieri) {
+        daChiedere.set(employeeId, ids.map((id) => ({ id, titolo: senzaGiorno.infoOrdine.get(id)!.titolo })));
       }
+    }
 
-      const employee = employeeByUser.get(assignment.user_id);
+    // Un messaggio a persona, con tutti i cantieri che mancano.
+    for (const [employeeId, mancanti] of daChiedere) {
+      const employee = empById.get(employeeId) as EmployeeRow | undefined;
       const phone = numeroWhatsAppOperativo(employee?.phone_whatsapp || employee?.phone);
-      if (!employee || !phone) {
+      if (!employee || !phone || mancanti.length === 0) {
         skipped++;
         continue;
       }
 
-      const mittente = await resolveIdentity(supabase, phone, waNumber.company_id);
-      if (!mittente.matched || mittente.user_id !== assignment.user_id || mittente.solaLettura ||
-          await modoPersona(supabase, waNumber.company_id, mittente.employee_id, mittente.user_id) !== "ruolo") {
+      // Il numero deve portare proprio a questa persona, con o senza account.
+      const userId = employee.user_id ?? null;
+      const mittente = await resolveIdentity(supabase, phone, company_id);
+      if (!mittente.matched || mittente.employee_id !== employeeId || mittente.user_id !== userId || mittente.solaLettura ||
+          await modoPersona(supabase, company_id, mittente.employee_id, mittente.user_id) !== "ruolo") {
+        skipped++;
+        continue;
+      }
+
+      // Già scritto oggi? Si guarda il telefono: senza account l'indice unico del registro non ferma i doppioni.
+      const { data: giaScritto, error: registroError } = await supabase.from("wa_operational_reminder_log").select("id")
+        .eq("company_id", company_id).eq("wa_number_id", waNumber.id).eq("reminder_date", today)
+        .eq("reminder_kind", "rapportino_daily").eq("phone", phone).limit(1);
+      if (registroError || giaScritto?.length) {
         skipped++;
         continue;
       }
@@ -194,10 +215,10 @@ Deno.serve(async (req) => {
       const { data: logRow, error: logError } = await supabase
         .from("wa_operational_reminder_log")
         .insert({
-          company_id: waNumber.company_id,
+          company_id,
           wa_number_id: waNumber.id,
-          employee_user_id: assignment.user_id,
-          order_id: assignment.order_id,
+          employee_user_id: userId,
+          order_id: mancanti[0].id,
           reminder_date: today,
           reminder_kind: "rapportino_daily",
           phone,
@@ -212,7 +233,10 @@ Deno.serve(async (req) => {
       }
 
       const message = [
-        `Ciao ${employeeName(employee)}, mi mandi il rapportino di oggi per ${orderLabel(assignment.orders)}?`,
+        // Con tanti cantieri l'elenco non aiuta: lo dice l'operaio dov'era.
+        mancanti.length <= 3
+          ? `Ciao ${employeeName(employee)}, mi mandi il rapportino di oggi per ${mancanti.map((c) => c.titolo).join(lavoro.has(employeeId) ? " e " : " o ")}?`
+          : `Ciao ${employeeName(employee)}, mi mandi il rapportino di oggi? Dimmi anche il cantiere.`,
         "Puoi rispondere con audio o testo: ore, lavori fatti, materiali usati, problemi e foto.",
         "Silvio lo prepara e lo collega alla commessa.",
       ].join("\n");
@@ -228,6 +252,8 @@ Deno.serve(async (req) => {
           company_id: waNumber.company_id,
           to: phone,
           text: message,
+          // Due giri sovrapposti non mandano due messaggi.
+          idempotency_key: `rapportino-daily:${waNumber.id}:${phone}:${today}`,
         }),
       });
 

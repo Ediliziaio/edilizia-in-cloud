@@ -58,4 +58,29 @@ describe("leggi_mia_giornata", () => {
     expect(r.ok).toBe(true);
     expect(r.data.rapportini).toEqual([]);
   });
+
+  it("chi non ha l'account ritrova il rapportino appena mandato, e solo il suo (25/12/2026)", async () => {
+    db.tabelle.orders = [{ id: "o1", company_id: C, order_code: "ORD-2026-001" }, { id: "o2", company_id: C, order_code: "ORD-2026-002" }];
+    const base = { company_id: C, user_id: null as string | null, source: "whatsapp", data_lavoro: oggi, ore_straordinario: "0.00", stato: "inviato", lavoro_completato: false, firma_cliente_url: null as string | null };
+    db.tabelle.campo_rapportini = [
+      { ...base, id: "mio", order_id: "o1", ore_lavorate: "8.00", presenze: [{ employee_id: "emp", ore: 8 }] },
+      { ...base, id: "suo", order_id: "o2", ore_lavorate: "6.00", presenze: [{ employee_id: "collega", ore: 6 }] },
+    ];
+    const r = await leggiMiaGiornata({ ...ctx, user_id: null, employee_id: "emp" } as ToolCtx, {}) as { ok: boolean; user_message?: string };
+    expect(r.ok).toBe(true);
+    expect(r.user_message).toContain("ORD-2026-001");
+    expect(r.user_message).toContain("inviato all'ufficio");
+    expect(r.user_message).not.toContain("ORD-2026-002");
+  });
+
+  it("una lettura fallita non diventa «non hai segnato niente»", async () => {
+    const vera = db.from.bind(db);
+    const guasta = { ...ctx, user_id: null, employee_id: "emp", supabase: { from: (t: string) => {
+      if (t !== "campo_rapportini") return vera(t);
+      const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => ok({ data: null, error: { message: "guasto" } }) };
+      for (const m of ["select", "eq", "is", "in", "gte", "order", "limit"]) q[m] = () => q;
+      return q;
+    } } } as unknown as ToolCtx;
+    expect(await leggiMiaGiornata(guasta, {})).toMatchObject({ ok: false, error: "rapportino_lookup_failed" });
+  });
 });
