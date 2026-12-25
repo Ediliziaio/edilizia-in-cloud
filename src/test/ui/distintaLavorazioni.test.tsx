@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DistintaLavorazioni } from "@/components/orders/DistintaLavorazioni";
 import type { Sottofase } from "@/lib/orders/sottofasi";
@@ -18,16 +18,69 @@ const voci = [
 const azioni = { onAssegna: vi.fn(), onSegna: vi.fn(), onAvanza: vi.fn(), onSegnaTutte: vi.fn(), onPianifica: vi.fn(), onPianificaTutte: vi.fn(), onDateFase: vi.fn(), onDalleVoci: vi.fn(), onAggiungi: vi.fn(), onRinomina: vi.fn(), onElimina: vi.fn(), onRiordina: vi.fn(), onApriScheda: vi.fn() };
 const iva = { aliquota: 10, valore_commessa: 1000, debito_fatturato: 0, imponibile_fatturato: 0, fatture_emesse: 0, debito_previsto: 100, debito_da_fatturare: 100, split_payment: 0, credito_fatture: 30, imponibile_acquisti: 300, fatture_ricevute: 1, credito_previsto_costi: 0, costi_senza_fattura_elettronica: 0, credito_previsto_ditte: 0, reverse_charge_imponibile: 500, reverse_charge_iva: 50, saldo_ad_oggi: -30, saldo_previsto: 70 };
 const chiDi = new Map([["f1", { squadre: ["Squadra A"], persone: ["Mario"], ditte: [], mezzi: ["Gru"], articoli: 4 }]]);
-const mostra = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>> = {}) => render(
+const tabella = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>> = {}) => (
   <DistintaLavorazioni fasi={fasi} sottofasiDi={new Map([["f1", [sottofase]]])} voci={voci}
     economiaDi={new Map([["f1", { venduto: 900, costoPrevisto: 400, costoConsuntivo: 77 }], ["f2", { venduto: 100, costoPrevisto: 0, costoConsuntivo: 0 }]])}
     chiDi={chiDi} squadre={[{ id: "s1", nome: "Squadra A" }]} persone={[{ id: "p1", nome: "Mario" }]} ditte={[]} puoSquadre assegnaInCorso={false}
-    vedeVenduto vedeCosti vedeMargini puoModificare oggi="2026-11-04" {...azioni} {...extra} />,
+    vedeVenduto vedeCosti vedeMargini puoModificare oggi="2026-11-04" {...azioni} {...extra} />
 );
+const mostra = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>> = {}) => render(tabella(extra));
 const riepilogo = () => screen.getByText("Avanzamento", { selector: "dt" }).closest("dl")!;
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Tabella delle lavorazioni", () => {
+  describe("colonna delle fasi su computer", () => {
+    const larga = window.innerWidth;
+    beforeEach(() => { window.innerWidth = 1440; });
+    afterEach(() => { window.innerWidth = larga; });
+    const colonna = () => screen.getByRole("complementary", { name: "Fasi della commessa" });
+    const fase = (nome: RegExp) => within(colonna()).queryByRole("button", { name: nome });
+
+    it("scegliendo una fase a destra restano solo le sue voci, e la tendina non c'è", () => {
+      mostra();
+      expect(screen.queryByRole("combobox", { name: "Fase da vedere" })).not.toBeInTheDocument();
+      fireEvent.click(fase(/Impianti/)!);
+      expect(fase(/Impianti/)).toHaveAttribute("aria-current", "true");
+      expect(screen.getByText("Tubazione")).toBeInTheDocument();
+      expect(screen.queryByText("Controparete")).not.toBeInTheDocument();
+      fireEvent.click(fase(/Tutte le fasi/)!);
+      expect(screen.getByText("Controparete")).toBeInTheDocument();
+    });
+
+    it("cercando una voce restano le fasi che la contengono; se è in un'altra fase si va a tutte", () => {
+      mostra();
+      fireEvent.click(fase(/Murature/)!);
+      fireEvent.change(screen.getByLabelText("Cerca nella distinta"), { target: { value: "tubazione" } });
+      expect(fase(/Impianti/)).toHaveTextContent("1");
+      expect(screen.queryByText("Tubazione")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Tutte le fasi (1)" }));
+      expect(screen.getByText("Tubazione")).toBeInTheDocument();
+      expect(fase(/Murature/)).not.toBeInTheDocument();
+    });
+
+    it("un computo lungo si apre sulla prima fase da finire anche se le sottofasi arrivano dopo", () => {
+      const tante = Array.from({ length: 40 }, (_, i) => ({ ...sottofase, id: `t${i}`, name: `Voce ${i}` }));
+      const props = { sottofasiDi: new Map(), voci: [] };
+      const { rerender } = mostra(props);
+      expect(fase(/Tutte le fasi/)).toHaveAttribute("aria-pressed", "true");
+      rerender(tabella({ ...props, sottofasiDi: new Map([["f1", tante]]) }));
+      expect(fase(/Murature/)).toHaveAttribute("aria-current", "true");
+      fireEvent.click(fase(/Tutte le fasi/)!);
+      rerender(tabella({ ...props, sottofasiDi: new Map([["f1", tante.slice(1)]]) }));
+      expect(fase(/Tutte le fasi/)).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("con tante fasi si cercano per nome e Invio apre la prima trovata", () => {
+      mostra({ fasi: Array.from({ length: 100 }, (_, i) => ({ id: `x${i}`, name: `Lavorazione ${i}`, percentuale: 0, status: "da_iniziare", end_date: i === 42 ? "2026-01-01" : null })), sottofasiDi: new Map(), voci: [] });
+      const campo = within(colonna()).getByLabelText("Cerca una fase");
+      fireEvent.change(campo, { target: { value: "lavorazione 42" } });
+      expect(within(colonna()).getAllByRole("button")).toHaveLength(2);
+      expect(fase(/Lavorazione 42/)).toHaveTextContent("in ritardo");
+      fireEvent.keyDown(campo, { key: "Enter" });
+      expect(fase(/Lavorazione 42/)).toHaveAttribute("aria-current", "true");
+    });
+  });
+
   it("il menu della fase permette di eliminarla, con conferma distinta dalle sottofasi", async () => {
     const eliminaFase = vi.fn().mockResolvedValue(undefined);
     mostra({ onEliminaFase: eliminaFase });

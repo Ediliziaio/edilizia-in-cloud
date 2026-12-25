@@ -35,7 +35,9 @@ import {
 import { conAliquota, saldoIva, type IvaCommessa } from "@/lib/orders/ivaCommessa";
 import { percentualeDaQuantita, quantitaEseguita, type GiornoLavorativo, type Sottofase } from "@/lib/orders/sottofasi";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { cn } from "@/lib/utils";
+import { ColonnaFasi } from "./ColonnaFasi";
 import { OfficeSelect } from "./OfficeSelect";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
@@ -274,11 +276,16 @@ export function DistintaLavorazioni({
     "--larghezza-distinta": `${casella + larghezzaVoce + menu + 1.25 + mezzo.reduce((t, n) => t + n, 0) + SPAZIO * (mezzo.length + 2)}rem`,
   } as CSSProperties;
   // Si parte dalla prima fase ancora da finire: con decine di voci, una fase alla volta.
-  const [faseId, setFaseId] = useState<string | null>(() => {
-    const voci = fasi.reduce((n, f) => n + (sottofasiDi.get(f.id)?.length ?? 0), 0);
-    if (voci <= 30) return null;
-    return (fasi.find((f) => f.status === "in_corso") ?? fasi.find((f) => Number(f.percentuale) < 100) ?? fasi[0])?.id ?? null;
-  });
+  // Le sottofasi arrivano dopo le fasi: la scelta si fa una volta sola, quando ci sono, e mai sopra quella di chi guarda.
+  // Da telefono no: lì non c'è né colonna né tendina per tornare a tutte.
+  const telefono = useIsMobile();
+  const [faseId, setFaseId] = useState<string | null>(null);
+  const [partenzaDecisa, setPartenzaDecisa] = useState(false);
+  const quanteSottofasi = fasi.reduce((n, f) => n + (sottofasiDi.get(f.id)?.length ?? 0), 0);
+  if (!partenzaDecisa && quanteSottofasi > 0) {
+    setPartenzaDecisa(true);
+    if (!telefono && quanteSottofasi > 30) setFaseId((fasi.find((f) => f.status === "in_corso") ?? fasi.find((f) => Number(f.percentuale) < 100) ?? fasi[0])?.id ?? null);
+  }
   const [filtro, setFiltro] = useState<FiltroDistinta>("tutte");
   const [testo, setTesto] = useState("");
   const [conIva, setConIva] = useState(false);
@@ -317,8 +324,18 @@ export function DistintaLavorazioni({
   const conti = useMemo(() => contaFiltri(dellaScelta, oggi), [dellaScelta, oggi]);
   const filtriDistinta = FILTRI_DISTINTA.filter((f) => (!f.soloCosti || vedeCosti) && (f.value === "tutte" || conti[f.value] > 0 || filtro === f.value));
   const righe = useMemo(() => filtraDistinta(dellaScelta, { testo, filtro, oggi }), [dellaScelta, testo, filtro, oggi]);
-  const telefono = useIsMobile();
   const filtrando = !!testo.trim() || filtro !== "tutte";
+  // Su computer le fasi stanno in una colonna di fianco (25/12/2026): coi computi da cento fasi la tendina non basta.
+  const inTendina = useSottoLarghezza(1280);
+  const conColonna = !inTendina && fasi.length > 1;
+  // Il conteggio guarda tutte le fasi: cercando una voce si vede dov'è, anche se è aperta un'altra fase.
+  const trovateDi = useMemo(() => {
+    if (!conColonna || !filtrando) return null;
+    const conta = new Map<string, number>();
+    for (const r of filtraDistinta(tutte, { testo, filtro, oggi })) conta.set(r.faseId, (conta.get(r.faseId) ?? 0) + 1);
+    return conta;
+  }, [conColonna, filtrando, tutte, testo, filtro, oggi]);
+  const altrove = faseId && trovateDi ? [...trovateDi.values()].reduce((n, x) => n + x, 0) : 0;
 
   // Numeri di tutta la commessa.
   const economia = useMemo(() => fasi.reduce((t, f) => {
@@ -404,6 +421,12 @@ export function DistintaLavorazioni({
     return nuove;
   });
   const azzeraScelte = () => { setScelteRighe(new Set()); setScelteFasi(new Set()); };
+  const scegliFase = (id: string | null) => {
+    azzeraScelte();
+    setPartenzaDecisa(true);
+    setFaseId(id);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  };
   const apriChiudi = (id: string) => inverti(setAperte, id);
   const tutteAperte = fasi.length > 0 && fasi.every((f) => aperte.has(f.id));
 
@@ -782,15 +805,20 @@ export function DistintaLavorazioni({
         )}
       </dl>
 
-      <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
-      {/* Una riga di comandi e una di filtri (24/12/2026). Le fasi stanno in una tendina, come in Articoli: l'elenco di
-          fianco ripeteva le righe della tabella e le toglieva un quarto dello spazio. */}
+      <div className={cn("min-w-0", conColonna && "grid grid-cols-[15rem_minmax(0,1fr)] gap-3", conColonna && fasi.length > 20 && "min-h-[75vh]")}>
+      {conColonna && <ColonnaFasi scelta={faseId} onScegli={scegliFase}
+        fasi={fasi.map((f) => {
+          const percentuale = Number(f.percentuale) || 0;
+          return { id: f.id, nome: f.name, percentuale, inRitardo: percentuale < 100 && !!f.end_date && f.end_date < oggi, trovate: trovateDi ? trovateDi.get(f.id) ?? 0 : undefined };
+        })} />}
+      <div className="min-w-0 self-start overflow-hidden rounded-xl border bg-card">
+      {/* Una riga di comandi e una di filtri (24/12/2026). Dove la colonna delle fasi non ci sta, c'è la tendina. */}
       <div className="flex flex-wrap items-center gap-2 border-b p-2.5">
         {telefono && caselleTutto && <label className="flex items-center gap-2 text-xs">{caselleTutto}<span aria-hidden="true">{etichettaTutto}</span></label>}
         <CercaSezione valore={testo} onCambia={setTesto} etichetta={tr("Cerca nella distinta")} suggerimento={tr("Cerca voce o codice…")} svuota={tr("Cancella ricerca")} />
         {/* Da telefono niente tendina: le fasi sono già l'elenco qui sotto e si aprono con un tocco. */}
-        {!telefono && fasi.length > 1 && <OfficeSelect label={tr("Fase da vedere")} value={faseId ?? TUTTE_LE_FASI} className="h-8 w-48 shrink-0 text-xs xl:w-60"
-          onValueChange={(v) => { azzeraScelte(); setFaseId(v === TUTTE_LE_FASI ? null : v); if (v !== TUTTE_LE_FASI) setFiltro("tutte"); }}
+        {!telefono && !conColonna && fasi.length > 1 && <OfficeSelect label={tr("Fase da vedere")} value={faseId ?? TUTTE_LE_FASI} className="h-8 w-48 shrink-0 text-xs xl:w-60"
+          onValueChange={(v) => { scegliFase(v === TUTTE_LE_FASI ? null : v); if (v !== TUTTE_LE_FASI) setFiltro("tutte"); }}
           options={[{ value: TUTTE_LE_FASI, label: `${tr("Tutte le fasi")} (${fasi.length})` }, ...fasi.map((f) => ({ value: f.id, label: `${f.name} · ${Number(f.percentuale) || 0}%` }))]} />}
         {puoModificare && (
           <Button type="button" size="sm" variant={rapido ? "secondary" : "outline"} className="h-8 px-2.5 text-xs max-md:hidden" aria-pressed={rapido}
@@ -808,6 +836,10 @@ export function DistintaLavorazioni({
           voci={filtriDistinta.map((f) => ({ valore: f.value, nome: tr(f.label), n: f.value === "tutte" ? null : conti[f.value] }))} />}
       </div>
 
+      {altrove > 0 && righe.length === 0 && <p role="status" className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5 text-xs text-muted-foreground">
+        {tr("Nessuna voce con questi filtri.")}
+        <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => scegliFase(null)}>{tr("Tutte le fasi")} ({altrove})</Button>
+      </p>}
       {rapido && <p role="status" className="border-b bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{tr("Inserisci il totale fatto nella colonna Stato. Premi Invio per salvare e passare alla riga successiva.")}</p>}
       {!telefono && <BarraScorrimentoOrizzontale contenitore={riquadro} className="px-3 py-1.5" />}
       <div ref={collegaRiquadro} className={cn("max-h-[78vh] overflow-y-auto md:overflow-x-auto md:overscroll-x-contain", !virtuale && "max-md:max-h-none")}>
@@ -840,6 +872,7 @@ export function DistintaLavorazioni({
           <RigheVirtuali elementi={elementi} mostra={mostra} scrollRef={scrollRef}/>
         ) : elementi.map((e) => <div key={e.key}>{mostra(e)}</div>)}
         </div>
+      </div>
       </div>
       </div>
 
