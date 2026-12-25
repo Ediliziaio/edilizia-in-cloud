@@ -233,7 +233,7 @@ export function RenderInSerieDialog({ ricontrolla, copertura, aperto, onChiudi, 
                   const on = idee.includes(idea.id);
                   return (
                     <button key={idea.id} type="button" aria-pressed={on} onClick={() => scegliIdea(idea.id)}
-                      className={`rounded-lg border p-2.5 text-left transition-all ${on ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/60"}`}>
+                      className={`rounded-lg border p-2.5 text-left transition-all ${on ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500 dark:bg-orange-500/10" : "hover:border-orange-300"}`}>
                       <div className="mb-1.5 flex h-5 overflow-hidden rounded">{idea.tavolozza.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</div>
                       <p className="text-xs font-semibold">{idea.nome}</p>
                       <p className="line-clamp-2 text-[11px] leading-snug text-muted-foreground">{idea.descrizione}</p>
