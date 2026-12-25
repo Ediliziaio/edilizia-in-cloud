@@ -9,7 +9,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const NUOVO = "nuovo";
 
-export function CampiAmministratore({ valore, onCambia }: { valore: AmministratoreScelto; onCambia: (a: AmministratoreScelto) => void }) {
+export function CampiAmministratore({ valore, onCambia, senzaTitolo = false }: { valore: AmministratoreScelto; onCambia: (a: AmministratoreScelto) => void; /** Il titolo lo mette già il riquadro che lo contiene. */ senzaTitolo?: boolean }) {
   const t = useT();
   const id = useId();
   const { data: elenco = [] } = useAmministratori();
@@ -18,7 +18,7 @@ export function CampiAmministratore({ valore, onCambia }: { valore: Amministrato
   const scelte = scelto && !elenco.some((a) => a.id === scelto.id) ? [scelto, ...elenco] : elenco;
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1.5 text-sm font-medium">{t("Amministratore del condominio")} <span className="font-normal text-muted-foreground">{t("(facoltativo)")}</span></legend>
+      <legend className={senzaTitolo ? "sr-only" : "mb-1.5 text-sm font-medium"}>{t("Amministratore del condominio")} <span className="font-normal text-muted-foreground">{t("(facoltativo)")}</span></legend>
       {scelte.length > 0 && (
         <Select value={valore.id ?? NUOVO} onValueChange={(v) => {
           const a = elenco.find((x) => x.id === v);

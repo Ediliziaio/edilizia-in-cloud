@@ -10,6 +10,7 @@ import {
   NOMI_SEZIONE, giornoIt,
   type DatiDossier, type NumeroChiave, type Tono,
 } from "@/lib/orders/generali/rendiconto";
+import { valoreDaMostrare } from "@/lib/orders/commesseGenerali";
 import { gruppiPerCategoria } from "@/lib/orders/generali/graficiPdf";
 import {
   Anello, BarraImpilata, BarreConfronto, BarreMensili, Cascata, FilaGrafici, Linee, RiquadroGrafico, Torta,
@@ -292,7 +293,7 @@ function Avanzamento({ d }: { d: DatiDossier }) {
       {a.scala ? (
         <View style={s.numeri} wrap={false}>
           <View style={{ width: "100%" }}>{titolo}</View>
-          <Numero n={{ etichetta: a.scala.valoreEtichetta, valore: a.scala.valore ?? a.scala.assegnato, formato: "euro" }} />
+          <Numero n={{ etichetta: a.scala.valoreEtichetta, valore: valoreDaMostrare(a.scala.valore, a.scala.assegnato), formato: "euro" }} />
           <Numero n={{ etichetta: "Eseguito", valore: a.scala.eseguito, formato: "euro" }} />
           <Numero n={{ etichetta: "Fatturato", valore: a.scala.fatturato, formato: "euro" }} />
           <Numero n={{ etichetta: "Incassato", valore: a.scala.incassato, formato: "euro" }} />

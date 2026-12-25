@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { leggiRiepilogo } from "@/lib/orders/commesseGenerali";
@@ -49,6 +49,9 @@ const PIENO = {
 };
 const vedi = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);
 const chiamata = (nome: string) => m.rpc.mock.calls.find((c) => c[0] === nome)?.[1];
+
+// Le finestre del palazzo si caricano al clic: su una macchina carica il primo caricamento supera il secondo di serie.
+configure({ asyncUtilTimeout: 20_000 });
 
 beforeEach(() => {
   m.dati = structuredClone(PIENO); m.collegabili = []; m.tabelle = {}; m.naviga.mockReset(); m.crea.mockReset().mockResolvedValue("nuovo");
@@ -121,7 +124,7 @@ it("crea il condominio da un cliente proposto, senza riproporre quelli già fatt
   vedi(<NuovoCondominioDialog onClose={chiudi} />);
   fireEvent.click(await screen.findByRole("button", { name: "Condominio Verdi" }));
   expect(screen.queryByRole("button", { name: "Condominio Blu" })).toBeNull();
-  expect(screen.getByLabelText("Nome")).toHaveValue("Condominio Verdi");
+  expect(screen.getByLabelText(/^Nome \*/)).toHaveValue("Condominio Verdi");
   fireEvent.change(screen.getByLabelText("Nome o studio"), { target: { value: "Studio Neri" } });
   fireEvent.click(screen.getByRole("button", { name: "Crea condominio" }));
   await waitFor(() => expect(m.naviga).toHaveBeenCalledWith("/azienda/ordini/nuovo"));

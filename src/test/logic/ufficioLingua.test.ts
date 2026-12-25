@@ -1297,6 +1297,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/PipelineCommesseBoard.tsx",
     "src/components/orders/RiepilogoCommesseScelta.tsx",
     "src/components/orders/generali/NuovaGeneraleDialog.tsx",
+    "src/components/orders/generali/creazione/ElementiCreazione.tsx",
     "src/components/orders/generali/RaggruppaDialog.tsx",
   ],
   "Commesse — componenti 1": [

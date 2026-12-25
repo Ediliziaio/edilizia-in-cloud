@@ -58,7 +58,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useRiepilogoGenerale } from "@/hooks/useCommesseGenerali";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
 import { eImmobiliare,
-  DEFINIZIONI_MODELLI, avvisiGenerale, formattaEuro, quota, totaliGenerale,
+  DEFINIZIONI_MODELLI, avvisiGenerale, formattaEuro, quota, totaliGenerale, valoreDaMostrare,
   type FigliaGenerale, type RiepilogoGenerale, type TotaliGenerale,
 } from "@/lib/orders/commesseGenerali";
 import { SEZIONI_CONTRATTO, fineAggiornata, giorniTra, oggiIso, penaleMaturata, totaliSal, valoreContratto } from "@/lib/orders/generali/contratto";
@@ -560,7 +560,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
     figlie: r.figlie.filter(f => !f.divisa).map(f => f.statoVendita === "prenotata" ? { ...f, residuoUnita: 0 } : f),
   }).daIncassare;
   const numeriPrevReale = numeriOperazione({
-    venditaPrevista: r.permessi.importi ? r.generale.valore ?? t.assegnato : null,
+    venditaPrevista: r.permessi.importi ? valoreDaMostrare(r.generale.valore, t.assegnato) : null,
     costiPrevisti: budget,
     venduto,
     speso,
@@ -589,7 +589,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const prezzoDati = r.generale.dati?.immobile?.prezzo;
   const prezzoAcquisto = typeof prezzoDati === "number" ? prezzoDati
     : n.piano ? n.piano.confronto.costi.filter((x) => x.categoria === "terreno").reduce((s, x) => s + x.previsto, 0) || null : null;
-  const rivendita = r.generale.valore ?? t.assegnato;
+  const rivendita = valoreDaMostrare(r.generale.valore, t.assegnato);
   const catena = r.generale.modello === "compravendita" && costruzione && r.permessi.importi && r.permessi.costi
     && prezzoAcquisto !== null && prezzoAcquisto > 0 && rivendita !== null && rivendita > 0;
   const righeCatena = catena ? [
@@ -601,7 +601,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
   const baseBarre = catena ? rivendita : costruzione ? budget : t.base;
   const colonne = barre.length === 5 ? "lg:grid-cols-5" : barre.length === 3 ? "lg:grid-cols-3" : barre.length === 2 ? "lg:grid-cols-2" : barre.length === 1 ? "lg:grid-cols-1" : "lg:grid-cols-4";
   const nomeValore = appalto && r.generale.valore === null ? tr("Importo dei lavori collegati") : tr(def.valore.etichetta);
-  const notaValore = r.generale.valore === null ? (appalto ? tr("Valore del contratto principale non indicato") : tr("somma delle {tipo}", { tipo: tr(def.figlia.tante).toLowerCase() })) : undefined;
+  const notaValore = r.generale.valore === null ? (!appalto && !t.assegnato ? tr("da inserire") : appalto ? tr("Valore del contratto principale non indicato") : tr("somma delle {tipo}", { tipo: tr(def.figlia.tante).toLowerCase() })) : undefined;
 
   const avanzamento = appalto ? t.avanzamento : lavori.percento;
   // Un solo blocco di numeri (07/12/2026): col quadro «Previsionale e reale» aperto, le caselle di
@@ -673,7 +673,7 @@ function QuadroGenerale({ r, t, costiComuni, puoModificare, inPanoramica, telefo
       </header>
       <div id="generale-numeri-sintesi" className={cn("generale-kpi-grid", compatto && !aperto && "!hidden", sintesiVuota && "!hidden")}>
         {r.permessi.importi
-          ? mostraValore && <Numero etichetta={nomeValore} valore={euro(r.generale.valore ?? t.assegnato)} nota={notaValore} href={linkUnita} />
+          ? mostraValore && <Numero etichetta={nomeValore} valore={euro(valoreDaMostrare(r.generale.valore, t.assegnato))} nota={notaValore} href={linkUnita} />
           : <Numero etichetta={tr(def.figlia.tante)} valore={String(t.figlie)} />}
         {mostraAvanzamento && <Numero tipo="avanzamento" etichetta={appalto ? tr("Avanzamento lavori") : tr("Avanzamento")} href={quotaSal ? base + "?scheda=contratto&sezione=sal" : undefined} valore={avanzamento === null ? "—" : percento(avanzamento)} nota={quotaSal ? tr("A SAL") + " · " + quotaSal : avanzamento === null ? tr("Dalle fasi di cantiere") : undefined} />}
         {costruzione ? (

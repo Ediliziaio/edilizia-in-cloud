@@ -2222,13 +2222,13 @@ function OrdersListInner() {
         commessaInterna={commessaInterna}
         onScegliInterna={() => setNuovaInterna(true)}
       />
-      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} />}
+      {nuovoCondominio && <NuovoCondominioDialog onClose={() => setNuovoCondominio(false)} onCambiaTipo={() => { setNuovoCondominio(false); setShowOrderTypeDialog(true); }} />}
       {nuovaInterna && <CommessaInternaDialog onClose={() => setNuovaInterna(false)} onSalvata={(id) => navigate(`/azienda/ordini/${id}`)} />}
       <NuovaGeneraleDialog
         open={nuovaGenerale !== null}
         onOpenChange={(aperta) => { if (!aperta) setNuovaGenerale(null); }}
-        modelli={modelliAMano(modelliGenerali)}
         iniziale={nuovaGenerale}
+        onCambiaTipo={() => { setNuovaGenerale(null); setShowOrderTypeDialog(true); }}
       />
       {nuovaManutenzione && effectiveCompany?.id && (
         <NuovoImpiantoWizard
@@ -2236,6 +2236,7 @@ function OrdersListInner() {
           nelleCommesse
           companyId={effectiveCompany.id}
           onClose={() => setNuovaManutenzione(false)}
+          onCambiaTipo={() => { setNuovaManutenzione(false); setShowOrderTypeDialog(true); }}
           onSuccess={(macroId) => { aggiornaManutenzioni(); if (macroId) navigate(`/azienda/ordini/${macroId}`); }}
         />
       )}
