@@ -4,6 +4,9 @@
 -- `variante-commessa` che leggono dalla vista già online. Prima, il `select("*")` delle pagine vecchie fallirebbe per
 -- tutti, amministratori compresi. Una scheda del browser rimasta aperta da prima va ricaricata.
 --
+-- Prima serve anche una versione nuova dell'app per telefono: quella installata ha il codice dentro il pacchetto, non si
+-- aggiorna col sito, e legge ancora dalla tabella. Applicata senza, lì elenco commesse, varianti e portale si fermano.
+--
 -- Da qui in poi, sulle tre tabelle, un `select *`, un embed `(*)` o un `RETURNING *` fatto da utente risponde 42501 a
 -- chiunque: si chiedono le colonne per nome, e gli importi si leggono da `ordini_variazione_visibili`. Bozze e documenti
 -- li dà la funzione `variante-commessa`. Righe visibili, scritture e regole restano quelle di sempre.

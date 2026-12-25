@@ -1,7 +1,7 @@
 -- Le varianti nel portale del cliente: solo quelle che gli sono state mandate, e mai le note interne.
 --
--- Applicata in produzione il 24/12/2026 col sì del titolare. Se si rilancia, non fra le 07:00 e le 09:30 UTC: cambiare
--- una regola tiene per un attimo anche gli accessi (supautils), per questo la regola è l'ultimo passo.
+-- Si applica, e si rilancia, fuori dalla fascia 07:00–09:30 UTC: cambiare una regola tiene per un attimo anche gli accessi
+-- (supautils), per questo la regola è l'ultimo passo.
 --
 -- Prima: `ordini_variazione_cliente_select` guardava solo che la commessa fosse del cliente. Chi ha il portale attivo
 -- riceveva dal database anche le bozze e le varianti annullate prima dell'invio, con importo e note interne. La pagina
