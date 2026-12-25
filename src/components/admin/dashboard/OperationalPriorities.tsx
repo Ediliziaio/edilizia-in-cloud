@@ -43,7 +43,7 @@ export function OperationalPriorities({ items }: { items: OperationalPriority[] 
     </ul>
     {items.length > 3 && <div className="border-t px-3 py-1.5">
       <Button type="button" variant="ghost" size="sm" className="h-8 gap-2 text-xs" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
-        {expanded ? "Mostra meno" : `Mostra altre ${items.length - 3} segnalazioni`}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
+        {expanded ? "Mostra meno" : items.length === 4 ? "Mostra un’altra segnalazione" : `Mostra altre ${items.length - 3} segnalazioni`}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
       </Button>
     </div>}
   </section>;

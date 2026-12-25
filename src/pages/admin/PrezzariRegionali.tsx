@@ -5,6 +5,7 @@
  * Il dettaglio (voci, pubblica, archivia) sta nella scheda della regione; il
  * caricamento di un file, che si fa di rado, in `AggiungiPrezzarioDialog`.
  */
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ChevronRight, ExternalLink, Library, Loader2 } from "lucide-react";
@@ -117,6 +118,7 @@ export default function PrezzariRegionali() {
   const { data: fonti, isLoading, error } = usePrezzarioFontiAdmin();
   const [filtro, setFiltro] = useState<Filtro>("tutte");
   const [cerca, setCerca] = useState("");
+  const confirm = useConfirm();
   const [aperta, setAperta] = useState<string | null>(null);
   // null = chiusa; "" = aperta senza regione scelta.
   const [aggiungi, setAggiungi] = useState<string | null>(null);
@@ -213,7 +215,9 @@ export default function PrezzariRegionali() {
           inCorso={statoMutation.isPending ? statoMutation.variables?.id ?? null : null}
           onChiudi={() => setAperta(null)}
           onAggiungi={() => { setAperta(null); setAggiungi(rigaAperta.regione); }}
-          onPubblica={(f) => statoMutation.mutate({ id: f.id, stato: "pubblicato" })}
+          onPubblica={async (f) => {
+            if (await confirm({ title: `Pubblicare «${f.nome}»?`, description: "Tutte le aziende potranno consultarlo e copiarne le voci nei loro listini.", confirmLabel: "Pubblica per tutte" })) statoMutation.mutate({ id: f.id, stato: "pubblicato" });
+          }}
           onArchivia={setArchiviaTarget}
         />
       )}

@@ -363,7 +363,7 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
             </div>
             <div className="bg-destructive/5 border border-destructive/20 rounded-lg p-3 text-left">
               <p className="text-xs text-destructive font-medium">
-                ⚠️ Questa password viene mostrata solo una volta. Comunicala in modo sicuro all'utente prima di chiudere.
+                Questa password viene mostrata solo una volta. Comunicala in modo sicuro all'utente prima di chiudere.
               </p>
             </div>
           </div>
@@ -689,7 +689,7 @@ export default function CreatePlatformUserDialog({ open, onOpenChange }: Props) 
                     <PermGroup
                       label="Marketing e Vendite"
                       icon={Megaphone}
-                      iconColor="text-purple-600"
+                      iconColor="text-orange-600"
                       sections={MARKETING_SECTIONS}
                       permissions={permissions}
                       onToggle={handleToggle}

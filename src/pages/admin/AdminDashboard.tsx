@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Collections, SystemPanel, RevenueHistory } from "@/components/admin/dashboard/DashboardInsights";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -19,6 +20,9 @@ import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
 import { adminMoneySchema, adminCompaniesSchema, adminOutreachSchema, type AdminMoney as Soldi, type AdminOutreach as Outreach } from "@/lib/admin/dashboardPayloads";
 import type { z } from "zod";
 import { BriefingOperativo } from "@/components/admin/dashboard/BriefingOperativo";
+import { StatoPiattaforma } from "@/components/admin/dashboard/StatoPiattaforma";
+import { segnalazioniKey } from "@/components/admin/platform-health/data";
+import { saluteKey, useSalutePiattaforma } from "@/components/admin/platform-health/queries";
 import { ProductUsage } from "@/components/admin/dashboard/ProductUsage";
 import { DashboardSkeleton } from "@/components/admin/dashboard/DashboardSkeleton";
 
@@ -32,6 +36,8 @@ const CHIAVI = {
   aziende: ["admin-home-aziende"],
   outreach: ["admin-home-outreach"],
   briefing: ["admin-briefing-operativo"],
+  salute: saluteKey,
+  segnalazioni: segnalazioniKey,
 };
 
 async function rpc<T>(nome: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> {
@@ -49,8 +55,8 @@ const SEZIONI = [
 ];
 
 /**
- * Home della piattaforma. Risponde a quattro domande, nell'ordine in cui il
- * founder se le fa la mattina: cosa devo fare oggi, quanti soldi, chi sta
+ * Home della piattaforma. Risponde a cinque domande, nell'ordine in cui il
+ * founder se le fa la mattina: sta in piedi, cosa tocca a me, quanti soldi, chi sta
  * usando il prodotto, come va l'outreach. Prima erano 23 widget da SaaS con
  * migliaia di clienti; con 18 aziende dicevano lo stesso MRR sei volte.
  */
@@ -93,16 +99,8 @@ export default function AdminDashboard() {
       nuovo={permissions.super_admin ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined}
     >
       <TabsContent value={view} className="mt-0 space-y-3">
-        {(home || view === "Economia") && <>
-          <AdminReadPanel title="Riepilogo economico" error={soldi.error} fetching={soldi.isFetching} onRetry={() => void soldi.refetch()} skeletonClass="h-12">
-            {soldi.data && <SoldiInUnaRiga s={soldi.data} oraDati={oraDati} />}
-          </AdminReadPanel>
-          {permissions.billing_read && <RevenueHistory userId={user.id} />}
-          {view === "Economia" && permissions.billing_read && <Collections userId={user.id} />}
-        </>}
-        {view === "Sistema" && <SystemPanel userId={user.id} />}
-        {(home || view === "Sistema") && <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">
-          <BriefingOperativo rows={aziende.error ? undefined : aziende.data} measuredAt={aziende.dataUpdatedAt} />
+        {(home || view === "Sistema") && <CosaTocca>{(guastiGiaMostrati) => <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">
+          <BriefingOperativo rows={aziende.error ? undefined : aziende.data} measuredAt={aziende.dataUpdatedAt} guastiGiaMostrati={guastiGiaMostrati} />
           <nav aria-label="Accessi rapidi" className="overflow-hidden rounded-xl border bg-card">
             <h2 className="border-b px-4 py-2.5 text-sm font-semibold">Accessi rapidi</h2>
             <ul className="divide-y text-[13px] max-xl:grid max-xl:grid-cols-2 max-xl:divide-y-0">
@@ -115,7 +113,15 @@ export default function AdminDashboard() {
               ))}
             </ul>
           </nav>
-        </div>}
+        </div>}</CosaTocca>}
+        {(home || view === "Economia") && <>
+          <AdminReadPanel title="Riepilogo economico" error={soldi.error} fetching={soldi.isFetching} onRetry={() => void soldi.refetch()} skeletonClass="h-12">
+            {soldi.data && <SoldiInUnaRiga s={soldi.data} oraDati={oraDati} />}
+          </AdminReadPanel>
+          {permissions.billing_read && <RevenueHistory userId={user.id} />}
+          {view === "Economia" && permissions.billing_read && <Collections userId={user.id} />}
+        </>}
+        {view === "Sistema" && <SystemPanel userId={user.id} />}
         {view !== "Sistema" && (
           <AdminReadPanel title="Attività aziende" error={aziende.error} fetching={aziende.isFetching} onRetry={() => void aziende.refetch()} skeletonClass="h-64">
             {aziende.data && <ProductUsage key={view} rows={aziende.data} measuredAt={aziende.dataUpdatedAt} canCreate={permissions.super_admin} mode={view} />}
@@ -129,6 +135,15 @@ export default function AdminDashboard() {
       </TabsContent>
     </PaginaAzienda>
   );
+}
+
+/** La salute si legge solo dove si mostra: nelle altre sezioni non parte nessuna richiesta. */
+function CosaTocca({ children }: { children: (guastiGiaMostrati: boolean) => ReactNode }) {
+  const lettura = useSalutePiattaforma(5 * 60_000);
+  return <>
+    <StatoPiattaforma lettura={lettura} />
+    {children(lettura.problemi.some((p) => p.id === "job-guasti" || p.id === "job-fermi" || p.id === "job-tutti-fermi"))}
+  </>;
 }
 
 function plurale(n: number, uno: string, tanti: string) {
