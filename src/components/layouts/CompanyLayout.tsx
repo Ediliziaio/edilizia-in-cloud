@@ -19,7 +19,7 @@ import { SidebarSubcategory } from "@/components/layouts/SidebarSubcategory";
 import { rottaDelGuscio } from "@/components/preventivatore/rotte";
 import { useAuth } from "@/contexts/AuthContext";
 import { etichettaRuoloAzienda, puoScegliereSettore } from "@/lib/auth/ruoloAzienda";
-import { usePermissions, type Permissions } from "@/hooks/usePermissions";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { isConfirmedModulePreview } from "@/lib/sidebarPreview";
@@ -60,7 +60,6 @@ import {
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
 import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CompanyContextSwitcher } from "@/components/layouts/CompanyContextSwitcher";
 import { AreaSwitcher } from "@/components/layouts/AreaSwitcher";
@@ -69,7 +68,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -78,9 +76,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavLink } from "@/components/NavLink";
-import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/navigazioneImpostazioni";
-import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
-import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
+import { MenuImpostazioni } from "@/components/impostazioni/MenuImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
@@ -791,115 +787,6 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
 
 }
 
-/** Sidebar impostazioni: 9 gruppi + barra di ricerca fuzzy */
-const SettingsSidebarContent = memo(function SettingsSidebarContent({
-  isAdmin,
-  permissions,
-  navigate,
-}: {
-  isAdmin: boolean;
-  permissions: Permissions;
-  navigate: ReturnType<typeof useNavigate>;
-}) {
-  const [query, setQuery] = useState("");
-  const t = useT();
-  const { pathname } = useLocation();
-  const { stato: piano } = useStatoPiano();
-  const isMobile = useIsMobile();
-
-  const { effectiveCompany } = useAuth();
-  const managementMode = effectiveCompany?.management_mode;
-  const allGroups = useMemo(
-    () => buildSettingsGroups(isAdmin, permissions, piano, isMobile),
-    [isAdmin, permissions, piano, isMobile]
-  );
-
-  // Il campo cerca con lo stesso indice e lo stesso motore del ⌘K delle impostazioni: «prezzo» o «iban» accendono
-  // la voce del menu che contiene la funzione, non solo quelle che hanno la parola nel nome.
-  const { voci } = useVociImpostazioni(query.trim() !== "");
-
-  // Filtra gruppi per ricerca: se query vuota mostra tutto, altrimenti solo le voci che rispondono.
-  const filteredGroups = useMemo<SettingsNavGroup[]>(() => {
-    const visibleGroups = allGroups.map(g => ({
-      ...g,
-      items: g.items.filter(item => item.visible && isCompanyPathAvailable(managementMode, item.to)),
-    })).filter(g => g.items.length > 0);
-
-    return filtraGruppiDelMenu(visibleGroups, voci, query);
-  }, [allGroups, query, voci, managementMode]);
-
-  const navLinkClass =
-    // Stessa scala e stessi colori del menu principale: testo 13px, icone 16px.
-    cn(VOCE_MENU, "[&>svg]:!h-4 [&>svg]:!w-4");
-  const navLinkActive = VOCE_MENU_ATTIVA;
-
-  return (
-    <div className="settings-sidebar">
-      {/* Bottone Torna indietro */}
-      <div className="px-3 pt-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="justify-start gap-2 mb-1.5 h-7 px-2 text-xs text-muted-foreground hover:text-foreground w-full"
-          // Uscendo dalle impostazioni si torna sempre ad Attività (richiesta del 25/11/2026):
-          // «/azienda» portava al cruscotto o a pagine diverse secondo il ruolo.
-          onClick={() => navigate("/azienda/attivita")}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t("Torna indietro")}
-        </Button>
-        <h2 className="text-base font-semibold px-2 mb-2">{t("Impostazioni")}</h2>
-
-        {/* Barra di ricerca fuzzy */}
-        <div className="relative mb-2">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-          <Input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={t("Cerca impostazioni…")}
-            className="pl-8 h-8 text-xs bg-muted/40 border-0 focus-visible:ring-1"
-            aria-label={t("Cerca nelle impostazioni")}
-          />
-        </div>
-      </div>
-
-
-      {/* Gruppi filtrati */}
-      {filteredGroups.map(group => (
-        <SidebarGroup key={group.label}>
-          <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.items.map(item => (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton asChild>
-                    <NavLink
-                      to={item.to}
-                      className={cn(navLinkClass, item.attivoSu?.(pathname) && navLinkActive)}
-                      activeClassName={navLinkActive}
-                    >
-                      {item.icon}
-                      <span>{t(item.label)}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      ))}
-
-      {/* Empty state ricerca */}
-      {filteredGroups.length === 0 && (
-        <div className="px-5 py-8 text-center text-sm text-muted-foreground">
-          <Search className="h-8 w-8 mx-auto mb-2 opacity-30" />
-          {t("Nessun risultato per \"{testo}\"", { testo: query })}
-        </div>
-      )}
-    </div>
-  );
-});
-
 const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePronti: boolean }) {
   const isMobile = useIsMobile();
   const { signOut, effectiveCompany, profile, isImpersonating, exitImpersonation, role, userRoles, multiCompanyAccesses } = useAuth();
@@ -1215,11 +1102,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       </div>
       <SidebarContent>
         {isSettingsRoute ? (
-          <SettingsSidebarContent
-            isAdmin={isAdmin}
-            permissions={permissions}
-            navigate={navigate}
-          />
+          <MenuImpostazioni />
         ) : (
           <>
             {isCommercialistaMode && (

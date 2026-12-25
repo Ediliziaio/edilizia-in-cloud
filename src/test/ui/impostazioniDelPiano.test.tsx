@@ -118,7 +118,7 @@ describe("le regole del menu principale", () => {
 describe("tutte le porte d'ingresso guardano il piano", () => {
   it("menu, ricerca, griglia su telefono, Cmd+K, integrazioni", () => {
     expect(leggi("src/lib/impostazioni/navigazioneImpostazioni.tsx")).toMatch(/visible: voce\.visible && impostazioneNelPiano\(voce\.to, piano\)/);
-    expect(leggi("src/components/layouts/CompanyLayout.tsx")).toContain("buildSettingsGroups");
+    expect(leggi("src/components/layouts/CompanyLayout.tsx")).toContain("<MenuImpostazioni />");
     expect(leggi("src/hooks/useGruppiImpostazioni.ts")).toContain("buildSettingsGroups");
     for (const f of ["src/pages/azienda/settings/SettingsMobileHub.tsx", "src/components/impostazioni/MenuImpostazioni.tsx"]) expect(leggi(f)).toContain("useGruppiImpostazioni()");
     // Il ⌘K delle impostazioni, la palette dell'app, il campo del menu e l'elenco da telefono prendono le voci da un
@@ -132,7 +132,7 @@ describe("tutte le porte d'ingresso guardano il piano", () => {
       "src/components/layouts/SettingsSearch.tsx",
       "src/components/CommandPalette.tsx",
       "src/pages/azienda/settings/SettingsMobileHub.tsx",
-      "src/components/layouts/CompanyLayout.tsx",
+      "src/components/impostazioni/MenuImpostazioni.tsx",
     ]) {
       expect(leggi(porta), porta).toContain("useVociImpostazioni");
     }
