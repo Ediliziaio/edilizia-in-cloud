@@ -73,7 +73,7 @@ export function MarginalitaWidget({ margini, attesa, errore, onRiprova }: {
           <ul className="-mx-1.5 divide-y divide-border/60">
             {margini.elenco.slice(0, 5).map((row) => (
               <li key={row.id}>
-                <Link to={`/azienda/ordini/${row.id}`} className="flex items-center gap-3 rounded-lg px-1.5 py-2 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <Link to={`/azienda/ordini/${row.id}`} className="flex items-center gap-3 rounded-lg px-1.5 py-2 max-md:min-h-11 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                   <span className="min-w-0 flex-1 truncate text-sm">
                     <span className="font-semibold text-foreground">{row.nome}</span>
                     {row.cliente && <span className="text-muted-foreground"> · {row.cliente}</span>}

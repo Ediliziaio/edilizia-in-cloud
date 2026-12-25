@@ -20,6 +20,7 @@ import { useState, useEffect } from "react";
 import type { LucideIcon } from "lucide-react";
 import { blogIndice as blogPosts } from "@/data/blogIndice";
 import { BlogCover } from "@/components/blog/BlogCover";
+import { SILVIO_TONDO } from "@/components/silvio/SilvioAvatar";
 
 // ── Catalogo settori per cross-linking ──────────────────────────────────────
 const ALL_SECTORS = [
@@ -644,13 +645,13 @@ export default function PerTipoPageTemplate({ config }: { config: PerTipoConfig 
           <div ref={aiAnim.ref as React.RefObject<HTMLDivElement>} className="max-w-5xl mx-auto px-6 relative z-10">
             <div className={`text-center mb-12 transition-all duration-700 ${aiAnim.isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"}`}>
               <img
-                src="/silvio-avatar-orange.png"
+                src={SILVIO_TONDO}
                 alt="Silvio, la regia AI di Edilizia in Cloud"
                 width={72}
                 height={72}
                 loading="lazy"
                 decoding="async"
-                className="mx-auto mb-4 h-[72px] w-[72px] rounded-full ring-2 ring-orange-300/60 shadow-[0_0_40px_rgba(249,116,21,0.45)]"
+                className="mx-auto mb-4 h-[72px] w-[72px] rounded-full bg-orange-500 ring-2 ring-orange-300/60 shadow-[0_0_40px_rgba(249,116,21,0.45)]"
               />
               <span className="inline-block mb-4 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest text-orange-200 bg-eic-orange/10 border border-eic-orange/25">
                 Silvio · La regia AI

@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useSaasMetrics } from "@/hooks/useSaasMetrics";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { AITabsList } from "@/components/admin/ai-shared/AITabsList";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -17,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TrendingUp, RefreshCw, Loader2, AlertTriangle, CheckCircle2, ArrowUpDown, BarChart3, Activity } from "lucide-react";
+import { TrendingUp, RefreshCw, Loader2, CheckCircle2, ArrowUpDown, BarChart3, Activity } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -38,6 +39,17 @@ function fmtCompact(value: number): string {
     currency: "EUR",
     notation: "compact",
     maximumFractionDigits: 1, useGrouping: "always" }).format(value);
+}
+
+/** Cifre all'italiana: 1,5 e non 1.5. */
+const cifra = (n: number, decimali = 1) => n.toLocaleString("it-IT", { minimumFractionDigits: decimali, maximumFractionDigits: decimali });
+
+function NonLetto({ cosa, vecchi, inCorso, onRiprova }: { cosa: string; vecchi?: boolean; inCorso?: boolean; onRiprova: () => void }) {
+  return (
+    <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={inCorso} onClick={onRiprova}>Riprova</Button>}>
+      {vecchi ? "Aggiornamento non riuscito: sono gli ultimi dati letti." : `${cosa} non sono stati letti.`}
+    </Avviso>
+  );
 }
 
 // ─── Types ────────────────────────────────────────────────
@@ -176,7 +188,7 @@ function useMrrSnapshots() {
 // ─── Revenue Tab ──────────────────────────────────────────
 
 function RevenueTab() {
-  const { data, isLoading } = useRevenueDashboard();
+  const { data, isLoading, isError, isFetching, refetch } = useRevenueDashboard();
 
   // MRR, ARR, paganti e ARPU li mostra già il riepilogo dell'hub Fatturato
   // sopra a questo tab (stessa regola di calcolo): qui non si ripetono. Anche
@@ -184,20 +196,25 @@ function RevenueTab() {
 
   if (isLoading) return <div className="flex h-48 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
 
-  const piani = data?.byPlan ?? [];
-  const copertura = data && data.accessActiveCompanies > 0 ? Math.round((data.payingCount / data.accessActiveCompanies) * 100) : 0;
+  if (!data) return <NonLetto cosa="Gli abbonamenti" inCorso={isFetching} onRiprova={() => void refetch()} />;
+
+  const piani = data.byPlan;
+  const copertura = data.accessActiveCompanies > 0 ? Math.round((data.payingCount / data.accessActiveCompanies) * 100) : null;
   return (
     <>
+      {isError && <NonLetto cosa="Gli abbonamenti" vecchi inCorso={isFetching} onRiprova={() => void refetch()} />}
       {/* Solo la copertura: aziende totali e MRR escluso sono nel riepilogo dell'hub. */}
-      <NumeriPagina titolo="Copertura" numeri={[
-        { nome: "Copertura pagante", valore: `${copertura}%`, icona: Activity, dettaglio: "aziende che pagano su quelle con accesso attivo" },
+      <NumeriPagina titolo="Chi paga" numeri={[
+        { nome: "Aziende paganti", valore: data.payingCount, dettaglio: copertura == null ? undefined : `${copertura}% di chi ha accesso`, icona: Activity, spiega: "Accesso attivo e canone sopra zero, omaggi esclusi" },
+        { nome: "Accesso senza pagare", valore: data.nonPayingActiveCompanies, spiega: "Attive su un piano a pagamento ma in omaggio o senza metodo di pagamento", to: "/admin/aziende" },
+        { nome: "Piano gratuito", valore: data.freeActiveCompanies, spiega: "Attive su un piano a zero euro" },
       ]} />
       {piani.length === 0 ? (
         <Card><CardContent className="p-0"><StatoVuoto icona={TrendingUp} titolo="Nessun abbonamento pagante" /></CardContent></Card>
       ) : (
         <div className="grid items-start gap-3 xl:grid-cols-2">
           <Card><CardContent className="p-3">
-            <h2 className="mb-2 text-sm font-semibold" title="Distribuzione del ricavo mensile realmente pagante">MRR per piano</h2>
+            <h2 className="mb-2 text-sm font-semibold" title="Solo aziende paganti">Canoni al mese per piano</h2>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={piani} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
@@ -206,7 +223,7 @@ function RevenueTab() {
                 <Tooltip
                   formatter={(value: number, name: string) => [
                     name === "count" ? value : fmt(value),
-                    name === "count" ? "Aziende" : "MRR",
+                    name === "count" ? "Aziende" : "Canoni al mese",
                   ]}
                   contentStyle={{
                     backgroundColor: "hsl(var(--card))",
@@ -226,7 +243,7 @@ function RevenueTab() {
                 <TableRow className="whitespace-nowrap">
                   <TableHead>Piano</TableHead>
                   <TableHead className="text-right">Aziende</TableHead>
-                  <TableHead className="text-right">MRR</TableHead>
+                  <TableHead className="text-right">Al mese</TableHead>
                   <TableHead className="text-right" title="Quota sul totale">Quota</TableHead>
                   <TableHead className="text-right" title="Ricavo medio per azienda">Medio</TableHead>
                 </TableRow>
@@ -237,7 +254,7 @@ function RevenueTab() {
                     <TableCell className="font-medium">{p.name}</TableCell>
                     <TableCell className="text-right tabular-nums">{p.count}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{fmt(p.mrr)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{p.sharePct.toFixed(1)}%</TableCell>
+                    <TableCell className="text-right tabular-nums">{cifra(p.sharePct)}%</TableCell>
                     <TableCell className="text-right tabular-nums">{fmt(p.arpu)}</TableCell>
                   </TableRow>
                 ))}
@@ -254,7 +271,7 @@ function RevenueTab() {
 
 function ReconciliationTab() {
   const qc = useQueryClient();
-  const { data: snapshots = [], isLoading } = useMrrSnapshots();
+  const { data: snapshots = [], isLoading, isError, isFetching, refetch } = useMrrSnapshots();
 
   const syncMutation = useMutation({
     mutationFn: async () => {
@@ -271,7 +288,7 @@ function ReconciliationTab() {
     onSuccess: (result) => {
       const disc = result.discrepanza / 100;
       toast.success(
-        `Sincronizzazione completata. Stripe: ${fmt(result.mrr_stripe / 100)} · DB: ${fmt(result.mrr_interno / 100)} · Discrepanza: ${fmt(Math.abs(disc))}`
+        `Confronto aggiornato. Stripe ${fmt(result.mrr_stripe / 100)}, qui ${fmt(result.mrr_interno / 100)}, differenza ${fmt(Math.abs(disc))}`
       );
       void qc.invalidateQueries({ queryKey: ["admin", "mrr-snapshots"] });
     },
@@ -292,34 +309,36 @@ function ReconciliationTab() {
   return (
     <>
       <ComandiPagina azioni={
-        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} title="Confronta l'MRR di Stripe, la fonte vera, con quello del database">
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => syncMutation.mutate()} disabled={syncMutation.isPending} title="Rilegge i canoni da Stripe e li confronta con i piani assegnati qui">
           <RefreshCw className={syncMutation.isPending ? "animate-spin" : ""} />
-          {syncMutation.isPending ? "Sincronizzazione..." : "Sincronizza ora"}
+          {syncMutation.isPending ? "Confronto in corso…" : "Confronta adesso"}
         </Button>
       } />
 
+      {isError && <NonLetto cosa="Le rilevazioni" vecchi={snapshots.length > 0} inCorso={isFetching} onRiprova={() => void refetch()} />}
       {latest && (
-        <NumeriPagina titolo="MRR: Stripe e database" numeri={[
-          { nome: "MRR Stripe", valore: fmt(latest.mrr_stripe_cents / 100) },
-          { nome: "MRR DB pagante", valore: fmt(latest.mrr_interno_cents / 100) },
-          { nome: "Discrepanza", valore: fmt(discrepancyCents / 100), tono: discrepancyCents > 100 ? "critico" : undefined },
-          { nome: "Aziende Stripe", valore: latest.aziende_attive_stripe },
-        ]} destra={<span className="text-xs text-muted-foreground">Ultimo snapshot: {format(new Date(latest.data), "dd MMMM yyyy", { locale: it })}</span>} />
+        <NumeriPagina titolo="Stripe e piani" numeri={[
+          { nome: "Canoni su Stripe", valore: fmt(latest.mrr_stripe_cents / 100), spiega: "Quello che Stripe addebita davvero ogni mese" },
+          { nome: "Canoni dai piani", valore: fmt(latest.mrr_interno_cents / 100), spiega: "Quello che risulta dai piani assegnati qui, a prezzo di listino" },
+          { nome: "Differenza", valore: fmt(discrepancyCents / 100), dettaglio: latest.mrr_stripe_cents > 0 ? `${cifra(discrepancyPct)}% di Stripe` : undefined, tono: discrepancyCents > 100 ? "critico" : undefined },
+          { nome: "Aziende su Stripe", valore: latest.aziende_attive_stripe },
+        ]} destra={<span className="text-xs text-muted-foreground">Rilevazione del {format(new Date(latest.data), "dd MMMM yyyy", { locale: it })}</span>} />
       )}
 
       {latest && (isAligned ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />Dati allineati — discrepanza inferiore a €1</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />Stripe e piani coincidono: differenza sotto 1 €</p>
       ) : (
-        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>Discrepanza rilevata: {fmt(discrepancyCents / 100)} ({discrepancyPct.toFixed(1)}% del MRR Stripe). Verifica abbonamenti non sincronizzati.</span>
-        </p>
+        <Avviso>
+          {latest.mrr_stripe_cents > latest.mrr_interno_cents
+            ? "Stripe incassa più di quanto risulta dai piani: controlla se qualche azienda ha un piano più basso di quello che paga."
+            : "Dai piani risulta più di quanto incassa Stripe: è normale se qualcuno paga con bonifico, altrimenti c'è un abbonamento non collegato."}
+        </Avviso>
       ))}
 
       {perPiano.length > 0 && (
         <Card className="overflow-hidden"><CardContent className="p-0">
           <Table>
-            <TableHeader><TableRow><TableHead>Piano su Stripe</TableHead><TableHead className="text-right">MRR Stripe</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Piano su Stripe</TableHead><TableHead className="text-right">Al mese</TableHead></TableRow></TableHeader>
             <TableBody>
               {perPiano.map(([name, cents]) => (
                 <TableRow key={name}>
@@ -333,20 +352,22 @@ function ReconciliationTab() {
       )}
 
       <Card className="overflow-hidden"><CardContent className="p-0">
-        <h2 className="border-b px-3 py-2 text-sm font-semibold">Storico snapshot MRR, ultimi 30 giorni</h2>
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Ultime 30 rilevazioni</h2>
         {isLoading ? (
           <div className="space-y-2 p-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
+        ) : isError && snapshots.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">Rilevazioni non disponibili.</p>
         ) : snapshots.length === 0 ? (
-          <StatoVuoto icona={ArrowUpDown} titolo="Nessuno snapshot disponibile" testo={'Clicca "Sincronizza ora" per creare il primo.'} />
+          <StatoVuoto icona={ArrowUpDown} titolo="Ancora nessuna rilevazione" testo="La prima arriva stanotte, oppure usa «Confronta adesso»." />
         ) : (
           <Table>
             <TableHeader>
               <TableRow className="whitespace-nowrap">
                 <TableHead>Data</TableHead>
-                <TableHead className="text-right">Stripe MRR</TableHead>
-                <TableHead className="text-right">DB MRR</TableHead>
-                <TableHead className="text-right">Discrepanza</TableHead>
-                <TableHead className="text-right">Aziende Stripe</TableHead>
+                <TableHead className="text-right">Su Stripe</TableHead>
+                <TableHead className="text-right">Dai piani</TableHead>
+                <TableHead className="text-right">Differenza</TableHead>
+                <TableHead className="text-right">Aziende su Stripe</TableHead>
                 <TableHead>Stato</TableHead>
               </TableRow>
             </TableHeader>
@@ -361,7 +382,7 @@ function ReconciliationTab() {
                     <TableCell className="text-right tabular-nums">{fmt(s.mrr_interno_cents / 100)}</TableCell>
                     <TableCell className={cn("text-right tabular-nums", ok ? "text-muted-foreground" : "font-semibold text-destructive")}>{fmt(diff / 100)}</TableCell>
                     <TableCell className="text-right tabular-nums">{s.aziende_attive_stripe}</TableCell>
-                    <TableCell className={ok ? "text-emerald-700 dark:text-emerald-400" : "font-medium text-destructive"}>{ok ? "OK" : "Gap"}</TableCell>
+                    <TableCell className={ok ? "text-emerald-700 dark:text-emerald-400" : "font-medium text-destructive"}>{ok ? "Coincide" : "Da controllare"}</TableCell>
                   </TableRow>
                 );
               })}
@@ -378,18 +399,21 @@ function ReconciliationTab() {
 const MESI_IT = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov","Dic"];
 
 function LTVCACTab() {
-  const { metrics, cacInputs, isLoading, salvaInputCac } = useSaasMetrics();
+  const { metrics, cacInputs, isLoading, isError, lettiRicavi, lettaSpesa, rileggi, salvaInputCac } = useSaasMetrics();
+  // Senza paganti o senza spese inserite il numero non esiste: «—», non 0 €.
+  const conRicavi = lettiRicavi && metrics.activeCompanies > 0;
+  const conSpesa = lettaSpesa && metrics.cac > 0;
   const [formAnno, setFormAnno] = useState(new Date().getFullYear());
   const [formMese, setFormMese] = useState(new Date().getMonth() + 1);
   const [formSpesa, setFormSpesa] = useState("");
   const [formNuove, setFormNuove] = useState("");
   const [formNote, setFormNote] = useState("");
 
-  const ltvCacRatio = metrics.cac > 0 ? metrics.ltv / metrics.cac : 0;
+  const ltvCacRatio = conSpesa && conRicavi ? metrics.ltv / metrics.cac : 0;
   const ratioLabel =
-    ltvCacRatio >= 3 ? "Ottimo (>=3x)" :
-    ltvCacRatio >= 1 ? "Accettabile (1-3x)" :
-    ltvCacRatio > 0 ? "Critico (<1x)" : "—";
+    ltvCacRatio >= 3 ? "ottimo" :
+    ltvCacRatio >= 1 ? "accettabile" :
+    ltvCacRatio > 0 ? "critico: un cliente costa più di quanto rende" : "—";
 
   const handleSave = () => {
     const spesaEur = parseFloat(formSpesa);
@@ -406,19 +430,19 @@ function LTVCACTab() {
 
   return (
     <>
-      <NumeriPagina titolo="LTV e CAC" inAttesa={isLoading} numeri={[
-        { nome: "LTV medio", valore: fmt(metrics.ltv), spiega: "Quanto incassi in media da un cliente finché resta" },
-        { nome: "CAC", valore: fmt(metrics.cac), spiega: "Quanto spendi in marketing per portarne uno nuovo: media degli ultimi 3 mesi" },
-        { nome: "LTV : CAC", valore: ltvCacRatio > 0 ? `${ltvCacRatio.toFixed(1)}x` : "—", spiega: `${ratioLabel}. Da 3 in su è sano`, tono: ltvCacRatio >= 3 || ltvCacRatio <= 0 ? undefined : ltvCacRatio >= 1 ? "attenzione" : "critico" },
-        { nome: "Payback", valore: metrics.paybackPeriod > 0 ? `${metrics.paybackPeriod.toFixed(1)} mesi` : "—", spiega: "Mesi per recuperare il CAC" },
-        { nome: "ARPU", valore: `${fmt(metrics.arpu)}/mese`, spiega: "Ricavo medio per azienda" },
-        { nome: "Churn", valore: `${metrics.churnRate.toFixed(2)}%`, spiega: "Tasso di abbandono mensile", tono: metrics.churnRate > 5 ? "critico" : undefined },
-        { nome: "Aziende paganti", valore: metrics.activeCompanies.toLocaleString("it-IT"), spiega: "Su Stripe" },
+      {isError && <NonLetto cosa="Alcuni dati" inCorso={isLoading} onRiprova={rileggi} />}
+      <NumeriPagina titolo="Clienti" inAttesa={isLoading} numeri={[
+        { nome: "Rende un cliente", valore: conRicavi ? fmt(metrics.ltv) : "—", spiega: `LTV: quanto incassi in media da un cliente finché resta. ${metrics.churnRate > 0 ? "Ricavo medio diviso abbandono" : "Nessun abbandono negli ultimi 30 giorni: si contano 24 mesi"}` },
+        { nome: "Costa un cliente", valore: conSpesa ? fmt(metrics.cac) : "—", spiega: conRicavi && !conSpesa ? "CAC: inserisci qui sotto la spesa di marketing dei mesi" : "CAC: quanto spendi in marketing per portarne uno nuovo: media degli ultimi 3 mesi" },
+        { nome: "Rende / costa", valore: ltvCacRatio > 0 ? `${cifra(ltvCacRatio)} volte` : "—", spiega: "LTV diviso CAC: da 3 in su è sano", tono: ltvCacRatio >= 3 || ltvCacRatio <= 0 ? undefined : ltvCacRatio >= 1 ? "attenzione" : "critico" },
+        { nome: "Si ripaga in", valore: conSpesa && metrics.paybackPeriod > 0 ? `${cifra(metrics.paybackPeriod)} mesi` : "—", spiega: "Mesi per recuperare quanto speso per portarlo" },
+        { nome: "Ricavo medio", valore: conRicavi ? fmt(metrics.arpu) : "—", spiega: "Al mese per azienda pagante, a prezzi di listino" },
+        { nome: "Abbandono", valore: conRicavi ? `${cifra(metrics.churnRate)}%` : "—", spiega: "Aziende che hanno annullato negli ultimi 30 giorni", tono: metrics.churnRate > 5 ? "critico" : undefined },
+        { nome: "Aziende paganti", valore: lettiRicavi ? metrics.activeCompanies.toLocaleString("it-IT") : "—", spiega: "Con accesso attivo e canone sopra zero, comunque paghino" },
       ]} />
       <p className="text-xs text-muted-foreground">
-        <b className="font-medium text-foreground">LTV</b> (valore nel tempo) è quanto incassi in media da un cliente finché resta;{" "}
-        <b className="font-medium text-foreground">CAC</b> (costo di acquisizione) è quanto spendi in marketing per portarne uno nuovo.
-        Un rapporto LTV : CAC da 3 in su è sano{ltvCacRatio > 0 && <>: adesso è <b className="font-medium text-foreground">{ratioLabel}</b></>}.
+        Se un cliente rende almeno 3 volte quanto costa portarlo, il marketing è sano{ltvCacRatio > 0 && <>: adesso è <b className="font-medium text-foreground">{ratioLabel}</b></>}.
+        Chi rende di più e il costo dell’AI di ogni azienda sono in <Link to="/admin/consumi" className="font-medium text-foreground underline underline-offset-2">Consumi per azienda</Link>.
       </p>
 
       <Card><CardContent className="space-y-2 p-3">
@@ -454,11 +478,13 @@ function LTVCACTab() {
       </CardContent></Card>
 
       <Card className="overflow-hidden"><CardContent className="p-0">
-        <h2 className="border-b px-3 py-2 text-sm font-semibold">Storico CAC, ultimi 12 mesi</h2>
+        <h2 className="border-b px-3 py-2 text-sm font-semibold">Spesa per cliente, ultimi 12 mesi inseriti</h2>
         {isLoading ? (
           <div className="space-y-2 p-3">{[1,2,3].map(i => <Skeleton key={i} className="h-8 w-full" />)}</div>
+        ) : !lettaSpesa ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">Spese non disponibili.</p>
         ) : cacInputs.length === 0 ? (
-          <StatoVuoto icona={BarChart3} titolo="Nessun dato inserito" testo="Usa il form sopra per iniziare." />
+          <StatoVuoto icona={BarChart3} titolo="Nessuna spesa inserita" testo="Inserisci qui sopra quanto hai speso in marketing e quante aziende nuove sono arrivate nel mese." />
         ) : (
           <Table>
             <TableHeader>
@@ -466,7 +492,7 @@ function LTVCACTab() {
                 <TableHead>Periodo</TableHead>
                 <TableHead className="text-right">Spesa marketing</TableHead>
                 <TableHead className="text-right">Nuove aziende</TableHead>
-                <TableHead className="text-right">CAC</TableHead>
+                <TableHead className="text-right">Costo per cliente</TableHead>
                 <TableHead>Note</TableHead>
               </TableRow>
             </TableHeader>
@@ -495,8 +521,8 @@ function LTVCACTab() {
 
 const VISTE = [
   { value: "revenue", label: "Ricavi" },
-  { value: "reconciliation", label: "Riconciliazione Stripe" },
-  { value: "ltv-cac", label: "LTV / CAC" },
+  { value: "reconciliation", label: "Confronto con Stripe" },
+  { value: "ltv-cac", label: "Quanto rende un cliente" },
   { value: "render-economics", label: "Costi render" },
   { value: "ai-margins", label: "Fornitori AI" },
   { value: "servizi-extra", label: "Servizi extra" },

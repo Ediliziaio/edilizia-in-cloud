@@ -132,8 +132,8 @@ it("commerciale: scelto un cliente restano i suoi venditori e le sue opportunit�
   expect(dove()).toBe("/agenzia/commerciale?cliente=a");
   expect(await screen.findByText("Prezzo troppo alto")).toBeTruthy();
   expect(screen.queryByText("Bea Vendite")).toBeNull();
-  expect(screen.getByText("Tasso di conversione").parentElement?.textContent).toContain("20%");
-  expect(screen.getByText("Si presentano").parentElement?.textContent).toContain("—");
+  expect(screen.getByText("Tasso di conversione").closest(".dato")?.textContent).toContain("20%");
+  expect(screen.getByText("Si presentano").closest(".dato")?.textContent).toContain("—");
   fireEvent.click(within(screen.getByRole("main")).getByRole("button", { name: "Opportunità" }));
   await waitFor(() => expect(dove()).toBe("/azienda/marketing/opportunita"));
   expect(finto.cambia).toHaveBeenCalledWith("a");

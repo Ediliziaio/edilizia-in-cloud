@@ -1,6 +1,8 @@
 /**
  * AreaCard — UN'area (stanza/falda/facciata) con campi area + lista elementi
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useState } from "react";
 import type {
   AreaDefinition,
@@ -40,6 +42,8 @@ export interface AreaCardProps {
   onElementOpen: (id: string) => void;
   onElementDuplicate: (id: string) => void;
   onElementDelete: (id: string) => void;
+  /** Telefono: c'è una bozza di misure non ancora salvata per questo elemento. */
+  conBozza?: (elementId: string) => boolean;
   onMediaAdded?: (m: SurveyMediaRow) => void;
   onMediaDeleted?: (id: string) => void;
 }
@@ -57,11 +61,14 @@ export function AreaCard({
   onElementOpen,
   onElementDuplicate,
   onElementDelete,
+  conBozza,
   onMediaAdded,
   onMediaDeleted,
 }: AreaCardProps) {
   const [expanded, setExpanded] = useState(true);
   const tr = useT();
+  const telefono = useIsMobile(), inLinea = useOnlineStatus();
+  const fermo = telefono && !inLinea;
   const elementTypes = availableSurveyTypes(originalElementTypes);
   const areaMedia = media.filter((m) => m.area_id === area.id && !m.element_id);
   const elementCount = elements.length;
@@ -76,8 +83,8 @@ export function AreaCard({
   };
 
   return (
-    <Card className="border-2 border-orange-200 overflow-hidden">
-      <CardHeader className="p-3 bg-orange-50/40 flex-row items-center gap-2 space-y-0">
+    <Card className="overflow-hidden">
+      <CardHeader className="p-3 border-b bg-muted/40 flex-row items-center gap-2 space-y-0">
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -94,7 +101,7 @@ export function AreaCard({
             onChange={(e) => onAreaChange(area.id, { name: e.target.value })}
             onClick={(e) => e.stopPropagation()}
             placeholder={tr("Nome area (es. Soggiorno, Falda Sud)")}
-            className="h-8 font-semibold flex-1 min-w-0"
+            className="h-11 sm:h-9 font-semibold flex-1 min-w-0"
             list={`area-suggestions-${area.id}`}
           />
           <datalist id={`area-suggestions-${area.id}`}>
@@ -110,7 +117,7 @@ export function AreaCard({
           variant="ghost"
           size="icon"
           onClick={onAreaDelete}
-          className="h-7 w-7 text-rose-600"
+          className="h-11 w-11 text-destructive sm:h-8 sm:w-8" aria-label={tr("Elimina area")}
           title={tr("Elimina area")}
         >
           <Trash2 className="h-3.5 w-3.5" />
@@ -154,7 +161,7 @@ export function AreaCard({
           {/* Lista elementi */}
           {elements.length > 0 && (
             <div className="space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {tr("Elementi rilevati")}
               </p>
               {elements
@@ -172,6 +179,7 @@ export function AreaCard({
                       index={idx}
                       surveyId={surveyId}
                       media={media}
+                      daSalvare={conBozza?.(el.id)}
                       onOpen={() => onElementOpen(el.id)}
                       onDuplicate={() => onElementDuplicate(el.id)}
                       onDelete={() => onElementDelete(el.id)}
@@ -187,10 +195,11 @@ export function AreaCard({
           {elementTypes.length === 1 ? (
             <Button
               variant="outline"
+              disabled={fermo}
               onClick={() => onElementAdd(elementTypes[0].key)}
               className={cn(
                 "w-full gap-2 border-dashed border-2",
-                "border-orange-300 hover:bg-orange-50",
+                "min-h-11 border-border hover:bg-muted/50",
               )}
             >
               <Plus className="h-4 w-4" />
@@ -201,7 +210,8 @@ export function AreaCard({
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="outline"
-                  className="w-full gap-2 border-dashed border-2 border-orange-300 hover:bg-orange-50"
+                  disabled={fermo}
+                  className="min-h-11 w-full gap-2 border-dashed border-2 border-border hover:bg-muted/50"
                 >
                   <Plus className="h-4 w-4" />
                   {tr("Aggiungi elemento")}

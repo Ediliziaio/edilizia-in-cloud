@@ -1,3 +1,4 @@
+import { useVerificaInSospeso } from "@/lib/auth/verificaInSospeso";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Loader2 } from "lucide-react";
@@ -19,6 +20,7 @@ interface ProtectedRouteProps {
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
   const t = useT();
   const { user, role, isLoading, multiCompanyAccesses, selectedMultiCompanyId } = useAuth();
+  const inVerifica = useVerificaInSospeso();
   const location = useLocation();
   const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const routeRole = resolveRouteAccessRole({
@@ -76,7 +78,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     );
   }
 
-  if (!user) {
+  if (!user || inVerifica) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

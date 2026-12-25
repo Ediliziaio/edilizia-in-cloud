@@ -12,10 +12,10 @@
  * `?tab=standard` e `?tab=collegamenti` aprono la scheda «Google Calendar».
  */
 import { useSearchParams } from "react-router-dom";
-import { HardHat, CalendarDays, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import GoogleCalendarConnectionTab from "@/components/settings/GoogleCalendarConnectionTab";
@@ -23,6 +23,7 @@ import { CalendariDelTeam } from "@/components/integrations/CompanyCalendarsOver
 import { SquadreTab } from "./SquadreTab";
 import { CalendariStandardTab } from "./CalendariStandardTab";
 import { RisorseCollegate } from "./RisorseCollegate";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TABS = ["squadre", "google"] as const;
@@ -57,48 +58,36 @@ function CalendariLavoriAzienda() {
       permissions.canEditSettingsOrders);
   const [params, setParams] = useSearchParams();
   const tab = schedaDaIndirizzo(params.get("tab") ?? "");
+  const cambia = (v: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    next.set("tab", v);
+    return next;
+  });
 
   return (
-    <div className="w-full min-w-0 space-y-4" data-testid="calendari-lavori-pagina">
+    <div className="w-full min-w-0 space-y-3" data-testid="calendari-lavori-pagina">
       {!permissions.isLoading && !canManage && (
         <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />
       )}
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2.15fr)_minmax(0,1fr)]">
+      <Tabs value={tab} onValueChange={cambia} className="space-y-3">
+      <BarraImpostazioni schede={{
+        label: t("Squadre"),
+        voci: [
+          { id: "squadre", label: t("Squadre") },
+          { id: "google", label: t("Google Calendar") },
+        ],
+        scelta: tab,
+        onCambia: cambia,
+      }} />
+      <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,2.15fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
 
-
-      <Tabs
-        value={tab}
-        onValueChange={(v) =>
-          setParams((prev) => {
-            const next = new URLSearchParams(prev);
-            next.set("tab", v);
-            return next;
-          })
-        }
-      >
-        <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
-          <TabsTrigger
-            value="squadre"
-            className="min-w-0 gap-1 px-1 text-xs sm:gap-2 sm:text-sm"
-          >
-            <HardHat className="h-4 w-4" />
-            {t("Squadre")}
-          </TabsTrigger>
-          <TabsTrigger
-            value="google"
-            className="min-w-0 gap-1 px-1 text-xs sm:gap-2 sm:text-sm"
-          >
-            <CalendarDays className="h-4 w-4" />
-            {t("Google Calendar")}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="squadre" className="mt-4">
+        <TabsContent value="squadre" className="mt-0">
           <SquadreTab canManage={canManage} compact />
         </TabsContent>
 
-        <TabsContent value="google" className="mt-4 space-y-4">
-          <div className="grid items-start gap-4">
+        <TabsContent value="google" className="mt-0 space-y-3">
+          <div className="grid items-start gap-3 2xl:grid-cols-2">
           <section
             aria-labelledby="google-account-titolo"
             className="space-y-3 rounded-lg border bg-card p-4"
@@ -153,7 +142,7 @@ function CalendariLavoriAzienda() {
             </div>
           </details>
         </TabsContent>
-      </Tabs>
+      </div>
       <aside className="min-w-0" aria-label={t("Collegamenti tra risorse e calendari")}>
         <RisorseCollegate compact
         vedeCalendario={!permissions.isLoading && permissions.canViewCalendar}
@@ -161,6 +150,7 @@ function CalendariLavoriAzienda() {
       />
       </aside>
       </div>
+      </Tabs>
     </div>
   );
 }

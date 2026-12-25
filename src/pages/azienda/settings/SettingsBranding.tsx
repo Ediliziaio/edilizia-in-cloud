@@ -32,6 +32,7 @@ import {
   useRemoveCustomDomain,
 } from "@/hooks/useBrandingByDomain";
 import { isValidHexColor, coloriApplicati, usesPlatformColors, SECONDARIO_DI_SERIE_STORICO } from "@/lib/brandTheme";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
 import { coloriDelLogo, coloriSiConfondono, paletteDaColore, rampaBrand, hexValido } from "@/lib/brandPalette";
 import { accentoDocumento, evidenzaDocumento } from "../../../../supabase/functions/_shared/stileDocumenti";
 import { marchioScelto } from "../../../../supabase/functions/_shared/temaColori";
@@ -45,7 +46,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -53,7 +54,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Loader2, Upload, Lock, HeadphonesIcon, Copy,
-  CheckCircle2, RefreshCw, FileText, Wand2, Monitor, LogIn, Save,
+  CheckCircle2, RefreshCw, FileText, Wand2, Monitor, LogIn, TriangleAlert,
 } from "lucide-react";
 import { LogoUploader } from "@/components/settings/LogoUploader";
 import { ModelliDelMarchio } from "@/components/settings/ModelliDelMarchio";
@@ -64,6 +65,7 @@ import { campiMarginiModificati } from "@/lib/impostazioni/salvataggioMargini";
 import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
 import { RigaInterruttore, SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni, BarraInCima, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -142,7 +144,7 @@ function RigaImmagine({ titolo, descrizione, url, scura = false, vuota, nota, ch
       <div className="min-w-0 flex-1 basis-40">
         <h3 className="text-sm font-medium leading-snug">{titolo}</h3>
         <p className="mt-0.5 text-xs text-muted-foreground">{descrizione}</p>
-        {nota && <p className="mt-0.5 text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="mt-0.5 text-xs text-orange-700">{nota}</p>}
       </div>
       <div className="flex items-center gap-1">{children}</div>
     </div>
@@ -245,7 +247,8 @@ function AnteprimaPiattaforma({
   // Colori di serie: marchio e barra restano quelli del tema; un secondario scelto cambia solo i bottoni.
   const standard = usesPlatformColors(colori);
   const conSecondario = isValidHexColor(secondary);
-  const p = standard && !conSecondario ? "hsl(214 80% 50%)" : c.primary ?? "#1E40AF";
+  // Di serie i bottoni pieni dell'area azienda sono arancio (--brand-accent).
+  const p = standard && !conSecondario ? "#F97316" : c.primary ?? "#1E40AF";
   const marchio = standard ? "hsl(214 80% 50%)" : c.marchio ?? p;
   const att = standard ? "hsl(214 50% 96%)" : c.sidebarAccent ?? "#DBEAFE";
   const attTesto = standard ? "hsl(214 25% 15%)" : c.accentText ?? marchio;
@@ -253,8 +256,11 @@ function AnteprimaPiattaforma({
   const scurito = isValidHexColor(sceltoBottoni) && c.primary && c.primary.toLowerCase() !== sceltoBottoni.toLowerCase();
   const rampa = !standard && c.marchio && hexValido(c.marchio) ? rampaBrand(c.marchio) : null;
   const scuro = rampa ? `rgb(${rampa.navy.split(" ").join(",")})` : "#1E3A5F";
+  const tono = (n: "50" | "700", serie: string) => (rampa ? `rgb(${rampa.orange[n].split(" ").join(",")})` : serie);
+  const punta = rampa ? `rgb(${rampa.accent.split(" ").join(",")})` : "#F97316";
+  const collegamento = tono("700", "#1B3F6B");
   const logo = logoUrl ? (
-    <img src={logoUrl} alt="" className="max-h-7 max-w-full object-contain" />
+    <LogoAzienda url={logoUrl} nome="" className="max-h-7 max-w-full" />
   ) : (
     <span className="truncate text-xs font-semibold" style={{ color: marchio }}>{nome || tr("La tua azienda")}</span>
   );
@@ -282,35 +288,42 @@ function AnteprimaPiattaforma({
       </div>
 
       {vista === "piattaforma" ? (
-        <div className="flex overflow-hidden rounded-lg border bg-white text-slate-700">
-          <div className="w-32 shrink-0 space-y-1 border-r bg-white p-2.5">
+        <div className="flex overflow-hidden rounded-xl border bg-white text-slate-700" data-testid="anteprima-piattaforma">
+          <div className="w-28 shrink-0 space-y-0.5 border-r bg-white p-2">
             <div className="mb-2 flex h-7 items-center">{logo}</div>
             {voci.map((v, i) => (
               <div
                 key={v}
-                className="rounded-md px-2 py-1.5 text-xs"
-                style={i === 0 ? { backgroundColor: att, color: attTesto, fontWeight: 500 } : undefined}
+                className="relative rounded-lg px-2 py-1.5 text-[11px]"
+                style={i === 0 ? { backgroundColor: att, color: attTesto, fontWeight: 600 } : undefined}
               >
+                {i === 0 && <span className="absolute inset-y-1.5 -left-1 w-0.5 rounded-full" style={{ backgroundColor: punta }} />}
                 {tr(v)}
               </div>
             ))}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-3 bg-slate-50 p-3">
-            <span
-              className="inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium shadow-sm"
-              style={{ backgroundColor: p, color: c.textOnPrimary }}
-            >
-              {tr("Nuova commessa")}
-            </span>
-            <div className="w-full rounded-md p-2.5 text-white" style={{ backgroundColor: scuro }}>
-              <div className="text-[10px] opacity-80">{tr("Riepilogo")}</div>
-              <div className="text-sm font-semibold">€ 48.250</div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ backgroundColor: att, color: attTesto }}>
-                {tr("In corso")}
+          <div className="flex min-w-0 flex-1 flex-col gap-2 p-2.5" style={{ backgroundColor: tono("50", "#F8FAFC") }}>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="text-sm font-bold" style={{ color: scuro }}>{tr("Commesse")}</span>
+              <span className="flex gap-1">
+                <span className="rounded-md border bg-white px-2 py-1 text-[10px] font-medium">{tr("Esporta")}</span>
+                <span className="rounded-md px-2 py-1 text-[10px] font-medium" style={{ backgroundColor: p, color: c.textOnPrimary }}>{tr("Nuova commessa")}</span>
               </span>
-              <span className="text-xs font-medium" style={{ color: p }}>{tr("Vedi tutte →")}</span>
+            </div>
+            {/* Gli avvisi restano arancio con qualunque marchio, come nell'app. */}
+            <div className="flex items-center gap-1.5 rounded-md border border-allerta-200 bg-allerta-50 px-2 py-1 text-[10px] font-medium text-allerta-700">
+              <TriangleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />{tr("In ritardo")}
+            </div>
+            <div className="overflow-hidden rounded-md border bg-white text-[10px]">
+              <div className="flex justify-between border-b px-2 py-1 font-semibold text-slate-500" style={{ backgroundColor: tono("50", "#F8FAFC") }}>
+                <span>{tr("Cliente")}</span><span>{tr("Stato")}</span>
+              </div>
+              {([["Bianchi", "Pagato", "bg-emerald-50 text-emerald-700"], ["Ferrari", "Scaduto", "bg-red-50 text-red-700"]] as const).map(([nome, stato, colore]) => (
+                <div key={nome} className="flex items-center justify-between border-b px-2 py-1 last:border-0">
+                  <span className="font-medium" style={{ color: collegamento }}>{nome}</span>
+                  <span className={cn("rounded-full px-1.5 py-0.5 font-medium", colore)}>{tr(stato)}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -355,12 +368,12 @@ function AnteprimaPiattaforma({
 
       {/* Nel documento non ci sono bottoni: la nota lì non c'entra. */}
       {scurito && vista !== "documento" && (
-        <p className="text-[11px] text-muted-foreground">{conSecondario
+        <p role="status" className="flex items-start gap-1.5 text-[11px] text-allerta-700"><TriangleAlert className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span>{conSecondario
           ? tr("Il colore dei bottoni è troppo chiaro per il testo bianco: per tenerlo leggibile viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })
-          : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</p>
+          : tr("Il colore scelto è troppo chiaro per il testo bianco: per tenerlo leggibile nei bottoni viene usato un tono più scuro della stessa tinta ({primary}).", { primary: String(c.primary ?? "") })}</span></p>
       )}
       {conSecondario && isValidHexColor(primary) && coloriSiConfondono(primary, secondary) && (
-        <p role="status" className="text-[11px] text-amber-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
+        <p role="status" className="text-[11px] text-allerta-700">{tr("I due colori si somigliano molto: bottoni e intestazioni si distingueranno poco. Puoi salvare lo stesso.")}</p>
       )}
     </div>
   );
@@ -888,11 +901,11 @@ export default function SettingsBranding() {
   const standardColors = personalizzaAperto !== companyId && !form.brand_secondary_color && usesPlatformColors({ primaryColor: form.brand_primary_color, accentColor: form.brand_accent_color, textOnPrimary: form.brand_text_on_primary });
   const nomeRiservato = SOTTODOMINI_RISERVATI.has(subdomain);
   const sottodominioNonValido = subdomain.length > 0 && (!isValidSubdomain(subdomain) || nomeRiservato);
-  // La barra «Salva marchio» si accende solo quando c'è qualcosa da salvare (sul telefono prima non si vede).
-  const barraInUso = isDirty || syncNeeded || saving;
 
   return (
     <div className="space-y-4">
+     {/* Le schede del marchio stanno in cima, sopra il logo, come in ogni altra pagina. */}
+     <BarraInCima>
       {!permissions.isAdmin && (
         <Alert>
           <Lock className="h-4 w-4" />
@@ -958,45 +971,37 @@ export default function SettingsBranding() {
               <span>{t("Immagini salvate nell'azienda. La pagina di accesso deve ancora essere aggiornata.")}</span>
               <Button size="sm" variant="outline" className="max-md:h-11" disabled={!canEdit} onClick={retryImageSync}>{t("Riprova sincronizzazione immagini")}</Button>
             </AlertDescription></Alert>}
+            <BarraImpostazioni schede={{
+              label: t("Marchio personalizzato"),
+              voci: [
+                { id: "aspetto", label: t("Aspetto") },
+                { id: "indirizzo", label: t("Indirizzo web") },
+              ],
+              scelta: scheda,
+              onCambia: cambiaScheda,
+            }}>
+              {/* «Salva marchio» serve solo ad «Aspetto». */}
+              {scheda === "aspetto" && (
+                <SalvaImpostazioni
+                  modificato={isDirty || syncNeeded}
+                  inCorso={saving}
+                  descrizione={syncNeeded && !isDirty ? t("Marchio salvato. La pagina di accesso non è ancora aggiornata: riprova.") : undefined}
+                  onSalva={handleSave}
+                  onAnnulla={resetForm}
+                  annulla={t("Annulla modifiche")}
+                  etichetta={syncNeeded && !isDirty ? t("Riprova sincronizzazione") : t("Salva marchio")}
+                  disabled={!canEdit || (!isDirty && !syncNeeded) || saving}
+                />
+              )}
+            </BarraImpostazioni>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
               <div className="mr-auto flex items-center gap-2">
                 <h2 className="text-base font-semibold">{t("Marchio personalizzato")}</h2>
                 <Badge variant="outline" className="font-normal text-muted-foreground">{wlGate.isIncludedInPlan ? t("Incluso nel piano") : t("Attivo")}</Badge>
               </div>
-              <TabsList>
-                <TabsTrigger value="aspetto">{t("Aspetto")}</TabsTrigger>
-                <TabsTrigger value="indirizzo">{t("Indirizzo web")}</TabsTrigger>
-              </TabsList>
             </div>
 
             <TabsContent value="aspetto" className="mt-0 space-y-4">
-              {/* «Salva marchio» resta in vista mentre si scorre (prima era in fondo alla pagina, anche sotto «Indirizzo web»
-                  dove non serve). In alto e non in basso: da telefono la barra di navigazione galleggia sul fondo. */}
-              <div
-                className={cn(
-                  "flex flex-wrap items-center justify-end gap-3 px-4 py-3",
-                  // Da computer il posto resta: comparendo, la barra spostava tutta la pagina sotto il mouse.
-                  barraInUso ? "settings-save-bar" : "border border-transparent max-sm:hidden",
-                )}
-              >
-                <p role="status" className="mr-auto min-w-0 text-xs max-sm:basis-full">
-                  {isDirty ? (
-                    <span className="text-amber-700">{t("Modifiche non salvate")}</span>
-                  ) : syncNeeded ? (
-                    <span className="text-amber-700">{t("Marchio salvato. La pagina di accesso non è ancora aggiornata: riprova.")}</span>
-                  ) : (
-                    <span className="text-muted-foreground">{t("Nessuna modifica da salvare")}</span>
-                  )}
-                </p>
-                <Button size="sm" variant="outline" onClick={resetForm} className="max-md:h-11" disabled={!canEdit || !isDirty || saving}>
-                  {t("Annulla modifiche")}
-                </Button>
-                <Button onClick={handleSave} disabled={!canEdit || (!isDirty && !syncNeeded) || saving} size="sm" className="max-md:h-11">
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" aria-hidden="true" />}
-                  {syncNeeded && !isDirty ? t("Riprova sincronizzazione") : t("Salva marchio")}
-                </Button>
-              </div>
-
               <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
                 {/* 1 · COLORI — si sceglie UN colore (o si prende dal logo) e il resto si ricava da solo. */}
                 <SezioneImpostazione
@@ -1483,6 +1488,7 @@ export default function SettingsBranding() {
         benefits={COSA_SI_OTTIENE.map((b) => t(b))}
         chiudiLabel={t("Non ora")}
       />
+     </BarraInCima>
     </div>
   );
 }

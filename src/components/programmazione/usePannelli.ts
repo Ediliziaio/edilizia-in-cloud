@@ -9,7 +9,8 @@ export function usePannelli(chiave:string|null, mobile:boolean) {
         if(typeof v?.date==="boolean" && typeof v?.risorse==="boolean") return {date:v.date as boolean,risorse:v.risorse as boolean};
       } catch { /* Memoria non disponibile */ }
     }
-    return {date:true,risorse:!mobile};
+    // Dal telefono il giorno si cambia dalla riga sopra: la striscia delle date si apre col suo pulsante.
+    return {date:!mobile,risorse:!mobile};
   }
   const [stato,set]=useState(()=>({chiave,mobile,v:leggi()}));
   if(stato.chiave!==chiave || stato.mobile!==mobile) set({chiave,mobile,v:leggi()});

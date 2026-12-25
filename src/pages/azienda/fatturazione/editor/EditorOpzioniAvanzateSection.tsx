@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Settings2, Stamp, Truck, Percent } from "lucide-react";
+import { RigaImpostazione } from "./stileEditor";
+import { Settings2, Stamp, Truck, Percent } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -54,31 +55,18 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
       dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: false });
     }
   }, [disabled, tipoConBollo, azienda, bolloDovuto, state.bollo_virtuale, dispatch]);
-  // Booleano vero: con arrotondamento 0 l'espressione valeva 0 e React scriveva «0» accanto al titolo.
-  const hasAdvancedActive = !!(state.bollo_virtuale
-    || (state.sconto_globale_percentuale && state.sconto_globale_percentuale > 0)
-    || (state.arrotondamento && state.arrotondamento !== 0));
+  const attive = [
+    state.bollo_virtuale && t("Bollo"),
+    (state.sconto_globale_percentuale ?? 0) > 0 && t("Sconto"),
+    !!state.arrotondamento && t("Arrotondamento"),
+  ].filter(Boolean) as string[];
   const daCorreggere = numeriIlleggibili(state).some((e) => /^(sconto_globale|arrotondamento|bollo)/.test(e.field));
 
   return (
-    <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
+    <div>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-accent/30 transition-colors">
-            <div className="flex items-center gap-2">
-              <Settings2 className="h-4 w-4 text-violet-500" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-600/80 dark:text-violet-400/80">
-                {t("Opzioni avanzate")}
-              </span>
-              {hasAdvancedActive && (
-                <span className="ml-1 inline-flex items-center justify-center h-4 min-w-[1rem] px-1 rounded-full bg-violet-100 dark:bg-violet-900/40 text-[9px] font-bold text-violet-700 dark:text-violet-300">
-                  {t("attive")}
-                </span>
-              )}
-              {!open && daCorreggere && <span className="ml-1 text-[10px] font-medium text-destructive">{t("Numero non valido")}</span>}
-            </div>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-          </button>
+          <RigaImpostazione icona={Settings2} titolo={t("Opzioni avanzate")} aperta={open} daCorreggere={daCorreggere} stato={attive.join(" · ") || t("Nessuna")} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-4 pb-4 space-y-4 border-t pt-3">
@@ -113,7 +101,7 @@ export function EditorOpzioniAvanzateSection({ state, dispatch, disabled }: Prop
                 </div>
               )}
               {suggestBollo && (
-                <div className="flex items-center gap-1.5 text-[10px] text-amber-600 bg-amber-50 dark:bg-amber-950/20 rounded px-2 py-1.5 ml-6">
+                <div className="flex items-center gap-1.5 text-[10px] text-orange-700 bg-orange-50 dark:text-orange-300 dark:bg-orange-500/10 rounded px-2 py-1.5 ml-6">
                   <Stamp className="h-3 w-3 shrink-0" />
                   <span>{t("Bollo obbligatorio per operazioni esenti/escluse > €77,47")}</span>
                 </div>

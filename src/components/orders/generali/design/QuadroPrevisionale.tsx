@@ -76,10 +76,13 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
   const t = useT();
   const { previsionale: p, reale: r } = n;
   const vendita = ivaVendite && ivaVendite.netto === p.vendita ? ivaVendite : null;
-  const notaIva = vendita?.lordo != null
+  // Nessuna aliquota indicata: «+ IVA 0 €» sembrerebbe un conto fatto.
+  const senzaAliquota = !!vendita?.parziale && vendita.lordo === vendita.netto;
+  const notaIva = senzaAliquota ? t("Imponibile · scegli l'aliquota IVA delle vendite")
+    : vendita?.lordo != null
     ? euro(vendita.netto) + " + IVA " + (vendita.simulazione != null ? vendita.simulazione + "% simulata · " : "") +
       euro(vendita.lordo - vendita.netto) + (vendita.parziale ? " · IVA incompleta" : "")
-    : ivaVendite ? (vendita && !vendita.errore ? "Imponibile · IVA in caricamento" : "Imponibile · IVA non disponibile") : null;
+    : ivaVendite ? (vendita && !vendita.errore ? "Imponibile · IVA in caricamento" : ivaVendite.errore ? "Imponibile · IVA non disponibile" : t("Imponibile · nel piano le vendite sono {importo}", { importo: euro(ivaVendite.netto) })) : null;
   const rendimento = (riga: typeof p) => suiCosti
     ? riga.margine != null && riga.costi != null && riga.costi > 0 ? pct(100 * riga.margine / riga.costi) + " sui costi" : null
     : pct(riga.marginePct);
@@ -115,8 +118,8 @@ export function QuadroPrevisionale({ n, sintetica, stima, suiCosti, ivaVendite, 
         <div role="row" className="contents">
           <span role="columnheader" className="quadro-prev-angolo" />
           <span role="columnheader" className="quadro-prev-intestazione">{appalto ? etichettaVendita : t("Vendite")}</span>
-          <span role="columnheader" className="quadro-prev-intestazione">{t("Costi")}</span>
-          <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? "Margine senza IVA" : t("Margine")}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? t("Costi senza IVA") : t("Costi")}</span>
+          <span role="columnheader" className="quadro-prev-intestazione">{ivaVendite ? t("Margine senza IVA") : t("Margine")}</span>
         </div>
 
         <div role="row" className="contents">

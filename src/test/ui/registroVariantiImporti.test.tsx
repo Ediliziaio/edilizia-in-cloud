@@ -47,7 +47,7 @@ describe("Registro varianti: l'importo che non arriva", () => {
 
   it("e il totale delle approvate non lo conta come zero", () => {
     registro([variante(1, "Massetto in più", null), variante(2, "Porta blindata", 850)]);
-    const totale = screen.getByText("Varianti approvate (2)").parentElement as HTMLElement;
+    const totale = screen.getByText("Varianti approvate (2)").closest(".dato") as HTMLElement;
     expect(within(totale).getByText("—")).toBeInTheDocument();
   });
 });

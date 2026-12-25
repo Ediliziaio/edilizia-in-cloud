@@ -270,7 +270,7 @@ export function BeforeAfterSlider({
 
       <div
         ref={containerRef}
-        className={`relative ${compact ? "min-h-0" : "min-h-[240px]"} cursor-col-resize select-none overflow-hidden rounded-lg bg-muted/20 ${className}`}
+        className={`relative ${compact ? "min-h-0" : "min-h-[240px] max-md:min-h-0"} cursor-col-resize select-none overflow-hidden rounded-lg bg-muted/20 ${className}`}
         style={{ userSelect: "none", touchAction: "none", aspectRatio }}
         role="slider"
         tabIndex={0}

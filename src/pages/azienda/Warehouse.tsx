@@ -7,6 +7,7 @@ import type { WarehouseMetricCard } from "@/components/warehouse/WarehouseMetric
 import { useAuth } from "@/contexts/AuthContext";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
 import { useState, useCallback, useMemo, useRef, lazy, Suspense } from "react";
+import { useApriDaIndirizzo } from "@/hooks/useApriDaIndirizzo";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import type { OrderItemStatus } from "@/types/warehouse";
@@ -139,6 +140,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { UpgradeScopriWall } from "@/components/subscription/UpgradeScopriBanner";
 import { formatCurrency } from "@/lib/formatters";
 import { downloadFile, exportToCSV as exportCsvFile, type CsvColumn } from "@/lib/csvExport";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // Aperto solo quando l'arrivo è legato a un ordine: fuori dal bundle del magazzino.
@@ -477,6 +479,8 @@ function WarehousePage() {
     // Modalita commercialista: il magazzino e' consultabile ma non modificabile.
   }, []);
 
+  const apriArrivoMerce = (item?: StockItem) => { if (!isReadOnly) { setArrivalItem(item); setArrivoChooserOpen(true); } };
+  useApriDaIndirizzo("arrivo", !isReadOnly && !isScopriPlan, () => apriArrivoMerce());
   if (isScopriPlan) return <UpgradeScopriWall type="magazzino" inline />;
 
   if (!effectiveCompany) {
@@ -524,7 +528,6 @@ function WarehousePage() {
   };
 
 
-  const apriArrivoMerce = (item?: StockItem) => { if (!isReadOnly) { setArrivalItem(item); setArrivoChooserOpen(true); } };
 
   const openStockAction = (type: "receive" | "ship", item?: StockItem) => {
     if (isReadOnly) return;
@@ -709,7 +712,7 @@ function WarehousePage() {
     exportJson(`magazzino_documenti_ddt_manifest_${exportDate}.json`, {
       generated_at: new Date().toISOString(),
       scope: warehouseFilter ? warehouseNameById.get(warehouseFilter) : "Tutti i magazzini",
-      note: "Manifest per documenti di magazzino: DDT, foto ricezione, allegati commessa e riferimenti ordine.",
+      note: "Manifest per documenti di magazzino: bolle, foto ricezione, allegati commessa e riferimenti ordine.",
       linked_orders: uniqueOrders,
       ddt_related_items: items
         .filter((item) => item.status === "in_arrivo" || item.status === "in_magazzino")
@@ -822,7 +825,7 @@ function WarehousePage() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={exportDocumentsManifest}>
                     <FileText className="h-4 w-4 mr-2" />
-                    {t("Documenti e DDT JSON")}
+                    {t("Documenti e bolle JSON")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError || loadingPurchases || purchaseError}>
                     <Download className="h-4 w-4 mr-2" />
@@ -1324,29 +1327,22 @@ function WarehousePage() {
           <Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" />
           <span className="text-sm">{t("Caricamento articoli…")}</span>
         </div>
-      ) : isError ? null : filteredItems.length === 0 ? (
+      ) : isError ? null : filteredItems.length === 0 && !hasActiveFilters ? (
+        <PaginaVuota icona={Package} azione={!isReadOnly && <Button variant="outline" size="sm" onClick={() => apriArrivoMerce()}>{t("Carica la prima merce")}</Button>}>
+          {t("Qui vedi cosa hai in magazzino, dove sta e cosa sta finendo.")}
+        </PaginaVuota>
+      ) : filteredItems.length === 0 ? (
         <Card>
           <CardContent className="py-14 flex flex-col items-center justify-center gap-3 text-center">
             <Package className="h-12 w-12 text-muted-foreground/40" aria-hidden="true" />
             <div>
               <p className="text-sm font-medium text-foreground">
-                {hasActiveFilters ? t("Nessun articolo trovato") : t("Magazzino vuoto")}
+                {t("Nessun articolo trovato")}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {hasActiveFilters
-                  ? t("Prova a modificare i filtri o la ricerca.")
-                  : t("Aggiungi articoli dal catalogo per iniziare a gestire il magazzino.")}
+                {t("Prova a modificare i filtri o la ricerca.")}
               </p>
             </div>
-            {!hasActiveFilters && !isReadOnly && (
-              <a
-                href="/azienda/impostazioni/catalogo"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("Vai al catalogo articoli")}
-              </a>
-            )}
           </CardContent>
         </Card>
       ) : (

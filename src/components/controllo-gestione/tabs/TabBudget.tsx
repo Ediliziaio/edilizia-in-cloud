@@ -7,6 +7,7 @@
  * utile…) hanno anche il budget, calcolato dalle voci.
  */
 
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -14,16 +15,18 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import { BudgetChart } from "@/components/controllo-gestione/ui/BudgetChart";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useBudgetConfronto, useUpsertBudget } from "@/hooks/controlloGestione/useBudget";
 import { etichettaMesiChiusi, type RigaBudget } from "@/lib/controlloGestione/budgetCE";
 import { formatEuroRiquadro, formatPct, leggiImporto, messaggioErrore } from "@/lib/controlloGestione/formatCG";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
-import { Info, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
+import { tabellaBudget } from "@/lib/controlloGestione/esportaTutto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_FORTE, RIGA_TOTALE, StrisciaNumeri, TABELLA } from "@/components/controllo-gestione/ui/stile";
 
@@ -33,7 +36,7 @@ interface Props {
 
 const SEM_BG = {
   verde:  "text-emerald-700 dark:text-emerald-400",
-  giallo: "text-amber-700 dark:text-amber-400",
+  giallo: "text-orange-700 dark:text-orange-400",
   rosso:  "text-red-700 dark:text-red-400",
   grigio: "bg-muted/40 text-muted-foreground",
 } as const;
@@ -42,7 +45,7 @@ const SEM_BG = {
 function coloreScostamento(r: RigaBudget): string {
   if (r.scostamento === 0) return "text-muted-foreground";
   const migliora = r.piuEMeglio ? r.scostamento > 0 : r.scostamento < 0;
-  return migliora ? "text-emerald-700" : "font-semibold";
+  return migliora ? "text-emerald-700 dark:text-emerald-400" : "font-semibold";
 }
 
 export function TabBudget({ anno }: Props) {
@@ -57,6 +60,7 @@ export function TabBudget({ anno }: Props) {
   const { righe, mesiChiusi, haBudget, ricavi, costi, utile, utileConfrontabile } = q.data;
   const periodo = etichettaMesiChiusi(mesiChiusi);
   const annoChiuso = mesiChiusi === 12;
+  const primaVoce = righe.find((v) => v.codice === "01") ?? righe.find((v) => v.tipo === "voce");
   // Budget ricavi sotto un terzo della previsione: quasi certamente un budget
   // vecchio o di prova. Lo diciamo invece di mostrare +500% in verde.
   const budgetSospetto = haBudget && ricavi.budget > 0 && ricavi.previsione > ricavi.budget * 3;
@@ -64,21 +68,36 @@ export function TabBudget({ anno }: Props) {
   return (
     <div className="space-y-4">
       {!haBudget ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Info className="h-4 w-4 shrink-0" />
-          {tr("Nessun budget per il {anno}: premi la matita accanto a una voce per inserirlo.", { anno })}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Risposta tono="manca" frase={tr("Per il {anno} non c'è ancora un obiettivo.", { anno })}
+            perche={tr("Comincia dai ricavi che ti aspetti, poi aggiungi i costi voce per voce con la matita.")} />
+          {primaVoce && <Button size="sm" onClick={() => setEditor(primaVoce)}>{tr("Inserisci i ricavi previsti")}</Button>}
+        </div>
       ) : (
-        <StrisciaNumeri className="grid-cols-1 sm:grid-cols-3">
+        <>
+        <Risposta {...(ricavi.definito && !ricavi.incompleto && mesiChiusi > 0
+          ? ricavi.previsione >= ricavi.budget
+            ? { tono: "bene" as const, frase: tr("Sui ricavi sì: {previsione} contro un obiettivo di {budget}.", { previsione: formatCurrency(ricavi.previsione), budget: formatCurrency(ricavi.budget) }) }
+            : { tono: "attenzione" as const, frase: tr("Sui ricavi no: {previsione} contro un obiettivo di {budget}.", { previsione: formatCurrency(ricavi.previsione), budget: formatCurrency(ricavi.budget) }) }
+          : { tono: "manca" as const, frase: tr("Non si può ancora dire: manca l'obiettivo dei ricavi o un mese chiuso.") })} />
+        <StrisciaNumeri>
           <RiquadroConfronto titolo={tr("Ricavi")} budget={ricavi.budget} definito={ricavi.definito} incompleto={ricavi.incompleto} previsione={ricavi.previsione} piuEMeglio annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Costi")} budget={costi.budget} definito={costi.definito} incompleto={costi.incompleto} previsione={costi.previsione} piuEMeglio={false} annoChiuso={annoChiuso} />
           <RiquadroConfronto titolo={tr("Utile netto")} budget={utile.budget} definito={utile.definito} previsione={utile.previsione} piuEMeglio annoChiuso={annoChiuso} incompleto={!utileConfrontabile} />
         </StrisciaNumeri>
+        </>
       )}
       {budgetSospetto && (
         <p className="text-sm text-muted-foreground">
           {tr("Il budget dei ricavi è meno di un terzo della previsione: è ancora quello giusto?")}
         </p>
+      )}
+
+      {mesiChiusi > 0 && (
+        <Card className="max-sm:hidden">
+          <CardHeader><CardTitle>{haBudget ? tr("Obiettivo e previsione, voce per voce") : tr("Dove arriva l'anno, voce per voce")}</CardTitle></CardHeader>
+          <CardContent><BudgetChart righe={righe} /></CardContent>
+        </Card>
       )}
 
       <Card>
@@ -93,38 +112,7 @@ export function TabBudget({ anno }: Props) {
                   : tr("Consuntivo {periodo} · previsione = consuntivo ÷ {mesiChiusi} × 12 (le variazioni di scorte restano quelle registrate).", { periodo: String(periodo ?? ""), mesiChiusi: String(mesiChiusi ?? "") })}
             </p>
           </div>
-          <ExportButton
-            onExport={async () => {
-              await exportXlsx({
-                filename: `budget_consuntivo_${anno}.xlsx`,
-                brand: { title: "Budget e consuntivo", subtitle: `Esercizio ${anno} · consuntivo ${periodo}` },
-                sheets: [{
-                  name: `Budget ${anno}`,
-                  columns: [
-                    { header: "Cod", key: "codice", width: 6 },
-                    { header: "Voce", key: "label", width: 30 },
-                    { header: "Budget", key: "budget", width: 14, type: "number" },
-                    { header: `Consuntivo ${periodo}`, key: "consuntivo", width: 18, type: "number" },
-                    { header: "Previsione fine anno", key: "previsione", width: 18, type: "number" },
-                    { header: "Scostamento €", key: "scostamento", width: 14, type: "number" },
-                    { header: "Scostamento %", key: "scostamento_pct", width: 14 },
-                  ],
-                  rows: righe.map((v) => ({
-                    ...v,
-                    budget: v.budgetDefinito ? v.budget : null,
-                    scostamento: v.confrontoDisponibile ? v.scostamento : null,
-                    scostamento_pct: formatPct(v.scostamentoPct, 1, true),
-                  })),
-                  rowStyle: (row) => {
-                    const t = (row as Pick<RigaBudget, "tipo">).tipo;
-                    if (t === "subtot_grasso") return "total";
-                    if (t === "subtot") return "subtot";
-                    return "normal";
-                  },
-                }],
-              });
-            }}
-          />
+          <EsportaMenu anno={anno} sezioni={[]} titolo="Budget e consuntivo" tabelleExtra={() => [tabellaBudget(q.data!, `Budget e consuntivo ${anno}`)]} />
         </CardHeader>
         <CardContent>
           <div className={TABELLA}>
@@ -175,7 +163,9 @@ export function TabBudget({ anno }: Props) {
                       </td>
                       <td className="px-3 py-2 text-right">
                         {v.scostamentoPct !== null ? (
-                          <span className={cn("text-xs font-medium tabular-nums", SEM_BG[v.semaforo])}>
+                          <span className={cn("text-xs font-medium tabular-nums",
+                            // Dentro la tolleranza ma dalla parte sbagliata: né verde né allarme.
+                            v.semaforo === "verde" && (v.piuEMeglio ? v.scostamentoPct < 0 : v.scostamentoPct > 0) ? "text-muted-foreground" : SEM_BG[v.semaforo])}>
                             {formatPct(v.scostamentoPct, 1, true)}
                           </span>
                         ) : (
@@ -234,22 +224,13 @@ function RiquadroConfronto({
   const pct = budget !== 0 && !incompleto ? (scost / Math.abs(budget)) * 100 : null;
   const migliora = piuEMeglio ? scost >= 0 : scost <= 0;
   return (
-    <div className="px-4 py-3">
-        <p className="text-xs text-muted-foreground">{titolo}</p>
-        <div className="mt-1 flex items-baseline justify-between gap-2">
-          <p className="text-xl font-semibold tabular-nums" title={formatCurrency(previsione)}>
-            {formatEuroRiquadro(previsione)}
-          </p>
-          {pct !== null && (
-            <span className={cn("text-sm font-semibold tabular-nums", migliora ? "text-emerald-700" : "text-foreground")}>
-              {formatPct(pct, 1, true)}
-            </span>
-          )}
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground" title={formatCurrency(budget)}>
-          {annoChiuso ? t("Consuntivo") : t("Previsione fine anno")} · {incompleto && definito ? t("budget incompleto") : definito ? <>{t("budget {budget}", { budget: formatEuroRiquadro(budget) })}</> : t("budget da definire")}
-        </p>
-    </div>
+    <Dato
+      nome={titolo}
+      valore={formatEuroRiquadro(previsione)}
+      spiega={`${formatCurrency(previsione)} · ${t("budget {budget}", { budget: formatCurrency(budget) })}`}
+      extra={pct !== null && <span className={cn("font-semibold", migliora && "text-emerald-700 dark:text-emerald-300")}>{formatPct(pct, 1, true)}</span>}
+      nota={<>{annoChiuso ? t("Consuntivo") : t("Previsione fine anno")} · {incompleto && definito ? t("budget incompleto") : definito ? t("budget {budget}", { budget: formatEuroRiquadro(budget) }) : t("budget da definire")}</>}
+    />
   );
 }
 

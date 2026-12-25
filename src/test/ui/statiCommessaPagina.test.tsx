@@ -293,7 +293,7 @@ describe("Stati commessa: sola lettura onesta", () => {
     const campo = await screen.findByLabelText("Nome dello stato 2");
     fireEvent.change(campo, { target: { value: "Altro" } });
     expect(screen.getByLabelText("Nome dello stato 2")).toHaveValue("Posa");
-    expect(within(document.body).queryByRole("button", { name: "Annulla le modifiche" })).toBeNull();
+    expect(within(document.body).getByRole("button", { name: "Annulla le modifiche" })).toBeDisabled();
   });
 });
 

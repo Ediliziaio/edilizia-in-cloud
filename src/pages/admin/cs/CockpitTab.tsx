@@ -3,6 +3,7 @@ import { assessment } from "@/lib/customer-os/csQuality";
 import { cockpitPortfolio, type CockpitProfile } from "@/lib/customer-os/cockpitPortfolio";
 import type { AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 import { useMemo, type ReactNode } from "react";
+import { PianificaRichiamo } from "@/components/admin/company/PianificaRichiamo";
 import { formatEuro } from "@/lib/formatEuro";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -205,7 +206,7 @@ export function CockpitTab() {
           </>}>
           {!portfolio && !portfolioError ? <Skeleton className="m-3 h-20" /> : portfolioError ? <Nota errore>Segnalazioni di rischio non disponibili.</Nota>
             : atRiskCustomers.length ? (
-              <ElencoTabella nome="Clienti a rischio" righe={atRiskCustomers} chiave={(c) => c.company_id} colonne={[
+              <ElencoTabella nome="Clienti a rischio" righe={atRiskCustomers} chiave={(c) => c.company_id} comandi={(c) => <PianificaRichiamo azienda={c.company_id} nome={c.name} motivo={assessment(c).reason} />} colonne={[
                 { titolo: "Azienda", cella: nome, classe: "max-w-56 truncate", suggerimento: (c) => c.name },
                 { titolo: "Motivo", cella: (c) => assessment(c).reason, telefono: "intera" },
                 { titolo: "Punteggio", numero: true, cella: (c) => assessment(c).score ?? "—" },
@@ -218,7 +219,7 @@ export function CockpitTab() {
         <Riquadro pieno icona={Clock} titolo="Avviamenti da seguire" nota="Aziende che hanno bisogno di aiuto per iniziare.">
           {stalled.isLoading ? <Skeleton className="m-3 h-14" /> : stalled.isError ? <Nota errore>Avviamenti non disponibili.</Nota>
             : stalledOnboarding.length ? (
-              <ElencoTabella nome="Avviamenti da seguire" righe={stalledOnboarding} chiave={(c) => c.company_id} colonne={[
+              <ElencoTabella nome="Avviamenti da seguire" righe={stalledOnboarding} chiave={(c) => c.company_id} comandi={(c) => <PianificaRichiamo azienda={c.company_id} nome={c.name} motivo="Avvio fermo" />} colonne={[
                 { titolo: "Azienda", cella: nome, classe: "max-w-56 truncate", suggerimento: (c) => c.name },
                 { titolo: "Iscritta da", numero: true, cella: (c) => `${c.days_since_signup} ${c.days_since_signup === 1 ? "giorno" : "giorni"}` },
                 { titolo: "Accessi in 30 giorni", numero: true, cella: (c) => c.login_count_30d },
@@ -243,7 +244,7 @@ export function CockpitTab() {
         <Riquadro pieno icona={TrendingUp} titolo="Possibili passaggi di piano">
           {upsell.isLoading ? <Skeleton className="m-3 h-14" /> : upsell.isError ? <Nota errore>Suggerimenti sui piani non disponibili.</Nota>
             : upsellCandidates.length ? (
-              <ElencoTabella nome="Possibili passaggi di piano" righe={upsellCandidates} chiave={(c) => c.company_id} colonne={[
+              <ElencoTabella nome="Possibili passaggi di piano" righe={upsellCandidates} chiave={(c) => c.company_id} comandi={(c) => <PianificaRichiamo azienda={c.company_id} nome={c.name} motivo="Proporre un piano più grande" />} colonne={[
                 { titolo: "Azienda", cella: nome, classe: "max-w-56 truncate", suggerimento: (c) => c.name },
                 { titolo: "Piano", cella: (c) => c.plan_name ?? "—" },
                 { titolo: "Accessi in 30 giorni", numero: true, cella: (c) => c.login_count_30d },

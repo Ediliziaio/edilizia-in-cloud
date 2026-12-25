@@ -85,7 +85,7 @@ export const AvvisoAziendaServer = memo(function AvvisoAziendaServer({
   return (
     <div
       role="alert"
-      className="sticky top-0 z-[60] flex flex-col gap-2 bg-destructive px-3 py-2 text-destructive-foreground shadow-md sm:flex-row sm:items-center sm:justify-between"
+      className="sticky top-0 z-[49] flex flex-col gap-2 bg-destructive px-3 py-2 text-destructive-foreground shadow-md sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex min-w-0 items-start gap-2">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />

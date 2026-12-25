@@ -33,7 +33,7 @@ function apri(percorso: string) {
   );
   return screen.getByRole("heading", { level: 1 }).textContent;
 }
-const frase = () => document.querySelector("h1 + p")?.textContent;
+const frase = () => document.querySelector("header + p")?.textContent;
 
 describe("testata delle impostazioni", () => {
   it.each([

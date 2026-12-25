@@ -3,6 +3,7 @@ import { CarFront, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ViaggioSelect } from "@/components/mezzi/ViaggioSelect";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { erroreArrivi, MAX_MEZZI_TRASPORTO, type ArrivoRapportino as DatiArrivo } from "@/lib/campo/arrivoRapportino";
 
@@ -38,16 +39,17 @@ export function ArrivoRapportino({ valore, onChange, mezzi, suggeriti = [], cari
 
   return <section aria-label={t("Trasporto al cantiere")}
     className={compatto ? "space-y-1.5" : "space-y-2 rounded-xl border bg-card px-3 py-2.5"}>
-    <header className="flex flex-wrap items-center justify-between gap-1.5">
-      <h4 className={compatto ? "flex items-center gap-1.5 text-xs font-medium text-muted-foreground" : "flex items-center gap-2 text-sm font-semibold"}>
+    {/* Un div e non <header>: lo stile generale dà agli header 64 px di altezza, troppi in questa riga. */}
+    <div className={cn("flex items-center justify-between gap-1.5", !compatto && "flex-wrap")}>
+      <h4 className={compatto ? "flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground" : "flex items-center gap-2 text-sm font-semibold"}>
         <CarFront className={compatto ? "size-3.5" : "size-4 text-primary"} aria-hidden /> {t("Trasporto al cantiere")}
         {valore.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">{valore.length}</span>}
       </h4>
       {aggiungibile && <Button type="button" size="sm" variant="ghost" aria-expanded={scegli}
-        onClick={() => setScegli(v => !v)} className={compatto ? "h-7 gap-1 px-2 text-xs" : "h-8 gap-1 px-2"}>
+        onClick={() => setScegli(v => !v)} className={compatto ? "h-7 shrink-0 gap-1 px-1.5 text-xs max-sm:h-11" : "h-8 gap-1 px-2"}>
         {scegli ? t("Chiudi scelta") : <><Plus className="size-4" aria-hidden /> {t("Aggiungi mezzo")}</>}
       </Button>}
-    </header>
+    </div>
     {errore && <p role="alert" className="text-xs text-destructive">{t("Elenco mezzi non disponibile.")} <button type="button" className="underline" onClick={riprova}>{t("Riprova")}</button></p>}
     {aggiungibile && proposte.length > 0 && <div className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-xs text-muted-foreground">{t("Quali mezzi hai usato?")}</span>

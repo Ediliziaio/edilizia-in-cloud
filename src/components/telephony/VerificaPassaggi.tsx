@@ -66,7 +66,7 @@ export function VerificaPassaggi({
                     className={
                       c.ok
                         ? "text-emerald-700 dark:text-emerald-400"
-                        : "text-amber-800 dark:text-amber-300"
+                        : "text-orange-800 dark:text-orange-300"
                     }
                   >
                     {c.ok ? "OK" : "Da controllare"}

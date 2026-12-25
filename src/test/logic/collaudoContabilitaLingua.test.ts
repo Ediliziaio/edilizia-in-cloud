@@ -12,7 +12,7 @@ import arMA from '@/lib/campo/lingua/dizionari/arMA?dizionario';
 
 const keys = [
   'La quota IVA di una fattura non è determinabile dai dati disponibili. Apri il documento e controlla aliquote e ripartizione tra ordini.',
-  'La valorizzazione o le quantità di una ricezione richiedono verifica. Apri la fattura e controlla il collegamento al DDT e le quantità.',
+  'La valorizzazione o le quantità di una ricezione richiedono verifica. Apri la fattura e controlla il collegamento alla bolla e le quantità.',
   'Apri fattura {numero}',
   'Apri fattura ricevuta',
   'Non è stato possibile verificare le commesse collegate. Ricarica la pagina prima di aggiungerne una.',

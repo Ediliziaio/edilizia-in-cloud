@@ -180,7 +180,7 @@ function BottoneAzione({ children, icona, ...p }: ButtonHTMLAttributes<HTMLButto
     <button
       type="button"
       {...p}
-      className="inline-flex h-6 items-center gap-1 rounded-md border border-orange-200 bg-white px-1.5 font-medium text-orange-800 hover:bg-orange-100 disabled:opacity-50"
+      className="inline-flex h-6 items-center gap-1 rounded-md border segno-avviso border-orange-200 bg-white px-1.5 font-medium text-orange-800 hover:bg-orange-100 disabled:opacity-50"
     >
       {icona}
       {children}

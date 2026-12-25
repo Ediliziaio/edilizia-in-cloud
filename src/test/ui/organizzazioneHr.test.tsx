@@ -153,7 +153,7 @@ afterEach(cleanup);
 describe("organigramma: flussi e regressioni", () => {
   it("resets open dialogs when the company changes", () => {
     const view = mount(<TabOrganigramma />);
-    fireEvent.click(screen.getByRole("button", { name: "Nuovo profilo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuova persona" }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     state.company = "other";
     view.rerender(
@@ -181,7 +181,7 @@ describe("organigramma: flussi e regressioni", () => {
   it("opens the first profile dialog even with no profiles", () => {
     state.profiles = [];
     mount(<TabOrganigramma />);
-    fireEvent.click(screen.getByRole("button", { name: "Nuovo profilo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nuova persona" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Nuovo profilo aperto",
     );
@@ -308,7 +308,7 @@ describe("organigramma: flussi e regressioni", () => {
     state.readOnly = true;
     mount(<TabOrganigramma />);
     expect(
-      screen.getByRole("button", { name: "Nuovo profilo" }),
+      screen.getByRole("button", { name: "Nuova persona" }),
     ).toBeDisabled();
     // «Importa dipendenti mancanti» sta nel menu: a chi guarda e basta il menu non compare.
     expect(screen.queryByRole("button", { name: "Altre azioni" })).toBeNull();

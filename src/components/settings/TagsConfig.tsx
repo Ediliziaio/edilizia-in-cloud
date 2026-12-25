@@ -536,7 +536,7 @@ export function TagsConfig() {
                 className="max-md:h-11"
               />
               {editTag && editUsage > 0 && (
-                <p id="edit-tag-bloccato" className="text-xs text-amber-700 dark:text-amber-400">
+                <p id="edit-tag-bloccato" className="text-xs text-orange-700 dark:text-orange-400">
                   {t(editUsage === 1 ? "Questo tag è su {n} contatto o opportunità: per rinominarlo toglilo prima da lì." : "Questo tag è su {n} tra contatti e opportunità: per rinominarlo toglilo prima da lì.", { n: num(editUsage) })}
                 </p>
               )}

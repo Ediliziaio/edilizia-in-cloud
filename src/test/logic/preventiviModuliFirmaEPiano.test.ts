@@ -61,20 +61,16 @@ describe("la copia di firma di un preventivo di modulo", () => {
     expect(readFileSync(resolve(cartella, migrazione!), "utf8")).toContain("q.source IS NULL OR q.source NOT LIKE \\'modulo:%\\'");
   });
 
-  it("dal dettaglio non si modifica, duplica o converte: si apre il preventivo del modulo", () => {
-    const dettaglio = leggi("src/pages/azienda/marketing/QuoteDetail.tsx");
-    expect(dettaglio).toContain("const rigaDiModulo = eRigaDiModulo(quote.source);");
-    expect(dettaglio).toContain('const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;');
-    expect(dettaglio).toContain("{puoModificare && (");
-    // Converti in Cantiere e Crea commessa: niente per le righe di modulo, e
-    // solo per chi può creare commesse (il venditore di serie no, 25/09/2026),
-    // e niente se il preventivo ha già la sua commessa (6/10/2026: una commessa sola per preventivo).
-    expect(dettaglio.match(/\{quote\.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder && \(/g) ?? []).toHaveLength(3);
-    expect(dettaglio).toContain("{!rigaDiModulo && (");
-    // Il nome del modulo resta dentro la frase, anche passando dal sistema di traduzione.
-    expect(dettaglio).toMatch(
-      /Apri il preventivo \{moduloDellaRiga\.nome\}|t\("Apri il preventivo \{nome\}", \{ nome: String\(moduloDellaRiga\.nome ?\?\? ""\) \}\)/,
-    );
+  it("dal popup non si modifica, duplica o converte, e il suo link apre il preventivo del modulo", () => {
+    const azioni = leggi("src/components/marketing/preventivi/AzioniPreventivoClassico.tsx");
+    expect(azioni).toContain("const rigaDiModulo = eRigaDiModulo(quote.source);");
+    expect(azioni).toContain('const puoModificare = preventivoModificabile(quote.status) && !rigaDiModulo && permessi.canEditPreventivi;');
+    // Crea commessa: niente per le righe di modulo, solo per chi può creare commesse (il venditore di serie no,
+    // 25/09/2026), e niente se il preventivo ha già la sua (6/10/2026: una commessa sola per preventivo).
+    expect(azioni).toContain('const daTrasformare = quote.status === "accettata" && !rigaDiModulo && puoCreareCommessa && !linkedOrder;');
+    expect(azioni.match(/\{daTrasformare && /g)).toHaveLength(3);
+    expect(azioni).not.toMatch(/quote\.status === "accettata" && [^!]/);
+    expect(leggi("src/components/marketing/preventivi/UnifiedPreventiviList.tsx")).toContain("const vero = progettoDiFirma(riga?.source);");
   });
 
   it("il server non la rigenera come preventivo classico e non la converte in cantiere", () => {

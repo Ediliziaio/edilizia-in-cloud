@@ -4,13 +4,11 @@ import type { ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TestataScheda as TestataPagina } from "@/components/orders/TestataScheda";
-import { cn } from "@/lib/utils";
 
 export function TestataScheda({
   onIndietro,
   etichettaIndietro,
   iniziali,
-  coloreAvatar,
   nome,
   tipo,
   menu,
@@ -22,7 +20,6 @@ export function TestataScheda({
   onIndietro: () => void;
   etichettaIndietro: string;
   iniziali: string;
-  coloreAvatar: string;
   nome: string;
   /** Tipo di anagrafica, subito dopo il nome. */
   tipo: ReactNode;
@@ -44,16 +41,16 @@ export function TestataScheda({
     // Quando la finestra si stringe i pulsanti vanno a capo, a destra, invece
     // di schiacciare il nome: prima il nome spariva e «41 km · 55 min dalla
     // sede» andava a capo parola per parola.
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
       <Button variant="ghost" size="icon" className="-ml-2 shrink-0" onClick={onIndietro} aria-label={etichettaIndietro}>
         <ArrowLeft className="h-4 w-4" />
       </Button>
-      <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-bold text-white shadow-sm ring-2 ring-background", coloreAvatar)}>
+      <div aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
         {iniziali}
       </div>
       <div className="min-w-0 flex-1 basis-56">
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-lg font-bold tracking-tight" title={nome}>{nome}</h1>
+          <h1 className="truncate text-lg font-semibold tracking-tight" title={nome}>{nome}</h1>
           {tipo}
           {menu}
         </div>

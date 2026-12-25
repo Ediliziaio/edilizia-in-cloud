@@ -6,6 +6,7 @@ import { errResult, okResult } from "../shared/types.ts";
 import { rigaMateriale } from "../shared/quantitaMateriale.ts";
 import { resolveCantiere } from "../shared/resolve_cantiere.ts";
 import { giornoConsentito, giornoRapportinoWhatsapp, verificaContestoRapportino } from "./rapportinoSquadra.ts";
+import { rapportiniDelGiorno } from "../shared/cantieriAperti.ts";
 import { requireSiteAccess } from "../shared/siteAccess.ts";
 import { rapportinoContentIssue } from "../../../_shared/operationalDraftValidation.ts";
 import { giornalieroVerificato, limiteRapportiGiorno } from "../../../_shared/rapportoGiornaliero.ts";
@@ -76,11 +77,24 @@ interface Args {
   campi_extra_non_risposti?: string[];
 }
 
+interface RigaEsistente {
+  id: string;
+  stato: string;
+  annullato_at: string | null;
+  updated_at: string | null;
+  descrizione_lavori: string | null;
+  materiali_usati: unknown;
+  note: string | null;
+  lavoro_completato: boolean | null;
+  firma_cliente_url: string | null;
+  campi_extra: unknown;
+}
+
 export async function aggiungiAttivitaRapportino(
   ctx: ToolCtx,
   args: Args,
 ): Promise<ToolResult<{ id: string }>> {
-  if (!ctx.user_id) {
+  if (!ctx.user_id && !ctx.employee_id) {
     return errResult("no_user_id", "Non riesco a identificarti.");
   }
   const issue = rapportinoContentIssue(args);
@@ -124,18 +138,19 @@ export async function aggiungiAttivitaRapportino(
   }
 
   // Il collaudo col cliente dello stesso giorno non si tocca da qui: solo il giornaliero.
-  const { data: righeGiorno, error: readError } = await ctx.supabase
-    .from("campo_rapportini")
-    .select("id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra")
-    .eq("company_id", ctx.company_id)
-    .eq("user_id", ctx.user_id)
-    .eq("order_id", orderId)
-    .eq("data_lavoro", dataLavoro)
-    .limit(limiteRapportiGiorno);
-  if (readError) return errResult("rapportino_lookup_failed", "Lettura rapportino non disponibile. Nessuna modifica salvata.");
+  let righeGiorno: RigaEsistente[];
+  try {
+    righeGiorno = await rapportiniDelGiorno<RigaEsistente>(ctx, dataLavoro,
+      "id, stato, annullato_at, updated_at, descrizione_lavori, materiali_usati, note, lavoro_completato, firma_cliente_url, campi_extra",
+      orderId, limiteRapportiGiorno);
+  } catch {
+    return errResult("rapportino_lookup_failed", "Lettura rapportino non disponibile. Nessuna modifica salvata.");
+  }
   const existing = giornalieroVerificato(righeGiorno);
 
-  if (existing === undefined) return errResult("rapportino_lookup_failed", "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare.");
+  if (existing === undefined) return errResult("rapportino_lookup_failed", ctx.user_id
+    ? "Rapportino annullato o non univoco. Controlla in Campo prima di riprovare."
+    : "Rapportino annullato o non univoco. Scrivi all’ufficio cosa aggiungere.");
   if (!existing) {
     return errResult(
       "rapportino_not_found",
@@ -152,7 +167,8 @@ export async function aggiungiAttivitaRapportino(
   if (existing.stato !== "bozza" && !dopoInvio) {
     return errResult("rapportino_locked", existing.stato === "approvato"
       ? "Il rapportino di quel giorno è già approvato dall’ufficio: non lo modifico. Scrivi all’ufficio cosa aggiungere."
-      : "Il rapportino di quel giorno è stato respinto: correggilo e rimandalo dall’app.");
+      : ctx.user_id ? "Il rapportino di quel giorno è stato respinto: correggilo e rimandalo dall’app."
+        : "Il rapportino di quel giorno è stato respinto: dimmi ore e lavori giusti e lo rimando all’ufficio.");
   }
   if (existing.materiali_usati != null && !Array.isArray(existing.materiali_usati)) return errResult("invalid_existing_materials", "Elenco materiali esistente da verificare nell’app.");
 
@@ -217,7 +233,8 @@ export async function aggiungiAttivitaRapportino(
       ...(mergedCampiExtra ? { campi_extra: mergedCampiExtra } : {}),
       updated_at: new Date().toISOString(),
     })
-    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("order_id", orderId).eq("stato", existing.stato);
+    .is("annullato_at", null).eq("id", existing.id).eq("company_id", ctx.company_id).eq("order_id", orderId).eq("stato", existing.stato);
+  update = ctx.user_id ? update.eq("user_id", ctx.user_id) : update.is("user_id", null);
   update = existing.updated_at == null ? update.is("updated_at", null) : update.eq("updated_at", existing.updated_at);
   const { data: updated, error } = await update.select("id").maybeSingle();
 

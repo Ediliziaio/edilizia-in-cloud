@@ -1,9 +1,12 @@
 import { condizioniPagamentoFornitore } from "@/lib/documentiOperativi/fornitore";
 /**
- * «Nuovo ordine» dalla commessa: un popup solo per fare l'ordine d'acquisto
- * (30/10/2026). Come si ordina, a chi, cosa (articoli della commessa ancora da
- * comprare e righe libere), quando arriva. Nasce in bozza: l'invio al
- * fornitore resta un gesto della pagina dell'ordine.
+ * «Nuovo ordine»: un popup solo per fare l'ordine d'acquisto (30/10/2026).
+ * Come si ordina, a chi, cosa (articoli della commessa ancora da comprare e
+ * righe libere), quando arriva. Nasce in bozza: l'invio al fornitore resta un
+ * gesto della pagina dell'ordine.
+ * Dal 25/12/2026 è lo stesso anche dall'elenco degli acquisti
+ * (`sceglieCommessa`): lì prima si creava solo la testata, con cinque riquadri
+ * da scorrere, e le righe si aggiungevano dopo in un'altra pagina.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -14,17 +17,23 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,  } 
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoNumeroNuovoOda } from "./CampoNumeroNuovoOda";
+import { CommessaCombobox } from "./CommessaCombobox";
+import { FornitoreCombobox } from "./FornitoreCombobox";
+import { WarehouseSelect } from "@/components/warehouse/WarehouseSelect";
+import { messaggioErroreNumeroOda, numeroManualeOda } from "@/lib/acquisti/numerazioneOda";
+import { readAllOrderRows } from "@/lib/orders/listScope";
+import { cn } from "@/lib/utils";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { useMaterialProcurement } from "@/hooks/useMaterialProcurement";
-import { pendingMaterials, type ProcurementItem } from "@/lib/orders/materialProcurement";
+import { CAMPI_MATERIALE_ODA, pendingMaterials, type ProcurementItem } from "@/lib/orders/materialProcurement";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import { ODA_ORIGINI, ODA_ORIGINE_INFO, type OdaOrigine } from "@/lib/odaOrigine";
@@ -63,19 +72,42 @@ interface Props {
   orderCode?: string | null;
   /** Gli articoli materiali della commessa. */
   items: ProcurementItem[];
+  /** Dall'elenco degli acquisti: la commessa si sceglie qui, con magazzino e numero, e alla fine si apre l'ordine. */
+  sceglieCommessa?: boolean;
 }
 
+const NESSUN_ARTICOLO: ProcurementItem[] = [];
+
+/** Una riga aperta e mai toccata. Quelle lette dal documento restano sempre. */
+const rigaVuota = (r: RigaImportazioneOda) => !r.key.startsWith("doc:") && !r.order_item_id && !r.description.trim() && !!r.price_pending && r.quantity === 1;
+
+interface ColonneRighe { modello: string; codice: boolean; scontoPct: boolean; scontoFisso: boolean; tabella: boolean }
 /** Un campo vuoto o che non si legge tiene `NaN`, che ferma la bozza: sullo schermo è un campo senza numero. */
 const scritto = (v: number | undefined) => (Number.isFinite(v) ? v : null);
 const numeroTesto = (v: number) => testoDelNumero(scritto(v));
 
-export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode, items, initialOrigine }: Props) {
+export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId: orderIdFisso, orderCode: codiceFisso, items: itemsFissi, initialOrigine, sceglieCommessa = false }: Props) {
   const tr = useT();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
-  const { suppliers } = useOperationalSuppliers();
+  const { suppliers, isLoading: fornitoriInLettura, isError: fornitoriNonLetti, refetch: rileggiFornitori } = useOperationalSuppliers();
+  const [commessa, setCommessa] = useState<{ id: string; codice: string | null } | null>(null);
+  const [magazzino, setMagazzino] = useState<string | null>(null);
+  const [numero, setNumero] = useState<{ scritto: string | null; anteprima: string | null }>({ scritto: null, anteprima: null });
+  const orderId = sceglieCommessa ? commessa?.id ?? null : orderIdFisso;
+  const orderCode = sceglieCommessa ? commessa?.codice ?? null : codiceFisso;
+  // Gli articoli della commessa scelta qui: solo i materiali, le lavorazioni non si comprano.
+  const articoliCommessa = useQuery({
+    queryKey: ["nuovo-oda-articoli", companyId, orderId],
+    queryFn: async () => (await readAllOrderRows((da, a) => supabase.from("order_items").select(CAMPI_MATERIALE_ODA)
+      .eq("order_id", orderId!).eq("orders.company_id", companyId!).or("natura_riga.is.null,natura_riga.eq.materiale")
+      .order("position").order("id").range(da, a))) as unknown as ProcurementItem[],
+    enabled: sceglieCommessa && open && !!companyId && !!orderId,
+    staleTime: 0,
+  });
+  const items = sceglieCommessa ? (orderId && articoliCommessa.data) || NESSUN_ARTICOLO : itemsFissi;
   const coverage = useMaterialProcurement(items);
   const daComprare = useMemo(() => pendingMaterials(items, coverage.data ?? []), [items, coverage.data]);
 
@@ -84,7 +116,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
   // Le righe degli articoli si ricavano da cosa resta da comprare; qui solo
   // quello che la persona ha cambiato (spunta, quantità, prezzo).
   const [modifiche, setModifiche] = useState<Record<string, Partial<RigaImportazioneOda>>>({});
-  const [libere, setLibere] = useState<RigaImportazioneOda[]>([]);
+  const [libere, setLibere] = useState<RigaImportazioneOda[]>(() => sceglieCommessa ? [rigaLibera("libera:0")] : []);
   const [consegna, setConsegna] = useState("");
   const [riferimento, setRiferimento] = useState("");
   const [note, setNote] = useState("");
@@ -154,7 +186,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
       return { ...base, ...r, description: t.name, unit_of_measure: r.unit_of_measure !== "pz" ? r.unit_of_measure : v.unit_of_measure,
         unit_price: v.unit_price, price_pending: !(v.unit_price > 0), vat_rate: v.vat_rate };
     });
-    setLibere((rr) => [...rr, ...nuove]);
+    setLibere((rr) => [...rr.filter((r) => !rigaVuota(r)), ...nuove]);
     setContatore((c) => c + nuove.length);
     setElenco("");
     setElencoAperto(false);
@@ -168,12 +200,14 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
     () => righeDagliArticoli(daComprare, fornitore).map((r) => ({ ...r, ...modifiche[r.key] })),
     [daComprare, fornitore, modifiche],
   );
-  const righe = useMemo(() => [...articoli, ...libere], [articoli, libere]);
+  // Una riga aperta e mai toccata non è un errore: semplicemente non entra nell'ordine.
+  const righe = useMemo(() => [...articoli, ...libere.filter((r) => !rigaVuota(r))], [articoli, libere]);
 
   const chiudi = (v: boolean) => {
     if (salvando) return;
     if (!v) {
-      setOrigine(null); setFornitore(null); setModifiche({}); setLibere([]); setConsegna(""); setRiferimento(""); setNote("");
+      setCommessa(null); setMagazzino(null); setNumero({ scritto: null, anteprima: null });
+      setOrigine(null); setFornitore(null); setModifiche({}); setLibere(sceglieCommessa ? [rigaLibera("libera:0")] : []); setConsegna(""); setRiferimento(""); setNote("");
       setElenco(""); setElencoAperto(false);
       abortLettura.current?.abort(); setRevisione(null); setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++;
     }
@@ -206,7 +240,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
       setModifiche(p.modificheArticoli);
       // Una seconda lettura sostituisce le righe della prima, non le raddoppia.
       const nuove = p.libere.map((r, i) => ({ ...r, key: `doc:${contatore + i}` }));
-      setLibere((rr) => [...rr.filter((r) => !r.key.startsWith("doc:")), ...nuove]);
+      setLibere((rr) => [...rr.filter((r) => !r.key.startsWith("doc:") && !rigaVuota(r)), ...nuove]);
       setContatore((c) => c + nuove.length);
       const originaliLetti: Record<string, OriginaleRigaOda> = {};
       for (const r of righeDagliArticoli(daComprare, null)) {
@@ -313,7 +347,21 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
     const nuovo = await creaOdaDocumentoAtomica(request);
     completaRichiestaOda(sessionStorage, key, request.p_request_id);
     setRichiestaPend(null);
-    setOrigine(null); setFornitore(null); setModifiche({}); setLibere([]); setConsegna(""); setRiferimento(""); setNote("");
+    // Magazzino e numero scritti a mano non passano dalla funzione che crea l'ordine: si mettono sulla bozza appena nata.
+    const scelti = {
+      ...(request.p_testata.delivery_warehouse_id ? { delivery_warehouse_id: request.p_testata.delivery_warehouse_id as string } : {}),
+      ...(request.p_testata.oda_number ? { oda_number: request.p_testata.oda_number as string } : {}),
+    };
+    if (Object.keys(scelti).length) {
+      if (nuovo.riutilizzata) toast.warning(tr("Controlla magazzino e numero nella pagina dell'ordine."));
+      else {
+        const { error } = await supabase.from("purchase_orders").update(scelti).eq("id", nuovo.poId).eq("company_id", request.p_company_id).select("id").single();
+        if (error) toast.error(tr("Ordine creato, ma magazzino o numero non sono stati salvati"), {
+          description: scelti.oda_number ? messaggioErroreNumeroOda(error, scelti.oda_number) : messaggioErrore(error) });
+      }
+    }
+    setCommessa(null); setMagazzino(null); setNumero({ scritto: null, anteprima: null });
+    setOrigine(null); setFornitore(null); setModifiche({}); setLibere(sceglieCommessa ? [rigaLibera("libera:0")] : []); setConsegna(""); setRiferimento(""); setNote("");
     setElenco(""); setElencoAperto(false); setDocumento(null); setDocumentoLetto(null); setEsitoLettura(null); setLettura("no"); setRevisione(null);
     toast.success(nuovo.riutilizzata ? tr("Documento già importato: apri l'ordine esistente") : tr("Bozza d'ordine creata"), {
       action: { label: tr("Apri"), onClick: () => navigate(`/azienda/ordini-acquisto/${nuovo.poId}`) },
@@ -321,6 +369,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
     refreshMaterialQueries(qc);
     qc.invalidateQueries({ queryKey: ["linked-purchase-orders", request.p_order_id] });
     qc.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
+    if (sceglieCommessa) navigate(`/azienda/ordini-acquisto/${nuovo.poId}`);
     return nuovo;
   };
   const recupera = async () => {
@@ -340,14 +389,15 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
       const hash = documento ? await improntaFileOda(documento) : null;
       const requestId = crypto.randomUUID();
       const caricato = documento ? (orderId ? await caricaDocumentoOda(orderId, documento) : await caricaDocumentoOdaGenerico(companyId, requestId, documento)) : null;
+      const numeroScelto = numeroManualeOda(numero.scritto, numero.anteprima);
       const datiFornitore = suppliers.find(s => s.id === fornitore);
       const condizioni = documentoLetto?.pagamento || condizioniPagamentoFornitore(datiFornitore || {});
       const request: RichiestaOdaDocumento = {
         p_company_id: companyId, p_order_id: orderId, p_supplier_id: fornitore, p_request_id: requestId, p_source_sha256: hash,
-        p_testata: { origine, payment_terms: condizioni === "Da definire con il fornitore" ? null : condizioni,
-          payment_method: datiFornitore?.payment_method || null, expected_delivery_date: consegna || null,
+        p_testata: { origine, ...(magazzino ? { delivery_warehouse_id: magazzino } : {}), ...(numeroScelto ? { oda_number: numeroScelto } : {}), payment_terms: condizioni === "Da definire con il fornitore" ? null : condizioni,
+          payment_method: datiFornitore?.payment_method || null, expected_delivery_date: (origine !== "negozio" && consegna) || null,
           supplier_reference: riferimento.trim() || null, attachment_url: caricato,
-          notes: [note.trim(), `Generato da commessa ${orderCode || ""}`.trim()].filter(Boolean).join(" · "),
+          notes: [note.trim(), orderId ? `Generato da commessa ${orderCode || ""}`.trim() : ""].filter(Boolean).join(" · "),
           ...(documento ? { file_name: documento.name, file_size: documento.size, file_type: mimeDocumento(documento) || documento.type || "application/octet-stream" } : {}) },
         p_righe: righePerDatabase(righe, companyId, "").map(({ company_id: _company, purchase_order_id: _po, ...r }, i) => ({...r, sku: (righeInOrdine(righe)[i] as RigaImportazioneOda).sku ?? null,
           discount_percent:(righeInOrdine(righe)[i] as RigaImportazioneOda).discount_percent ?? 0,
@@ -368,16 +418,29 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
     } finally { inInvio.current = false; setSalvando(false); }
   };
 
+  const presente = (campo: "sku" | "discount_percent" | "discount_fixed") => libere.some((r) => r[campo] !== undefined);
+  const colonne: ColonneRighe = {
+    codice: presente("sku"), scontoPct: presente("discount_percent"), scontoFisso: presente("discount_fixed"), tabella: !documento, modello: "",
+  };
+  colonne.modello = ["1.25rem", "minmax(12rem,1fr)", colonne.codice && "7rem", "5.5rem", "4.5rem", "7rem",
+    colonne.scontoPct && "4.5rem", colonne.scontoFisso && "5rem", "4rem", "8rem", "2rem"].filter(Boolean).join(" ");
+  const chiediDocumento = origine ? ODA_ORIGINE_INFO[origine].vuoleDocumento : false;
+  const leggoArticoli = !!orderId && (coverage.isPending || (sceglieCommessa && articoliCommessa.isPending));
+  const articoliNonLetti = !!orderId && (coverage.isError || (sceglieCommessa && articoliCommessa.isError));
+  const parziale = righeInOrdine(righe).some((r) => r.price_pending && r.unit_price === 0);
+  const togliDocumento = () => { abortLettura.current?.abort(); setRevisione(null); setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++; };
+
   return (
     <Dialog open={open} onOpenChange={chiudi}>
-      <DialogContent struttura="scorrevole" className={`sm:max-w-3xl max-h-[92vh] overflow-y-auto ${documento ? "lg:max-w-[min(96vw,1500px)]" : ""}`}>
+      <DialogContent struttura="scorrevole" ampiezza={documento ? undefined : "spazio"} className={cn("max-h-[92dvh] gap-3", documento && "sm:max-w-3xl lg:max-w-[min(96vw,1500px)]")}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Package className="h-4 w-4 text-orange-500" />
+            <Package className="h-4 w-4 text-primary" />
             {tr("Nuovo ordine d'acquisto")}
           </DialogTitle>
           <DialogDescription>
-            {orderId ? tr("Per la commessa {codice}. Nasce in bozza: lo invii al fornitore dalla pagina dell'ordine.", { codice: orderCode || "selezionata" }) : tr("Acquisto generico. Controlla il documento e crea la bozza, poi imposta le destinazioni dalla pagina dell'ordine.")}
+            {sceglieCommessa ? tr("Nasce in bozza: lo controlli e lo mandi al fornitore dalla pagina dell'ordine.")
+              : orderId ? tr("Per la commessa {codice}. Nasce in bozza: lo invii al fornitore dalla pagina dell'ordine.", { codice: orderCode || "selezionata" }) : tr("Acquisto generico. Controlla il documento e crea la bozza, poi imposta le destinazioni dalla pagina dell'ordine.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -387,11 +450,21 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
         </div>}
         <div className={documento ? "grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" : "min-w-0"}>
         {documento && <AnteprimaLocaleOda file={documento} aperto={open} />}
-        <div className="min-w-0 space-y-5" aria-label={documento ? tr("Revisione dei dati dell'ordine") : undefined}>
-        <fieldset disabled={salvando || !!richiestaPend || !!erroreRecupero} className="contents">
-        <section className="space-y-2">
-          <Label>{tr("Come lo ordini")}</Label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="min-w-0" aria-label={documento ? tr("Revisione dei dati dell'ordine") : undefined}>
+        <fieldset disabled={salvando || !!richiestaPend || !!erroreRecupero} className="min-w-0 space-y-4">
+        <input ref={inputDocumento} type="file" accept={ACCEPT_DOCUMENTI_ODA} className="hidden" aria-label={tr("File del documento d'ordine")}
+          onChange={(e) => scegliDocumento(e.target.files?.[0])} />
+        <section className="space-y-1.5" aria-label={tr("A che punto è l'ordine?")}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{tr("A che punto è l'ordine?")}</p>
+            {!chiediDocumento && !documento && (
+              <Button type="button" size="sm" variant="outline" onClick={() => { setOrigine("documento"); inputDocumento.current?.click(); }}>
+                <ScanText className="h-3.5 w-3.5" /> {tr("Importa da PDF, foto o Excel / CSV")}
+              </Button>
+            )}
+          </div>
+          {/* Al computer ogni scelta porta sotto cosa succede; al telefono restano i titoli, e la spiegazione è quella della scelta fatta. */}
+          <div className={cn("flex flex-wrap gap-1.5 md:grid", documento ? "md:grid-cols-2" : "md:grid-cols-3 xl:grid-cols-5")}>
             {ODA_ORIGINI.map((o) => {
               const info = ODA_ORIGINE_INFO[o];
               const Icona = info.icona;
@@ -402,19 +475,23 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                   type="button"
                   aria-pressed={scelto}
                   onClick={() => setOrigine(o)}
-                  className={`flex flex-col items-start gap-1 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${scelto ? "border-orange-400 bg-orange-50" : "border-slate-200 hover:bg-slate-50"}`}
+                  className={cn("flex min-h-10 items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:items-start md:py-2",
+                    scelto ? "border-primary bg-orange-50 dark:bg-orange-500/15" : "hover:bg-muted")}
                 >
-                  <Icona className="h-4 w-4 text-slate-500" />
-                  <span className="font-medium">{tr(info.titoloBreve)}</span>
+                  <Icona className={cn("h-4 w-4 shrink-0 md:mt-0.5", scelto ? "text-primary" : "text-muted-foreground")} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium leading-5">{tr(info.titoloBreve)}</span>
+                    <span className="hidden text-xs leading-4 text-muted-foreground md:block">{tr(info.cosaSuccede)}</span>
+                  </span>
                 </button>
               );
             })}
           </div>
-          {origine && <p className="text-xs text-muted-foreground">{tr(ODA_ORIGINE_INFO[origine].descrizione)}</p>}
+          {origine && <p className="text-xs text-muted-foreground md:hidden">{tr(ODA_ORIGINE_INFO[origine].cosaSuccede)}</p>}
         </section>
 
-        {origine && ODA_ORIGINE_INFO[origine].vuoleDocumento && (
-          <section className="space-y-2 rounded-md border border-dashed p-3" aria-label={tr("Documento dell'ordine")}>
+        {origine && chiediDocumento && (
+          <section className="space-y-1.5 rounded-lg border border-dashed px-3 py-2" aria-label={tr("Documento dell'ordine")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label>{tr(ODA_ORIGINE_INFO[origine].documentoLabel ?? "Documento")}</Label>
               <div className="flex gap-2">
@@ -428,25 +505,23 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                 </Button>
               </div>
             </div>
-            <input ref={inputDocumento} type="file" accept={ACCEPT_DOCUMENTI_ODA} className="hidden" aria-label={tr("File del documento d'ordine")}
-              onChange={(e) => scegliDocumento(e.target.files?.[0])} />
             {!documento ? (
               <p className="text-xs text-muted-foreground">
-                {tr("Carica l'ordine firmato o il modulo del fornitore: lo leggiamo e compiliamo fornitore, righe, prezzi, IVA e consegna. Controlli tutto prima di creare la bozza; il file resta allegato all'ordine.")}
+                {tr("Lo leggiamo e compiliamo fornitore, righe, prezzi, IVA e consegna: controlli tutto prima di creare la bozza. Se non ce l'hai, compila a mano.")}
               </p>
             ) : (
               <div className="space-y-1 text-sm">
-                <p className="flex items-center gap-1.5 min-w-0">
-                  <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <p className="flex min-w-0 items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{documento.name}</span>
-                  <button type="button" className="ml-auto text-xs text-muted-foreground underline" onClick={() => { abortLettura.current?.abort(); setRevisione(null); setDocumento(null); setLettura("no"); setEsitoLettura(null); setDocumentoLetto(null); letturaInCorso.current++; }}>{tr("Togli")}</button>
+                  <button type="button" className="ml-auto text-xs text-muted-foreground underline" onClick={togliDocumento}>{tr("Togli")}</button>
                 </p>
                 {lettura === "leggo" && <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> {tr("Leggo il documento…")}</p>}
                 {lettura === "errore" && esitoLettura?.errore && (
                   <p role="alert" className="text-xs text-red-600">{tr("Lettura non riuscita: {errore} Il file resta allegato: compila i campi a mano.", { errore: esitoLettura.errore })}</p>
                 )}
                 {lettura === "letto" && esitoLettura && (
-                  <div className="text-xs text-muted-foreground space-y-0.5" role="status">
+                  <div className="space-y-0.5 text-xs text-muted-foreground" role="status">
                     <p>
                       {tr(esitoLettura.righe === 1 ? "Letto: {n} riga" : "Letto: {n} righe", { n: esitoLettura.righe })}
                       {esitoLettura.abbinate > 0 ? tr(", {n} abbinate agli articoli della commessa", { n: esitoLettura.abbinate }) : ""}{tr(". Controlla i campi qui sotto.")}
@@ -470,49 +545,44 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
           </section>
         )}
 
-        <section className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="nuovo-oda-fornitore">{tr("Fornitore")}</Label>
-            <Select value={fornitore ?? undefined} onValueChange={setFornitore}>
-              <SelectTrigger id="nuovo-oda-fornitore"><SelectValue placeholder={tr("Scegli il fornitore")} /></SelectTrigger>
-              <SelectContent>{attivi.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-            </Select>
+        <section className={cn("grid gap-3 sm:grid-cols-2", !documento && (sceglieCommessa ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_10rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,1.4fr)_10rem_minmax(0,1.2fr)]"))}>
+          <div className="space-y-1">
+            <Label>{tr("Fornitore")}</Label>
+            <FornitoreCombobox fornitori={attivi} value={fornitore ?? ""} onChange={setFornitore}
+              isLoading={fornitoriInLettura} isError={fornitoriNonLetti} onRetry={() => void rileggiFornitori?.()} />
           </div>
-          <div className="space-y-1.5">
+          {sceglieCommessa && (
+            <div className="space-y-1">
+              <Label>{tr("Commessa")}</Label>
+              <CommessaCombobox value={orderId} disabled={lettura === "leggo"}
+                onChange={(id) => { setCommessa(id ? { id, codice: null } : null); setModifiche({}); }}
+                onSelection={(c) => setCommessa(c ? { id: c.id, codice: c.order_code } : null)} />
+            </div>
+          )}
+          {origine !== "negozio" && <div className="space-y-1">
             <Label htmlFor="nuovo-oda-consegna">{tr("Consegna prevista")}</Label>
             <Input id="nuovo-oda-consegna" type="date" value={consegna} onChange={(e) => setConsegna(e.target.value)} />
-          </div>
-        </section>
-
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <Label>{tr(orderId ? "Articoli della commessa da comprare" : "Articoli da acquistare")}</Label>
-            <span className="text-xs text-muted-foreground">
-              {coverage.isPending ? tr("Controllo cosa è già ordinato…") : tr("{n} da comprare", { n: articoli.length })}
-            </span>
-          </div>
-          {articoli.length === 0 ? (
-            <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-              {coverage.isPending ? "…" : tr("Nessun articolo della commessa resta da comprare. Aggiungi le righe qui sotto.")}
-            </p>
+          </div>}
+          {sceglieCommessa ? (
+            <div className="space-y-1">
+              <Label>{origine === "negozio" ? tr("Magazzino in cui scaricare") : tr("Consegna in magazzino")}</Label>
+              <WarehouseSelect value={magazzino} onChange={setMagazzino} nullable placeholder={tr("Magazzino predefinito")} />
+            </div>
           ) : (
-            <div className="divide-y rounded-md border">
-              {articoli.map((r) => (
-                <RigaModificabile
-                  key={`${r.key}:${versione}`}
-                  riga={r}
-                  conSpunta
-                  nota={r.fornitore_articolo && r.fornitore_articolo !== fornitore ? tr("di solito da {fornitore}", { fornitore: nomeFornitore.get(r.fornitore_articolo) ?? tr("un altro fornitore") }) : null}
-                  onCambia={(p) => cambia(r.key, p)}
-                />
-              ))}
+            <div className="space-y-1">
+              <Label htmlFor="nuovo-oda-rif">{tr("Riferimento del fornitore")}</Label>
+              <Input id="nuovo-oda-rif" placeholder={tr("N. ordine sul sito, preventivo, scontrino…")} value={riferimento} onChange={(e) => setRiferimento(e.target.value)} />
             </div>
           )}
         </section>
 
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <Label>{tr("Altre righe")}</Label>
+        <section className="space-y-2" aria-label={tr("Righe dell'ordine")}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{tr("Cosa ordini")}
+              {orderId && !articoliNonLetti && <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {leggoArticoli ? tr("Controllo cosa è già ordinato…") : tr("{n} da comprare", { n: articoli.length })}
+              </span>}
+            </p>
             <div className="flex gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => setElencoAperto((v) => !v)} aria-expanded={elencoAperto}>
                 <ClipboardList className="h-3.5 w-3.5" /> {tr("Incolla un elenco")}
@@ -523,7 +593,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
             </div>
           </div>
           {elencoAperto && (
-            <div className="space-y-2 rounded-md border bg-slate-50 p-3">
+            <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
               <Label htmlFor="nuovo-oda-elenco" className="text-xs text-muted-foreground">
                 {tr("Una cosa per riga, con la quantità davanti o in fondo: «10 sacchi cemento», «tubo 32 x 5», «2,5 mq rete». Le voci con lo stesso nome di un prodotto del listino prendono unità e prezzo da lì.")}
               </Label>
@@ -533,45 +603,72 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                 <span>{tr(daElenco.length === 1 ? "{n} riga" : "{n} righe", { n: daElenco.length })}{daElenco.length > 0 ? ` · ${tr("{n} dal listino", { n: daElenco.filter((r) => perNome.has(chiaveVoce(r.description))).length })}` : ""}</span>
                 <div className="flex gap-2">
                   <Button type="button" size="sm" variant="ghost" onClick={() => { setElenco(""); setElencoAperto(false); }}>{tr("Annulla")}</Button>
-                  <Button type="button" size="sm" onClick={aggiungiElenco} disabled={daElenco.length === 0}>
+                  <Button type="button" size="sm" variant="outline" onClick={aggiungiElenco} disabled={daElenco.length === 0}>
                     {daElenco.length ? tr(daElenco.length === 1 ? "Aggiungi {n} riga" : "Aggiungi {n} righe", { n: daElenco.length }) : tr("Aggiungi righe")}
                   </Button>
                 </div>
               </div>
             </div>
           )}
-          {libere.length > 0 && (
-            <div className="divide-y rounded-md border">
-              {libere.map((r) => (
-                <RigaModificabile
-                  key={r.key}
-                  riga={r}
-                  fornitore={fornitore}
-                  onCambia={(p) => cambia(r.key, p)}
-                  onTogli={() => setLibere((rr) => rr.filter((x) => x.key !== r.key))}
-                />
-              ))}
+          {articoliNonLetti && (
+            <p role="alert" className="text-sm text-orange-800">{tr("Non riesco a leggere gli articoli della commessa: chiudi e riprova prima di ordinare, così non compri due volte.")}</p>
+          )}
+          {articoli.length + libere.length === 0 ? (
+            <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+              {leggoArticoli ? tr("Controllo cosa è già ordinato…") : tr("Nessun articolo della commessa resta da comprare. Aggiungi una riga o incolla un elenco.")}
+            </p>
+          ) : (
+            <div className="overflow-hidden rounded-lg border">
+              {colonne.tabella && (
+                <div aria-hidden="true" style={{ gridTemplateColumns: colonne.modello }} className="hidden items-center gap-x-2 border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground lg:grid">
+                  <span /><span>{tr("Articolo")}</span>
+                  {colonne.codice && <span>{tr("Codice")}</span>}
+                  <span className="text-right">{tr("Quantità")}</span><span>{tr("Unità")}</span><span className="text-right">{tr("Prezzo €")}</span>
+                  {colonne.scontoPct && <span className="text-right">{tr("Sconto %")}</span>}
+                  {colonne.scontoFisso && <span className="text-right">{tr("Sconto €")}</span>}
+                  <span className="text-right">{tr("IVA %")}</span><span className="text-right">{tr("Totale senza IVA")}</span><span />
+                </div>
+              )}
+              <div className="divide-y">
+                {articoli.map((r) => (
+                  <RigaModificabile
+                    key={`${r.key}:${versione}`}
+                    riga={r}
+                    conSpunta
+                    colonne={colonne}
+                    nota={r.fornitore_articolo && r.fornitore_articolo !== fornitore ? tr("di solito da {fornitore}", { fornitore: nomeFornitore.get(r.fornitore_articolo) ?? tr("un altro fornitore") }) : null}
+                    onCambia={(p) => cambia(r.key, p)}
+                  />
+                ))}
+                {libere.map((r) => (
+                  <RigaModificabile
+                    key={r.key}
+                    riga={r}
+                    fornitore={fornitore}
+                    colonne={colonne}
+                    onCambia={(p) => cambia(r.key, p)}
+                    onTogli={() => setLibere((rr) => rr.filter((x) => x.key !== r.key))}
+                  />
+                ))}
+              </div>
             </div>
           )}
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="nuovo-oda-rif">{tr("Riferimento del fornitore")}</Label>
-            <Input id="nuovo-oda-rif" placeholder={tr("N. ordine sul sito, preventivo, scontrino…")} value={riferimento} onChange={(e) => setRiferimento(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
+        <section className={cn("grid gap-3", sceglieCommessa && "sm:grid-cols-2", sceglieCommessa && !documento && "lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1.6fr)]")}>
+          {sceglieCommessa && <>
+            <CampoNumeroNuovoOda supplierId={fornitore} value={numero.scritto} onChange={(s, anteprima) => setNumero({ scritto: s, anteprima })} />
+            <div className="space-y-1">
+              <Label htmlFor="nuovo-oda-rif">{tr(origine === "negozio" ? "Numero scontrino" : "Riferimento del fornitore")}</Label>
+              <Input id="nuovo-oda-rif" placeholder={tr("N. ordine sul sito, preventivo, scontrino…")} value={riferimento} onChange={(e) => setRiferimento(e.target.value)} />
+            </div>
+          </>}
+          <div className={cn("space-y-1", sceglieCommessa && "sm:max-lg:col-span-2")}>
             <Label htmlFor="nuovo-oda-note">{tr("Note")}</Label>
-            <Textarea id="nuovo-oda-note" rows={1} value={note} onChange={(e) => setNote(e.target.value)} />
+            <Textarea id="nuovo-oda-note" rows={1} className="!min-h-10" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
         </section>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
-          <span>{tr(quante === 1 ? "{n} riga" : "{n} righe", { n: quante })}</span>
-          <span className="tabular-nums">{righeInOrdine(righe).some(r => r.price_pending && r.unit_price === 0) && <span className="mr-2 text-orange-800">{tr("Totale parziale · prezzi da confermare")}</span>}
-            {tr("{imponibile} + IVA {iva} =", { imponibile: formatCurrency(totali.imponibile), iva: formatCurrency(totali.iva) })} <strong>{formatCurrency(totali.totale)}</strong>
-          </span>
-        </div>
         {confronto && (
           <p role="status" className={`text-xs ${confronto.torna ? "text-emerald-700" : "text-orange-800"}`}>
             {confronto.torna
@@ -590,16 +687,28 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
           <span>{tr("Ho confrontato fornitore, quantità, prezzi, IVA e totale con il documento originale, comprese le differenze segnalate.")}</span>
         </label>}
         </fieldset>
-        {errore && (fornitore || origine || quante > 0) && <p role="alert" className="text-sm text-red-600">{errore}</p>}
         </div>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>
-          <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo" || !!richiestaPend || !!erroreRecupero || !revisioneConfermata}>
-            {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
-            {tr("Crea la bozza")}
-          </Button>
+        <DialogFooter className="items-center max-sm:flex-col max-sm:items-stretch max-sm:gap-2 sm:justify-between">
+          {/* Il totale e il motivo per cui non si può ancora creare stanno accanto al pulsante: sempre in vista. */}
+          <div role="group" aria-label={tr("Totale dell'ordine")} className="min-w-0 flex-1 text-sm max-sm:w-full">
+            <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+              <strong className="text-lg">{formatCurrency(totali.totale)}</strong>
+              <span className="text-xs text-muted-foreground">{tr(quante === 1 ? "{n} riga" : "{n} righe", { n: quante })} · {tr("{imponibile} + IVA {iva}", { imponibile: formatCurrency(totali.imponibile), iva: formatCurrency(totali.iva) })}</span>
+              {parziale && <span className="text-xs text-orange-800">{tr("Totale parziale · prezzi da confermare")}</span>}
+            </p>
+            {errore
+              ? <p role={fornitore || origine ? "alert" : "status"} className="text-xs text-muted-foreground">{tr(errore)}</p>
+              : !revisioneConfermata && <p role="status" className="text-xs text-muted-foreground">{tr("Conferma il confronto con il documento per creare la bozza.")}</p>}
+          </div>
+          <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1 [&>button]:whitespace-nowrap">
+            <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>
+            <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo" || !!richiestaPend || !!erroreRecupero || !revisioneConfermata || articoliNonLetti}>
+              {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
+              {tr("Crea la bozza")}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -607,10 +716,12 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 }
 
 function RigaModificabile({
-  riga, conSpunta, nota, fornitore, onCambia, onTogli,
+  riga, conSpunta, nota, fornitore, colonne, onCambia, onTogli,
 }: {
   riga: RigaImportazioneOda;
   conSpunta?: boolean;
+  /** Le colonne della tabella; null = scheda impilata (telefono, o finestra divisa col documento). */
+  colonne: ColonneRighe;
   nota?: string | null;
   /** Per le righe libere: il fornitore scelto, i suoi articoli in cima al menu. */
   fornitore?: string | null;
@@ -629,75 +740,88 @@ function RigaModificabile({
     setPrezzo(attesa ? "" : numeroTesto(v.unit_price));
     onCambia({ description: nome, unit_of_measure: v.unit_of_measure, unit_price: v.unit_price, price_pending: attesa, vat_rate: v.vat_rate });
   };
-  const campi = (
-    <>
-      {riga.sku !== undefined && <Input aria-label={tr("Codice fornitore di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-28" placeholder={tr("Codice fornitore")} value={riga.sku ?? ""} onChange={e => onCambia({sku:e.target.value || null})} />}
-      {riga.discount_percent !== undefined && <label className="w-20 text-xs">{tr("Sconto %")}<CampoDecimale aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_percent)} onCommit={n=>onCambia({discount_percent:n ?? NaN})} /></label>}
-      {riga.discount_fixed !== undefined && <label className="w-24 text-xs">{tr("Sconto €")}<CampoDecimale aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_fixed)} onCommit={n=>onCambia({discount_fixed:n ?? NaN})} /></label>}
-      <div className="w-24">
+  const voce = riga.description || tr("riga");
+  let netto: number | null = null;
+  try { netto = economiaOda([riga]).imponibile; } catch { /* sconto non valido: lo dice il piede */ }
+  const attesa = riga.price_pending && riga.unit_price === 0;
+  // In tabella l'intestazione è una sola in cima; impilata, ogni campo porta il suo nome.
+  const etichetta = cn("mb-0.5 block text-xs text-muted-foreground", colonne.tabella && "lg:hidden");
+  const cella = (larga: string) => cn(larga, colonne.tabella && "lg:w-auto");
+  return (
+    <div
+      style={{ gridTemplateColumns: colonne.modello }}
+      className={cn("flex flex-wrap items-end gap-2 px-3 py-2 text-sm", colonne.tabella && "lg:grid lg:items-center lg:py-1.5", spenta && "text-muted-foreground")}
+    >
+      {conSpunta ? (
+        <Checkbox
+          checked={riga.scelta}
+          className="self-center"
+          aria-label={tr("Ordina {voce}", { voce: riga.description })}
+          onCheckedChange={(v) => onCambia({ scelta: v === true })}
+        />
+      ) : <span className={cn("hidden", colonne.tabella && "lg:block")} />}
+      <div className={cn("min-w-0", conSpunta ? "w-[calc(100%-2rem)] self-center" : "w-full", colonne.tabella && "lg:w-auto")}>
+        {conSpunta ? <>
+          <p className="break-words font-medium">{riga.description}</p>
+          {(riga.dettaglio_fornitura || nota) && <p className="text-xs text-muted-foreground">
+            {riga.dettaglio_fornitura}{riga.dettaglio_fornitura && nota ? " · " : ""}{nota && <span className="text-orange-800">{nota}</span>}
+          </p>}
+        </> : (
+          <ArticleCombobox
+            value={riga.description}
+            modalita="acquisto"
+            includeListino
+            salvaNuoviNelCatalogo={false}
+            preferredSupplierId={fornitore ?? undefined}
+            onValueChange={scegli}
+            placeholder={tr("Cerca nel listino prodotti o scrivi cosa ordini…")}
+          />
+        )}
+      </div>
+      {colonne.codice && (riga.sku !== undefined
+        ? <label className={cella("w-28")}><span className={etichetta}>{tr("Codice")}</span><Input aria-label={tr("Codice fornitore di {voce}", { voce })} className="h-9 px-2" value={riga.sku ?? ""} onChange={(e) => onCambia({ sku: e.target.value || null })} /></label>
+        : <span className="hidden lg:block" />)}
+      <label className={cella("w-20")}>
+        <span className={etichetta}>{tr("Quantità")}</span>
         <CampoNumeroIT
-          aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
-          className="h-8 px-2 text-right tabular-nums"
+          aria-label={tr("Quantità di {voce}", { voce })}
+          className="h-9 px-2 text-right tabular-nums"
           testo={qta}
           onTesto={(testo) => { setQta(testo); onCambia({ quantity: leggiImporto(testo) }); }}
         />
-      </div>
-      <Input
-        aria-label={tr("Unità di {voce}", { voce: riga.description || tr("riga") })}
-        className="h-8 w-16"
-        value={riga.unit_of_measure}
-        onChange={(e) => onCambia({ unit_of_measure: e.target.value })}
-      />
-      <span className="text-xs text-muted-foreground">×</span>
-      <div className="w-28">
+      </label>
+      <label className={cella("w-16")}>
+        <span className={etichetta}>{tr("Unità")}</span>
+        <Input aria-label={tr("Unità di {voce}", { voce })} className="h-9 px-2" value={riga.unit_of_measure} onChange={(e) => onCambia({ unit_of_measure: e.target.value })} />
+      </label>
+      <label className={cella("w-28")}>
+        <span className={etichetta}>{tr("Prezzo €")}</span>
         <CampoNumeroIT
-          aria-label={tr("Prezzo di {voce}", { voce: riga.description || tr("riga") })}
-          className="h-8 text-right tabular-nums"
+          aria-label={tr("Prezzo di {voce}", { voce })}
+          className="h-9 px-2 text-right tabular-nums"
           testo={prezzo}
-          placeholder={tr("Da confermare")}
+          placeholder="0,00"
           onTesto={(testo) => { setPrezzo(testo); onCambia({ unit_price: leggiImporto(testo), price_pending: testo.trim() === "" }); }}
         />
-      </div>
-      <span className="text-xs text-muted-foreground">€</span>
-      <label className="w-16 text-xs">{tr("IVA %")}<CampoDecimale aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 text-right" value={scritto(riga.vat_rate)} onCommit={n => onCambia({vat_rate:n ?? NaN})} /></label>
-      {onTogli && (
-        <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Togli la riga")} onClick={onTogli}>
+      </label>
+      {colonne.scontoPct && (riga.discount_percent !== undefined
+        ? <label className={cella("w-20")}><span className={etichetta}>{tr("Sconto %")}</span><CampoDecimale aria-label={tr("Sconto percentuale di {voce}", { voce })} className="h-9 px-2 text-right" value={scritto(riga.discount_percent)} onCommit={(n) => onCambia({ discount_percent: n ?? NaN })} /></label>
+        : <span className="hidden lg:block" />)}
+      {colonne.scontoFisso && (riga.discount_fixed !== undefined
+        ? <label className={cella("w-20")}><span className={etichetta}>{tr("Sconto €")}</span><CampoDecimale aria-label={tr("Sconto fisso di {voce}", { voce })} className="h-9 px-2 text-right" value={scritto(riga.discount_fixed)} onCommit={(n) => onCambia({ discount_fixed: n ?? NaN })} /></label>
+        : <span className="hidden lg:block" />)}
+      <label className={cella("w-16")}>
+        <span className={etichetta}>{tr("IVA %")}</span>
+        <CampoDecimale aria-label={tr("IVA di {voce}", { voce })} className="h-9 px-2 text-right" value={scritto(riga.vat_rate)} onCommit={(n) => onCambia({ vat_rate: n ?? NaN })} />
+      </label>
+      <p className={cn("ml-auto self-center whitespace-nowrap text-right font-medium tabular-nums", colonne.tabella && "lg:ml-0", (spenta || attesa) && "font-normal text-muted-foreground")}>
+        {attesa ? tr("da definire") : netto == null || !Number.isFinite(netto) ? "—" : formatCurrency(netto)}
+      </p>
+      {onTogli ? (
+        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 self-center text-muted-foreground" aria-label={tr("Togli la riga")} onClick={onTogli}>
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
-      )}
-    </>
-  );
-  if (!conSpunta) {
-    // Riga libera su due piani: la descrizione intera sopra (va a capo, si legge tutta), i numeri sotto.
-    return (
-      <div className="space-y-2 px-3 py-2 text-sm">
-        <ArticleCombobox
-          value={riga.description}
-          modalita="acquisto"
-          includeListino
-          salvaNuoviNelCatalogo={false}
-          preferredSupplierId={fornitore ?? undefined}
-          onValueChange={scegli}
-          placeholder={tr("Cerca nel listino prodotti o scrivi cosa ordini…")}
-        />
-        {nota && <p className="text-xs text-orange-800">{nota}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-2">{campi}</div>
-      </div>
-    );
-  }
-  return (
-    <div className={`flex flex-wrap items-center gap-2 px-3 py-2 text-sm ${spenta ? "opacity-60" : ""}`}>
-      <Checkbox
-        checked={riga.scelta}
-        aria-label={tr("Ordina {voce}", { voce: riga.description })}
-        onCheckedChange={(v) => onCambia({ scelta: v === true })}
-      />
-      <div className="min-w-[10rem] flex-1">
-        <p className="font-medium break-words">{riga.description}</p>
-        {riga.dettaglio_fornitura && <p className="text-xs text-muted-foreground">{riga.dettaglio_fornitura}</p>}
-        {nota && <p className="text-xs text-orange-800">{nota}</p>}
-      </div>
-      {campi}
+      ) : <span className={cn("hidden", colonne.tabella && "lg:block")} />}
     </div>
   );
 }

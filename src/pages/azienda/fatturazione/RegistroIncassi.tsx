@@ -443,7 +443,7 @@ export default function RegistroIncassi({
           { label: t("Scaduto"), valore: formatCurrency(kpis.scaduto), tono: kpis.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: () => setTab("scadenzario") },
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
+        <OperationalSummary label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
           <OperationalSummaryMetric label={t("Incassato mese")} value={formatCurrency(kpis.incassatoMese)} hint={t("netto di ritenute e commissioni registrate")} tone="blue" />
           <OperationalSummaryMetric label={t("Da incassare")} value={formatCurrency(kpis.daIncassare)} hint={t("fatture aperte")} tone="blue" onClick={() => setTab("scadenzario")} />
           <OperationalSummaryMetric label={t("Scaduto")} value={formatCurrency(kpis.scaduto)} hint={t("da sollecitare")} tone="orange" onClick={() => setTab("scadenzario")} />

@@ -89,7 +89,7 @@ export function CollegaFatturaRicevutaDialog({ open, onOpenChange, orderId, comp
             ))}
             {(f.riferimenti ?? []).map((r) => (
               <span key={r} className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground" title={r.includes("→") ? "Bolla collegata e commessa della bolla" : undefined}>
-                {r.startsWith("DDT") ? <Truck className="h-3 w-3" aria-hidden="true" /> : <FileText className="h-3 w-3" aria-hidden="true" />}{r}
+                {r.startsWith("DDT") ? <Truck className="h-3 w-3" aria-hidden="true" /> : <FileText className="h-3 w-3" aria-hidden="true" />}{r.replace(/^DDT\b/, "Bolla")}
               </span>
             ))}
             {pct > 0 && (
@@ -219,7 +219,8 @@ export function FattureProbabiliCommessa({ orderId, companyId, giaMostrate, most
         </p>
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onVediTutte}>Vedi tutte</Button>
       </div>
-      <ul className="divide-y">
+      {/* Al computer le tre proposte stanno fianco a fianco: è un suggerimento, non deve spingere giù la tabella. */}
+      <ul className="max-lg:divide-y lg:grid lg:grid-cols-3 lg:divide-x lg:[&>li+li]:pl-4 lg:[&>li:not(:last-child)]:pr-4">
         {prime.map((f) => {
           const pct = Number(f.assegnata_pct ?? 0);
           return (

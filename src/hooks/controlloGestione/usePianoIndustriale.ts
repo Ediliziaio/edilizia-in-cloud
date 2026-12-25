@@ -74,6 +74,9 @@ export function usePianoIndustriale(assumptionId: string | null = null, annoPart
       return data as unknown as PianoResult;
     },
     staleTime: 10 * 60_000,
+    // Cambiando scenario restano i pulsanti di prima (mai quelli di un'altra azienda):
+    // chi legge controlla `isPlaceholderData` e non mostra i numeri vecchi.
+    placeholderData: (prima, lettura) => (lettura?.queryKey.at(-1) === companyId ? prima : undefined),
   });
 }
 

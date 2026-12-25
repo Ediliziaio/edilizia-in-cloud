@@ -33,6 +33,7 @@ import {
   SMS_AUTOMATION_EVENTO_LABELS,
   SMS_DESTINATARIO_LABELS,
 } from "@/types/sms";
+import { fraseRegolaSms } from "./fraseRegolaSms";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const schema = z.object({
@@ -137,16 +138,18 @@ export function SmsAutomationForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm">{fraseRegolaSms({ trigger_evento: watch("trigger_evento"), delay_minuti: Number(watch("delay_minuti")) || 0, tipo_destinatario: tipoDestinatario }, t)}</p>
+
           {/* Nome */}
           <div className="space-y-1.5">
             <Label htmlFor="nome">{t("Nome automazione")}</Label>
             <Input id="nome" placeholder={t("Es. Conferma preventivo firmato")} {...register("nome")} />
-            {errors.nome && <p className="text-xs text-red-600">{t(errors.nome.message ?? "")}</p>}
+            {errors.nome && <p className="text-xs text-destructive">{t(errors.nome.message ?? "")}</p>}
           </div>
 
           {/* Evento trigger */}
           <div className="space-y-1.5">
-            <Label>{t("Evento trigger")}</Label>
+            <Label>{t("Quando")}</Label>
             <Select
               value={watch("trigger_evento")}
               onValueChange={(v) => setValue("trigger_evento", v as FormValues["trigger_evento"])}
@@ -164,7 +167,7 @@ export function SmsAutomationForm({
 
           {/* Delay */}
           <div className="space-y-1.5">
-            <Label htmlFor="delay_minuti">{t("Ritardo (minuti)")}</Label>
+            <Label htmlFor="delay_minuti">{t("Dopo quanti minuti")}</Label>
             <Input
               id="delay_minuti"
               type="number"
@@ -178,7 +181,7 @@ export function SmsAutomationForm({
 
           {/* Destinatario */}
           <div className="space-y-1.5">
-            <Label>{t("Destinatario")}</Label>
+            <Label>{t("A chi")}</Label>
             <Select
               value={tipoDestinatario}
               onValueChange={(v) => setValue("tipo_destinatario", v as FormValues["tipo_destinatario"])}
@@ -197,10 +200,10 @@ export function SmsAutomationForm({
                 <Input
                   placeholder="+39 333 123 4567"
                   {...register("numero_custom")}
-                  className={errors.numero_custom ? "border-red-400" : ""}
+                  className={errors.numero_custom ? "border-destructive" : ""}
                 />
                 {errors.numero_custom && (
-                  <p className="text-xs text-red-600">{t(errors.numero_custom.message ?? "")}</p>
+                  <p className="text-xs text-destructive">{t(errors.numero_custom.message ?? "")}</p>
                 )}
               </div>
             )}
@@ -214,10 +217,10 @@ export function SmsAutomationForm({
               rows={4}
               placeholder="Salve {{nome}}, il suo preventivo di €{{importo}} è stato firmato. Grazie per aver scelto la nostra azienda."
               {...register("template_body")}
-              className={errors.template_body ? "border-red-400" : ""}
+              className={errors.template_body ? "border-destructive" : ""}
             />
             {errors.template_body && (
-              <p className="text-xs text-red-600">{t(errors.template_body.message ?? "")}</p>
+              <p className="text-xs text-destructive">{t(errors.template_body.message ?? "")}</p>
             )}
             <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
               <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" />

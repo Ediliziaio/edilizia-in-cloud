@@ -95,7 +95,9 @@ export default function AdminFatturazioneElettronica() {
     staleTime: 60_000,
   });
 
-  const totals = data?.totals ?? {};
+  // Senza lettura i numeri non si sanno: «—», mai zero.
+  const n = (chiave: string) => data?.totals?.[chiave] ?? "—";
+  const soldi = (v: number | null | undefined) => (v == null ? "—" : eur(v));
   const wallet = data?.wallet;
 
   const prova = data?.env === "sandbox" || data?.env === "test";
@@ -103,41 +105,43 @@ export default function AdminFatturazioneElettronica() {
   return (
     <PaginaAzienda titolo="Fatturazione Elettronica" icona={Receipt} azioni={<>
       {data?.generated_at && <span className="text-xs text-muted-foreground max-md:hidden">Aggiornato {new Date(data.generated_at).toLocaleString("it-IT")}</span>}
-      {data?.env && <Badge variant="outline">{prova ? "Sandbox" : "Produzione"}</Badge>}
+      {data?.env && <Badge variant="outline">{prova ? "Ambiente di prova" : "Attiva"}</Badge>}
       <BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />
       <ConfigDialog open={configOpen} onOpenChange={setConfigOpen} data={data} onSaved={() => { setConfigOpen(false); queryClient.invalidateQueries({ queryKey: ["fe-operations", "overview"] }); }} />
     </>}>
       {error && (
-        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><AlertTriangle className="h-4 w-4 shrink-0" />{(error as Error).message}</p>
+        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><AlertTriangle className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1">La fatturazione elettronica non è stata letta: i numeri mancanti sono segnati con «—».</span><Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button></p>
       )}
 
-      <NumeriPagina titolo="Questo mese" inAttesa={isLoading} numeri={[
-        { nome: "Aziende FE", icona: Building2, valore: totals.companies ?? 0, dettaglio: `${totals.companies_attive ?? 0} attive (delega ok)` },
-        { nome: "Fatture inviate", icona: Send, valore: totals.sent_month ?? 0, dettaglio: `${totals.sent_total ?? 0} totali · ${totals.oa_sent_total ?? 0} via openapi` },
-        { nome: "Fatture ricevute", icona: Inbox, valore: totals.rec_month ?? 0, dettaglio: `${totals.rec_total ?? 0} totali` },
-        { nome: "Costo stimato", icona: Euro, valore: eur(totals.cost_month), dettaglio: `${eur(totals.cost_total)} storico` },
+      <NumeriPagina titolo="Questo mese" inAttesa={isLoading} errore={!!error} numeri={[
+        { nome: "Aziende", icona: Building2, valore: n("companies"), dettaglio: `${n("companies_attive")} attive, con delega` },
+        { nome: "Fatture inviate", icona: Send, valore: n("sent_month"), dettaglio: `${n("sent_total")} in tutto · ${n("oa_sent_total")} con Openapi` },
+        { nome: "Fatture ricevute", icona: Inbox, valore: n("rec_month"), dettaglio: `${n("rec_total")} in tutto` },
+        { nome: "Costo stimato", icona: Euro, valore: soldi(data?.totals?.cost_month), dettaglio: `${soldi(data?.totals?.cost_total)} in tutto`, spiega: "Fatture inviate e ricevute per i prezzi scritti in «Configura»" },
       ]} />
 
       {/* Il credito da cui si pagano gli invii e le ricezioni SDI di tutte le aziende. */}
-      <NumeriPagina titolo="Wallet openapi" icona={Wallet} inAttesa={isLoading} numeri={[
-        { nome: "Saldo", valore: wallet?.balance != null ? eur(wallet.balance) : "—", tono: wallet?.low ? "attenzione" : undefined, spiega: "Il credito da cui si pagano gli invii e le ricezioni SDI di tutte le aziende", dettaglio: wallet?.source === "live" ? "live" : wallet?.source === "manuale" ? `manuale · ${dateIt(wallet?.updated_at ?? null)}` : "non impostato" },
-        { nome: "Consumo al mese", valore: eur(wallet?.projected_monthly) },
-        { nome: "Soglia allerta", valore: eur(wallet?.threshold) },
-        { nome: "Ricarica consigliata", valore: wallet?.recommended_topup ? eur(wallet.recommended_topup) : "—", tono: wallet?.recommended_topup ? "attenzione" : undefined, dettaglio: `copre ~${wallet?.months_buffer ?? 2} mesi` },
+      <NumeriPagina titolo="Credito Openapi" icona={Wallet} inAttesa={isLoading} numeri={[
+        { nome: "Saldo", valore: wallet?.balance != null ? eur(wallet.balance) : "—", tono: wallet?.low ? "attenzione" : undefined, spiega: "Il credito da cui si pagano gli invii e le ricezioni SDI di tutte le aziende", dettaglio: wallet?.source === "live" ? "letto adesso" : wallet?.source === "manuale" ? `scritto a mano · ${dateIt(wallet?.updated_at ?? null)}` : "non impostato" },
+        { nome: "Consumo al mese", valore: soldi(wallet?.projected_monthly) },
+        { nome: "Avvisa sotto", valore: soldi(wallet?.threshold) },
+        { nome: "Ricarica consigliata", valore: wallet?.recommended_topup ? eur(wallet.recommended_topup) : "—", tono: wallet?.recommended_topup ? "attenzione" : undefined, dettaglio: wallet?.months_buffer ? `per circa ${wallet.months_buffer} mesi` : undefined },
       ]} />
       {wallet?.low && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
           <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />Saldo sotto soglia: ricarica almeno {eur(wallet.recommended_topup)} per non bloccare gli invii.
         </p>
       )}
-      {wallet?.error && <p className="text-xs text-muted-foreground">Wallet live: {wallet.error}</p>}
+      {wallet?.error && <p className="text-xs text-muted-foreground">Saldo non letto da Openapi: {wallet.error}</p>}
       {wallet?.balance == null && !wallet?.endpoint_configured && (
-        <p className="text-xs text-muted-foreground">Imposta il saldo manuale (o un endpoint wallet) da <b>Configura</b> per vedere la ricarica consigliata.</p>
+        <p className="text-xs text-muted-foreground">Scrivi il saldo in <b>Configura</b> per vedere quanto ricaricare.</p>
       )}
 
       <Card className="overflow-hidden"><CardContent className="p-0">
         {isLoading ? (
           <div className="space-y-2 p-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
+        ) : error && !data ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">Elenco non disponibile.</p>
         ) : !data?.companies.length ? (
           <StatoVuoto icona={Receipt} titolo="Nessuna azienda ha ancora usato la Fatturazione Elettronica." />
         ) : (
@@ -181,7 +185,7 @@ export default function AdminFatturazioneElettronica() {
           </Table>
         )}
       </CardContent></Card>
-      <p className="text-xs text-muted-foreground">Prezzi: {eur(data?.pricing.cost_per_invoice)}/invio · {eur(data?.pricing.cost_per_receipt)}/ricezione (configurabili).</p>
+      <p className="text-xs text-muted-foreground">Prezzi: {soldi(data?.pricing.cost_per_invoice)} per ogni invio, {soldi(data?.pricing.cost_per_receipt)} per ogni ricezione. Si cambiano in «Configura».</p>
     </PaginaAzienda>
   );
 }
@@ -229,8 +233,8 @@ function ConfigDialog({ open, onOpenChange, data, onSaved }: {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Prezzi & Wallet</DialogTitle>
-          <DialogDescription>Costi unitari openapi e saldo del wallet (per stimare la ricarica).</DialogDescription>
+          <DialogTitle>Prezzi e credito Openapi</DialogTitle>
+          <DialogDescription>Servono solo a stimare costi e ricarica: non cambiano quello che pagano le aziende.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-4 py-2">
           <div className="space-y-1.5">
@@ -242,15 +246,15 @@ function ConfigDialog({ open, onOpenChange, data, onSaved }: {
             <Input type="number" step="0.01" min="0" value={form.openapi_cost_per_receipt ?? ""} onChange={(e) => set("openapi_cost_per_receipt", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Saldo wallet attuale (€)</Label>
-            <Input type="number" step="0.01" min="0" value={form.openapi_wallet_balance ?? ""} onChange={(e) => set("openapi_wallet_balance", e.target.value)} placeholder="da pannello openapi" />
+            <Label className="text-xs">Saldo attuale (€)</Label>
+            <Input type="number" step="0.01" min="0" value={form.openapi_wallet_balance ?? ""} onChange={(e) => set("openapi_wallet_balance", e.target.value)} placeholder="Dal sito Openapi" />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Soglia allerta (€)</Label>
+            <Label className="text-xs">Avvisa sotto (€)</Label>
             <Input type="number" step="1" min="0" value={form.openapi_wallet_threshold ?? ""} onChange={(e) => set("openapi_wallet_threshold", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Mesi di buffer ricarica</Label>
+            <Label className="text-xs">Mesi da coprire con la ricarica</Label>
             <Input type="number" step="1" min="1" value={form.openapi_wallet_months_buffer ?? ""} onChange={(e) => set("openapi_wallet_months_buffer", e.target.value)} />
           </div>
         </div>

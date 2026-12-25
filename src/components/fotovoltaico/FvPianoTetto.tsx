@@ -129,7 +129,7 @@ export function FvPianoTetto({ lat, lng, moduli, kwp, piano, onChange, modificab
           <button
             type="button"
             onClick={() => onChange(pianoIniziale(moduli, modulo))}
-            className="px-3.5 py-2 text-xs font-bold rounded-lg text-white bg-gradient-to-br from-orange-500 to-amber-400 shadow-sm hover:shadow-md"
+            className="px-3.5 py-2 text-xs font-bold rounded-lg text-white bg-gradient-to-br from-orange-500 to-orange-400 shadow-sm hover:shadow-md"
           >
             {t("Disegna il piano sul tetto")}
           </button>
@@ -246,7 +246,7 @@ export function FvPianoTetto({ lat, lng, moduli, kwp, piano, onChange, modificab
             )}
           </div>
           {disegno.fuori && (
-            <p role="alert" className="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+            <p role="alert" className="mt-2 rounded-lg bg-orange-50 border border-orange-200 px-3 py-2 text-[11px] text-orange-800">
               {t("I moduli escono dalla vista: spostali, riduci le file o ruotali. Nel PDF si vedrebbero tagliati.")}
             </p>
           )}

@@ -84,13 +84,13 @@ it("restores the Meta template and its variables only for the same recipient", a
  const onSend = vi.fn();
  const view = render(<WhatsAppComposer key="a" phone="0001" draftKey="draft:qa:company:customer-a" onSend={onSend} />);
  fireEvent.keyDown(screen.getByRole("combobox"), { key: "ArrowDown" });
- fireEvent.click(await screen.findByRole("option", { name: /sopralluogo_demo/ }));
+ fireEvent.click(await screen.findByRole("option", { name: /Sopralluogo demo/ }));
  fireEvent.change(screen.getByPlaceholderText("Valore {{1}}"), { target: { value: "Martedì ore 10" } });
  view.rerender(<WhatsAppComposer key="b" phone="0002" draftKey="draft:qa:company:customer-b" onSend={onSend} />);
  expect(screen.queryByPlaceholderText("Valore {{1}}")).not.toBeInTheDocument();
  expect(screen.getByRole("button", { name: /invia/i })).toBeDisabled();
  view.rerender(<WhatsAppComposer key="a" phone="0001" draftKey="draft:qa:company:customer-a" onSend={onSend} />);
- expect(screen.getByRole("combobox")).toHaveTextContent("sopralluogo_demo");
+ expect(screen.getByRole("combobox")).toHaveTextContent("Sopralluogo demo");
  expect(screen.getByPlaceholderText("Valore {{1}}")).toHaveValue("Martedì ore 10");
  expect(onSend).not.toHaveBeenCalled();
 });

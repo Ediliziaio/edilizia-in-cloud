@@ -7,8 +7,8 @@ it("mantiene visibili totale e perse anche con Aperte selezionato", () => {
   const onStato = vi.fn();
   const riepilogo = { totale: 217, aperte: 112, perse: 105 } as RiepilogoOpportunita;
   render(<OpportunityStatsStrip riepilogo={riepilogo} stati={["open"]} onStato={onStato} />);
-  expect(screen.getByRole("button", { name: /112 Aperte/, pressed: true })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /105 Perse/, pressed: false }));
-  fireEvent.click(screen.getByRole("button", { name: /217 Tutte/ }));
+  expect(screen.getByRole("button", { name: /Aperte 112/, pressed: true })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /Perse 105/, pressed: false }));
+  fireEvent.click(screen.getByRole("button", { name: /Tutte 217/ }));
   expect(onStato.mock.calls).toEqual([["lost"], ["all"]]);
 });

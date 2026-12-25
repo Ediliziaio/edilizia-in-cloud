@@ -27,7 +27,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@tanstack/react-query", async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: undefined as unknown }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canViewCosts: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/components/controllo-gestione/ui/ExportButton", () => ({ ExportButton: (): null => null }));
+vi.mock("@/components/controllo-gestione/ui/EsportaMenu", () => ({ EsportaMenu: (): null => null }));
 import { TabCommesse } from "@/components/controllo-gestione/tabs/TabCommesse";
 
 afterEach(cleanup);
@@ -35,7 +35,7 @@ afterEach(cleanup);
 describe("scheda Commesse del Controllo di gestione", () => {
   it("mostra sempre le commesse in perdita e i non valutabili con lo stesso conteggio del semaforo", () => {
     render(<MemoryRouter><TabCommesse anno={2026} /></MemoryRouter>);
-    const perdita = screen.getByText("Stimate in perdita").closest("div")!;
+    const perdita = screen.getByText("Stimate in perdita").closest<HTMLElement>(".dato")!;
     expect(within(perdita).getByText("1")).toBeInTheDocument();
     expect(screen.getByText(/1 senza costi o preventivo · 0 sotto il 20%/)).toBeInTheDocument();
     expect(screen.getByText("Non valutabile: 1")).toBeInTheDocument();

@@ -8,6 +8,7 @@ import { verifyCompanyAccess } from "../_shared/companyAuth.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { leggiImpostazionePiattaforma } from "../_shared/getPlatformSetting.ts";
 import { controlliFatturaSdi, type ContestoControlliPa } from "../_shared/controlliFatturaSdi.ts";
+import { leggiSchedeFiscali, schedaPerConfronto } from "../_shared/schedaFiscale.ts";
 import { TIPI_SENZA_SDI, generateXML } from "../_shared/generateXML.ts";
 import { allegatiPerInvioSdi } from "../_shared/allegatiSdi.ts";
 import { datiReaMancanti } from "../_shared/datiSocietari.ts";
@@ -153,8 +154,11 @@ Deno.serve(async (req) => {
       if (doc.ordine_id) {
         const { data: ordine } = await supabase.from("orders").select("id, order_code, customer_id, company_id").eq("id", doc.ordine_id).maybeSingle();
         if (ordine && ordine.company_id === doc.company_id && ordine.customer_id) {
-          const { data: ana } = await supabase.from("anagrafiche_native").select("id, ragione_sociale")
-            .eq("company_id", doc.company_id).eq("cliente_id", ordine.customer_id).maybeSingle();
+          const schede = await leggiSchedeFiscali(supabase, doc.company_id, ordine.customer_id).catch((e) => {
+            console.warn("[invia-sdi] schede fiscali del cliente non lette:", e);
+            return [];
+          });
+          const ana = schedaPerConfronto(schede, doc.anagrafica_id);
           contestoPa.commessa = { id: ordine.id, codice: ordine.order_code, anagrafica_id: ana?.id ?? null, cliente: ana?.ragione_sociale ?? null };
         }
       }

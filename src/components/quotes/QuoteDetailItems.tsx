@@ -7,11 +7,11 @@ export type QuoteDetailItem=Pick<Tables<'quote_items'>,'id'|'name'|'description'
 function Description({item}:{item:QuoteDetailItem}) {
  return <div className="space-y-1 py-2"><p className="whitespace-pre-wrap break-words font-medium">{item.name}</p>{item.description&&<p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{item.description}</p>}</div>;
 }
-/** Stesse righe salvate: una descrizione non mostra quantità o importi. */
-export function QuoteDetailItems({items}:{items:readonly QuoteDetailItem[]}) {
+/** `compatto` (nel popup): le righe su due piani a ogni larghezza. Stesse righe salvate: una descrizione non mostra quantità o importi. */
+export function QuoteDetailItems({items,compatto=false}:{items:readonly QuoteDetailItem[];compatto?:boolean}) {
  const t = useT();
  return <>
-  <div className="hidden md:block"><Table><TableHeader><TableRow>
+  {!compatto&&<div className="hidden md:block"><Table><TableHeader><TableRow>
    <TableHead>{t("Voce")}</TableHead><TableHead>{t("Descrizione")}</TableHead><TableHead className="text-right">{t("Qtà")}</TableHead><TableHead className="text-right">{t("Prezzo")}</TableHead><TableHead className="text-right">{t("Sconto")}</TableHead><TableHead className="text-right">{t("IVA")}</TableHead><TableHead className="text-right">{t("Totale")}</TableHead>
   </TableRow></TableHeader><TableBody>{items.map(item=>item.item_category==='nota'
    ? <TableRow key={item.id}><TableCell colSpan={7}><Description item={item}/></TableCell></TableRow>
@@ -24,8 +24,8 @@ export function QuoteDetailItems({items}:{items:readonly QuoteDetailItem[]}) {
     <TableCell className="text-right">{item.vat_rate}%</TableCell>
     <TableCell className="text-right font-medium">{formatCurrency(item.line_total||0)}</TableCell>
    </TableRow>
-  )}</TableBody></Table></div>
-  <div className="md:hidden elenco-telefono divide-y divide-border">{items.map(item=>item.item_category==='nota'
+  )}</TableBody></Table></div>}
+  <div className={`${compatto?"":"md:hidden "}elenco-telefono divide-y divide-border`}>{items.map(item=>item.item_category==='nota'
    ? <div key={item.id}><Description item={item}/></div>
    : <div key={item.id} className="py-2 first:pt-0 last:pb-0">
     <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-medium text-[13px] leading-snug">{item.name}</p><p className="shrink-0 font-semibold text-[13px] tabular-nums text-slate-900">{formatCurrency(item.line_total||0)}</p></div>

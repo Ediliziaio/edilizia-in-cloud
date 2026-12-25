@@ -809,6 +809,8 @@ export interface OffertaLetta {
   righe?: Array<{
     voce_richiesta?: string | null; voce_documento?: string | null; prezzo_unitario?: number | null;
     sconto_percentuale?: number | null; aliquota_iva?: number | null; disponibile?: boolean; quantita?: number | null;
+    /** Prezzo negativo o riga doppia: `rdo-ai-estrai-offerta` lo dice, una persona lo guarda. */
+    dubbio?: string | null;
   }>;
   totale_documento?: number | null;
   giorni_consegna?: number | null;
@@ -852,7 +854,10 @@ export function frammentoDaOfferta(
     supplier_id: richiesta.supplier_id, fornitore: richiesta.fornitore, fase: fase?.nome ?? null, data_consegna: consegna,
     data_ordine: ordine, giorni_consegna: giorni, righe, offerta_id: richiesta.id, stato: "proposta",
     motivo: `dall'offerta${richiesta.rfq_number ? ` per la richiesta ${richiesta.rfq_number}` : ""}, coi suoi prezzi`,
-    avviso: giorni == null ? "l'offerta non dice i tempi di consegna: ordine alla data della consegna" : avvisoOrdine(oggi ?? "0000-00-00", ordine, giorni),
+    avviso: [
+      ...(offerta.righe ?? []).filter((r) => r.dubbio).map((r) => `${r.voce_documento || r.voce_richiesta || "Riga"}: ${r.dubbio}`),
+      giorni == null ? "l'offerta non dice i tempi di consegna: ordine alla data della consegna" : avvisoOrdine(oggi ?? "0000-00-00", ordine, giorni),
+    ].filter(Boolean).join(" ") || null,
   };
   // Gli altri ordini che il piano ha già (proposti da Silvio o da altre offerte) restano:
   // tenere l'offerta non deve far sparire gli ordini agli altri fornitori.

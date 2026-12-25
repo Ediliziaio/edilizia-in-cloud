@@ -96,18 +96,20 @@ async function monta() {
   }
 }
 
-const riquadri = () => Array.from(contenitore.querySelectorAll<HTMLElement>(".eic-numero"));
+const riquadri = () => Array.from(contenitore.querySelectorAll<HTMLElement>(".dato"));
+/** Nome e cifra di una voce, senza la spiegazione nascosta. */
+const detto = (r: HTMLElement) => `${r.querySelector(".dato-cifra")!.textContent} ${r.querySelector(".dato-nome")!.textContent!.trim()}`;
 
 describe("numeri delle automazioni", () => {
   it("quattro riquadri, senza Flussi e Attivi", async () => {
     await monta();
-    expect(riquadri().map((r) => r.textContent)).toEqual([
+    expect(riquadri().map(detto)).toEqual([
       "3 iscrizioni in corso",
       "82 passaggi eseguiti nelle ultime 24 ore",
       "100% riusciti in 7 giorni",
       "0 errori nelle ultime 24 ore",
     ]);
-    expect(riquadri().filter((r) => r.dataset.cifra === "urgente")).toHaveLength(0);
+    expect(riquadri().filter((r) => r.dataset.tono === "fare")).toHaveLength(0);
     expect(contenitore.textContent).not.toContain("Flussi");
     expect(contenitore.textContent).not.toContain("Attivi");
     // I totali dei flussi non si chiedono più al database.
@@ -118,9 +120,9 @@ describe("numeri delle automazioni", () => {
     erroriUltimoGiorno = 3;
     await monta();
     // 82 riusciti + 3 errori; i 2 rinviati non contano.
-    expect(contenitore.textContent).toContain("85 passaggi eseguiti nelle ultime 24 ore");
-    expect(contenitore.textContent).toContain("97% riusciti in 7 giorni");
-    expect(riquadri().filter((r) => r.dataset.cifra === "urgente").map((r) => r.textContent)).toEqual(["3 errori nelle ultime 24 ore"]);
+    expect(riquadri().map(detto)).toContain("85 passaggi eseguiti nelle ultime 24 ore");
+    expect(riquadri().map(detto)).toContain("97% riusciti in 7 giorni");
+    expect(riquadri().filter((r) => r.dataset.tono === "fare").map(detto)).toEqual(["3 errori nelle ultime 24 ore"]);
   });
 
   it("un errore di lettura non diventa falsamente nessun errore", async () => {
@@ -132,7 +134,7 @@ describe("numeri delle automazioni", () => {
   it("mostra anche i fallimenti storici irrisolti senza reinviarli", async () => {
     erroriAperti = 2;
     await monta();
-    expect(contenitore.textContent).toContain("100% riusciti in 7 giorni");
+    expect(riquadri().map(detto)).toContain("100% riusciti in 7 giorni");
     expect(contenitore.textContent).toContain("2 passaggi falliti da verificare");
     expect(contenitore.querySelector('[title*="Nessun reinvio automatico"]')).not.toBeNull();
   });

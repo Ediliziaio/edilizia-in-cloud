@@ -52,6 +52,8 @@ import { campiContratto, nomeDelSegnaposto } from "@/lib/condizioni/campi";
 import { htmlPerEditorContratto } from "@/lib/preventivi/contrattoEditor";
 import DOMPurify from "dompurify";
 import { cn } from "@/lib/utils";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { Tabs } from "@/components/ui/tabs";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
@@ -167,7 +169,7 @@ export default function SettingsCondizioni() {
   if (archivio.errore) {
     return (
       <div className="p-4">
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
           <span className="min-w-0 flex-1">{t("Non riesco a leggere i tuoi modelli. I testi sono al sicuro: riprova tra poco.")}</span>
           <Button size="sm" variant="outline" onClick={() => void clienteQuery.invalidateQueries({ queryKey: ["condizioni-modelli"] }).then(() => clienteQuery.invalidateQueries({ queryKey: ["condizioni-clausole"] }))}>{t("Riprova")}</Button>
         </div>
@@ -177,7 +179,7 @@ export default function SettingsCondizioni() {
   if (!archivio.disponibile) {
     return (
       <div className="p-4">
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <p role="alert" className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
           {t("L'archivio delle condizioni non è ancora attivo su questo database.")}
         </p>
       </div>
@@ -185,22 +187,22 @@ export default function SettingsCondizioni() {
   }
 
   return (
-    <div className="space-y-4 sm:p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border p-0.5 max-sm:w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none]" role="tablist" aria-label={t("Contratti e condizioni")}>
-          {([
-            ["modelli", t("Modelli ({n})", { n: attivi.length })],
-            ["clausole", t("Clausole ({n})", { n: archivio.clausole.length })],
-            ...(puoVedereFirma ? [["firma", t("Firma del preventivo")] as const] : []),
-            ...(puoVedereFea ? [["firma-elettronica", t("Firma elettronica")] as const] : []),
-          ] as ReadonlyArray<readonly [SchedaCondizioni, string]>).map(([id, nome]) => (
-            <button key={id} type="button" role="tab" aria-selected={scheda === id} onClick={() => setScheda(id)}
-              className={cn("rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-10 max-sm:shrink-0 max-sm:whitespace-nowrap",
-                scheda === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:text-foreground")}>
-              {nome}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-3">
+      {/* La barra è una lista di schede: i pannelli sotto li sceglie `scheda`. */}
+      <Tabs value={scheda} onValueChange={(v) => setScheda(v as SchedaCondizioni)}>
+        <BarraImpostazioni schede={{
+          label: t("Contratti e condizioni"),
+          voci: [
+            { id: "modelli", label: t("Modelli ({n})", { n: attivi.length }) },
+            { id: "clausole", label: t("Clausole ({n})", { n: archivio.clausole.length }) },
+            ...(puoVedereFirma ? [{ id: "firma", label: t("Firma del preventivo") }] : []),
+            ...(puoVedereFea ? [{ id: "firma-elettronica", label: t("Firma elettronica") }] : []),
+          ],
+          scelta: scheda,
+          onCambia: (v) => setScheda(v as SchedaCondizioni),
+        }} />
+      </Tabs>
+      {((scheda === "modelli" && attivi.length > 1) || (scheda === "clausole" && puoGestire)) && <div className="flex flex-wrap items-center gap-2">
         {scheda === "modelli" && attivi.length > 1 && (
           <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -212,7 +214,7 @@ export default function SettingsCondizioni() {
             <Plus className="mr-1.5 h-4 w-4" />{t("Nuova clausola")}
           </Button>
         )}
-      </div>
+      </div>}
 
       {quante > 0 && (scheda === "modelli" || scheda === "clausole") && (
         <section className="rounded-lg border border-sky-200 bg-sky-50/60 p-3">
@@ -255,7 +257,7 @@ export default function SettingsCondizioni() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
           <div className="min-w-0 space-y-4">
             {datiMancanti.length > 0 && (
-              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <p role="status" className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900">
                 {t("Nel piè di pagina mancano {dati}.", { dati: datiMancanti.length === 2 ? t("{a} e {b}", { a: t(datiMancanti[0]), b: t(datiMancanti[1]) }) : datiMancanti.map((d) => t(d)).join(", ") })}{" "}
                 <Link to="/azienda/impostazioni/fatturazione" className="underline">{t("Completa i dati fiscali")}</Link>
               </p>
@@ -385,7 +387,7 @@ function StatoTipo({ ambito, haModello }: { ambito: AmbitoCondizioni; haModello:
   const [testo, classe] = !AMBITI_COLLEGATI.has(ambito)
     ? ["Non ancora collegato", "border-slate-200 bg-slate-50 text-slate-600"]
     : haModello ? ["In uso sui documenti", "border-emerald-200 bg-emerald-50 text-emerald-800"]
-      : ["Nessun modello", "border-amber-200 bg-amber-50 text-amber-900"];
+      : ["Nessun modello", "border-orange-200 bg-orange-50 text-orange-900"];
   return <span className={cn("rounded-full border px-2 py-0.5 text-[11px] font-medium", classe)}>{t(testo)}</span>;
 }
 
@@ -432,7 +434,7 @@ function RigaModello({ m, puoGestire, predefinito, scelto, usi, onScegli, onApri
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onScegli} onDoubleClick={onApri}
         aria-pressed={scelto} aria-label={t("Mostra l'anteprima di {nome}", { nome: String(m.nome ?? "") })}>
         <span className="flex items-center gap-1.5 text-sm font-medium">
-          {predefinito && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" aria-label={t("Predefinito")} />}
+          {predefinito && <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-orange-500" aria-label={t("Predefinito")} />}
           <span className="truncate">{m.nome}</span>
         </span>
         <span className="block text-[11px] text-muted-foreground">
@@ -517,7 +519,7 @@ function Libreria({ clausole, modelli, puoGestire, onApri, onElimina, onPartenza
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     {c.titolo}
-                    {c.vessatoria && <Badge variant="outline" className="border-amber-300 bg-amber-50 text-[10px] font-medium text-amber-900">{t("da approvare a parte")}</Badge>}
+                    {c.vessatoria && <Badge variant="outline" className="border-orange-300 bg-orange-50 text-[10px] font-medium text-orange-900">{t("da approvare a parte")}</Badge>}
                     <span className="text-[11px] font-normal text-muted-foreground">
                       {usata === 0 ? t("non è in nessun modello") : usata === 1 ? t("in 1 modello") : t("in {usata} modelli", { usata: String(usata ?? "") })}
                     </span>

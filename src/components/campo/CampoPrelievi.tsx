@@ -137,17 +137,17 @@ export function CampoPrelievi({ companyId, puoPrelevare }: { companyId: string; 
                   {mostraDdt && (prelievo.documento_numero ? (
                     <p className="ml-auto flex min-w-0 items-center gap-1 font-medium">
                       <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-                      <span className="[overflow-wrap:anywhere]">{t("DDT {numero}", { numero: prelievo.documento_numero })}<span className="sr-only"> {t("pronto")}</span></span>
+                      <span className="[overflow-wrap:anywhere]">{t("Bolla {numero}", { numero: prelievo.documento_numero })}<span className="sr-only"> {t("pronto")}</span></span>
                     </p>
                   ) : prelievo.ddt_richiesto ? (
-                    <p className="ml-auto text-muted-foreground">{t("DDT richiesto")}</p>
+                    <p className="ml-auto text-muted-foreground">{t("Bolla richiesta")}</p>
                   ) : (
                     <Button variant="outline" size="sm" className="ml-auto min-h-11 px-2.5 text-xs" disabled={richiedi.isPending}
                       onClick={() => richiedi.mutate(prelievo.id, {
-                        onSuccess: () => toast.success(t("DDT richiesto all’ufficio")),
+                        onSuccess: () => toast.success(t("Bolla richiesta all’ufficio")),
                         onError: (error) => toast.error(error.message),
                     })}>
-                    {t("Richiedi DDT")}
+                    {t("Richiedi bolla")}
                   </Button>
                 ))}
               </div>

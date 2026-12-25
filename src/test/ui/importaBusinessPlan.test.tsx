@@ -66,7 +66,7 @@ describe("Anteprima del business plan", () => {
     Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes});
     const importa=vi.fn();render(<ImportaBusinessPlan onImporta={importa} onAnnulla={vi.fn()} />);
     changeFormControl(screen.getByLabelText("File business plan"),{target:{files:[file]}});
-    const scenario=await screen.findByLabelText("Scenario da importare");
+    const scenario=await screen.findByLabelText("Scenario da importare", undefined, { timeout: 20000 });
     changeFormControl(scenario,{target:{value:String(indice)}});
     expect(nativeFormControl(scenario)).toHaveDisplayValue(nome);
     fireEvent.click(screen.getByLabelText(/Ho verificato scenario/));

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyBrandTheme, clearBrandTheme, coloriApplicati, hexToHslComponents, type BrandThemeColors } from "@/lib/brandTheme";
-import { contrasto, garantisciContrasto, paletteDaColore, rampaBrand, rgbToHsl, tintaChiara } from "@/lib/brandPalette";
+import { contrasto, garantisciContrasto, paletteDaColore, rampaBrand, rgbToHsl, tintaChiara, hexToRgb, toniScuri } from "@/lib/brandPalette";
 
 /**
  * Due colori, due ruoli (docs/piano-colori-azienda-20261221.md). La garanzia più importante:
@@ -41,9 +41,16 @@ function variabiliDiPrima(c: { primaryColor: string; accentColor: string; textOn
   for (const [n, v] of Object.entries(r.orange)) set(`--brand-blu-${n}`, v);
   const lum = (() => { const h = c.accentColor.slice(1); const [R, G, B] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return 0.299 * R + 0.587 * G + 0.114 * B; })();
   const sidebarAccent = lum >= 0.85 ? c.accentColor : tintaChiara(primary);
-  set("--accent", hexToHslComponents(sidebarAccent)); set("--sidebar-accent", hexToHslComponents(sidebarAccent));
+  // Dal 25/12/2026 la tinta passa da marchio.css, che nel tema scuro lascia i fondi del tema.
+  set("--brand-tinta", hexToHslComponents(sidebarAccent));
   const at = garantisciContrasto(primary, sidebarAccent, 7);
-  set("--accent-foreground", hexToHslComponents(at)); set("--sidebar-accent-foreground", hexToHslComponents(at));
+  set("--brand-tinta-testo", hexToHslComponents(at));
+  // Aggiunte il 25/12/2026: il colore come scritta su fondo chiaro e i toni per il tema scuro.
+  set("--brand-accent-testo", r.accentTesto);
+  if (contrasto(primary, "#FFFFFF") < 4.5) set("--primary-testo", hexToHslComponents(garantisciContrasto(primary, "#FFFFFF", 4.5)));
+  const scuro = toniScuri(primary); const rs = rampaBrand(scuro.base)!;
+  set("--brand-scuro-400", rs.orange["400"]); set("--brand-scuro-500", rs.orange["500"]); set("--brand-scuro-600", rs.accentDark); set("--brand-scuro-700", rs.accentDeep);
+  set("--brand-scuro-testo", hexToRgb(scuro.testo).join(" "));
   return out;
 }
 
@@ -79,7 +86,7 @@ describe("Tema a due colori: blu del marchio e arancione dei bottoni", () => {
     expect(root.style.getPropertyValue("--brand-accent")).toBe(rampaBrand(arancione)!.accent);
     expect(root.style.getPropertyValue("--sidebar-primary")).toBe(hexToHslComponents(blu));
     expect(root.style.getPropertyValue("--brand-navy")).toBe(rampaBrand(blu)!.navy);
-    expect(root.style.getPropertyValue("--sidebar-accent")).toBe(hexToHslComponents(tintaChiara(blu)));
+    expect(root.style.getPropertyValue("--brand-tinta")).toBe(hexToHslComponents(tintaChiara(blu)));
   });
 
   it("un secondario giallo chiaro diventa un tono leggibile per i bottoni, senza toccare il dato", () => {
@@ -94,7 +101,7 @@ describe("Tema a due colori: blu del marchio e arancione dei bottoni", () => {
     applyBrandTheme({ primaryColor: "#1E40AF", secondaryColor: arancione, accentColor: "#DBEAFE", textOnPrimary: "#FFFFFF" });
     expect(root.style.getPropertyValue("--primary")).toBe(hexToHslComponents(arancione));
     expect(root.style.getPropertyValue("--brand-orange-500")).not.toBe("");
-    for (const k of ["--sidebar-primary", "--brand-navy", "--brand-navy-tinta", "--accent", "--sidebar-accent"]) expect(root.style.getPropertyValue(k)).toBe("");
+    for (const k of ["--sidebar-primary", "--brand-navy", "--brand-navy-tinta", "--brand-tinta"]) expect(root.style.getPropertyValue(k)).toBe("");
   });
 
   it("tema scuro: la barra tiene i fondi del tema, i bottoni prendono il secondario", () => {
@@ -102,5 +109,21 @@ describe("Tema a due colori: blu del marchio e arancione dei bottoni", () => {
     applyBrandTheme(colori);
     expect(root.style.getPropertyValue("--accent")).toBe("");
     expect(root.style.getPropertyValue("--primary")).toBe(hexToHslComponents(arancione));
+  });
+
+  it("un marchio quasi nero, nel tema scuro, si schiarisce quanto basta per vedersi; un grigio non diventa rosa", () => {
+    for (const colore of ["#0A0A0A", "#172B46", "#334155"]) {
+      const t = toniScuri(colore);
+      expect(contrasto(t.base, "#19191B"), colore).toBeGreaterThanOrEqual(3);
+      expect(contrasto(t.testo, "#19191B"), colore).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(new Set(rampaBrand("#0A0A0A")!.orange["50"].split(" ")).size).toBe(1);
+  });
+
+  it("un bottone giallo col testo nero: come scritta sul bianco il colore si scurisce", () => {
+    applyBrandTheme({ primaryColor: "#FACC15", accentColor: "#FEF9E3", textOnPrimary: "#111827" });
+    expect(root.style.getPropertyValue("--primary-testo")).not.toBe("");
+    const rgb = root.style.getPropertyValue("--brand-orange-600").split(" ").map(Number);
+    expect(contrasto(`#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   });
 });

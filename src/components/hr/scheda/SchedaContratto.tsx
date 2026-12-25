@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { OrarioPersonaFields } from "@/components/hr/OrarioPersonaFields";
 import { pulisciIbanConto } from "@/lib/fatturazione/contiAzienda";
+import type { HrCostSaveDraft } from "@/lib/personale/laborCostPlan";
 import { TIPI_CONTRATTO } from "@/lib/personale/schedaPersona";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Campo, GrigliaCampi, RigaInterruttore, SezioneScheda } from "./CampiScheda";
@@ -45,13 +46,31 @@ export function SchedaContratto({ form, nuovo, extra }: { form: Modulo; nuovo: b
           aiuto={t("I profili inattivi restano nello storico ma non compaiono nei flussi operativi.")}
           onCambia={(v) => setValue("attivo", v, { shouldDirty: true })} />
         {(cessazione || !attivo) && (
-          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
             {t("Verifica accessi, badge, beni da restituire e attività future. La data di cessazione non revoca l’account.")}
           </p>
         )}
       </SezioneScheda>
       <OrarioPersonaFields register={register} watch={watch} />
     </>
+  );
+}
+
+/** Il costo già alla creazione: gli stessi importi del riquadro della scheda, scritti insieme alla persona. */
+export function CostoNuovaPersona({ costo, onCambia }: { costo: HrCostSaveDraft; onCambia: (costo: HrCostSaveDraft) => void }) {
+  const t = useT();
+  const campi = [["stipendio_lordo", t("Lordo al mese (€)"), t("Es. 2.100")], ["netto_mese", t("Netto al mese (€)"), t("Es. 1.600")],
+    ["ore_mese", t("Ore al mese"), t("Es. 173")], ["costo_orario", t("Oppure costo orario (€)"), t("Es. 24,50")]] as const;
+  return (
+    <SezioneScheda titolo={t("Costo per le commesse")} descrizione={t("Serve a dare un costo alle ore sulle commesse.")}>
+      <GrigliaCampi>
+        {campi.map(([chiave, etichetta, esempio]) => (
+          <Campo key={chiave} id={`hr-nuovo-${chiave}`} etichetta={etichetta}>
+            <Input inputMode="decimal" autoComplete="off" placeholder={esempio} value={costo[chiave] ?? ""} onChange={(e) => onCambia({ ...costo, [chiave]: e.target.value })} />
+          </Campo>
+        ))}
+      </GrigliaCampi>
+    </SezioneScheda>
   );
 }
 

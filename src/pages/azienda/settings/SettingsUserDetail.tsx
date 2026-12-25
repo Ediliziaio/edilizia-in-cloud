@@ -1,3 +1,5 @@
+import { Tabs } from "@/components/ui/tabs";
+import { BarraConComandi } from "@/components/impostazioni/BarraImpostazioni";
 import { CommercialAccessWorkspace } from "@/components/commercial/CommercialAccessWorkspace";
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
@@ -498,8 +500,8 @@ export default function SettingsUserDetail() {
     );
   }
 
-  return (
-    <div className="space-y-4 max-md:space-y-3">
+  const contenuto = (
+    <>
       {avvisoLettura}
       <div className="flex items-center gap-3 max-md:gap-1.5">
         <Button
@@ -549,11 +551,11 @@ export default function SettingsUserDetail() {
 
       {/* Area Campo banner */}
       {(userData.role === "employee" || userData.role === "subcontractor") && (
-        <div className="flex items-start gap-3 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
-          <HardHat className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+        <div className="flex items-start gap-3 p-3 bg-orange-50 border border-orange-200 rounded-lg text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
+          <HardHat className="h-4 w-4 shrink-0 mt-0.5 text-orange-600" />
           <div>
             <p className="font-medium max-md:text-xs">{tr("Utente Area Campo")}<span className="md:hidden">{tr(": entra da lavori.ediliziaincloud.com.")}</span></p>
-            <p className="text-amber-700 text-xs mt-0.5 max-md:hidden">
+            <p className=" text-xs mt-0.5 max-md:hidden">
               {tr("Questo utente accede tramite")}{" "}
               <a href="https://lavori.ediliziaincloud.com" target="_blank" rel="noreferrer" className="underline font-medium">
                 lavori.ediliziaincloud.com
@@ -586,33 +588,8 @@ export default function SettingsUserDetail() {
         })}
       </div>
 
-      <div className="flex gap-6 min-h-[600px] max-md:min-h-0">
-        {/* Desktop: vertical sidebar */}
-        <div className="hidden md:block w-64 shrink-0">
-          <nav aria-label={tr("Schede della persona")} className="space-y-1 sticky top-4">
-            {SIDEBAR_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors text-left",
-                    isActive ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {tr(tab.label)}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="flex-1 min-w-0">
+      <div className="min-w-0">
+        <div className="min-w-0">
           {schedaVisibile === "profile" && (
             <UserProfileTab
               key={`profile-${userData.id}-${userData.role}`}
@@ -722,6 +699,20 @@ export default function SettingsUserDetail() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
+  );
+
+  if (isMobile) return <div className="space-y-3">{contenuto}</div>;
+  return (
+    <Tabs value={activeTab} onValueChange={(id) => setActiveTab(id as TabId)} className="space-y-3">
+      <BarraConComandi schede={{
+        label: tr("Schede della persona"),
+        voci: SIDEBAR_TABS.map((tab) => ({ id: tab.id, label: tr(tab.label) })),
+        scelta: activeTab,
+        onCambia: (id) => setActiveTab(id as TabId),
+      }}>
+        {contenuto}
+      </BarraConComandi>
+    </Tabs>
   );
 }

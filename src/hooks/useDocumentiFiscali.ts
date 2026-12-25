@@ -436,7 +436,7 @@ export function useCreateDocumento() {
       refreshFinancialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.documentiFiscali.all });
       if (daCanone) queryClient.invalidateQueries({ queryKey: ['fatture-canone-manutenzione'] });
-      if ((daDdtId || daDdtIds) && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza dei DDT aperta" : "Fattura dei DDT aperta");
+      if ((daDdtId || daDdtIds) && doc.riutilizzata) toast.info(doc.stato === "bozza" ? "Bozza delle bolle aperta" : "Fattura delle bolle aperta");
       else if ((daCanone || daTicketId) && doc.riutilizzata) toast.info("Fattura già collegata: apro il documento esistente");
       else if (doc.riutilizzata) toast.info("Hai già una bozza aperta: completala o eliminala prima di crearne un'altra", { description: "Riprendi da dove eri rimasto." });
       else toast.success("Documento creato");

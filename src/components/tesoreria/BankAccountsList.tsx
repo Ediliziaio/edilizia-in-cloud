@@ -1,7 +1,6 @@
 import { usePermissions } from "@/hooks/usePermissions";
 import { useEffect, useState, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -117,10 +116,8 @@ export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
   if (loading) {
     return (
       <div className="space-y-4">
-        <Skeleton className="h-16 w-full" />
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-48" />)}
-        </div>
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-32 w-full rounded-xl" />
       </div>
     );
   }
@@ -152,7 +149,7 @@ export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
       {/* Header — mobile: totale 18px, via «Mostra IBAN». */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1">{canViewBankBalances && totals.map(t => <p key={t.currency} className="text-3xl font-bold max-sm:text-lg max-sm:leading-tight">{formatTreasuryCurrency(t.total, "—", t.currency)}</p>)}</div>
+          <div className="flex flex-wrap gap-x-5 gap-y-1">{canViewBankBalances && totals.map(t => <p key={t.currency} className="text-lg font-bold max-sm:leading-tight">{formatTreasuryCurrency(t.total, "—", t.currency)}</p>)}</div>
           <p className="text-sm text-muted-foreground max-sm:text-[11px]">{tr("{n} conti su {banche} banche", { n: accounts.length, banche: String(bankCount ?? "") })}</p>
         </div>
         <div className="flex items-center gap-2 max-sm:hidden">
@@ -186,108 +183,74 @@ export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
         })}
       </div>
 
-      {/* Cards Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 max-sm:hidden">
-        {accounts.map((account) => {
-          const isIbanVisible = showAllIban || shownIbans.has(account.id);
-          const conn = account.bank_connections;
-
-          return (
-            <Card key={account.id}>
-              <CardContent className="pt-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    {conn?.institution_logo ? (
-                      <img width={24} height={24} src={conn.institution_logo} alt="" className="h-6 w-6 rounded" loading="lazy" />
+      {/* Un conto per riga: banca, nome, IBAN, data del saldo e saldo. */}
+      <div className="overflow-x-auto rounded-xl border bg-card max-sm:hidden">
+        <table className="w-full text-sm [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium">
+          <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+            <tr>
+              <th className="text-left">{tr("Conto")}</th><th className="text-left">{tr("Banca")}</th><th className="text-left">{tr("IBAN")}</th>
+              <th className="text-left">{tr("Tipo")}</th><th className="text-left">{tr("Aggiornato")}</th><th className="text-right">{tr("Saldo")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {accounts.map((account) => {
+              const isIbanVisible = showAllIban || shownIbans.has(account.id);
+              const conn = account.bank_connections;
+              const nome = account.display_name || account.account_name || tr("Conto");
+              return (
+                <tr key={account.id} className="hover:bg-muted/30">
+                  <td>
+                    {editingName === account.id ? (
+                      <span className="flex items-center gap-1">
+                        <Input value={editValue} onChange={(e) => setEditValue(e.target.value)} className="h-7 w-56 text-sm" autoFocus aria-label={tr("Nome del conto")}
+                          onKeyDown={(e) => { if (e.key === "Enter") void saveName(account.id); if (e.key === "Escape") setEditingName(null); }} />
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={tr("Salva")} onClick={() => saveName(account.id)}>
+                          {savingNameId === account.id ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Check className="h-3.5 w-3.5" />}
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={tr("Annulla")} disabled={savingNameId === account.id} onClick={() => setEditingName(null)}><X className="h-3.5 w-3.5" /></Button>
+                      </span>
                     ) : (
-                      <CreditCard className="h-5 w-5 text-muted-foreground" />
+                      <span className="flex items-center gap-1">
+                        <span className="max-w-64 truncate font-medium" title={nome}>{nome}</span>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" aria-label={tr("Cambia nome a {conto}", { conto: nome })}
+                          onClick={() => { setEditingName(account.id); setEditValue(account.display_name || account.account_name || ""); }}>
+                          <Pencil className="h-3 w-3" />
+                        </Button>
+                      </span>
                     )}
-                    <span className="text-xs text-muted-foreground">{conn?.institution_name || tr("Banca")}</span>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    {accountTypes[account.account_type] || account.account_type}
-                  </Badge>
-                </div>
-
-                {/* Name */}
-                <div className="flex items-center gap-2">
-                  {editingName === account.id ? (
-                    <>
-                      <Input
-                        value={editValue}
-                        onChange={(e) => setEditValue(e.target.value)}
-                        className="h-7 text-sm"
-                        autoFocus
-                      />
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => saveName(account.id)}>
-                        {savingNameId === account.id ? (
-                          <span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
-                        ) : (
-                          <Check className="h-3 w-3" />
-                        )}
+                  </td>
+                  <td>
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {conn?.institution_logo ? <img width={18} height={18} src={conn.institution_logo} alt="" className="h-[18px] w-[18px] rounded" loading="lazy" /> : <CreditCard className="h-4 w-4" />}
+                      {conn?.institution_name || tr("Banca")}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                      {isIbanVisible ? account.iban : maskIban(account.iban)}
+                      <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={isIbanVisible ? tr("Nascondi IBAN") : tr("Mostra IBAN")}
+                        onClick={() => setShownIbans((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(account.id)) next.delete(account.id); else next.add(account.id);
+                          return next;
+                        })}>
+                        {isIbanVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" disabled={savingNameId === account.id} onClick={() => setEditingName(null)}>
-                        <X className="h-3 w-3" />
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="font-medium text-sm">
-                        {account.display_name || account.account_name || tr("Conto")}
-                      </p>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        onClick={() => {
-                          setEditingName(account.id);
-                          setEditValue(account.display_name || account.account_name || "");
-                        }}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                    </>
-                  )}
-                </div>
-
-                {/* IBAN */}
-                <div className="flex items-center gap-2">
-                  <code className="text-xs text-muted-foreground font-mono">
-                    {isIbanVisible ? account.iban : maskIban(account.iban)}
-                  </code>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-5 w-5"
-                    onClick={() => {
-                      setShownIbans((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(account.id)) next.delete(account.id); else next.add(account.id);
-                        return next;
-                      });
-                    }}
-                  >
-                    {isIbanVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </Button>
-                </div>
-
-                {/* Balances */}
-                <div>
-                  <p className="text-2xl font-bold">
-                    {canViewBankBalances ? formatTreasuryCurrency(account.available_balance ?? account.current_balance, "—", account.currency) : tr("Saldo riservato")}
-                  </p>
-                  {canViewBankBalances && account.available_balance != null && account.current_balance != null && account.available_balance !== account.current_balance && (
-                    <p className="text-xs text-muted-foreground">{tr("Saldo corrente: {importo}", { importo: formatTreasuryCurrency(account.current_balance, "—", account.currency) })}</p>
-                  )}
-                </div>
-
-                {account.balance_updated_at && (
-                  <p className="text-xs text-muted-foreground">{tr("Aggiornato: {quando}", { quando: formatDistanceToNow(new Date(account.balance_updated_at), { addSuffix: true, locale: dateFnsCampo() }) })}</p>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
+                    </span>
+                  </td>
+                  <td className="text-xs text-muted-foreground">{tr(accountTypes[account.account_type] || account.account_type || "—")}</td>
+                  <td className="text-xs text-muted-foreground">{account.balance_updated_at ? formatDistanceToNow(new Date(account.balance_updated_at), { addSuffix: true, locale: dateFnsCampo() }) : "—"}</td>
+                  <td className="text-right">
+                    <span className="font-semibold tabular-nums">{canViewBankBalances ? formatTreasuryCurrency(account.available_balance ?? account.current_balance, "—", account.currency) : tr("Saldo riservato")}</span>
+                    {canViewBankBalances && account.available_balance != null && account.current_balance != null && account.available_balance !== account.current_balance && (
+                      <span className="block text-xs text-muted-foreground">{tr("Saldo corrente: {importo}", { importo: formatTreasuryCurrency(account.current_balance, "—", account.currency) })}</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </div>
   );

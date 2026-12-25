@@ -2,9 +2,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Topic } from "../../../shared/whatsapp/customerCare";
 
 export const field =
-  "block mt-1 min-h-11 w-full min-w-0 max-w-full rounded-lg border bg-background px-3 py-2";
+  "block mt-1 h-9 w-full min-w-0 max-w-full rounded-md border bg-background px-2.5 text-sm font-normal text-foreground max-md:h-11";
 export const action =
-  "min-h-11 rounded-lg border bg-background px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
+  "inline-flex min-h-9 items-center justify-center rounded-md border bg-background px-3 text-sm font-medium hover:bg-muted disabled:opacity-50 max-md:min-h-11 max-md:px-2 max-md:text-[13px]";
 export const stamp = (date: string) =>
   new Date(date).toLocaleString("it-IT", {
     dateStyle: "short",

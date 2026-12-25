@@ -12,8 +12,7 @@
  * src/lib/governance/thresholds.ts; qui c'è solo lo stato del form + preview.
  */
 import { useEffect, useMemo, useState } from "react";
-import { ShieldCheck, Save, Info, FileSignature, Activity, TrendingUp, ArrowUpRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Info, FileSignature, Activity, TrendingUp, ArrowUpRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -31,6 +30,7 @@ import {
   useGovernanceThresholds,
   useSaveGovernanceThresholds,
 } from "@/hooks/useGovernanceThresholds";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Stato del form: numeri come stringa per consentire editing libero. */
@@ -106,7 +106,8 @@ export function GovernanceThresholdsCard({
     setBaseline(JSON.stringify(f));
   }, [cfg]);
 
-  const dirty = useMemo(() => JSON.stringify(form) !== baseline, [form, baseline]);
+  // Finché le soglie non sono arrivate non c'è niente da salvare.
+  const dirty = useMemo(() => baseline !== "" && JSON.stringify(form) !== baseline, [form, baseline]);
 
   // Normalizzazione "live" per le preview (clampa come farà il save).
   const normalized = useMemo(() => formToCfg(form), [form]);
@@ -154,29 +155,16 @@ export function GovernanceThresholdsCard({
   }, [normalized, t]);
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-5 w-5 text-primary" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold leading-tight">{t("Approvazioni e avvisi")}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t("Quando serve una seconda firma sul preventivo, quando una commessa segnala che costi o margine non tornano, e quando un acquisto costa più del solito. Sono")} <strong>{t("avvisi")}</strong>{t(": segnalano, non bloccano.")}
-            </p>
-          </div>
-        </div>
-        {isAdmin && (
-          <Button size="sm" onClick={handleSave} disabled={!dirty || saveMutation.isPending}>
-            <Save className="h-4 w-4 mr-2" />
-            {saveMutation.isPending ? t("Salvataggio…") : dirty ? t("Salva modifiche") : t("Salvato")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-3">
+      <BarraImpostazioni>
+        {isAdmin && <SalvaImpostazioni modificato={dirty} inCorso={saveMutation.isPending} onSalva={handleSave} />}
+      </BarraImpostazioni>
+      <p className="text-xs text-muted-foreground">
+        {t("Quando serve una seconda firma sul preventivo, quando una commessa segnala che costi o margine non tornano, e quando un acquisto costa più del solito. Sono")} <strong>{t("avvisi")}</strong>{t(": segnalano, non bloccano.")}
+      </p>
 
       {!isAdmin && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+        <div className="flex items-start gap-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-xs text-orange-900">
           <Info className="h-4 w-4 mt-0.5 shrink-0" />
           <span>
             {t("Solo un amministratore dell'azienda può modificare queste soglie. Le vedi in sola lettura.")}
@@ -184,6 +172,7 @@ export function GovernanceThresholdsCard({
         </div>
       )}
 
+      <div className="grid gap-3 lg:grid-cols-2">
       {/* 1. Doppia approvazione preventivi */}
       <Card>
         <CardHeader className="pb-3">
@@ -377,6 +366,7 @@ export function GovernanceThresholdsCard({
         </CardContent>
       </Card>
 
+      </div>
       {isLoading && (
         <p className="text-xs text-muted-foreground">{t("Caricamento soglie…")}</p>
       )}

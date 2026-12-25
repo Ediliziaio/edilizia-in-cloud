@@ -1,9 +1,11 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useFasiCommerciali } from "./FaseCommerciale";
 import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import { fasi, situazioneCommerciale, statoDocumentoModulo } from "@/lib/preventivi/faseCommerciale";
 import { leggiPagine } from "@/lib/preventivi/hubAnalisi";
 import { AnteprimaHub } from "./AnteprimaHub";
-import { linkFotovoltaico } from "@/lib/preventivi/linkPreventivo";
+import { preventivoModificabile } from "@/lib/quoteStatus";
+import { linkFotovoltaico, progettoDiFirma } from "@/lib/preventivi/linkPreventivo";
 import { SilvioPreventivi } from "./SilvioPreventivi";
 /**
  * UnifiedPreventiviList — vista unica "Preventivi" cross-modulo.
@@ -27,8 +29,8 @@ import { SilvioPreventivi } from "./SilvioPreventivi";
  */
 import { rigaDatiFiscali, TIPI_CLIENTE, tipoCliente, type TipoCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { DuplicaLavoroDialog } from "@/components/orders/DuplicaLavoroDialog";
-import { lazy, Suspense, useMemo, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { lazy, Suspense, useMemo, useRef, useState, useEffect } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { neutralizeXlsxCell } from "@/lib/csvExport";
@@ -82,6 +84,7 @@ import {
 import { normalizzaStatoPreventivo } from "../../../../supabase/functions/_shared/statoPreventivo";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTableSelection } from "@/hooks/useTableSelection";
 import { UnifiedBulkToolbar, eliminaComputi, spostaNelCestino } from "./UnifiedBulkToolbar";
 import {
@@ -93,7 +96,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, eInScadenza, etichettaEta, etichettaScadenza, giorniDa,
+  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, eInScadenza, etichettaEta, etichettaScadenza, giorniDa, situazionePreventivo,
   vistaDaTesto, type VistaElenco,
 } from "@/lib/preventivi/elencoPreventivi";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -102,7 +105,7 @@ import { CercaConFiltri, DettaglioFiltri, GruppoFiltri, KpiMobili, PannelloFiltr
 import { eRigaDiModulo } from "@/lib/moduli/quoteBridge";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { elencaComputiCloud, type RiepilogoComputoCloud } from "@/lib/computo/cloudComputo";
-import { preventiviConvertitiInModulo } from "@/lib/moduli/preventiviConvertiti";
+import { preventiviConvertitiInModulo, progettoNatoDa } from "@/lib/moduli/preventiviConvertiti";
 import { elencaComputiPreventivo } from "@/lib/computo/editorNativo";
 import { totaleElencoComputo } from "@/lib/computo/economiaComputo";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -215,11 +218,11 @@ const COLONNE_PREVENTIVI = [
   { chiave: "cliente", etichetta: "Cliente" },
   { chiave: "oggetto", etichetta: "Oggetto" },
   { chiave: "stato", etichetta: "Stato" },
+  { chiave: "situazione", etichetta: "Cosa fare" },
   { chiave: "totale", etichetta: "Totale" },
   { chiave: "tipo", etichetta: "Tipo" },
   { chiave: "modello", etichetta: "Modello" },
   { chiave: "commerciale", etichetta: "Commerciale" },
-  { chiave: "situazione", etichetta: "Situazione" },
   { chiave: "scadenza", etichetta: "Scadenza" },
   { chiave: "creato", etichetta: "Creato", spentaDiSerie: true },
   { chiave: "aggiornato", etichetta: "Aggiornato" },
@@ -256,7 +259,7 @@ function formatDateSafe(s: string | null | undefined): string {
   return format(d, "d MMM yyyy", { locale: dateFnsCampo() });
 }
 
-export function UnifiedPreventiviList() {
+export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo»; manca a chi non può crearne. */ onNuovo?: () => void } = {}) {
   const tr = useT();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -799,7 +802,7 @@ export function UnifiedPreventiviList() {
         totale: q.total != null ? Number(q.total) : null,
         data: q.updated_at ?? q.created_at,
         // Una bozza si apre per lavorarci, come quelle dei moduli: «modifica» la porta nel preventivatore nuovo.
-        href: `/azienda/marketing/preventivi/${q.id}${canEditPreventivi && mapClassicoStato(q.status) === "bozza" ? "/modifica" : ""}`,
+        href: `/azienda/marketing/preventivi/${q.id}${canEditPreventivi && preventivoModificabile(q.status) ? "/modifica" : ""}`,
       });
     }
     for (const s of serramentiData) {
@@ -1264,6 +1267,57 @@ export function UnifiedPreventiviList() {
   // Con le firme in arrivo, un fotovoltaico inviato mostrerebbe per un attimo lo stato sbagliato.
   const isLoading = (fotovoltaicoEnabled && loadingFirmeFv) || loadingComputi || loadingQuotes || loadingSerramenti || loadingFv || loadingRistrutturazione || loadingBagni || loadingTetti || loadingClimatizzazione || loadingElettrico || loadingTermoidraulico || loadingPavimenti || loadingPiscine;
 
+  // `?apri=<id>` (link da notifiche, commesse, opportunità, creazione): il popup di quel preventivo. Un preventivo
+  // appena nato può mancare dalla copia in memoria: prima di dire che non c'è, l'elenco si rilegge una volta.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { state: statoNavigazione } = useLocation();
+  const daAprire = searchParams.get("apri");
+  const [riletto, setRiletto] = useState<string | null>(null);
+  const giaAperto = useRef<string | null>(null);
+  const [invioPer, setInvioPer] = useState<string | null>(null);
+  useEffect(() => {
+    if (!daAprire) giaAperto.current = null;
+    // Una volta sola per link: se l'elenco si ridisegna prima che l'indirizzo sia pulito, non si riapre.
+    if (!daAprire || !companyId || giaAperto.current === daAprire) return;
+    const togli = (nuovo?: string) => setSearchParams((prima) => {
+      const p = new URLSearchParams(prima);
+      if (nuovo) p.set("apri", nuovo); else p.delete("apri");
+      return p;
+    }, { replace: true });
+    const riga = allRows.find((r) => r.id === daAprire);
+    if (riga) {
+      giaAperto.current = daAprire;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- apre ciò che chiede l'indirizzo, una volta sola per link
+      if ((statoNavigazione as { apriInvioFirma?: boolean } | null)?.apriInvioFirma) setInvioPer(riga.id);
+      mostra(riga);
+      togli();
+      return;
+    }
+    if (isLoading || erroreElenco) return;
+    let attivo = true;
+    void (async () => {
+      const { data: riga, error } = await supabase.from("quotes").select("source, deleted_at").eq("id", daAprire).eq("company_id", companyId).maybeSingle();
+      if (!attivo) return;
+      // La copia di firma di un preventivo fatto col preventivatore: nell'elenco c'è lui, non la copia.
+      const vero = progettoDiFirma(riga?.source);
+      if (vero && vero !== daAprire) { togli(vero); return; }
+      if (riletto !== daAprire && !riga?.deleted_at) {
+        await queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("unified-prev") });
+        if (attivo) setRiletto(daAprire);
+        return;
+      }
+      const progetto = riga && !riga.deleted_at ? await progettoNatoDa(daAprire, companyId).catch((): null => null) : null;
+      if (!attivo) return;
+      if (progetto) { togli(progetto); return; }
+      if (riga?.deleted_at) toast.info(tr("Preventivo nel cestino"), { description: tr("Apri il Cestino dalla lista Preventivi per ripristinarlo.") });
+      else if (error) toast.error(tr("Non riesco ad aprire il preventivo"));
+      else toast.error(tr("Preventivo non trovato"), { description: tr("Può essere nel cestino o in un'area che non vedi.") });
+      togli();
+    })();
+    return () => { attivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daAprire, companyId, allRows, isLoading, erroreElenco, riletto]);
+
   const tabCounts = {
     all: allRows.length,
     bozza: kpi.bozzeCount,
@@ -1275,6 +1329,12 @@ export function UnifiedPreventiviList() {
     altro: contaPerStato(allRows).altro ?? 0,
   };
   const adessoElenco = new Date();
+  const situazione = (r: UnifiedRow) => situazionePreventivo({ ...r, daTrasformare: r.tipo === "classico" && r.stato_raw === "accettata" }, tr, adessoElenco);
+  /** La targa con il nome che dice di più: «Scaduto», «Da richiamare», «Visto dal cliente». Lo stato salvato non cambia. */
+  const targaChiara = (r: UnifiedRow) => {
+    const { stato, urgente } = situazione(r), targa = targaStato(r);
+    return !stato ? targa : { label: stato, className: urgente ? "bg-orange-50 text-orange-800 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : targa.className };
+  };
   const conteggiVista = {
     da_seguire: allRows.filter((r) => eDaSeguire(r, adessoElenco)).length,
     bozze_vuote: allRows.filter((r) => eBozzaVuota(r)).length,
@@ -1364,7 +1424,7 @@ export function UnifiedPreventiviList() {
           tono: daFare && valore !== 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={tr("Riepilogo")} title={tr("Riepilogo")} icon={FileText} destra={silvio}>
+        <OperationalSummary label={tr("Riepilogo")} title={tr("Riepilogo")} icon={FileText} destra={silvio}>
           {numeri.map(({ nome, valore, nota, daFare, attivo, onClick }) => (
             <OperationalSummaryMetric key={nome} label={nome} value={valore} hint={nota} tone={daFare ? "orange" : "blue"} active={attivo} onClick={onClick} isLoading={isLoading} />
           ))}
@@ -1464,12 +1524,11 @@ export function UnifiedPreventiviList() {
       {/* ─── Striscia navy avanzata: solo desktop. Su mobile è superflua — i 4 KPI
           sopra bastano e conversione/pipeline sono già nei loro hint. ─── */}
       {!isMobile && (
-      <div className="eic-riepilogo px-3 py-2">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <AdvKpi icon={<Target className="h-4 w-4 text-orange-600" />} label={tr("Tasso conversione")} value={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} hint={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
-          <AdvKpi icon={<TrendingUp className="h-4 w-4 text-orange-600" />} label={tr("Pipeline attiva")} value={formatCurrency(kpi.pipeline)} hint={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
-          <AdvKpi icon={<FileText className="h-4 w-4 text-orange-600" />} label={tr("Valore medio")} value={formatCurrency(kpi.valoreMedio)} hint={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
-          <AdvKpi icon={<Clock className="h-4 w-4 text-orange-600" />} label={tr("Cross-modulo")} value={`${allRows.length}`} hint={[
+      <FasciaNumeri>
+          <Dato icona={Target} nome={tr("Tasso conversione")} valore={kpi.tassoConv !== null ? `${kpi.tassoConv}%` : "—"} spiega={kpi.vintaCount + kpi.persoCount > 0 ? tr("{vintaCount}/{vintaCount2} con risposta", { vintaCount: String(kpi.vintaCount ?? ""), vintaCount2: kpi.vintaCount + kpi.persoCount }) : undefined} />
+          <Dato icona={TrendingUp} nome={tr("Pipeline attiva")} valore={formatCurrency(kpi.pipeline)} spiega={tr(kpi.inCorsoCount === 1 ? "{n} offerta" : "{n} offerte", { n: kpi.inCorsoCount })} />
+          <Dato icona={FileText} nome={tr("Valore medio")} valore={formatCurrency(kpi.valoreMedio)} spiega={tr(kpi.total - kpi.bozzeCount === 1 ? "su {n} offerta" : "su {n} offerte", { n: kpi.total - kpi.bozzeCount })} />
+          <Dato icona={Clock} nome={tr("Cross-modulo")} valore={`${allRows.length}`} spiega={[
             quotesData.length > 0 ? tr("{n} classici", { n: quotesData.length }) : null,
             serramentiData.length > 0 ? tr("{n} serramenti", { n: serramentiData.length }) : null,
             fvData.length > 0 ? tr("{n} fotovoltaico", { n: fvData.length }) : null,
@@ -1482,8 +1541,7 @@ export function UnifiedPreventiviList() {
             pavimentiData.length > 0 ? tr("{n} pavimenti", { n: pavimentiData.length }) : null,
             piscineData.length > 0 ? tr("{n} piscine", { n: piscineData.length }) : null,
           ].filter(Boolean).join(" · ") || tr("totale preventivi")} />
-        </div>
-      </div>
+      </FasciaNumeri>
       )}
 
       <Suspense fallback={<p role="status" className="flex h-48 items-center justify-center text-sm text-muted-foreground">{tr("Caricamento dei grafici…")}</p>}>
@@ -1506,13 +1564,9 @@ export function UnifiedPreventiviList() {
               <Skeleton className="h-10" />
             </div>
           ) : allRows.length === 0 ? (
-            <div className="p-10 text-center max-md:p-5">
-              <Inbox className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />
-              <p className="text-sm font-medium">{tr("Nessun preventivo ancora")}</p>
-              <p className="text-xs text-muted-foreground mt-1 max-md:hidden">
-                {tr("Crea il primo preventivo dal bottone in alto.")}
-              </p>
-            </div>
+            <PaginaVuota icona={Inbox} azione={onNuovo && <Button variant="outline" size="sm" onClick={onNuovo}>{tr("Crea il primo preventivo")}</Button>}>
+              {tr("Qui prepari i preventivi e vedi quali sono in attesa, firmati o scaduti.")}
+            </PaginaVuota>
           ) : filtered.length === 0 ? (
             <div className="p-10 text-center max-md:p-5">
               <Search className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />
@@ -1556,10 +1610,9 @@ export function UnifiedPreventiviList() {
                   </TableRow></TableHeader>
                   <TableBody>{pageRows.map(r => {
                     const tipo = TIPO_LABEL[r.tipo];
-                    const stato = targaStato(r);
+                    const stato = targaChiara(r);
                     const nCorrelati = perNominativo.get(nominativo(r))?.length ?? 0;
-                    const situazioneCalcolata = ["vinto","perso"].includes(r.stato_unif) ? "—" : r.stato_unif==="bozza"?tr("Da completare"): eInScadenza(r,adessoElenco) ? etichettaScadenza(r,adessoElenco)??"—" : eDaSeguire(r, adessoElenco) ? tr("Fermo da {n} giorni", { n: giorniDa(r.data, adessoElenco) ?? "" }) : eBozzaVuota(r) ? tr("Da completare") : (!["vinto","perso","bozza"].includes(r.stato_unif)&&etichettaScadenza(r, adessoElenco)) || (r.stato_unif === "in_corso" && r.tipo === "classico" && mapClassicoStato(r.stato_raw) === "in_corso" ? (r.apertoIl ? tr("Aperto dal cliente") : tr("Non ancora aperto")) : "—");
-                    const situazione = situazioneCalcolata === "—" && r.scaduto && r.stato_unif === "in_corso" ? tr("Validità scaduta") : situazioneCalcolata;
+                    const situa = situazione(r);
                     return <TableRow key={`${r.tipo}:${r.id}`} className="cursor-pointer hover:bg-orange-50/40" onClick={() => mostra(r)}>
                       <TableCell onClick={e => e.stopPropagation()}><Checkbox checked={sel.isSelected(`${r.tipo}:${r.id}`)} onCheckedChange={() => sel.toggle(`${r.tipo}:${r.id}`)} aria-label={tr("Seleziona {nome}", { nome: r.numero })} /></TableCell>
                       {colonne.colonne.map(col => {
@@ -1572,7 +1625,7 @@ export function UnifiedPreventiviList() {
                           creato: formatDateSafe(r.creato),
                           commerciale: <span className="block max-w-[150px] truncate max-2xl:max-w-[110px]" title={r.commerciale_nome ?? undefined}>{r.commerciale_nome ?? "—"}</span>,
                           stato: <Badge variant="outline" title={tr(stato.label)} className={cn("whitespace-nowrap font-medium", stato.className)}>{tr(stato.label)}</Badge>,
-                          situazione: <span className={cn("block max-w-[180px] truncate", (eInScadenza(r,adessoElenco)||eDaSeguire(r,adessoElenco))&&"font-medium text-amber-800 dark:text-amber-300")} title={situazione}>{situazione}</span>,
+                          situazione: <span className={cn("block whitespace-nowrap", situa.urgente && "font-medium text-orange-800 dark:text-orange-300")} title={[situa.cosa, situa.perche].filter(Boolean).join(" · ") || undefined}>{situa.cosa ? <>{situa.cosa}{situa.perche && <span className="font-normal"> · {situa.perche}</span>}</> : "—"}</span>,
                           totale: r.totale != null ? formatCurrency(r.totale) : "—",
                           scadenza: formatDateSafe(r.scadenza),
                           aggiornato: etichettaEta(r.data, adessoElenco) ?? formatDateSafe(r.data),
@@ -1582,8 +1635,8 @@ export function UnifiedPreventiviList() {
                         return <TableCell key={col.chiave} className={cn("whitespace-nowrap", col.chiave === "totale" && "text-right font-medium tabular-nums")} title={col.chiave === "aggiornato" ? formatDateSafe(r.data) : undefined}>{values[col.chiave]}</TableCell>;
                       })}
                       <TableCell className="sticky right-0 bg-card" onClick={e => e.stopPropagation()}><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-7" aria-label={tr("Azioni per {nome}", { nome: r.numero })}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => navigate(r.href)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => window.open(r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => mostra(r)}><ChevronRight className="mr-2 size-3.5" />{tr("Apri")}</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => window.open(r.tipo === "classico" ? `/azienda/marketing/preventivi/${r.id}` : r.href, "_blank", "noopener,noreferrer")}><ExternalLink className="mr-2 size-3.5" />{tr("Apri in una nuova scheda")}</DropdownMenuItem>
                         {nCorrelati > 1 && <DropdownMenuItem onClick={() => setClienteCorrelato(r)}>{tr("Altri preventivi con questo nome")}</DropdownMenuItem>}
                         {sapDuplicare(r) && <DropdownMenuItem disabled={inDuplicazione === r.id} onClick={() => void duplica(r)}><Copy className="mr-2 size-3.5" />{tr("Duplica")}</DropdownMenuItem>}
                         {puoEliminare && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onClick={() => setDaCestinare(r)}><Trash2 className="mr-2 size-3.5" />{r.tipo === "computo" ? tr("Elimina") : tr("Sposta nel cestino")}</DropdownMenuItem></>}
@@ -1600,12 +1653,13 @@ export function UnifiedPreventiviList() {
               <div className={cn("md:hidden elenco-telefono divide-y divide-border", visualizzazione === "pipeline" && "hidden")}>
                 {pageRows.map((r) => {
                   const tipoCfg = TIPO_LABEL[r.tipo];
-                  const statoCfg = targaStato(r);
+                  const statoCfg = targaChiara(r), situa = situazione(r);
                   const senzaCliente = !r.cliente || r.cliente.trim() === "—" || r.cliente.trim() === "-";
                   const coloreStato =
-                    r.stato_unif === "vinto" ? "text-emerald-700"
-                    : r.stato_unif === "perso" ? "text-rose-600"
-                    : r.stato_unif === "in_corso" ? "text-blue-700"
+                    situa.urgente ? "text-orange-800 dark:text-orange-300"
+                    : r.stato_unif === "vinto" ? "text-emerald-700 dark:text-emerald-400"
+                    : r.stato_unif === "perso" ? "text-rose-600 dark:text-rose-400"
+                    : r.stato_unif === "in_corso" ? "text-blue-700 dark:text-blue-300"
                     : "text-muted-foreground";
                   return (
                     <div key={`${r.tipo}-${r.id}`} className="flex items-center">
@@ -1623,7 +1677,7 @@ export function UnifiedPreventiviList() {
                       // Senza cliente il titolo è il numero (una riga «—» non si riconosce).
                       titolo={senzaCliente ? r.numero : r.cliente}
                       sottotitolo={[senzaCliente ? null : r.numero,
-                        eInScadenza(r, adessoElenco) ? etichettaScadenza(r, adessoElenco) : null,
+                        situa.perche ?? situa.cosa,
                         r.titolo && r.titolo !== r.cliente ? r.titolo : tr(tipoCfg.label)].filter(Boolean).join(" · ")}
                       valore={r.totale != null && r.totale > 0 ? formatCurrency(r.totale) : "—"}
                       stato={<span className={coloreStato}>{tr(statoCfg.label)}</span>}
@@ -1676,7 +1730,7 @@ export function UnifiedPreventiviList() {
             <DialogDescription>{tr("Documenti con lo stesso nominativo. Verifica il cliente: nomi uguali possono riferirsi a persone diverse. Ogni preventivo resta indipendente.")}</DialogDescription>
           </DialogHeader>
           <div className="max-h-[55vh] divide-y overflow-y-auto">
-            {correlatiCliente.map(r => <button key={`${r.tipo}:${r.id}`} type="button" onClick={() => navigate(r.href)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/40">
+            {correlatiCliente.map(r => <button key={`${r.tipo}:${r.id}`} type="button" onClick={() => { setClienteCorrelato(null); mostra(r); }} className="flex w-full items-center gap-3 py-3 text-left hover:bg-muted/40">
               <span className="min-w-0 flex-1"><span className="block font-medium">{r.numero} · {tr(TIPO_LABEL[r.tipo].label)}</span><span className="block truncate text-xs text-muted-foreground">{r.titolo || tr("Oggetto non indicato")} · {formatDateSafe(r.data)}</span></span>
               <Badge variant="outline" className={targaStato(r).className}>{tr(targaStato(r).label)}</Badge>
               <span className="whitespace-nowrap text-sm font-medium">{r.totale != null ? formatCurrency(r.totale) : "—"}</span><ChevronRight className="size-4 shrink-0" />
@@ -1712,7 +1766,7 @@ export function UnifiedPreventiviList() {
           navigate(`/azienda/ristrutturazione/${id}/modifica`);
         }} />
 
-      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaStato(preview)} chiudi={()=>mostra(null)} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
+      {preview&&companyId&&<AnteprimaHub key={preview.tipo+preview.id} r={preview} apriInvio={invioPer===preview.id} company={companyId} sposta={canEditPreventivi?spostaPreventivo:undefined} targaTipo={TIPO_LABEL[preview.tipo]} targaStato={targaChiara(preview)} chiudi={()=>{setInvioPer(null);mostra(null)}} duplica={sapDuplicare(preview)?()=>{mostra(null);void duplica(preview)}:undefined} correlati={(perNominativo.get(nominativo(preview))?.length??0)>1?()=>{mostra(null);setClienteCorrelato(preview)}:undefined}/>}
       {/* ─── Sheet filtri laterale ─── */}
       <UnifiedFiltersSheet
         open={filtersOpen}
@@ -1756,21 +1810,6 @@ const SORT_LABEL: Record<UnifiedFilters["sort"], string> = {
 /** Dal milione in su la cifra intera non entra nel riquadro («19.796.108,5…»): «19,8 mln €», e l'intera al passaggio del mouse. */
 function importoKpi(v: number): string {
   return Math.abs(v) >= 1_000_000 ? `${new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 1 }).format(v / 1_000_000)} mln €` : formatCurrency(v);
-}
-
-function AdvKpi({
-  icon, label, value, hint,
-}: { icon: React.ReactNode; label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex items-start gap-2.5">
-      <div className="h-8 w-8 rounded-lg bg-orange-50 dark:bg-orange-500/15 flex items-center justify-center shrink-0">{icon}</div>
-      <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{label}</p>
-        <p className="text-lg font-bold text-[color:var(--blu)] tabular-nums truncate">{value}</p>
-        {hint && <p className="text-[10px] text-muted-foreground truncate">{hint}</p>}
-      </div>
-    </div>
-  );
 }
 
 function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {

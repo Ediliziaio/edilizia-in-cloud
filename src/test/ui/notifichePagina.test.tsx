@@ -63,7 +63,7 @@ function apri(percorso = "/azienda/impostazioni/notifiche") {
 async function caricata() { await screen.findByRole("button", { name: "Salva preferenze" }); }
 async function messaggiAziendali() {
   await caricata();
-  fireEvent.click(screen.getByRole("button", { name: "Messaggi all’azienda" }));
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "Messaggi all’azienda" }));
   await screen.findByRole("heading", { name: "Messaggi programmati" });
 }
 async function espandiMessaggi() {
@@ -121,7 +121,7 @@ describe("Notifiche: salvataggio", () => {
     apri(); await caricata();
     const pulsante = screen.getByRole("button", { name: "Salva preferenze" });
     expect(pulsante).toBeDisabled();
-    expect((pulsante.closest("div[class*='sticky']") as HTMLElement | null)?.className).toContain("sticky");
+    expect(pulsante.closest(".eic-barra-fissa")).not.toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("Nessuna modifica da salvare");
   });
 

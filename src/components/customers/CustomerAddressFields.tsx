@@ -1,4 +1,4 @@
-import { Building2, HardHat, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AddressAutocomplete, { type AddressData, emptyAddress } from "@/components/shared/AddressAutocomplete";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -115,47 +115,27 @@ export function CustomerAddressFields({ value, onChange }: Props) {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Fatturazione */}
-      <div className="rounded-lg border p-3 space-y-1">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Building2 className="h-3.5 w-3.5" />
-          {t("Dati anagrafici / fatturazione")}
-        </div>
-        <AddressAutocomplete
-          label={t("Indirizzo di fatturazione")}
-          searchPlaceholder={t("Cerca indirizzo fatturazione...")}
-          value={value.billing}
-          onChange={(billing) => onChange({ ...value, billing })}
-        />
-      </div>
-
-      {/* Cantiere */}
-      <div className="rounded-lg border p-3 space-y-1">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <HardHat className="h-3.5 w-3.5" />
-            {t("Cantiere / luogo dei lavori")}
-          </div>
-          {hasAnyAddress(value.billing) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs gap-1"
-              onClick={copyBillingToSite}
-            >
-              <Copy className="h-3 w-3" />
-              {t("Uguale a fatturazione")}
-            </Button>
-          )}
-        </div>
+    <div className="space-y-3">
+      <AddressAutocomplete
+        label={t("Indirizzo di fatturazione")}
+        searchPlaceholder={t("Cerca indirizzo fatturazione...")}
+        value={value.billing}
+        onChange={(billing) => onChange({ ...value, billing })}
+      />
+      {/* «Uguale a fatturazione» sta accanto all'etichetta: compare senza spostare i campi. */}
+      <div className="relative">
         <AddressAutocomplete
           label={t("Indirizzo cantiere")}
           searchPlaceholder={t("Cerca indirizzo cantiere...")}
           value={value.site}
           onChange={(site) => onChange({ ...value, site })}
         />
+        {hasAnyAddress(value.billing) && !hasAnyAddress(value.site) && (
+          <Button type="button" variant="ghost" size="sm" className="absolute -top-1.5 right-0 h-7 gap-1 px-2 text-xs" onClick={copyBillingToSite}>
+            <Copy className="h-3 w-3" />
+            {t("Uguale a fatturazione")}
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -202,10 +202,33 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
 
   return (
     <div className="generale-sheet space-y-3">
-      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")} />
+      <IntestazioneScheda icona={LayoutGrid} titolo={t("Unità e vendite")}>
+        {!vuota && !telefono && <>
+          <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
+          {gestisci && vive.length > 1 && (
+            <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => {
+              if (!riordina) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
+              setRiordina((r) => !r);
+            }} aria-pressed={riordina}>
+              <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
+            </Button>
+          )}
+          {gestisci && (
+            <Button size="sm" variant="outline" onClick={() => setCaricaFile(true)}><FolderUp className="mr-1.5 h-3.5 w-3.5" /> {t("Carica piante e documenti")}</Button>
+          )}
+          {gestisci && dalPiano && (
+            <Button size="sm" variant="outline" onClick={() => apriSerie(dalPiano.righe)} title={t("Il piano elenca ancora {composizione} da creare", { composizione: dalPiano.composizione })}>
+              <ListChecks className="mr-1.5 h-3.5 w-3.5" /> {t("Dal piano ({n})", { n: dalPiano.righe.length })}
+            </Button>
+          )}
+          {gestisci && (
+            <Button size="sm" onClick={() => apriSerie(null)}><Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Nuove unità in serie")}</Button>
+          )}
+        </>}
+      </IntestazioneScheda>
       {/* I m² mancanti: senza, l'operazione non ha i €/m² (16/11/2026). Si scrivono in tabella. */}
       {gestisci && senzaMq > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed bg-muted/30 px-3 py-1.5 text-xs">
           <Ruler className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             {senzaMq === 1 ? t("Un'unità non ha i metri quadri:") : t("{n} unità su {totale} non hanno i metri quadri:", { n: senzaMq, totale: vendite.unita })}
@@ -238,6 +261,13 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
           {STATI_VENDITA.map(s => <option value={s} key={s}>{t(NOMI_STATO[s].tante)}</option>)}
           {(vendite.affittate > 0 || filtroStato === "affitto") && <option value="affitto">{t("In affitto")}</option>}
         </UniformSelect>
+        {!telefono && (
+          <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
+            <ToggleGroupItem value="tabellone" aria-label={t("Tabellone")}><LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> {t("Tabellone")}</ToggleGroupItem>
+            <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
+            {e.permessi.importi && <ToggleGroupItem value="incassi" aria-label={t("Incassi")}><WalletCards className="mr-1.5 h-3.5 w-3.5" /> {t("Incassi")}</ToggleGroupItem>}
+          </ToggleGroup>
+        )}
         {conFiltri && <div className="generale-esito-filtri-unita flex min-w-0 flex-wrap items-center justify-between gap-x-2">
           <span role="status" className="text-xs tabular-nums text-muted-foreground">{t("{n} di {unita} unità", { n: ordinate.length, unita: String(vendite.unita ?? "") })}</span>
           <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => aggiornaFiltro({
@@ -278,47 +308,18 @@ export function SchedaUnita({ riepilogo, puoModificare }: PropsScheda) {
               </span>
             );
           })()}
-          {!telefono && (
-            <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
-              <ToggleGroup type="single" size="sm" value={vista} onValueChange={v => v && setVista(v)} aria-label={t("Vista")}>
-                <ToggleGroupItem value="tabellone" aria-label={t("Tabellone")}><LayoutGrid className="mr-1.5 h-3.5 w-3.5" /> {t("Tabellone")}</ToggleGroupItem>
-                <ToggleGroupItem value="tabella" aria-label={t("Tabella")}><Table2 className="mr-1.5 h-3.5 w-3.5" /> {t("Tabella")}</ToggleGroupItem>
-                {e.permessi.importi && <ToggleGroupItem value="incassi" aria-label={t("Incassi")}><WalletCards className="mr-1.5 h-3.5 w-3.5" /> {t("Incassi")}</ToggleGroupItem>}
-              </ToggleGroup>
-              <BottoneListino generaleId={generaleId} operazione={riepilogo.generale.nome} unita={e.unita} vedeImporti={e.permessi.importi} />
-              {gestisci && vive.length > 1 && (
-                <Button size="sm" variant={riordina ? "secondary" : "outline"} onClick={() => {
-                  if (!riordina) aggiornaFiltro({ "ordina-unita": "", "pagina-unita": "" });
-                  setRiordina((r) => !r);
-                }} aria-pressed={riordina}>
-                  <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" /> {t("Riordina")}
-                </Button>
-              )}
-              {gestisci && (
-                <Button size="sm" variant="outline" onClick={() => setCaricaFile(true)}><FolderUp className="mr-1.5 h-3.5 w-3.5" /> {t("Carica piante e documenti")}</Button>
-              )}
-              {gestisci && dalPiano && (
-                <Button size="sm" variant="outline" onClick={() => apriSerie(dalPiano.righe)} title={t("Il piano elenca ancora {composizione} da creare", { composizione: dalPiano.composizione })}>
-                  <ListChecks className="mr-1.5 h-3.5 w-3.5" /> {t("Dal piano ({n})", { n: dalPiano.righe.length })}
-                </Button>
-              )}
-              {gestisci && (
-                <Button size="sm" onClick={() => apriSerie(null)}><Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Nuove unità in serie")}</Button>
-              )}
-            </div>
-          )}
         </div>
       )}
 
       {garanzie && (telefono ? (
-        <details className="generale-freccia-apribile rounded-md border border-amber-300 bg-amber-50 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <details className="generale-freccia-apribile rounded-md border border-orange-300 bg-orange-50 text-sm text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
           <summary className="cursor-pointer px-3 py-2.5 font-medium">
             {t(garanzie.sigle.length === 1 ? "Garanzie pre-rogito · {n} unità interessata" : "Garanzie pre-rogito · {n} unità interessate", { n: garanzie.sigle.length })}
           </summary>
-          <p className="border-t border-amber-200 px-3 py-2 dark:border-amber-500/30">{t("{sigle}. Garanzie per gli immobili da costruire (D.Lgs. 122/2005).", { sigle: garanzie.sigle.join(", ") })}</p>
+          <p className="border-t border-orange-200 px-3 py-2 dark:border-orange-500/30">{t("{sigle}. Garanzie per gli immobili da costruire (D.Lgs. 122/2005).", { sigle: garanzie.sigle.join(", ") })}</p>
         </details>
       ) : (
-        <div role="note" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+        <div role="note" className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
             {garanzie.somme !== null

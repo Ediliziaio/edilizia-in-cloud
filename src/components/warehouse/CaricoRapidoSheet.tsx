@@ -295,7 +295,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
   // Il fornitore è facoltativo (11/11/2026): basta sapere in quale magazzino entra la merce.
   const canProceedToScan = canWrite && !warehousesError && warehouses.some((warehouse) => warehouse.id === warehouseId);
   const canContinueReceipt = canProceedToScan && (receiveMode !== "ddt" || !!ddtFile);
-  const continueLabel = receiveMode === "ddt" ? t("Carica DDT e registra prodotti") : t("Inizia scansione");
+  const continueLabel = receiveMode === "ddt" ? t("Carica bolla e registra prodotti") : t("Inizia scansione");
   const selectedRelatedOrders = useMemo(
     () => relatedOrders.filter((order) => relatedOrderIds.includes(order.id)),
     [relatedOrderIds, relatedOrders],
@@ -311,7 +311,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     const parts = [
       supplierObj ? `Fornitore: ${supplierObj.name}` : null,
       warehouseObj ? `Magazzino: ${warehouseObj.name}` : null,
-      ddtFile ? `DDT: ${ddtFile.name}` : null,
+      ddtFile ? `Bolla: ${ddtFile.name}` : null,
       selectedRelatedOrders.length > 0
         ? `${selectedRelatedOrders.length} ordin${selectedRelatedOrders.length === 1 ? "e" : "i"} collegat${
             selectedRelatedOrders.length === 1 ? "o" : "i"
@@ -494,7 +494,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
           warehouse_id: warehouseId ?? null,
         },
       });
-      if (error) throw new Error(await edgeErrorMessage(error, "Analisi DDT non riuscita"));
+      if (error) throw new Error(await edgeErrorMessage(error, "Analisi bolla non riuscita"));
       const payload = data as {
         success?: boolean;
         error?: string;
@@ -520,7 +520,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
       const items = payload.extracted?.items ?? [];
       const matches = payload.matches ?? [];
       if (items.length === 0) {
-        toast.warning(t("Nessun articolo rilevato nel DDT"), {
+        toast.warning(t("Nessun articolo rilevato nella bolla"), {
           description: t("Prova con una foto più nitida, oppure aggiungi a mano dal listino."),
         });
         return;
@@ -561,11 +561,11 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
 
       const matchedCount = newEntries.filter((e) => e.stockItemId).length;
       setDdtAiDone(true);
-      toast.success(t("DDT analizzato: {n} righe estratte", { n: items.length }), {
+      toast.success(t("Bolla analizzata: {n} righe estratte", { n: items.length }), {
         description: t("{matchedCount} già a catalogo, {n} da creare. Prosegui per controllare e confermare.", { matchedCount: String(matchedCount ?? ""), n: items.length - matchedCount }),
       });
     } catch (e) {
-      toast.error(t("Analisi DDT non riuscita"), {
+      toast.error(t("Analisi bolla non riuscita"), {
         description: (e as Error)?.message ?? t("Riprova o aggiungi gli articoli a mano."),
       });
     } finally {
@@ -586,13 +586,13 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
     // sugli upload (prima era il collo di bottiglia con foto pesanti).
     const linkedOrdersNote =
       relatedOrderIds.length > 0
-        ? `Ordini collegati al DDT: ${relatedOrders
+        ? `Ordini collegati alla bolla: ${relatedOrders
             .filter((order) => relatedOrderIds.includes(order.id))
             .map((order) => `${order.order_code}${order.customer_name ? ` ${order.customer_name}` : ""}`)
             .join(", ")}`
         : "";
     const ddtNote = ddtFile
-      ? `${relatedOrderIds.length ? "DDT selezionato per il collegamento alle commesse" : "DDT usato per preparare il carico; file non archiviato (nessuna commessa collegata)"}: ${ddtFile.name} alle ${insertedAt.toLocaleString("it-IT")} da ${insertedBy}`
+      ? `${relatedOrderIds.length ? "Bolla selezionata per il collegamento alle commesse" : "Bolla usata per preparare il carico; file non archiviato (nessuna commessa collegata)"}: ${ddtFile.name} alle ${insertedAt.toLocaleString("it-IT")} da ${insertedBy}`
       : "";
     const photoNote =
       productPhotos.length > 0
@@ -744,7 +744,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                 insertedAt: insertedAtIso,
               });
               if (ddtUpload.failed.length > 0) {
-                toast.warning(t("DDT non collegato a tutti gli ordini"), {
+                toast.warning(t("Bolla non collegata a tutti gli ordini"), {
                   description: t("{n} collegamenti falliti.", { n: ddtUpload.failed.length }),
                 });
               }
@@ -852,7 +852,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                 className="h-auto min-h-[3.25rem] flex-col gap-1 py-2.5 sm:h-9 sm:min-h-0 sm:flex-row sm:gap-2 sm:py-0"
               >
                 <FileText className="h-5 w-5 sm:h-4 sm:w-4" />
-                <span className="text-sm">{t("Carica DDT")}</span>
+                <span className="text-sm">{t("Carica bolla")}</span>
               </Button>
             </div>
             {receiveMode === "scan" && (
@@ -1020,10 +1020,10 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               <FileText className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
               <div className="flex-1 text-left min-w-0">
                 <p className="text-sm font-medium">
-                  {t("DDT arrivo e ordini collegati")}
+                  {t("Bolla di arrivo e ordini collegati")}
                   {(ddtFile || relatedOrderIds.length > 0) && (
                     <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-normal bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 px-1.5 py-0.5 rounded-full">
-                      {ddtFile && t("DDT ✓")}
+                      {ddtFile && t("Bolla ✓")}
                       {ddtFile && relatedOrderIds.length > 0 && " · "}
                       {relatedOrderIds.length > 0 && `${relatedOrderIds.length} ordin${relatedOrderIds.length === 1 ? "e" : "i"}`}
                     </span>
@@ -1045,7 +1045,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
             <div className="px-3 pb-3 space-y-3 border-t border-muted-foreground/10 pt-3">
             <div className="rounded-md border bg-background p-2">
               <p className="mb-2 text-xs text-muted-foreground">{t("Foto o PDF fino a 10 MB. SVG non ammessi.")}</p>
-              <p role="note" className="mb-2 text-xs text-muted-foreground">{t("Il file DDT viene archiviato nelle commesse collegate. Senza una commessa puoi usarlo per preparare il carico, ma il file non viene conservato: mantieni l’originale.")}</p>
+              <p role="note" className="mb-2 text-xs text-muted-foreground">{t("Il file della bolla viene archiviato nelle commesse collegate. Senza una commessa puoi usarlo per preparare il carico, ma il file non viene conservato: mantieni l’originale.")}</p>
               <Input
                 id="cr-ddt-file"
                 type="file"
@@ -1063,7 +1063,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                   <div className="flex min-w-0 items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                        {t("DDT allegato")}
+                        {t("Bolla allegata")}
                       </p>
                       <p className="truncate text-xs font-medium">{ddtFile.name}</p>
                     </div>
@@ -1076,7 +1076,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                         setDdtFile(null);
                         setDdtAiDone(false);
                       }}
-                      aria-label={t("Rimuovi DDT {name}", { name: String(ddtFile.name ?? "") })}
+                      aria-label={t("Rimuovi bolla {name}", { name: String(ddtFile.name ?? "") })}
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
@@ -1103,12 +1103,12 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                     ) : (
                       <>
                         <Sparkles className="h-4 w-4" />
-                        {t("Analizza DDT con AI")}
+                        {t("Analizza bolla con AI")}
                       </>
                     )}
                   </Button>
                   <p className="text-[10px] text-muted-foreground">
-                    {t("L'AI legge il DDT, estrae gli articoli e pre-compila il carico (li potrai controllare prima di confermare).")}
+                    {t("L'AI legge la bolla, estrae gli articoli e pre-compila il carico (li potrai controllare prima di confermare).")}
                   </p>
                 </div>
               ) : (
@@ -1118,7 +1118,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <FileText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span className="truncate font-medium">{t("Allega DDT")}</span>
+                    <span className="truncate font-medium">{t("Allega bolla")}</span>
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">{t("Foto o PDF")}</span>
                 </label>
@@ -1128,7 +1128,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               <Alert className="border-orange-200 bg-card">
                 <Info className="h-4 w-4" />
                 <AlertDescription className="text-xs">
-                  {t("Hai scelto “Carica DDT”: allega il DDT prima di continuare, poi registrerai i prodotti ricevuti.")}
+                  {t("Hai scelto “Carica bolla”: allega la bolla prima di continuare, poi registrerai i prodotti ricevuti.")}
                 </AlertDescription>
               </Alert>
             )}
@@ -1336,7 +1336,7 @@ function CaricoRapidoSession({ open, onOpenChange, initialWarehouseId, initialSt
               id="cr-notes"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={t("Es. DDT 1234, ricezione mattina")}
+              placeholder={t("Es. bolla 1234, ricezione mattina")}
               maxLength={200}
             />
           </div>

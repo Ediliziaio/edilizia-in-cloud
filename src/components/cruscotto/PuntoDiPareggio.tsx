@@ -1,3 +1,4 @@
+import { formatNumero } from "@/lib/controlloGestione/formatCG";
 import { useState } from "react";
 import { format } from "date-fns";
 import { AlertTriangle, ChevronDown, Target } from "lucide-react";
@@ -82,7 +83,7 @@ export function PuntoDiPareggio() {
           <>
             <p role="alert" className={cn("flex items-start gap-2 text-sm font-medium", ROSSO)}>
               <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{t("Il margine delle commesse non è positivo ({pct}%): con questi margini il venduto non copre i costi fissi, a qualsiasi volume. Il punto di pareggio non si può calcolare.", { pct: avgMarginPercent.toFixed(1) })}</span>
+              <span>{t("Il margine delle commesse non è positivo ({pct}%): con questi margini il venduto non copre i costi fissi, a qualsiasi volume. Il punto di pareggio non si può calcolare.", { pct: formatNumero(avgMarginPercent) })}</span>
             </p>
             <div className="grid grid-cols-2 gap-4">
               <Cifra nome={t("Costi fissi")} valore={formatEuroRiquadro(totalFixedCostsMonthly)} />
@@ -140,7 +141,7 @@ export function PuntoDiPareggio() {
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {calcolabile
                     ? t("{fissi} di costi fissi ÷ {pct}% di margine = {pareggio} al mese. Il margine è quello delle commesse degli ultimi 24 mesi con i costi registrati.", {
-                      fissi: formatCurrency(totalFixedCostsMonthly), pct: avgMarginPercent.toFixed(1), pareggio: formatCurrency(breakEvenRevenue),
+                      fissi: formatCurrency(totalFixedCostsMonthly), pct: formatNumero(avgMarginPercent), pareggio: formatCurrency(breakEvenRevenue),
                     })
                     : t("Margine delle commesse degli ultimi 24 mesi con i costi registrati, IVA esclusa.")}
                 </p>

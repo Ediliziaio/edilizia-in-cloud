@@ -377,7 +377,7 @@ export function CalendarLayerPanel({
             <LayerCheckbox
               checked={showLeaves}
               onCheckedChange={onToggleLeaves}
-              icon={<Palmtree className="h-3 w-3 text-amber-500" />}
+              icon={<Palmtree className="h-3 w-3 text-orange-500" />}
               label={t("Ferie & Permessi")}
               color={eventColors.leave}
             />
@@ -605,8 +605,8 @@ export function CalendarLayerPanel({
 
       {/* Warning: all layers hidden */}
       {allLayersHidden && (
-        <p className="text-xs text-amber-600 font-medium px-1">
-          ⚠️ {t("Tutti i layer sono nascosti")}
+        <p className="text-xs text-orange-600 font-medium px-1">
+          {t("Tutti i layer sono nascosti")}
         </p>
       )}
 
@@ -711,7 +711,7 @@ export function CalendarLayerPanel({
           </div>
         </>
         <div className="flex items-center gap-1.5 px-1">
-          <AlertTriangle className="h-3 w-3 text-amber-500 shrink-0" />
+          <AlertTriangle className="h-3 w-3 text-orange-500 shrink-0" />
           <span className="text-[10px] text-muted-foreground">
             {t("Rischio logistico")}
           </span>
@@ -728,7 +728,7 @@ export function CalendarLayerPanel({
         )}
         {(avvisiPagamento ?? "tutti") === "tutti" && (
           <div className="flex items-center gap-1.5 px-1">
-            <span className="shrink-0 rounded bg-amber-500 px-1 text-[9px] font-bold text-white">
+            <span className="shrink-0 rounded bg-orange-500 px-1 text-[9px] font-bold text-white">
               €
             </span>
             <span className="text-[10px] text-muted-foreground">

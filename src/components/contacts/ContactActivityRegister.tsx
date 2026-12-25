@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { righeOrigine } from "@/lib/marketing/origineContatto";
 import { autoreAzione, etichettaAttivita } from "@/lib/marketing/autoreRegistro";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { messaggiWhatsAppContatto } from "@/lib/whatsapp/messaggiContatto";
 
 interface Member { id: string; name: string }
 interface Props {
@@ -343,14 +344,11 @@ export function ContactActivityRegister({
     enabled: !!companyId && !!tail,
     staleTime: 30_000,
     queryFn: async (): Promise<RegItem[]> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { data, error } = await (supabase as any).from("whatsapp_messages")
-        .select("id, direction, to_phone, from_phone, content_text, created_at")
-        .eq("company_id", companyId).or(`to_phone.ilike.%${tail}%,from_phone.ilike.%${tail}%`)
-        .order("created_at", { ascending: false }).limit(30);
-      if (error) return [];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (data ?? []).map((r: any) => {
+      const messaggi = await messaggiWhatsAppContatto({
+        companyId: companyId!, telefono: phone, limite: 30,
+        colonne: ["id", "direction", "to_phone", "from_phone", "content_text", "created_at"],
+      }).catch((): never[] => []);
+      return messaggi.map((r) => {
         const inbound = r.direction === "inbound";
         return {
           id: `wa_${r.id}`, kind: "whatsapp" as const,

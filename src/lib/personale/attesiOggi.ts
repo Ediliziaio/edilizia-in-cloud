@@ -18,10 +18,16 @@ export const ETICHETTA_GRUPPO: Record<GruppoOggi, string> = {
   non_timbra: "Attesi, non timbrano", altrove: "Lavorano altrove", assente: "Assenti", riposo: "Oggi non lavorano", senza_orario: "Senza orario",
 };
 
-type Scheda = Pick<HrProfilo, "id" | "nome" | "cognome" | "colore_avatar" | "mansione" | "reparto" | "telefono" | "attivo" | "tipo_contratto" | "data_assunzione"
+/** Lo stato di oggi in due parole, per una colonna: il motivo se c'è, altrimenti il gruppo. Da tradurre. */
+export function statoBreve(p: Pick<PersonaOggi, "gruppo" | "nota">): string {
+  if (p.gruppo === "assente" || p.gruppo === "altrove") return p.nota ?? ETICHETTA_GRUPPO[p.gruppo];
+  return ({ manca: "Manca", in_azienda: "In azienda", in_pausa: "In pausa", uscito: "Uscito", piu_tardi: "Arriva più tardi", non_timbra: "Non timbra", riposo: "Riposo", senza_orario: "Senza orario" } as const)[p.gruppo];
+}
+
+type Scheda = Pick<HrProfilo, "id" | "nome" | "cognome" | "colore_avatar" | "foto_url" | "mansione" | "reparto" | "telefono" | "attivo" | "tipo_contratto" | "data_assunzione"
   | "data_cessazione" | "ore_giornaliere" | "giorni_lavorativi" | "orario_inizio" | "timbra_dall_app" | "ferie_residue" | "permessi_residui_ore" | "rol_residuo_ore">;
 export interface PersonaOggi {
-  id: string; nome: string; cognome: string; colore: string | null; mansione: string | null; reparto: string | null; telefono: string | null;
+  id: string; nome: string; cognome: string; colore: string | null; foto?: string | null; mansione: string | null; reparto: string | null; telefono: string | null;
   gruppo: GruppoOggi;
   /** Frase da tradurre, oppure un'ora già pronta. */
   nota: string | null; ora: string | null;
@@ -90,7 +96,7 @@ export function attesiOggi(d: DatiOggi): PersonaOggi[] {
 
   return d.profili.filter((p) => p.attivo || (p.data_cessazione && p.data_cessazione >= d.oggi)).map((p) => {
     const [gruppo, nota, ora] = decidi(p);
-    return { id: p.id, nome: p.nome, cognome: p.cognome, colore: p.colore_avatar, mansione: p.mansione, reparto: p.reparto, telefono: p.telefono, gruppo, nota: nota ?? null, ora: ora ?? null };
+    return { id: p.id, nome: p.nome, cognome: p.cognome, colore: p.colore_avatar, foto: p.foto_url ?? null, mansione: p.mansione, reparto: p.reparto, telefono: p.telefono, gruppo, nota: nota ?? null, ora: ora ?? null };
   });
 }
 

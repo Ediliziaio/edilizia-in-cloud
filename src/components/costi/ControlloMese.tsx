@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ProvaCassa } from "./ScenariAnno";
 import { useEffect, useMemo, useState } from "react";
 import { destinazioneCosto } from "@/lib/controlloGestione/strutturaCommessa";
@@ -102,7 +103,7 @@ function Chiusura({
         finché conservi i dati del sito. Nessuna scrittura contabile.
       </p>
       {!!esclusi && (
-        <p className="text-amber-800">
+        <p className="text-orange-800">
           {esclusi} commesse escluse dallo storico per date mancanti o
           incoerenti. Riparto provvisorio.
         </p>
@@ -399,7 +400,7 @@ export function ControlloMese({
           <div>
             <h2 className="font-semibold">Margine e struttura</h2>
           </div>
-          <div className="grid gap-2 eic-riepilogo p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <FasciaNumeri>
             {(
               [
                 ["Ricavi meno costi diretti", m?.margine],
@@ -415,15 +416,8 @@ export function ControlloMese({
                 ],
                 ["Stima parziale dopo struttura", m?.risultato],
               ] as const
-            ).map(([k, v]) => (
-              <div key={k}>
-                <div className="text-xs text-muted-foreground">{k}</div>
-                <strong className="text-lg tabular-nums text-[color:var(--blu)]">
-                  {typeof v === "string" ? v : euro(v ?? null)}
-                </strong>
-              </div>
-            ))}
-          </div>
+            ).map(([k, v]) => <Dato key={k} nome={k} valore={typeof v === "string" ? v : euro(v ?? null)} />)}
+          </FasciaNumeri>
           <p className="text-xs leading-relaxed text-muted-foreground">
             Stima gestionale.{" "}
             {ce
@@ -448,7 +442,7 @@ export function ControlloMese({
             </button>
           )}
           {paga && paga.bozze > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-orange-950">
               <div>
                 <strong>
                   Margine provvisorio · {paga.bozze} cedolini in bozza
@@ -460,7 +454,7 @@ export function ControlloMese({
               </div>
               {permessi.canViewPersone && (
                 <a
-                  className="rounded-md border border-amber-300 bg-white px-3 py-1.5"
+                  className="rounded-md border border-orange-300 bg-white px-3 py-1.5"
                   href={
                     "/azienda/personale?tab=cedolini&anno=" +
                     anno +
@@ -523,7 +517,7 @@ export function ControlloMese({
               </details>
             )}
           {ce && ce.numero > 0 && (
-            <p className="rounded-md bg-amber-50 p-2 text-amber-950">
+            <p className="rounded-md bg-orange-50 p-2 text-orange-950">
               {ce.numero} voci con competenza stimata o destinazione da
               verificare per {euro(ce.sospesi)}. Le quote già assegnate sono
               incluse nel calcolo.

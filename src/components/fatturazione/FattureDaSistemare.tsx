@@ -69,7 +69,7 @@ export function FattureDaSistemare() {
           tono: v.daFare && v.n > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Filtra le fatture da sistemare")} title={t("Riepilogo")} icon={ListChecks}
+        <OperationalSummary label={t("Filtra le fatture da sistemare")} title={t("Riepilogo")} icon={ListChecks}
           destra={<OperationalHelp>{t("Fatture con bolle citate ma non caricate, o divise fra le commesse in modo diverso da come dicono le bolle. Apri la fattura per sistemarla.")}</OperationalHelp>}>
           {voci.map((v) => (
             <OperationalSummaryMetric key={v.id} label={v.label} value={v.n} tone={v.daFare ? "orange" : "blue"} active={filtro === v.id} onClick={() => setFiltro(v.id)} />

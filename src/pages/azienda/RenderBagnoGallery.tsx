@@ -81,9 +81,6 @@ export default function RenderBagnoGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Bagno")}
-      badgeLabel={t("Galleria bagno")}
-      title={t("Render bagno salvati, ordinati per cliente e intervento.")}
-      description={t("Consulta velocemente i render bagno generati, filtra per autore, CRM o data e apri il dettaglio con prima/dopo e scelte tecniche applicate.")}
       backPath="/azienda/render/bagno"
       newPath="/azienda/render/bagno/new"
       items={items}
@@ -95,7 +92,6 @@ export default function RenderBagnoGallery() {
       emptyDescription={t("I render bagno completati appariranno qui.")}
       searchPlaceholder={t("Cerca bagno, intervento, autore, contatto...")}
       emptyIcon={Bath}
-      accentClassName="text-cyan-600"
     />
   );
 }

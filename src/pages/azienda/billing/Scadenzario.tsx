@@ -32,6 +32,7 @@ import { RiepilogoPeriodo, type RiquadroPeriodo } from "@/components/scadenzario
 import { DaPagare } from "@/components/scadenzario/DaPagare";
 import { QuadraturaScadenzario } from "@/components/scadenzario/QuadraturaScadenzario";
 import { giornoPrima, useRiepilogoPeriodo } from "@/lib/finance/riepilogoPeriodoScadenzario";
+import { DaVedereSubito, type DaVedere } from "@/components/scadenzario/DaVedereSubito";
 import { useSettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
 import { domenicaDi } from "@/lib/finance/incassiSettimanali";
 import { DistintePagamenti } from "@/components/scadenzario/DistintePagamenti";
@@ -89,7 +90,8 @@ const DATE_PRESETS = [
   { label: "Personalizzato", value: "custom" },
 ];
 
-const PERIODI_RAPIDI = DATE_PRESETS.map((p) => p.value);
+// «Oggi» non sta nella tendina: lo scelgono i pulsanti del telefono.
+const PERIODI_RAPIDI = [...DATE_PRESETS.map((p) => p.value), "oggi"];
 
 // Si apre sul mese corrente, su «Tutte» (28/11/2026): le scelte restano nell'indirizzo, così un ricarico o un
 // link tornano alla stessa vista. I valori di partenza non si scrivono.
@@ -543,6 +545,19 @@ function ScadenzarioContenuto() {
     });
     setPage(1);
   };
+  // Telefono: le tre domande di ogni mattina, un tocco ciascuna; un secondo tocco torna al mese.
+  const daVedere: DaVedere | null = inArretrato ? null
+    : tab === "aperte" && (datePreset === "oggi" || datePreset === "settimana") ? datePreset
+    : tab === "scadute" && !datePreset && yearFilter === "all" ? "scadute" : null;
+  const scegliDaVedere = (d: DaVedere) => {
+    const via = d === daVedere;
+    filtriUrl.impostaPiu({
+      vista: via ? "tutte" : d === "scadute" ? "scadute" : "aperte",
+      periodo: via ? presetMeseCorrente() : d === "scadute" ? "anno" : d, anno: d === "scadute" && !via ? "all" : String(currentYear),
+      dal: "", al: "", arretrato: "0", rp: "", ra: "", rd: "", rl: "",
+    });
+    setPage(1);
+  };
   const riquadroAttivo: RiquadroPeriodo | null = inArretrato ? "arretrato"
     : tab === "aperte" ? (datePreset === "settimana" ? "settimana" : "saldo")
     : tab === "da_incassare" ? "incassare" : tab === "da_pagare" ? "pagare" : null;
@@ -651,6 +666,8 @@ function ScadenzarioContenuto() {
       {vistaCompatta ? <>
         <TestataScheda titolo={tr("Scadenzario")} icona={CalendarClock} azioni={<>{pagamenti}{esporta}</>}
           nuovo={!studio && { etichetta: tr("Nuova Scadenza"), onClick: () => setNewOpen(true) }} />
+        {vistaCompatta && <DaVedereSubito attivo={daVedere} oggi={settimanaQuery.data?.oggi} onScegli={scegliDaVedere}
+          settimana={settimanaQuery.data && settimanaQuery.data.incassare.n + settimanaQuery.data.pagare.n} />}
         <div className="riga-accanto flex items-center">{periodo}{bottoneTornaAlMese}{tornaAlleAperte}{quadratura}</div>
       </> : (
         <div className="flex flex-wrap items-center gap-2">
@@ -671,11 +688,11 @@ function ScadenzarioContenuto() {
 
       {/* I dodici mesi con entrate e uscite (22/12/2026), poi una riga di numeri: prima erano quattro
           riquadri, due pillole e una fascia gialla, e l'elenco cominciava a metà schermo. */}
-      <StrisciaMesi anno={annoStriscia} mesi={mesiDalServer?.map((m) => ({ entrate: importoVisibile(m.entrate), uscite: Number(m.uscite) }))} inErrore={isSummaryError || (!!summary && !mesiDalServer)}
+      {!(vistaCompatta && daVedere) && <StrisciaMesi anno={annoStriscia} mesi={mesiDalServer?.map((m) => ({ entrate: importoVisibile(m.entrate), uscite: Number(m.uscite) }))} inErrore={isSummaryError || (!!summary && !mesiDalServer)}
         meseScelto={meseStriscia?.anno === annoStriscia ? meseStriscia.mese : null} annoScelto={annoInteroScelto} senzaData={nSenzaData} conFiltri={nAltriFiltri > 0 || !!searchServer}
         onMese={(m) => { if (!inArretrato && meseStriscia?.mese === m) apriPeriodo("", annoStriscia); else apriPeriodo(presetMese(annoStriscia, m), annoStriscia); }}
         onAnno={() => apriPeriodo("", annoStriscia)}
-        onCambiaAnno={(a) => apriPeriodo(meseStriscia ? presetMese(a, meseStriscia.mese) : "", a)} />
+        onCambiaAnno={(a) => apriPeriodo(meseStriscia ? presetMese(a, meseStriscia.mese) : "", a)} />}
 
       {/* Riepilogo del periodo (28/11/2026): ogni numero è un filtro dell'elenco. */}
       <RiepilogoPeriodo riepilogo={riepilogo} inErrore={riepilogoQuery.isError} attivo={riquadroAttivo}

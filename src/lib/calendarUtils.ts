@@ -21,11 +21,14 @@ export const DEFAULT_CALENDAR_EVENT_COLORS: CalendarEventColors = {
   appuntamento: "#6366F1",
   merce: "#F59E0B",
   intervento: "#E87722",
-  manutenzione: "#3B82F6",
-  leave: "#F59E0B",
+  manutenzione: "#0D9488",
+  leave: "#DB2777",
   google_busy: "#9CA3AF",
   weather: "#0EA5E9",
 };
+
+/** Fino al 25/12/2026 manutenzione era blu come la posa e le ferie ambra come la merce: chi li ha salvati così prende i nuovi. */
+const COLORI_DOPPI: Partial<Record<CalendarEventColorKey, string>> = { manutenzione: "#3B82F6", leave: "#F59E0B" };
 
 export function normalizeCalendarEventColors(value: unknown): CalendarEventColors {
   if (!value || typeof value !== "object") return DEFAULT_CALENDAR_EVENT_COLORS;
@@ -33,7 +36,7 @@ export function normalizeCalendarEventColors(value: unknown): CalendarEventColor
   return Object.fromEntries(
     Object.entries(DEFAULT_CALENDAR_EVENT_COLORS).map(([key, fallback]) => {
       const next = raw[key as CalendarEventColorKey];
-      return [key, typeof next === "string" && /^#[0-9a-f]{6}$/i.test(next) ? next : fallback];
+      return [key, typeof next === "string" && /^#[0-9a-f]{6}$/i.test(next) && next.toUpperCase() !== COLORI_DOPPI[key as CalendarEventColorKey] ? next : fallback];
     })
   ) as CalendarEventColors;
 }

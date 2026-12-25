@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { cn } from "@/lib/utils";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -314,7 +315,7 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
           }] : undefined}
           nuovo={{ etichetta: t("Invita al test"), breve: t("Invita"), onClick: () => setDialogOpen(true) }}
         />
-        <OperationalSummary compatto fascia label={t("Test attitudinale")} title={t("Test attitudinale")} icon={BrainCircuit}
+        <OperationalSummary label={t("Test attitudinale")} title={t("Test attitudinale")} icon={BrainCircuit}
           note={t("— {n} domande, matching su {n2} ruoli", { n: DOMANDE.length, n2: roleNames.length })}>
           <OperationalSummaryMetric tone="blue" label={t("Candidati")} value={stats.total} isLoading={isLoading} />
           <OperationalSummaryMetric tone="orange" label={t("Da completare")} value={stats.inProgress} isLoading={isLoading} />
@@ -422,13 +423,13 @@ export function TabSelezioni({ embedded = false }: { embedded?: boolean } = {}) 
       </div>
 
       {!embedded && (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <FasciaNumeri>
         <MetricCard icon={UserRoundSearch} label={t("Candidati")} value={stats.total} detail="nel perimetro azienda" />
         <MetricCard icon={Clock3} label={t("Da completare")} value={stats.inProgress} detail="invitati o in corso" tone="amber" />
         <MetricCard icon={CheckCircle2} label={t("Completati")} value={stats.completed} detail="con questionario chiuso" tone="emerald" />
         <MetricCard icon={ShieldCheck} label={t("Attendibili")} value={stats.reliable} detail="report con indice YES" tone="blue" />
         <MetricCard icon={Target} label={t("Best fit")} value={`${stats.bestFit}%`} detail="compatibilità più alta" tone="orange" />
-      </div>
+      </FasciaNumeri>
       )}
 
       <div className={cn("grid gap-4 xl:grid-cols-[1fr_360px]", embedded && "gap-3")}>
@@ -605,30 +606,7 @@ function MetricCard({
   detail: string;
   tone?: "slate" | "amber" | "emerald" | "blue" | "orange";
 }) {
-  const toneClass = {
-    slate: "bg-slate-50 text-slate-700",
-    amber: "bg-amber-50 text-amber-700",
-    emerald: "bg-emerald-50 text-emerald-700",
-    blue: "bg-blue-50 text-blue-700",
-    orange: "bg-orange-50 text-orange-700",
-  }[tone];
-
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-3">
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClass}`}>
-            <Icon className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xl font-bold text-slate-950">{value}</p>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-slate-500">{detail}</p>
-      </CardContent>
-    </Card>
-  );
+  return <Dato nome={label} valore={value} icona={Icon} spiega={detail} dettaglio={detail} tono={tone === "amber" ? "fare" : undefined} />;
 }
 
 function CandidateRow({

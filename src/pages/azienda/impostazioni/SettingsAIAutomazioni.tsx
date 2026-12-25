@@ -49,7 +49,8 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { AutomazioniCheParteDaSole } from "@/components/impostazioni/AutomazioniCheParteDaSole";
@@ -57,7 +58,7 @@ import { motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
-  ShieldAlert, ShieldCheck, Save, RotateCcw, History, Lock,
+  ShieldAlert, ShieldCheck, Save, RotateCcw, Lock,
   AlertTriangle, CheckCircle2, XCircle, Hourglass,
 } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -197,7 +198,7 @@ const RISK_LABELS: Record<RiskLevel, string> = {
 
 const RISK_COLORS: Record<RiskLevel, string> = {
   green: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  yellow: "bg-amber-100 text-amber-800 border-amber-200",
+  yellow: "bg-orange-100 text-orange-800 border-orange-200",
   red: "bg-rose-100 text-rose-800 border-rose-200",
 };
 
@@ -248,6 +249,7 @@ export default function SettingsAIAutomazioni() {
   // L'RPC che scrive le scelte vuole il ruolo di amministratore: il permesso «Personalizzazione» da solo non basta.
   const canEdit = permissions.isAdmin && permissions.canEditSettingsCustomization;
 
+  const [scheda, setScheda] = useState("scelte");
   const [drafts, setDrafts] = useState<Record<string, PermissionDraft>>({});
 
   // Carica permission per tutte le 7 azioni — in parallelo via Promise.all.
@@ -402,27 +404,28 @@ export default function SettingsAIAutomazioni() {
   }
 
   return (
-    <div className="max-w-4xl space-y-4">
-      <p className="text-sm text-muted-foreground">
+    <Tabs value={scheda} onValueChange={setScheda} className="space-y-3">
+      <BarraImpostazioni schede={{
+        label: tr("Cosa fa Silvio da solo"),
+        voci: [{ id: "scelte", label: tr("Cosa può fare") }, { id: "storico", label: tr("Cosa ha fatto") }],
+        scelta: scheda,
+        onCambia: setScheda,
+      }}>
+        {canEdit && !isError && scheda === "scelte" && (
+          <SalvaImpostazioni
+            modificato={daSalvare.length > 0}
+            inCorso={setMutation.isPending}
+            avviso={daSalvare.length === 1 ? tr("1 scelta da salvare") : tr("{n} scelte da salvare", { n: daSalvare.length })}
+            onSalva={() => void salva(daSalvare)}
+            onAnnulla={() => setDrafts({})}
+            annulla={tr("Annulla modifiche")}
+            etichetta={tr("Salva tutte")}
+          />
+        )}
+      </BarraImpostazioni>
+      <p className="text-xs text-muted-foreground">
         {tr("Per ogni azione scegli se Silvio la propone, chiede conferma o la esegue da solo, con un limite al giorno.")}
       </p>
-
-      <details className="rounded-lg border bg-card px-4 py-3 text-sm">
-        <summary className="cursor-pointer select-none font-medium">{tr("Come funziona")}</summary>
-        <div className="mt-2 space-y-2 text-muted-foreground">
-          <p>{tr("Silvio è l'assistente AI: legge cosa succede in azienda e propone azioni, per esempio un sollecito o una bozza di preventivo.")}</p>
-          <p>
-            {tr("Le azioni a rischio alto (registrare un pagamento, l'email libera) chiedono sempre di scrivere CONFERMO e le cambia solo EdiliziaInCloud, su richiesta. Lo stesso vale per l'esecuzione automatica.")}
-          </p>
-          <p>{tr("Le azioni portate a termine o andate male, anche quelle fatte da te con un tocco, restano elencate nella scheda «Cosa ha fatto».")}</p>
-        </div>
-      </details>
-
-      <AutomazioniCheParteDaSole companyId={companyId} canEdit={canEdit} />
-
-      {/* 12/11/2026: la lettura AI delle bolle dal telefono, qui e non in Acquisti (Florin). */}
-      <BolleDalTelefono puoModificare={permissions.isAdmin || permissions.canEditSettingsOrders} />
-
       {!canEdit && (
         <Alert>
           <Lock className="h-4 w-4" />
@@ -432,49 +435,36 @@ export default function SettingsAIAutomazioni() {
         </Alert>
       )}
 
-      {isError ? (
+      {isError && (
         <Alert variant="destructive">
           <AlertDescription className="flex flex-wrap items-center gap-3">
             {tr("Non riesco a leggere le scelte salvate, quindi non le mostro: quelle di partenza potrebbero essere diverse.")}
             <Button size="sm" variant="outline" onClick={() => void refetch()}>{tr("Riprova")}</Button>
           </AlertDescription>
         </Alert>
-      ) : (
-        <Tabs defaultValue="scelte">
-          <TabsList>
-            <TabsTrigger value="scelte">{tr("Cosa può fare")}</TabsTrigger>
-            <TabsTrigger value="storico">
-              <History className="h-4 w-4 mr-1" aria-hidden="true" /> {tr("Cosa ha fatto")}
-            </TabsTrigger>
-          </TabsList>
+      )}
 
-          <TabsContent value="scelte" className="space-y-4">
-            {/* In alto e non in basso: da telefono la barra di navigazione galleggia sul fondo. */}
-            {canEdit && (
-              <div className="sticky top-2 z-20 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
-                <p role="status" className="mr-auto min-w-0 text-xs">
-                  {daSalvare.length > 0
-                    ? <span className="text-amber-700">{daSalvare.length === 1 ? tr("1 scelta da salvare") : tr("{n} scelte da salvare", { n: daSalvare.length })}</span>
-                    : <span className="text-muted-foreground">{tr("Nessuna modifica da salvare")}</span>}
+      <TabsContent value="scelte" className="mt-0 space-y-3">
+        <div className="grid items-start gap-3 xl:grid-cols-2">
+          <AutomazioniCheParteDaSole companyId={companyId} canEdit={canEdit} />
+          <div className="space-y-3">
+            {/* 12/11/2026: la lettura AI delle bolle dal telefono, qui e non in Acquisti (Florin). */}
+            <BolleDalTelefono puoModificare={permissions.isAdmin || permissions.canEditSettingsOrders} />
+            <details className="rounded-lg border bg-card px-4 py-3 text-sm">
+              <summary className="cursor-pointer select-none font-medium">{tr("Come funziona")}</summary>
+              <div className="mt-2 space-y-2 text-muted-foreground">
+                <p>{tr("Silvio è l'assistente AI: legge cosa succede in azienda e propone azioni, per esempio un sollecito o una bozza di preventivo.")}</p>
+                <p>
+                  {tr("Le azioni a rischio alto (registrare un pagamento, l'email libera) chiedono sempre di scrivere CONFERMO e le cambia solo EdiliziaInCloud, su richiesta. Lo stesso vale per l'esecuzione automatica.")}
                 </p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={daSalvare.length === 0 || setMutation.isPending}
-                  onClick={() => setDrafts({})}
-                >
-                  <RotateCcw className="h-3 w-3 mr-1" aria-hidden="true" /> {tr("Annulla modifiche")}
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={daSalvare.length === 0 || setMutation.isPending}
-                  onClick={() => void salva(daSalvare)}
-                >
-                  <Save className="h-3 w-3 mr-1" aria-hidden="true" /> {tr("Salva tutte")}
-                </Button>
+                <p>{tr("Le azioni portate a termine o andate male, anche quelle fatte da te con un tocco, restano elencate nella scheda «Cosa ha fatto».")}</p>
               </div>
-            )}
+            </details>
+          </div>
+        </div>
 
+        {!isError && (
+          <>
             <SezioneImpostazione
               id="scelte-pronte"
               titolo={tr("Scelte pronte")}
@@ -517,7 +507,7 @@ export default function SettingsAIAutomazioni() {
                 const lockedAutoExec = !isSuperAdmin && r.mode === "auto_execute";
                 const lockedRed = !isSuperAdmin && r.risk === "red";
                 return (
-                  <div key={a.type} className={cn("space-y-4 px-4 py-4", r.dirty && "bg-amber-50/60 dark:bg-amber-950/10")}>
+                  <div key={a.type} className={cn("space-y-4 px-4 py-4", r.dirty && "bg-orange-50/60 dark:bg-orange-950/10")}>
                     <div className="flex items-start justify-between gap-3 flex-wrap">
                       <div className="flex-1 min-w-0 md:min-w-[260px] max-w-full">
                         <div className="flex flex-wrap items-center gap-2">
@@ -532,7 +522,7 @@ export default function SettingsAIAutomazioni() {
                             <Badge variant="secondary" className="text-xs">{tr("Personalizzato")}</Badge>
                           )}
                           {r.dirty && (
-                            <Badge className="bg-amber-500 text-white text-xs">{tr("Modificato")}</Badge>
+                            <Badge className="bg-orange-500 text-white text-xs">{tr("Modificato")}</Badge>
                           )}
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">{tr(a.description)}</p>
@@ -593,7 +583,7 @@ export default function SettingsAIAutomazioni() {
                           </p>
                         )}
                         {lockedAutoExec && (
-                          <p className="text-xs text-amber-600 flex items-center gap-1">
+                          <p className="text-xs text-orange-600 flex items-center gap-1">
                             <Lock className="h-3 w-3" aria-hidden="true" /> {tr("Questa azione si esegue da sola, attivata da EdiliziaInCloud: se scegli un'altra modalità, per riaverla devi chiederlo all'assistenza.")}
                           </p>
                         )}
@@ -660,9 +650,12 @@ export default function SettingsAIAutomazioni() {
                 );
               })}
             </SezioneImpostazione>
-          </TabsContent>
+          </>
+        )}
+      </TabsContent>
 
-          <TabsContent value="storico" className="space-y-3">
+      {!isError && (
+          <TabsContent value="storico" className="mt-0">
             <SezioneImpostazione
               id="storico"
               titolo={tr("Le ultime azioni di Silvio")}
@@ -712,8 +705,7 @@ export default function SettingsAIAutomazioni() {
               )}
             </SezioneImpostazione>
           </TabsContent>
-        </Tabs>
       )}
-    </div>
+    </Tabs>
   );
 }

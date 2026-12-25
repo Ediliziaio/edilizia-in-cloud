@@ -905,7 +905,7 @@ function DayDetails({
                           <section className="space-y-3 rounded-xl border bg-muted/20 p-4">
                             <h4 className="text-xs font-semibold">{t("Da sapere")}</h4>
                             {order && hasLogisticRisk(order) && (
-                              <p className="flex gap-2 text-xs leading-relaxed text-amber-700">
+                              <p className="flex gap-2 text-xs leading-relaxed text-orange-700">
                                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                                 {order.warehouse_arrival_date
                                   ? t("Arrivo merce dopo la posa")
@@ -913,7 +913,7 @@ function DayDetails({
                               </p>
                             )}
                             {payment && (
-                              <p className="text-xs leading-relaxed text-amber-700">
+                              <p className="text-xs leading-relaxed text-orange-700">
                                 {t("Consulta rate, incassi e SAL nella scheda Incassi e SAL.")}
                               </p>
                             )}

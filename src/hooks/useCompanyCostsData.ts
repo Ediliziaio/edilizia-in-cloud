@@ -10,6 +10,7 @@ import { it } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
+import { rateIncassateAzienda } from "@/lib/orders/rateEOre";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
 import {
   stimaPersonale,
@@ -261,16 +262,7 @@ export function useCompanyCostsData(companyId: string | undefined, filters: Cost
     queryFn: async () => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      const data = await leggiTutteLeRighe((da, a) => (supabase as any)
-        .from("order_installments")
-        .select("order_id, type, amount, paid_date, is_paid, orders!inner(company_id)", { count: "exact" })
-        .eq("orders.company_id", companyId!)
-        .eq("is_paid", true)
-        .not("paid_date", "is", null)
-        .gte("paid_date", cutoff.toISOString().slice(0, 10))
-        .order("id").range(da, a));
-      type Rata = { order_id: string; type: string; amount: number | string | null; paid_date: string };
-      const rate = (data ?? []) as Rata[];
+      const rate = await rateIncassateAzienda(companyId!, cutoff.toISOString().slice(0, 10));
       // Acconti incassati al mese (media sui mesi con almeno un incasso)
       const acconti = rate.filter((r) => r.type === "deposit");
       const mesiConAcconti = new Set(acconti.map((r) => r.paid_date.slice(0, 7)));

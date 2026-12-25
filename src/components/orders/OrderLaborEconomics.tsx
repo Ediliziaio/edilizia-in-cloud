@@ -11,8 +11,8 @@ import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
-import { NumeriCosti, Troncato } from "./VisteCosti";
+import { RiquadroCommessa, TabellaCommessa, sommaColonna, type ColonnaTabella } from "./TabellaCommessa";
+import { CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { HrOreFatturabili } from "@/components/personale/HrOreFatturabili";
 
@@ -31,6 +31,8 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const { data: parametriCosto } = useParametriCostoPersonale();
   const { isAdmin } = usePermissions();
   const [dettaglio, setDettaglio] = useState<string | null>(null);
+  const [ricerca, setRicerca] = useState("");
+  const [filtro, setFiltro] = useState<string | null>(null);
   const righe = useMemo(() => employees.data ?? [], [employees.data]);
   const idPersone = useMemo(() => [...new Set(righe.map((r) => r.employee_id))], [righe]);
   const cedolini = useCostoDaCedolini(orderId, idPersone, allowed && readRates && !!isAdmin);
@@ -66,6 +68,11 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
   const scostamento = internal.budget == null || internal.cost == null || incomplete || internal.hours === 0 ? "—" : formatCurrency(internal.cost - internal.budget);
   const tariffa = (p: Persona) => !readRates ? t("Riservata") : p.rate?.amount == null ? t("Da impostare") : `${money(p.rate.amount)} / h`;
   const notaTariffa = (p: Persona) => p.rate && p.rate.source !== "manuale" ? (p.rate.source === "calcolato" ? t("Tariffa calcolata dal lordo") : t("Tariffa non determinabile")) : null;
+  const oltre = internal.people.filter((p) => p.overBudget).length;
+  const senzaCosto = internal.people.filter((p) => p.unpriced).length;
+  const persone = internal.people.filter((p) => p.name.toLocaleLowerCase("it").includes(ricerca.trim().toLocaleLowerCase("it"))
+    && (filtro === "oltre" ? p.overBudget : filtro === "senza_costo" ? p.unpriced : true));
+  const euro = (n: number | null) => n == null ? "—" : formatCurrency(n);
   const colonne: ColonnaTabella<Persona>[] = [
     { titolo: t("Persona"), chiave: "persona", principale: true, valore: (p) => p.name, cella: (p) => (
       <span className="inline-flex max-w-[16rem] items-center gap-1.5">
@@ -73,14 +80,14 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         {p.overBudget && <Badge variant="destructive" className="px-1.5 py-0 text-[11px]">{t("Oltre budget")}</Badge>}
       </span>
     ) },
-    { titolo: t("Ore"), chiave: "ore", destra: true, valore: (p) => p.hours, cella: (p) => <>{hours(p.hours)}{p.plannedHours != null && <span className="ml-1 text-xs text-muted-foreground">{t("su {ore}", { ore: hours(p.plannedHours) })}</span>}</> },
+    { titolo: t("Ore"), chiave: "ore", destra: true, totale: (v) => hours(sommaColonna(v, (p) => p.hours)), valore: (p) => p.hours, cella: (p) => <>{hours(p.hours)}{p.plannedHours != null && <span className="ml-1 text-xs text-muted-foreground">{t("su {ore}", { ore: hours(p.plannedHours) })}</span>}</> },
     { titolo: t("Tariffa scheda"), chiave: "tariffa", destra: true, valore: (p) => p.rate?.amount ?? null, cella: (p) => {
       const nota = notaTariffa(p);
       // Una riga per persona: la nota solo se la tariffa non è quella scritta sulla scheda, in breve e intera al passaggio del mouse.
       return <span title={nota ?? undefined}>{tariffa(p)}{nota && <><span className="ml-0.5 text-amber-700" aria-hidden="true">*</span><span className="sr-only"> {nota}</span></>}</span>;
     } },
     { titolo: t("Media registrata"), chiave: "media", destra: true, valore: (p) => p.averageRate, cella: (p) => p.averageRate == null || p.unpriced ? "—" : `${money(p.averageRate)} / h` },
-    { titolo: t("Costo registrato"), chiave: "costo", destra: true, valore: (p) => p.cost, cella: (p) => <span className="font-medium">{p.unpriced ? t("Da completare") : money(p.cost)}</span> },
+    { titolo: t("Costo registrato"), chiave: "costo", destra: true, totale: (v) => v.some((p) => p.unpriced || p.cost == null) ? t("Da completare") : euro(sommaColonna(v, (p) => p.cost)), valore: (p) => p.cost, cella: (p) => <span className="font-medium">{p.unpriced ? t("Da completare") : money(p.cost)}</span> },
     ...(confronto ? [
       { titolo: t("Da cedolino / h"), chiave: "cedolino_ora", destra: true, valore: (p: Persona) => diCedolino(p.id)?.orarioMedio ?? null, cella: (p: Persona) => { const c = diCedolino(p.id); return c?.orarioMedio != null ? `${formatCurrency(c.orarioMedio)} / h` : "—"; } },
       { titolo: t("Costo da cedolino"), chiave: "cedolino", destra: true, valore: (p: Persona) => diCedolino(p.id)?.costoTotale ?? null, cella: (p: Persona) => {
@@ -89,7 +96,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         return <button type="button" className="font-medium text-primary underline underline-offset-2" aria-label={t("Mese per mese di {nome}", { nome: p.name })} onClick={() => setDettaglio(p.id)}>{c.oreCoperte > 0 ? formatCurrency(c.costoTotale) : t("Vedi mesi")}</button>;
       } },
     ] : []),
-    { titolo: t("Budget"), chiave: "budget", destra: true, valore: (p) => p.budget, cella: (p) => p.budget == null ? "—" : money(p.budget) },
+    { titolo: t("Budget"), chiave: "budget", destra: true, totale: (v) => v.some((p) => p.budget == null) ? "—" : euro(sommaColonna(v, (p) => p.budget)), valore: (p) => p.budget, cella: (p) => p.budget == null ? "—" : money(p.budget) },
   ];
   /** Dove si correggono i numeri di questa tabella: sulla riga di «Colonne». */
   const collegamenti = (
@@ -124,8 +131,18 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         </p>}
         {!internal.people.length ? <>{collegamenti}<p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p></> : (
           // Il clic sulla persona apre le sue ore e, se ci sono i cedolini, i suoi mesi: in pop-up.
-          <TabellaCommessa nome="manodopera" etichetta={t("Costi dei dipendenti")} righe={internal.people} chiave={(p) => p.id} colonne={colonne}
-            barra={collegamenti} onRiga={(p) => setDettaglio(p.id)} />
+          <TabellaCommessa nome="manodopera" etichetta={t("Costi dei dipendenti")} righe={persone} chiave={(p) => p.id} colonne={colonne}
+            vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Nessun risultato")}</p>}
+            barra={<>
+              {/* Con due persone cercare e filtrare non serve. */}
+              {internal.people.length > 2 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca persona")} />}
+              {oltre + senzaCosto > 0 && <FiltriPillola etichetta={t("Persone per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => setFiltro(c === "tutte" ? null : c)} voci={[
+                { chiave: "tutte", etichetta: t("Tutte"), valore: internal.people.length, sempre: true },
+                { chiave: "oltre", etichetta: t("Oltre budget"), valore: oltre, avviso: true },
+                { chiave: "senza_costo", etichetta: t("Senza costo"), valore: senzaCosto, avviso: true },
+              ]} />}
+              {collegamenti}
+            </>} onRiga={(p) => setDettaglio(p.id)} />
         )}
       </div>
     </RiquadroCommessa>

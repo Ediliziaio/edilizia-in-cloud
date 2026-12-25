@@ -845,6 +845,10 @@ jobs:
           src/test/logic/conflittiSenzaRetrySql.test.ts
           src/test/logic/ritardoCronoprogramma.test.ts
           src/test/logic/whatsappAssistenteDemo.test.ts
+          src/test/logic/whatsappPromemoriaRapportino.test.ts
+          src/test/logic/whatsappLeggiMiaGiornata.test.ts
+          src/test/logic/whatsappRapportinoSafety.test.ts
+          src/test/logic/whatsappFrozenConfirmation.test.ts
           src/test/logic/ricicloPostgrestListener.test.ts
           src/test/ui/rdoCampoVoce.test.tsx
           src/test/logic/sentinellaMemoria.test.ts
@@ -1095,6 +1099,7 @@ jobs:
           bunx vitest run --maxWorkers=2
           src/test/logic/silvioCommessa*.test.ts
           src/test/ui/silvioCommessa*.test.tsx
+          src/test/security/ambitoDocumentiServer.test.ts
 
       - name: Run report periods and automatic economy document regressions
         if: matrix.group == 'economics'

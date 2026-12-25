@@ -115,16 +115,16 @@ export function CampaignCopyEditor({
     } finally {
       setGenerating(false);
     }
-  }, [brief, generateCopy, offer, onChange, segment, value.descriptions, value.hooks, value.titles, zone]);
+  }, [brief, generateCopy, offer, onChange, segment, t, value.descriptions, value.hooks, value.titles, zone]);
 
   return (
     <div className="space-y-5">
       {/* HEADER */}
-      <div className="rounded-2xl border-2 border-dashed border-violet-200 bg-violet-50/40 p-4">
+      <div className="rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-950">
-              <Sparkles className="h-4 w-4 text-violet-600" />
+              <Sparkles className="h-4 w-4 text-blue-600" />
               {t("Copy dell'annuncio")}
             </h3>
             <p className="mt-1 text-xs text-slate-600">
@@ -135,7 +135,7 @@ export function CampaignCopyEditor({
           <Button
             onClick={handleGenerate}
             disabled={generating || !companyId}
-            className="bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white hover:from-violet-700 hover:to-fuchsia-700"
+            className="bg-blue-600 text-white hover:bg-blue-700"
           >
             {generating ? (
               <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("AI sta scrivendo…")}</>
@@ -145,7 +145,7 @@ export function CampaignCopyEditor({
           </Button>
         </div>
         {(!brief || brief.length < 10) && (
-          <div className="mt-3 flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+          <div className="mt-3 flex items-center gap-2 rounded-md border border-orange-300 bg-orange-50 p-2 text-xs text-orange-900">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {t("Per generare con AI compila prima la sezione")} <strong>{t("\"Offerta\"")}</strong> {t("nello step 1.")}
           </div>
@@ -320,8 +320,8 @@ function VariantRow({
         )}
         <div className="mt-1 flex items-center justify-between text-[10px]">
           <CounterBadge status={status} len={len} ideal={ideal} />
-          {tooShort && <span className="text-amber-600">{t("↑ Troppo corto, aggiungi dettaglio concreto")}</span>}
-          {tooLong && !overHardMax && <span className="text-amber-600">{t("↑ Sopra il range ottimale — Meta potrebbe troncare")}</span>}
+          {tooShort && <span className="text-orange-600">{t("↑ Troppo corto, aggiungi dettaglio concreto")}</span>}
+          {tooLong && !overHardMax && <span className="text-orange-600">{t("↑ Sopra il range ottimale — Meta potrebbe troncare")}</span>}
           {overHardMax && <span className="text-rose-600">{t("✗ Limite massimo raggiunto")}</span>}
         </div>
       </div>
@@ -362,7 +362,7 @@ function CounterBadge({
       className={cn(
         "inline-flex items-center gap-1 font-medium",
         status === "ok" && "text-emerald-700",
-        status === "warn" && "text-amber-700",
+        status === "warn" && "text-orange-700",
         status === "bad" && "text-rose-700",
       )}
     >

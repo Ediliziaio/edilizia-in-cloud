@@ -405,7 +405,7 @@ export const TABELLE_LOG: Record<string, InfoTabella> = {
   stock_lotti: { categoria: "magazzino", nome: "Lotto" },
   stock_units: { categoria: "magazzino", nome: "Unità di magazzino", femminile: true },
   goods_receipts: { categoria: "magazzino", nome: "Ricezione merce", femminile: true },
-  ddt_ricezione: { categoria: "magazzino", nome: "DDT ricevuto" },
+  ddt_ricezione: { categoria: "magazzino", nome: "Bolla ricevuta" },
   scorte_furgone: { categoria: "magazzino", nome: "Scorta del furgone", femminile: true },
   purchase_orders: { categoria: "acquisti", nome: "Ordine d'acquisto" },
   purchase_order_items: { categoria: "acquisti", nome: "Riga ordine d'acquisto", femminile: true },

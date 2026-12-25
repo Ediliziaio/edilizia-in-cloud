@@ -2,11 +2,11 @@
  * MobileBrandSwitcher — Brand header per mobile.
  *
  * Mostra:
- *   - Logo Edilizia in Cloud piccolo in alto
- *   - Nome azienda corrente sotto (con truncate)
+ *   - Logo dell'azienda, se ha personalizzato la piattaforma, altrimenti quello di Edilizia in Cloud: senza il
+ *     nome dell'azienda sotto (richiesta di Florin, 25/12/2026)
  *
  * Comportamento al tap:
- *   - 1 azienda  → niente (è solo un'etichetta)
+ *   - 1 azienda  → niente (è solo il logo)
  *   - N aziende → Popover con lista aziende cliccabili per switch contesto
  *
  * Sostituisce il vecchio `<span>{page || area || effectiveCompany?.name}</span>`
@@ -20,6 +20,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { cn } from "@/lib/utils";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
+import { useBranding } from "@/hooks/useBranding";
+import { useBrandSettings } from "@/hooks/useBrandSettings";
 import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -36,6 +39,9 @@ export function MobileBrandSwitcher() {
     switchMultiCompany,
   } = useAuth();
   const t = useT();
+  const { branding } = useBranding();
+  const { effectiveBrand } = useBrandSettings();
+  const logo = effectiveBrand.isWhiteLabel ? branding?.logo_url ?? effectiveBrand.logoUrl : null;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -54,27 +60,23 @@ export function MobileBrandSwitcher() {
   }, [multiCompanyAccesses, query, t]);
 
   /**
-   * Stack visivo: logo EiC sopra + nome azienda sotto, entrambi flush a sx.
-   * Compatto per stare in header h-14, ma logo grande e leggibile.
+   * Solo il logo. In quale azienda si lavora lo dicono l'elenco che si apre da qui e il nome letto dagli ausili.
    */
   const brandStack = (
-    <span className="flex flex-col items-start min-w-0 flex-1 leading-none">
-      <img
+    <span className="flex min-w-0 items-center leading-none">
+      {logo ? <LogoAzienda url={logo} nome={activeName} className="pointer-events-none block h-8 max-w-[min(150px,100%)] select-none object-left" /> : <img
         src={ediliziaLogoSmall}
         alt="EdiliziaInCloud"
         className="h-8 w-auto max-w-full object-contain object-left block select-none pointer-events-none"
         loading="eager"
-      />
-      <span dir="auto" className="block text-left font-semibold text-[11px] truncate w-full text-foreground leading-none mt-1">
-        {activeName}
-      </span>
+      />}
     </span>
   );
 
   // Se solo 1 azienda → label statica, no popover
   if (!hasMultiple) {
     return (
-      <div className="flex items-start min-w-0 flex-1 md:hidden -ml-1">
+      <div className="flex items-center min-w-0 flex-1 md:hidden -ml-1">
         {brandStack}
       </div>
     );
@@ -92,11 +94,11 @@ export function MobileBrandSwitcher() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="flex items-start gap-1 min-w-0 flex-1 rounded-md py-1 -ml-1 pl-1 hover:bg-muted/60 active:bg-muted transition-colors md:hidden"
+          className="flex min-h-11 items-center gap-1 min-w-0 flex-1 rounded-md -ml-1 pl-1 hover:bg-muted/60 active:bg-muted transition-colors md:hidden"
           aria-label={t("Cambia azienda — attualmente {nome}", { nome: activeName })}
         >
           {brandStack}
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground mt-1.5" aria-hidden="true" />
+          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent

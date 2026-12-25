@@ -79,13 +79,13 @@ export default function ElencoCalendari(props: Props) {
     if (r.mancanze.length) {
       return (
         <span className="flex flex-wrap items-center gap-1 max-md:gap-2">
-          <span className="text-xs text-amber-800 md:max-lg:sr-only">{`${t("Manca")}:`}</span>
+          <span className="text-xs text-orange-800 md:max-lg:sr-only">{`${t("Manca")}:`}</span>
           {r.mancanze.map((m) => r.puoModificare ? (
             <button key={m.testo} type="button" onClick={() => onCompleta(r.id, m.dove)} aria-label={`${r.nome}: ${m.testo}`}
-              className={cn(PASTIGLIA, "bg-amber-100 text-amber-900 hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:relative max-md:h-7 max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-2 max-md:before:content-['']")}>
+              className={cn(PASTIGLIA, "bg-orange-100 text-orange-900 hover:bg-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:relative max-md:h-7 max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-2 max-md:before:content-['']")}>
               {m.testo}
             </button>
-          ) : <span key={m.testo} className={cn(PASTIGLIA, "bg-amber-100 text-amber-900")}>{m.testo}</span>)}
+          ) : <span key={m.testo} className={cn(PASTIGLIA, "bg-orange-100 text-orange-900")}>{m.testo}</span>)}
         </span>
       );
     }

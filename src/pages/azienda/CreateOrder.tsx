@@ -1,4 +1,5 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { collegaCommessaAllaGara, leggiGaraVinta } from "@/lib/orders/commessaDaGara";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 import {StatoPipelineIniziale} from "@/components/orders/StatoPipelineIniziale";
 import {usePipelineLocali,richiestaPipelineLocale,type PipelineLocale} from "@/lib/orders/pipelineLocali";
@@ -398,7 +399,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
     indirizzoContrattoRef.current = null;
     lastCantiereCustomerRef.current = null;
     // Un ordine creato da una commessa generale parte pulito: la bozza è di un'altra commessa nuova.
-    const draft = searchParams.get("generale") ? null : loadDraft();
+    const draft = searchParams.get("generale") || searchParams.get("gara") ? null : loadDraft();
     if (!draft || !bozzaHaContenuto(draft)) return;
     reset({
       customer_id: draft.customerId || "",
@@ -887,6 +888,19 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
       return data ? [data.order_code, data.description].filter(Boolean).join(" · ") : null;
     },
   });
+  // «Crea la commessa» da una gara vinta: si parte dal nome della gara, e alla fine la gara apre la sua commessa.
+  const garaDaUrl = searchParams.get("gara");
+  const { data: garaVinta } = useQuery({
+    queryKey: ["gara-vinta-per-commessa", effectiveCompany?.id, garaDaUrl], enabled: !!effectiveCompany?.id && !!garaDaUrl, staleTime: 60_000,
+    queryFn: () => leggiGaraVinta(effectiveCompany!.id, garaDaUrl!),
+  });
+  const garaApplicataRef = useRef(false);
+  useEffect(() => {
+    if (!garaVinta || garaApplicataRef.current) return;
+    garaApplicataRef.current = true;
+    if (!getValues("description")?.trim()) setValue("description", garaVinta.titolo);
+    if (!getValues("internal_notes")?.trim()) setValue("internal_notes", garaVinta.nota);
+  }, [garaVinta, getValues, setValue]);
   const customerDaUrlApplicatoRef = useRef(false);
   useEffect(() => {
     if (!customerIdDaUrl || customerDaUrlApplicatoRef.current) return;
@@ -1581,6 +1595,10 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           queryClient.invalidateQueries({ queryKey: ["commessa-generale-riepilogo", generaleDaUrl] });
         }
       }
+      if (garaDaUrl) {
+        try { await collegaCommessaAllaGara(garaDaUrl, order.id); queryClient.invalidateQueries({ queryKey: ["gare"] }); }
+        catch (e) { toast.error(t("Commessa creata, ma non è collegata alla gara"), { description: t("Non crearne un'altra: collegala dalla gara, nel passo «Esito». {errore}", { errore: messaggioErrore(e) }), duration: 15000 }); }
+      }
       if (bozzeRiferimentiPa.length || riferimentiPaAttivi) {
         try {
           // Il cliente PA accende la sezione da sé (trigger sul database): qui solo l'interruttore a mano.
@@ -1825,7 +1843,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         {isScopriPlan ? (
           <UpgradeScopriWall type="max_orders" inline />
         ) : (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center space-y-4">
+          <div className="rounded-xl border border-orange-200 bg-orange-50 p-6 text-center space-y-4">
             <div className="text-4xl">🏗️</div>
             <div>
               <h3 className="font-semibold text-base text-gray-900 mb-1">
@@ -1896,7 +1914,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             </Button>
             {/* Lotto 1.5: lo stesso lavoro con Silvio, che legge le fonti. Il modulo classico resta qui sotto. */}
             {!createdOrderId && (
-              <PulsanteCreaConSilvio size="sm" className="h-11 text-xs md:h-9" apriSubito={!!fontiSilvio}
+              <PulsanteCreaConSilvio size="sm" variant="outline" className="h-11 text-xs md:h-9" apriSubito={!!fontiSilvio}
                 iniziale={fontiSilvio?.length ? fontiDaLink(fontiSilvio) : selectedQuoteId ? { tipo: "preventivo", id: selectedQuoteId } : null} />
             )}
             <Button
@@ -1939,17 +1957,17 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
 
       {/* Draft restored banner */}
       {draftRestored && !createdOrderId && (
-        <Alert className="border-amber-300 bg-amber-50">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
+        <Alert className="border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40">
+          <AlertTriangle className="h-4 w-4 text-orange-600" />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-amber-900 font-medium">
+            <span className="text-orange-900 dark:text-orange-200 font-medium">
               {t("Bozza recuperata — i dati precedenti sono stati ripristinati.")}
             </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 shrink-0 border-amber-300 text-xs hover:bg-amber-100"
+              className="h-9 shrink-0 border-orange-300 text-xs hover:bg-orange-100"
               onClick={handleClearDraft}
             >
               <Trash2 className="h-3 w-3 mr-1" />
@@ -1959,33 +1977,16 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         </Alert>
       )}
 
-      <form onSubmit={rhfHandleSubmit(onSubmit, onFormError)} className="space-y-6 md:pb-20">
+      <form onSubmit={rhfHandleSubmit(onSubmit, onFormError)} className="space-y-4 md:pb-24">
         {contrattoImportato && !workflowProfilo.data && <p role="status">{workflowProfilo.isError ? t("Configurazione aziendale non disponibile: riprova prima di salvare il contratto.") : t("Caricamento configurazione aziendale…")}</p>}
         {pianoContratto && <ContractPreparationCard piano={pianoContratto} confermati={{ cliente: !!customerId, importo: total > 0, iva: !!vatRate?.trim(), rate: installments.length > 0 }} nascondi={["cliente", "importo", "iva", "rate"]} />}
-        {pianoContratto?.organizzazione === "interventi_su_ordine" && <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><p>{t("Puoi salvare il contratto in bozza e completare cliente, quota economica, IVA e pagamenti dopo la conferma. La bozza non genera ricavi o rate.")}</p><Button type="button" className="mt-3" variant="outline" disabled={createOrderMutation.isPending || !!createdOrderId} onClick={()=>createOrderMutation.mutate({contractDraft:true})}>{t("Salva bozza del contratto da verificare")}</Button></div>}
+        {pianoContratto?.organizzazione === "interventi_su_ordine" && <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm"><p>{t("Puoi salvare il contratto in bozza e completare cliente, quota economica, IVA e pagamenti dopo la conferma. La bozza non genera ricavi o rate.")}</p><Button type="button" className="mt-3" variant="outline" disabled={createOrderMutation.isPending || !!createdOrderId} onClick={()=>createOrderMutation.mutate({contractDraft:true})}>{t("Salva bozza del contratto da verificare")}</Button></div>}
         {pianoContratto?.ufficio.length ? <ContractOfficeAssignments companyId={effectiveCompany?.id} steps={pianoContratto.ufficio} value={officeAssignments} onChange={setOfficeAssignments} /> : null}
-        <fieldset disabled={createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-6">
-        <div className="grid gap-6 lg:grid-cols-2">
+        <fieldset disabled={createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           {/* Main Form */}
-          <QuoteCard title={t("Dettagli Commessa")} icon={<ClipboardList className="h-4 w-4" />}>
+          <QuoteCard title={t("Cliente e lavoro")} icon={<ClipboardList className="h-4 w-4" />}>
             <div className="space-y-4">
-              {/* Order Code */}
-              <Controller
-                control={control}
-                name="order_code"
-                render={({ field }) => (
-                  <div className="space-y-2">
-                    <Label htmlFor="orderCode">{t("Codice Commessa")}</Label>
-                    <Input
-                      id="orderCode"
-                      {...field}
-                      placeholder={suggestedOrderCode || t("es. O-0001")}
-                      maxLength={50}
-                    />
-                  </div>
-                )}
-              />
-
               {/* Customer with inline creation */}
               <div className="space-y-2">
                 <Label htmlFor="customer">{t("Cliente *")}</Label>
@@ -2030,7 +2031,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                     «Lavori che ti passa» sulla sua scheda. Non si blocca (un
                     committente puo' anche comprarti qualcosa), ma si dice. */}
                 {idCommittenti.has(customerId || "") && (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
+                  <div className="rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2 text-xs text-orange-900 dark:text-orange-200">
                     {conElementi(t("Questo è un {committente}: un'impresa che ti passa lavori. Se il lavoro te lo passa lui, aprilo come {link}: avrà il suo listino, il rendiconto e la fattura col loro numero d'ordine. Da qui nasce una commessa normale, senza niente di tutto questo."), {
                       committente: <strong>{t("committente")}</strong>,
                       link: (
@@ -2074,7 +2075,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                       id="description"
                       {...field}
                       placeholder={t("Descrivi il lavoro da eseguire...")}
-                      rows={4}
+                      rows={3}
                       maxLength={1000}
                     />
                     {errors.description && (
@@ -2084,6 +2085,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                 )}
               />
 
+              {/* Nascono già compilati: si guardano, di solito non si toccano. */}
+              <div className="space-y-4 border-t border-slate-100 pt-4 dark:border-border">
               {/* La fase locale non viene mai usata come FK dello stato principale. */}
               <StatoPipelineIniziale
                 pipeline={pipelineCommessa.pipeline}
@@ -2105,6 +2108,32 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               />
               {(errors.pipeline_stage_id||errors.status_id)&&<p role="alert" className="text-sm text-destructive">{errors.pipeline_stage_id?.message||errors.status_id?.message}</p>}
 
+                <div className="grid items-start gap-4 sm:grid-cols-2">
+              {/* Order Code */}
+              <Controller
+                control={control}
+                name="order_code"
+                render={({ field }) => (
+                  <div className="space-y-2">
+                    <Label htmlFor="orderCode">{t("Codice Commessa")}</Label>
+                    <Input
+                      id="orderCode"
+                      {...field}
+                      placeholder={suggestedOrderCode || t("es. O-0001")}
+                      maxLength={50}
+                    />
+                  </div>
+                )}
+              />
+              {/* Assigned To Select */}
+              <AssignedToSelect
+                value={assignedTo || ""}
+                onChange={(val) => setValue("assigned_to", val)}
+                disabled={onlyAssigned}
+              />
+                </div>
+              </div>
+
               {/* Internal Notes */}
               <Controller
                 control={control}
@@ -2116,18 +2145,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                       id="notes"
                       {...field}
                       placeholder={t("Note visibili solo all'azienda...")}
-                      rows={3}
+                      rows={2}
                       maxLength={20000}
                     />
                   </div>
                 )}
-              />
-
-              {/* Assigned To Select */}
-              <AssignedToSelect
-                value={assignedTo || ""}
-                onChange={(val) => setValue("assigned_to", val)}
-                disabled={onlyAssigned}
               />
 
               {/* Li usano in pochi (3, 0 e 1 commessa su 115): chiusi, si aprono da soli se c'è un valore. */}
@@ -2248,7 +2270,12 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           </div>
         </div>
 
-        {/* Customer Dates Card */}
+        {/* Fin qui serve per creare la commessa; da qui in giù si può completare anche dopo. */}
+        <div className="flex items-center gap-3 pt-1 text-sm">
+          <span className="font-semibold text-foreground">{t("Facoltativo")}</span>
+          <span className="text-muted-foreground max-sm:hidden">{t("Lo puoi completare anche dopo, dalla commessa.")}</span>
+          <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        </div>
         <SezioneRiferimentiPa
           clientePa={clientePa}
           attivo={riferimentiPaAttivi}
@@ -2271,18 +2298,18 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             erroreFine={errors.work_end_date?.message}
           />
           {/* Fasi di lavoro: facoltative, di partenza quelle scelte dall'azienda nelle Impostazioni. */}
-          {fasiDalModello && <div className="min-w-0 border-t border-slate-100 pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-            <div className="max-w-md"><FasiDiPartenzaSelect offerti={fasiDiPartenza.offerti} valore={fasiDiPartenza.scelta} dalContratto={fasiDalContrattoAttive && fasiPersonalizzate !== null} onChange={(id) => { fasiDiPartenza.scegli(id); setFasiPersonalizzate(null); setFasiDalContrattoAttive(false); }} /></div>
+          {fasiDalModello && <div className="min-w-0 border-t border-slate-100 pt-4 dark:border-border lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+            <div><FasiDiPartenzaSelect offerti={fasiDiPartenza.offerti} valore={fasiDiPartenza.scelta} dalContratto={fasiDalContrattoAttive && fasiPersonalizzate !== null} onChange={(id) => { fasiDiPartenza.scegli(id); setFasiPersonalizzate(null); setFasiDalContrattoAttive(false); }} /></div>
             <AnteprimaFasiCommessa modello={fasiDiPartenza.modello} fasi={fasiDaCreare} personalizzate={fasiPersonalizzate !== null} onChange={setFasiPersonalizzate} onRipristina={() => { setFasiPersonalizzate(null); setFasiDalContrattoAttive(false); }} piano={pianoFasi} dalContratto={fasiDalContrattoAttive && fasiPersonalizzate !== null} />
           </div>}
           </div>
         </QuoteCard>
 
         {/* Order Items */}
-        {quotePrefill && quotePrefill.workLines.length > 0 && <div className="mb-4 rounded-lg border bg-muted/20 p-4 text-sm"><strong>{t("{n} lavorazioni dal preventivo", { n: quotePrefill.workLines.length })}</strong><p className="mt-1 text-muted-foreground">{inizioLavori ? t("Verranno create come fasi in Cantiere, una dopo l'altra dall'inizio dei lavori. Qui sotto trovi soltanto i materiali; il totale contrattuale resta quello del preventivo.") : t("Verranno create come fasi in Cantiere. Qui sotto trovi soltanto i materiali; il totale contrattuale resta quello del preventivo.")}</p><ul className="mt-2 list-inside list-disc">{quotePrefill.workLines.map((r,i)=><li key={i}>{r.name}</li>)}</ul></div>}
+        {quotePrefill && quotePrefill.workLines.length > 0 && <div className="rounded-2xl border bg-card px-4 py-3 text-sm shadow-sm sm:px-6"><strong>{t("{n} lavorazioni dal preventivo", { n: quotePrefill.workLines.length })}</strong><p className="mt-1 text-muted-foreground">{inizioLavori ? t("Verranno create come fasi in Cantiere, una dopo l'altra dall'inizio dei lavori. Qui sotto trovi soltanto i materiali; il totale contrattuale resta quello del preventivo.") : t("Verranno create come fasi in Cantiere. Qui sotto trovi soltanto i materiali; il totale contrattuale resta quello del preventivo.")}</p><ul className="mt-2 list-inside list-disc">{quotePrefill.workLines.map((r,i)=><li key={i}>{r.name}</li>)}</ul></div>}
         {computoDaCollegare ? (
-          <p className="mb-3 flex items-center justify-between gap-2 rounded-md border border-violet-200 bg-violet-50/60 px-3 py-2 text-sm">
-            <span className="min-w-0"><Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-violet-700" aria-hidden />
+          <p className="flex items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-3 text-sm shadow-sm sm:px-6">
+            <span className="min-w-0"><Sparkles className="mr-1.5 inline h-3.5 w-3.5 text-orange-600" aria-hidden />
               {t("Materiali da ordinare dal {nome}: appena la commessa è creata li genero, fase per fase, e l'AI propone quelli delle voci che le regole non riconoscono. Li rivedi prima di salvarli.", { nome: computoDaCollegare.nome })}</span>
             <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => { materialiAITolti.current = true; setComputoDaCollegare(null); }}>{t("Togli")}</Button>
           </p>

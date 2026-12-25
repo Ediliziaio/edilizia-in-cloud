@@ -557,7 +557,7 @@ function ContenutoRiepilogo({
     {!!fatturaId && !(confronto && permessi.canViewCosts && f) && !modificaQuote && !rataScelta && !vistaCompleta && <Radice open onOpenChange={(o) => { if (!o) chiudiRiepilogo(); }}>
       <Contenuto
         {...(isMobile ? { side: "bottom" as const } : { onOpenAutoFocus: (e: Event) => e.preventDefault() })}
-        className={`commessa-modal-layout ricevuta-riepilogo ${isMobile ? "max-h-[94dvh] rounded-t-2xl px-4 pb-4" : "max-h-[92dvh]"} [&_dl_a]:min-h-0 [&_dl_a]:min-w-0`}
+        className={`commessa-modal-layout ricevuta-riepilogo ${isMobile ? "max-h-[94dvh] rounded-t-2xl px-4 pb-4" : "max-h-[92dvh]"} outline-none [&_dl_a]:min-h-0 [&_dl_a]:min-w-0`}
       >
         <SheetHeader data-ui="dialog-header" className="ricevuta-testata text-left space-y-2">
           {navigazione && <div className="flex items-center gap-2 text-xs">
@@ -631,7 +631,7 @@ function ContenutoRiepilogo({
             )}
 
             {anomalie.length > 0 && (
-              <section className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+              <section className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-300">
                 <p className="flex items-center gap-1.5 font-medium"><AlertTriangle className="h-4 w-4" /> {t("Da controllare")}</p>
                 <ul className="mt-1 list-disc pl-5">{anomalie.map((a) => <li key={a}>{a}</li>)}</ul>
               </section>
@@ -817,7 +817,7 @@ function ContenutoRiepilogo({
               {saldoFattura && saldoFattura.dovuto != null && saldoFattura.pagato != null && saldoFattura.residuo != null && <ExpensePaymentSummary totale={Number(saldoFattura.dovuto)} pagato={Number(saldoFattura.pagato)} residuo={Number(saldoFattura.residuo)} />}
               {saldiFattura.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void saldiFattura.refetch()}>{t("Riprova")}</Button></p>}
               {pagamentoCosto.isError && <p role="alert" className="text-xs text-destructive">{t("Pagamenti non disponibili.")} <Button variant="link" size="sm" onClick={() => void pagamentoCosto.refetch()}>{t("Riprova")}</Button></p>}
-              {statoPagamento?.da_verificare && <p role="status" className="text-xs text-amber-800">{t("Ci sono registrazioni storiche da confrontare prima di aggiungere un pagamento.")}</p>}
+              {statoPagamento?.da_verificare && <p role="status" className="text-xs text-orange-700 dark:text-orange-300">{t("Ci sono registrazioni storiche da confrontare prima di aggiungere un pagamento.")}</p>}
               <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
                 {!nonSiPaga(String(f.tipo_documento ?? "")) && <>
                   <dt className="text-muted-foreground">{scadenze.length > 1 && !saldata ? t("Prossima scadenza") : t("Scadenza pagamento")}</dt>
@@ -825,7 +825,7 @@ function ContenutoRiepilogo({
                     <strong>{formatDateShort(scadenza.data)}</strong>
                     {scadenza.importo != null && ` · ${formatCurrency(scadenza.importo)}`}
                     {scadenza.metodo && ` · ${/^(riba|ri\.ba\.?)$/i.test(scadenza.metodo) ? "Ri.Ba." : scadenza.metodo}`}
-                  </span> : <span className="text-amber-800 dark:text-amber-300">{t("Non indicata")}</span>}
+                  </span> : <span className="text-orange-700 dark:text-orange-300">{t("Non indicata")}</span>}
                     {/* Il documento non sempre la dice: qui si mette a mano (30/11/2026). Con più rate
                         si cambia quella giusta dall'elenco delle rate, qui sotto. */}
                     {puoCambiareScadenza && scadenze.length <= 1 && !saldata &&
@@ -835,17 +835,17 @@ function ContenutoRiepilogo({
                 <dt className="text-muted-foreground">{t("Pagamento")}</dt>
                 <dd>
                   {!(statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il)) && <span>{t(statoPagamentoTesto)}</span>}
-                  {conflittoSaldo && <span role="alert" className="block text-amber-800">{t("La data di saldo registrata non coincide con le rate o il residuo. Verifica le prove prima di pagare di nuovo.")}</span>}
+                  {conflittoSaldo && <span role="alert" className="block text-orange-700 dark:text-orange-300">{t("La data di saldo registrata non coincide con le rate o il residuo. Verifica le prove prima di pagare di nuovo.")}</span>}
                   {statoPagamentoTesto === "Pagata" && (saldoFattura?.data_saldo || saldoFattura?.pagata_il) && <span className="ml-2 text-xs text-muted-foreground">{t("Pagata il {data}", { data: formatDateShort(String(saldoFattura.data_saldo || saldoFattura.pagata_il)) })}</span>}
                   {puoTogliereSaldo && <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="text-xs text-amber-800 dark:text-amber-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
+                    <span className="text-xs text-orange-700 dark:text-orange-300">{t("Risulta pagata, ma nessun pagamento è registrato.")}</span>
                     {companyId && <AbbinaPagamentoSegnato companyId={companyId} fatturaId={String(f.id)} numero={String(f.numero_fattura ?? "")} />}
                     <TogliSaldoRicevuta id={String(f.id)} numero={String(f.numero_fattura ?? "")} tipo={String(f.tipo_documento ?? "")} />
                   </div>}
                   {!nonSiPaga(String(f.tipo_documento ?? "")) && rateRegistrate.length > 0 && <div className="space-y-1">
                     {!saldoFattura && <div className="font-medium">{t("Residuo fattura")} · {t("Da verificare")}</div>}
                     {!saldata && rateNonSaldate.map(r => <div key={r.id || r.numero} className="flex flex-wrap items-center gap-2 text-xs">
-                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : <span className="text-amber-800 dark:text-amber-300">{t("senza scadenza")}</span>}{r.importo != null && ` · ${formatCurrency(r.importo)}`}</span>
+                      <span>{t("Rata {numero}", { numero: String(r.numero ?? "") })} · {r.scadenza ? formatDateShort(r.scadenza) : <span className="text-orange-700 dark:text-orange-300">{t("senza scadenza")}</span>}{r.importo != null && ` · ${formatCurrency(r.importo)}`}</span>
                       {puoCambiareScadenza && <ScadenzaAMano fatturaId={String(f.id)} rata={Number(r.numero)} scadenza={r.scadenza} />}
                       {r.stato === "da_bloccare" && <span className="text-muted-foreground">{t("Da bloccare")}</span>}
                       {r.stato === "richiamata" && <span className="text-muted-foreground">{t("Richiamata")}</span>}
@@ -889,7 +889,7 @@ function ContenutoRiepilogo({
                   {p.cassa ? <p className="flex justify-between text-muted-foreground"><span>{t("Cassa previdenziale (nell'imponibile)")}</span><span className="tabular-nums">{formatCurrency(p.cassa)}</span></p> : null}
                   {p.bollo ? <p className="flex justify-between text-muted-foreground"><span>{t("Bollo")}</span><span className="tabular-nums">{formatCurrency(p.bollo)}</span></p> : null}
                   {p.ritenuta ? (
-                    <p className="flex justify-between text-amber-800">
+                    <p className="flex justify-between text-orange-700 dark:text-orange-300">
                       <span>{p.ritenuta.aliquota
                         ? t("Ritenuta d'acconto {aliquota}%: la versi tu con F24 (1040) il 16 del mese dopo il pagamento", { aliquota: p.ritenuta.aliquota.toLocaleString(intlCampo()) })
                         : t("Ritenuta d'acconto: la versi tu con F24 (1040) il 16 del mese dopo il pagamento")}</span>
@@ -897,7 +897,7 @@ function ContenutoRiepilogo({
                     </p>
                   ) : null}
                   {p.garanzia ? (
-                    <p className="flex justify-between text-amber-800"><span>{t("Trattenuta a garanzia: si paga allo svincolo")}</span><span className="tabular-nums">{formatCurrency(p.garanzia)}</span></p>
+                    <p className="flex justify-between text-orange-700 dark:text-orange-300"><span>{t("Trattenuta a garanzia: si paga allo svincolo")}</span><span className="tabular-nums">{formatCurrency(p.garanzia)}</span></p>
                   ) : null}
                   {p.netto != null && (p.ritenuta || p.rate.length > 1) ? (
                     <p className="flex justify-between border-t pt-1 font-semibold"><span>{t("Da pagare al fornitore")}</span><span className="tabular-nums">{formatCurrency(p.netto)}</span></p>
@@ -1040,7 +1040,7 @@ function ContenutoRiepilogo({
           </Button>}
 
           <Button variant="outline" onClick={chiudiRiepilogo}>{t("Chiudi riepilogo")}</Button>
-          {!isLoading && d && f && (siPagaNelPannello ? <Button disabled={perPagare.isPending} onClick={pagaFattura}>{d.costo ? t("Pagamenti e residuo") : t("Contabilizza e apri il pannello")}</Button> : <PagamentoRicevutaCella forma="pulsante" id={String(f.id)} numero={String(f.numero_fattura??'')} tipo={String(f.tipo_documento??'')} pagataIl={f.pagata_il?String(f.pagata_il):null} />)}
+          {!isLoading && d && f && (siPagaNelPannello ? <Button className="max-sm:order-first max-sm:!basis-full" disabled={perPagare.isPending} onClick={pagaFattura}>{d.costo ? t("Pagamenti e residuo") : t("Contabilizza e apri il pannello")}</Button> : <PagamentoRicevutaCella forma="pulsante" id={String(f.id)} numero={String(f.numero_fattura??'')} tipo={String(f.tipo_documento??'')} pagataIl={f.pagata_il?String(f.pagata_il):null} />)}
         </DialogFooter>
       </Contenuto>
     </Radice>}

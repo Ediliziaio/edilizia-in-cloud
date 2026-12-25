@@ -4,7 +4,7 @@ const riga = (q=3, rate=22): RigaPreparazione => nuovaRigaPreparazione({name:"Pr
 const prezzo = (r: RigaPreparazione, valore:string, modo:"unitario"|"totale"="unitario",ivato=false):RigaPreparazione => ({...r,prezzo:{versione:1,modo,ivato,valore}});
 it("mostra la fonte DDT o fattura anche per gli articoli preparati prima della consegna",()=>{
  expect(fontePrezzoArticolo({prezzo_fonte:'fattura'})).toBe('Fattura ricevuta');
- expect(fontePrezzoArticolo({prezzo_fonte:'ddt',stock_item_id:'origine-magazzino'})).toBe('DDT confermato');
+ expect(fontePrezzoArticolo({prezzo_fonte:'ddt',stock_item_id:'origine-magazzino'})).toBe('Bolla confermata');
 });
 it("unitario e totale riga hanno comportamenti distinti al cambio quantità",()=>{
  const u=prezzo(riga(),"10"), t=prezzo(riga(),"30","totale");

@@ -425,17 +425,27 @@ Deno.serve(conMetriche("gdpr-compliance", async (req) => {
 
         const [company, users, orders, customers] = await Promise.all([
           admin.from("companies").select("*").eq("id", company_id).single(),
-          admin.from("profiles").select("id,full_name,email,created_at").eq("company_id", company_id),
-          admin.from("orders").select("id,created_at,total_amount,status").eq("company_id", company_id).limit(1000),
-          admin.from("customers").select("id,name,email,phone,created_at").eq("company_id", company_id).limit(500),
+          admin.from("profiles").select("id,first_name,last_name,email,created_at").eq("company_id", company_id),
+          admin.from("orders").select("id", { count: "exact", head: true }).eq("company_id", company_id),
+          // I clienti sono profili col ruolo «customer»: una tabella customers non esiste.
+          admin.from("profiles").select("id, user_roles!inner(role)", { count: "exact", head: true })
+            .eq("company_id", company_id).eq("user_roles.role", "customer"),
         ]);
+        // Un export GDPR con i dati mancanti sembrerebbe completo: meglio nessun export.
+        const lettureFallite = [company, users, orders, customers].flatMap((r) => r.error ? [r.error.message] : []);
+        if (lettureFallite.length) throw new Error(`Export non completo: ${lettureFallite.join("; ")}`);
 
         const exportData = {
           export_date: new Date().toISOString(),
           company: company.data,
-          users: users.data ?? [],
-          orders_count: orders.data?.length ?? 0,
-          customers_count: customers.data?.length ?? 0,
+          users: (users.data ?? []).map((u) => ({
+            id: u.id,
+            full_name: [u.first_name, u.last_name].filter(Boolean).join(" ") || null,
+            email: u.email,
+            created_at: u.created_at,
+          })),
+          orders_count: orders.count ?? 0,
+          customers_count: customers.count ?? 0,
           note: "Export GDPR generato da SuperAdmin AEDIX",
         };
 

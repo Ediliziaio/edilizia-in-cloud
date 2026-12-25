@@ -1,90 +1,129 @@
 /**
- * La colonna destra delle schede cliente e committente: una striscia di icone
- * sempre visibile e, accanto, il pannello della sezione scelta.
- * Il contenuto lo decide la pagina; qui ci sono solo la forma e l'apertura.
+ * La colonna destra delle schede cliente e committente: le sezioni col loro nome e il numero,
+ * sempre in vista, e sotto la sezione scelta.
+ * Da telefono e tablet è lo stesso pannello, a tutta larghezza sopra il diario.
+ * Il contenuto lo decide la pagina; qui ci sono solo la forma e la scelta.
  */
-import { useId, useRef, type ReactNode } from "react";
-import { X as XIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import type { ReactNode } from "react";
+import { PanelRightClose, PanelRightOpen, type LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface SezioneLaterale {
   key: string;
-  icon: React.ComponentType<{ className?: string }>;
   label: string;
-  /** Il numero fra parentesi nel titolo; senza, niente parentesi. */
+  /** Il nome breve scritto sul pulsante; quello intero resta per chi legge lo schermo. */
+  corto?: string;
+  /** Il segno nella striscia, quando la colonna è chiusa. */
+  icona?: LucideIcon;
+  /** Il numero accanto al nome; senza, solo il nome. */
   conteggio?: number;
-  /** Per i contenuti che in 340 px non stanno: si allarga dove c'è spazio. */
-  larga?: boolean;
+}
+
+/** La sezione dell'anagrafica, uguale nelle due schede. */
+export const SEZIONE_ANAGRAFICA = "anagrafica";
+
+/** La colonna destra chiusa: una striscia di icone, ognuna riapre la colonna sulla sua sezione. */
+export function StrisciaSezioni({ sezioni, onApri, onScegli }: { sezioni: SezioneLaterale[]; onApri: () => void; onScegli: (key: string) => void }) {
+  const t = useT();
+  const bottone = "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <nav aria-label={t("Sezioni")} className="flex w-11 shrink-0 flex-col items-center gap-0.5 overflow-y-auto rounded-xl border bg-card py-1.5 scrollbar-hide">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" aria-label={t("Apri la colonna")} onClick={onApri} className={bottone}><PanelRightOpen className="h-4 w-4" /></button>
+        </TooltipTrigger>
+        <TooltipContent side="left">{t("Apri la colonna")}</TooltipContent>
+      </Tooltip>
+      <span className="my-1 h-px w-6 shrink-0 bg-border" aria-hidden="true" />
+      {sezioni.map((s) => {
+        const Icona = s.icona;
+        return (
+          <Tooltip key={s.key}>
+            <TooltipTrigger asChild>
+              <button type="button" aria-label={t(s.label)} onClick={() => onScegli(s.key)} className={bottone}>
+                {Icona ? <Icona className="h-4 w-4" /> : <span className="text-[10px] font-medium">{t(s.corto ?? s.label).slice(0, 2)}</span>}
+                {!!s.conteggio && <span className="absolute right-0 top-0 rounded bg-card px-0.5 text-[10px] font-semibold leading-3 tabular-nums text-foreground">{s.conteggio}</span>}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="left">{t(s.label)}{s.conteggio ? ` · ${s.conteggio}` : ""}</TooltipContent>
+          </Tooltip>
+        );
+      })}
+    </nav>
+  );
 }
 
 export function PannelloLateraleScheda({
+  id,
   sezioni,
   attiva,
   onCambia,
+  largo,
+  fissa,
+  onChiudi,
   children,
 }: {
+  id?: string;
   sezioni: SezioneLaterale[];
-  attiva: string | null;
-  onCambia: (key: string | null) => void;
-  /** Il contenuto della sezione attiva. */
+  attiva: string;
+  onCambia: (key: string) => void;
+  /** Prende tutto lo spazio che resta, invece della larghezza di una colonna. */
+  largo?: boolean;
+  /** Una sezione che resta montata anche quando se ne guarda un'altra: quello che si sta scrivendo non si perde. */
+  fissa?: { key: string; contenuto: ReactNode; /** Riempie il pannello e scorre da sé. */ pieno?: boolean };
+  /** Presente dove la colonna si può chiudere per allargare quella in mezzo. */
+  onChiudi?: () => void;
+  /** Il contenuto della sezione attiva, quando non è quella fissa. */
   children: ReactNode;
 }) {
   const t = useT();
   const sezione = sezioni.find((s) => s.key === attiva);
-  const panelId = useId();
-  const activeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const suFissa = !!fissa && attiva === fissa.key;
   return (
-    <div className="hidden lg:flex shrink-0">
-      {attiva && (
-        <div id={panelId} role="region" aria-labelledby={`${panelId}-titolo`} className={cn(
-          "w-[340px] rounded-2xl border bg-card shadow-sm flex flex-col overflow-hidden mr-2",
-          sezione?.larga && "xl:w-[420px] 2xl:w-[560px]",
-        )}>
-          <div className="flex items-center justify-between px-3 py-2 border-b">
-            <h3 id={`${panelId}-titolo`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              {sezione ? t(sezione.label) : t("Pannello")}
-              {sezione?.conteggio !== undefined && (
-                <span className="text-[10px] tabular-nums text-muted-foreground/70">({sezione.conteggio})</span>
-              )}
-            </h3>
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-6 md:w-6" onClick={() => { activeButtonRef.current?.focus(); onCambia(null); }} aria-label={t("Chiudi pannello")}>
-              <XIcon className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-2">{children}</div>
-        </div>
-      )}
-
-      <div className="w-10 rounded-2xl border bg-muted/30 flex flex-col items-center py-2 gap-1 shrink-0">
+    <section
+      id={id}
+      aria-label={sezione ? t(sezione.label) : t("Pannello")}
+      className={cn("flex min-w-0 scroll-mt-16 flex-col overflow-hidden rounded-xl border bg-card lg:min-h-0", largo ? "lg:flex-1" : "lg:w-[25rem] lg:shrink-0 2xl:w-[32rem]")}
+    >
+      <h3 className="sr-only">{sezione ? t(sezione.label) : t("Pannello")}</h3>
+      {/* Da telefono una riga sola che scorre; da computer vanno a capo, così si leggono tutte. */}
+      <div className="flex shrink-0 items-start border-b">
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto p-1.5 scrollbar-hide lg:flex-wrap lg:overflow-visible">
         {sezioni.map((s) => {
-          const Icon = s.icon;
           const accesa = attiva === s.key;
           return (
-            <Tooltip key={s.key}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  ref={accesa ? activeButtonRef : undefined}
-                  aria-expanded={accesa}
-                  aria-controls={accesa ? panelId : undefined}
-                  className={cn(
-                    "h-8 w-8 rounded flex items-center justify-center transition-colors",
-                    accesa ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                  onClick={() => onCambia(accesa ? null : s.key)}
-                  aria-label={t(s.label)}
-                >
-                  <Icon className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="left">{t(s.label)}</TooltipContent>
-            </Tooltip>
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={accesa}
+              aria-label={t(s.label)}
+              onClick={() => onCambia(s.key)}
+              className={cn(
+                "inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-7",
+                accesa ? "bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {t(s.corto ?? s.label)}
+              {!!s.conteggio && <span className="tabular-nums opacity-70">{s.conteggio}</span>}
+            </button>
           );
         })}
       </div>
-    </div>
+      {onChiudi && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" aria-label={t("Chiudi la colonna")} onClick={onChiudi} className="m-1.5 ml-0 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><PanelRightClose className="h-4 w-4" /></button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{t("Chiudi la colonna")}</TooltipContent>
+        </Tooltip>
+      )}
+      </div>
+      {fissa && (
+        <div className={cn(!suFissa && "hidden", suFissa && (fissa.pieno ? "flex min-h-0 flex-1 flex-col" : "space-y-3 p-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"))}>{fissa.contenuto}</div>
+      )}
+      {!suFissa && <div className="p-2 [&_[role=tabpanel]]:mt-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{children}</div>}
+    </section>
   );
 }

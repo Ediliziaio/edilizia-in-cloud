@@ -1112,7 +1112,7 @@ export default function GeneraMaterialiDialog({ orderId, orderCode, computoInizi
             </label>
           )}
           </div>
-          {bozzaVoce && <button type="button" className="text-xs font-medium text-orange-800 underline" onClick={() => setPasso("voci")}>{tr("Modifica della voce da salvare o annullare")}</button>}
+          {bozzaVoce && <button type="button" className="text-xs font-medium segno-avviso text-orange-800 underline" onClick={() => setPasso("voci")}>{tr("Modifica della voce da salvare o annullare")}</button>}
           <div style={{ flex: "none" }} className="flex shrink-0 gap-2 max-sm:w-full max-sm:flex-wrap max-sm:justify-end">
             <Button variant="ghost" size="sm" onClick={() => { if (bozzaVoce) { setPasso("voci"); toast.info(tr("Salva o annulla la modifica della voce.")); } else onOpenChange(false); }}>{tr("Chiudi")}</Button>
             {passoDopo && (

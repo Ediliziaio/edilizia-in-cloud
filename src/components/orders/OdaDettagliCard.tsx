@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DestinazioneDocumento } from "@/components/documentiOperativi/DestinazioneDocumento";
-import { CLAUSOLE_INVERSIONE, type ClausolaInversione, type DocumentoOperativo, dataIt, testoInversioneContabile } from "@/lib/documentiOperativi/modello";
+import { CLAUSOLE_INVERSIONE, type ClausolaInversione, type DocumentoOperativo, testoInversioneContabile } from "@/lib/documentiOperativi/modello";
 import { TERMINI_PRESET } from "@/lib/terminiPagamento";
 import { isValidEmail } from "@/lib/email/preferencesValidators";
 import type { TablesUpdate } from "@/integrations/supabase/types";
@@ -17,8 +17,8 @@ import { Dialog, DialogHeader, DialogTitle, DialogDescription } from "@/componen
 import { DialogContentOperativo } from "./generali/design/ContestoOperativo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function OdaDettagliCard({documento,orderId,internalNotes,condizioniFornitore,paymentMethod,canEdit,aliquotaFornitore,onImpostaIvaRighe,onSave,onEditingChange}: {
-  documento:DocumentoOperativo; orderId:string | null; internalNotes:string | null; condizioniFornitore:string;
+export function OdaDettagliCard({documento,fornitore,orderId,internalNotes,condizioniFornitore,paymentMethod,canEdit,aliquotaFornitore,onImpostaIvaRighe,onSave,onEditingChange}: {
+  documento:DocumentoOperativo; /** Il fornitore già scritto nella pagina: il destinatario si ripete solo se è un altro. */ fornitore?:{nome?:string | null;email?:string | null}; orderId:string | null; internalNotes:string | null; condizioniFornitore:string;
   paymentMethod?:string | null; canEdit:boolean; aliquotaFornitore?:number | null; onImpostaIvaRighe?:(aliquota:number)=>Promise<unknown>; onSave:(patch:TablesUpdate<"purchase_orders">)=>Promise<unknown>; onEditingChange?:(editing:boolean)=>void;
 }) {
   const t = useT();
@@ -35,8 +35,8 @@ export function OdaDettagliCard({documento,orderId,internalNotes,condizioniForni
         {dato(t("Metodo di pagamento"),t(etichettaPagamentoFornitore(paymentMethod ?? null)))}
         {dato(t("Tipo documento"),documento.tipo === "servizi" ? t("Ordine di servizi e lavori") : t("Ordine materiali"))}
         {documento.inversioneContabile && dato("IVA",testoInversioneContabile(documento))}
-        {dato(t("Data emissione"),dataIt(documento.data))}{dato(t("Consegna prevista"),dataIt(documento.consegna))}
-        {dato(t("Destinatario"),documento.destinatario.nome)}{dato(t("Email destinatario"),documento.destinatario.email)}{dato(t("Nostro codice cliente"),documento.codiceCliente)}
+        {/* Date e fornitore sono già in «Info ordine» e nel riquadro del fornitore: qui solo un destinatario diverso. */}
+        {documento.destinatario.nome !== fornitore?.nome && dato(t("Destinatario"),documento.destinatario.nome)}{documento.destinatario.email !== fornitore?.email && dato(t("Email destinatario"),documento.destinatario.email)}{dato(t("Nostro codice cliente"),documento.codiceCliente)}
         {dato(t("Referente fornitore"),[documento.referente,documento.referenteEmail,documento.referenteTelefono].filter(Boolean).join("\n"))}
         {dato(t("Riferimento preventivo / documento"),documento.riferimento)}
         {dato(t("Consegna / ritiro"),({cantiere:t("Cantiere della commessa"),magazzino:t("Nostro magazzino"),ritiro:t("Ritiro dal fornitore"),altro:t("Altro indirizzo")})[documento.destinazioneTipo || "altro"])}

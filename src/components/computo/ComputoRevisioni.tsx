@@ -75,7 +75,7 @@ export default function ComputoRevisioni({ bozza, open, onOpenChange, onChange }
               const cosa = d.tipo === "aggiunta" ? "aggiunta" : d.tipo === "tolta" ? "tolta" : d.cosa.map(c => c === "quantità" ? `quantità ${d.prima.quantita ?? "-"} → ${d.dopo.quantita ?? "-"}` : c === "prezzo" ? `prezzo ${d.prima.prezzo == null ? "-" : formatEuro(d.prima.prezzo)} → ${d.dopo.prezzo == null ? "-" : formatEuro(d.dopo.prezzo)}` : c).join(", ");
               return <tr key={`${v.id}-${k}`} className="border-t align-top">
                 <td className="py-1.5 pr-2">{v.descrizione}</td>
-                <td className={`py-1.5 pr-2 text-xs ${d.tipo === "aggiunta" ? "text-emerald-700" : d.tipo === "tolta" ? "text-red-700" : "text-amber-800"}`}>{cosa}</td>
+                <td className={`py-1.5 pr-2 text-xs ${d.tipo === "aggiunta" ? "text-emerald-700" : d.tipo === "tolta" ? "text-red-700" : "text-allerta-800"}`}>{cosa}</td>
                 <td className="py-1.5 text-right tabular-nums">{segno(d.delta)}</td>
               </tr>;
             })}</tbody>

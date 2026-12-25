@@ -5,6 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import {
   Link,
   useLocation,
+  useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
@@ -51,16 +52,21 @@ import { RenderCrmSummaryCard } from "./RenderCrmSummaryCard";
 import { RenderPdfDownloadButton } from "./RenderPdfDownloadButton";
 import type { RenderComparisonTarget } from "./RenderComparisonDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { MandaRenderMobile } from "./MandaRenderMobile";
 
 const Comparison = lazy(() => import("./RenderComparisonDialog"));
 
 export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const { effectiveCompany } = useAuth();
   const company = effectiveCompany?.id;
   const permissions = usePermissions();
   const location = useLocation();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [comparing, setComparing] = useState<RenderComparisonTarget[] | null>(
     null,
@@ -238,8 +244,14 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
   };
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-5 pb-8">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto max-w-[1600px] space-y-5 pb-8 max-md:space-y-3">
+      {telefono ? <>
+        <TestataScheda titolo={titleUi} indietro={{ etichetta: t("Torna alla galleria"), onClick: () => navigate(back) }} />
+        <p className="text-[13px] text-muted-foreground">
+          {formatRenderDate(session.created_at)} · {renderStatusLabel(session.status)}
+          {session.results.length > 1 ? ` · ${t("immagine {imageIndex} di {n}", { imageIndex: imageIndex + 1, n: session.results.length })}` : ""}
+        </p>
+      </> : <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <Button asChild variant="outline" size="icon" className="shrink-0">
             <Link to={back} aria-label={t("Torna alla galleria {moduleName} con i filtri", { moduleName: spec.moduleName.toLowerCase() })}>
@@ -264,7 +276,7 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
           <StatusIcon className="h-3.5 w-3.5" />
           {renderStatusLabel(session.status)}
         </Badge>
-      </header>
+      </header>}
 
       {session.status==="completed"&&result&&(
         <div role="status" className={"rounded-xl border px-4 py-3 text-sm "+(session.verdict==="verified"?"border-emerald-300 bg-emerald-50 text-emerald-950":session.verdict==="review"?"border-amber-300 bg-amber-50 text-amber-950":"bg-muted/40")}>
@@ -279,7 +291,7 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
       const status=session.checks?.[k]
       return <div key={k} className="flex items-center justify-between gap-2 border-t py-2"><dt>{criteria[k]}</dt><dd className={status==="review"?"font-semibold text-amber-800":status==="ok"?"text-emerald-700":"text-muted-foreground"}>{status==="review"?"Da rivedere":status==="ok"?"Conforme":"Non verificato"}</dd></div>
       })}</dl></details>}
-      {result && session.evidence && <div className="flex flex-wrap gap-3 rounded-lg border p-3 text-xs">
+      {result && session.evidence && <div className={"flex flex-wrap gap-3 rounded-lg border p-3 text-xs"+(session.evidence.products===session.evidence.requested||!session.evidence.requested?" max-md:hidden":"")}>
         <span>Elaborazione · {Math.round(session.evidence.durationMs/1000)} s</span>
         <span>Immagini di riferimento caricate · {session.evidence.references}</span>
         {!!session.evidence.requested && <span className={session.evidence.products!==session.evidence.requested?"font-semibold text-amber-800":""}>
@@ -336,11 +348,13 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
                 beforeLabel={sourceLabelUi}
                 title={titleUi}
               />
+              {telefono && <MandaRenderMobile resultUrl={result} nomeFile={`render-${moduleId}`} className="h-12 w-full text-base" />}
               <RenderProposals key={session.id+"-"+imageIndex} before={original.data} current={result} sessions={[session,...related]}/>
               {original.data && <RenderMask key={session.id+"-"+imageIndex} source={original.data} result={result} zones={session.config.zone_foto}/>}
-              <div className="flex flex-wrap gap-2 rounded-xl border bg-card p-3">
+              <div className="flex flex-wrap gap-2 rounded-xl border bg-card p-3 max-md:grid max-md:grid-cols-2 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:[&_button]:h-11">
                 <Button
                   size="sm"
+                  variant={telefono ? "outline" : "default"}
                   onClick={() => void download()}
                   disabled={downloading}
                 >
@@ -383,14 +397,15 @@ export function RenderSessionDetailPage({ moduleId }: { moduleId: string }) {
                     })),
                   ]}
                 />
-                <Button
+                {/* Da telefono si manda l'immagine vera, dal pulsante grande: qui partirebbe solo un link. */}
+                {!telefono && <Button
                   variant="outline"
                   size="sm"
                   onClick={() => void share()}
                 >
                   <Share2 className="mr-1.5 h-4 w-4" />
                   {t("Condividi")}
-                </Button>
+                </Button>}
               </div>
             </>
           ) : original.data ? (

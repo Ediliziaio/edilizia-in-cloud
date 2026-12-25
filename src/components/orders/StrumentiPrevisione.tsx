@@ -16,77 +16,12 @@ const pct = (n: number | null, base: number | null) =>
 export type IndicatoriCommessa = {
   avanzamento?: number | null;
   cassa?: TotaliQuadro | null;
+  /** Gli stessi incassi di «Fatture e incassi», IVA inclusa; assenti se sono da riconciliare. */
+  incassi?: { incassato: number; manca: number; a: string } | null;
   fatturato?: number | null;
   budgetIncompleto: boolean;
   consegneAperte: boolean;
 };
-
-export function Indicatori({
-  p,
-  dati,
-  apri,
-}: {
-  p: PrevisioneAFinire;
-  dati: IndicatoriCommessa;
-  apri: (key: string) => void;
-}) {
-  const q = dati.cassa;
-  const elenco = [
-    ["Contratto aggiornato", euro(p.ricavi.finale), "totale-ricavi"],
-    ["Avanzamento lavori", pct(dati.avanzamento ?? null, 100), "totale-ricavi"],
-    [
-      "Budget utilizzato",
-      dati.budgetIncompleto ? "—" : pct(p.costiDiretti.consuntivo, p.costiDiretti.budget),
-      "totale-costi",
-    ],
-    ...(q
-      ? [
-          ["Incassato sul dovuto", pct(q.incassato, q.incassato + q.daIncassare), "totale-ricavi"],
-          ["Saldo di cassa", euro(q.cassa), "totale-ricavi"],
-        ]
-      : []),
-  ];
-  return (
-    <div className="mt-2">
-      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:justify-between md:gap-x-5">
-        {elenco.map(([nome, valore, key]) => (
-          <button
-            type="button"
-            className="text-left text-xs hover:text-primary"
-            key={nome}
-            onClick={() => apri(key)}
-          >
-            <span className="block text-muted-foreground">{nome}</span>
-            <strong
-              className={
-                (nome === "Saldo di cassa" && q && q.cassa < 0) ||
-                (nome === "Budget utilizzato" &&
-                  p.costiDiretti.budget != null &&
-                  (p.costiDiretti.consuntivo ?? 0) > p.costiDiretti.budget)
-                  ? "text-orange-800"
-                  : "tabular-nums"
-              }
-            >
-              {valore}
-            </strong>
-          </button>
-        ))}
-      </div>
-      {(dati.budgetIncompleto || dati.consegneAperte || p.vociDaStimare.length > 0) && (
-        <p className="mt-1 text-xs text-orange-800" role="status">
-          Previsione provvisoria
-          {dati.budgetIncompleto && " · budget incompleto"}
-          {dati.consegneAperte && (
-            <button type="button" className="ml-1 underline" onClick={() => apri("totale-costi")}>
-              Verifica consegne e fatture
-            </button>
-          )}
-          {p.vociDaStimare.length > 0 && " · stime mancanti"}
-        </p>
-      )}
-    </div>
-  );
-}
 
 export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
   const q = dati.cassa;

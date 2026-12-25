@@ -48,7 +48,7 @@ function loadPdfModule() {
       ShipmentDDTPDF: tplMod.ShipmentDDTPDF,
     })).catch((error: unknown) => {
       pdfModulePromise = null;
-      throw new Error("Impossibile caricare il generatore DDT. Riprova o ricarica la pagina.", { cause: error });
+      throw new Error("Impossibile caricare il generatore delle bolle. Riprova o ricarica la pagina.", { cause: error });
     });
   }
   return pdfModulePromise;
@@ -162,7 +162,7 @@ export function useShipmentDDTPDF() {
         .eq("tipo", "ddt")
         .maybeSingle();
       if (ddtErr) throw ddtErr;
-      if (!ddt) throw new Error("DDT non trovato");
+      if (!ddt) throw new Error("Bolla non trovata");
       const ddtRec = ddt as unknown as DdtRecord & { company_id: string };
 
       // `companies` non ha address/city/postal_code/province: chiederli faceva fallire la lettura con un
@@ -314,9 +314,9 @@ export function useShipmentDDTPDF() {
       try {
         const { blob, numero } = await buildBlob(documentoId);
         downloadBlob(blob, `DDT-${numero}.pdf`);
-        toast.success("DDT generato", { description: `DDT-${numero}.pdf scaricato` });
+        toast.success("Bolla generata", { description: `DDT-${numero}.pdf scaricato` });
       } catch (e) {
-        toast.error("Errore generazione DDT", { description: (e as Error)?.message ?? "Riprova" });
+        toast.error("Errore nella generazione della bolla", { description: (e as Error)?.message ?? "Riprova" });
       } finally {
         generatingRef.current = false;
         setIsGenerating(false);

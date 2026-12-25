@@ -104,7 +104,7 @@ export function MisuraAutomazioni({ companyId }: { companyId: string }) {
                       <td className={cella}>{r.da_soli}</td>
                       <td className={cella}>{r.confermati}</td>
                       <td className={cella}>{r.in_attesa}</td>
-                      <td className={`${cella} ${r.corretti > 0 ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                      <td className={`${cella} ${r.corretti > 0 ? "text-orange-700 dark:text-orange-400" : ""}`}>
                         {r.corretti}{r.totali ? ` (${r.pct_corretti ?? 0}%)` : ""}
                       </td>
                     </tr>

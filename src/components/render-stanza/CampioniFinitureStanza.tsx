@@ -3,9 +3,12 @@ import { PAVIMENTI_STANZA } from "../../../shared/planimetrie/finiture.ts";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { floorSurfacePhoto } from "../../../shared/render-references/floorReferences.ts";
 import { normalizeRoomFloorConfig } from "../../../shared/render-room/roomRenderConfig.ts";
-import { applicaCampionePavimento, campionePavimentoAttivo } from "@/modules/render-stanza/lib/campioniFiniture";
+import { applicaCampionePavimento, campionePavimentoAttivo, CONFIG_CAMPIONI_PAVIMENTO } from "@/modules/render-stanza/lib/campioniFiniture";
 import type { ConfigurazioneStanza } from "@/modules/render-stanza/lib/types";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+
+/** Solo i campioni che il render della stanza sa applicare: gli altri del catalogo 3D qui non farebbero niente. */
+const CAMPIONI = PAVIMENTI_STANZA.filter((c) => c.id in CONFIG_CAMPIONI_PAVIMENTO);
 
 export function CampioniFinitureStanza({ value, onChange, disabled, onPersonalizza }: { value: ConfigurazioneStanza; onChange: (c: ConfigurazioneStanza) => void; disabled?: boolean; onPersonalizza?: () => void }) {
   const t = useT();
@@ -17,7 +20,7 @@ export function CampioniFinitureStanza({ value, onChange, disabled, onPersonaliz
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t("Scegli un campione per il pavimento: imposta materiale, effetto, colore e formato. Puoi personalizzare essenza, posa e finitura in “Pavimento” qui sotto.")}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PAVIMENTI_STANZA.map((c) => {
+        {CAMPIONI.map((c) => {
           const foto = floorSurfacePhoto(normalizeRoomFloorConfig(applicaCampionePavimento(value, c.id).pavimento as unknown as Record<string, unknown>))?.entry;
           return (
             <button key={c.id} type="button" disabled={disabled} aria-pressed={attivo === c.id} onClick={() => onChange(applicaCampionePavimento(value, c.id))}

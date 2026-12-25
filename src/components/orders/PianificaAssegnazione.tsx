@@ -284,7 +284,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
   const quanti = personeScelte.length + squadreScelte.length;
   const nomiVisibili = persone.filter((p) => visibile(p.label));
   const squadreVisibili = squadre.filter((s) => visibile(s.nome));
-  const elenco = "max-h-52 overflow-y-auto overscroll-contain rounded-lg border p-1";
+  const elenco = "piano-elenco max-h-52 overflow-y-auto overscroll-contain rounded-lg border p-1";
   const avviso = "text-xs font-medium text-orange-800 dark:text-orange-300";
   return (
     <section aria-label={t("Pianifica assegnazione")} className="space-y-3">
@@ -302,7 +302,9 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
       </div>}
       {senzaSottofase && <p role="status" className={avviso}>{t("Per assegnare questa voce agli operai, crea la sottofase dal suo riepilogo oppure seleziona la fase.")}</p>}
       {!previsionale && haVoci && !puoVoci && <p role="status" className={avviso}>{t("Le assegnazioni sulle sottofasi non sono disponibili per questa commessa.")}</p>}
-      <div className="rounded-xl border">
+      {/* Con lo spazio che c'è: a sinistra chi lavora, a destra periodo, ore e costo, senza dover scorrere. */}
+      <div className="piano-contenitore">
+      <div className="piano-assegnazione rounded-xl border">
       <fieldset disabled={inCorso || inRipresa} className="min-w-0">
         <Passo numero={1} titolo={t("Chi ci lavora")} fatto={quanti > 0} manca={!quanti && !variazioni.length}
           nota={quanti === 0 ? t("Spunta persone o squadre") : quanti === 1 ? t("1 scelto") : t("{n} scelti", { n: quanti })}>
@@ -438,6 +440,7 @@ export function PianificaAssegnazione({ senzaTitolo, verifica, ambiti, persone, 
             nomi={nomi} giorni={giorniDiLavoro} dal={dal} al={al} ore={ore ?? 0} />
         )}
       </Passo>
+      </div>
       </div>
       {esito && <p role="alert" className="rounded-xl border border-orange-200 px-3 py-2 text-[13px] font-medium text-orange-800 dark:border-orange-500/40 dark:text-orange-300">{esito}</p>}
       <AzioniLavorazioni><div className="flex flex-wrap items-center justify-end gap-2">

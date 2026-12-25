@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { memo, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -5,6 +6,7 @@ import { calculateDealHealth, buildDealHealthInput } from "@/lib/dealHealthScore
 import { CheckCircle, AlertTriangle, XCircle, Skull } from "lucide-react";
 import { salesOSKeys } from "@/hooks/useSalesOS";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
+import { giornoLocale } from "@/lib/reporting/reportRows";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface DealHealthOverviewProps {
@@ -27,7 +29,7 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
       for (let da = 0; da < 20_000; da += 1000) {
         let query = supabase
           .from('marketing_opportunities')
-          .select('id, contact_id, updated_at, last_activity_at, stage_changed_at, next_action, expected_close_date, probability, created_at, contact:marketing_contacts(is_decision_maker), marketing_contact_notes(count)')
+          .select('id, contact_id, updated_at, last_activity_at, stage_changed_at, next_action, next_action_date, expected_close_date, probability, created_at, contact:marketing_contacts(is_decision_maker), marketing_contact_notes(count)')
           .eq('company_id', companyId)
           .eq('status', 'open')
           .is('deleted_at', null);
@@ -76,7 +78,8 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   });
 
   const counts = useMemo(() => {
-    const c = { healthy: 0, at_risk: 0, critical: 0, dead: 0 };
+    const c = { healthy: 0, at_risk: 0, critical: 0, dead: 0, scadute: 0 };
+    const oggi = giornoLocale(new Date().toISOString());
     if (!opportunities) return c;
     for (const opp of opportunities) {
       const oppRec = opp as typeof opp & {
@@ -90,7 +93,10 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
         contact_is_decision_maker: contact?.is_decision_maker ?? null,
       });
       const health = calculateDealHealth(input);
-      c[health.status]++;
+      // Una trattativa con un'azione scaduta non è mai «in salute»: accanto c'è «Azioni scadute» che dice il contrario.
+      const scaduta = !!opp.next_action_date && giornoLocale(opp.next_action_date) < oggi;
+      if (scaduta) c.scadute++;
+      c[scaduta && health.status === 'healthy' ? 'at_risk' : health.status]++;
     }
     return c;
   }, [opportunities]);
@@ -99,54 +105,39 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   if (total === 0) return null;
 
   const items = [
-    { label: t("In salute"), count: counts.healthy, icon: CheckCircle, bgClass: 'bg-emerald-50 dark:bg-emerald-950/20', iconClass: 'text-emerald-600', valueClass: 'text-emerald-700 dark:text-emerald-400' },
-    { label: t("A rischio"), count: counts.at_risk, icon: AlertTriangle, bgClass: 'bg-amber-50 dark:bg-amber-950/20', iconClass: 'text-amber-600', valueClass: 'text-amber-700 dark:text-amber-400' },
-    { label: t("Critici"), count: counts.critical, icon: XCircle, bgClass: 'bg-red-50 dark:bg-red-950/20', iconClass: 'text-red-600', valueClass: 'text-red-700 dark:text-red-400' },
-    { label: t("Da recuperare"), count: counts.dead, icon: Skull, bgClass: 'bg-slate-100 dark:bg-slate-900/30', iconClass: 'text-slate-500', valueClass: 'text-slate-700 dark:text-slate-400' },
+    { label: t("In salute"), count: counts.healthy, icon: CheckCircle },
+    { label: t("A rischio"), count: counts.at_risk, icon: AlertTriangle, tono: 'fare' as const },
+    { label: t("Critici"), count: counts.critical, icon: XCircle, tono: 'urgente' as const },
+    { label: t("Da recuperare"), count: counts.dead, icon: Skull },
   ];
 
   // 14/11/2026: da computer una ciambella con la quota di ogni stato accanto ai
   // quattro numeri; al telefono restano i quattro numeri in una riga.
-  const COLORI = ['hsl(142 64% 40%)', 'hsl(38 92% 50%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
+  const COLORI = ['hsl(142 64% 40%)', 'hsl(24 95% 53%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
   const daSistemare = counts.critical + counts.dead;
   return (
     <>
-    <div className="grid grid-cols-4 gap-1.5 sm:hidden">
-      {items.map((item) => (
-        <div key={item.label} className={`flex flex-col items-center rounded-lg px-1 py-2 ${item.bgClass}`}>
-          <span className={`text-lg font-bold leading-tight ${item.valueClass}`}>{item.count}</span>
-          <span className="whitespace-nowrap text-[11px] text-muted-foreground max-[379px]:whitespace-normal max-[379px]:text-center max-[379px]:leading-tight">{item.label}</span>
-        </div>
-      ))}
-    </div>
-    <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+    <FasciaNumeri className="sm:hidden">
+      {items.map((item) => <Dato key={item.label} nome={item.label} valore={item.count} tono={item.tono} />)}
+    </FasciaNumeri>
+    <div className="grid gap-4 rounded-xl border bg-card p-3 max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <div>
         <p className="text-sm font-semibold text-foreground">{t("Salute delle trattative aperte")}</p>
         <p className="mb-3 text-xs text-muted-foreground">
-          {t("{n} aperte ·", { n: total })} {daSistemare > 0 ? t("{n} da riprendere", { n: daSistemare }) : t("nessuna critica")}
+          {t("{n} aperte ·", { n: total })} {daSistemare > 0 ? t("{n} da riprendere", { n: daSistemare }) : counts.scadute > 0 ? t("{n} con un'azione scaduta", { n: counts.scadute }) : t("nessuna critica")}
         </p>
         <Ciambella
           titolo={t("Salute delle trattative")}
-          etichettaCentro="Aperte"
+          etichettaCentro={t("Aperte")}
           dimensione={130}
           formato={(v) => String(v)}
           formatoCentro={(v) => String(v)}
           fette={items.map((item, i) => ({ nome: item.label, valore: item.count, colore: COLORI[i] }))}
         />
       </div>
-      <div className="grid grid-cols-2 content-center gap-3 md:grid-cols-4 lg:grid-cols-2">
-        {items.map((item) => (
-          <div key={item.label} className={`flex items-center gap-3 rounded-xl p-3 ${item.bgClass}`}>
-            <item.icon className={`h-5 w-5 shrink-0 ${item.iconClass}`} />
-            <div className="min-w-0">
-              <p className={`text-2xl font-bold leading-none tabular-nums ${item.valueClass}`}>{item.count}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {item.label} · {Math.round((item.count / total) * 100)}%
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <FasciaNumeri className="self-center">
+        {items.map((item) => <Dato key={item.label} icona={item.icon} nome={item.label} valore={item.count} extra={`${Math.round((item.count / total) * 100)}%`} tono={item.tono} />)}
+      </FasciaNumeri>
     </div>
     </>
   );

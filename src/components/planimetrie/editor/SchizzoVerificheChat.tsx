@@ -41,7 +41,7 @@ export function SchizzoVerificheChat({ file, proporzione, pianta, fotoRaddrizzat
           aria-pressed={filtro === "vani"} onClick={() => setFiltro("vani")}><DoorOpen className="h-3.5 w-3.5" /> {t("Porte e finestre ({n})", { n: vani.length })}</Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-medium">
-        {discordanti > 0 && <span className="text-amber-700">{t(discordanti === 1 ? "{n} discordante" : "{n} discordanti", { n: discordanti })}</span>}
+        {discordanti > 0 && <span className="text-orange-700">{t(discordanti === 1 ? "{n} discordante" : "{n} discordanti", { n: discordanti })}</span>}
         {daVerificare > 0 && <span className="text-muted-foreground">{t("{daVerificare} da verificare", { daVerificare: String(daVerificare ?? "") })}</span>}
         {compatibili > 0 && <span className="text-emerald-700">{t(compatibili === 1 ? "{n} compatibile da confermare" : "{n} compatibili da confermare", { n: compatibili })}</span>}
       </div>
@@ -50,7 +50,7 @@ export function SchizzoVerificheChat({ file, proporzione, pianta, fotoRaddrizzat
           <button type="button" aria-pressed={v.id === attivaId} onClick={() => scegli(v)}
             className="flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 aria-pressed:border-orange-400 aria-pressed:bg-orange-50">
             {v.esitoQuota === "compatibile" ? <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-700" aria-hidden />
-              : v.esitoQuota === "discordante" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-700" aria-hidden />
+              : v.esitoQuota === "discordante" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-orange-700" aria-hidden />
               : <Focus className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />}{v.descrizione}
           </button>
         </li>)}

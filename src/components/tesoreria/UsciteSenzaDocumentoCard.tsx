@@ -31,7 +31,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, ArrowLeftRight, CheckCheck, ChevronDown, ChevronRight,
-  Landmark, Loader2, Mail, Repeat, Undo2,
+  Loader2, Mail, Repeat, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { vociSenzaFattura, type VoceSenzaFattura } from "@/lib/finance/movimentoSenzaFattura";
 import {
@@ -51,6 +52,7 @@ import {
   type CandidatoUscita, type CodaUscite, type EsitoProposta, type NaturaUscita,
   type SommaRate, type UscitaSenzaDocumento,
 } from "@/lib/finance/usciteSenzaDocumento";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { MovimentoSenzaFattura, erroreSenzaFattura } from "./MovimentoSenzaFattura";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
 import { BankMovementDetail } from "./BankMovementDetail";
@@ -63,7 +65,9 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const db = supabase as any;
 
 /** Quante righe si mostrano per volta: oltre, la coda diventa un muro. */
-const PAGINA = 25;
+const PAGINA = 10;
+/** Da telefono si comincia dalle tre più grosse: dieci riempivano più di una schermata (25/12/2026). */
+const PRIME_TELEFONO = 3;
 
 type Filtro = "tutte" | EsitoProposta;
 
@@ -84,7 +88,9 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [filtro, setFiltro] = useState<Filtro>("tutte");
-  const [quante, setQuante] = useState(PAGINA);
+  const prime = useIsMobile() ? PRIME_TELEFONO : PAGINA;
+  const [quanteScelte, setQuante] = useState<number | null>(null);
+  const quante = quanteScelte ?? prime;
   const [apertaScelta, setApertaScelta] = useState<string | null>(null);
   const [costoDi, setCostoDi] = useState<UscitaSenzaDocumento | null>(null);
   const [distintaDi, setDistintaDi] = useState<string | null>(null);
@@ -211,21 +217,26 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
   const gruppoAperto = gruppi.find((g) => g.chiave === gruppoDi) ?? null;
 
   return (
-    <Card className="rounded-2xl shadow-sm xl:col-span-2" id="uscite-senza-documento">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-        <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Landmark aria-hidden="true" className="h-4 w-4 text-primary" />
+    <Card id="uscite-senza-documento">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 p-3 pb-2 sm:p-4 sm:pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
           {t("Uscite in banca senza documento")}
           <Badge variant="secondary" className="text-xs">{riepilogo.righe}</Badge>
+          <AvvisoInRiga testo={t("Cosa sono")} className="font-medium text-muted-foreground dark:text-muted-foreground">
+            <p>{t("Soldi usciti dal conto che non risultano pagare niente. Ogni riga è un pagamento che non abbiamo registrato, oppure una fattura che non ci è mai arrivata: in quel caso questo movimento è l'unica traccia che esista. In ordine di importo: si parte dai pezzi grossi.")}</p>
+            {riepilogo.conFornitore < riepilogo.righe && (
+              <p>
+                {t("Su {righe} uscite il fornitore si riconosce dalla causale in {conFornitore}: per le altre la banca non manda il nome e nella causale non c'è. Un documento trovato col solo importo si mostra, ma non vale come proposta.", {
+                  righe: String(riepilogo.righe), conFornitore: String(riepilogo.conFornitore),
+                })}
+              </p>
+            )}
+          </AvvisoInRiga>
         </CardTitle>
         <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(riepilogo.totale)}</span>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        <p className="text-[11px] text-muted-foreground">
-          {t("Soldi usciti dal conto che non risultano pagare niente. Ogni riga è un pagamento che non abbiamo registrato, oppure una fattura che non ci è mai arrivata: in quel caso questo movimento è l'unica traccia che esista. In ordine di importo: si parte dai pezzi grossi.")}
-        </p>
-
+      <CardContent className="space-y-2 p-3 pt-0 sm:p-4 sm:pt-0">
         {distinteAltrove > 0 && (
           <p className="text-[11px] text-muted-foreground">
             {t("{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.", { n: String(distinteAltrove) })}
@@ -235,29 +246,21 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         {/* Quello che la coda dice senza che nessuno apra niente. */}
         <div className="flex flex-wrap gap-1.5">
           <button type="button" aria-pressed={filtro === "tutte"}
-            onClick={() => { setFiltro("tutte"); setQuante(PAGINA); }}
-            className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+            onClick={() => { setFiltro("tutte"); setQuante(null); }}
+            className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
               filtro === "tutte" && "border-primary bg-primary/10 font-medium text-primary")}>
             {t("tutte")} · {riepilogo.righe}
           </button>
           {CONTEGGI.filter((c) => c.quante > 0).map((c) => (
             <button key={c.chiave} type="button" aria-pressed={filtro === c.chiave}
-              onClick={() => { setFiltro(c.chiave); setQuante(PAGINA); }}
-              className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+              onClick={() => { setFiltro(c.chiave); setQuante(null); }}
+              className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
                 filtro === c.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
               {c.quante} {ETICHETTE[c.chiave as EsitoProposta]}
               {c.importo ? ` · ${formatCurrency(c.importo)}` : ""}
             </button>
           ))}
         </div>
-
-        {riepilogo.conFornitore < riepilogo.righe && (
-          <p className="text-[11px] text-muted-foreground">
-            {t("Su {righe} uscite il fornitore si riconosce dalla causale in {conFornitore}: per le altre la banca non manda il nome e nella causale non c'è. Un documento trovato col solo importo si mostra, ma non vale come proposta.", {
-              righe: String(riepilogo.righe), conFornitore: String(riepilogo.conFornitore),
-            })}
-          </p>
-        )}
 
         {/* I ricorrenti identici: una decisione per tutti. */}
         {gruppi.length > 0 && (
@@ -274,7 +277,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     {t("{quanti} × {importo}", { quanti: String(g.righe.length), importo: formatCurrency(g.importo) })}
                   </span>
                   <span className="shrink-0 tabular-nums font-medium">{formatCurrency(g.totale)}</span>
-                  <Button size="sm" variant="outline" className="h-6 shrink-0 px-2 text-[11px]"
+                  <Button size="sm" variant="outline" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                     onClick={() => setGruppoDi(g.chiave)}>
                     {t("Chiudi tutte")}
                   </Button>
@@ -285,7 +288,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         )}
 
         {/* La coda. */}
-        <div className="divide-y rounded-xl border">
+        <div className="divide-y border-t">
           {mostrate.map((r) => {
             const esito = esitoProposta(r);
             const unica = propostaUnica(r);
@@ -293,21 +296,20 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
             const perImporto = candidatiPerImporto(r);
             const scelteAperte = apertaScelta === r.id;
             return (
-              <div key={r.id} className="px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
+              <div key={r.id} className="py-1.5 text-sm">
+                <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
                   <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">
                     {r.data ? formatDateIt(r.data) : "—"}
                   </span>
-                  <span className="shrink-0 tabular-nums font-semibold">{formatCurrency(r.importo)}</span>
-                  <Badge variant="outline" className="shrink-0 text-[10px] font-normal">{NATURE[r.natura]}</Badge>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {r.fornitore ?? <span className="font-normal text-muted-foreground">{t("fornitore non riconosciuto")}</span>}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground">{r.causale ?? ""}</p>
-                  </div>
+                  <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{formatCurrency(r.importo)}</span>
+                  <span className="w-28 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{NATURE[r.natura]}</span>
+                  {/* Una riga sola: il fornitore se si sa, poi la causale; per intero al passaggio del mouse. */}
+                  <p className="min-w-0 flex-1 truncate max-sm:basis-full" title={[r.fornitore ?? t("fornitore non riconosciuto"), r.causale].filter(Boolean).join(" · ")}>
+                    {r.fornitore && <span className="font-medium">{r.fornitore}{r.causale ? " · " : ""}</span>}
+                    <span className={r.fornitore ? "text-muted-foreground" : undefined}>{r.causale || (r.fornitore ? "" : t("fornitore non riconosciuto"))}</span>
+                  </p>
                   {esito === "chiudibile" && unica && (
-                    <Button size="sm" className="h-7 shrink-0 text-xs" disabled={collega.isPending}
+                    <Button size="sm" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs" disabled={collega.isPending}
                       onClick={() => collega.mutate({ riga: r, scelta: unica })}>
                       {collega.isPending ? <Loader2 aria-hidden="true" className="mr-1 h-3 w-3 animate-spin" />
                         : <CheckCheck aria-hidden="true" className="mr-1 h-3 w-3" />}
@@ -315,7 +317,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     </Button>
                   )}
                   {(esito === "piu_candidati" || esito === "somma_rate") && (
-                    <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs"
+                    <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs"
                       onClick={() => setApertaScelta(scelteAperte ? null : r.id)}>
                       {scelteAperte ? <ChevronDown aria-hidden="true" className="mr-1 h-3 w-3" />
                         : <ChevronRight aria-hidden="true" className="mr-1 h-3 w-3" />}
@@ -323,28 +325,28 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     </Button>
                   )}
                   {esito === "riba" && (
-                    <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs"
+                    <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs"
                       onClick={() => setDistintaDi(r.id)}>
                       {t("Apri la distinta")}
                     </Button>
                   )}
                   {esito === "senza_documento" && (
                     <>
-                      <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => setCostoDi(r)}>
+                      <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs" onClick={() => setCostoDi(r)}>
                         {t("Crea il costo")}
                       </Button>
-                      <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs"
+                      <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-xs"
                         disabled={giroconto.isPending} onClick={() => giroconto.mutate(r)}>
                         <ArrowLeftRight aria-hidden="true" className="mr-1 h-3 w-3" />{t("Giroconto")}
                       </Button>
                       {puoChiedereLaFattura(r) && (
-                        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setEmailDi(r)}>
+                        <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-xs" onClick={() => setEmailDi(r)}>
                           <Mail aria-hidden="true" className="mr-1 h-3 w-3" />{t("Chiedi la fattura")}
                         </Button>
                       )}
                     </>
                   )}
-                  <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-[11px] text-muted-foreground"
+                  <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px] text-muted-foreground"
                     onClick={() => setDettaglioDi(r.id)}>
                     {t("Apri")}
                   </Button>
@@ -364,7 +366,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                   </p>
                 )}
                 {esito === "senza_documento" && perImporto.length > 0 && (
-                  <p className="mt-0.5 flex items-start gap-1 pl-20 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="mt-0.5 flex items-start gap-1 pl-20 text-[11px] text-orange-700 dark:text-orange-400">
                     <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
                     {t("{n} documenti con questo importo, ma il fornitore non è riconosciuto: potrebbe essere un caso. Guardali in «Apri».", { n: String(perImporto.length) })}
                   </p>
@@ -380,7 +382,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                           <p className="truncate text-[11px] text-muted-foreground">{c.sottotitolo ?? ""}</p>
                         </div>
                         <span className="shrink-0 tabular-nums">{formatCurrency(c.residuo)}</span>
-                        <Button size="sm" className="h-6 shrink-0 px-2 text-[11px]" disabled={collega.isPending}
+                        <Button size="sm" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]" disabled={collega.isPending}
                           onClick={() => collega.mutate({ riga: r, scelta: c })}>
                           {t("È questo")}
                         </Button>
@@ -397,7 +399,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                           </p>
                         </div>
                         <span className="shrink-0 tabular-nums">{formatCurrency(s.totale)}</span>
-                        <Button size="sm" className="h-6 shrink-0 px-2 text-[11px]" disabled={collega.isPending}
+                        <Button size="sm" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]" disabled={collega.isPending}
                           onClick={() => collega.mutate({ riga: r, scelta: s })}>
                           {t("Sono queste")}
                         </Button>
@@ -411,7 +413,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         </div>
 
         {filtrate.length > mostrate.length && (
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setQuante((n) => n + PAGINA)}>
+          <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm text-xs" onClick={() => setQuante(quante + PAGINA)}>
             {t("Mostra altre {n}", { n: String(Math.min(PAGINA, filtrate.length - mostrate.length)) })}
           </Button>
         )}
@@ -419,7 +421,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         {/* La via di ritorno. */}
         <div className="border-t pt-2">
           <Button type="button" size="sm" variant="ghost" aria-expanded={storico}
-            className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+            className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm gap-1 px-2 text-xs text-muted-foreground"
             onClick={() => setStorico((v) => !v)}>
             {storico ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
             {t("Chiuse di recente")}
@@ -447,12 +449,12 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                       </p>
                     </div>
                     {c.ritorno === "riapri" ? (
-                      <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[11px]"
+                      <Button size="sm" variant="ghost" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                         disabled={riapri.isPending} onClick={() => riapri.mutate(c.movimento)}>
                         <Undo2 aria-hidden="true" className="mr-1 h-3 w-3" />{t("Disfa")}
                       </Button>
                     ) : (
-                      <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[11px]"
+                      <Button size="sm" variant="ghost" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                         onClick={() => setDettaglioDi(c.movimento)}>
                         {t("Scollega")}
                       </Button>
@@ -597,7 +599,7 @@ function ChiudiGruppoDialog({ gruppo, onClose, onFatto }: {
               {voci.map((v) => (
                 <button key={v.etichetta} type="button" aria-pressed={voce?.etichetta === v.etichetta}
                   onClick={() => setVoce(v)}
-                  className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+                  className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
                     voce?.etichetta === v.etichetta && "border-primary bg-primary/10 font-medium text-primary")}>
                   {v.etichetta}
                 </button>

@@ -62,7 +62,7 @@ export function DatiFiscaliCliente({ form, onChange, className, ragioneObbligato
       <Input id={`${id}-${chiave}`} className={cn("h-9", attributi.mono && "font-mono", attributi.maiuscolo && "[&:not(:placeholder-shown)]:uppercase")}
         maxLength={attributi.maxLength} placeholder={attributi.placeholder} inputMode={attributi.numeri ? "numeric" : undefined}
         value={form[chiave] ?? ""} onChange={e => onChange(chiave, e.target.value || null)} />
-      {avviso && <p role="status" className="text-[11px] text-amber-700">{avviso}</p>}
+      {avviso && <p role="status" className="text-[11px] text-orange-700">{avviso}</p>}
     </div>
   );
   return (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, etichettaEta, giorniDa, vistaDaTesto,
+  appartieneAllaVista, contaPerStato, eBozzaVuota, eDaSeguire, etichettaEta, giorniDa, situazionePreventivo, vistaDaTesto,
 } from "@/lib/preventivi/elencoPreventivi";
 
 const ADESSO = new Date("2026-10-02T12:00:00Z");
@@ -87,5 +87,34 @@ describe("offerte in scadenza (31/10/2026)", () => {
     expect(eInScadenza(conScadenza("in_corso", null), ADESSO)).toBe(false);
     expect(appartieneAllaVista(conScadenza("in_corso", 2), "in_scadenza", ADESSO)).toBe(true);
     expect(vistaDaTesto("in_scadenza")).toBe("in_scadenza");
+  });
+});
+
+describe("stato leggibile e prossima cosa da fare", () => {
+  const t = (f: string, v?: Record<string, string | number>) => f.replace(/\{(\w+)\}/g, (_, k) => String(v?.[k]));
+  const dice = (r: Parameters<typeof situazionePreventivo>[0]) => situazionePreventivo(r, t, ADESSO);
+  const tra = (n: number) => giorniFa(-n);
+
+  it("una bozza si completa se è vuota, si manda se ha un importo", () => {
+    expect(dice(riga("bozza", 0)).cosa).toBe("Completa le voci");
+    expect(dice(riga("bozza", 100))).toEqual({ stato: null, urgente: false, cosa: "Invia al cliente", perche: null });
+  });
+  it("inviato, visto, da richiamare, scaduto", () => {
+    const inviato = { ...riga("in_corso", 100), fase: "inviato" };
+    expect(dice(inviato)).toMatchObject({ stato: null, cosa: "Aspetta la risposta" });
+    expect(dice({ ...inviato, apertoIl: giorniFa(1) })).toMatchObject({ stato: "Visto dal cliente", urgente: false });
+    expect(dice({ ...inviato, data: giorniFa(12) })).toEqual({ stato: "Da richiamare", urgente: true, cosa: "Richiama il cliente", perche: "fermo da 12 giorni" });
+    expect(dice({ ...inviato, scadenza: tra(1) })).toMatchObject({ stato: "Da richiamare", perche: "scade domani" });
+    expect(dice({ ...inviato, scadenza: tra(-5) })).toEqual({ stato: "Scaduto", urgente: true, cosa: "Rinnova la validità", perche: "scaduto da 5 giorni" });
+    expect(dice({ ...inviato, scaduto: true })).toMatchObject({ stato: "Scaduto", perche: null });
+  });
+  it("una fase scelta a mano resta scritta; un preventivo mai mandato si manda, non si richiama", () => {
+    expect(dice({ ...riga("in_corso", 100, giorniFa(20)), fase: "trattativa" })).toMatchObject({ stato: null, urgente: true, cosa: "Richiama il cliente" });
+    expect(dice({ ...riga("in_corso", 100, giorniFa(20)), fase: "pronto" })).toMatchObject({ stato: null, urgente: true, cosa: "Invia al cliente" });
+  });
+  it("accettato: la commessa, se manca; perso: niente", () => {
+    expect(dice({ ...riga("vinto", 100), daTrasformare: true }).cosa).toBe("Crea la commessa");
+    expect(dice(riga("vinto", 100)).cosa).toBeNull();
+    expect(dice(riga("perso", 100, giorniFa(90)))).toEqual({ stato: null, urgente: false, cosa: null, perche: null });
   });
 });

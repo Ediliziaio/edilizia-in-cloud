@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
         .select("id")
         .eq("recipient", profilo.email)
         .eq("template_type", "task_riepilogo")
-        .gte("created_at", `${oggi}T00:00:00Z`)
+        .gte("sent_at", `${oggi}T00:00:00Z`)
         .limit(1)
         .maybeSingle();
       if (erroreRegistro) {

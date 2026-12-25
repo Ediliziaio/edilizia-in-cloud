@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   CheckCircle, XCircle, FileText, Loader2,
-  AlertTriangle, Building2, Calendar, Package,
+  AlertTriangle, Building2, Calendar, Package, User,
 } from "lucide-react";
 
 // Shape minimale dei dati pubblici restituiti dall'edge (solo i campi usati
@@ -76,6 +76,7 @@ export default function AccettaPreventivo() {
 
   // Firma
   const [signedByName, setSignedByName] = useState("");
+  const [rifiutoAperto, setRifiutoAperto] = useState(false);
   const [refuseReason, setRefuseReason] = useState("");
   const [nameError, setNameError] = useState("");
 
@@ -272,6 +273,8 @@ export default function AccettaPreventivo() {
             </div>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
+            {/* Quanto costa si legge prima di scorrere le voci. */}
+            <p className="flex items-baseline justify-between gap-3 border-b pb-3"><span className="text-muted-foreground">{(quote?.vat_amount || 0) > 0 ? "Totale IVA inclusa" : "Totale"}</span><span className="text-xl font-bold tabular-nums">{formatCurrency(quote?.total || 0)}</span></p>
             {company?.name && (
               <div className="flex gap-2">
                 <Building2 className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
@@ -280,7 +283,7 @@ export default function AccettaPreventivo() {
             )}
             {quote?.client_name && (
               <div className="flex gap-2">
-                <Building2 className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                <User className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                 <span>
                   {quote.client_name}
                   {quote.client_company ? ` — ${quote.client_company}` : ""}
@@ -330,16 +333,16 @@ export default function AccettaPreventivo() {
                     <div key={idx} className={`py-3 space-y-1 ${figlia ? "pl-4" : ""} ${opzionale ? "opacity-70" : ""}`}>
                       <div className="flex justify-between gap-4">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <p className="font-medium truncate">{figlia ? "└ " : ""}{item.name}</p>
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <p className="font-medium break-words">{figlia ? "└ " : ""}{item.name}</p>
                             {opzionale && (
-                              <span className="shrink-0 rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800">
+                              <span className="shrink-0 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
                                 Opzionale
                               </span>
                             )}
                           </div>
                           {item.description && (
-                            <p className="text-xs text-muted-foreground line-clamp-2">
+                            <p className="text-[13px] leading-relaxed text-muted-foreground whitespace-pre-wrap break-words">
                               {item.description}
                             </p>
                           )}
@@ -466,17 +469,19 @@ export default function AccettaPreventivo() {
               </CardContent>
             </Card>
 
-            {/* Sezione rifiuto — visibile anche durante refusing (spinner) */}
-            {(status === "idle" || status === "refusing") && (
-              <Card className="border-red-200 bg-red-50">
+            {/* Rifiuto: si apre a richiesta, così non gareggia con la firma. Resta visibile durante refusing (spinner). */}
+            {!rifiutoAperto && status === "idle" ? (
+              <Button variant="ghost" className="h-11 w-full text-sm text-muted-foreground" onClick={() => setRifiutoAperto(true)}>
+                Non voglio accettare
+              </Button>
+            ) : (status === "idle" || status === "refusing") && (
+              <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-base text-red-800">
-                    Rifiuta il preventivo
-                  </CardTitle>
+                  <CardTitle className="text-base">Rifiuta il preventivo</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="refuse_reason" className="text-sm text-red-700">
+                    <Label htmlFor="refuse_reason" className="text-sm">
                       Motivo del rifiuto (opzionale)
                     </Label>
                     <Textarea
@@ -485,12 +490,12 @@ export default function AccettaPreventivo() {
                       value={refuseReason}
                       onChange={(e) => setRefuseReason(e.target.value)}
                       rows={3}
-                      className="bg-white resize-none"
+                      className="resize-none"
                     />
                   </div>
                   <Button
                     variant="outline"
-                    className="w-full h-11 text-base border-red-300 text-red-700 hover:bg-red-100"
+                    className="w-full h-11 text-base border-red-300 text-red-700 hover:bg-red-50"
                     onClick={handleRefuse}
                     disabled={status !== "idle"}
                   >

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { Copy, Plus, Ruler, Trash2 } from "lucide-react";
+import { Copy, Minus, Plus, Ruler, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { arrotondaDecimale, misuraSenzaCollegamento, misuraVuota, quantitaMisura, type VoceEditor } from "@/lib/computo/editorNativo";
@@ -29,7 +29,9 @@ type Campo = (typeof CAMPI)[number][0];
  */
 const GRIGLIA = "sm:grid-cols-[1.5rem_minmax(0,2.2fr)_repeat(4,minmax(3.25rem,0.7fr))_minmax(0,1.2fr)_minmax(8.5rem,auto)]";
 
-export default function ComputoMisure({ misure, unita, onChange }: {
+export default function ComputoMisure({ misure, unita, onChange, conVuoti = false }: {
+  /** Mostra «Togli un vuoto»: una riga con parti uguali −1, cioè porte e finestre da detrarre. Nasce con lunghezza 0: finché non si misura non toglie niente. */
+  conVuoti?: boolean;
   misure: VoceEditor["misure"]; unita?: string; onChange: (misure: VoceEditor["misure"]) => void;
 }) {
   const t = useT();
@@ -41,9 +43,9 @@ export default function ComputoMisure({ misure, unita, onChange }: {
     contenitore.current?.querySelector<HTMLInputElement>(`[data-riga="${f.riga}"][data-campo="${f.campo}"]`)?.focus();
   }, [misure.length]);
 
-  const aggiungi = () => {
+  const aggiungi = (vuoto = false) => {
     daFocalizzare.current = { riga: misure.length, campo: "descrizione" };
-    onChange([...misure, misuraVuota()]);
+    onChange([...misure, vuoto ? { ...misuraVuota(), parti: "-1", lunghezza: "0" } : misuraVuota()]);
   };
   const invio = (e: KeyboardEvent<HTMLInputElement>, i: number, campo: Campo) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -62,7 +64,7 @@ export default function ComputoMisure({ misure, unita, onChange }: {
   return <section aria-label={t("Misure della lavorazione")} className="border-t pt-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="flex items-center gap-2 text-sm font-semibold"><Ruler className="h-4 w-4 text-muted-foreground" />{t("Righe di misura")}{misure.length ? ` (${misure.length})` : ""}</h4>
-      <Button size="sm" variant="outline" disabled={misure.length >= 500} onClick={aggiungi}><Plus className="mr-1 h-4 w-4" />{t("Misura")}</Button>
+      <Button size="sm" variant="outline" disabled={misure.length >= 500} onClick={() => aggiungi()}><Plus className="mr-1 h-4 w-4" />{t("Misura")}</Button>
     </div>
     {!!misure.length && <div ref={contenitore} className="mt-3">
       <div aria-hidden="true" className={`hidden gap-1.5 border-b pb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:grid ${GRIGLIA}`}>
@@ -94,7 +96,7 @@ export default function ComputoMisure({ misure, unita, onChange }: {
                 onClick={() => onChange([...misure.slice(0, i + 1), { ...misuraSenzaCollegamento(m), id: crypto.randomUUID() }, ...misure.slice(i + 1)])}><Copy className="h-3.5 w-3.5" /></Button>
               <Button size="icon" variant="ghost" className="h-8 w-8" title={t("Elimina misura")} aria-label={t("Elimina misura {i}", { i: i + 1 })}
                 onClick={() => onChange(misure.filter(r => r.id !== m.id))}><Trash2 className="h-3.5 w-3.5" /></Button>
-              <output className={`min-w-[4.5rem] text-right text-sm font-semibold tabular-nums ${quantita[i] === null ? "text-amber-700" : quantita[i]! < 0 ? "text-red-700" : ""}`} aria-label={t("Quantità misura {i}", { i: i + 1 })}>
+              <output className={`min-w-[4.5rem] text-right text-sm font-semibold tabular-nums ${quantita[i] === null ? "text-allerta-800" : quantita[i]! < 0 ? "text-red-700 dark:text-red-400" : ""}`} aria-label={t("Quantità misura {i}", { i: i + 1 })}>
                 {quantita[i] === null ? t("Da completare") : numero(quantita[i]!)}
                 {m.dallaPianta && <span className="block text-[10px] font-normal text-muted-foreground">{t("Pianta v")}{m.dallaPianta.versione}{m.dallaPianta.origine === "stimata" && ` ${t("· stima")}`}</span>}
               </output>
@@ -104,12 +106,13 @@ export default function ComputoMisure({ misure, unita, onChange }: {
       })}</div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
         <div className="flex items-center gap-3">
-          <Button size="sm" variant="ghost" disabled={misure.length >= 500} onClick={aggiungi}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi riga")}</Button>
+          <Button size="sm" variant="ghost" disabled={misure.length >= 500} onClick={() => aggiungi()}><Plus className="mr-1 h-4 w-4" />{t("Aggiungi riga")}</Button>
+          {conVuoti && <Button size="sm" variant="ghost" disabled={misure.length >= 500} title={t("Aggiunge una riga che si sottrae: porte, finestre e altri vuoti")} onClick={() => aggiungi(true)}><Minus className="mr-1 h-4 w-4" />{t("Togli un vuoto")}</Button>}
           <span className="hidden text-xs text-muted-foreground sm:inline">{t("Invio porta alla riga sotto; dall'ultima ne apre una nuova.")}</span>
         </div>
         <span className="text-sm tabular-nums">{complete
           ? <>{t("Sommano")} <strong>{numero(somma!)}{unita ? ` ${unita}` : ""}</strong></>
-          : <span className="text-amber-700">{t("Righe da completare")}</span>}</span>
+          : <span className="text-allerta-800">{t("Righe da completare")}</span>}</span>
       </div>
     </div>}
   </section>;

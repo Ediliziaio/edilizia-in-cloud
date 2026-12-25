@@ -37073,33 +37073,6 @@
     },
     {
       "type": "library",
-      "name": "manrope-variable.ttf",
-      "version": "copia nel repository",
-      "licenses": [
-        {
-          "license": {
-            "name": "OFL-1.1"
-          }
-        }
-      ],
-      "purl": "pkg:npm/manrope-variable.ttf@copia nel repository",
-      "properties": [
-        {
-          "name": "ambito",
-          "value": "runtime"
-        },
-        {
-          "name": "origine",
-          "value": "font"
-        },
-        {
-          "name": "licenza-letta-da",
-          "value": "src/modules/gare-appalti/ui/fonts/OFL.txt"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "public/vendor/heic-to-1.6.7",
       "version": "1.6.7",
       "licenses": [

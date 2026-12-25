@@ -160,6 +160,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
         const isDueToday = !!dueDate && isToday(dueDate) && s.status !== "pagata" && s.status !== "annullata";
         const isPaid = s.status === "pagata";
         const isCancelled = s.status === "annullata";
+        const Apri = onRowClick ? "button" : "div";
         const refLabel = s.invoices?.invoice_number
           ? `Fatt. ${s.invoices.invoice_number}`
           : s.orders?.order_code
@@ -177,27 +178,26 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
               </div>
             )}
             <div
-              className={`flex items-center gap-2.5 px-3 py-2.5 ${showMonthHeader ? "" : "border-t"} ${isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : ""} ${isCancelled || isPaid ? "opacity-60" : ""}`}
+              className={`relative flex items-center gap-2.5 px-3 py-2 ${showMonthHeader ? "" : "border-t"} ${isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : ""} ${isCancelled || isPaid ? "opacity-60" : ""}`}
             >
-              {onSeleziona && <span className="max-sm:hidden" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona {descrizione}", { descrizione: String(s.description ?? "") })} checked={selezionate?.has(s.id) ?? false} disabled={inCorso} onCheckedChange={() => onSeleziona(s.id)} /></span>}
+              {onSeleziona && <span className="relative z-10 max-sm:hidden" onClick={(e) => e.stopPropagation()}><Checkbox aria-label={tTesto("Seleziona {descrizione}", { descrizione: String(s.description ?? "") })} checked={selezionate?.has(s.id) ?? false} disabled={inCorso} onCheckedChange={() => onSeleziona(s.id)} /></span>}
               <div className="min-w-0 flex-1">
-                {onRowClick ? (
-                  <button type="button" className="min-h-11 w-full text-left text-sm font-semibold leading-tight hover:underline max-sm:min-h-0 max-sm:truncate" onClick={() => onRowClick(s)}>
-                    {s.description}
-                  </button>
-                ) : <p className="break-words text-sm font-semibold leading-tight max-sm:truncate">{s.description}</p>}
-                <p className="mt-0.5 truncate max-sm:line-clamp-2 max-sm:whitespace-normal text-[11px] leading-tight text-muted-foreground">
+                {/* Si tocca tutta la riga, non solo le parole; i pulsanti a destra stanno sopra. */}
+                <Apri className="block min-h-11 w-full text-left after:absolute after:inset-0 after:content-['']" {...(onRowClick ? { type: "button" as const, onClick: () => onRowClick(s) } : {})}>
+                <span className="block truncate text-sm font-semibold leading-tight">{s.description}</span>
+                <span className="mt-0.5 line-clamp-2 text-[11px] leading-tight text-muted-foreground">
                   {dueDate ? format(dueDate, "dd/MM", { locale: dateFnsCampo() }) : tTesto("Senza data")}
                   {/* Il ritardo subito dopo la data: in coda, con un nome di commessa lungo, veniva tagliato. */}
                   {isOverdue && <span className="font-medium text-destructive">{" · "}{tTesto("da {giorni} gg", { giorni: Math.abs(daysLeft) })}</span>}
                   {isDueToday && <span className="font-medium text-amber-600"> · {tTesto("oggi")}</span>}
                   {refLabel ? ` · ${refLabel}` : ""}
                   {etichettaMetodo(s.payment_method) ? ` · ${etichettaMetodo(s.payment_method)}` : ""}
-                </p>
+                </span>
+                </Apri>
                 {/* div e non p: il badge dentro un paragrafo è HTML non valido (React lo segnala). */}
                 {effettiRiga?.length ? <div className="mt-0.5 flex min-w-0 items-center gap-1"><BadgeEffetti effetti={effettiRiga} />{coperta && <span className="truncate text-[11px] text-sky-700 dark:text-sky-400">{tTesto("Coperta da assegno")}</span>}</div> : null}
               </div>
-              {onModifica && !percheScadenzaNonModificabile(s) && <Button size="icon" variant="ghost" className="size-11 shrink-0" disabled={inCorso} aria-label={tTesto("Modifica {descrizione}", { descrizione: String(s.description ?? "") })} onClick={(e) => { e.stopPropagation(); onModifica(s); }}><Pencil className="h-4 w-4" /></Button>}
+              {onModifica && !onRowClick && !percheScadenzaNonModificabile(s) && <Button size="icon" variant="ghost" className="size-11 shrink-0" disabled={inCorso} aria-label={tTesto("Modifica {descrizione}", { descrizione: String(s.description ?? "") })} onClick={(e) => { e.stopPropagation(); onModifica(s); }}><Pencil className="h-4 w-4" /></Button>}
               <div className="shrink-0 text-right">
                 <p className={`text-[13px] font-semibold leading-tight tabular-nums ${s.direction === "entrata" ? "text-green-700" : ""}`}>
                   {conSegno(s, isPaid || isCancelled ? s.amount : remaining)}
@@ -208,7 +208,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                   <button
                     type="button"
                     // «Apri fonte» sul telefono sta nel dettaglio che si apre toccando la riga.
-                    className={`min-h-11 px-1 text-xs font-medium leading-tight text-primary max-sm:min-h-8 ${scadenzaDaFonte(s) ? "max-sm:hidden" : ""}`}
+                    className={`relative z-10 -mb-1.5 min-h-11 min-w-11 px-1 text-sm font-semibold leading-tight text-primary ${scadenzaDaFonte(s) && !pagaSulPosto?.(s) ? "max-sm:hidden" : ""}`}
                     onClick={(e) => { e.stopPropagation(); onMarkPaid(s); }}
                   >
                     {azionePagamento(s)}
@@ -218,7 +218,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                   <button
                     type="button"
                     // Sul telefono «Togli il pagamento» sta nel dettaglio che si apre toccando la riga.
-                    className={`block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary ${s.direction === "uscita" ? "max-sm:hidden" : ""}`}
+                    className={`relative z-10 block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary ${s.direction === "uscita" ? "max-sm:hidden" : ""}`}
                     aria-label={annullo(s)!.nome}
                     onClick={(e) => { e.stopPropagation(); onAnnullaIncasso(s); }}
                   >

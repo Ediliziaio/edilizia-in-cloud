@@ -1,5 +1,4 @@
 import { GuidaCampo } from "./GuidaCampo";
-import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
 /**
  * Impostazioni → Rapportini e presenze.
  *
@@ -12,7 +11,7 @@ import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
  */
 import { useId, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Info, Loader2 } from "lucide-react";
+import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -43,6 +42,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
+import { Tabs } from "@/components/ui/tabs";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // Una scheda per argomento. Le àncore vecchie (#ore, #giorni…) continuano a portare alla scheda giusta.
@@ -230,7 +231,21 @@ function RegoleAzienda() {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-4 [&_section]:scroll-mt-44 sm:[&_section]:scroll-mt-32" data-testid="regole-campo-pagina">
+    <div className="w-full min-w-0 space-y-3 [&_section]:scroll-mt-44 sm:[&_section]:scroll-mt-32" data-testid="regole-campo-pagina">
+      <Tabs value={scheda} onValueChange={(v) => setScheda(v as typeof scheda)}>
+        <BarraImpostazioni schede={{
+          label: t("Argomenti"),
+          voci: SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => ({ id: x.id, label: t(x.etichetta) })),
+          scelta: scheda,
+          onCambia: (v) => setScheda(v as typeof scheda),
+        }}>
+          {puoModificare && <>
+            <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
+              avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />
+            <SalvaImpostazioni modificato={daSalvare} inCorso={inCorso} onSalva={conferma} onAnnulla={annulla} />
+          </>}
+        </BarraImpostazioni>
+      </Tabs>
       {!data?.sceltaFatta && (
         <Alert>
           <Info className="h-4 w-4" />
@@ -240,33 +255,6 @@ function RegoleAzienda() {
         </Alert>
       )}
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />}
-
-      <div className="flex items-center justify-between gap-2">
-      <div role="tablist" aria-label={t("Argomenti")} className="flex w-fit min-w-0 max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1">
-        {SCHEDE.filter((x) => !(mobile && x.soloScrivania)).map((x) => (
-          <button key={x.id} type="button" role="tab" aria-selected={scheda === x.id} onClick={() => setScheda(x.id)}
-            className={cn("tap-compact shrink-0 rounded-[0.55rem] border px-3 py-1.5 text-sm font-semibold transition-colors", scheda === x.id ? "border-orange-100 bg-orange-50 font-bold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground")}>
-            {t(x.etichetta)}
-          </button>
-        ))}
-      </div>
-      {puoModificare && <GuidaCampo regole={regole} modulo={statoRapportino?.guida}
-        avanzate={() => setScheda("moduli")} applica={cambia} disabled={inCorso} riepilogo={r => inPratica(r, t)} />}
-      </div>
-
-      {/* Compare solo con qualcosa da salvare; su telefono sta sopra la barra di navigazione. */}
-      {puoModificare && (
-        <div className={cn("fixed inset-x-4 bottom-24 z-40 flex items-center justify-between gap-3 rounded-lg border bg-card p-2 pl-3 shadow-lg md:inset-x-auto md:bottom-6 md:left-1/2 md:-translate-x-1/2", !daSalvare && "hidden")}>
-          <StatoSalvataggio modificato={daSalvare} inCorso={inCorso} />
-          <div className="flex shrink-0 items-center gap-1">
-            <Button size="sm" variant="ghost" aria-label={t("Annulla le modifiche")} onClick={annulla} disabled={inCorso}>{t("Annulla")}</Button>
-            <Button size="sm" aria-label={t("Salva modifiche")} onClick={conferma} disabled={!daSalvare || inCorso}>
-              {inCorso && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("Salva")}
-            </Button>
-          </div>
-        </div>
-      )}
 
       <div className="min-w-0 space-y-4" data-testid="regole-campo-colonne">
         <fieldset disabled={bloccato} className="m-0 min-w-0 border-0 p-0">

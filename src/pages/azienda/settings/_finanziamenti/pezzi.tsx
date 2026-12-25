@@ -16,7 +16,7 @@ export function AccessoNegato() {
   return (
     <Card className="max-w-xl mx-auto mt-8">
       <CardContent className="py-10 flex flex-col items-center gap-4 text-center" role="alert" aria-live="polite">
-        <ShieldAlert className="h-12 w-12 text-amber-500" aria-hidden="true" />
+        <ShieldAlert className="h-12 w-12 text-orange-500" aria-hidden="true" />
         <p className="font-medium">{t(FRASE_ACCESSO_NEGATO)}</p>
       </CardContent>
     </Card>

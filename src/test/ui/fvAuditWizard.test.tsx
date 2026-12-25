@@ -219,7 +219,7 @@ describe('Demo 2: conversational FV transfer and atomic native save',()=>{
   it('uses the same atomic path for Save and close, and does not fall back if it fails',async()=>{
     prepare();atomicSave.mockRejectedValue(new Error('Transazione fallita'));
     await screen.findByRole('button',{name:'Apri Silvio AI'});
-    fireEvent.click(screen.getByRole('button',{name:'Salva e chiudi'}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByRole('button',{name:'Esci dal preventivo'})[0]);await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
     expect(aggiorna).not.toHaveBeenCalled();expect(legacyRows).not.toHaveBeenCalled();expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Transazione fallita'));
   });
   it('keeps the version belonging to the loaded editor, not a newer background project snapshot',async()=>{
@@ -227,7 +227,7 @@ describe('Demo 2: conversational FV transfer and atomic native save',()=>{
     fireEvent.click(await screen.findByRole('button',{name:'3. Prezzo e IVA'}));
     stato.progetto={...stato.progetto,updated_at:'2026-10-25T08:00:00Z'};
     fireEvent.change(screen.getByRole('textbox',{name:'Prezzo a corpo (imponibile, IVA esclusa)'}),{target:{value:'9000'}});
-    fireEvent.click(screen.getByRole('button',{name:'Salva e chiudi'}));await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByRole('button',{name:'Esci dal preventivo'})[0]);await waitFor(()=>expect(atomicSave).toHaveBeenCalledTimes(1));
     expect(atomicSave.mock.calls[0][0].p_expected_updated_at).toBe('2026-10-24T08:00:00Z');
   });
 });
@@ -693,7 +693,7 @@ describe("Le modifiche non si perdono", () => {
     pronta();
     stato.componenti = [{ id: 'c1', categoria: 'pannello', articolo_id: 'panel', quantita: 12 }];
     apriAllaFase(5); monta();
-    fireEvent.click(await screen.findByRole('button', { name: /Salva bozza/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Salva' }));
     await waitFor(() => expect(legacyRows).toHaveBeenCalledTimes(3));
     expect(legacyRows).toHaveBeenCalledWith(expect.objectContaining({ righe: [expect.objectContaining({ categoria: 'pannello', articolo_id: 'panel' })] }));
     expect(atomicSave).not.toHaveBeenCalled();

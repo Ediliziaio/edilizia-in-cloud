@@ -331,7 +331,7 @@ export function TabellaUnita({ chiaveScenari, criteri, salvaRiparto, piano, valo
         return <div className="flex items-center justify-end gap-2">
           {mqScrivibili ? <PrezzoUnitaCella generaleId={generaleId!} orderId={u.orderId} sigla={u.sigla}
             campo="prezzo_minimo" valore={minimo} etichetta="Prezzo minimo" /> : euro(minimo)}
-          {avviso && <span className="text-xs text-amber-800 dark:text-amber-300">{avviso}</span>}
+          {avviso && <span className="text-xs text-orange-800 dark:text-orange-300">{avviso}</span>}
         </div>;
       }
       case "lordo": return <span title={aliquota(u) == null ? "Aliquota da verificare" : `${u.rogito != null ? "Rogito" : u.trattato != null ? "Trattativa" : "Listino"} netto con varianti ${euro(conto?.prezzo ?? null)} + IVA ${aliquota(u)}%`}>

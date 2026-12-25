@@ -11,6 +11,7 @@ import vm from "node:vm";
 import { webcrypto } from "node:crypto";
 import ts from "typescript";
 import { evaluateAutomationFilters, matchesAutomationTriggerConfig } from "../../../supabase/functions/_shared/automationFilters";
+import { chiusuraAttivita } from "../../../supabase/functions/_shared/chiusuraAttivita";
 import { azioneVersoIlContatto, eLeadDiProva } from "../../../supabase/functions/_shared/leadDiProva";
 import { resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload } from "../../../supabase/functions/_shared/automationContext";
 import { minutiAllApertura } from "../../../supabase/functions/_shared/finestraFlusso";
@@ -69,7 +70,7 @@ function load(name: string, globals: Record<string, any> = {}, source = engine):
     jsonResponse: (body: any, status = 200) => ({ body, status }), completeExecutionRun: async () => {},
     fusoDelFlusso: (s: string) => s || "Europe/Rome", matchesAutomationTriggerConfig, evaluateAutomationFilters,
     resolveAutomationRecord, automationEntityType, loadAutomationCustomFields, automationEventEntity, automationEventPayload,
-    azioneVersoIlContatto, eLeadDiProva,
+    azioneVersoIlContatto, eLeadDiProva, chiusuraAttivita,
     readAutomationCustomField,resolveAutomationCustomConfig,writeAutomationCustomField,AUTOMATION_NATIVE_FIELDS,automationNativeField,customFieldId,
     actionConfigErrors, conditionConfigErrors, delayConfigErrors,
     automationWebhookUrl,
@@ -542,6 +543,8 @@ describe("automation runtime regressions (isolated)", () => {
     const mock = db(() => ({ data: [{ id: chosen }] }));
     const result = await action(mock, { item_id: "aggiorna_task", task_id: chosen, stato: "completata" }, id, "company", {});
     expect(result.success).toBe(true); expect(eq(mock.calls.find(q => has(q, "update"))!, "id")).toBe(chosen);
+    // Chiusa davvero: insieme allo stato c'è la data, altrimenti manca dai conteggi delle finite.
+    expect(mock.calls.find(q => has(q, "update"))!.steps.find(p => p[0] === "update")![1]).toEqual({ status: "completata", completed_at: expect.stringMatching(/^\d{4}-/) });
   });
   it("updates opportunity assignee rather than the contact", async () => {
     const mock = db(q => ({ data: has(q, "update") ? [{ id: chosen }] : { id: q.table === "marketing_contacts" ? id : chosen } }));

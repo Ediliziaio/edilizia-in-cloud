@@ -82,7 +82,7 @@ const apri = () => {
   return render(<QueryClientProvider client={client}><MemoryRouter><CallCenterDashboard /></MemoryRouter></QueryClientProvider>);
 };
 const riquadro = (nome: string) => screen.getByRole("region", { name: new RegExp(`^${nome}`) });
-const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".riquadro-numero")!;
+const numero = (nome: string) => within(riquadro("In sintesi")).getByText(nome).closest<HTMLElement>(".dato")!;
 const letture = () => m.rpc.mock.calls.filter(([n]) => n === "get_callcenter_numeri").map(([, a]) => a as Record<string, unknown>);
 
 beforeEach(() => {
@@ -114,12 +114,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Call center: la pagina", () => {
-  it("prima chi chiamare, poi i numeri; titolo, periodo e operatore stanno nella cornice", async () => {
+  it("prima i numeri, poi chi chiamare; titolo, periodo e operatore stanno nella cornice", async () => {
     apri();
     await waitFor(() => expect(numero("Chiamate")).toHaveTextContent("24"));
     await screen.findByRole("region", { name: /^Gli operatori/ });
-    expect(screen.getAllByRole("region").map((r) => r.querySelector("h2")!.firstChild!.textContent)).toEqual([
-      "Da chiamare adesso", "In sintesi", "Dal lead all'appuntamento", "Appuntamenti in arrivo", "Gli operatori",
+    expect(screen.getAllByRole("region").map((r) => r.querySelector("h2")?.firstChild?.textContent ?? r.getAttribute("aria-label"))).toEqual([
+      "In sintesi", "Da chiamare adesso", "Dal lead all'appuntamento", "Appuntamenti in arrivo", "Gli operatori",
     ]);
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();

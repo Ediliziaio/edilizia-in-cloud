@@ -187,7 +187,7 @@ export function ProvaCassa({
             </button>
           </div>
           {base.righe.some((g) => !g.entrate) && (
-            <p className="rounded-md bg-amber-50 p-2 text-amber-950">
+            <p className="rounded-md bg-orange-50 p-2 text-orange-950">
               Nelle scadenze attuali{" "}
               {base.righe.filter((g) => !g.entrate).length} periodi su 12 non
               hanno incassi previsti. Il saldo riflette solo le scadenze
@@ -221,7 +221,7 @@ export function ProvaCassa({
             </div>
           )}
           {!scaduti && (
-            <p className="text-amber-800">
+            <p className="text-orange-800">
               Arretrati esclusi solo da questa prova. Le scadenze restano
               aperte.
             </p>

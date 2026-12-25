@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { Link } from "react-router-dom";
 import { Bot, Download } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -407,9 +408,8 @@ export function AIUsageMonitor() {
       {invalidRange && <Avviso critico>Intervallo date non valido. I dati mostrati potrebbero non essere filtrati.</Avviso>}
       {/* Senza questo, una lettura fallita si vedrebbe come «costi a zero». */}
       {usageError && (
-        <Avviso critico>
-          {usageError instanceof Error ? usageError.message : "Lettura dei consumi AI non riuscita."}{" "}
-          I numeri qui sotto non sono affidabili finché la lettura non riesce.
+        <Avviso critico azioni={<Button variant="outline" size="sm" className="h-8" onClick={() => void refetch()}>Riprova</Button>}>
+          I consumi AI non sono stati letti: i numeri mancanti sono segnati con «—».
         </Avviso>
       )}
       {d?.truncated && <Avviso critico>Troppe righe nel periodo scelto: i totali sono parziali. Restringi l'intervallo di date.</Avviso>}
@@ -430,16 +430,18 @@ export function AIUsageMonitor() {
         </Avviso>
       )}
 
-      <NumeriPagina inAttesa={isLoading} numeri={[
-        { nome: "Costo oggi", valore: EUR_TOTALE.format(kpis?.total_cost_today ?? 0) },
-        { nome: "Costo mese", valore: EUR_TOTALE.format(kpis?.total_cost_month ?? 0), spiega: summaries.length > 0 ? `Media per azienda: ${EUR_TOTALE.format(avgPerCompany)}` : undefined },
-        { nome: "Ricavi", valore: EUR_TOTALE.format(kpis?.total_revenue_month ?? 0), spiega: "Quanto le aziende hanno pagato per l'AI nel mese" },
-        { nome: "Margine", valore: EUR_TOTALE.format(kpis?.total_margin_month ?? 0), spiega: "Ricavi meno costi dei fornitori" },
-        { nome: "Margine %", valore: PCT(marginePct), tono: marginePct > 0 && marginePct < 20 ? "critico" : marginePct >= 20 && marginePct < 50 ? "attenzione" : "neutro",
+      <NumeriPagina inAttesa={isLoading} errore={!!usageError} numeri={[
+        { nome: "Costo oggi", valore: kpis ? EUR_TOTALE.format(kpis.total_cost_today ?? 0) : "—" },
+        { nome: "Costo mese", valore: kpis ? EUR_TOTALE.format(kpis.total_cost_month ?? 0) : "—", spiega: summaries.length > 0 ? `Media per azienda: ${EUR_TOTALE.format(avgPerCompany)}` : undefined },
+        { nome: "Ricavi", valore: kpis ? EUR_TOTALE.format(kpis.total_revenue_month ?? 0) : "—", spiega: "Quanto le aziende hanno pagato per l'AI nel mese" },
+        { nome: "Margine", valore: kpis ? EUR_TOTALE.format(kpis.total_margin_month ?? 0) : "—", spiega: "Ricavi meno costi dei fornitori" },
+        { nome: "Margine %", valore: kpis ? PCT(marginePct) : "—", tono: marginePct > 0 && marginePct < 20 ? "critico" : marginePct >= 20 && marginePct < 50 ? "attenzione" : "neutro",
           spiega: marginePct >= 50 ? "Margine sano" : marginePct >= 20 ? "Margine basso" : marginePct > 0 ? "Margine critico" : "Nessun ricavo" },
-        { nome: "Aziende oggi", valore: NUM.format(kpis?.active_companies_today ?? 0), spiega: summaries.length > 0 ? `${summaries.length} nel periodo` : undefined },
+        { nome: "Aziende oggi", valore: kpis ? NUM.format(kpis.active_companies_today ?? 0) : "—", spiega: summaries.length > 0 ? `${summaries.length} nel periodo` : undefined },
         { nome: "Spende di più", valore: topSpender?.company_name ?? "—", spiega: topSpender ? EUR_TOTALE.format(topSpender.month_cost_eur) : "Nessun dato" },
       ]} />
+
+      <p className="text-xs text-muted-foreground">Qui si contano solo le chiamate AI. Quanto rende un'azienda, canone compreso, è in <Link className="underline underline-offset-2" to="/admin/consumi">Consumi per azienda</Link>.</p>
 
       <BarraElenco label="Filtra i consumi" classeFiltri={FILTRI_A_CAPO} destra={
         <p className="flex h-8 items-center text-xs text-muted-foreground">{filteredSummaries.length}{filteredSummaries.length !== summaries.length ? ` di ${summaries.length}` : ""} aziende</p>
@@ -477,6 +479,8 @@ export function AIUsageMonitor() {
         <CardContent className="p-0">
           {isLoading ? (
             <div className="space-y-2 p-4">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : usageError && !data ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">Elenco non disponibile.</p>
           ) : filteredSummaries.length === 0 ? (
             <StatoVuoto icona={Bot} titolo={search ? "Nessun risultato per la ricerca" : "Nessun utilizzo AI registrato nel periodo selezionato"} testo="I dati vengono registrati quando le aziende usano funzionalità AI" />
           ) : (

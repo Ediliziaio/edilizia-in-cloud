@@ -49,11 +49,11 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
   const td = state.tipo ? TIPO_TO_TD[state.tipo] : undefined;
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2">
+    <div className="h-full rounded-xl border bg-card p-4 space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <Label className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-amber-600/80 dark:text-amber-400/80">{t("Dati documento")}</Label>
+        <Label className="whitespace-nowrap text-sm font-semibold text-foreground">{t("Dati documento")}</Label>
         {/* Tipo SDI e valuta: si leggono, non si scelgono. */}
-        <span className="truncate text-[10px] text-muted-foreground" title={td ? t("Tipo SDI {td} – {valore}", { td: String(td ?? ""), valore: String(TIPI_DOC[td as keyof typeof TIPI_DOC] ?? "") }) : undefined}>
+        <span className="truncate text-[11px] text-muted-foreground" title={td ? t("Tipo SDI {td} – {valore}", { td: String(td ?? ""), valore: String(TIPI_DOC[td as keyof typeof TIPI_DOC] ?? "") }) : undefined}>
           {t("Tipo SDI")} <span className="font-mono">{td ?? "—"}</span>{td && TIPI_DOC[td as keyof typeof TIPI_DOC] ? ` – ${TIPI_DOC[td as keyof typeof TIPI_DOC]}` : ""} {t("· EUR")}
         </span>
       </div>
@@ -73,13 +73,13 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
           {/* Data + Numero inline */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-[10px] text-muted-foreground">{t("Data")}</Label>
+              <Label className="text-[11px] text-muted-foreground">{t("Data")}</Label>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     variant="outline"
                     className={cn(
-                      "h-7 w-full justify-start text-left text-xs font-normal",
+                      "h-8 w-full justify-start gap-1 px-2.5 text-left text-xs font-normal",
                       !state.data_emissione && "text-muted-foreground"
                     )}
                     disabled={disabled || dataBloccata}
@@ -106,7 +106,7 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
             <NumeroDocumentoField state={state} dispatch={dispatch} disabled={disabled} />
           </div>
           {state.stato === "bozza" && TIPI_BOZZA_SENZA_NUMERO.includes(state.tipo) && !haSegnapostoBozza(state.numero) && (
-            <p className="text-[10px] leading-snug text-muted-foreground">
+            <p className="text-[11px] leading-snug text-muted-foreground">
               {t("Questa bozza ha già il suo numero. Allo SDI parte quando la emetti e la invii.")}
             </p>
           )}
@@ -116,7 +116,7 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
       {/* Scadenza + Serie */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <Label className={cn("text-[10px]", isScaduta ? "text-destructive" : "text-muted-foreground")}>
+          <Label className={cn("text-[11px]", isScaduta ? "text-destructive" : "text-muted-foreground")}>
             {t("Scadenza")} {isScaduta && "!"}
           </Label>
           <Popover>
@@ -124,7 +124,7 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
               <Button
                 variant="outline"
                 className={cn(
-                  "h-7 w-full justify-start text-left text-xs font-normal",
+                  "h-8 w-full justify-start gap-1 px-2.5 text-left text-xs font-normal",
                   isScaduta && "border-destructive text-destructive",
                   !dataScadenza && "text-muted-foreground"
                 )}
@@ -149,14 +149,14 @@ export function EditorDatiDocumento({ state, dispatch, disabled, dataBloccata }:
               />
             </PopoverContent>
           </Popover>
-          {piuRate && <p className="text-[10px] text-muted-foreground">{t("Modifica le date delle singole rate nella sezione Pagamento.")}</p>}
+          {piuRate && <p className="text-[11px] text-muted-foreground">{t("Modifica le date delle singole rate nella sezione Pagamento.")}</p>}
         </div>
         <div>
-          <Label className="text-[10px] text-muted-foreground">{t("Serie")}</Label>
+          <Label className="text-[11px] text-muted-foreground">{t("Serie")}</Label>
           <Input
             value={state.serie ?? ""}
             onChange={(e) => setField("serie", e.target.value.toUpperCase().slice(0, 3))}
-            className="h-7 text-xs uppercase"
+            className="h-8 text-xs uppercase"
             placeholder="A"
             maxLength={3}
             disabled={disabled}

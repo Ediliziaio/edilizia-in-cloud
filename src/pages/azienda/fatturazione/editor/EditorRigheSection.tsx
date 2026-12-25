@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectGroup, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +65,8 @@ function lordoDi(netto: number, aliquotaStr: string): number {
 // forma più comune dopo i pezzi — una prestazione a forfait, non misurata. L'XML della fattura
 // elettronica accetta l'unità di misura come testo libero, quindi passa così com'è.
 const UNITA_MISURA = ["pz", "a corpo", "h", "gg", "mese", "km", "kg", "l", "m", "m²", "m³", "kWh", "%"];
+/** Le aliquote che un'impresa edile usa tutti i giorni: un clic, senza aprire l'elenco. */
+const ALIQUOTE_RAPIDE = ["22", "10", "4"];
 const IVA_RATES = ["22", "10", "5", "4", "0"];
 
 // IVA options combining aliquote + nature codes for the combined dropdown
@@ -184,6 +185,12 @@ function SortableRowImpl({
 
   const needsNatura = (parseFloat(riga.aliquota_iva) || 0) === 0 && !riga.natura_iva;
 
+  function scegliIva(v: string) {
+    const opt = IVA_COMBINED_OPTIONS.find((o) => o.value === v);
+    onUpdate(index, "aliquota_iva", opt?.aliquota ?? v);
+    onUpdate(index, "natura_iva", opt?.natura);
+  }
+
   // "Articolo non imponibile (anticipazione)" = aliquota 0% + natura N1
   const isAnticipazione = (parseFloat(riga.aliquota_iva) || 0) === 0 && riga.natura_iva === "N1";
 
@@ -196,13 +203,13 @@ function SortableRowImpl({
     return (
       <div ref={setNodeRef} style={style} data-riga={index}>
         <div
-          className={`mb-2 flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-primary/40 ${isDragging ? "bg-muted/40" : "bg-card"}`}
+          className={`flex items-center gap-2 border-b px-2 py-2 transition-colors hover:bg-accent/40 sm:gap-3 sm:px-3 ${isDragging ? "bg-muted/40" : ""}`}
         >
           <button className="cursor-grab text-muted-foreground/40 hover:text-muted-foreground" {...attributes} {...listeners} aria-label={t("Trascina riga")}>
             <GripVertical className="h-4 w-4" />
           </button>
           <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onToggle(riga.id)} aria-label={t("Modifica la riga {index}", { index: index + 1 })}>
-            <span className="w-5 shrink-0 text-[10px] font-medium text-muted-foreground/60">{index + 1}</span>
+            <span className="w-5 shrink-0 text-[11px] font-medium text-muted-foreground/60">{index + 1}</span>
             <span className="min-w-0 flex-1">
               <span className={`block truncate text-sm font-semibold ${nome.trim() ? "" : "text-muted-foreground/60"}`}>
                 {nome.trim() || t("Articolo senza nome")}
@@ -242,13 +249,11 @@ function SortableRowImpl({
             FOOTER: ☐ Articolo non imponibile (anticipazione)
             Actions (espandi/duplica/cestino) in alto a destra orizzontali. */}
         <div
-          className={`border rounded-lg group transition-colors mb-3 ${
-            isDragging ? "bg-muted/40 border-primary/40" : "bg-card"
-          }`}
+          className={`group border-b transition-colors ${isDragging ? "bg-muted/40" : "bg-muted/20"}`}
         >
-          <div className="flex gap-3 px-4 py-4">
+          <div className="flex gap-2 px-2 py-3 sm:gap-3 sm:px-3">
             {/* Drag handle a sinistra */}
-            <div className="flex flex-col items-center gap-1 shrink-0 pt-2">
+            <div className="flex shrink-0 flex-col items-center gap-1 pt-2 max-sm:hidden">
               <button
                 className="cursor-grab text-muted-foreground/40 hover:text-muted-foreground transition"
                 {...attributes}
@@ -257,21 +262,17 @@ function SortableRowImpl({
               >
                 <GripVertical className="h-4 w-4" />
               </button>
-              <span className="text-[10px] font-medium text-muted-foreground/60">{index + 1}</span>
+              <span className="text-[11px] font-medium text-muted-foreground/60">{index + 1}</span>
             </div>
 
             {/* Contenuto principale — grid stabile, no flex-wrap */}
             <div className="flex-1 min-w-0 space-y-3">
-              {/* TOP ROW — 7 colonne (6 dati + azioni) solo quando c'e' spazio.
-                  Le cinque colonne a larghezza fissa mangiano ~390px + spazi: su
-                  un portatile con la barra laterale aperta al campo Descrizione
-                  restavano 26px, illeggibile. Sotto lg le celle si impilano a due
-                  per riga (Codice+Descrizione, Quantita'+U.M., Prezzo+Importo). */}
-              {riga.prezzo_da_definire && <p className="mb-2 text-xs text-amber-700">{t("Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.")}</p>}
+              {riga.prezzo_da_definire && <p className="mb-2 text-xs text-orange-700 dark:text-orange-300">{t("Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.")}</p>}
               {riga.origine_ddt_id && <p className="mb-2 text-xs text-muted-foreground">{provenienzaDdt || t("Riga importata da DDT")}. {t("Quantità e unità devono corrispondere alla consegna.")}</p>}
-              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 lg:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_5rem_7rem_auto]">
+              {/* Prima cos'è, poi il conto in una riga (quantità, prezzo, IVA, sconto), poi i dettagli. */}
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[5.5rem_minmax(0,1fr)_auto]">
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Codice")}</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Codice")}</Label>
                   <Input
                     value={riga.codice_articolo ?? ""}
                     onChange={(e) => onUpdate(index, "codice_articolo", e.target.value)}
@@ -279,8 +280,8 @@ function SortableRowImpl({
                     disabled={disabled}
                   />
                 </div>
-                <div className="space-y-1 min-w-0">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Nome prodotto")}</Label>
+                <div className="min-w-0 space-y-1 max-sm:order-last max-sm:col-span-2">
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Nome prodotto")}</Label>
                   <Input
                     value={riga.descrizione.split("\n")[0] ?? ""}
                     onChange={(e) => {
@@ -292,8 +293,26 @@ function SortableRowImpl({
                     disabled={disabled}
                   />
                 </div>
+                {/* Azioni all'altezza dei campi, ferme anche quando sotto un campo compare «Numero non valido». */}
+                <div className="mt-[1.375rem] flex h-8 items-center justify-end gap-0.5 self-start">
+                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onToggle(riga.id)} aria-label={t("Chiudi riga")} title={t("Chiudi la riga")}>
+                    <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" />
+                  </Button>
+                  {!disabled && (
+                    <>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onDuplicate(index)} aria-label={t("Duplica")}>
+                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onRemove(index)} aria-label={t("Elimina")}>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 md:grid-cols-[5rem_5.5rem_6.5rem_minmax(12rem,1fr)_4.5rem_6.5rem]">
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Quantità")}</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Quantità")}</Label>
                   {/* Un type="number" svuotava il campo al punto di «1.250» (23/12/2026): arrivava
                       250, salvato da solo dopo due secondi e poi inviato allo SDI. */}
                   <CampoDecimale
@@ -305,7 +324,7 @@ function SortableRowImpl({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground font-normal">U.M.</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">U.M.</Label>
                   <Select
                     value={riga.unita_misura || "pz"}
                     onValueChange={(v) => onUpdate(index, "unita_misura", v)}
@@ -322,7 +341,7 @@ function SortableRowImpl({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{prezziLordi ? t("Lordo") : t("Prezzo")}</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">{prezziLordi ? t("Lordo") : t("Prezzo")}</Label>
                   <CampoDecimale
                     value={riga.prezzo_da_definire ? null : prezziLordi ? lordoDi(riga.prezzo_unitario, riga.aliquota_iva) : riga.prezzo_unitario}
                     onCommit={(v, nonSiLegge) => {
@@ -335,29 +354,75 @@ function SortableRowImpl({
                     disabled={disabled}
                   />
                 </div>
-                {/* Azioni all'altezza dei campi, ferme anche quando sotto un campo compare «Numero non valido». */}
-                <div className="mt-7 flex h-8 items-center gap-0.5 self-start">
-                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onToggle(riga.id)} aria-label={t("Chiudi riga")} title={t("Chiudi la riga")}>
-                    <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" />
-                  </Button>
-                  {!disabled && (
-                    <>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onDuplicate(index)} aria-label={t("Duplica")}>
-                        <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                {/* Le aliquote di tutti i giorni a un clic; nature ed esenzioni nell'elenco accanto. */}
+                <div className="space-y-1 max-md:col-span-3">
+                  <Label className="text-[11px] text-muted-foreground font-normal">IVA</Label>
+                  <div role="group" aria-label={t("Aliquota IVA della riga")} className="flex gap-1">
+                    {ALIQUOTE_RAPIDE.map((a) => (
+                      <Button key={a} type="button" size="sm" disabled={disabled}
+                        variant={ivaValueFromRiga(riga) === a ? "scelta" : "outline"} aria-pressed={ivaValueFromRiga(riga) === a}
+                        title={IVA_COMBINED_OPTIONS.find((o) => o.value === a)?.label}
+                        className="h-8 flex-1 px-0 text-xs font-semibold tabular-nums"
+                        onClick={() => scegliIva(a)}>
+                        {a}%
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onRemove(index)} aria-label={t("Elimina")}>
-                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      </Button>
-                    </>
-                  )}
+                    ))}
+                    <Select value={ivaValueFromRiga(riga)} onValueChange={scegliIva} disabled={disabled}>
+                      <SelectTrigger aria-label={t("Altre aliquote e nature IVA")}
+                        className={`h-8 min-w-0 flex-[1.4] px-2 text-xs ${needsNatura ? "border-destructive text-destructive" : ALIQUOTE_RAPIDE.includes(ivaValueFromRiga(riga)) ? "" : "border-orange-200 bg-orange-50 font-semibold text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"}`}>
+                        <span className="flex min-w-0 items-center gap-1 truncate">
+                          {needsNatura && <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />}
+                          {ALIQUOTE_RAPIDE.includes(ivaValueFromRiga(riga)) ? t("Altro") : ivaDisplayLabel(riga)}
+                        </span>
+                      </SelectTrigger>
+                      <SelectContent className="max-h-96 w-[22rem] max-w-[92vw]">
+                        {[
+                          "Aliquote IVA",
+                          "Escluse (N1)",
+                          "Non soggette (N2)",
+                          "Non imponibili (N3)",
+                          "Esenti (N4)",
+                          "Regime del margine (N5)",
+                          "Inversione contabile (N6)",
+                          "IVA in altro Stato UE (N7)",
+                        ].map((group) => {
+                          const items = IVA_COMBINED_OPTIONS.filter((o) => o.group === group);
+                          if (items.length === 0) return null;
+                          return (
+                            <SelectGroup key={group}>
+                              <SelectLabel className="text-[11px] font-semibold text-muted-foreground">{group}</SelectLabel>
+                              {items.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1 max-md:col-span-1">
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Sconto %")}</Label>
+                  <CampoDecimale
+                    value={riga.sconto_percentuale}
+                    onCommit={(...letto) => onUpdate(index, "sconto_percentuale", numeroDelCampo(...letto))}
+                    className="h-8 px-2 text-sm text-right tabular-nums"
+                    aria-label={t("Sconto %")}
+                    placeholder="0"
+                    disabled={disabled}
+                  />
+                </div>
+                <div className="space-y-1 max-md:col-span-2">
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Importo totale")}</Label>
+                  <div className="flex h-8 items-center justify-end rounded-md bg-muted/50 px-2 text-sm font-semibold tabular-nums">
+                    {daCorreggere ? "—" : formatCurrency(riga.totale_riga)}
+                  </div>
                 </div>
               </div>
-
-              <>
-              {/* MIDDLE ROW — grid 2 col: Descrizione (1fr) | Sc% IVA stacked */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_17rem]">
                 <div className="space-y-1 min-w-0">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Descrizione")}</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Descrizione")}</Label>
                   <Textarea
                     value={riga.descrizione.split("\n").slice(1).join("\n")}
                     onChange={(e) => {
@@ -365,89 +430,16 @@ function SortableRowImpl({
                       const extra = e.target.value;
                       onUpdate(index, "descrizione", extra ? `${firstLine}\n${extra}` : firstLine);
                     }}
-                    className="text-xs resize-y min-h-[4.5rem] w-full"
+                    className="text-xs resize-y min-h-[4rem] w-full"
                     placeholder={t("Note aggiuntive sulla riga…")}
-                    rows={3}
+                    rows={2}
                     disabled={disabled}
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="space-y-1">
-                      <Label className="text-[10px] text-muted-foreground font-normal">{t("Sconto %")}</Label>
-                      <CampoDecimale
-                        value={riga.sconto_percentuale}
-                        onCommit={(...letto) => onUpdate(index, "sconto_percentuale", numeroDelCampo(...letto))}
-                        className="h-8 px-2 text-sm text-right tabular-nums"
-                        aria-label={t("Sconto %")}
-                        placeholder="0"
-                        disabled={disabled}
-                      />
-                    </div>
-                    <div className="space-y-1 relative">
-                      <Label className="text-[10px] text-muted-foreground font-normal">IVA</Label>
-                      <Select
-                        value={ivaValueFromRiga(riga)}
-                        onValueChange={(v) => {
-                          const opt = IVA_COMBINED_OPTIONS.find((o) => o.value === v);
-                          if (opt) {
-                            onUpdate(index, "aliquota_iva", opt.aliquota);
-                            onUpdate(index, "natura_iva", opt.natura);
-                          } else {
-                            onUpdate(index, "aliquota_iva", v);
-                            onUpdate(index, "natura_iva", undefined);
-                          }
-                        }}
-                        disabled={disabled}
-                      >
-                        <SelectTrigger className="h-8 text-sm">
-                          <span className="truncate">{ivaDisplayLabel(riga)}</span>
-                        </SelectTrigger>
-                        <SelectContent className="max-h-96 w-[22rem]">
-                          {[
-                            "Aliquote IVA",
-                            "Escluse (N1)",
-                            "Non soggette (N2)",
-                            "Non imponibili (N3)",
-                            "Esenti (N4)",
-                            "Regime del margine (N5)",
-                            "Inversione contabile (N6)",
-                            "IVA in altro Stato UE (N7)",
-                          ].map((group) => {
-                            const items = IVA_COMBINED_OPTIONS.filter((o) => o.group === group);
-                            if (items.length === 0) return null;
-                            return (
-                              <SelectGroup key={group}>
-                                <SelectLabel className="text-[10px] font-semibold text-muted-foreground">{group}</SelectLabel>
-                                {items.map((opt) => (
-                                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                                    {opt.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectGroup>
-                            );
-                          })}
-                        </SelectContent>
-                      </Select>
-                      {needsNatura && (
-                        <Badge variant="destructive" className="absolute -top-1 -right-1 h-3 w-3 p-0 flex items-center justify-center">
-                          <AlertTriangle className="h-2 w-2" />
-                        </Badge>
-                      )}
-                    </div>
-                <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Importo totale")}</Label>
-                  <div className="h-8 px-2 flex items-center justify-end text-sm font-semibold tabular-nums rounded-md border bg-muted/40">
-                    {daCorreggere ? "—" : formatCurrency(riga.totale_riga)}
-                  </div>
-                </div>
-                  </div>
-                </div>
-              </div>
 
               {/* Natura IVA hint */}
               {riga.natura_iva && (parseFloat(riga.aliquota_iva) || 0) === 0 && !isAnticipazione && (
-                <span className="text-[10px] text-muted-foreground block">
+                <span className="text-[11px] text-muted-foreground block">
                   {riga.natura_iva.replace("_", ".")} – {NATURE_IVA[riga.natura_iva as keyof typeof NATURE_IVA] ?? ""}
                 </span>
               )}
@@ -485,7 +477,7 @@ function SortableRowImpl({
                   </label>
                 )}
                 <div className="space-y-1 min-w-0">
-                  <Label className="text-[10px] text-muted-foreground font-normal">{t("Categoria")}</Label>
+                  <Label className="text-[11px] text-muted-foreground font-normal">{t("Categoria")}</Label>
                   <Input
                     value={riga.categoria ?? ""}
                     onChange={(e) => onUpdate(index, "categoria", e.target.value)}
@@ -495,7 +487,6 @@ function SortableRowImpl({
                   />
                 </div>
               </div>
-              </>
 
             </div>
 
@@ -732,14 +723,14 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
   const articoliNascosti = matchingArticoli.length - filteredArticoli.length;
 
   return (
-    <div className="space-y-3 rounded-lg border bg-card p-4 shadow-sm">
+    <div className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex items-center justify-between">
-        <Label className="text-[11px] font-bold uppercase tracking-wider text-foreground/70">{t("Articoli e prestazioni")}</Label>
+        <Label className="text-sm font-semibold text-foreground">{t("Articoli e prestazioni")}</Label>
         {!disabled && (
           <Popover open={catalogOpen} onOpenChange={setCatalogOpen}>
             <PopoverTrigger asChild>
-              <Button variant="outline" size="sm" className="h-6 text-[10px] px-2">
-                <PackageSearch className="h-3 w-3 mr-1" />
+              <Button variant="outline" size="sm" className="h-8 text-xs px-2.5">
+                <PackageSearch className="h-3.5 w-3.5 mr-1" />
                 {t("Da catalogo")}
               </Button>
             </PopoverTrigger>
@@ -758,14 +749,14 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                     onClick={() => addFromCatalog(art)}
                   >
                     <div className="font-medium truncate">{art.descrizione}</div>
-                    <div className="text-[10px] text-muted-foreground">{t("{prezzo_vendita} · IVA {aliquota_iva}%", { prezzo_vendita: formatCurrency(art.prezzo_vendita), aliquota_iva: String(art.aliquota_iva ?? "") })}</div>
+                    <div className="text-[11px] text-muted-foreground">{t("{prezzo_vendita} · IVA {aliquota_iva}%", { prezzo_vendita: formatCurrency(art.prezzo_vendita), aliquota_iva: String(art.aliquota_iva ?? "") })}</div>
                   </button>
                 ))}
                 {filteredArticoli.length === 0 && (
-                  <p className="text-[10px] text-muted-foreground text-center py-3">{t("Nessun articolo trovato")}</p>
+                  <p className="text-[11px] text-muted-foreground text-center py-3">{t("Nessun articolo trovato")}</p>
                 )}
                 {articoliNascosti > 0 && (
-                  <p className="text-[10px] text-muted-foreground text-center py-1.5 border-t">{t("+{articoliNascosti} altri risultati — affina la ricerca", { articoliNascosti: String(articoliNascosti ?? "") })}</p>
+                  <p className="text-[11px] text-muted-foreground text-center py-1.5 border-t">{t("+{articoliNascosti} altri risultati — affina la ricerca", { articoliNascosti: String(articoliNascosti ?? "") })}</p>
                 )}
               </div>
             </PopoverContent>
@@ -778,9 +769,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
           {disabled ? t("Nessuna voce: aggiungi il primo articolo o prestazione.") : t("Nessuna voce: aggiungi il primo articolo o prestazione qui sotto, o prendilo «Da catalogo».")}
         </p>
       ) : (
-        <div className="border rounded-lg overflow-hidden">
-          {/* No grid header needed — each row is self-labelled */}
-
+        <div className="overflow-hidden rounded-lg border [&>*:last-child>div]:border-b-0">
           {/* Sortable rows */}
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={righe.map((r) => r.id)} strategy={verticalListSortingStrategy}>
@@ -814,21 +803,21 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
       {!disabled && (
         <div className="flex gap-2 flex-wrap items-center justify-between">
           <div className="flex gap-2 flex-wrap items-center">
-            <Button variant="default" size="sm" className="text-xs h-7" onClick={addBlankRow}>
+            <Button variant="outline" size="sm" className="h-8 border-primary/50 text-xs font-semibold text-primary" onClick={addBlankRow}>
               <Plus className="h-3 w-3 mr-1" />
               {t("Aggiungi voce")}
             </Button>
-            <Button variant="outline" size="sm" className="text-xs h-7" onClick={addDescriptiveRow}>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={addDescriptiveRow}>
               {t("+ Riga descrittiva")}
             </Button>
             {/* Scorciatoie come in Fatture in Cloud: sconto sul totale e bollo a carico del cliente
                 (le stesse impostazioni di «Opzioni avanzate»). */}
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className={`text-xs h-7 ${Number.isNaN(state.sconto_globale_percentuale) ? "border-destructive text-destructive" : ""}`}>{t("+ Sconto sul totale{valore}", { valore: state.sconto_globale_percentuale ? ` (${testoDelNumero(state.sconto_globale_percentuale)}%)` : "" })}</Button>
+                <Button variant="outline" size="sm" className={`h-8 text-xs ${Number.isNaN(state.sconto_globale_percentuale) ? "border-destructive text-destructive" : ""}`}>{t("+ Sconto sul totale{valore}", { valore: state.sconto_globale_percentuale ? ` (${testoDelNumero(state.sconto_globale_percentuale)}%)` : "" })}</Button>
               </PopoverTrigger>
               <PopoverContent className="w-56 p-3" align="start">
-                <label className="text-[10px] text-muted-foreground">{t("Sconto % sul totale")}</label>
+                <label className="text-[11px] text-muted-foreground">{t("Sconto % sul totale")}</label>
                 <CampoDecimale
                   value={state.sconto_globale_percentuale}
                   onCommit={(v, nonSiLegge) => dispatch({
@@ -842,17 +831,17 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
               </PopoverContent>
             </Popover>
             <Button
-              variant={state.bollo_virtuale ? "default" : "outline"}
+              variant={state.bollo_virtuale ? "scelta" : "outline"}
               size="sm"
-              className="text-xs h-7"
+              className="h-8 text-xs"
               onClick={() => dispatch({ type: "SET_FIELD", field: "bollo_virtuale", value: !state.bollo_virtuale })}
             >
               {state.bollo_virtuale ? t("✓ Bollo a carico del cliente") : t("+ Bollo a carico del cliente")}
             </Button>
           </div>
-          <div className="flex flex-wrap gap-3 items-center">
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
             {/* UX-04: Checkbox prezzi lordi */}
-            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+            <label className="mr-2 flex h-8 items-center gap-1.5 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={usePrezziLordi}
@@ -864,14 +853,14 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
             {/* Beni significativi: IVA 10% fino al valore del resto, 22% sull'eccedenza */}
             <Popover open={bsOpen} onOpenChange={setBsOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="text-xs h-7 gap-1">
+                <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-muted-foreground">
                   <Scale className="h-3 w-3" />
                   {t("Beni significativi (IVA 10%)")}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-96 p-3" align="end">
                 <p className="text-xs font-medium">{t("Manutenzione con beni significativi")}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5 mb-2">
+                <p className="text-[11px] text-muted-foreground mt-0.5 mb-2">
                   {t("Infissi, caldaie, condizionatori, sanitari…: al 10% solo fino al valore del resto dell'intervento, l'eccedenza al 22% (DM 29/12/1999). Inserisci prima le altre voci (manodopera, materiali…): il conto le legge dalle righe.")}
                 </p>
                 <div className="space-y-2">
@@ -880,24 +869,24 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                     <button type="button" className={`rounded px-2 py-1 ${bsModo === "valore" ? "bg-background font-medium shadow-sm" : "text-muted-foreground"}`} onClick={() => setBsModo("valore")}>{t("Ho il valore dei beni")}</button>
                   </div>
                   <div>
-                    <label className="text-[10px] text-muted-foreground">{t("Beni significativi forniti")}</label>
+                    <label className="text-[11px] text-muted-foreground">{t("Beni significativi forniti")}</label>
                     <Input value={bsBeni} onChange={(e) => setBsBeni(e.target.value)} placeholder={t("es. Caldaia a condensazione 25 kW")} className="h-7 text-xs mt-0.5" />
                   </div>
                   {bsModo === "totale" ? (
                     <div>
-                      <label className="text-[10px] text-muted-foreground">{t("Totale concordato, IVA inclusa (€)")}</label>
+                      <label className="text-[11px] text-muted-foreground">{t("Totale concordato, IVA inclusa (€)")}</label>
                       <CampoNumeroIT testo={bsTotale} onTesto={setBsTotale} placeholder="27.500,00" className="h-7 text-xs mt-0.5" />
                     </div>
                   ) : (
                     <div>
-                      <label className="text-[10px] text-muted-foreground">{t("Valore dei beni (€)")}</label>
+                      <label className="text-[11px] text-muted-foreground">{t("Valore dei beni (€)")}</label>
                       <CampoNumeroIT testo={bsValoreBeni} onTesto={setBsValoreBeni} placeholder="2.000,00" className="h-7 text-xs mt-0.5" />
                     </div>
                   )}
                   <div>
-                    <label className="text-[10px] text-muted-foreground">{t("Altre prestazioni al 10%: {al10} dalle righe già inserite", { al10: formatCurrency(bsAltreDalleRighe.al10) })}</label>
+                    <label className="text-[11px] text-muted-foreground">{t("Altre prestazioni al 10%: {al10} dalle righe già inserite", { al10: formatCurrency(bsAltreDalleRighe.al10) })}</label>
                     <CampoNumeroIT testo={bsAltro} onTesto={setBsAltro} placeholder="800,00" className="h-7 text-xs mt-0.5" />
-                    <p className="mt-0.5 text-[10px] text-muted-foreground">{t("Solo se non le hai ancora inserite: le aggiungo come riga «Manodopera e altre prestazioni».")}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{t("Solo se non le hai ancora inserite: le aggiungo come riga «Manodopera e altre prestazioni».")}</p>
                   </div>
                   <label className="flex items-center gap-1.5 text-[11px]">
                     <input type="checkbox" checked={bsRigaInfo} onChange={(e) => setBsRigaInfo(e.target.checked)} />
@@ -910,13 +899,13 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                       <div className="flex justify-between"><span>{t("Beni al 22% (eccedenza)")}</span><span>{formatCurrency(bsRighe?.righe.find((x) => x.aliquota_iva === "22")?.prezzo_unitario ?? bsConto.quota22)}</span></div>
                       {bsRighe && <div className="flex justify-between border-t pt-0.5 font-medium"><span>{t("Totale della fattura")}</span><span>{formatCurrency(bsRighe.totale)}</span></div>}
                       {bsModo === "totale" && bsRighe && Math.abs(bsRighe.totale - bsTotaleNum) > 0.001 && (
-                        <p className="text-amber-700">{t("Il totale non torna esatto al prezzo concordato: controlla le altre righe.")}</p>
+                        <p className="text-orange-700 dark:text-orange-300">{t("Il totale non torna esatto al prezzo concordato: controlla le altre righe.")}</p>
                       )}
                     </div>
                   )}
                   {bsRigaDaCorreggere && <p className="text-[11px] text-destructive">{bsRigaDaCorreggere}</p>}
                   {bsModo === "totale" && bsTotaleNum > 0 && !bsConto && !bsFermo && (
-                    <p className="text-[11px] text-amber-700">{t("Il totale non basta nemmeno per le altre prestazioni: controlla gli importi.")}</p>
+                    <p className="text-[11px] text-orange-700 dark:text-orange-300">{t("Il totale non basta nemmeno per le altre prestazioni: controlla gli importi.")}</p>
                   )}
                   <Button size="sm" className="w-full h-7 text-xs" disabled={!bsCompleto} onClick={addBeniSignificativi}>
                     {t("Aggiungi le righe")}
@@ -927,7 +916,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
             {/* UX-03: Calcolo inverso */}
             <Popover open={calcoloInversoOpen} onOpenChange={setCalcoloInversoOpen}>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="text-xs h-7 gap-1">
+                <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-muted-foreground">
                   <Calculator className="h-3 w-3" />
                   {t("Calcolo inverso")}
                 </Button>
@@ -936,7 +925,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                 <p className="text-xs font-medium mb-2">{t("Da prezzo lordo a netto")}</p>
                 <div className="space-y-2">
                   <div>
-                    <label className="text-[10px] text-muted-foreground">{t("Prezzo IVA inclusa (€)")}</label>
+                    <label className="text-[11px] text-muted-foreground">{t("Prezzo IVA inclusa (€)")}</label>
                     <CampoNumeroIT
                       placeholder={t("es. 122,00")}
                       testo={calcoloLordo}
@@ -946,7 +935,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-muted-foreground">{t("Aliquota IVA (%)")}</label>
+                    <label className="text-[11px] text-muted-foreground">{t("Aliquota IVA (%)")}</label>
                     <Select value={calcoloAliquota} onValueChange={setCalcoloAliquota}>
                       <SelectTrigger className="h-7 text-xs mt-0.5">
                         <SelectValue />
@@ -958,9 +947,9 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                   </div>
                   {calcoloNetto !== null && (
                     <div className="bg-muted/50 rounded p-2 text-center">
-                      <p className="text-[10px] text-muted-foreground">{t("Prezzo netto")}</p>
+                      <p className="text-[11px] text-muted-foreground">{t("Prezzo netto")}</p>
                       <p className="text-base font-bold tabular-nums">{calcoloNetto.toLocaleString(intlCampo(), { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: true })} €</p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
                         IVA {calcoloAliquota}% = {formatCurrency(calcoloLordoNum - calcoloNetto)}
                       </p>
                     </div>

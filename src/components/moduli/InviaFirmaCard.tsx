@@ -43,6 +43,8 @@ import {
   firmatariDelPreventivo,
   type ModuleQuoteInput, type ModuleQuoteRow,
 } from "@/lib/moduli/quoteBridge";
+import { CosaRiceve, ErroreCampo } from "@/components/fea/CosaRiceve";
+import { erroreEmail, erroreTelefono } from "@/lib/fea/richiediFirmaValidation";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PropsInvio {
@@ -96,6 +98,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const noteInvio = verificaInvio(props,email);
   const [telefono, setTelefono] = useState(props.clientPhone ?? "");
   const [messaggio, setMessaggio] = useState("");
+  const [mostraErrori, setMostraErrori] = useState(false);
   // Privato o azienda: un'impresa non ha il recesso di 14 giorni, e la pagina di firma non glielo deve chiedere.
   const [chiFirma, setChiFirma] = useState<"privato" | "azienda">("privato");
   const [ragioneSociale, setRagioneSociale] = useState("");
@@ -134,8 +137,7 @@ export function InviaFirmaCard(props: PropsInvio) {
     if (demo) return;
     if (!user?.id) { toast.error(t("Utente non autenticato")); return; }
     if (esito) { toast.error(FRASI_OFFERTA_MODULO[esito]); return; }
-    if (!email.trim() || !email.includes("@")) { toast.error(t("Inserisci l'email del cliente")); return; }
-    if (co && (!coEmail.trim() || !coEmail.includes("@"))) { toast.error(t("Inserisci l'email di {nome}: firma anche il cointestatario", { nome: String(co.nome ?? "") })); return; }
+    if (erroreEmail(email) || erroreTelefono(telefono) || (co && (erroreEmail(coEmail) || erroreTelefono(coTelefono)))) { setMostraErrori(true); return; }
     if (co && coEmail.trim().toLowerCase() === email.trim().toLowerCase()) { toast.error(t("Il cointestatario deve avere un'email diversa da quella del cliente")); return; }
     if (props.total <= 0) { toast.error(t("Il preventivo non ha un totale: completa il computo")); return; }
     if (chiFirma === "azienda" && !partitaIvaValida(partitaIva)) { toast.error(t("La partita IVA ha 11 cifre: correggila o lasciala vuota")); return; }
@@ -210,6 +212,8 @@ export function InviaFirmaCard(props: PropsInvio) {
     setDialogOpen(true);
   };
 
+  const errore = (testo: string | null) => (mostraErrori && testo ? t(testo) : null);
+
   const linkFirma = async () => {
     if (!quote) return null;
     const link = (await resolveModuleSignatureLink(quote.id))
@@ -246,7 +250,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const daRimandare = !esito && quote?.status === "bozza" && !!quote.sent_at;
   const parziale = !esito && !daRimandare && firmatari.length > 1 && firmatiDelGruppo > 0;
   const stato = parziale
-    ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-amber-100 text-amber-800" }
+    ? { label: t("Firmato {firmatiDelGruppo} di {n}", { firmatiDelGruppo: String(firmatiDelGruppo ?? ""), n: firmatari.length }), icon: PenLine, cls: "bg-orange-100 text-orange-800" }
     : esito === "accettata"
     ? { label: t("Firmato dal cliente"), icon: PenLine, cls: "bg-emerald-100 text-emerald-800" }
     : esito === "rifiutata"
@@ -256,11 +260,11 @@ export function InviaFirmaCard(props: PropsInvio) {
     : esito === "annullata"
     ? { label: t("Annullato"), icon: XCircle, cls: "bg-slate-100 text-slate-700" }
     : daRimandare
-      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-amber-100 text-amber-800" }
+      ? { label: t("Modificato dopo l'invio: da rimandare"), icon: Send, cls: "bg-orange-100 text-orange-800" }
     : quote?.viewed_at
       ? { label: t("Visto dal cliente"), icon: Eye, cls: "bg-sky-100 text-sky-800" }
       : quote?.sent_at
-        ? { label: t("Inviato — in attesa"), icon: Clock, cls: "bg-amber-100 text-amber-800" }
+        ? { label: t("Inviato — in attesa"), icon: Clock, cls: "bg-orange-100 text-orange-800" }
         : null;
 
   const dialogInvio = (
@@ -278,7 +282,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               <strong>{t("Controllo prima dell’invio")}</strong>
               <p>{props.clientName} · {props.total.toLocaleString("it-IT",{style:"currency",currency:"EUR"})} · {props.validityDays ?? 30} {t("giorni")}</p>
               <RiepilogoCommerciale dati={props.commerciale} totale={props.total}/>
-              {noteInvio.map(n=><p key={n} className="text-amber-800">{t(n)}</p>)}
+              {noteInvio.map(n=><p key={n} className="text-orange-800">{t(n)}</p>)}
             </div>
             <Label htmlFor={`${campi}-email`}>{t("Email del cliente")}</Label>
             <Input
@@ -289,7 +293,9 @@ export function InviaFirmaCard(props: PropsInvio) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="cliente@esempio.it"
+              aria-describedby={`${campi}-email-errore`}
             />
+            <ErroreCampo id={`${campi}-email-errore`}>{errore(erroreEmail(email))}</ErroreCampo>
           </div>
           <div className="space-y-2">
             <Label className="text-xs">{t("Chi firma")}</Label>
@@ -302,7 +308,7 @@ export function InviaFirmaCard(props: PropsInvio) {
               ))}
             </div>
             {chiFirma === "privato" && emailSembraAziendale(email) && (
-              <p className="text-[11px] text-amber-800">{t("L'email sembra di un'azienda: se firma per un'impresa scegli «Azienda», così non gli chiediamo il recesso di 14 giorni dei consumatori.")}</p>
+              <p className="text-[11px] text-orange-800">{t("L'email sembra di un'azienda: se firma per un'impresa scegli «Azienda», così non gli chiediamo il recesso di 14 giorni dei consumatori.")}</p>
             )}
             {chiFirma === "privato" && !emailSembraAziendale(email) && (
               <p className="text-[11px] text-muted-foreground">{t("Al privato la pagina di firma mostra anche il diritto di recesso di 14 giorni.")}</p>
@@ -319,34 +325,38 @@ export function InviaFirmaCard(props: PropsInvio) {
               <p className="text-xs font-medium">{t("Firma anche {nome} (cointestatario)", { nome: String(co.nome ?? "") })}</p>
               <div>
                 <Label htmlFor={`${campi}-co-email`}>{t("Email del cointestatario")}</Label>
-                <Input id={`${campi}-co-email`} type="email" className="mt-1 min-h-11" value={coEmail} onChange={(e) => setCoEmail(e.target.value)} placeholder="cointestatario@esempio.it" />
+                <Input id={`${campi}-co-email`} type="email" className="mt-1 min-h-11" value={coEmail} onChange={(e) => setCoEmail(e.target.value)} placeholder="cointestatario@esempio.it" aria-describedby={`${campi}-co-email-errore`} />
+                <ErroreCampo id={`${campi}-co-email-errore`}>{errore(erroreEmail(coEmail))}</ErroreCampo>
               </div>
               <div>
                 <Label htmlFor={`${campi}-co-telefono`}>{t("Cellulare del cointestatario (opzionale)")}</Label>
-                <Input id={`${campi}-co-telefono`} type="tel" inputMode="tel" className="mt-1 min-h-11" value={coTelefono} onChange={(e) => setCoTelefono(e.target.value)} placeholder="333 123 4567" />
+                <Input id={`${campi}-co-telefono`} type="tel" inputMode="tel" className="mt-1 min-h-11" value={coTelefono} onChange={(e) => setCoTelefono(e.target.value)} placeholder="333 123 4567" aria-describedby={`${campi}-co-telefono-errore`} />
+                <ErroreCampo id={`${campi}-co-telefono-errore`}>{errore(erroreTelefono(coTelefono))}</ErroreCampo>
               </div>
               <p className="text-[11px] text-muted-foreground">{t("Ognuno riceve il suo link: il preventivo è accettato quando firmano tutti e due.")}</p>
             </div>
           )}
+            <div>
+              <Label htmlFor={`${campi}-telefono`}>{t("Cellulare (opzionale)")}</Label>
+              <Input id={`${campi}-telefono`} type="tel" inputMode="tel" autoComplete="tel" className="mt-1 min-h-11"
+                value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="333 123 4567" aria-describedby={`${campi}-telefono-errore`} />
+              <ErroreCampo id={`${campi}-telefono-errore`}>{errore(erroreTelefono(telefono))}</ErroreCampo>
+              <p className="mt-1 text-xs text-muted-foreground">{t("Il codice può arrivare anche via SMS se l'azienda ha credito.")}</p>
+            </div>
           <details className="rounded-lg border px-3">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("Opzioni di invio")}{telefono.trim() ? ` ${t("· SMS")}` : ""}</summary>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("Opzioni di invio")}</summary>
             <div className="space-y-3 pb-3">
-              <div>
-                <Label htmlFor={`${campi}-telefono`}>{t("Cellulare (opzionale)")}</Label>
-                <Input id={`${campi}-telefono`} type="tel" inputMode="tel" autoComplete="tel" className="mt-1 min-h-11"
-                  value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="333 123 4567" />
-                <p className="mt-1 text-xs text-muted-foreground">{t("Il codice può arrivare anche via SMS se l'azienda ha credito.")}</p>
-              </div>
               <div>
                 <Label htmlFor={`${campi}-messaggio`}>{t("Messaggio (opzionale)")}</Label>
                 <Input id={`${campi}-messaggio`} className="mt-1 min-h-11" value={messaggio} onChange={(e) => setMessaggio(e.target.value)} />
               </div>
             </div>
           </details>
+          <CosaRiceve telefono={telefono} />
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={working} className="max-sm:hidden">{t("Annulla")}</Button>
-          <Button onClick={() => void handleInvia()} disabled={working} className="min-h-11 bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => void handleInvia()} disabled={working} className="min-h-11">
             {working ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Send className="h-4 w-4 mr-1.5" />}
             {t("Invia ora")}
           </Button>
@@ -437,11 +447,11 @@ export function InviaFirmaCard(props: PropsInvio) {
   return (
     <>
     {props.moduleKey === "computo" && isMobile && faseCommerciale}
-    <Card className="border-emerald-200 bg-emerald-50/40">
+    <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
-            <Send className="h-4 w-4 text-emerald-600" />
+            <Send className="h-4 w-4 text-orange-600" />
             {t("Invia e fai firmare online")}
           </span>
           {stato && (
@@ -459,13 +469,13 @@ export function InviaFirmaCard(props: PropsInvio) {
           {t("Il cliente riceve il PDF e un link per firmare online.")}
         </p>
         {props.disabled && (
-          <p className="text-[11px] text-amber-700 flex items-center gap-1">
+          <p className="text-[11px] text-orange-700 flex items-center gap-1">
             <Clock className="h-3 w-3 shrink-0" />
             {props.disabledReason || t("Completa il preventivo per poterlo inviare.")}
           </p>
         )}
         {senzaPermesso && (
-          <p className="text-[11px] text-amber-700 flex items-center gap-1">
+          <p className="text-[11px] text-orange-700 flex items-center gap-1">
             <Lock className="h-3 w-3 shrink-0" />
             {t(SERVE_IL_PERMESSO)}
           </p>
@@ -499,7 +509,7 @@ export function InviaFirmaCard(props: PropsInvio) {
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            className="h-8 bg-emerald-600 hover:bg-emerald-700"
+            className="h-8"
             disabled={loading || working || props.disabled || senzaPermesso || permessi.isLoading || !!esito}
             onClick={apriInvio}
           >

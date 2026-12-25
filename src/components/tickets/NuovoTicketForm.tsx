@@ -7,6 +7,7 @@
  * ordinare. Niente è obbligatorio tranne cliente e oggetto: l'ufficio riempie
  * quel che sa al momento della chiamata e completa dopo.
  */
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { useEffect, useState, useRef, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -115,8 +116,10 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
     else navigate(`/azienda/assistenza/${ticketId}`);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []);
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const scelti = Array.from(e.target.files || []);
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const selected = await alleggerisciFoto(scelti);
     const valid: File[] = [];
     for (const file of selected) {
       if (pendingFiles.length + valid.length >= MAX_FILES) { toast({ title: tr("Limite file"), description: tr("Massimo {MAX_FILES} file.", { MAX_FILES: String(MAX_FILES ?? "") }), variant: "destructive" }); break; }

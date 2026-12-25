@@ -221,7 +221,7 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
         <div className="space-y-4 py-2">
           {/* Bozza: non si invia un documento non ancora emesso */}
           {isBozza && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-800 dark:border-orange-700/60 dark:bg-orange-950/40 dark:text-orange-300">
               <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
               <span>{t("Questo documento è ancora una bozza: ha già il suo numero ({numero}), ma non è emesso. Emettilo prima di inviarlo al cliente.", { numero: String(state.numero ?? "") })}</span>
             </div>
@@ -240,10 +240,10 @@ export function EditorSendEmailDialog({ state, open, onOpenChange, saveNow }: Pr
               placeholder="email@cliente.it"
               value={toEmail}
               onChange={(e) => { recipientEdited.current = true; setToEmail(e.target.value); }}
-              className={!toEmail ? "border-amber-300" : ""}
+              className={!toEmail ? "border-orange-300" : ""}
             />
             {!customerEmail && (
-              <div className="flex items-center gap-1.5 text-xs text-amber-600">
+              <div className="flex items-center gap-1.5 text-xs text-orange-600">
                 <AlertCircle className="h-3 w-3" />
                 <span>{t("Nessuna email trovata per il cliente. Inserisci manualmente.")}</span>
               </div>

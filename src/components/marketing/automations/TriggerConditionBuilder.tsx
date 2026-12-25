@@ -121,7 +121,7 @@ export function TriggerConditionBuilder({ triggerCategory, filters, onChange, er
         {filters.logic === "OR" ? t("Il flusso parte se almeno una condizione è vera.") : t("Il flusso parte solo se tutte le condizioni sono vere.")}
         {" "}{t("Date e giorni sono valutati nel fuso orario del flusso (predefinito: Italia).")}
       </p>
-      {filterErrors(filters).length > 0 && <p role="status" className="text-xs text-amber-700">{t("Completa i filtri evidenziati prima di pubblicare.")}</p>}
+      {filterErrors(filters).length > 0 && <p role="status" className="text-xs text-orange-700">{t("Completa i filtri evidenziati prima di pubblicare.")}</p>}
       {filters.conditions.map((item, index) => (
         <div key={isConditionGroup(item) ? item.id : (item as TriggerCondition).id}>
           {index > 0 && (
@@ -228,7 +228,9 @@ function ConditionRow({
           size="icon"
           className={cn("h-7 w-7 shrink-0 text-[9px] font-bold", !condition.negate && "text-muted-foreground")}
           onClick={() => onUpdate({ ...condition, negate: !condition.negate })}
-          title={condition.negate ? t("Rimuovi negazione") : t("Nega condizione (NOT)")}
+          aria-pressed={!!condition.negate}
+          aria-label={condition.negate ? t("Togli il «non»") : t("Vale il contrario: «non»")}
+          title={condition.negate ? t("Togli il «non»") : t("Vale il contrario: «non»")}
         >
           <Ban className="h-3 w-3" />
         </Button>
@@ -249,7 +251,7 @@ function ConditionRow({
               <div key={group}>
                 <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{group}</div>
                 {gFields.map((f) => (
-                  <SelectItem key={f.key} value={f.key} className="text-xs">{f.label}</SelectItem>
+                  <SelectItem key={f.key} value={f.key} className="text-xs">{t(f.label)}</SelectItem>
                 ))}
               </div>
             ))}
@@ -263,7 +265,7 @@ function ConditionRow({
 
       {/* Negate badge */}
       {condition.negate && (
-        <Badge variant="destructive" className="text-[9px] h-4 w-fit">NOT</Badge>
+        <Badge variant="secondary" className="h-5 w-fit text-xs">{t("NON")}</Badge>
       )}
 
       {condition.field && (
@@ -279,7 +281,7 @@ function ConditionRow({
           </SelectTrigger>
           <SelectContent>
             {operators.map((op) => (
-              <SelectItem key={op.value} value={op.value} className="text-xs">{selectedField?.type === "tags" ? (op.value === "contains" ? t("Contiene tutti i tag selezionati") : t("Non contiene nessuno dei tag selezionati")) : op.label}</SelectItem>
+              <SelectItem key={op.value} value={op.value} className="text-xs">{selectedField?.type === "tags" ? (op.value === "contains" ? t("Contiene tutti i tag selezionati") : t("Non contiene nessuno dei tag selezionati")) : t(op.label)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -295,7 +297,7 @@ function ConditionRow({
           companyId={companyId}
         />
       )}
-      {validationError && <p className="text-[11px] text-amber-700" role="status">{validationError}</p>}
+      {validationError && <p className="text-[11px] text-orange-700" role="status">{validationError}</p>}
     </div>
   );
 }
@@ -358,10 +360,10 @@ function GroupRow({
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{t("Gruppo")}</span>
         <div className="flex gap-0.5">
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDuplicate} title={t("Duplica gruppo")}>
+          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onDuplicate} aria-label={t("Duplica gruppo")} title={t("Duplica gruppo")}>
             <Copy className="h-3 w-3" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onRemove} title={t("Elimina gruppo")}>
+          <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onRemove} aria-label={t("Elimina gruppo")} title={t("Elimina gruppo")}>
             <Trash2 className="h-3 w-3 text-destructive" />
           </Button>
         </div>

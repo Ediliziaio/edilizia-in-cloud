@@ -159,7 +159,7 @@ export function useConfrontoFattura(
         return {
           id,
           tipo: "ddt",
-          numero: String(d.numero_ddt || "DDT senza numero"),
+          numero: String(d.numero_ddt || "Bolla senza numero"),
           data: d.data_ricezione ? String(d.data_ricezione) : null,
           fornitore: String(rec(d.suppliers).name ?? "Fornitore da associare"),
           collegato: collegati.has(d.id),
@@ -169,7 +169,7 @@ export function useConfrontoFattura(
           avviso: incerto
             ? "Collegato anche ad altre fatture: quantità già fatturate da controllare."
             : d.stato !== "conforme" && d.stato !== "verificato"
-              ? "La verifica fisica della consegna si gestisce nella scheda DDT."
+              ? "La verifica fisica della consegna si gestisce nella scheda della bolla."
               : null,
         };
       });

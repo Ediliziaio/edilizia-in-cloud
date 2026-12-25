@@ -40,7 +40,7 @@ describe("Magazzino P0: riepilogo e dettaglio", () => {
     expect(screen.queryByText("Articoli a stock")).toBeNull();
   });
   it("distingue fisico, impegnato e disponibile, preservando decimali e arrivi separati", () => {
-    render(<MemoryRouter><StockItemOverview item={articolo} canViewCosts={false} supplierName="Fornitore demo" inArrivo={{ quantita: 15.5, ordini: [{ id: "oda", numero: "ODA-01", consegna: null }] }} /></MemoryRouter>);
+    render(<MemoryRouter><StockItemOverview item={articolo} canViewCosts={false} inArrivo={{ quantita: 15.5, ordini: [{ id: "oda", numero: "ODA-01", consegna: null }] }} /></MemoryRouter>);
     const detail = within(screen.getByRole("region", { name: "Situazione articolo" }));
     expect(detail.getByText("12,75")).toBeTruthy();
     expect(detail.getByText("4,5")).toBeTruthy();

@@ -113,7 +113,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
       toast.success(`${count} aziende ${labels[vars.status] || "aggiornate"}`);
       onClearSelection();
     },
-    onError: (error: Error) => toast.error("Errore nell'operazione bulk", { description: error.message }),
+    onError: (error: Error) => toast.error("Operazione non riuscita", { description: error.message }),
   });
 
   const bulkPlanMutation = useMutation({
@@ -148,7 +148,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
   const bulkExtendTrialMutation = useMutation({
     mutationFn: async ({ days }: { days: number }) => {
       if (!permissions.billing_write) {
-        throw new Error("Permesso negato: non puoi modificare trial o billing");
+        throw new Error("Permesso negato: non puoi modificare prove e abbonamenti");
       }
       if (hasUnauthorizedSelection) {
         throw new Error("Permesso negato: selezione fuori perimetro amministrativo");
@@ -188,13 +188,13 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
       onClearSelection();
       setTrialDialog(false);
     },
-    onError: (error: Error) => toast.error("Errore nell'estensione trial", { description: error.message }),
+    onError: (error: Error) => toast.error("La prova non è stata allungata", { description: error.message }),
   });
 
   const bulkCsTaskMutation = useMutation({
     mutationFn: async () => {
       if (!permissions.bulk_actions) {
-        throw new Error("Permesso negato: non puoi creare task massivi");
+        throw new Error("Permesso negato: non puoi creare attività per più aziende");
       }
       if (hasUnauthorizedSelection) {
         throw new Error("Permesso negato: selezione fuori perimetro amministrativo");
@@ -298,9 +298,11 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
       <AlertDialog open={!!confirmAction} onOpenChange={(open) => { if (!open) setConfirmAction(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Conferma: {confirmAction?.label}</AlertDialogTitle>
+            <AlertDialogTitle>{confirmAction?.label} {count} aziend{count === 1 ? "a" : "e"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Stai per {confirmAction?.label?.toLowerCase()} {count} aziend{count === 1 ? "a" : "e"}:
+              {confirmAction?.type === "suspended"
+                ? "Continuano a entrare e a lavorare, ma si spengono email, WhatsApp, AI, render, firma e invio delle fatture. Le regalate non cambiano. Nessun dato viene toccato."
+                : "Tornano a usare tutto quello che prevede il loro piano. Chi non ha un metodo di pagamento vede solo la pagina per attivarlo."}
               <span className="block mt-2 text-foreground font-medium max-h-32 overflow-y-auto">
                 {selectedCompanies.map((c) => c.name).join(", ")}
               </span>
@@ -363,13 +365,13 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
           <DialogHeader>
             <DialogTitle>Crea attività</DialogTitle>
             <DialogDescription>
-              Crea un task per {count} aziend{count === 1 ? "a" : "e"} selezionat{count === 1 ? "a" : "e"}.
+              Una attività per {count} aziend{count === 1 ? "a" : "e"} selezionat{count === 1 ? "a" : "e"}.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
               <Label>Titolo</Label>
-              <Input value={csTitle} onChange={(e) => setCsTitle(e.target.value)} placeholder="Es: Follow-up onboarding" />
+              <Input value={csTitle} onChange={(e) => setCsTitle(e.target.value)} placeholder="Es. Richiamare per l’avvio" />
             </div>
             <div>
               <Label>Descrizione</Label>
@@ -400,7 +402,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
               disabled={!csTitle.trim() || bulkCsTaskMutation.isPending}
             >
               {bulkCsTaskMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-              Crea Task
+              Crea attività
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -412,7 +414,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
           <DialogHeader>
             <DialogTitle>Allunga la prova</DialogTitle>
             <DialogDescription>
-              Estendi il trial per {count} aziend{count === 1 ? "a" : "e"}.
+              Più giorni di prova per {count} aziend{count === 1 ? "a" : "e"}.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -427,7 +429,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
             <div className="flex gap-2">
               {[7, 14, 30].map((d) => (
                 <Button key={d} variant="outline" size="sm" onClick={() => setTrialDays(d)}>
-                  +{d}gg
+                  +{d} giorni
                 </Button>
               ))}
             </div>
@@ -439,7 +441,7 @@ export function BulkActionsBar({ selectedIds, companies, onClearSelection }: Bul
               disabled={trialDays < 1 || bulkExtendTrialMutation.isPending}
             >
               {bulkExtendTrialMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1" />}
-              Estendi
+              Allunga
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -147,7 +147,7 @@ export function RigaSerramentoChiusa({
               onCambia={prezzo.onCambia}
               className={cn(
                 CAMPO,
-                prezzo.manca && "border-amber-400 bg-amber-50/60 placeholder:text-amber-700/70",
+                prezzo.manca && "border-orange-400 bg-orange-50/60 placeholder:text-orange-700/70",
                 prezzo.aMano && "border-orange-300 font-semibold",
               )}
             />

@@ -308,7 +308,7 @@ export function BulkPriceAdjustDialog({
           )}
 
           {diventanoLibere > 0 && (
-            <p className="text-xs text-amber-700">
+            <p className="text-xs text-orange-700">
               {tr(diventanoLibere === 1 ? "{n} voce con prezzo dal costo diventa a prezzo libero: il prezzo non seguirà più il costo." : "{n} voci con prezzo dal costo diventano a prezzo libero: il prezzo non seguirà più il costo.", { n: diventanoLibere })}
             </p>
           )}

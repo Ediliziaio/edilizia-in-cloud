@@ -920,8 +920,8 @@ export function ChatDisegnoPlanimetria({
         </div>}
         {m.studio && <Button variant="outline" size="sm" className="mt-2" disabled={!!fase || !!proposta || detta}
           onClick={() => onApriStudioBilocali?.(m.studio!)}>{tr("Apri studio bilocali")}</Button>}
-        {!!m.avvisi?.length && <div className="mt-2 flex gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-xs leading-relaxed text-amber-900">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+        {!!m.avvisi?.length && <div className="mt-2 flex gap-2 rounded-lg border border-orange-200 bg-orange-50/80 px-2.5 py-2 text-xs leading-relaxed text-orange-900">
+          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-700" aria-hidden="true" />
           <ul className="min-w-0 space-y-1 break-words">{m.avvisi.map((nota, j) => <li key={j}>{nota}</li>)}</ul>
         </div>}
       </div>)}
@@ -1102,10 +1102,10 @@ function EsitoSpostamentoTramezzo({ confronto }: { confronto: ConfrontoTramezzoC
   const formato = (n: number | null) => n === null ? tr("Da verificare") : FORMATO.format(n);
   return <div className="min-h-0 flex-auto space-y-2 overflow-y-auto overscroll-contain rounded-lg border bg-background p-2 text-xs" aria-label={tr("Spostamento del tramezzo")}>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-      <span className="flex items-center gap-1"><span className="w-3 border-t-2 border-dashed border-amber-700" />{tr("Prima")}</span>
+      <span className="flex items-center gap-1"><span className="w-3 border-t-2 border-dashed border-orange-700" />{tr("Prima")}</span>
       <span className="flex items-center gap-1"><span className="w-3 border-t-2 border-teal-700" />{tr("Proposta · {distanza} cm", { distanza: FORMATO.format(confronto.distanzaCm) })}</span>
     </div>
-    {!!confronto.interferenze.length && <div className="flex gap-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-amber-950" role="status">
+    {!!confronto.interferenze.length && <div className="flex gap-1.5 rounded-md border border-orange-200 bg-orange-50 p-2 text-orange-950" role="status">
       <TriangleAlert className="size-4 shrink-0" /><div>
         <p className="font-semibold">{tr("Rivedi lo spostamento")}</p>
         {[...new Set(confronto.interferenze.map(i => i.testo))].map(t => <p key={t}>{t}</p>)}

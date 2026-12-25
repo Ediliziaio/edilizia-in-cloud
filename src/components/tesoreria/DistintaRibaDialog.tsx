@@ -225,7 +225,7 @@ export function DistintaRibaDialog({
             )}
 
             {p.altri_addebiti_quel_giorno > 0 && (
-              <p className="flex shrink-0 items-start gap-1.5 border-b bg-amber-50/60 px-4 py-2 text-[11px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="flex shrink-0 items-start gap-1.5 border-b bg-orange-50/60 px-4 py-2 text-[11px] text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
                 <AlertTriangle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
                 {t("Quel giorno la banca ha fatto altri {n} addebiti dello stesso tipo: le rate qui sotto sono di tutti, va scelto a mano quali appartengono a questo.", { n: String(p.altri_addebiti_quel_giorno) })}
               </p>

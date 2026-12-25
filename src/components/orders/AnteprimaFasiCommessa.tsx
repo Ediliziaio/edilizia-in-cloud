@@ -52,16 +52,16 @@ export function AnteprimaFasiCommessa({ modello, fasi, personalizzate, onChange,
   };
   return (
     <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/60">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-slate-800">
-          <ListOrdered className="h-4 w-4 text-orange-500" />{fasi.length === 1 ? t("{n} fase", { n: fasi.length }) : t("{n} fasi", { n: fasi.length })}{sottofasi > 0 ? ` · ${sottofasi === 1 ? t("{n} sottofase", { n: sottofasi }) : t("{n} sottofasi", { n: sottofasi })}` : ""}
-          {dalContratto && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-normal text-amber-900">{t("dal contratto, da controllare")}</span>}
+          <ListOrdered className="h-4 w-4 text-orange-500" />{fasi.length === 0 ? <span className="font-normal text-muted-foreground">{t("Nessuna fase.")}</span> : fasi.length === 1 ? t("{n} fase", { n: fasi.length }) : t("{n} fasi", { n: fasi.length })}{sottofasi > 0 ? ` · ${sottofasi === 1 ? t("{n} sottofase", { n: sottofasi }) : t("{n} sottofasi", { n: sottofasi })}` : ""}
+          {dalContratto && <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-normal text-orange-900">{t("dal contratto, da controllare")}</span>}
           {primo && ultimo && <span className="inline-flex items-center gap-1 text-xs font-normal text-slate-600"><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />{t("dal {dal} al {al}", { dal: breve(primo), al: breve(ultimo) })}</span>}
         </span>
         <Button type="button" variant="outline" size="sm" className="h-8 bg-white text-xs" aria-expanded={modifica} onClick={() => setModifica(!modifica)}>{modifica ? t("Fine modifica") : t("Adatta alla commessa")}</Button>
       </div>
       {fasi.length > 0 ? <ol className="divide-y divide-slate-100 border-t border-slate-200">
-        {visibili.map((fase, i) => <li key={i} className="px-3 py-2.5">
+        {visibili.map((fase, i) => <li key={i} className="px-3 py-1.5">
           <div className="flex items-center gap-2">
             <span className="w-5 shrink-0 text-xs font-medium text-slate-400">{String(i + 1).padStart(2, "0")}</span>
             {modifica ? <Input aria-label={t("Nome fase {n}", { n: i + 1 })} maxLength={160} value={fase.nome} className="h-9 min-w-0 flex-1 bg-white text-sm" onChange={(e) => onChange(fasi.map((f, j) => j === i ? { ...f, nome: e.target.value } : f))} /> : <span className="min-w-0 flex-1 break-words text-sm text-slate-700">{fase.nome || t("Fase senza nome")}</span>}
@@ -83,10 +83,10 @@ export function AnteprimaFasiCommessa({ modello, fasi, personalizzate, onChange,
             <ul className="mt-1 space-y-1 border-l border-slate-200 pl-3">{fase.sottofasi.map((s, j) => <li key={j} className="break-words">{s.nome}{s.quantita != null && <span className="ml-2 tabular-nums">· {s.quantita.toLocaleString(intlCampo())} {s.unita}</span>}</li>)}</ul>
           </details>}
         </li>)}
-      </ol> : <p className="px-3 pb-3 text-xs text-slate-500">{t("Nessuna fase.")}</p>}
+      </ol> : null}
       {!modifica && fasi.length > 4 && <Button type="button" variant="ghost" size="sm" className="mx-3 mb-2 h-9 text-xs text-blue-800" aria-expanded={tutte} onClick={() => setTutte(!tutte)}>{tutte ? t("Mostra meno") : t("Mostra tutte le {n} fasi", { n: fasi.length })}</Button>}
       {fasi.some((fase) => !fase.nome.trim()) && <p role="alert" className="px-3 pb-2 text-xs text-red-600">{t("Assegna un nome alle fasi vuote o rimuovile prima di creare la commessa.")}</p>}
-      {piano?.oltreFine && ultimo && <p role="status" className="px-3 pb-2 text-xs text-amber-800">{t("Le fasi finiscono il {data}, dopo la fine dei lavori: accorcia qualche fase o sposta la fine.", { data: breve(ultimo) })}</p>}
+      {piano?.oltreFine && ultimo && <p role="status" className="px-3 pb-2 text-xs text-orange-800">{t("Le fasi finiscono il {data}, dopo la fine dei lavori: accorcia qualche fase o sposta la fine.", { data: breve(ultimo) })}</p>}
       {modifica && <div className="flex flex-wrap gap-2 border-t border-slate-200 px-3 py-2">
         <Button type="button" variant="outline" size="sm" className="h-9 bg-white text-xs" disabled={fasi.length >= 60} onClick={() => onChange([...fasi, { nome: "", sottofasi: [] }])}><Plus className="mr-1 h-3.5 w-3.5" />{t("Aggiungi fase")}</Button>
         {modello && personalizzate && <Button type="button" variant="ghost" size="sm" className="h-9 text-xs" onClick={onRipristina}>{t("Ripristina modello")}</Button>}

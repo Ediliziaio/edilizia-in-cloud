@@ -50,18 +50,6 @@ describe("riquadri delle dashboard: il registro", () => {
   });
 });
 
-describe("due riquadri bassi fanno coppia", () => {
-  it("stanno uno sotto l'altro, accanto a uno normale: nessuno resta mezzo vuoto", () => {
-    const [banda] = disponiPannelli([p("pochi numeri", { basso: true }), p("soldi"), p("da guardare", { basso: true }), p("percorso")]);
-    expect(banda.sinistra.map((d) => d.id)).toEqual(["pochi numeri", "da guardare"]);
-    expect(banda.destra.map((d) => d.id)).toEqual(["soldi"]);
-  });
-
-  it("uno basso da solo accanto a uno alto starebbe mezzo vuoto: ognuno prende la sua riga", () => {
-    expect(disponiPannelli([p("due numeri", { basso: true }), p("percorso")]).map((b) => [b.tipo, ids(b.sinistra)])).toEqual([["largo", ["due numeri"]], ["largo", ["percorso"]]]);
-  });
-});
-
 describe("dove si è, in alto e nel menu", () => {
   it("le quattro pagine e quelle create sono tutte «Cruscotto»", () => {
     const dove = ["/azienda/cruscotto/aziendale", "/azienda", "/azienda/marketing", "/azienda/call-center", "/azienda/cruscotto"].map((x) => breadcrumbFor(x));

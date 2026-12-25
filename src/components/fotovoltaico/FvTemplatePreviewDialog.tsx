@@ -163,7 +163,7 @@ export default function FvTemplatePreviewDialog({
             {t("Dati cliente e impianto di esempio. Cover, Chi siamo, recensioni, garanzie, FAQ e condizioni riflettono il tuo template in tempo reale. Il PDF finale può variare leggermente.")}
           </p>
         </DialogHeader>
-        {mappe.errore && <p role="alert" className="bg-amber-50 px-4 py-2 text-xs">{mappe.errore}</p>}
+        {mappe.errore && <p role="alert" className="bg-orange-50 px-4 py-2 text-xs">{mappe.errore}</p>}
         <iframe
           srcDoc={html.replace("</head>", "<style>@media screen{.pdf-action-bar{display:none!important}body{padding:0!important}.page{box-shadow:none}}</style></head>")}
           onLoad={e => mappe.carica(e.currentTarget.contentDocument)}

@@ -81,7 +81,7 @@ it("lo stato per il consulente è globale e un filtro personale non nasconde i c
   fireEvent.change(screen.getByRole("textbox", { name: "Cerca persona nel prospetto" }), { target: { value: "Mario" } });
   const stato = screen.getByRole("button", { name: "Da verificare" });
   expect(stato).toHaveAttribute("aria-haspopup", "dialog");
-  expect(screen.getByText("1 controlli sull’intero mese")).toBeVisible();
+  expect(screen.getByText("1 controllo sull’intero mese")).toBeVisible();
 });
 
 it("Pronto viene dal controllo server e gli scostamenti non diventano errori di consegna", () => {
@@ -90,7 +90,7 @@ it("Pronto viene dal controllo server e gli scostamenti non diventano errori di 
   expect(screen.queryByRole("dialog", { name: "Controllo mensile" })).toBeNull();
   fireEvent.click(screen.getByText("Confronto ore"));
   fireEvent.click(screen.getByText("Come leggere il confronto"));
-  expect(screen.getByText("HR meno previste").nextElementSibling).toHaveTextContent("-4 h");
+  expect(screen.getByText("HR meno previste").closest(".dato")).toHaveTextContent("-4 h");
   fireEvent.click(screen.getByRole("button", { name: "Pronto per il consulente" }));
   expect(screen.getByRole("button", { name: "Chiudi mese" })).toBeEnabled();
 });

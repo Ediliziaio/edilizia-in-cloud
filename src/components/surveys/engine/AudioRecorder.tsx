@@ -143,7 +143,7 @@ export function AudioRecorder({
         size="sm"
         onClick={isRecording ? stopRecording : startRecording}
         disabled={isUploading}
-        className={cn("gap-2", isRecording && "animate-pulse")}
+        className={cn("gap-2 max-md:h-11", isRecording && "animate-pulse")}
       >
         {isUploading ? (
           <><Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("Upload…")}</>

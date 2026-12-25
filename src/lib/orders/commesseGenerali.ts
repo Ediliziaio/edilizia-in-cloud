@@ -15,6 +15,8 @@ export interface DefinizioneModello {
   nome: string;
   /** Per chi è: la frase sotto il nome, in Impostazioni e nella scelta. */
   perChi: string;
+  /** La stessa cosa in una riga, per i riquadri di «Nuova commessa». */
+  inBreve: string;
   /** Come si chiamano le commesse dentro la generale. */
   figlia: { una: string; tante: string; nuova: string };
   /** Che cosa è il valore in alto. */
@@ -34,6 +36,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     id: "appalto",
     nome: "Appalto a contratto",
     perChi: "Un contratto con un committente, dentro cui partono tanti lavori, ognuno col suo cantiere.",
+    inBreve: "Un contratto, tanti lavori: gare e accordi quadro.",
     figlia: { una: "ordine di lavoro", tante: "Ordini di lavoro", nuova: "Nuovo ordine di lavoro" },
     valore: { etichetta: "Valore del contratto", aiuto: "L'importo del contratto con il committente. Le commesse dentro lo «scalano»." },
     cliente: { etichetta: "Committente", facoltativo: false },
@@ -44,6 +47,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     id: "sviluppo",
     nome: "Sviluppo immobiliare",
     perChi: "Acquisti o costruisci per vendere. Gestisci costi e cantiere sull'intera operazione; le unità seguono le vendite.",
+    inBreve: "Costruisci su un'area e vendi le unità.",
     figlia: { una: "unità", tante: "Unità", nuova: "Nuova unità" },
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare vendendo tutte le unità." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
@@ -54,6 +58,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     id: "compravendita",
     nome: "Compra, ristruttura, vendi",
     perChi: "Compri uno o più immobili, li ristrutturi (magari li dividi) e li rivendi.",
+    inBreve: "Compri un immobile, lo sistemi e lo rivendi.",
     figlia: { una: "unità", tante: "Unità", nuova: "Nuova unità" },
     valore: { etichetta: "Incassi stimati", aiuto: "Quanto pensi di incassare rivendendo." },
     cliente: { etichetta: "Società dell'operazione", facoltativo: true },
@@ -64,6 +69,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     id: "manutenzione",
     nome: "Manutenzioni",
     perChi: "Una commessa per cliente con dentro tutto quello che gli segui: caldaie, cancelli, impianti, con scadenze e costi.",
+    inBreve: "Caldaie, cancelli e impianti da seguire nel tempo.",
     figlia: { una: "manutenzione", tante: "Manutenzioni", nuova: "Nuova manutenzione" },
     valore: { etichetta: "Canoni all'anno", aiuto: "La somma dei canoni dei contratti attivi." },
     cliente: { etichetta: "Cliente", facoltativo: true },
@@ -74,6 +80,7 @@ export const DEFINIZIONI_MODELLI: Record<ModelloGenerale, DefinizioneModello> = 
     id: "condominio",
     nome: "Condominio",
     perChi: "Un palazzo con dentro le parti comuni e i lavori nei singoli appartamenti. Divide la spesa tra i proprietari.",
+    inBreve: "Parti comuni e appartamenti dello stesso palazzo.",
     figlia: { una: "lavoro", tante: "Lavori", nuova: "Nuovo lavoro" },
     valore: { etichetta: "Valore dei lavori", aiuto: "La somma dei lavori sulle parti comuni." },
     cliente: { etichetta: "Condominio", facoltativo: false },
@@ -303,6 +310,12 @@ export function totaliGenerale(r: Pick<RiepilogoGenerale, "figlie" | "generale" 
   };
 }
 
+/**
+ * Il valore da mostrare: quello scritto, se no la somma delle commesse dentro. Le unità appena preparate
+ * non hanno un prezzo e sommano zero: uno zero così non è un valore, manca (25/12/2026).
+ */
+export const valoreDaMostrare = (valore: number | null, assegnato: number | null): number | null => valore ?? (assegnato || null);
+
 /** Percentuale di `parte` su `base`, tra 0 e 100; null se non si può dire. */
 export function quota(parte: number | null, base: number | null): number | null {
   if (parte === null || base === null || base <= 0) return null;
@@ -318,7 +331,9 @@ export function avvisiGenerale(r: RiepilogoGenerale, t: TotaliGenerale): AvvisoG
   if (r.figlie.length === 0) {
     avvisi.push({ id: "vuota", testo: `Aggiungi il primo ${def.figlia.una}: crealo da qui o collega una commessa che c'è già.`, tono: "info" });
   }
-  if (r.permessi.importi && r.generale.valore === null) {
+  // Sviluppo e compravendita nascono senza incassi stimati (25/12/2026): finché nessuna unità ha un prezzo
+  // non c'è niente da confrontare, e chiederli subito porta a scrivere un numero a caso.
+  if (r.permessi.importi && r.generale.valore === null && (!def.immobiliare || (t.assegnato ?? 0) > 0)) {
     avvisi.push({ id: "valore", testo: `Scrivi ${def.valore.etichetta.toLowerCase()} per vedere quanto resta da assegnare.`, tono: "info" });
   }
   if (t.daAssegnare !== null && t.daAssegnare < 0) {

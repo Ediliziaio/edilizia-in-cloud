@@ -102,7 +102,7 @@ describe("sendModuleQuoteSignature (preventivi dei moduli)", () => {
   });
 });
 
-describe("QuoteDetail: invio del solo PDF (inviaPdfSemplice)", () => {
+describe("Popup del preventivo: invio del solo PDF (inviaPdfSemplice)", () => {
   function inviaPdf() {
     const toasts = { error: vi.fn(), success: vi.fn() };
     const contesto: Record<string, unknown> = {
@@ -116,7 +116,7 @@ describe("QuoteDetail: invio del solo PDF (inviaPdfSemplice)", () => {
       messaggioDaErroreFirma,
       messaggioErrore,
     };
-    const g = gestoriVeri("src/pages/azienda/marketing/QuoteDetail.tsx", ["inviaPdfSemplice"], contesto);
+    const g = gestoriVeri("src/components/marketing/preventivi/AzioniPreventivoClassico.tsx", ["inviaPdfSemplice"], contesto);
     return { toasts, invia: () => g.inviaPdfSemplice("mario@example.it", 30) as Promise<void> };
   }
 

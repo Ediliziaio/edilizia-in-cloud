@@ -53,7 +53,7 @@ const time = (n: number) =>
 const field =
   "mt-1 h-10 w-full min-w-0 rounded-lg border bg-background px-3 text-sm";
 const avviso =
-  "space-y-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100";
+  "space-y-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100";
 
 /** Solo i campi della regola: la riga del database porta con sé altro. */
 const soloRegola = (r: Rule): Rule => ({
@@ -538,7 +538,7 @@ function RuleEditor({
                   <Undo2 className="size-4" />
                   {t("Annulla modifiche")}
                 </Button>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+                <span className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
                   {t("Modifiche non salvate")}
                 </span>
               </>

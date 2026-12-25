@@ -117,14 +117,13 @@ describe("Rapportini e presenze: i riquadri", () => {
 });
 
 describe("Rapportini e presenze: salvare senza perdere le scelte", () => {
-  it("il pulsante di salvataggio sta in una barra in basso che compare solo con una modifica", () => {
+  it("il pulsante di salvataggio sta nella barra in alto e si accende solo con una modifica", () => {
     apri();
     const salva = screen.getByRole("button", { name: "Salva modifiche" });
-    expect(salva.closest(".fixed")).toHaveClass("hidden");
+    expect(salva.closest(".barra-impostazioni")).not.toBeNull();
     expect(salva).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ }));
     expect(salva).toBeEnabled();
-    expect(salva.closest(".fixed")).not.toHaveClass("hidden");
     expect(screen.getByText("Modifiche non salvate")).toBeInTheDocument();
   });
 
@@ -165,7 +164,7 @@ describe("Rapportini e presenze: salvare senza perdere le scelte", () => {
     apri();
     fireEvent.click(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ }));
     expect(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ })).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Annulla le modifiche" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(screen.getByRole("radio", { name: /Ogni operaio scrive il suo/ })).toBeChecked();
     expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
   });
@@ -263,7 +262,7 @@ describe("Rapportini: anteprima fedele e preferenze conservate", () => {
     fireEvent.click(screen.getByRole("radio", { name: /Scrive tutto il capocantiere/ }));
     expect(operaio()).toHaveTextContent("Timbra entrata e uscita");
     expect(operaio()).toHaveTextContent("Nei cantieri senza responsabile scrive il suo rapportino completo");
-    fireEvent.click(screen.getByRole("button", { name: "Annulla le modifiche" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(operaio()).toHaveTextContent("Scrive il suo rapportino");
   });
   it("il flusso misto conserva ore e soglia, ma non presenta come attivi i controlli di squadra", () => {

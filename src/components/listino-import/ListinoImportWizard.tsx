@@ -225,7 +225,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
 
   /* ────────────────── render ────────────────── */
   return (
-    <Card className="max-w-5xl">
+    <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <div>
           <CardTitle className="text-lg">{t("Importa da un foglio Excel o CSV")}</CardTitle>
@@ -337,7 +337,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
 
         {step >= 3 && objectType === "family" && <div role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
           {t("Prezzo Listino")} · {importaVendita ? vendite : 0} / {vendite} · {t("Costo")} · {soloVendita ? 0 : costi} / {costi}
-          {step === 3 && uguali > 0 && <label className="flex items-center gap-2 py-2 text-amber-800">
+          {step === 3 && uguali > 0 && <label className="flex items-center gap-2 py-2 text-orange-800">
             <Checkbox checked={confermoCosti} onCheckedChange={v => setConfermoCosti(v === true)} />
             {t("Confermo i costi uguali ai prezzi di vendita")} ({uguali})
           </label>}
@@ -371,7 +371,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
                         {r.errors.length > 0 ? (
                           <Badge variant="destructive">{t("Errore")}</Badge>
                         ) : r.warnings.length > 0 ? (
-                          <Badge className="bg-amber-500 text-white">{t("Avviso")}</Badge>
+                          <Badge className="bg-orange-500 text-white">{t("Avviso")}</Badge>
                         ) : (
                           <Badge className="bg-emerald-500 text-white">OK</Badge>
                         )}
@@ -396,7 +396,7 @@ export function ListinoImportWizard({ onComplete }: ListinoImportWizardProps) {
                           <div key={i} className="text-destructive">{e}</div>
                         ))}
                         {r.warnings.map((w, i) => (
-                          <div key={`w${i}`} className="text-amber-700 dark:text-amber-400">
+                          <div key={`w${i}`} className="text-orange-700 dark:text-orange-400">
                             {w}
                           </div>
                         ))}
@@ -494,7 +494,7 @@ function StatCard({
       : tone === "danger"
       ? "text-destructive"
       : tone === "warn"
-      ? "text-amber-700 dark:text-amber-300"
+      ? "text-orange-700 dark:text-orange-300"
       : "text-foreground";
   return (
     <div className="border rounded-md p-3">

@@ -77,7 +77,7 @@ export function RenderCreditGate({
   if (isError) {
     return (
       <>
-        <Alert role="status" aria-live="polite" className="mb-4 border-amber-200 bg-amber-50 text-amber-900">
+        <Alert role="status" aria-live="polite" className="mb-4 border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
           <AlertTriangle className="h-4 w-4" />
           <AlertTitle>{t("Verifica crediti non disponibile")}</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
@@ -134,7 +134,7 @@ export function RenderCreditGate({
         <Alert
           role="status"
           aria-live="polite"
-          className="mb-4 border-amber-200 bg-amber-50 text-amber-900"
+          className="mb-4 border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200"
         >
           <Zap className="h-4 w-4" />
           <AlertTitle>{t("Crediti render in esaurimento")}</AlertTitle>

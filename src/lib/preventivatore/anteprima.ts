@@ -179,3 +179,26 @@ export function formattaQuantita(quantita: number, unita?: string | null): strin
 export function dataEstesa(d: Date): string {
   return d.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" });
 }
+
+/** Imponibile, IVA e totale per la barra in alto: sono le righe del riepilogo, non un secondo conto. */
+export interface TotaliInBarra {
+  imponibile: number;
+  iva: number;
+  totale: number;
+  /** Più di un'aliquota nello stesso preventivo. */
+  ivaMista: boolean;
+}
+
+export function totaliInBarra(anteprima: Pick<AnteprimaPreventivo, "totali" | "totaleDocumento">): TotaliInBarra | null {
+  if (anteprima.totaleDocumento == null) return null;
+  const riga = (id: string) => anteprima.totali.find((v) => v.id === id);
+  const imponibile = riga("netto") ?? riga("lordo");
+  const iva = anteprima.totali.filter((v) => /^iva\d*$/.test(v.id));
+  if (!imponibile || iva.length === 0) return null;
+  return {
+    imponibile: imponibile.importo,
+    iva: iva.reduce((s, v) => s + v.importo, 0),
+    totale: anteprima.totaleDocumento,
+    ivaMista: iva.length > 1,
+  };
+}

@@ -18,10 +18,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Loader2, Plus, Trash2, Star, CheckCircle2, XCircle, RefreshCw, Plug, ScrollText, ExternalLink, AlertTriangle } from "lucide-react";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const PROVIDERS = [
@@ -317,11 +318,16 @@ export default function SettingsBilling() {
         </Alert>
       )}
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList>
-          <TabsTrigger value="integrations">{t("Collegamento")}</TabsTrigger>
-          <TabsTrigger value="massive">{t("Recupera da AdE")}</TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-3">
+        <BarraImpostazioni schede={{
+          label: t("Collegamento"),
+          voci: [
+            { id: "integrations", label: t("Collegamento") },
+            { id: "massive", label: t("Recupera da AdE") },
+          ],
+          scelta: tab,
+          onCambia: setTab,
+        }} />
 
         <TabsContent value="massive" className="mt-4">
           <MassiveImportPanel companyId={companyId} italaConnected={integrations.some(i => i.provider === "itala" && i.is_active)} onVaiACollegamento={() => setTab("integrations")} />
@@ -424,8 +430,8 @@ export default function SettingsBilling() {
                           gli incassi non era stato chiesto, «segna pagata» non
                           arriva a Fatture in Cloud finché non si ricollega. */}
                       {integ.provider === "fattureincloud" && integ.is_active && integ.scrittura_incassi_autorizzata === false && (
-                        <div className="flex flex-col gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="flex items-start gap-2 text-amber-900 dark:text-amber-200">
+                        <div className="flex flex-col gap-2 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm dark:border-orange-900 dark:bg-orange-950/40 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="flex items-start gap-2 text-orange-900 dark:text-orange-200">
                             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                             {t("Ricollega Fatture in Cloud per segnare pagate anche lì le fatture che incassi qui.")}
                           </p>
@@ -515,7 +521,7 @@ export default function SettingsBilling() {
                         <p className="font-medium text-foreground">{t("Dove trovo la chiave")}</p>
                         <p>{t(PROVIDER_HELP[newProvider].text)}</p>
                         {PROVIDER_HELP[newProvider].warn && (
-                          <p className="text-amber-600">⚠ {t(PROVIDER_HELP[newProvider].warn ?? "")}</p>
+                          <p className="text-orange-600">⚠ {t(PROVIDER_HELP[newProvider].warn ?? "")}</p>
                         )}
                         <a
                           href={PROVIDER_HELP[newProvider].link}

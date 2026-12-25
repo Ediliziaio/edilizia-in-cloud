@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Building2, Mail, FileText, Info } from "lucide-react";
+import { RigaImpostazione } from "./stileEditor";
+import { Building2, Mail, FileText, Info } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -78,18 +79,11 @@ export function EditorFatturazioneElettronicaSection({ state, dispatch, disabled
   }
 
   return (
-    <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
+    <div>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button className="flex items-center justify-between w-full px-4 py-3 hover:bg-accent/30 transition-colors">
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-blue-500" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600/80 dark:text-blue-400/80">
-                {t("Fatturazione Elettronica")}
-              </span>
-            </div>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} />
-          </button>
+          <RigaImpostazione icona={FileText} titolo={t("Fatturazione Elettronica")} aperta={open}
+            stato={[snap?.codice_sdi, state.esigibilita_iva === "S" ? t("Split payment") : state.esigibilita_iva === "D" ? t("IVA differita") : null].filter(Boolean).join(" · ")} />
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="px-4 pb-4 space-y-4 border-t">

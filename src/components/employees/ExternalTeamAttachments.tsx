@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { logger } from "@/utils/logger";
@@ -219,9 +220,11 @@ export function ExternalTeamAttachments({
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const originale = e.target.files?.[0];
+    if (!originale) return;
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const { file } = await riduciFoto(originale);
 
     if (file.size > MAX_FILE_SIZE) {
       toast.error(t("File troppo grande"), { description: t("Il file non può superare i 10MB.") });

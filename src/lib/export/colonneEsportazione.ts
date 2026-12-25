@@ -195,7 +195,7 @@ const VOCI: Record<string, string> = {
   product: "Prodotto", labor: "Manodopera", material: "Materiale", service: "Servizio",
   balance: "A saldo", financing: "Finanziamento", installments: "A rate",
   lead: "Potenziale cliente", customer: "Cliente", supplier: "Fornitore", company: "Azienda",
-  ddt: "DDT", fattura_pa: "Fattura PA", inviata_sdi: "Inviata allo SdI", proforma: "Proforma", nota_credito: "Nota di credito", nota_debito: "Nota di debito",
+  ddt: "Bolla", fattura_pa: "Fattura PA", inviata_sdi: "Inviata allo SdI", proforma: "Proforma", nota_credito: "Nota di credito", nota_debito: "Nota di debito",
 };
 
 export function voceLeggibile(valore: unknown): string {

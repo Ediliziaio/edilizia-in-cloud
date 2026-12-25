@@ -93,6 +93,7 @@ export function NumeroMetrica({ widget, esito }: Props) {
   const soglie = esitoSoglie(valore, cfg);
   const prima = letto ? esito.meta?.previous_value : undefined;
   const direzione = definizioneMetrica(cfg.metric)?.direzione;
+  const quando = [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ");
 
   return (
     <NumeroChiave
@@ -100,23 +101,18 @@ export function NumeroMetrica({ widget, esito }: Props) {
       valore={cifra(valore)}
       tono={soglie.fascia ? TONO_FASCIA[soglie.fascia] : "neutro"}
       to={letto ? urlMetrica(cfg.metric, permessi) : undefined}
-      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : valore == null ? t("Importi non visibili con i tuoi permessi") : [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ")}
-      variazione={prima != null && cfg.compareTo && direzione !== "neutra" && (!cfg.metric || confrontabile(cfg.metric))
-        ? { pct: variazionePercentuale(valore, prima), piuEMeglio: direzione !== "su_male", nota: cfg.compareTo === "prev_year" ? t("Rispetto all'anno prima") : t("Rispetto al periodo prima") }
-        : undefined}
-    >
-      {soglie.percentuale !== null && (
-        <span className="mt-1.5 block">
-          <span
-            role="progressbar" aria-label={t("Obiettivo")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(soglie.barra ?? 0)}
-            className="block h-1.5 overflow-hidden rounded-full bg-muted"
-          >
-            <span className="block h-full rounded-full" style={{ width: `${soglie.barra}%`, background: coloreTinta(aspetto.tinta) }} />
+      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : valore == null ? t(permessi.isAdmin ? "dato non disponibile" : "Importi non visibili con i tuoi permessi") : soglie.percentuale === null ? quando : (
+        <>
+          <span role="progressbar" aria-label={t("Obiettivo")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(soglie.barra ?? 0)}>
+            {t("{pct}% di {obiettivo}", { pct: Math.round(soglie.percentuale), obiettivo: cifra(soglie.obiettivo) })}
           </span>
-          <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">{t("{pct}% di {obiettivo}", { pct: Math.round(soglie.percentuale), obiettivo: cifra(soglie.obiettivo) })}</span>
-        </span>
+          {` · ${quando}`}
+        </>
       )}
-    </NumeroChiave>
+      variazione={prima != null && cfg.compareTo && direzione !== "neutra" && (!cfg.metric || confrontabile(cfg.metric))
+        ? { pct: variazionePercentuale(valore, prima), piuEMeglio: direzione !== "su_male", nota: t(cfg.compareTo === "prev_year" ? "Rispetto all'anno prima: {importo}" : "Rispetto al periodo precedente: {importo}", { importo: cifra(prima) }), prima: cifra(prima) }
+        : undefined}
+    />
   );
 }
 

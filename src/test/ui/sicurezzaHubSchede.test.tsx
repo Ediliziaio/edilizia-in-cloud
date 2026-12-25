@@ -58,7 +58,8 @@ describe("Sicurezza & Privacy", () => {
     stato.vedeSicurezza = true;
     apri("?tab=dashboard");
     expect(screen.getByText("Contenuto privacy")).toBeVisible();
-    expect(screen.getAllByRole("tab").map((s) => s.textContent)).toEqual(["Privacy"]);
+    // Una scheda sola non si disegna.
+    expect(screen.queryByRole("tab")).toBeNull();
   });
 
   it("su telefono resta solo la Privacy, anche per l'amministratore", () => {

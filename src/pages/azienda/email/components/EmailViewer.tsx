@@ -1183,7 +1183,7 @@ function EmailActionProposalsPanel({
               {t("Azioni operative da questa email")}
             </p>
             <p className="text-xs text-blue-900/75">
-              {t("Ritardi ODA, DDT, acquisti e risposte fornitore restano in conferma prima di modificare dati.")}
+              {t("Ritardi ODA, bolle, acquisti e risposte fornitore restano in conferma prima di modificare dati.")}
             </p>
           </div>
         </div>
@@ -1522,7 +1522,7 @@ function operationDomainLabel(domain: string | undefined): string {
     case "supplier_confirmation":
       return "Conferma fornitore";
     case "ddt_receipt":
-      return "DDT / ricezione";
+      return "Bolla / ricezione";
     case "invoice_payment":
       return "Fattura fornitore";
     case "customer_request":
@@ -1601,11 +1601,11 @@ function EmailOperationsPanel({
         <div className="rounded-md bg-white/80 p-2">
           <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
             <ClipboardCheck className="h-3 w-3" />
-            {t("Ordine / DDT")}
+            {t("Ordine / bolla")}
           </p>
           <p className="mt-1 truncate text-xs font-medium">
             {poLabel}
-            {operations.ddt?.number ? t(" · DDT {number}", { number: String(operations.ddt.number ?? "") }) : ""}
+            {operations.ddt?.number ? t(" · Bolla {number}", { number: String(operations.ddt.number ?? "") }) : ""}
           </p>
         </div>
       </div>

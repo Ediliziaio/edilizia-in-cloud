@@ -21,6 +21,7 @@ type Salvataggio = { stato: "fermo" | "in-corso" | "errore"; alle?: Date; errore
 
 /** Dopo l'ultima modifica si aspetta un attimo: chi scrive una descrizione non salva a ogni lettera. */
 const ATTESA_SALVATAGGIO_MS = 1500;
+const VOCI_CONTROLLATE_SUBITO = 100;
 
 /**
  * Il computo si salva da solo nel gestionale, come gli altri preventivi.
@@ -53,7 +54,9 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
    */
   const aperta = useRef<string | null>(null);
   const markerKey = `${storageKey}:supabase`;
-  const onChange = useCallback((bozza: BozzaComputo) => {
+  const attesa = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(attesa.current), []);
+  const accogli = useCallback((bozza: BozzaComputo) => {
     // The editor can append metadata in a different property order. Compare
     // the same validated/defaulted representation returned by persistence.
     let canonica=bozza;
@@ -61,6 +64,12 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
     if (aperta.current === null) aperta.current = JSON.stringify(canonica);
     setCorrente(canonica);
   }, []);
+  // Ricontrollare mille voci a ogni lettera ferma la scrittura: sui computi grandi si aspetta una pausa.
+  const onChange = useCallback((bozza: BozzaComputo) => {
+    clearTimeout(attesa.current);
+    if (aperta.current === null || (bozza.voci?.length ?? 0) <= VOCI_CONTROLLATE_SUBITO) accogli(bozza);
+    else attesa.current = setTimeout(() => accogli(bozza), 300);
+  }, [accogli]);
   const marca = useCallback(async (bozza: BozzaComputo, rev: number) => {
     const digest = await improntaComputo(bozza);
     localStorage.setItem(markerKey, JSON.stringify({ revision: rev, digest }));
@@ -205,7 +214,7 @@ export default function ComputoCloudEditor({ companyId, draftId, completaDatiPia
 
   return <div className="space-y-3 md:flex md:flex-1 md:flex-col">
     {pronto && children}
-    {stato.errore && <div role="alert" className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+    {stato.errore && <div role="alert" className="space-y-2 rounded-md border border-allerta-300 bg-allerta-50 p-3 text-sm text-allerta-950">
       <p>{stato.errore}</p>
       <Button variant="outline" size="sm" disabled={caricando} onClick={() => {
         if (stato.conflitto) { void riapri(); return; }

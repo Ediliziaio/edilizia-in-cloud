@@ -10,13 +10,12 @@
  * Nessuna azione destructiva — sola lettura + link a Silvio per follow-up.
  */
 
+import { Dato, FasciaNumeri, tonoDaClasse } from "@/components/shared/FasciaNumeri";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -148,29 +147,16 @@ function StatCard({
   value,
   sub,
   color,
+  inAttesa,
 }: {
   icon: typeof Inbox;
   label: string;
   value: number | string;
   sub?: string;
   color?: string;
+  inAttesa?: boolean;
 }) {
-  return (
-    <Card className="overflow-hidden">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-muted-foreground truncate">{label}</p>
-            <p className={cn("text-2xl font-bold mt-0.5", color ?? "text-slate-800")}>{value}</p>
-            {sub && <p className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</p>}
-          </div>
-          <div className={cn("h-9 w-9 rounded-lg flex items-center justify-center shrink-0", color ? "bg-current/10" : "bg-slate-100")}>
-            <Icon className={cn("h-5 w-5", color ?? "text-slate-600")} />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  return <Dato inAttesa={inAttesa} nome={label} valore={value} icona={Icon} nota={sub} tono={tonoDaClasse(color)} />;
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -214,34 +200,28 @@ export function EmailPipelineStatus() {
           <Activity className="h-4 w-4 text-blue-600" />
           {t("Processamento ultime 24h")}
         </h3>
-        {loadingStats ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <StatCard
+        <FasciaNumeri>
+            <StatCard inAttesa={loadingStats}
               icon={Inbox}
               label={t("Email ricevute (24h)")}
               value={stats?.emails_24h ?? 0}
               color="text-slate-700"
             />
-            <StatCard
+            <StatCard inAttesa={loadingStats}
               icon={Brain}
               label={t("Classificate (24h)")}
               value={`${stats?.classified_24h ?? 0} — ${classified24Pct}%`}
               sub={classified24Pct >= 95 ? `✓ ${t("Ottimo")}` : classified24Pct >= 70 ? t("In corso") : t("Basso")}
               color={classified24Pct >= 95 ? "text-emerald-600" : classified24Pct >= 70 ? "text-amber-600" : "text-red-600"}
             />
-            <StatCard
+            <StatCard inAttesa={loadingStats}
               icon={TrendingUp}
               label={t("Totale classificate")}
               value={`${classifiedPct}%`}
               sub={t("{n} di {totale}", { n: stats?.total_classified ?? 0, totale: stats?.total_emails ?? 0 })}
               color={classifiedPct >= 95 ? "text-emerald-600" : "text-amber-600"}
             />
-          </div>
-        )}
+        </FasciaNumeri>
       </div>
 
       {/* ── Section 2: Extraction backlog ────────────────────────────── */}
@@ -250,13 +230,8 @@ export function EmailPipelineStatus() {
           <FileText className="h-4 w-4 text-violet-600" />
           {t("Coda di revisione documenti")}
         </h3>
-        {loadingStats ? (
-          <div className="grid grid-cols-2 gap-3">
-            {Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard
+        <FasciaNumeri>
+            <StatCard inAttesa={loadingStats}
               icon={FileText}
               label={t("Fatture da confermare")}
               value={stats?.docs_pending_confirm ?? 0}
@@ -271,7 +246,7 @@ export function EmailPipelineStatus() {
                   : "text-emerald-600"
               }
             />
-            <StatCard
+            <StatCard inAttesa={loadingStats}
               icon={TrendingUp}
               label={t("Opportunità da valutare")}
               value={stats?.opportunita_pending ?? 0}
@@ -286,8 +261,7 @@ export function EmailPipelineStatus() {
                   : "text-emerald-600"
               }
             />
-          </div>
-        )}
+        </FasciaNumeri>
       </div>
 
       {/* ── Section 3: Cron health (super_admin only) ────────────────── */}

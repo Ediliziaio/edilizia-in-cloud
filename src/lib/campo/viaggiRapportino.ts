@@ -2,7 +2,7 @@ export const CAMPI_TESTO_VIAGGIO = [
   ["carico", "Carico"],
   ["scarico", "Scarico"],
   ["mezzo", "Mezzo o targa"],
-  ["ddt", "Riferimento DDT"],
+  ["ddt", "Riferimento bolla"],
 ] as const;
 export const CAMPI_NUMERICI_VIAGGIO = [
   ["km", "Km percorsi"],

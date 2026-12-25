@@ -48,7 +48,7 @@ const EMPTY: Compliance = {
 
 const STATO_META: Record<string, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
   da_compilare: { label: "Da compilare", cls: "border-muted-foreground/30 text-muted-foreground", icon: AlertTriangle },
-  in_revisione: { label: "In revisione", cls: "border-amber-300 text-amber-700 bg-amber-50", icon: Clock },
+  in_revisione: { label: "In revisione", cls: "border-orange-300 text-orange-700 bg-orange-50", icon: Clock },
   approvato:    { label: "Approvato", cls: "border-emerald-300 text-emerald-700 bg-emerald-50", icon: CheckCircle2 },
   rifiutato:    { label: "Rifiutato", cls: "border-destructive/40 text-destructive bg-destructive/5", icon: AlertTriangle },
 };

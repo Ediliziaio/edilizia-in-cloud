@@ -10,6 +10,7 @@
  * silvio-morning-brief per stesso pattern.
  */
 
+import { contaAppuntamentiProssimi } from "../_shared/appuntamentiProssimi.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { isInternalRequest, requireInternalSecret } from "../_shared/auth.ts";
@@ -549,15 +550,7 @@ async function resolveVariables(supabase: any, companyId: string, user: Recipien
 
   // ── Prossimi appuntamenti 48h ────────────────────────────────────────
   try {
-    const nowIso = new Date().toISOString();
-    const in48h = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
-    const { count } = await supabase
-      .from("appointments")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .gte("start_at", nowIso)
-      .lte("start_at", in48h);
-    vars.prossimi_appuntamenti = String(count ?? 0);
+    vars.prossimi_appuntamenti = String(await contaAppuntamentiProssimi(supabase, companyId));
   } catch { vars.prossimi_appuntamenti = "n.d."; }
 
   // ── Meteo (best effort: open-meteo gratis, no key) ───────────────────

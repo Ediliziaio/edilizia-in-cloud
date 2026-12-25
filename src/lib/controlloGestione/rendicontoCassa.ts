@@ -74,6 +74,9 @@ export interface IpotesiRendiconto {
   includeGiaInBanca?: boolean;
 }
 
+/** Le ipotesi con cui si apre la pagina, e quelle dei file scaricati. */
+export const IPOTESI_INIZIALI: IpotesiRendiconto = { includeOverdueIncome: false, includeOverdueExpense: false, includeEstimates: true };
+
 export type TipoColonna = "consuntivo" | "in-corso" | "previsione";
 
 export interface DettaglioCella {

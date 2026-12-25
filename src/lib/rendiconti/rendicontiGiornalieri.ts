@@ -60,7 +60,7 @@ export const CAMPI_VIAGGIO_RENDICONTO: Array<{ chiave: keyof ViaggioRendiconto; 
   { chiave: "carico", etichetta: "Carico", larghezza: "min-w-[8rem] flex-1" },
   { chiave: "scarico", etichetta: "Scarico", larghezza: "min-w-[8rem] flex-1" },
   { chiave: "mezzo", etichetta: "Mezzo o targa", larghezza: "w-32" },
-  { chiave: "ddt", etichetta: "DDT", larghezza: "w-24" },
+  { chiave: "ddt", etichetta: "Bolla", larghezza: "w-24" },
   { chiave: "km", etichetta: "Km", larghezza: "w-16" },
 ];
 
@@ -68,7 +68,7 @@ export const CAMPI_VIAGGIO_RENDICONTO: Array<{ chiave: keyof ViaggioRendiconto; 
 export function viaggioInParole(v: ViaggioRendiconto | null | undefined): string {
   if (!v) return "";
   const tratta = [v.carico?.trim(), v.scarico?.trim()].filter(Boolean).join(" → ");
-  const resto = [v.mezzo?.trim(), v.ddt?.trim() ? `DDT ${v.ddt.trim()}` : "", v.km?.trim() ? `${v.km.trim()} km` : ""].filter(Boolean);
+  const resto = [v.mezzo?.trim(), v.ddt?.trim() ? `Bolla ${v.ddt.trim()}` : "", v.km?.trim() ? `${v.km.trim()} km` : ""].filter(Boolean);
   return [tratta, ...resto].filter(Boolean).join(" · ");
 }
 

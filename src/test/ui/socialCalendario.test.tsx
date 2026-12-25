@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
+import { toast } from "sonner";
 
 import { leggiStatoPubblicazione } from "@/lib/social/statoPubblicazione";
 
@@ -149,9 +150,13 @@ describe("Calendario social", () => {
       post("bozza", { status: "draft", scheduled_at: "", text: "Idea per ottobre", reviewNote: "Metti la foto" }),
     ];
     monta();
-    const daSistemare = screen.getByText("Da sistemare", { selector: "p" }).parentElement as HTMLElement;
-    expect(within(daSistemare).getByText("In ritardo")).toBeInTheDocument();
-    expect(within(daSistemare).getByText("Uscito in parte")).toBeInTheDocument();
+    // In cima, col motivo in parole semplici e il pulsante che lo sistema.
+    const daFare = screen.getByRole("region", { name: "Da fare adesso" });
+    expect(within(daFare).getByText("«Doveva uscire ieri» non è uscito")).toBeInTheDocument();
+    expect(within(daFare).getByText(/L'orario è passato e il post non è partito/)).toBeInTheDocument();
+    expect(within(daFare).getByText("«Offerta di settembre» non è uscito su Instagram")).toBeInTheDocument();
+    expect(screen.queryByText(/JPEG non valido/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Non usciti 2" })).toBeInTheDocument();
     const bozze = screen.getByText("Bozze", { selector: "p", exact: false }).parentElement as HTMLElement;
     expect(within(bozze).getByText("Idea per ottobre")).toBeInTheDocument();
     expect(within(bozze).getByText("Rimandato: Metti la foto")).toBeInTheDocument();
@@ -170,9 +175,9 @@ describe("Calendario social", () => {
     scenario.puoApprovare = true;
     scenario.posts = [post("attesa", { status: "review", scheduled_at: il(26, 11), platforms: ["facebook", "instagram"], createdBy: "u-staff" })];
     monta();
-    expect(screen.getByText("1 post da approvare")).toBeInTheDocument();
-    expect(screen.getByText(/di Venusia Rossi/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Approva$/ }));
+    expect(screen.getByRole("button", { name: "Da approvare 1" })).toBeInTheDocument();
+    expect(screen.getByText(/Scritto da Venusia Rossi/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Approva: / }));
     await waitFor(() => expect(scenario.updatePost).toHaveBeenCalledTimes(1));
     expect(scenario.updatePost).toHaveBeenCalledWith("attesa", {
       status: "scheduled",
@@ -207,5 +212,44 @@ describe("Calendario social", () => {
     monta();
     expect(screen.getByRole("button", { name: /Fatti su Facebook/ })).toBeInTheDocument();
     expect(screen.getAllByTitle(/Su Facebook, fuori dall'app · Foto dal cantiere di Monza/).length).toBeGreaterThan(0);
+  });
+
+  const trascina = (titolo: RegExp, giorno: string) => {
+    const dataTransfer = { effectAllowed: "", setData: vi.fn() };
+    fireEvent.dragStart(screen.getAllByTitle(titolo)[0], { dataTransfer });
+    const casella = screen.getByRole("button", { name: new RegExp(`^${giorno}:`) });
+    fireEvent.dragOver(casella, { dataTransfer });
+    fireEvent.drop(casella, { dataTransfer });
+  };
+
+  it("trascinato su un altro giorno tiene l'ora, e «Annulla» lo rimette dov'era", async () => {
+    const successo = vi.spyOn(toast, "success");
+    scenario.posts = [post("mosso", { scheduled_at: il(29, 9, 30), text: "Tetto finito" })];
+    monta();
+    trascina(/09:30 · Programmato · Tetto finito/, "27 Settembre");
+    await waitFor(() => expect(scenario.updatePost).toHaveBeenCalledWith("mosso", { scheduled_at: il(27, 9, 30) }));
+    await waitFor(() => expect(successo).toHaveBeenCalledWith("Spostato", expect.anything()));
+    const opzioni = successo.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } };
+    expect(opzioni.action.label).toBe("Annulla");
+    opzioni.action.onClick();
+    await waitFor(() => expect(scenario.updatePost).toHaveBeenLastCalledWith("mosso", { scheduled_at: il(29, 9, 30) }));
+    successo.mockRestore();
+  });
+
+  it("su un giorno passato non si sposta: uscirebbe subito", () => {
+    scenario.posts = [post("fermo", { scheduled_at: il(29, 9) })];
+    monta();
+    trascina(/09:00 · Programmato · Post fermo/, "22 Settembre");
+    expect(scenario.updatePost).not.toHaveBeenCalled();
+  });
+
+  it("«Pubblica adesso» chiede conferma prima di uscire", async () => {
+    scenario.posts = [post("subito", { scheduled_at: il(29, 9), text: "Da non far uscire per sbaglio" })];
+    monta();
+    fireEvent.click(screen.getAllByTitle(/Da non far uscire per sbaglio/)[0]);
+    const finestra = await screen.findByRole("dialog");
+    fireEvent.click(within(finestra).getByRole("button", { name: "Pubblica adesso" }));
+    expect(within(finestra).getByText(/Esce subito su Facebook e lo vedono tutti/)).toBeInTheDocument();
+    expect(scenario.updatePost).not.toHaveBeenCalled();
   });
 });

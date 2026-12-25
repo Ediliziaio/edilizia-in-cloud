@@ -243,7 +243,7 @@ export function DocumentiBollaCard({
                 evidenziata
                 onReplace={() => sostituisciRef.current?.click()}
                 onDelete={onRimuoviOriginale}
-                confermaRimozione={tr("Rimuovere il documento DDT \"{name}\"?", { name: ddt.ddt_file_name ?? "" })}
+                confermaRimozione={tr("Rimuovere il documento della bolla \"{name}\"?", { name: ddt.ddt_file_name ?? "" })}
               />
             )}
             {allegati.map((a) => (

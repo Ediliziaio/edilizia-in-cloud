@@ -189,7 +189,7 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
       </TabellaContabile>
 
       {e.da_anni_prima_sospese > 0 && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-100">
           {tTesto("{n} voci del {prima} coprono anche il {anno}: entrano qui dopo aver registrato i ratei e risconti del {prima}.", { n: e.da_anni_prima_sospese, prima: anno - 1, anno })}
         </p>
       )}
@@ -224,7 +224,7 @@ export function RateiRiscontiFineAnno({ companyId, anno, chiuso }: { companyId: 
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
-          {e.da_aggiornare ? <strong className="text-amber-700">{tTesto("Da aggiornare: l'elenco è cambiato dopo la registrazione. Premi «Registra».")}</strong>
+          {e.da_aggiornare ? <strong className="text-orange-700">{tTesto("Da aggiornare: l'elenco è cambiato dopo la registrazione. Premi «Registra».")}</strong>
             : e.registrata ? tTesto("Registrati: se cambi l'elenco, le scritture si stornano e si rifanno.") : tTesto("Non ancora registrati.")}
           {" "}{tTesto("Al 31/12 la quota passa sul conto di rateo o risconto; all'01/01/{anno} torna indietro da sola.", { anno: anno + 1 })}
         </p>

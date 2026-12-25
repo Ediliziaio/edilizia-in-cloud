@@ -3,7 +3,7 @@ import {verificaLeggibilitaPersonale} from "@/lib/documenti/leggibilitaPersonale
 import {personaleLocaleApi} from "@/lib/personale/localeApi";
 import {unisciDocumenti} from "@/lib/personale/documentiRegistro";
 import type {RigaRegistro,DocumentoLocale} from "@/lib/personale/registroEdile";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import type { HrDocumento } from "@/types/hrDocumenti";
@@ -36,29 +36,36 @@ export function useHrDocumenti(profiloId: string | null | undefined,includiArchi
   });
 }
 
+interface QuadroDocumenti { conteggi: Map<string, { scaduti: number; inScadenza: number }>; tipi: Map<string, Set<string>> }
+const soloConteggi = (q: QuadroDocumenti) => q.conteggi, soloTipi = (q: QuadroDocumenti) => q.tipi;
 /** Conteggi scadenze (scaduti / in scadenza) per profilo, per tutta l'azienda → badge lista. */
-export function useHrScadenzeCounts() {
+export const useHrScadenzeCounts = () => useQuadroDocumenti(soloConteggi);
+/** Che documenti ha ogni persona, dalla stessa lettura dei conteggi: serve a dire chi non ne ha uno obbligatorio. */
+export const useHrTipiDocumento = () => useQuadroDocumenti(soloTipi);
+function useQuadroDocumenti<T>(select: (q: QuadroDocumenti) => T) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["hr-scadenze-counts", companyId],
     enabled: !!companyId,
-    queryFn: async ({ signal }) => {
+    select,
+    queryFn: async ({ signal }): Promise<QuadroDocumenti> => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")
         .select("id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima")
-        .eq("company_id", companyId!)
-        .not("data_scadenza", "is", null).order("id").range(from, to).abortSignal(signal));
+        .eq("company_id", companyId!).order("id").range(from, to).abortSignal(signal));
       const map = new Map<string, { scaduti: number; inScadenza: number }>();
       const merged=unisciDocumenti((data??[]) as unknown as HrDocumento[],await leggiRegistroDocumentiAzienda(companyId!));
       const stati = statiDocumenti(merged);
+      const tipi = new Map<string, Set<string>>();
       for (const d of merged) {
+        tipi.set(d.hr_profilo_id, (tipi.get(d.hr_profilo_id) ?? new Set<string>()).add(d.categoria));
         const stato = stati.get(d.id)!.stato;
         if (stato !== "scaduto" && stato !== "in_scadenza") continue;
         const cur = map.get(d.hr_profilo_id) ?? { scaduti: 0, inScadenza: 0 };
         if (stato === "scaduto") cur.scaduti++; else cur.inScadenza++;
         map.set(d.hr_profilo_id, cur);
       }
-      return map;
+      return { conteggi: map, tipi };
     },
     staleTime: 2 * 60 * 1000,
   });
@@ -89,11 +96,11 @@ export interface ScadenzaAzienda {
   file_path: string | null;
 }
 
-export function useHrScadenzeAzienda() {
+export function useHrScadenzeAzienda(enabled = true) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["hr-scadenze-azienda", companyId],
-    enabled: !!companyId,
+    enabled: !!companyId && enabled,
     queryFn: async ({ signal }) => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")
@@ -188,6 +195,10 @@ export function useDeleteHrDocumento(profiloId: string) {
 }
 
 async function leggiRegistroDocumenti(company:string,profile:string){return (await leggiRegistroPersonale(company,profile,true)).filter(r=>r.tipo==='documento') as RigaRegistro<DocumentoLocale>[];}
+/** Dopo un caricamento fuori dalla scheda: elenchi, scadenze e qualifiche si rileggono come fa la scheda. */
+export function rileggiDocumentiPersona(qc:QueryClient){for(const chiave of ["hr-documenti","hr-scadenze-counts","hr-scadenze-azienda","qualifiche-addetto","addetti-qualifiche-commessa","pos-riesame-proprio"])void qc.invalidateQueries({queryKey:[chiave]});}
+/** La stessa scrittura della scheda, per chi carica documenti di una persona appena creata. */
+export const salvaDocumentoPersona=(company:string,profile:string,doc:Partial<HrDocumento>)=>salvaDocumentoRegistro(company,profile,doc);
 async function salvaDocumentoRegistro(company:string,profile:string,doc:Partial<HrDocumento>){
  const {registro_revisione,versioni,...fields}=doc;void versioni;
  const id=doc.id??crypto.randomUUID();const now=new Date().toISOString();

@@ -232,8 +232,8 @@ export function FvLivePreviewPanel({ form: formSalvato, companyId, phone, email,
       <p className="px-3 py-1.5 text-[10px] text-muted-foreground border-b shrink-0">
         {t("Cliente e impianto di esempio. Per i dati reali apri «PDF vero» nel preventivo.")}
       </p>
-      {mappe.errore && <p role="alert" className="border-b bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
-      {pagineFuoriBordo.length>0&&<p role="alert" className="shrink-0 border-b bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("Contenuto oltre il margine nelle pagine {pagineFuoriBordo}. Riduci il testo o rivedi le immagini prima di esportare.", { pagineFuoriBordo: pagineFuoriBordo.join(", ") })}</p>}
+      {mappe.errore && <p role="alert" className="border-b bg-orange-50 px-3 py-2 text-xs">{mappe.errore}</p>}
+      {pagineFuoriBordo.length>0&&<p role="alert" className="shrink-0 border-b bg-orange-50 px-3 py-2 text-xs text-orange-900">{t("Contenuto oltre il margine nelle pagine {pagineFuoriBordo}. Riduci il testo o rivedi le immagini prima di esportare.", { pagineFuoriBordo: pagineFuoriBordo.join(", ") })}</p>}
       {sectionNotice?.section === activeSection && <p role="status" className="shrink-0 border-b px-3 py-1 text-[10px] text-muted-foreground">{sectionNotice.text}</p>}
       <div ref={fit.ref} className="flex-1 overflow-auto bg-muted/40">
         {/* DUE livelli, e servono entrambi:

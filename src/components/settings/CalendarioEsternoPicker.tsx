@@ -114,7 +114,7 @@ export function CalendarioEsternoPicker({
                   <span className="flex items-center gap-2">
                     <CalendarBrand provider={c.provider} className="size-4"/><span className="text-xs text-muted-foreground">{PROVIDER_LABEL[c.provider]}</span>
                     {c.email}
-                    {c.status !== "connected" && <span className="text-[10px] text-amber-700">{t("· da ricollegare")}</span>}
+                    {c.status !== "connected" && <span className="text-[10px] text-orange-700">{t("· da ricollegare")}</span>}
                     {!PROVIDER_SCRIVE_APPUNTAMENTI[c.provider] && <span className="text-[10px] text-muted-foreground">{t("· solo lettura")}</span>}
                   </span>
                 </SelectItem>

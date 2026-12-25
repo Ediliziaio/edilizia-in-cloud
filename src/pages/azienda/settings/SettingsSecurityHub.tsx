@@ -13,8 +13,8 @@
  */
 
 import { useSearchParams, Link } from "react-router-dom";
-import { Shield, Activity, ScrollText, Loader2 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2 } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -23,6 +23,7 @@ import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import SettingsPrivacy from "@/pages/azienda/settings/SettingsPrivacy";
 import SettingsSecurityDashboard from "@/pages/azienda/settings/SettingsSecurityDashboard";
 import SettingsActivityLog from "@/pages/azienda/settings/SettingsActivityLog";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type SecurityTab = "privacy" | "dashboard" | "attivita" | "regole";
@@ -73,39 +74,22 @@ export default function SettingsSecurityHub() {
   };
 
   return (
-    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <p className="mb-4 text-sm text-muted-foreground">
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full space-y-3">
+      <BarraImpostazioni schede={isMobile ? undefined : {
+        label: t("Sicurezza & Privacy"),
+        voci: [
+          ...(isAdmin ? [{ id: "dashboard", label: t("Accessi") }] : []),
+          ...(isAdmin ? [{ id: "attivita", label: t("Registro attività") }] : []),
+          ...(isAdmin ? [{ id: "regole", label: t("Regole aziendali") }] : []),
+          ...(canViewPrivacy ? [{ id: "privacy", label: t("Privacy") }] : []),
+        ],
+        scelta: activeTab,
+        onCambia: handleTabChange,
+      }} />
+      <p className="text-xs text-muted-foreground">
         {t("Le regole qui riguardano l’azienda. Password e verifica in due passaggi sono in")}{" "}
         <Link to="/azienda/impostazioni/mio-profilo?tab=sicurezza" className="font-medium text-primary underline underline-offset-4">{t("Sicurezza personale")}</Link>.
       </p>
-      <TabsList className="mb-6 w-full sm:w-auto h-auto flex-wrap justify-start gap-1 overflow-x-auto sm:overflow-visible sm:flex-nowrap max-sm:hidden">
-        {isAdmin && (
-          <TabsTrigger value="dashboard" className="flex items-center gap-2">
-            <Activity className="h-4 w-4" aria-hidden="true" />
-            <span>{t("Accessi")}</span>
-          </TabsTrigger>
-        )}
-
-        {isAdmin && (
-          <TabsTrigger value="attivita" className="flex items-center gap-2">
-            <ScrollText className="h-4 w-4" aria-hidden="true" />
-            <span>{t("Registro attività")}</span>
-          </TabsTrigger>
-        )}
-
-        {isAdmin && !isMobile && (
-          <TabsTrigger value="regole" className="gap-2">
-            <Shield className="h-4 w-4" aria-hidden="true" />{t("Regole aziendali")}
-          </TabsTrigger>
-        )}
-
-        {canViewPrivacy && (
-          <TabsTrigger value="privacy" className="flex items-center gap-2">
-            <Shield className="h-4 w-4" aria-hidden="true" />
-            <span>{t("Privacy")}</span>
-          </TabsTrigger>
-        )}
-      </TabsList>
 
       {isAdmin && !isMobile && (
         <TabsContent value="regole"><CompanySecuritySettings /></TabsContent>

@@ -58,7 +58,7 @@ export function EsempioMargini({ overhead, minimo, target }: { overhead: string;
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{t("Spese generali ({valore}%)", { valore: String(percento(spese!) ?? "") })}</dt><dd className="tabular-nums">{euro(costoSpese)}</dd></div>
               <div className="flex justify-between gap-2 border-t pt-2 font-medium"><dt>{t("Costo complessivo")}</dt><dd className="tabular-nums">{euro(costoNumero + costoSpese)}</dd></div>
             </dl>
-            <div className={cn("rounded-xl border p-4", stato === "green" ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : stato === "yellow" ? "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30" : "border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30")}>
+            <div className={cn("rounded-xl border p-4", stato === "green" ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30" : stato === "yellow" ? "border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/30" : "border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/30")}>
               <div className="flex items-baseline justify-between gap-2"><span className="text-xs font-medium">{t("Margine sul prezzo")}</span><strong className="text-2xl tracking-tight tabular-nums">{percento(risultato.margine_percentuale)}%</strong></div>
               <p className="mt-1 text-xs">{euro(risultato.margine_euro)} · {t(etichette[stato!])}</p>
             </div>

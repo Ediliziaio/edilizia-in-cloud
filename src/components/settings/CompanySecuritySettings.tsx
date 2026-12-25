@@ -1,4 +1,3 @@
-import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
 /**
  * Regole di sicurezza dell'azienda (in «Sicurezza e privacy» → Regole aziendali, solo per gli amministratori).
  *
@@ -10,7 +9,7 @@ import { StatoSalvataggio } from "@/components/impostazioni/StatoSalvataggio";
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Plus, Save } from "lucide-react";
+import { AlertTriangle, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -35,6 +34,7 @@ import {
   indirizzoSenzaMaschera,
   rischiaDiRestareFuori,
 } from "@/lib/impostazioni/regoleSicurezzaAzienda";
+import { SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface RegoleAzienda {
@@ -93,7 +93,7 @@ export function CompanySecuritySettings() {
 
   if (isError) {
     return (
-      <Alert variant="destructive" className="max-w-2xl">
+      <Alert variant="destructive">
         <AlertDescription className="flex flex-wrap items-center gap-3">
           {t("Non riesco a leggere le regole di sicurezza. Nessuna modifica verrà salvata.")}
           <Button size="sm" variant="outline" onClick={() => refetch()}>{t("Riprova")}</Button>
@@ -175,6 +175,11 @@ function FormRegole({ companyId, salvate, mioIndirizzo }: { companyId: string; s
   };
 
   return (
+    <div className="space-y-3">
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <SalvaImpostazioni modificato={dirty} inCorso={salva.isPending} onSalva={() => void avviaSalvataggio()} etichetta={t("Salva regole")}
+        disabled={!dirty || salva.isPending || nonValidi.length > 0} />
+    </div>
     <SezioneImpostazione
       id="regole-azienda"
       titolo={t("Regole di sicurezza dell'azienda")}
@@ -182,14 +187,7 @@ function FormRegole({ companyId, salvate, mioIndirizzo }: { companyId: string; s
       ambito={<AmbitoImpostazione>{t("Tutta l'azienda")}</AmbitoImpostazione>}
       evidenziata={evidenziata === "regole-azienda"}
     >
-      <fieldset disabled={salva.isPending} className="m-0 min-w-0 divide-y border-0 p-0">
-        <div className="settings-save-bar flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-          <StatoSalvataggio modificato={dirty} inCorso={salva.isPending} />
-          <Button size="sm" onClick={avviaSalvataggio} disabled={!dirty || salva.isPending || nonValidi.length > 0}>
-            {salva.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            {t("Salva regole")}
-          </Button>
-        </div>
+      <fieldset disabled={salva.isPending} className="m-0 grid min-w-0 border-0 p-0 max-lg:divide-y lg:grid-cols-2 lg:divide-x">
         <div className="space-y-3 px-4 py-4">
           <div>
             <h3 className="text-sm font-semibold">{t("Troppi tentativi sbagliati")}</h3>
@@ -259,7 +257,7 @@ function FormRegole({ companyId, salvate, mioIndirizzo }: { companyId: string; s
           {nonValidi.length > 0 && (
             <p role="alert" className="text-xs text-destructive">{t("«{valore}» non sembra un indirizzo: scrivi per esempio 203.0.113.25.", { valore: String(nonValidi[0] ?? "") })}</p>
           )}
-          <Alert role="note" className="border-amber-300 bg-amber-50/60 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200">
+          <Alert role="note" className="border-orange-300 bg-orange-50/60 text-orange-900 dark:border-orange-900/50 dark:bg-orange-950/20 dark:text-orange-200">
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription className="text-xs">
               {t("Attenzione: se sbagli, nessuno potrà entrare, nemmeno tu.")}
@@ -270,5 +268,6 @@ function FormRegole({ companyId, salvate, mioIndirizzo }: { companyId: string; s
 
       </fieldset>
     </SezioneImpostazione>
+    </div>
   );
 }

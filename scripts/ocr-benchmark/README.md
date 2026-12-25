@@ -112,3 +112,8 @@ delle associazioni del gestionale.
 Riferimenti del protocollo provider:
 [PDF](https://openrouter.ai/docs/guides/overview/multimodal/pdfs),
 [Usage accounting](https://github.com/OpenRouterTeam/docs/blob/main/cookbook/administration/usage-accounting.mdx).
+
+## Qualità in produzione
+
+`qualita-bolle.sql` confronta, mese per mese, le righe lette dall'AI con quelle registrate dopo il controllo di una
+persona. È di sola lettura e restituisce solo percentuali: un calo dopo una modifica al lettore si vede qui.

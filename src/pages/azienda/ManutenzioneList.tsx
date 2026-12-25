@@ -415,7 +415,7 @@ export default function ManutenzioneList() {
           tono: m.daFare && m.n > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
         }))} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Riepilogo manutenzioni")} title={t("Riepilogo")} icon={ClipboardList} error={inErrore} note={t("Manutenzioni e ricorrenze accessibili al tuo utente.")}>
+        <OperationalSummary label={t("Riepilogo manutenzioni")} title={t("Riepilogo")} icon={ClipboardList} error={inErrore} note={t("Manutenzioni e ricorrenze accessibili al tuo utente.")}>
           {indicatori.map((m) => (
             <OperationalSummaryMetric key={m.key} label={m.label} value={m.n} tone={m.daFare ? "orange" : "blue"} hint={m.hint} isLoading={m.isLoading} active={pill === m.key} onClick={() => setPill(m.key)} />
           ))}

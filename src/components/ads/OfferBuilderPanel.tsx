@@ -102,14 +102,14 @@ const FRAMEWORK_INFO: Record<AdVariant["framework"], {
   HSO: {
     label: "Hook-Story-Offer",
     master: "Russell Brunson",
-    color: "border-violet-300 bg-violet-50",
+    color: "border-blue-300 bg-blue-50",
     emoji: "📖",
     description: "Hook → microstoria cliente reale → Offerta. Molto Meta-friendly, mima il passaparola.",
   },
   AWARENESS: {
     label: "Awareness",
     master: "Eugene Schwartz",
-    color: "border-amber-300 bg-amber-50",
+    color: "border-orange-300 bg-orange-50",
     emoji: "💡",
     description: "Educational + acquisitivo. Adatta il messaggio al livello di consapevolezza del cliente.",
   },
@@ -327,8 +327,8 @@ export function OfferBuilderPanel({ companyId, segmentHint, onChooseOffer, curre
         <>
           {/* Coaching */}
           {result.coaching && (
-            <Alert className="border-violet-200 bg-violet-50">
-              <Quote className="h-4 w-4 text-violet-700" />
+            <Alert className="border-blue-200 bg-blue-50">
+              <Quote className="h-4 w-4 text-blue-700" />
               <AlertTitle>{t("Coaching del Copywriter")}</AlertTitle>
               <AlertDescription className="text-xs">{result.coaching}</AlertDescription>
             </Alert>
@@ -426,9 +426,9 @@ function AdVariantCard({
       </header>
 
       {/* Hook in evidenza */}
-      <div className="mb-2 rounded-md border border-fuchsia-200 bg-fuchsia-50 p-2">
-        <p className="text-[9px] font-semibold uppercase text-fuchsia-700 max-md:text-[11px]">{t("Hook (stop-scroll)")}</p>
-        <p className="text-xs font-semibold text-fuchsia-950">{ad.hook}</p>
+      <div className="mb-2 rounded-md border border-blue-200 bg-blue-50 p-2">
+        <p className="text-[9px] font-semibold uppercase text-blue-700 max-md:text-[11px]">{t("Hook (stop-scroll)")}</p>
+        <p className="text-xs font-semibold text-blue-950">{ad.hook}</p>
       </div>
 
       {/* Title */}

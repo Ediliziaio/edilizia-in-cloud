@@ -71,7 +71,7 @@ export function DiarioAssistenzeAzienda({ rendiconti, manutenzioni = false }: { 
     <TestataScheda titolo={manutenzioni ? rendiconti ? t("Rendiconti manutenzioni") : t("Rapportini manutenzioni") : rendiconti ? t("Rendiconti assistenze") : t("Rapportini assistenze")} nuovo={p.canEditOrders && p.canEditTickets ? rendiconti
       ? <ScriviRendicontoScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} />
       : <ScriviRapportiniScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} /> : undefined} />
-    <OperationalSummary compatto fascia label={rendiconti ? t("Rendiconti") : t("Rapportini")} title={rendiconti ? t("Rendiconti") : t("Rapportini")} icon={Wrench} destra={comando}>
+    <OperationalSummary label={rendiconti ? t("Rendiconti") : t("Rapportini")} title={rendiconti ? t("Rendiconti") : t("Rapportini")} icon={Wrench} destra={comando}>
       {lettura.data && intervallo && <>
         <OperationalSummaryMetric label={rendiconti ? t("Rendiconti") : t("Rapportini")} value={righe.length} />
         <OperationalSummaryMetric label={manutenzioni ? t("Manutenzioni") : t("Assistenze")} value={new Set(righe.map((r) => r.ticket_id)).size} />

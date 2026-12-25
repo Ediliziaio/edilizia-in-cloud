@@ -2,7 +2,7 @@ import { schedaReport } from "@/lib/reporting/reportRows";
 import { ReportPeriod } from "@/components/reporting/ReportPeriod";
 import { lazy, Suspense, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Loader2, PieChart } from "lucide-react";
+import { Handshake, Loader2, Megaphone, PhoneCall, PieChart, Search, Sun, Trophy } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
@@ -27,12 +27,12 @@ const SalesOSDashboard = lazy(() => import("@/pages/azienda/marketing/SalesOSDas
 // `oggi`: la vede chi ha Sales OS (permesso canViewSalesOs + funzione sales_os);
 // le altre chi ha la Reportistica (canViewMarketingReports), come prima.
 const TABS = [
-  { key: "oggi", label: "Oggi", breve: "Oggi", oggi: true },
-  { key: "crm-vendite", label: "CRM e vendite", breve: "CRM" },
-  { key: "calls", label: "Call center", breve: "Call center" },
-  { key: "venditori", label: "Venditori", breve: "Venditori" },
-  { key: "facebook-ads", label: "Meta Business Manager", soloComputer: true },
-  { key: "google-ads", label: "Google Ads", soloComputer: true },
+  { key: "oggi", label: "Oggi", breve: "Oggi", oggi: true, icona: Sun },
+  { key: "crm-vendite", label: "CRM e vendite", breve: "CRM", icona: Handshake },
+  { key: "calls", label: "Call center", breve: "Call center", icona: PhoneCall },
+  { key: "venditori", label: "Venditori", breve: "Venditori", icona: Trophy },
+  { key: "facebook-ads", label: "Meta Business Manager", soloComputer: true, icona: Megaphone },
+  { key: "google-ads", label: "Google Ads", soloComputer: true, icona: Search },
 ] as const;
 
 type SchedaReport = (typeof TABS)[number];
@@ -125,7 +125,7 @@ const ReportisticaPage = ({ senzaTitolo = false }: { senzaTitolo?: boolean }) =>
   // Da telefono le due schede delle campagne non ci sono e «CRM e vendite» si accorcia.
   const voci = schede
     .filter((s) => !isMobile || !("soloComputer" in s))
-    .map((s) => ({ id: s.key, label: isMobile && "breve" in s ? tr(s.breve) : tr(s.label), icon: PieChart }));
+    .map((s) => ({ id: s.key, label: isMobile && "breve" in s ? tr(s.breve) : tr(s.label), icon: s.icona }));
 
   // Nell'area superadmin titolo e icona sono già nella testata della pagina: qui restano le schede.
   if (senzaTitolo) return (

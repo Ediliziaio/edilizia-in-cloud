@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useState, useMemo, useEffect } from "react";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { Button } from "@/components/ui/button";
@@ -25,7 +27,7 @@ const ROLE_CONFIG: Record<EffectiveRole, { label: string; icon: React.ElementTyp
   company_staff: { label: NOME_RUOLO.company_staff, icon: UserCheck, color: "bg-slate-100 text-slate-700 border-slate-200" },
   salesperson: { label: NOME_RUOLO.salesperson, icon: TrendingUp, color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   call_center: { label: NOME_RUOLO.call_center, icon: Phone, color: "bg-blue-50 text-blue-700 border-blue-200" },
-  employee: { label: NOME_RUOLO.employee, icon: HardHat, color: "bg-amber-50 text-amber-700 border-amber-200" },
+  employee: { label: NOME_RUOLO.employee, icon: HardHat, color: "bg-orange-50 text-orange-700 border-orange-200" },
   subcontractor: { label: NOME_RUOLO.subcontractor, icon: Building2, color: "bg-purple-50 text-purple-700 border-purple-200" },
 };
 
@@ -66,6 +68,7 @@ export function UserProfileTab({ user, telefonoHr, role, isBlocked, onSave, isLo
   const initials = `${user.first_name.charAt(0)}${user.last_name.charAt(0)}`.toUpperCase();
   const nomeCompleto = `${user.first_name} ${user.last_name}`.trim();
 
+  const isMobile = useIsMobile();
   const isDirty = useMemo(() => {
     return (
       firstName.trim() !== user.first_name ||
@@ -156,7 +159,7 @@ export function UserProfileTab({ user, telefonoHr, role, isBlocked, onSave, isLo
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form id="dati-persona" onSubmit={handleSubmit} className="space-y-6">
         <Card>
           {/* Mobile: niente titolo né avatar, nome ed email sono già in testata. */}
           <CardHeader className="max-md:hidden">
@@ -299,21 +302,17 @@ export function UserProfileTab({ user, telefonoHr, role, isBlocked, onSave, isLo
           </CardContent>
         </Card>
 
-        {/* Mobile: la barra compare solo quando c'è qualcosa da salvare. */}
-        {!readOnly && (
-          <div className={`flex items-center justify-between ${isDirty ? "" : "max-md:hidden"}`}>
-            {isDirty ? (
-              <span role="status" className="text-xs text-amber-600 font-medium flex items-center gap-1 max-md:hidden">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-                {t("Modifiche non salvate")}
-              </span>
-            ) : <span />}
-            <Button type="submit" disabled={isLoading || !isDirty} className="max-md:flex-1">
-              {isLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4 mr-2" aria-hidden="true" />}
-              {t("Salva le modifiche")}
-            </Button>
-          </div>
-        )}
+        {/* Da telefono il pulsante compare solo quando c'è qualcosa da salvare; da computer sta nella barra. */}
+        {!readOnly && (isMobile ? isDirty && (
+          <Button type="submit" disabled={isLoading} className="w-full">
+            {isLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4 mr-2" aria-hidden="true" />}
+            {t("Salva le modifiche")}
+          </Button>
+        ) : (
+          <BarraImpostazioni>
+            <SalvaImpostazioni modificato={isDirty} inCorso={isLoading} form="dati-persona" etichetta={t("Salva le modifiche")} />
+          </BarraImpostazioni>
+        ))}
       </form>
 
       {/* Password scritta dall'amministratore */}

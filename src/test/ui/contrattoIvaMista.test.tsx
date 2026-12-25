@@ -1,9 +1,9 @@
 import {cleanup, fireEvent, render, screen, within} from "@testing-library/react";
 import {useState} from "react";
-import {afterEach, describe, expect, it} from "vitest";
+import {afterEach, describe, expect, it, vi} from "vitest";
 import {FinancialSummary} from "@/components/orders/FinancialSummary";
 import {calcolaIvaContratto, type QuoteIvaMista} from "@/lib/orders/ivaMista";
-import {apriMenu, setupRadixMenus} from "@/test/helpers/radixMenus";
+import {setupRadixMenus} from "@/test/helpers/radixMenus";
 
 setupRadixMenus();
 const net:QuoteIvaMista={mode:"net",amount10:"7.000,00",amount22:"3.000,00"};
@@ -14,11 +14,35 @@ function Prova({initial=net}:{initial?:QuoteIvaMista}){
 }
 afterEach(cleanup);
 describe("quote IVA dentro il riepilogo del contratto",()=>{
-  it("offre l’IVA mista e omette il 5% dalle aliquote selezionabili", async () => {
+  it("mostra tutte le aliquote come pulsanti, con la mista e senza il 5%", () => {
     render(<Prova/>);
-    await apriMenu("Aliquota IVA");
-    expect(screen.getByRole("option", {name: "IVA mista · 10% e 22%"})).toBeInTheDocument();
-    expect(screen.queryByRole("option", {name: /^5%/})).not.toBeInTheDocument();
+    const pulsanti=within(screen.getByRole("group",{name:"Aliquota IVA"})).getAllByRole("button");
+    expect(pulsanti.map(p=>p.textContent)).toEqual(["0%","4%","10%","22%","Mista"]);
+    expect(pulsanti.map(p=>p.getAttribute("aria-pressed"))).toEqual(["false","false","false","false","true"]);
+  });
+  const conAliquota=(vatRate:string,onVatRateChange=vi.fn(),readOnly=false)=>{
+    render(<FinancialSummary totalAmount="1000" vatRate={vatRate} onVatRateChange={onVatRateChange} readOnly={readOnly} onTotalAmountChange={()=>{}} paymentType="standard" onPaymentTypeChange={()=>{}} installments={[]} onInstallmentsChange={()=>{}} numInstallments={0} onNumInstallmentsChange={()=>{}} balance={0}/>);
+    return within(screen.getByRole("group",{name:"Aliquota IVA"}));
+  };
+  it("un tocco passa lo stesso valore di prima e ripetere la scelta non fa niente", () => {
+    const cambia=vi.fn();
+    const gruppo=conAliquota("10",cambia);
+    expect(gruppo.queryByRole("button",{name:"Mista"})).not.toBeInTheDocument();
+    fireEvent.click(gruppo.getByRole("button",{name:"10%"}));
+    expect(cambia).not.toHaveBeenCalled();
+    fireEvent.click(gruppo.getByRole("button",{name:"0%"}));
+    expect(cambia.mock.calls).toEqual([["0"]]);
+  });
+  it("il 5% si vede solo se già impostato, e non si può scegliere", () => {
+    const gruppo=conAliquota("5");
+    expect(gruppo.getByRole("button",{name:"5%"})).toHaveAttribute("aria-pressed","true");
+    expect(gruppo.getByRole("button",{name:"5%"})).toBeDisabled();
+    expect(gruppo.getByRole("button",{name:"10%"})).toBeEnabled();
+  });
+  it("con lo 0% resta il richiamo al regime, e in sola lettura non si tocca", () => {
+    const gruppo=conAliquota("0",vi.fn(),true);
+    expect(screen.getByText("0% · da confermare il regime")).toBeVisible();
+    gruppo.getAllByRole("button").forEach(p=>expect(p).toBeDisabled());
   });
   it("mostra entrambe le quote e converte con il selettore",()=>{
     render(<Prova/>);

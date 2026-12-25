@@ -301,7 +301,7 @@ export function useDDTRicezioneList(filters?: {
           .eq("company_id", company).in("ddt_ricezione_id", ids)
           .order("ddt_ricezione_id").order("posizione").order("id")
           .range(from, to).abortSignal(requestSignal), requestSignal),
-      "Ricerca righe DDT", 12_000, signal);
+      "Ricerca righe bolle", 12_000, signal);
       return documents.map(d => ({ ...d, righe_quantita: lines.get(d.id) ?? [] }));
     },
     enabled: !!companyId && (!filters?.searchContents || canSearchContents),
@@ -631,7 +631,7 @@ export function useDDTRicezioneMutations(poId?: string | null) {
       has_damages?: boolean;
     }) => {
       if (!companyId) throw new Error("Company non disponibile");
-      if (!params.numero_ddt.trim() && !params.numeroFacoltativo) throw new Error("Numero DDT obbligatorio");
+      if (!params.numero_ddt.trim() && !params.numeroFacoltativo) throw new Error("Numero bolla obbligatorio");
       const odaId = params.purchase_order_id ?? null;
       const ordiniCitati = params.ordini_citati ?? [];
 
@@ -744,17 +744,17 @@ export function useDDTRicezioneMutations(poId?: string | null) {
     onSuccess: (ddt, params) => {
       if (params.silenzioso) return;
       if (ddt.righeIncomplete) {
-        toast.warning("DDT incompleto: righe non salvate", {
-          description: "La testata è stata salvata. Apri il DDT e aggiungi le righe prima di registrare la merce.",
+        toast.warning("Bolla incompleta: righe non salvate", {
+          description: "La testata è stata salvata. Apri la bolla e aggiungi le righe prima di registrare la merce.",
           duration: 12000,
         });
       } else if (!params.senzaAvviso) {
-        toast.success("DDT registrato");
+        toast.success("Bolla registrata");
       }
       invalidateAll();
     },
     onError: (err: Error, params) => {
-      if (!params.silenzioso) toast.error(messaggioBolla(err, "Errore registrazione DDT"));
+      if (!params.silenzioso) toast.error(messaggioBolla(err, "Errore nella registrazione della bolla"));
     },
   });
 
@@ -771,16 +771,16 @@ export function useDDTRicezioneMutations(poId?: string | null) {
       // Nelle vecchie bolle il trigger di stato modifica l'OdA: non cambiare
       // automaticamente dati storici né ricevere l'intero residuo dall'editor.
       if (!prima.ricezione_esplicita && prima.purchase_order_id && params.updates.stato && params.updates.stato !== prima.stato) {
-        throw new Error("Per questa bolla precedente verifica le consegne dalla scheda DDT prima di cambiare stato.");
+        throw new Error("Per questa bolla precedente verifica le consegne dalla scheda della bolla prima di cambiare stato.");
       }
       const { error } = await supabase.from("ddt_ricezione").update(params.updates as never).eq("id", params.id).eq("company_id", companyId!);
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("DDT aggiornato");
+      toast.success("Bolla aggiornata");
       invalidateAll();
     },
-    onError: (err: Error) => toast.error(messaggioBolla(err, "Errore aggiornamento DDT")),
+    onError: (err: Error) => toast.error(messaggioBolla(err, "Errore nell'aggiornamento della bolla")),
   });
 
   const deleteDDT = useMutation({
@@ -789,10 +789,10 @@ export function useDDTRicezioneMutations(poId?: string | null) {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("DDT eliminato");
+      toast.success("Bolla eliminata");
       invalidateAll();
     },
-    onError: (err: Error) => toast.error(err.message || "Errore eliminazione DDT"),
+    onError: (err: Error) => toast.error(err.message || "Errore nell'eliminazione della bolla"),
   });
 
   const createGoodsReceipt = useMutation({
@@ -821,7 +821,7 @@ export function useDDTRicezioneMutations(poId?: string | null) {
         warehouseId = (ddt as { warehouse_id?: string | null })?.warehouse_id ?? null;
       }
       if (!warehouseId) {
-        throw new Error("Warehouse non specificato e DDT senza magazzino");
+        throw new Error("Warehouse non specificato e bolla senza magazzino");
       }
 
       const { data: receiptId, error } = await supabase.rpc(
@@ -979,11 +979,11 @@ export function useDDTAttachments(ddtId?: string | null) {
     },
     onSuccess: (_d, params) => {
       if (params.silenzioso) return;
-      toast.success("Documento DDT caricato");
+      toast.success("Documento della bolla caricato");
       invalidate();
     },
     onError: (err: Error, params) => {
-      if (!params.silenzioso) toast.error(err.message || "Errore upload DDT");
+      if (!params.silenzioso) toast.error(err.message || "Errore nel caricamento della bolla");
     },
   });
 

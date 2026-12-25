@@ -702,7 +702,7 @@ export default function QuoteApprovals() {
           {scegliCommerciale}
         </>
       ) : (
-        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={Percent} destra={<>{scegliCommerciale}{silvio}</>}>
+        <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={Percent} destra={<>{scegliCommerciale}{silvio}</>}>
           {numeri.map(({ nome, valore, nota, daFare, icona }) => (
             <OperationalSummaryMetric key={nome} label={nome} value={valore} hint={nota} icon={icona} tone={daFare ? "orange" : "blue"} isLoading={isLoading} />
           ))}

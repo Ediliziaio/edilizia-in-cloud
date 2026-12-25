@@ -731,10 +731,10 @@ export function useBozzaSilvio({ companyId, userId, servizi, orderId = null, att
       // Un file nuovo, o già caricato dalla chat, va con la commessa quando nasce.
       const percorso = esito.percorso ?? (f.tipo === "caricato" ? f.percorso : undefined);
       const caricata: FonteCaricata | undefined = percorso && file && (f.tipo === "file" || f.tipo === "caricato")
-        ? { path: percorso, nome: file.name, mime: file.type || null, dimensione: file.size, fonte: f.etichetta }
+        ? { path: percorso, nome: file.name, mime: file.type || null, dimensione: file.size, fonte: f.etichetta, tipo: esito.riconosciuto.fonte }
         // Un allegato di un'email va con la commessa anche lui: lo copia la funzione dopo «Crea».
         : f.tipo === "documento" && f.documento?.tipo === "allegato_email"
-          ? { path: "", documento: f.documento, nome: f.etichetta, mime: f.mime ?? null, fonte: f.etichetta }
+          ? { path: "", documento: f.documento, nome: f.etichetta, mime: f.mime ?? null, fonte: f.etichetta, tipo: esito.riconosciuto.fonte }
           : undefined;
       invia({
         tipo: "frammenti", id: f.id, frammenti: esito.frammenti, caricata,

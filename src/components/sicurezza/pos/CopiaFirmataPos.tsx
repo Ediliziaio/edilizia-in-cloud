@@ -132,7 +132,7 @@ export function CopiaFirmataSezione({ companyId, posId, revisione, emissioneId, 
 
       {puoCaricare && (
         <div className="space-y-2 rounded-md bg-slate-50 p-2.5">
-          {!emissioneId && <p className="text-xs text-amber-800">{t("Il PDF approvato di questa revisione non è ancora pronto: appena lo è, qui si carica la copia firmata.")}</p>}
+          {!emissioneId && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Il PDF approvato di questa revisione non è ancora pronto: appena lo è, qui si carica la copia firmata.")}</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="copia-firmata-file" className="text-xs font-medium text-slate-700">{t("File PDF firmato")}</Label>

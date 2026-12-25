@@ -1,9 +1,9 @@
+import { InterruttoreConferma } from "@/components/admin/InterruttoreConferma";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -267,7 +267,13 @@ export function WhatsAppPricingConfig() {
                     <TableCell className="text-right font-medium tabular-nums">{formatEur(row.cost_billed_per_unit, 6)}</TableCell>
                     <TableCell className="text-right tabular-nums">{marginPct}%</TableCell>
                     <TableCell>
-                      <Switch checked={row.is_active} onCheckedChange={(v) => toggleActive(row, v)} aria-label={row.is_active ? `Disattiva ${nome}` : `Attiva ${nome}`} />
+                      <InterruttoreConferma acceso={row.is_active} onConferma={(v) => void toggleActive(row, v)} nome={row.is_active ? `Disattiva ${nome}` : `Attiva ${nome}`}
+                        testo={(acceso) => ({
+                          titolo: `${acceso ? "Attivare" : "Disattivare"} la tariffa «${nome}»?`,
+                          chi: "il listino della piattaforma, uguale per tutte le aziende.",
+                          effetto: "solo questo listino. Gli invii oggi non leggono queste tariffe: quello che si addebita alle aziende non cambia.",
+                          conferma: acceso ? "Attiva" : "Disattiva",
+                        })} />
                     </TableCell>
                     <TableCell className="py-1 text-right">
                       {dirtyRows.has(row.id) && (

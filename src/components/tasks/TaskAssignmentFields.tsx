@@ -1,4 +1,5 @@
-import { Building2, UserRound } from "lucide-react";
+import { Building2, ChevronDown, UserRound } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TaskPersonPicker } from "@/components/tasks/TaskPersonPicker";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,29 @@ export interface TaskOfficeOption {
 export interface TaskAssigneeOption {
   id: string;
   name: string;
+}
+
+/** Nessuna area da scegliere: lo si dice, con la strada per crearle, solo a chi apre il campo. */
+export function SenzaAree({ gestisci }: { gestisci?: boolean }) {
+  const t = useT();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={t("Area / Ufficio")} className="task-create-data flex h-10 w-full items-center justify-between gap-2 px-2.5 text-sm text-muted-foreground">
+          {t("Nessuna")}
+          <ChevronDown size={16} aria-hidden className="shrink-0 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 space-y-2 p-3 text-sm">
+        <p>{t("Nessuna area attiva disponibile. Puoi assegnare l’attività a una persona.")}</p>
+        {gestisci && (
+          <a href="/azienda/personale?tab=uffici" target="_blank" rel="noreferrer" className="text-primary underline">
+            {t("Gestisci uffici")}
+          </a>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 /** The same assignment controls in the daily workspace and in a commessa. */
@@ -82,26 +106,6 @@ export function TaskAssignmentFields({
     });
   }
   const senzaAree = !loading && !error && !offices.length && !officeId && !officeDisabled;
-  const avvisoSenzaAree = senzaAree && (
-    <p className={cn("text-xs text-muted-foreground", pills && "order-last basis-full")}>
-      {t(
-        "Nessuna area attiva disponibile. Puoi assegnare l’attività a una persona.",
-      )}
-      {manageOffices && (
-        <>
-          {" "}
-          <a
-            href="/azienda/personale?tab=uffici"
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary underline"
-          >
-            {t("Gestisci uffici")}
-          </a>
-        </>
-      )}
-    </p>
-  );
   return (
     <div className={icons || pills ? "contents" : "space-y-2"}>
       <div className={icons || pills ? "contents" : "grid gap-3 sm:grid-cols-2"}>
@@ -110,7 +114,7 @@ export function TaskAssignmentFields({
           {creazione && senzaAree ? (
             <>
               <span>{icons && <Building2 size={16} aria-hidden />}{t("Area / Ufficio")}</span>
-              {avvisoSenzaAree}
+              <SenzaAree gestisci={manageOffices} />
             </>
           ) : officeDisabled && !error && !loading ? (
             <>
@@ -180,9 +184,9 @@ export function TaskAssignmentFields({
           {t("Caricamento aree e responsabili…")}
         </p>
       ) : senzaAree ? (
-        creazione ? null : avvisoSenzaAree
+        creazione || pills ? null : <SenzaAree gestisci={manageOffices} />
       ) : officeId ? (
-        <p className={icons ? "sr-only" : cn("text-xs text-muted-foreground", pills && "order-last basis-full")}>
+        <p className={icons ? "sr-only" : cn("text-xs text-muted-foreground", pills && "order-last col-span-full")}>
           {t(
             "Condivisa con l’area secondo i permessi. Scegli un membro oppure lasciala da prendere in carico.",
           )}

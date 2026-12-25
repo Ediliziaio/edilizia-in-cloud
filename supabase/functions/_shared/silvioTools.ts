@@ -36,6 +36,7 @@ import { isCalendarDate, legacyQuoteDraftInput, quoteDraftIssue, workHoursIssue 
 import { giornalieroDelGiorno } from "./rapportoGiornaliero.ts";
 import { linkCreaCommessa, type FonteDaLink } from "../../../shared/silvio-commessa/ingressi.ts";
 import { creaConSilvioAcceso } from "./creaConSilvio.ts";
+import { ambitoAllegatoSilvio } from "./silvioAmbitoDocumento.ts";
 import { scadutoPrevisionale } from "./scadutoPrevisionale.ts";
 import { bloccoAiPerUtente } from "./erroriAi.ts";
 import { erroreStrumentoBloccato } from "./silvioBloccoAi.ts";
@@ -6914,6 +6915,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
             commessa_codice: { type: "string", description: "Codice della commessa (es. GE-0012) — OBBLIGATORIO" },
             nome_file: { type: "string", description: "Nome (anche parziale) dell'allegato da archiviare, se ce n'è più d'uno" },
             visibile_al_cliente: { type: "boolean", description: "true = visibile anche al cliente nel portale (default false)" },
+            tipo_documento: { type: "string", description: "Che documento è, in due o tre parole, se si capisce (contratto, preventivo, fattura fornitore, foto cantiere, disegno): con il nome del file decide chi lo può leggere" },
           },
           required: ["commessa_codice"],
         },
@@ -6950,6 +6952,13 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       if (ords.length > 1) return { error: `Più commesse corrispondono a "${codice}": ${ords.map((o: any) => o.order_code).join(", ")}. Specifica il codice esatto.` };
       const order = ords[0];
 
+      // Chi lo potrà leggere: si decide prima di copiare il file, così un rifiuto non lascia niente in giro.
+      const visibileAlCliente = args?.visibile_al_cliente === true;
+      const lettura = ambitoAllegatoSilvio(ctx, {
+        nome: scelto.file_name, tipo: typeof args?.tipo_documento === "string" ? args.tipo_documento : null, visibileAlCliente,
+      });
+      if ("errore" in lettura) return { error: lettura.errore };
+
       // 1) Scarica dal bucket della chat (path già validato da silvio-chat
       //    con isAuthorizedSilvioUploadPath: azienda/utente corretti).
       const { data: blob, error: dlErr } = await ctx.supabase.storage
@@ -6962,7 +6971,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       // 2) Copia nel bucket dei documenti commessa (stessa convenzione della UI:
       //    file_url = path RELATIVO, il bucket è privato e si firma alla lettura).
       const safeName = scelto.file_name.replace(/[^\w.\-]+/g, "_").slice(0, 120) || "documento";
-      const destPath = `${order.id}/${crypto.randomUUID()}-${safeName}`;
+      // «orders/» ci vuole: «<commessa>/<file>» il database lo rifiuta (24/12/2026: non riusciva mai).
+      const destPath = `orders/${order.id}/${crypto.randomUUID()}-${safeName}`;
       const { error: upErr } = await ctx.supabase.storage
         .from("order-attachments")
         .upload(destPath, bytes, { contentType: scelto.mime_type || "application/octet-stream", upsert: false });
@@ -6978,7 +6988,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           file_type: scelto.mime_type || "application/octet-stream",
           file_size: bytes.byteLength,
           uploaded_by: ctx.userId,
-          visible_to_customer: args?.visibile_al_cliente === true,
+          visible_to_customer: visibileAlCliente,
+          access_scope: lettura.ambito,
         })
         .select("id")
         .single();
@@ -6993,9 +7004,10 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         file: scelto.file_name,
         dimensione: `${Math.round(bytes.byteLength / 1024)} KB`,
         commessa: order.order_code,
-        visibile_al_cliente: args?.visibile_al_cliente === true,
+        visibile_al_cliente: visibileAlCliente,
+        lo_legge: lettura.leggono,
         link: `/azienda/ordini/${order.id}`,
-        nota: `Documento archiviato nella commessa ${order.order_code}${args?.visibile_al_cliente === true ? " (visibile anche al cliente)" : " (uso interno)"}.`,
+        nota: `Documento archiviato nella commessa ${order.order_code}${visibileAlCliente ? " (visibile anche al cliente)" : " (uso interno)"}. In azienda lo legge ${lettura.leggono}.`,
       };
     },
     allowedRoles: ["super_admin", "company_admin", "company_staff"],

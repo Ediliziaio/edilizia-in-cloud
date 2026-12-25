@@ -4098,5 +4098,15 @@ const dizionario: Dizionario = {
   "{importo} all'ora in meno del costo ufficiale ({qualifica}).": "{importo} por hora menos que el costo oficial ({qualifica}).",
   "Per confrontarti col costo ufficiale della manodopera manca la provincia dell'azienda.": "Para comparar con el costo oficial de la mano de obra falta la provincia de la empresa.",
   "Inseriscila nel profilo": "Agrégala en el perfil",
+  "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribe para encontrar los demás.",
+  "Vostro": "Suyo",
+  "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
+  "Costa 1 credito, ne hai {n}": "Cuesta 1 crédito, tiene {n}",
+  "Le misure e le foto restano. Potrai riportarlo in bozza.": "Las medidas y las fotos se conservan. Podrá devolverla a borrador.",
+  "Modifiche non ancora salvate: non chiudere l’app": "Cambios aún sin guardar: no cierre la app",
+  "Per aggiungere serve la linea. Foto, note e misure si possono scrivere lo stesso.": "Para agregar hace falta conexión. Fotos, notas y medidas se pueden escribir igual.",
+  "Render inclusi nel tuo piano": "Renders incluidos en su plan",
+  "Sei senza linea. Misure e foto restano su questo telefono: le foto partono da sole, le misure le salvi quando torna la linea.": "Está sin conexión. Las medidas y las fotos se quedan en este teléfono: las fotos se envían solas, las medidas las guarda cuando vuelva la conexión.",
+  "Sei senza linea: foto e note restano su questo telefono e partono da sole.": "Está sin conexión: fotos y notas se quedan en este teléfono y se envían solas.",
 };
 export default dizionario;

@@ -22,6 +22,12 @@ import {
 import { etichettaEsito, etichettaOrigine, anteprimaParametri, annullabileInverso } from "@/lib/silvio/fiducia";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+/** «fatture.invia_sollecito» → «Fatture: invia sollecito»: la chiave tecnica non dice niente a chi legge. */
+function nomeAzione(chiave: string): string {
+  const testo = chiave.replace(/\./g, ": ").replace(/_/g, " ").trim();
+  return testo.charAt(0).toUpperCase() + testo.slice(1);
+}
+
 function Vuoto({ icon: Icon, testo }: { icon: typeof Clock; testo: string }) {
   return (
     <div className="rounded-md border border-dashed bg-slate-50/50 p-5 text-center">
@@ -48,8 +54,8 @@ function DaApprovare() {
         </div>
       )}
       {data!.map((v) => (
-        <div key={v.id} className="rounded-md border border-amber-200 bg-amber-50/50 p-3">
-          <p className="text-sm font-medium text-slate-800">{v.azione_chiave}</p>
+        <div key={v.id} className="rounded-md border border-slate-200 bg-white p-3">
+          <p className="text-sm font-medium text-slate-800">{nomeAzione(v.azione_chiave)}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{v.anteprima || anteprimaParametri(v.parametri)}</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" className="h-8 gap-1.5" disabled={risolvi.isPending}
@@ -107,7 +113,7 @@ function Storico() {
         return (
           <div key={a.id} className="flex items-center gap-2 rounded-md border bg-white px-3 py-1.5">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-slate-800">{a.azione_chiave}</p>
+              <p className="truncate text-sm text-slate-800">{nomeAzione(a.azione_chiave)}</p>
               <p className="text-[11px] text-muted-foreground">
                 {etichettaOrigine(a.origine)}{a.motivo ? ` · ${a.motivo}` : ""} · {new Intl.DateTimeFormat(intlCampo(), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(a.created_at))}
               </p>

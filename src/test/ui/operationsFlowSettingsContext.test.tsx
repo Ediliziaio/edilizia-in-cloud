@@ -79,7 +79,7 @@ it("explains saved trigger, action and confirmation separately from draft status
  fixture.settings.config_json.operations_policy={schema_version:1,mode:"approval",channel:"whatsapp_meta",allowed_actions:["crea_task"]};
  render(<WorkflowImpostazioni flowId="flow"/>);const summary=within(screen.getByRole("region",{name:"Riepilogo automazione salvata"}));
  expect(summary.getByText("Quando parte")).toBeVisible();expect(summary.getByText("Nuovo contatto creato")).toBeVisible();expect(summary.getByText("Crea attività")).toBeVisible();
- expect(summary.getByText("Bozza")).toBeVisible();expect(summary.getByText("La bozza non parte automaticamente.")).toBeVisible();
+ expect(summary.getByText("Spenta")).toBeVisible();expect(summary.getByText("Finché è spenta non parte da sola.")).toBeVisible();
  expect(summary.getByText("Ogni azione consentita richiede un amministratore autorizzato.")).toBeVisible();
 });
 it("identifies a configured action that the saved policy does not allow",()=>{

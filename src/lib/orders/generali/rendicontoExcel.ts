@@ -3,7 +3,7 @@
 // percentuali come percentuali, date come date), per chi vuole rifare i conti o incollarli
 // altrove. Stesse sezioni del PDF: entra solo quello che c'è in `DatiDossier`.
 import { neutralizeCsvFormula } from "@/lib/csvExport";
-import { NOMI_SEZIONE, giornoIt, type DatiDossier, type RigaPianoDossier } from "@/lib/orders/generali/rendiconto";
+import { NOMI_SEZIONE, giornoIt, notaConIva, type DatiDossier, type RigaPianoDossier } from "@/lib/orders/generali/rendiconto";
 import type { TotaliColonne } from "@/lib/orders/generali/pianoConti";
 import type { Worksheet } from "exceljs";
 
@@ -151,6 +151,11 @@ export async function creaExcelDossier(d: DatiDossier): Promise<ArrayBuffer> {
     tabella(ws, col, righe(d.piano.ricavi), { titolo: "Ricavi", totale: tot("Totale ricavi", d.piano.totali.ricavi) });
     tabella(ws, col, righe(d.piano.costi), { titolo: "Costi", totale: tot("Totale costi", d.piano.totali.costi) });
     tabella(ws, col, [], { titolo: "Risultato", totale: tot("Margine", d.piano.totali.margine) });
+    if (d.piano.conIva) {
+      tabella(ws, [{ titolo: "Voce", larghezza: 34 }, { titolo: "Imponibile", formato: "euro" }, { titolo: "IVA", formato: "euro" }, { titolo: "Totale con IVA", formato: "euro" }],
+        d.piano.conIva.righe.map((x) => [`${x.nome} · ${x.colonna.toLowerCase()}`, x.netto, x.iva, x.totale]), { titolo: "Totali con IVA" });
+      ws.addRow([notaConIva(d.piano.conIva)]);
+    }
     const k = d.piano.indicatori;
     elenco(ws, [
       ["Margine sui ricavi", k.marginePct, "percento"], ["ROI (margine sui costi)", k.roi, "percento"], ["TIR annuo", k.tir, "percento"],

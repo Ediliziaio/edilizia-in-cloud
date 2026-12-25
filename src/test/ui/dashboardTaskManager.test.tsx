@@ -284,11 +284,29 @@ it("un doppio invio del modulo crea una sola attività", async () => {
   await waitFor(() => expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1));
 });
 
+it("«Crea e aggiungi un’altra» lascia aperta la scheda; Invio preme invece «Crea attività»", async () => {
+  page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
+  const titolo = screen.getByLabelText("Titolo *");
+  fireEvent.change(titolo, { target: { value: "Prima" } });
+  const ancora = screen.getByRole("button", { name: "Crea e aggiungi un’altra" });
+  // Con un secondo pulsante di invio il tasto Invio sceglierebbe quello, e la scheda non si chiuderebbe mai.
+  expect(ancora).toHaveAttribute("type", "button");
+  fireEvent.click(ancora);
+  await waitFor(() => expect(titolo).toHaveValue(""));
+  await waitFor(() => expect(titolo).toHaveFocus());
+  expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1);
+  fireEvent.change(titolo, { target: { value: "Seconda" } });
+  fireEvent.submit(document.getElementById("attivita-modulo")!);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(state.calls.filter(c => c.method === "insert")).toHaveLength(2);
+}, 30000);
+
 it("collega una nuova attività alla commessa e la destina all’Ufficio", async () => {
   page(); fireEvent.click(screen.getAllByRole("button", { name: "Nuova attività" })[0]);
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllare conferma materiali" } });
+  // In vista accanto a persona e scadenza, senza aprire sezioni.
   fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
-  expect(screen.getByRole("link", { name: "Apri ufficio" })).toHaveAttribute("href", "/azienda/ordini/order-demo?tab=cantiere&vista_cantiere=ufficio");
+  expect(screen.queryByRole("link", { name: "Apri ufficio" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.calls.find(c => c.method === "insert")?.args[0]).toMatchObject({ order_id: "order-demo", activity_scope: "ufficio", office_stage: "altro", assigned_to: "me", category: "ordini" }));
   expect(state.calls.filter(c => c.method === "insert")).toHaveLength(1);
@@ -297,6 +315,7 @@ it("aggiunge la commessa a un’attività esistente mantenendo il collegamento C
   state.tasks = [task("crm", { contact_id: "contatto", contatto: { id: "contatto", first_name: "Anna", last_name: "Rossi" } })];
   page(); fireEvent.click(screen.getByRole("button", { name: "Attività crm" }));
   fireEvent.click(screen.getByRole("combobox", { name: "Commessa" }));
+  expect(screen.getByRole("link", { name: "Apri ufficio" })).toHaveAttribute("href", "/azienda/ordini/order-demo?tab=cantiere&vista_cantiere=ufficio");
   fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
   await waitFor(() => expect(state.calls.find(c => c.method === "update")?.args[0]).toMatchObject({ order_id: "order-demo", activity_scope: "ufficio", contact_id: "contatto" }));
   expect(state.calls).toContainEqual({ method: "eq", args: ["id", "crm"] });
@@ -347,7 +366,7 @@ it("passa da Progetti a Pipeline mantenendo filtro e attività della squadra", a
 it('P0 cambio di area deve disabilitare Fatte per la riga nascosta',async()=>{
  state.tasks=[task('solo'),task('area',{ufficio_id:'office',area_mia:true})]
  page()
- fireEvent.keyDown(screen.getByLabelText('Opzioni della lista'),{key:'Enter'})
+ fireEvent.keyDown(screen.getByRole('button',{name:'Filtri'}),{key:'Enter'})
  fireEvent.click(await screen.findByText('Seleziona più attività'))
  await scegliNelMenu('Ambito attività','Senza area')
  fireEvent.click(screen.getByLabelText('Seleziona le attività gestibili di questa pagina'))

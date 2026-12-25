@@ -40,8 +40,7 @@ function getInitials(name: string): string {
 const AVATAR_COLORS = [
   "bg-primary/20 text-primary",
   "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400",
-  "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-  "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400",
+  "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
 ];
 
 function avatarColor(name: string): string {
@@ -53,8 +52,8 @@ function avatarColor(name: string): string {
 const TIPO_BADGE: Record<string, { label: string; className: string }> = {
   B2B: { label: "Azienda", className: "bg-primary/10 text-primary" },
   B2C: { label: "Privato", className: "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
-  PA: { label: "PA", className: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" },
-  Estero: { label: "Estero", className: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400" },
+  PA: { label: "PA", className: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" },
+  Estero: { label: "Estero", className: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300" },
 };
 
 type NewClientForm = NuovoClienteForm;
@@ -267,9 +266,9 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
   const problemiNuovo = showNewForm ? problemiNuovoCliente(newForm) : [];
 
   return (
-    <div className="rounded-lg border bg-card p-3 space-y-2">
+    <div className="h-full rounded-xl border bg-card p-4 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <Label className="whitespace-nowrap text-[11px] font-bold uppercase tracking-wider text-primary/80">
+        <Label className="whitespace-nowrap text-sm font-semibold text-foreground">
           {state.tipo === "reverse_charge_interno"
             ? tr("Fornitore")
             : ["integrazione_servizi_estero", "integrazione_beni_ue", "integrazione_beni_extra_ue"].includes(state.tipo)
@@ -279,14 +278,14 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
         {hasCliente && !disabled && (
           <div className="ml-auto flex items-center gap-1">
             {state.anagrafica_id && snapshot && (
-              <Button variant="ghost" size="sm" className="h-6 text-[11px] px-1.5 text-muted-foreground" onClick={passaAManuale}>
+              <Button variant="ghost" size="sm" className="h-7 text-xs px-2 text-muted-foreground" onClick={passaAManuale}>
                 {tr("Inserisci a mano")}
               </Button>
             )}
             <Button
               variant="outline"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-7 text-xs px-2.5"
               onClick={() => { setDetailsOpen(true); setEditingSnapshot(true); }}
             >
               <Pencil className="h-3 w-3 mr-1" />
@@ -295,7 +294,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             <Button
               variant="outline"
               size="sm"
-              className="h-6 text-[11px] px-2"
+              className="h-7 text-xs px-2.5"
               onClick={() => {
                 const tolti = riferimentiDelCliente(state);
                 if (tolti.length > 0) {
@@ -322,14 +321,14 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             {(() => {
               const t = tipoMostrato(snapshot!);
               return (
-                <Badge variant="secondary" className={`mt-0.5 h-5 shrink-0 px-2 text-[10px] font-semibold ${TIPO_BADGE[t].className}`} data-testid="tipo-cliente">
+                <Badge variant="secondary" className={`mt-0.5 h-5 shrink-0 px-2 text-[11px] font-semibold ${TIPO_BADGE[t].className}`} data-testid="tipo-cliente">
                   {tr(TIPO_BADGE[t].label)}
                 </Badge>
               );
             })()}
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-sm leading-tight truncate">
-                {nomeCliente(snapshot) || <span className="text-amber-600">{tr("Cliente senza nome")}</span>}
+                {nomeCliente(snapshot) || <span className="text-orange-700 dark:text-orange-300">{tr("Cliente senza nome")}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                 {snapshot!.partita_iva ? (
@@ -337,7 +336,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                 ) : snapshot!.codice_fiscale ? (
                   <span><span className="text-muted-foreground/70">CF</span> <span className="font-mono uppercase text-foreground">{snapshot!.codice_fiscale}</span></span>
                 ) : (
-                  <span className="text-amber-600">{tr("P.IVA o CF mancante")}</span>
+                  <span className="text-orange-700 dark:text-orange-300">{tr("P.IVA o CF mancante")}</span>
                 )}
                 {snapshot!.tipo_cliente === "PA" ? (
                   snapshot!.ufficio_pa ? (
@@ -345,7 +344,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                   ) : snapshot!.codice_sdi ? (
                     <span><span className="text-muted-foreground/70">{tr("Ufficio")}</span> <span className="font-mono text-foreground">{snapshot!.codice_sdi}</span></span>
                   ) : (
-                    <span className="text-amber-600">{tr("Codice ufficio mancante")}</span>
+                    <span className="text-orange-700 dark:text-orange-300">{tr("Codice ufficio mancante")}</span>
                   )
                 ) : snapshot!.codice_sdi ? (
                   <span><span className="text-muted-foreground/70">{tr("Cod. destinatario")}</span> <span className="font-mono text-foreground">{snapshot!.codice_sdi}</span></span>
@@ -358,12 +357,12 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
 
           {/* Cosa manca per poter fatturare a questo cliente. */}
           {provinciaClienteAssente(snapshot, state.tipo) && (
-            <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
+            <p role="status" className="text-xs text-orange-700 dark:text-orange-300">
               {sedeFiscale(snapshot!).errore}
             </p>
           )}
           {mancanti.length > 0 && ePrivato(snapshot) && (
-            <div className="mt-2 flex items-start gap-1.5 rounded border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800" role="alert">
+            <div className="mt-2 flex items-start gap-1.5 rounded border border-orange-200 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 p-2 text-[11px] text-orange-800 dark:text-orange-300" role="alert">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 {tr("Per fatturare a un privato servono nome, cognome, codice fiscale e indirizzo. Manca:")} {mancanti.join(", ")}.
@@ -377,7 +376,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
           {/* ─── Expandable Full Detail Panel ─── */}
           <Collapsible open={detailsOpen} onOpenChange={setDetailsOpen}>
             <CollapsibleTrigger asChild>
-              <button className="mt-1 flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
+              <button className="mt-1 flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground">
                 <ChevronDown className={`h-2.5 w-2.5 transition-transform ${detailsOpen ? "rotate-180" : ""}`} />
                 {detailsOpen ? tr("Chiudi dettagli") : tr("Indirizzo e dettagli")}
               </button>
@@ -385,7 +384,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
             <CollapsibleContent className="pt-2 space-y-3 animate-in fade-in-50">
               {/* Fiscal data section */}
               <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   <Building2 className="h-3 w-3" />
                   {tr("Dati Fiscali")}
                 </div>
@@ -400,7 +399,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                             type="button"
                             variant={(snapshot!.tipo_cliente ?? "B2B") === tipo ? "scelta" : "outline"}
                             size="sm"
-                            className="h-6 flex-1 text-[10px]"
+                            className="h-6 flex-1 text-[11px]"
                             onClick={() => dispatch({ type: "SET_CLIENTE", anagrafica_id: "", snapshot: cambiaTipoCliente(snapshot!, tipo) })}
                           >
                             {tr(etichetta)}
@@ -455,34 +454,34 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                       {snapshot!.partita_iva ? (
                         <span className="font-mono">{snapshot!.partita_iva}</span>
                       ) : (
-                        <span className="text-amber-600 italic text-[10px]">{tr("Non inserita")}</span>
+                        <span className="text-orange-700 dark:text-orange-300 italic text-[11px]">{tr("Non inserita")}</span>
                       )}
 
                       <span className="text-muted-foreground">CF</span>
                       {snapshot!.codice_fiscale ? (
                         <span className="font-mono uppercase">{snapshot!.codice_fiscale}</span>
                       ) : (
-                        <span className="text-amber-600 italic text-[10px]">{tr("Non inserito")}</span>
+                        <span className="text-orange-700 dark:text-orange-300 italic text-[11px]">{tr("Non inserito")}</span>
                       )}
 
                       <span className="text-muted-foreground">SDI</span>
                       {snapshot!.codice_sdi ? (
                         <span className="font-mono">{snapshot!.codice_sdi}</span>
                       ) : (
-                        <span className="text-amber-600 italic text-[10px]">{tr("Non inserito")}</span>
+                        <span className="text-orange-700 dark:text-orange-300 italic text-[11px]">{tr("Non inserito")}</span>
                       )}
 
                       <span className="text-muted-foreground">PEC</span>
                       {snapshot!.pec ? (
                         <span className="truncate">{snapshot!.pec}</span>
                       ) : (
-                        <span className="text-muted-foreground/50 italic text-[10px]">—</span>
+                        <span className="text-muted-foreground/50 italic text-[11px]">—</span>
                       )}
                     </div>
 
                     {/* Warning for missing required fiscal data */}
                     {!snapshot!.partita_iva && !snapshot!.codice_fiscale && (
-                      <div className="flex items-start gap-1.5 p-2 rounded bg-amber-50 border border-amber-200 text-[10px] text-amber-700">
+                      <div className="flex items-start gap-1.5 p-2 rounded bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/40 text-[11px] text-orange-700 dark:text-orange-300">
                         <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
                         <span>{tr("Per la fatturazione elettronica serve almeno P.IVA o Codice Fiscale. Clicca \"Modifica dati cliente\" per inserirli.")}</span>
                       </div>
@@ -493,7 +492,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
 
               {/* Address section */}
               <div className="space-y-2">
-                <div className="flex items-center gap-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   <MapPin className="h-3 w-3" />
                   {tr("Indirizzo")}
                 </div>
@@ -552,9 +551,9 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
               {/* Edit toggle button */}
               {!disabled && (
                 <Button
-                  variant={editingSnapshot ? "default" : "outline"}
+                  variant={editingSnapshot ? "scelta" : "outline"}
                   size="sm"
-                  className="w-full h-6 text-[10px] gap-1"
+                  className="w-full h-6 text-[11px] gap-1"
                   onClick={() => (editingSnapshot ? void fineModifica() : setEditingSnapshot(true))}
                 >
                   <Pencil className="h-2.5 w-2.5" />
@@ -628,7 +627,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="font-medium truncate">{name}</div>
-                          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                             {a.partita_iva && <span className="font-mono">{a.partita_iva as string}</span>}
                             {!a.partita_iva && a.codice_fiscale && <span className="font-mono">CF {a.codice_fiscale as string}</span>}
                             {addr && <span>{addr}</span>}
@@ -657,36 +656,36 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                   setNewForm({ tipo });
                 }}>
                   <TabsList className="grid w-full grid-cols-3 h-7">
-                    <TabsTrigger value="B2B" className="text-[10px]">{tr("Azienda")}</TabsTrigger>
-                    <TabsTrigger value="B2C" className="text-[10px]">{tr("Privato")}</TabsTrigger>
-                    <TabsTrigger value="PA" className="text-[10px]">{tr("Ente PA")}</TabsTrigger>
+                    <TabsTrigger value="B2B" className="text-[11px]">{tr("Azienda")}</TabsTrigger>
+                    <TabsTrigger value="B2C" className="text-[11px]">{tr("Privato")}</TabsTrigger>
+                    <TabsTrigger value="PA" className="text-[11px]">{tr("Ente PA")}</TabsTrigger>
                   </TabsList>
 
                   {/* B2B form */}
                   <TabsContent value="B2B" className="space-y-2 mt-2">
                     <div>
-                      <Label className="text-[10px]">{tr("Ragione Sociale *")}</Label>
+                      <Label className="text-[11px]">{tr("Ragione Sociale *")}</Label>
                       <Input placeholder={tr("Nome azienda")} value={newForm.ragioneSociale ?? ""} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value })} className="h-7 text-xs" />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <Label className="text-[10px]">P.IVA</Label>
+                        <Label className="text-[11px]">P.IVA</Label>
                         <Input placeholder={tr("11 cifre")} value={newForm.partitaIva ?? ""} onChange={(e) => setNewForm({ ...newForm, partitaIva: e.target.value.replace(/\s+/g, "") })} className="h-7 text-xs font-mono" />
                         {pivaError && <p className="text-[9px] text-destructive mt-0.5">{pivaError}</p>}
                       </div>
                       <div>
-                        <Label className="text-[10px]">{tr("Codice Fiscale")}</Label>
+                        <Label className="text-[11px]">{tr("Codice Fiscale")}</Label>
                         <Input placeholder="CF" value={newForm.codiceFiscale ?? ""} onChange={(e) => setNewForm({ ...newForm, codiceFiscale: e.target.value.toUpperCase() })} className="h-7 text-xs font-mono uppercase" />
                         {cfError && <p className="text-[9px] text-destructive mt-0.5">{cfError}</p>}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <Label className="text-[10px]">{tr("Codice SDI")}</Label>
+                        <Label className="text-[11px]">{tr("Codice SDI")}</Label>
                         <Input placeholder="0000000" value={newForm.codiceSdi ?? ""} onChange={(e) => setNewForm({ ...newForm, codiceSdi: e.target.value.toUpperCase() })} className="h-7 text-xs font-mono" maxLength={7} />
                       </div>
                       <div>
-                        <Label className="text-[10px]">PEC</Label>
+                        <Label className="text-[11px]">PEC</Label>
                         <Input placeholder="email@pec.it" value={newForm.pec ?? ""} onChange={(e) => setNewForm({ ...newForm, pec: e.target.value })} className="h-7 text-xs" />
                       </div>
                     </div>
@@ -696,16 +695,16 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                   <TabsContent value="B2C" className="space-y-2 mt-2">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <Label className="text-[10px]">{tr("Nome *")}</Label>
+                        <Label className="text-[11px]">{tr("Nome *")}</Label>
                         <Input placeholder={tr("Nome")} value={newForm.nome ?? ""} onChange={(e) => setNewForm({ ...newForm, nome: e.target.value })} className="h-7 text-xs" />
                       </div>
                       <div>
-                        <Label className="text-[10px]">{tr("Cognome *")}</Label>
+                        <Label className="text-[11px]">{tr("Cognome *")}</Label>
                         <Input placeholder={tr("Cognome")} value={newForm.cognome ?? ""} onChange={(e) => setNewForm({ ...newForm, cognome: e.target.value })} className="h-7 text-xs" />
                       </div>
                     </div>
                     <div>
-                      <Label className="text-[10px]">{tr("Codice Fiscale *")}</Label>
+                      <Label className="text-[11px]">{tr("Codice Fiscale *")}</Label>
                       <Input placeholder={tr("16 caratteri")} value={newForm.codiceFiscale ?? ""} onChange={(e) => setNewForm({ ...newForm, codiceFiscale: e.target.value.toUpperCase() })} className="h-7 text-xs font-mono uppercase" />
                       {cfError && <p className="text-[9px] text-destructive mt-0.5">{cfError}</p>}
                     </div>
@@ -714,22 +713,22 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                   {/* PA form */}
                   <TabsContent value="PA" className="space-y-2 mt-2">
                     <div>
-                      <Label className="text-[10px]">{tr("Denominazione Ente *")}</Label>
+                      <Label className="text-[11px]">{tr("Denominazione Ente *")}</Label>
                       <Input placeholder={tr("Nome ente pubblico")} value={newForm.ragioneSociale ?? ""} onChange={(e) => setNewForm({ ...newForm, ragioneSociale: e.target.value })} className="h-7 text-xs" />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <Label className="text-[10px]">{tr("Codice Fiscale Ente")}</Label>
+                        <Label className="text-[11px]">{tr("Codice Fiscale Ente")}</Label>
                         <Input placeholder="CF" value={newForm.codiceFiscale ?? ""} onChange={(e) => setNewForm({ ...newForm, codiceFiscale: e.target.value })} className="h-7 text-xs font-mono" />
                       </div>
                       <div>
-                        <Label className="text-[10px]">{tr("Codice Univoco Ufficio *")}</Label>
+                        <Label className="text-[11px]">{tr("Codice Univoco Ufficio *")}</Label>
                         <Input placeholder={tr("6 caratteri")} value={newForm.codiceSdi ?? ""} onChange={(e) => setNewForm({ ...newForm, codiceSdi: e.target.value.toUpperCase() })} className="h-7 text-xs font-mono" maxLength={6} />
                         <p className="text-[8px] text-muted-foreground mt-0.5">{tr("6 caratteri, dall'Indice PA: uno per ufficio")}</p>
                       </div>
                     </div>
                     <div>
-                      <Label className="text-[10px]">PEC</Label>
+                      <Label className="text-[11px]">PEC</Label>
                       <Input placeholder="email@pec.it" value={newForm.pec ?? ""} onChange={(e) => setNewForm({ ...newForm, pec: e.target.value })} className="h-7 text-xs" />
                     </div>
                   </TabsContent>
@@ -737,7 +736,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
 
                 {/* Address section (shared for all types) */}
                 <div className="border-t pt-2 space-y-2">
-                  <div className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                     <MapPin className="h-2.5 w-2.5" />
                     {tr("Indirizzo * (via, CAP, comune)")}
                   </div>
@@ -764,7 +763,7 @@ export function EditorClienteSection({ state, dispatch, disabled }: Props) {
                 </div>
 
                 {problemiNuovo.length > 0 && (
-                  <p className="text-[10px] text-amber-700">{tr("Manca: {problemiNuovo}.", { problemiNuovo: problemiNuovo.join(", ") })}</p>
+                  <p className="text-[11px] text-orange-700 dark:text-orange-300">{tr("Manca: {problemiNuovo}.", { problemiNuovo: problemiNuovo.join(", ") })}</p>
                 )}
                 <div className="flex gap-2">
                   <Button

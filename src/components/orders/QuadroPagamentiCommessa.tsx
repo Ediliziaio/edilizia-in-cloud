@@ -10,9 +10,10 @@
  * I numeri li calcola commessa_quadro_pagamenti() (vedi la migrazione
  * 20281031250000): le stesse regole di chi registra i pagamenti.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { VoceCantiereDelConto } from "@/components/costi/VoceCantiereDelCosto";
 import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
-import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode , type ElementType } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ import {
 import { ExpensePaymentDialog } from "./ExpensePaymentDialog";
 import { IvaCommessa } from "./IvaCommessa";
 import { PurchasePaymentsDialog } from "./PurchasePaymentsDialog";
-import { RiquadroCommessa, TabellaCommessa, inserisciDopo, type ColonnaTabella } from "./TabellaCommessa";
+import { RiquadroCommessa, TabellaCommessa, inserisciDopo, sommaColonna, type ColonnaTabella } from "./TabellaCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato, useNomeConto, type PillolaFiltro } from "./VisteCosti";
 import { NuovoCostoDialog, useCostiCommessa, type CostoCommessa } from "./OrderCostiCommessa";
 import { SchedaCommessaDialog } from "@/components/sicurezza/SchedaCommessaDialog";
@@ -52,6 +53,8 @@ function FatturaInFinestra({ fatturaId, onClose }: { fatturaId: string; onClose:
 const db = supabase as any;
 
 const dataIt = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+
+const euroOTrattino = (n: number | null) => (n == null ? "—" : formatCurrency(n));
 
 export function useQuadroPagamenti(orderId: string) {
   return useQuery({
@@ -113,14 +116,14 @@ export function QuadroPagamentiCommessa({ orderId, mostraIncassi, mostraUscite, 
   return (
     <div className="space-y-4">
       {/* ── Lo stato in quattro numeri ── */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <FasciaNumeri>
         {mostraIncassi && <>
-          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-green-700" />} titolo={t("Incassato")} valore={totali.incassato} tono="verde" />
-          <Kpi icona={<ArrowDownLeft className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
+          <Kpi icona={ArrowDownLeft} titolo={t("Incassato")} valore={totali.incassato} tono="verde" />
+          <Kpi icona={ArrowDownLeft} titolo={t("Da incassare")} valore={totali.daIncassare} tono={totali.incassoScaduto > 0 ? "rosso" : totali.daIncassare > 0 ? "ambra" : undefined}
             nota={totali.incassoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.incassoScaduto) }) : rateAperte[0]?.expected_date ? t("prossima il {data}", { data: dataIt(rateAperte[0].expected_date) }) : undefined} />
         </>}
         {mostraUscite && <KpiUscite totali={totali} />}
-      </div>
+      </FasciaNumeri>
       {mostraIncassi && mostraUscite && (
         <p className="text-sm text-slate-600">
           <Wallet className="mr-1 inline h-4 w-4" aria-hidden="true" />
@@ -215,7 +218,7 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
   if (isLoading || !data) return <Skeleton className="h-48 w-full" />;
 
   const scaduteUscite = uscite.filter((u) => u.stato === "scaduto").length;
-  const aperte = uscite.filter((u) => u.stato !== "pagato").length;
+  const aperte = filtraUscite(uscite, "aperte").length;
   const [noleggiPrima, noleggiDopo = ""] = t("I noleggi si collegano ai mezzi in {link}.").split("{link}");
   const contoDi = (u: Uscita) => conti[u.chiave] ?? contoDiUscita(u);
   /** I particolari dell'uscita in una riga sola; interi al passaggio del mouse e aprendo la voce. */
@@ -260,23 +263,28 @@ export function UsciteCommessa({ orderId, onApriSubappalti, onApriMezzi, puoModi
     { chiave: "tutte", etichetta: t("Tutti"), valore: uscite.length, sempre: true },
     { chiave: "aperte", etichetta: t("Da pagare"), valore: aperte, sempre: true },
     { chiave: "scadute", etichetta: t("Scaduti"), valore: scaduteUscite, avviso: true },
-    ...categorie.map((c) => ({ chiave: c.value, etichetta: t(c.label), valore: c.residuo > 0 ? formatCurrency(c.residuo) : c.voci })),
+    { chiave: "maturare", etichetta: t("Da maturare"), valore: filtraUscite(uscite, "maturare").length },
+    // Sempre quante voci: prima alcune pillole scrivevano un importo e altre un conteggio.
+    ...categorie.map((c) => ({ chiave: c.value, etichetta: t(c.label), valore: c.voci })),
   ];
   const colonne: ColonnaTabella<Uscita>[] = [
     { titolo: t("Data fattura"), chiave: "data_fattura", valore: dataFattura, cella: (u) => <span className="whitespace-nowrap">{dataFattura(u) ? dataIt(dataFattura(u)!) : "—"}</span> },
     { titolo: t("Fornitore"), chiave: "a_chi", principale: true, valore: (u) => u.controparte,
       cella: (u) => <Troncato testo={u.controparte ?? t("Senza fornitore")} className="max-w-[10rem] font-medium 2xl:max-w-[16rem]" /> },
-    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (u) => nome(contoDi(u).parti[0].conto), cella: (u) => <ChipConto conto={contoDi(u)} onApriFattura={setFatturaAperta} /> },
-    { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, cella: (u) => <VoceCantiereDelConto conto={contoDi(u)} /> },
+    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, spenta: stretto, valore: (u) => nome(contoDi(u).parti[0].conto), cella: (u) => <ChipConto conto={contoDi(u)} onApriFattura={setFatturaAperta} /> },
+    { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (u) => <VoceCantiereDelConto conto={contoDi(u)} /> },
     { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (u) => u.descrizione,
-      cella: (u) => <Troncato testo={dettaglioUscita(u)} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[20rem]" /> },
+      cella: (u) => <Troncato testo={dettaglioUscita(u)} className="!max-w-[8.5rem] text-xs text-muted-foreground 2xl:!max-w-[20rem]" /> },
     { titolo: t("Documento"), chiave: "documento", valore: (u) => u.fatture,
       cella: (u) => <span className="commessa-troncato max-w-[8.5rem] text-xs 2xl:max-w-[13rem]" title={documentoUscita(u)}>{u.ha_ricevuta && !u.senza_fattura && <Paperclip className="mr-1 inline h-3 w-3" aria-label={t("Ricevuta allegata")} />}{documentoUscita(u)}</span> },
-    { titolo: t("Costo netto"), chiave: "costo_netto", destra: true, soloComputer: true, valore: (u) => costoNetto(u) ?? null,
+    { titolo: t("Costo netto"), chiave: "costo_netto", destra: true, soloComputer: true, spenta: stretto, valore: (u) => costoNetto(u) ?? null,
       cella: (u) => <span className="whitespace-nowrap">{costoNetto(u) != null ? formatCurrency(costoNetto(u)!) : "—"}</span> },
-    { titolo: t("Importo totale"), chiave: "importo", destra: true, valore: (u) => u.importo, cella: (u) => <span className="whitespace-nowrap">{formatCurrency(u.importo)}</span> },
-    { titolo: t("Pagato"), chiave: "pagato", destra: true, soloComputer: true, spenta: stretto, valore: (u) => u.pagato, cella: (u) => <span className="whitespace-nowrap">{u.pagato > 0 ? formatCurrency(u.pagato) : "—"}</span> },
-    { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (u) => (u.stato === "fattura_da_arrivare" ? null : u.residuo), cella: (u) => <span className="whitespace-nowrap font-medium">{u.stato === "fattura_da_arrivare" ? "—" : formatCurrency(u.residuo)}</span> },
+    { titolo: t("Importo totale"), chiave: "importo", destra: true, valore: (u) => u.importo, cella: (u) => <span className="whitespace-nowrap" title={costoNetto(u) != null ? `${t("Costo netto")} ${formatCurrency(costoNetto(u)!)}` : undefined}>{formatCurrency(u.importo)}</span>,
+      totale: (v) => euroOTrattino(sommaColonna(v, (u) => u.importo)) },
+    { titolo: t("Pagato"), chiave: "pagato", destra: true, soloComputer: true, spenta: stretto, valore: (u) => u.pagato, cella: (u) => <span className="whitespace-nowrap">{u.pagato > 0 ? formatCurrency(u.pagato) : "—"}</span>,
+      totale: (v) => euroOTrattino(sommaColonna(v, (u) => u.pagato)) },
+    { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (u) => (u.stato === "fattura_da_arrivare" ? null : u.residuo), cella: (u) => <span className="whitespace-nowrap font-medium">{u.stato === "fattura_da_arrivare" ? "—" : formatCurrency(u.residuo)}</span>,
+      totale: (v) => euroOTrattino(sommaColonna(v, (u) => (u.stato === "fattura_da_arrivare" ? null : u.residuo))) },
     { titolo: t("Scadenza"), chiave: "scadenza", valore: (u) => (u.stato === "pagato" ? u.pagato_il : u.scadenza), cella: (u) => <CellaScadenza u={u} oggi={data.oggi} /> },
     { titolo: t("Stato"), chiave: "stato", soloComputer: true, spenta: stretto, valore: (u) => ORDINE_STATO_USCITA[u.stato] ?? 9, cella: (u) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${STATO_USCITA[u.stato].classe}`}>{t(STATO_USCITA[u.stato].label)}</span> },
     { titolo: t("Categoria"), chiave: "categoria", soloComputer: true, spenta: true, valore: (u) => u.categoria,
@@ -407,8 +415,8 @@ function ErroreLettura({ onRiprova }: { onRiprova: () => void }) {
 function KpiUscite({ totali }: { totali: ReturnType<typeof totaliQuadro> }) {
   const t = useT();
   return <>
-    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-slate-700" />} titolo={t("Pagato")} valore={totali.pagato} />
-    <Kpi icona={<ArrowUpRight className="h-4 w-4 text-orange-800 dark:text-orange-300" />} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
+    <Kpi icona={ArrowUpRight} titolo={t("Pagato")} valore={totali.pagato} />
+    <Kpi icona={ArrowUpRight} titolo={t("Da pagare")} valore={totali.daPagare} tono={totali.pagamentoScaduto > 0 ? "rosso" : "ambra"}
       nota={[totali.pagamentoScaduto > 0 ? t("{importo} scaduti", { importo: formatCurrency(totali.pagamentoScaduto) }) : null,
         totali.impegnato > 0 ? t("+ {importo} ordinati senza fattura", { importo: formatCurrency(totali.impegnato) }) : null].filter(Boolean).join(" · ") || undefined} />
   </>;
@@ -441,13 +449,6 @@ function SalCliente({ sal }: { sal: ReturnType<typeof normalizzaQuadro>["sal_cli
   );
 }
 
-function Kpi({ icona, titolo, valore, nota, tono }: { icona: ReactNode; titolo: string; valore: number; nota?: string; tono?: "verde" | "ambra" | "rosso" }) {
-  const colore = tono === "verde" ? "text-green-700" : tono === "rosso" ? "text-red-700" : tono === "ambra" ? "text-orange-800 dark:text-orange-300" : "text-slate-900";
-  return (
-    <div className="rounded-lg border bg-white p-3">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{icona}{titolo}</p>
-      <p className={`mt-1 text-lg font-semibold tabular-nums ${colore}`}>{formatCurrency(valore)}</p>
-      {nota && <p className={`text-xs ${tono === "rosso" ? "text-red-700" : "text-muted-foreground"}`}>{nota}</p>}
-    </div>
-  );
+function Kpi({ icona, titolo, valore, nota, tono }: { icona: ElementType; titolo: string; valore: number; nota?: string; tono?: "verde" | "ambra" | "rosso" }) {
+  return <Dato nome={titolo} valore={formatCurrency(valore)} icona={icona} nota={nota} tono={tono === "rosso" ? "urgente" : tono === "ambra" ? "fare" : undefined} />;
 }

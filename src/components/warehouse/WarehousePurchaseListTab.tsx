@@ -776,7 +776,7 @@ export default function WarehousePurchaseListTab({
             { label: `${t("Da pagare")} · ${t("Manuale")}`, valore: manualError || manualLoading ? "—" : formatCurrency(totals.toPay), tono: "text-[color:var(--blu)]" },
           ] : []),
         ]} />
-      ) : <OperationalSummary compatto fascia label={t("Lista acquisti operativa")} title={t("Riepilogo")} icon={ShoppingCart}
+      ) : <OperationalSummary label={t("Lista acquisti operativa")} title={t("Riepilogo")} icon={ShoppingCart}
         note={readOnly
           ? t("Vista consulente: acquisti, fabbisogni e scorte sono consultabili senza azioni operative.")
           : t("Aggiungi prodotti manuali o usa i suggerimenti da inventario e storico acquisti. Quando una voce scritta a mano è ordinata, entra nei Costi e nel previsionale con acconto e saldo.")}>
@@ -1390,7 +1390,7 @@ export default function WarehousePurchaseListTab({
 
                 {editingItem.status === "in_magazzino" && (
                   <div className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
-                    {t("Merce arrivata: registra il DDT/carico per farla entrare nell'inventario reale.")}
+                    {t("Merce arrivata: registra la bolla/carico per farla entrare nell'inventario reale.")}
                   </div>
                 )}
               </div>
@@ -1399,7 +1399,7 @@ export default function WarehousePurchaseListTab({
                 {editingItem.status === "in_magazzino" && (
                   <Button type="button" className="gap-2" onClick={onRegisterArrival}>
                     <Truck className="h-4 w-4" aria-hidden="true" />
-                    {t("Registra DDT/carico")}
+                    {t("Registra bolla/carico")}
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => setEditingItemId(null)}>
@@ -1701,7 +1701,7 @@ export default function WarehousePurchaseListTab({
                           {row.status === "in_magazzino" && (
                             <DropdownMenuItem onClick={onRegisterArrival}>
                               <Truck className="mr-2 h-4 w-4" aria-hidden="true" />
-                              {t("Registra DDT/carico")}
+                              {t("Registra bolla/carico")}
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />

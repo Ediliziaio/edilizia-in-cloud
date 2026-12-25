@@ -271,7 +271,7 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, pla
         onEvidenzia={e=>onAnteprima({...bozza,evidenzaLocali:e.tipo==="locale" ? [e.id] : bozza.evidenzaLocali,evidenzaMuri:e.tipo==="muro" ? [e.id] : bozza.evidenzaMuri})}/>
     </div>}
     <AccessiProposta accessi={accessi} className="mt-2.5 max-h-40 overflow-auto"/>
-    {bozza.bloccata && <p role="status" className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">{bozza.bloccata}</p>}
+    {bozza.bloccata && <p role="status" className="mt-2 rounded-md bg-orange-50 p-2 text-xs text-orange-950 dark:bg-orange-950/40 dark:text-orange-100">{bozza.bloccata}</p>}
     <div className="mt-3 flex flex-wrap gap-2">
       <Button size="sm" className="gap-1.5 bg-teal-800 text-white hover:bg-teal-900" disabled={salvataggio || invio || !!bozza.bloccata} onClick={onSalva}><Check className="h-4 w-4"/>{salvataggio ? t("Salvo…") : t("Salva come variante")}</Button>
       {rd && rd.revisione.interventi.length>0 && <Button size="sm" variant="outline" className="gap-1.5" disabled={salvataggio || invio} onClick={()=>annullaUltimo()}><Undo2 className="h-4 w-4"/>{t("Annulla l’ultimo")}</Button>}
@@ -345,7 +345,7 @@ export function SilvioPlanimetria({ documento, selezione, locali, companyId, pla
           <p>{m.ruolo==="utente" ? m.testo : conGrassetto(m.testo)}</p>
           <VerificheSilvio verifiche={m.verifiche} memoria={memoria}/>
           {!!m.fatti?.length && <ul className="mt-1.5 space-y-1 text-xs">{m.fatti.map((f,j)=><li key={j} className="flex gap-1.5"><Check className="mt-0.5 h-3 w-3 shrink-0 text-teal-700"/>{f}</li>)}</ul>}
-          {!!m.avvisi?.length && <ul className="mt-1.5 space-y-1 text-xs text-amber-900 dark:text-amber-200">{m.avvisi.map((a,j)=><li key={j}>{a}</li>)}</ul>}
+          {!!m.avvisi?.length && <ul className="mt-1.5 space-y-1 text-xs text-orange-900 dark:text-orange-200">{m.avvisi.map((a,j)=><li key={j}>{a}</li>)}</ul>}
         </div>)}
         {invio && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin"/>{fase || t("Silvio sta elaborando la risposta…")}</p>}
         <div ref={fine}/>

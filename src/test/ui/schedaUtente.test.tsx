@@ -110,8 +110,8 @@ function pagina(tab = "profile") {
   );
 }
 
-const nav = () => screen.getByRole("navigation", { name: "Schede della persona" });
-const scheda = (nome: string | RegExp) => within(nav()).getByRole("button", { name: nome });
+const nav = () => screen.getByRole("tablist", { name: "Schede della persona" });
+const scheda = (nome: string | RegExp) => within(nav()).getByRole("tab", { name: nome });
 
 beforeEach(() => {
   stato.profilo = {
@@ -138,10 +138,10 @@ describe("Le schede della persona", () => {
   it("hanno nomi italiani, nell'ordine in cui servono, e la scheda attiva si riconosce", async () => {
     pagina();
     await screen.findByRole("heading", { level: 2, name: "Elena Ener" });
-    const nomi = within(nav()).getAllByRole("button").map((b) => b.textContent);
+    const nomi = within(nav()).getAllByRole("tab").map((b) => b.textContent);
     expect(nomi).toEqual(["Dati", "Ruolo e permessi", "Sicurezza", "Sessioni", "Attività", "Disponibilità", "Calendario", "Notifiche"]);
-    expect(scheda("Dati")).toHaveAttribute("aria-current", "page");
-    expect(scheda("Sicurezza")).not.toHaveAttribute("aria-current");
+    expect(scheda("Dati")).toHaveAttribute("aria-selected", "true");
+    expect(scheda("Sicurezza")).toHaveAttribute("aria-selected", "false");
     for (const vecchio of ["Informazioni Utente", "Ruoli & Autorizzazioni", "Log Attività"]) {
       expect(screen.queryByText(vecchio)).toBeNull();
     }
@@ -150,12 +150,12 @@ describe("Le schede della persona", () => {
   it("la scheda scelta sta nell'indirizzo: si apre da ?tab=… e cambiando scheda l'indirizzo cambia", async () => {
     pagina("security");
     expect(await screen.findByText("Stato dell'accesso")).toBeInTheDocument();
-    expect(scheda("Sicurezza")).toHaveAttribute("aria-current", "page");
+    expect(scheda("Sicurezza")).toHaveAttribute("aria-selected", "true");
 
-    fireEvent.click(scheda("Sessioni"));
+    fireEvent.mouseDown(scheda("Sessioni"));
     expect(await screen.findByText("Chiudi tutte")).toBeInTheDocument();
     expect(screen.getByTestId("url")).toHaveTextContent(`/azienda/impostazioni/utenti/${ELENA}?tab=sessions`);
-    expect(scheda("Sessioni")).toHaveAttribute("aria-current", "page");
+    expect(scheda("Sessioni")).toHaveAttribute("aria-selected", "true");
   }, TIMEOUT);
 
   it("un indirizzo con una scheda che non esiste apre i Dati", async () => {
@@ -171,14 +171,14 @@ describe("Modifiche non salvate", () => {
     const nome = (await screen.findByLabelText("Nome *")) as HTMLInputElement;
     fireEvent.change(nome, { target: { value: "Elisa" } });
 
-    fireEvent.click(scheda("Sicurezza"));
+    fireEvent.mouseDown(scheda("Sicurezza"));
     expect(conferma).toHaveBeenCalledWith("Ci sono modifiche non salvate. Uscire senza salvarle?");
     // Si è scelto di restare: stessa scheda, stessa bozza.
-    expect(scheda("Dati")).toHaveAttribute("aria-current", "page");
+    expect(scheda("Dati")).toHaveAttribute("aria-selected", "true");
     expect((screen.getByLabelText("Nome *") as HTMLInputElement).value).toBe("Elisa");
 
     conferma.mockReturnValue(true);
-    fireEvent.click(scheda("Sicurezza"));
+    fireEvent.mouseDown(scheda("Sicurezza"));
     expect(await screen.findByText("Stato dell'accesso")).toBeInTheDocument();
   }, TIMEOUT);
 
@@ -186,7 +186,7 @@ describe("Modifiche non salvate", () => {
     const conferma = vi.spyOn(window, "confirm").mockReturnValue(false);
     pagina();
     await screen.findByLabelText("Nome *");
-    fireEvent.click(scheda("Sicurezza"));
+    fireEvent.mouseDown(scheda("Sicurezza"));
     expect(conferma).not.toHaveBeenCalled();
     expect(await screen.findByText("Stato dell'accesso")).toBeInTheDocument();
   }, TIMEOUT);
@@ -197,9 +197,9 @@ describe("Modifiche non salvate", () => {
     fireEvent.change(await screen.findByRole("searchbox", { name: "Cerca un permesso" }), { target: { value: "magazz" } });
     fireEvent.click(screen.getByRole("switch", { name: "Magazzino" }));
 
-    fireEvent.click(scheda("Sicurezza"));
+    fireEvent.mouseDown(scheda("Sicurezza"));
     expect(conferma).toHaveBeenCalledTimes(1);
-    expect(scheda("Ruolo e permessi")).toHaveAttribute("aria-current", "page");
+    expect(scheda("Ruolo e permessi")).toHaveAttribute("aria-selected", "true");
   }, TIMEOUT);
 
   it("la freccia indietro chiede conferma anche lei", async () => {
@@ -331,7 +331,7 @@ describe("Chi non è amministratore guarda", () => {
     expect(screen.getByRole("switch", { name: "Chiedi l'app di verifica" })).toBeDisabled();
     expect(screen.queryByText(/Blocca accesso|Ripristina accesso/)).toBeNull();
 
-    fireEvent.click(scheda("Sessioni"));
+    fireEvent.mouseDown(scheda("Sessioni"));
     expect(await screen.findByText(/1 sessione aperta/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Chiudi tutte|Chiudi questa sessione/ })).toBeNull();
   }, TIMEOUT);

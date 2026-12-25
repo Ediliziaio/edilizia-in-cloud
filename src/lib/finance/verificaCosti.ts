@@ -31,7 +31,13 @@ export type CostoVerifica = {
   cost_type?: string | null;
   order?: { order_code?: string | null } | null;
 };
-export type MeseCE = { ricavi: number; costi_var: number; costi_fissi: number };
+export type MeseCE = {
+  ricavi: number;
+  costi_var: number;
+  costi_fissi: number;
+  /** Parte dei fissi che non ha ancora una voce: conta come fissa, ma la copertura è una stima. */
+  da_classificare?: number;
+};
 export const cent = (n: unknown) => Math.round(Number(n) * 100);
 export function copertura(m: MeseCE, percentuale: number) {
   const ricavi = cent(m.ricavi),

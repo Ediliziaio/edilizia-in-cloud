@@ -437,7 +437,7 @@ function ViaggioForm({
           {context.isError && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-200 p-3 text-sm dark:border-amber-500/30"
+              className="rounded-xl border border-orange-200 p-3 text-sm dark:border-orange-500/30"
             >
               {context.error.message}{" "}
               <Button variant="outline" onClick={() => void context.refetch()}>
@@ -446,7 +446,7 @@ function ViaggioForm({
             </div>
           )}
           {storageError && (
-            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+            <p role="alert" className="text-sm text-orange-800 dark:text-orange-200">
               {tr("Questo browser non conserva la bozza. Non chiudere prima del salvataggio sul server.")}
             </p>
           )}

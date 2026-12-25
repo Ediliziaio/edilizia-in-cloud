@@ -82,7 +82,7 @@ export function PosEsternoImpresa({ companyId, orderId, subId, avvio, affidatari
     <div className="mt-3 space-y-2 rounded-lg border bg-muted/20 p-3 text-sm">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h5 className="font-semibold">{t("Consegna del POS")}</h5>
-        <span className={daRiesaminare ? "font-medium text-amber-800" : "text-muted-foreground"}>
+        <span className={daRiesaminare ? "font-medium text-orange-800 dark:text-orange-300" : "text-muted-foreground"}>
           {daRiesaminare ? t("Da riesaminare con PSC e POS dell’affidataria correnti") : corrente ? t(STATI_POS_ESTERNO[corrente.stato]) : t("Nessuna consegna registrata")}
         </span>
       </div>
@@ -93,8 +93,8 @@ export function PosEsternoImpresa({ companyId, orderId, subId, avvio, affidatari
             corrente.cse_ricevuto_il && t("Ricezione CSE il {data}", { data: corrente.cse_ricevuto_il }), corrente.esito_il && t("Esito del {data}", { data: corrente.esito_il })].filter(Boolean).join(" · ")}
         </p>
         {corrente.nota && <p className="whitespace-pre-wrap">{corrente.nota}</p>}
-        {pscConsegnaSuperato && <p className="text-amber-800">{t("Alla ricezione era stato condiviso il PSC rev. {revisione}. Rivaluta il POS prima di registrare la congruenza.", { revisione: String(pscConsegna?.revisione ?? "") })}</p>}
-        {corrente.stato === "ricevuto" && !prontoPerCongruenza && <p className="text-amber-800">{!affidataria
+        {pscConsegnaSuperato && <p className="text-orange-800 dark:text-orange-300">{t("Alla ricezione era stato condiviso il PSC rev. {revisione}. Rivaluta il POS prima di registrare la congruenza.", { revisione: String(pscConsegna?.revisione ?? "") })}</p>}
+        {corrente.stato === "ricevuto" && !prontoPerCongruenza && <p className="text-orange-800 dark:text-orange-300">{!affidataria
           ? t("Per la congruenza serve il POS corrente e approvato dell’impresa affidataria.")
           : t("Conferma l’Avvio sicurezza e condividi il PSC vigente, se previsto.")}</p>}
       </>}

@@ -27,8 +27,8 @@ it('una variante non modifica la quota del saldo già collegata alla fattura',()
 it('una fattura aggiuntiva senza rata conserva incassi e residuo anche con il piano già saldato',async()=>{
  show({documents:[invoice(),invoice({id:'extra',numero:'EXTRA-1',stato:'parzialmente_pagata',totale_documento:200,totale_da_pagare:200,importo_pagato:50})],totali:{incassato:172,daIncassare:0}});
  const summary=screen.getByLabelText('Riepilogo fatture e incassi');
- expect(summary).toHaveTextContent('Fatturato emesso322,00');expect(summary).toHaveTextContent('Incassato172,00');
- expect(summary).toHaveTextContent('Da incassare150,00');
+ expect(summary).toHaveTextContent('Fatturato emesso 322,00');expect(summary).toHaveTextContent('Incassato 172,00');
+ expect(summary).toHaveTextContent('Da incassare 150,00');
  const extra=screen.getByRole('region',{name:'Fatture e incassi aggiuntivi'});
  expect(extra).toHaveTextContent('Fatturato oltre il contratto: 200,00');
  expect(extra).toHaveTextContent('Incassato oltre il contratto: 50,00');
@@ -37,7 +37,7 @@ it('una fattura aggiuntiva senza rata conserva incassi e residuo anche con il pi
  expect(screen.getAllByRole('link',{name:'Fattura EXTRA-1'})).toHaveLength(1);
  expect(screen.queryByRole('link',{name:'Fattura FT-1'})).toBeNull();
  expect(screen.getByLabelText('Incassi fattura EXTRA-1')).toHaveTextContent('Residuo150,00');
- expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Incassato172,00');
+ expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Incassato 172,00');
 });
 describe('Una sola vista per rate, fatture e incassi',()=>{
  it('la fattura collegata compare nella sua rata, non in una seconda scheda',()=>{
@@ -67,7 +67,7 @@ describe('Una sola vista per rate, fatture e incassi',()=>{
   fireEvent.click(screen.getByRole('button',{name:/^Annullate e stornate/}));
   expect(screen.queryByRole('link',{name:'Fattura FT-1'})).toBeNull();
   expect(screen.getByRole('link',{name:'Fattura ANN-1'})).toBeInTheDocument();
-  expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Fatturato emesso122,00');
+  expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Fatturato emesso 122,00');
  });
  it('mantiene gli stessi comandi di incasso, senza registrazioni automatiche',()=>{
   const toggle=vi.fn();show({rates:[rate({is_paid:false,documento_fiscale_id:null,fattura:null})],documents:[],toggle});
@@ -149,12 +149,12 @@ it('mostra una fattura con tre scadenze e aggiorna il residuo dopo il primo inca
  expect(importi).toHaveTextContent('Importo fattura10.000,00');
  expect(importi).toHaveTextContent('Incassato3.000,00');
  expect(importi).toHaveTextContent('Residuo7.000,00');
- expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Incassato3.000,00');
+ expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Incassato 3.000,00');
 });
 it('contratto con imponibile e IVA in testa, guida dietro «Come funziona», nessuna tendina in fondo',()=>{
  const {container}=show();
  expect(container.querySelectorAll('details')).toHaveLength(0);
- expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent(/Contratto122,00.*100,00.*IVA 22%.*22,00/);
+ expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent(/Contratto 122,00.*100,00.*IVA 22%.*22,00/);
  expect(screen.queryByText('Fattura unica:')).toBeNull();
  fireEvent.click(screen.getByRole('button',{name:'Come funziona'}));
  expect(screen.getByText('Fattura unica:')).toBeInTheDocument();

@@ -1,9 +1,9 @@
 /**
  * «Avanzamento del giorno»: la griglia delle lavorazioni dentro un documento del giorno
- * (lotto 3 e 4 del modello, 28/11/2026; rifatta il 29/11 con le quantità in chiaro).
+ * (lotto 3 e 4 del modello, 28/11/2026; dal 25/12 si filtra per In corso, Tutte, Compilate).
  *
- * È la stessa griglia della bozza del verbale SAL (`SalDraftPhases`): fasi a sinistra, ricerca in
- * cima, tabella scorribile, le colonne «Quantità a oggi», «% a oggi», «Contrattuale €»,
+ * È la stessa griglia della bozza del verbale SAL (`SalDraftPhases`): ricerca e filtri in cima,
+ * tabella scorribile per fase, le colonne «Quantità a oggi», «% a oggi», «Contrattuale €»,
  * «Eseguito €» e le voci che si aprono per fase. Le classi e il foglio di stile sono gli stessi
  * (`fasi-griglia.css`, importato qui: prima stava solo nel foglio del verbale e la griglia del
  * rendiconto si vedeva impaginata o nuda a seconda di che cosa era stato aperto prima).
@@ -51,6 +51,10 @@ const quantita = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(intlCampo(), { maximumFractionDigits: 3 });
 const soldi = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
 
+type Vista = "corso" | "tutte" | "compilate";
+/** Oltre queste righe si parte da quelle in corso: un computo lungo non si scorre tutto per scrivere un numero. */
+const RIGHE_TUTTE = 40;
+
 interface Props {
   orderId: string;
   /** Il documento che dichiara: null finché non è salvato. */
@@ -60,6 +64,12 @@ interface Props {
   puoModificare: boolean;
   /** Il documento è chiuso (rendiconto confermato): si legge, non si scrive. */
   chiuso?: boolean;
+  /**
+   * Quantità di questo documento già contate per un'altra strada, per sottofase. L'approvazione di un
+   * rapportino aggiunge le sue quantità direttamente alle lavorazioni non ancora nel registro: la griglia
+   * mostrava «Oggi» vuoto e chi lo riempiva le contava due volte.
+   */
+  giaContate?: ReadonlyMap<string, number>;
 }
 
 const DOVE: Record<string, string> = {
@@ -79,7 +89,7 @@ export function AvanzamentoDelGiorno(props: Props) {
   return <GrigliaGiorno key={[props.orderId, props.origine, props.documentoId, props.data].join("/")} {...props} />;
 }
 
-function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false }: Props) {
+function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chiuso = false, giaContate }: Props) {
   const t = useT();
   const qc = useQueryClient();
   // Si tiene il testo com'è stato battuto, e il numero se ne ricava: col numero nello stato la virgola
@@ -95,7 +105,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     return letti;
   }, [testi]);
   const [cerca, setCerca] = useState("");
-  const [fase, setFase] = useState<string | null>(null);
+  const [scelta, setScelta] = useState<Vista | null>(null);
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
   // Lo scorrimento di sistema (macOS) è sovrapposto e sparisce: senza una barra sempre visibile
   // non si capisce che a destra c'è altro da vedere (segnalato il 09/12/2026).
@@ -213,20 +223,21 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [righe, scritte, importi.data]);
 
-  const visibili = useMemo(() => {
-    const testo = cerca.trim().toLocaleLowerCase("it");
-    return righe.filter((l) => {
-      if (fase && l.fase_id !== fase) return false;
-      if (!testo) return true;
-      return `${l.fase} ${l.lavorazione}`.toLocaleLowerCase("it").includes(testo);
-    });
-  }, [righe, cerca, fase]);
-
-  const perFase = useMemo(() => {
-    const m = new Map<string, LavorazioneDelGiorno[]>();
-    for (const l of visibili) m.set(l.fase_id, [...(m.get(l.fase_id) ?? []), l]);
-    return [...m.entries()];
-  }, [visibili]);
+  // «In corso» si decide su quello che è già salvato: scrivere un numero non fa sparire la riga.
+  const inCorso = (l: LavorazioneDelGiorno) => {
+    const p = anteprimaAOggi(l, valoreDelGiorno(l)).percentuale;
+    return p > 0 && p < 100;
+  };
+  const compilata = (l: LavorazioneDelGiorno) => chiaveLavorazione(l) in testi || !!valoreDelGiorno(l) || !!contataConApprovazione(l);
+  const nInCorso = righe.filter(inCorso).length;
+  const vista: Vista = scelta ?? (righe.length > RIGHE_TUTTE && nInCorso > 0 ? "corso" : "tutte");
+  const cercato = cerca.trim().toLocaleLowerCase("it");
+  const visibili = righe.filter((l) => cercato
+    ? `${l.fase} ${l.lavorazione}`.toLocaleLowerCase("it").includes(cercato)
+    : vista === "tutte" || compilata(l) || (vista === "corso" && inCorso(l)));
+  const raggruppate = new Map<string, LavorazioneDelGiorno[]>();
+  for (const l of visibili) raggruppate.set(l.fase_id, [...(raggruppate.get(l.fase_id) ?? []), l]);
+  const perFase = [...raggruppate.entries()];
 
   const illeggibili = righe.filter((l) => Number.isNaN(numeroScritto(testi[chiaveLavorazione(l)] ?? "")));
   const daSalvare = righeDaSalvare(righe, scritte).length + illeggibili.length;
@@ -239,9 +250,19 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
   };
 
   /** Il campo che si scrive: la quantità del giorno, o la percentuale raggiunta. */
+  const contataConApprovazione = (l: LavorazioneDelGiorno) =>
+    l.modo === "quantita" && !l.a_movimenti && !valoreDelGiorno(l) && l.sottofase_id
+      ? giaContate?.get(l.sottofase_id) ?? null : null;
   const campo = (l: LavorazioneDelGiorno) => {
     const chiave = chiaveLavorazione(l);
     const aQuantita = l.modo === "quantita";
+    const contata = contataConApprovazione(l);
+    if (contata) return (
+      <div>
+        <span className="font-semibold tabular-nums">{quantita(contata)} {l.unita ?? ""}</span>
+        <small className="sal-cell-helper text-muted-foreground">{t("Già contate con l'approvazione")}</small>
+      </div>
+    );
     return (
       <div className={aQuantita ? "sal-quantity-field" : "sal-percent-field"}>
         <CampoNumeroIT className="h-8 text-right" disabled={!siScrive || salva.isPending}
@@ -335,24 +356,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
           {t("Il documento è confermato: l'avanzamento si corregge con una rettifica dell'ufficio.")}
         </p>
       )}
-      <div className="sal-phase-workspace">
-        <nav aria-label={t("Fasi della commessa")} className="sal-phase-nav" data-single={fasi.length === 1}>
-          <button type="button" aria-pressed={!fase} onClick={() => { setFase(null); setCerca(""); }} className="sal-phase-nav-all">
-            {t("Tutte le fasi")} <span>{fasi.length}</span>
-          </button>
-          <div className="sal-phase-nav-list">
-            {fasi.map((f) => (
-              <button key={f.id} type="button" aria-pressed={fase === f.id} className="sal-phase-nav-item"
-                onClick={() => { setFase(f.id); setCerca(""); setAperte((a) => ({ ...a, [f.id]: true })); }}>
-                <span title={f.nome}>{f.nome || t("Fase senza nome")}</span>
-                <small>
-                  {t("{pct}% a oggi", { pct: f.pct })}
-                  <b>{!coiSoldi || f.eseguito == null ? t("{n} lav.", { n: f.quante }) : formatCurrency(f.eseguito)}</b>
-                </small>
-              </button>
-            ))}
-          </div>
-        </nav>
+      <div className="avanzamento-giorno">
         <div className="min-w-0 space-y-2">
           <div className="sal-phase-tools">
             <div className="relative min-w-0 flex-1">
@@ -360,8 +364,14 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
               <Input aria-label={t("Cerca una lavorazione")} placeholder={t("Cerca una lavorazione…")}
                 className="h-9 pl-8" value={cerca} onChange={(e) => setCerca(e.target.value)} />
             </div>
+            <div role="group" aria-label={t("Quali voci mostrare")} className="sal-viste">
+              {([["corso", t("In corso"), nInCorso], ["tutte", t("Tutte"), righe.length], ["compilate", t("Compilate"), righe.filter(compilata).length]] as const)
+                .filter(([v]) => v !== "corso" || nInCorso > 0).map(([v, nome, n]) => (
+                <button key={v} type="button" aria-pressed={vista === v && !cercato} onClick={() => { setScelta(v); setCerca(""); }}>{nome} <span>{n}</span></button>
+              ))}
+            </div>
             {siScrive && (
-              <Button type="button" size="sm" disabled={daSalvare === 0 || salva.isPending} onClick={premiSalva}>
+              <Button type="button" size="sm" variant="outline" disabled={daSalvare === 0 || salva.isPending} onClick={premiSalva}>
                 {salva.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
                 {daSalvare === 0
                   ? t("Salva l'avanzamento")
@@ -455,7 +465,7 @@ function GrigliaGiorno({ orderId, documentoId, data, origine, puoModificare, chi
             {!visibili.length && (
               <div className="p-4 text-sm text-muted-foreground">
                 {t("Nessuna lavorazione in questa vista.")}{" "}
-                <button type="button" className="underline" onClick={() => { setCerca(""); setFase(null); }}>{t("Mostra tutte")}</button>
+                <button type="button" className="underline" onClick={() => { setCerca(""); setScelta("tutte"); }}>{t("Mostra tutte")}</button>
               </div>
             )}
           </div>

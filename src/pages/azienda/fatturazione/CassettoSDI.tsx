@@ -192,8 +192,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
   const filtra = (stato: string) => setStatoFilter((s) => (s === stato ? "all" : stato));
   const contenuto = (
     <>
-      <OperationalSummary
-        compatto fascia label={t("Cassetto SDI")} title={t("Riepilogo")} icon={FileText}
+      <OperationalSummary label={t("Cassetto SDI")} title={t("Riepilogo")} icon={FileText}
         destra={(
           <Select value={String(anno)} onValueChange={(v) => setAnno(Number(v))}>
             <SelectTrigger aria-label={t("Anno")} className="h-8 w-auto gap-1 text-xs">

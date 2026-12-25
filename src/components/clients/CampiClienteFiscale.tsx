@@ -42,9 +42,9 @@ export function SceltaTipoCliente({
   const tipi = value === "Estero" ? [...TIPI_SCEGLIBILI, "Estero" as const] : TIPI_SCEGLIBILI;
   return (
     <Tabs value={value} onValueChange={(v) => !disabled && onChange(v as TipoClienteFiscale)}>
-      <TabsList className={`grid w-full ${tipi.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+      <TabsList className={`grid w-full ${tipi.length === 4 ? "grid-cols-4" : "grid-cols-3 sm:grid-cols-[1fr_1fr_1.5fr]"}`}>
         {tipi.map((t) => (
-          <TabsTrigger key={t} value={t} disabled={disabled} className="text-xs sm:text-sm">
+          <TabsTrigger key={t} value={t} disabled={disabled} className={`text-xs sm:text-sm ${tipi.length === 3 ? "sm:whitespace-nowrap sm:px-2" : ""}`}>
             {ICONA[t]}
             {t === "PA" ? (
               <>

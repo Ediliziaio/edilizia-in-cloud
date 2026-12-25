@@ -146,7 +146,7 @@ export default function ModelliPagamentoConfig({
         </Button>
       )}
       {!disponibile && (
-        <p className="text-xs text-amber-800">
+        <p className="text-xs text-orange-800">
           {t("L’elenco aziendale non è disponibile: l’anteprima mostra uno standard di riferimento.")}
         </p>
       )}
@@ -164,7 +164,7 @@ export default function ModelliPagamentoConfig({
           descrizione={t("Con la stella scegli quello con cui partono le commesse nuove. Le commesse già fatte non cambiano.")}
           azione={
             puoAgire ? (
-              <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaPagamentoVuota()) }}>
+              <NuovoInTestata sempre dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaPagamentoVuota()) }}>
                 <Button size="sm" onClick={() => setBozza(bozzaPagamentoVuota())}>
                   <Plus className="mr-1 h-4 w-4" />
                   {t("Nuovo modello")}
@@ -282,7 +282,7 @@ export default function ModelliPagamentoConfig({
                             <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t("Standard")}</span>
                           )}
                           {diPartenza && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800">
                               {t("Per le commesse nuove")}
                             </span>
                           )}
@@ -296,7 +296,7 @@ export default function ModelliPagamentoConfig({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className={`h-8 w-8 ${diPartenza ? "text-amber-600" : ""}`}
+                            className={`h-8 w-8 ${diPartenza ? "text-orange-600" : ""}`}
                             aria-label={
                               diPartenza
                                 ? t("Togli {nome} dalle commesse nuove", { nome: String(m.nome ?? "") })

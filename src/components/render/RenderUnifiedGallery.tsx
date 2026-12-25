@@ -1,28 +1,13 @@
-import { TestataScheda } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  Calendar,
-  CheckCircle2,
-  ChevronRight,
-  GalleryHorizontalEnd,
-  Image,
-  Link2,
-  Plus,
-  RefreshCw,
-  RotateCcw,
-  Search,
-  SlidersHorizontal,
-  UserRound,
-} from "lucide-react";
+import { AlertTriangle, ChevronRight, GalleryHorizontalEnd, Image, RefreshCw, RotateCcw, Search } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { format } from "date-fns";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +15,8 @@ import { RenderBeforeAfterPreview } from "@/components/render/RenderBeforeAfterP
 import { useIsMobile } from "@/hooks/use-mobile";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+
+const GRIGLIA = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 export interface UnifiedRenderGalleryItem {
   id: string;
@@ -51,9 +38,6 @@ export interface UnifiedRenderGalleryItem {
 
 interface RenderUnifiedGalleryProps {
   moduleName: string;
-  badgeLabel: string;
-  title: string;
-  description: string;
   backPath: string;
   newPath: string;
   items: UnifiedRenderGalleryItem[];
@@ -65,7 +49,6 @@ interface RenderUnifiedGalleryProps {
   emptyDescription: string;
   searchPlaceholder?: string;
   emptyIcon?: LucideIcon;
-  accentClassName?: string;
 }
 
 const getDateValue = (value: string) => {
@@ -93,9 +76,6 @@ const uniqueOptions = (items: UnifiedRenderGalleryItem[], idKey: "createdById" |
 
 export function RenderUnifiedGallery({
   moduleName,
-  badgeLabel,
-  title,
-  description,
   backPath,
   newPath,
   items,
@@ -107,7 +87,6 @@ export function RenderUnifiedGallery({
   emptyDescription,
   searchPlaceholder: searchPlaceholderProp,
   emptyIcon: EmptyIcon = Image,
-  accentClassName = "text-primary",
 }: RenderUnifiedGalleryProps) {
   const t = useT();
   const searchPlaceholder = searchPlaceholderProp ?? t("Cerca render, autore, contatto, opportunita...");
@@ -303,257 +282,116 @@ export function RenderUnifiedGallery({
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border bg-[linear-gradient(135deg,#f8fbff_0%,#eef6ff_52%,#ffffff_100%)] p-5 shadow-sm">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-3">
-            <Button variant="ghost" size="icon" aria-label={t("Torna alla panoramica render")} onClick={() => navigate(backPath)}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <Badge variant="outline" className="mb-2 bg-white/75">
-                <GalleryHorizontalEnd className={`mr-1 h-3.5 w-3.5 ${accentClassName}`} />
-                {badgeLabel}
-              </Badge>
-              <h1 className="text-2xl font-bold leading-tight text-slate-950 sm:text-3xl">{title}</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{description}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="gap-2 bg-white/80" onClick={() => navigate(backPath)}>
-              {t("Panoramica")}
-            </Button>
-            <Button className="gap-2" onClick={() => navigate(newPath)}>
-              <Plus className="h-4 w-4" />
-              {t("Nuovo render")}
-            </Button>
-          </div>
-        </div>
+  const tendine = [
+    { valore: linkFilter, cambia: setLinkFilter, nome: t("Filtra render per collegamento CRM"), tutti: t("Tutti CRM"), voci: [["linked", t("Collegati")], ["unlinked", t("Non collegati")]] },
+    { valore: contactFilter, cambia: setContactFilter, nome: t("Filtra render per contatto"), tutti: t("Tutti i contatti"), voci: contactOptions },
+    { valore: opportunityFilter, cambia: setOpportunityFilter, nome: t("Filtra render per opportunità"), tutti: t("Tutte opportunita"), voci: opportunityOptions },
+    { valore: creatorFilter, cambia: setCreatorFilter, nome: t("Filtra render per autore"), tutti: t("Tutti gli autori"), voci: creatorOptions },
+  ].filter((tendina) => tendina.voci.length > 0);
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { label: t("Totali"), value: stats.total, icon: GalleryHorizontalEnd },
-            { label: t("Visibili"), value: stats.visible, icon: Search },
-            { label: t("Collegati CRM"), value: stats.linked, icon: Link2 },
-            { label: t("Contatti"), value: stats.contacts, icon: UserRound },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} role="group" aria-label={label} className="rounded-xl border bg-white/85 p-3 shadow-sm">
-              <Icon className={`mb-2 h-4 w-4 ${accentClassName}`} />
-              <p className="text-2xl font-bold leading-none">{statsAvailable ? value : "—"}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+  return (
+    <PaginaAzienda
+      titolo={t("Galleria {moduleName}", { moduleName: String(moduleName ?? "") })}
+      icona={GalleryHorizontalEnd}
+      nuovo={{ etichetta: t("Nuovo render"), onClick: () => navigate(newPath) }}
+      azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate(backPath)}>{t("Panoramica")}</Button>}
+    >
+      <FasciaNumeri label={t("Numeri della galleria")}>
+        <Dato nome={t("Totali")} valore={statsAvailable ? stats.total : "—"} />
+        <Dato nome={t("Visibili")} valore={statsAvailable ? stats.visible : "—"} />
+        <Dato nome={t("Collegati CRM")} valore={statsAvailable ? stats.linked : "—"} />
+        <Dato nome={t("Contatti")} valore={statsAvailable ? stats.contacts : "—"} />
+      </FasciaNumeri>
 
       {items.length > 0 && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className={`h-4 w-4 ${accentClassName}`} />
-                <p className="text-sm font-semibold">{t("Filtri galleria")}</p>
-              </div>
-              {hasFilters && (
-                <Button variant="ghost" size="sm" className="gap-2" onClick={resetFilters}>
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  {t("Reset")}
-                </Button>
-              )}
-            </div>
-            <div className="grid gap-2 xl:grid-cols-[minmax(260px,1fr)_160px_180px_180px_155px_145px_145px]">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label={t("Cerca nella galleria render")}
-                  placeholder={searchPlaceholder}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="pl-9"
-                />
-              </div>
-              <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-                <SelectTrigger aria-label={t("Filtra render per autore")}><SelectValue placeholder={t("Creato da")} /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("Tutti gli autori")}</SelectItem>
-                  {creatorOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={contactFilter} onValueChange={setContactFilter}>
-                <SelectTrigger aria-label={t("Filtra render per contatto")}><SelectValue placeholder={t("Contatto")} /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("Tutti i contatti")}</SelectItem>
-                  {contactOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={opportunityFilter} onValueChange={setOpportunityFilter}>
-                <SelectTrigger aria-label={t("Filtra render per opportunità")}><SelectValue placeholder={t("Opportunita")} /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("Tutte opportunita")}</SelectItem>
-                  {opportunityOptions.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={linkFilter} onValueChange={setLinkFilter}>
-                <SelectTrigger aria-label={t("Filtra render per collegamento CRM")}><SelectValue placeholder="CRM" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("Tutti CRM")}</SelectItem>
-                  <SelectItem value="linked">{t("Collegati")}</SelectItem>
-                  <SelectItem value="unlinked">{t("Non collegati")}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} aria-label={t("Data da")} />
-              <Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} aria-label={t("Data a")} />
-            </div>
-          </CardContent>
-        </Card>
+        <BarraElenco label={t("Filtri galleria")} destra={hasFilters && (
+          <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={resetFilters}><RotateCcw />{t("Azzera")}</Button>
+        )}>
+          <div className={RICERCA_ELENCO}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input aria-label={t("Cerca nella galleria render")} placeholder={searchPlaceholder} value={search} onChange={(event) => setSearch(event.target.value)} className="h-8 pl-8 text-xs" />
+          </div>
+          {tendine.map(({ valore, cambia, nome, tutti, voci }) => (
+            <Select key={nome} value={valore} onValueChange={cambia}>
+              <SelectTrigger aria-label={nome} className="h-8 w-[150px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{tutti}</SelectItem>
+                {voci.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          ))}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {t("Dal")}<Input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} aria-label={t("Data da")} className="h-8 w-[140px] px-2 text-xs" />
+            {t("Al")}<Input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} aria-label={t("Data a")} className="h-8 w-[140px] px-2 text-xs" />
+          </div>
+        </BarraElenco>
       )}
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((item) => <Skeleton key={item} className="aspect-[4/3] rounded-2xl" />)}
-        </div>
+        <div className={GRIGLIA}>{[1, 2, 3, 4].map((item) => <Skeleton key={item} className="aspect-[4/3] rounded-xl" />)}</div>
       ) : error ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-12 text-center" role="alert" aria-live="assertive">
-            <AlertTriangle className="h-12 w-12 text-destructive/70" aria-hidden="true" />
-            <div>
-              <p className="font-medium">{t("Impossibile caricare la galleria")}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t("Problema temporaneo. Riprova tra qualche secondo.")}</p>
-            </div>
-            {onRetry && (
-              <Button variant="outline" onClick={() => void onRetry()} disabled={isRefetching}>
-                <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} aria-hidden="true" />
-                {t("Riprova")}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <div role="alert" aria-live="assertive" className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-5">
+          <AlertTriangle className="h-6 w-6 shrink-0 text-destructive" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{t("Impossibile caricare la galleria")}</p>
+            <p className="text-sm text-muted-foreground">{t("Problema temporaneo. Riprova tra qualche secondo.")}</p>
+          </div>
+          {onRetry && (
+            <Button variant="outline" size="sm" onClick={() => void onRetry()} disabled={isRefetching}>
+              <RefreshCw className={isRefetching ? "animate-spin" : ""} aria-hidden="true" />{t("Riprova")}
+            </Button>
+          )}
+        </div>
       ) : items.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-16 text-center">
-            <EmptyIcon className="h-14 w-14 text-muted-foreground/30" />
-            <div>
-              <p className="font-medium">{emptyTitle}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{emptyDescription}</p>
-            </div>
-            <Button onClick={() => navigate(newPath)}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t("Crea primo render")}
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="flex items-center gap-3 rounded-xl border border-dashed px-4 py-5">
+          <EmptyIcon className="h-6 w-6 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{emptyTitle}</p>
+            <p className="text-sm text-muted-foreground">{emptyDescription}</p>
+          </div>
+        </div>
       ) : filtered.length === 0 ? (
-        <Card>
-          <CardContent className="py-14 text-center">
-            <SlidersHorizontal className="mx-auto h-12 w-12 text-muted-foreground/35" />
-            <p className="mt-3 font-medium">{t("Nessun render con questi filtri")}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("Prova a rimuovere qualche filtro o cerca un altro cliente.")}</p>
-            <Button variant="outline" className="mt-4 gap-2" onClick={resetFilters}>
-              <RotateCcw className="h-4 w-4" />
-              {t("Mostra tutto")}
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-5">
+          <Search className="h-6 w-6 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{t("Nessun render con questi filtri")}</p>
+            <p className="text-sm text-muted-foreground">{t("Prova a rimuovere qualche filtro o cerca un altro cliente.")}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={resetFilters}><RotateCcw />{t("Mostra tutto")}</Button>
+        </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((item) => {
-            const linked = Boolean(item.contactId || item.opportunityId);
-            return (
-              <Card key={item.id} className="group overflow-hidden transition-all hover:border-primary/40 hover:shadow-md">
-                <button
-                  type="button"
-                  className="block w-full text-left"
-                  disabled={!item.detailPath}
-                  onClick={() => item.detailPath && navigate(item.detailPath)}
-                >
-                  <div className="relative aspect-[16/10] bg-muted">
-                    {item.imageUrl && item.originalUrl ? (
-                      <RenderBeforeAfterPreview
-                        beforeUrl={item.originalUrl}
-                        afterUrl={item.imageUrl}
-                        title={item.title}
-                        imageFit={item.imageFit}
-                      />
-                    ) : item.imageUrl ? (
-                      <img loading="lazy"
-                        src={item.imageUrl}
-                        alt={item.title}
-                        className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.03] ${item.imageFit === "contain" ? "object-contain p-2" : "object-cover"}`}
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <Image className="h-8 w-8 text-muted-foreground/40" />
-                      </div>
-                    )}
-                    {item.originalUrl && (
-                      <div className="absolute left-3 top-3 rounded-full bg-black/65 px-2 py-1 text-[10px] font-medium text-white">
-                        {t("Prima / dopo disponibile")}
-                      </div>
-                    )}
-                    <div className="absolute right-3 top-3 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-slate-800 shadow-sm">
-                      {moduleName}
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="truncate text-sm font-semibold">{item.title}</h2>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                          <Calendar className="h-3.5 w-3.5" />
-                          {dataGalleria(item.date)}
-                        </p>
-                      </div>
-                      <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                    </div>
-
-                    {item.tags && item.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {item.tags.slice(0, 4).map((tag) => (
-                          <Badge key={tag} variant="outline" className="text-[10px]">
-                            {tag.replace(/_/g, " ")}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="grid gap-2 rounded-xl border bg-muted/20 p-3 text-xs">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">{t("Creato da")}</span>
-                        <span className="truncate font-medium">{item.createdByName ?? t("Non disponibile")}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">{t("Contatto")}</span>
-                        <span className="truncate font-medium">{item.contactName ?? t("Non collegato")}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-muted-foreground">{t("Opportunita")}</span>
-                        <span className="truncate font-medium">{item.opportunityName ?? t("Non collegata")}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      {linked ? (
-                        <Badge variant="secondary" className="gap-1 text-[10px]">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {t("Collegato CRM")}
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="gap-1 text-[10px] text-muted-foreground">
-                          <Link2 className="h-3 w-3" />
-                          {t("Da collegare")}
-                        </Badge>
-                      )}
-                      <span className="text-xs font-medium text-primary">{t("Apri dettaglio")}</span>
-                    </div>
-                  </div>
-                </button>
-              </Card>
-            );
-          })}
+        <div className={GRIGLIA}>
+          {filtered.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!item.detailPath}
+              onClick={() => item.detailPath && navigate(item.detailPath)}
+              className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card text-left transition-colors enabled:hover:border-orange-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            >
+              <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
+                {item.imageUrl && item.originalUrl ? (
+                  <RenderBeforeAfterPreview beforeUrl={item.originalUrl} afterUrl={item.imageUrl} title={item.title} imageFit={item.imageFit} />
+                ) : item.imageUrl ? (
+                  <img loading="lazy" src={item.imageUrl} alt={item.title} className={`h-full w-full ${item.imageFit === "contain" ? "object-contain p-2" : "object-cover"}`} />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center"><Image className="h-8 w-8 text-muted-foreground/40" /></div>
+                )}
+              </div>
+              <div className="w-full min-w-0 space-y-1 p-3 text-xs text-muted-foreground">
+                <h2 className="truncate text-sm font-semibold text-foreground">{item.title}</h2>
+                <p className="truncate">{dataGalleria(item.date)}{item.createdByName && ` · ${item.createdByName}`}</p>
+                <p className="truncate">
+                  {item.contactName || item.opportunityName
+                    ? <span className="text-foreground">{[item.contactName, item.opportunityName].filter(Boolean).join(" · ")}</span>
+                    : item.contactId || item.opportunityId ? t("Collegato CRM") : t("Da collegare")}
+                </p>
+                {!!item.tags?.length && <p className="truncate">{item.tags.slice(0, 4).map((tag) => tag.replace(/_/g, " ")).join(" · ")}</p>}
+              </div>
+            </button>
+          ))}
         </div>
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

@@ -28,7 +28,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return { supabase: { from: builder } };
 });
-vi.mock("@/components/controllo-gestione/ui/ExportButton", () => ({ ExportButton: (): null => null }));
+vi.mock("@/components/controllo-gestione/ui/EsportaMenu", () => ({ EsportaMenu: (): null => null }));
 import { TabProdotti } from "@/components/controllo-gestione/tabs/TabProdotti";
 
 afterEach(cleanup);

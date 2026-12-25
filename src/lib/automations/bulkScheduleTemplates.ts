@@ -90,7 +90,7 @@ export const BULK_SCHEDULE_TEMPLATES: BulkScheduleTemplate[] = [
       use_fallback: false,
       template: {
         mode: "static",
-        body: "Buongiorno {nome}, situazione {azienda} oggi:\n\n🏗 Cantieri aperti: {numero_cantieri_aperti}\n👷 Operai pianificati: {operai_oggi}\n⚠️ Crediti scaduti: {crediti_scaduti}\n📞 Appuntamenti 48h: {prossimi_appuntamenti}\n📦 DDT in arrivo: {ddt_in_arrivo}",
+        body: "Buongiorno {nome}, situazione {azienda} oggi:\n\n🏗 Cantieri aperti: {numero_cantieri_aperti}\n👷 Operai pianificati: {operai_oggi}\n⚠️ Crediti scaduti: {crediti_scaduti}\n📞 Appuntamenti 48h: {prossimi_appuntamenti}\n📦 Bolle in arrivo: {ddt_in_arrivo}",
       },
     },
   },

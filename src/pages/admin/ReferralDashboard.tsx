@@ -218,7 +218,7 @@ export default function ReferralDashboard() {
     staleTime: 120000,
   });
 
-  const { data: payouts = [] } = useQuery({
+  const { data: payouts = [], isError: payoutsError, refetch: rileggiPayouts } = useQuery({
     queryKey: ["referral_payouts"],
     queryFn: async () => {
       const { data, error } = await supabase.from("referral_payouts").select("*").order("created_at", { ascending: false }).limit(500);
@@ -228,7 +228,7 @@ export default function ReferralDashboard() {
     staleTime: 120000,
   });
 
-  const { data: pendingPayoutCount = 0 } = useQuery({
+  const { data: pendingPayoutCount = 0, isError: pendingError } = useQuery({
     queryKey: ["pending-payout-count"],
     queryFn: async () => {
       const { count, error } = await supabase.from("referral_payouts").select("id", { count: "exact", head: true }).eq("status", "pending");
@@ -312,7 +312,7 @@ export default function ReferralDashboard() {
 
   // Conteggi server-side (head:true): accurati a prescindere dai limit 500/1000
   // applicati alle query che caricano le righe per le tabelle/grafici.
-  const { data: referralCounts } = useQuery({
+  const { data: referralCounts, isError: referralCountsError } = useQuery({
     queryKey: ["referral_counts", "admin"],
     queryFn: async () => {
       const since90Days = new Date(Date.now() - 90 * 86_400_000).toISOString();
@@ -325,6 +325,8 @@ export default function ReferralDashboard() {
         // = tasso gonfiato/insensato).
         supabase.from("referral_conversions").select("id", { count: "exact", head: true }).in("status", ["paying", "approved"]).gte("created_at", since90Days),
       ]);
+      const errore = [clicks90d, conversionsTotal, conversionsPaying, conversionsPaying90d].find((r) => r.error)?.error;
+      if (errore) throw errore;
       return {
         clicks90d: clicks90d.count ?? 0,
         conversionsTotal: conversionsTotal.count ?? 0,
@@ -378,7 +380,7 @@ export default function ReferralDashboard() {
 
   if (!saPermissions.can_manage_referrals) return <AccessDenied />;
 
-  const logParziali = referralClicksError || referralEventsError || referralLedgerError || referralFraudLogsError || referralConversionsError;
+  const logParziali = referralClicksError || referralEventsError || referralLedgerError || referralFraudLogsError || referralConversionsError || referralCountsError;
 
   return (
     <PaginaAzienda titolo="Programma referral" icona={Gift}
@@ -403,7 +405,12 @@ export default function ReferralDashboard() {
         <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => refetch()}>Riprova</Button>}>Errore nel caricamento dei partner.</Avviso>
       )}
       {referralCompaniesError && <Avviso critico>Aziende referral non caricate: commissioni e analisi potrebbero essere parziali.</Avviso>}
-      {logParziali && <Avviso>Alcuni registri referral non sono disponibili: la pagina resta utilizzabile con dati parziali.</Avviso>}
+      {(payoutsError || pendingError) && (
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { void rileggiPayouts(); void queryClient.invalidateQueries({ queryKey: ["pending-payout-count"] }); }}>Riprova</Button>}>
+          I pagamenti ai partner non sono stati letti: quelli da approvare e il già pagato qui possono mancare.
+        </Avviso>
+      )}
+      {logParziali && <Avviso>Alcuni registri non sono stati letti: clic, conversioni e provvigioni qui sotto possono essere più bassi del vero.</Avviso>}
 
       {isLoading ? <div className="flex justify-center py-12"><Loader2 aria-label="Caricamento" className="h-6 w-6 animate-spin text-muted-foreground" /></div> : !isError && <>
         <TabsContent value="panoramica" className="mt-0">

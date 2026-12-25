@@ -42,8 +42,8 @@ const CATEGORY_COLORS: Record<string, string> = {
   tasse: "border-rose-400 text-rose-600 dark:text-rose-400",
   iva: "border-rose-400 text-rose-600 dark:text-rose-400",
   investimenti: "border-cyan-400 text-cyan-600 dark:text-cyan-400",
-  equity: "border-purple-400 text-purple-600 dark:text-purple-400",
-  marketing: "border-amber-400 text-amber-600 dark:text-amber-400",
+  equity: "border-sky-400 text-sky-600 dark:text-sky-400",
+  marketing: "border-orange-400 text-orange-600 dark:text-orange-400",
   personale: "border-teal-400 text-teal-600 dark:text-teal-400",
 };
 
@@ -277,7 +277,7 @@ export function CostsTable({
     if (uscita?.stato === "preavviso") {
       const g = uscita.giorni;
       return (
-        <Badge className="gap-1 border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-300">
+        <Badge className="gap-1 border-orange-300 bg-orange-100 text-orange-800 dark:border-orange-900 dark:bg-orange-900/30 dark:text-orange-300">
           <AlertTriangle className="h-3 w-3" />
           {g === null ? t("In uscita a breve") : g <= 1 ? t("Esce domani") : t("Esce tra {g}gg", { g: String(g ?? "") })}
         </Badge>
@@ -303,7 +303,7 @@ export function CostsTable({
     if (dueDate && dueDate >= todayRef && dueDate <= soonRef) {
       const days = differenceInCalendarDays(dueDate, todayRef);
       return (
-        <Badge className="bg-yellow-100 text-yellow-700 border-yellow-300 dark:bg-yellow-900/30 dark:text-yellow-400 gap-1">
+        <Badge className="bg-orange-100 text-orange-700 border-orange-300 dark:bg-orange-900/30 dark:text-orange-400 gap-1">
           <Clock className="h-3 w-3" /> {t("In scadenza ({n}gg)", { n: days })}
         </Badge>
       );
@@ -518,7 +518,7 @@ export function CostsTable({
                 {isColVisible("status") && <SortableTableHead column="status" label={t("Stato")} sortConfig={costSort} onSort={toggleCostSort} />}
                 {isColVisible("delay") && <SortableTableHead column="delay" label={t("Ritardo")} sortConfig={costSort} onSort={toggleCostSort} />}
                 {hasOrderCol && <SortableTableHead column="order" label={t("Ordine")} sortConfig={costSort} onSort={toggleCostSort} />}
-                <TableHead className="text-right">{t("Azioni")}</TableHead>
+                <TableHead className="sticky right-0 z-10 bg-card text-right shadow-[-8px_0_8px_-8px_hsl(var(--foreground)/0.18)]">{t("Azioni")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -543,7 +543,7 @@ export function CostsTable({
                       )}
                     </TableCell>
                     <TableCell title={cost.name}>
-                      <div className="flex max-w-[26rem] items-center gap-1.5">
+                      <div className="flex max-w-[12rem] items-center xl:max-w-[20rem] gap-1.5">
                       {cost.isFromOrder && <Package className="h-3.5 w-3.5 shrink-0 text-orange-500" aria-label={t("Dal modulo ordini")} />}
                       <p className={cn("truncate font-medium", annullatoRiga && "text-muted-foreground line-through")}>{cost.name}</p>
                       {annullatoRiga && (
@@ -566,20 +566,20 @@ export function CostsTable({
                     )}
                     {type === "all" && isColVisible("costType") && (
                       <TableCell>
-                        <Badge variant="outline" className={cost.cost_type === "fixed" ? "border-red-400 text-red-600" : "border-amber-400 text-amber-600"}>
+                        <Badge variant="outline" className={cost.cost_type === "fixed" ? "border-red-400 text-red-600" : "border-orange-400 text-orange-600"}>
                           {cost.cost_type === "fixed" ? t("Fisso") : t("Variabile")}
                         </Badge>
                       </TableCell>
                     )}
                     {isColVisible("supplier") && (
-                    <TableCell className="max-w-[16rem] truncate" title={(cost as any).supplier?.name || cost.supplierName || ''}>
+                    <TableCell className="max-w-[8rem] truncate xl:max-w-[12rem]" title={(cost as any).supplier?.name || cost.supplierName || ''}>
                       {(cost as any).supplier?.name || cost.supplierName || (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </TableCell>
                     )}
                     {isColVisible("category") && (
-                    <TableCell className="max-w-[14rem] truncate" title={cost.category || ''}>
+                    <TableCell className="max-w-[7rem] truncate xl:max-w-[10rem]" title={cost.category || ''}>
                       {cost.category ? (
                         <Badge variant="outline" className={cn("text-[10px] px-1.5", getCategoryColor(cost.category))}>
                           {cost.category}
@@ -611,7 +611,7 @@ export function CostsTable({
                     {isColVisible("vatRate") && (
                     <TableCell>
                       {vatRate > 0 ? (
-                        <Badge variant="outline" className="text-xs border-violet-300 text-violet-600 dark:text-violet-400">
+                        <Badge variant="outline" className="text-xs border-sky-300 text-sky-600 dark:text-sky-400">
                           {vatRate}%
                         </Badge>
                       ) : (
@@ -669,7 +669,7 @@ export function CostsTable({
                         )}
                       </TableCell>
                     )}
-                    <TableCell>
+                    <TableCell className="sticky right-0 z-10 bg-card shadow-[-8px_0_8px_-8px_hsl(var(--foreground)/0.18)]">
                       <div className="flex items-center justify-end gap-1">
                         {!cost.isFromOrder && !soloLettura && (
                           <>
@@ -733,7 +733,7 @@ export function CostsTable({
                             {isSalaryRow ? (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <span className="inline-flex h-7 w-7 items-center justify-center text-slate-300" aria-label={t("Stipendio dal contratto")}>
+                                  <span className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground/50" aria-label={t("Stipendio dal contratto")}>
                                     <CheckSquare className="h-3.5 w-3.5" />
                                   </span>
                                 </TooltipTrigger>
@@ -783,7 +783,7 @@ export function CostsTable({
               <TableRow className="bg-muted/50 font-semibold">
                   <TableCell colSpan={footerLeadingCols}>{t("Totale ({n})", { n: items.length })}</TableCell>
                   {isColVisible("amount") && <TableCell className="text-right tabular-nums">{formatCurrency(footerTotals.totalNet)}</TableCell>}
-                  {isColVisible("vatRate") && <TableCell className="text-right tabular-nums text-xs text-violet-600 dark:text-violet-400">{formatCurrency(footerTotals.totalVat)}</TableCell>}
+                  {isColVisible("vatRate") && <TableCell className="text-right tabular-nums text-xs text-sky-600 dark:text-sky-400">{formatCurrency(footerTotals.totalVat)}</TableCell>}
                   {isColVisible("gross") && <TableCell className="text-right tabular-nums">{formatCurrency(footerTotals.totalGross)}</TableCell>}
                   {footerTrailingCols > 0 && (
                     <TableCell colSpan={footerTrailingCols}>

@@ -152,8 +152,8 @@ export default function FirmaSal() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md rounded-2xl border bg-white p-8 text-center shadow-sm">
-          <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full ${scaduto ? "bg-amber-50" : "bg-rose-50"}`}>
-            {scaduto ? <Clock3 className="h-7 w-7 text-amber-600" /> : <XCircle className="h-7 w-7 text-rose-500" />}
+          <div className={`mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full ${scaduto ? "bg-orange-50" : "bg-rose-50"}`}>
+            {scaduto ? <Clock3 className="h-7 w-7 text-orange-600" /> : <XCircle className="h-7 w-7 text-rose-500" />}
           </div>
           <h1 className="mb-1 text-lg font-semibold text-slate-900">{scaduto ? "Link scaduto" : "Link non valido"}</h1>
           <p className="text-sm text-slate-500">
@@ -221,13 +221,13 @@ export default function FirmaSal() {
           </div>
         ) : (
           <div
-            className={`flex items-start gap-3 rounded-2xl border p-4 ${inScadenza ? "border-amber-200 bg-amber-50" : "border-blue-200 bg-blue-50"}`}
+            className={`flex items-start gap-3 rounded-2xl border p-4 ${inScadenza ? "border-orange-200 bg-orange-50" : "border-blue-200 bg-blue-50"}`}
             role="status"
           >
-            <CalendarClock className={`mt-0.5 h-6 w-6 shrink-0 ${inScadenza ? "text-amber-600" : "text-blue-600"}`} />
+            <CalendarClock className={`mt-0.5 h-6 w-6 shrink-0 ${inScadenza ? "text-orange-600" : "text-blue-600"}`} />
             <div>
-              <p className={`font-semibold ${inScadenza ? "text-amber-900" : "text-blue-900"}`}>Da approvare</p>
-              <p className={`text-sm ${inScadenza ? "text-amber-800" : "text-blue-800"}`}>
+              <p className={`font-semibold ${inScadenza ? "text-orange-900" : "text-blue-900"}`}>Da approvare</p>
+              <p className={`text-sm ${inScadenza ? "text-orange-800" : "text-blue-800"}`}>
                 Leggi il verbale e, se è tutto in ordine, firma qui sotto.
                 {dati.scade_il && giorni != null && giorni >= 0 && (
                   <> Il link è valido fino al {dataIt(dati.scade_il)}{giorni <= 1 ? (giorni === 0 ? " (scade oggi)" : " (scade domani)") : ` (ancora ${giorni} giorni)`}.</>

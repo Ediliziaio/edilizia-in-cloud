@@ -19,6 +19,8 @@ import { stageCommercialUpload } from "@/lib/commercial/storage";
 import { supabase } from "@/integrations/supabase/client";
 import type { PianoCommessa } from "../../../shared/silvio-commessa/piano.ts";
 import type { RifDocumento } from "../../../shared/silvio-commessa/ingressi.ts";
+import { ambitoFonte } from "../../../shared/silvio-commessa/ambitoFonte.ts";
+import type { AmbitoDocumento } from "@/lib/commesse/ambitoDocumento";
 import { scritturaDalPiano, type ScritturaCommessa } from "./scrittura";
 import type { Autonomia } from "../../../shared/silvio-commessa/autonomia.ts";
 import { BUCKET_DOCUMENTI_COMMESSA } from "./leggiDocumento";
@@ -39,6 +41,8 @@ export interface FonteCaricata {
   dimensione?: number | null;
   /** L'etichetta della fonte nel piano («Contratto.pdf»). */
   fonte?: string | null;
+  /** Che documento è (TipoFonte), riconosciuto leggendolo: con il nome decide chi lo può leggere. */
+  tipo?: string | null;
 }
 
 export interface Bozza {
@@ -339,7 +343,7 @@ export async function allegaFonti(
   orderId: string,
   db: ClientBozze = clientVero,
 ): Promise<{ allegati: number; nonRiusciti: { nome: string; motivo: string }[] }> {
-  const copiati: { path: string; nome: string; mime: string | null; dimensione: number }[] = [];
+  const copiati: { path: string; nome: string; mime: string | null; dimensione: number; ambito: AmbitoDocumento }[] = [];
   const nonRiusciti: { nome: string; motivo: string }[] = [];
   // Gli allegati delle email: il browser non li scarica, li copia la funzione.
   const remoti = (bozza.fonti ?? []).filter((f) => f?.documento && !f.path);
@@ -366,18 +370,23 @@ export async function allegaFonti(
       nonRiusciti.push({ nome: f.nome, motivo: "non si è potuto copiare tra i documenti della commessa" });
       continue;
     }
-    copiati.push({ path: destinazione, nome: f.nome, mime: f.mime ?? null, dimensione: f.dimensione ?? contenuto.byteLength });
+    copiati.push({ path: destinazione, nome: f.nome, mime: f.mime ?? null, dimensione: f.dimensione ?? contenuto.byteLength, ambito: ambitoFonte(f.nome, f.tipo) });
   }
-  if (!copiati.length) return { allegati: remotiAllegati, nonRiusciti };
-  try {
-    await chiama<number>(db, "commessa_bozza_allega", { p_bozza_id: bozza.id, p_allegati: copiati });
-  } catch (e) {
-    // Senza la riga i file copiati sarebbero orfani: si tolgono.
-    await db.storage.from(BUCKET_ALLEGATI_COMMESSA).remove(copiati.map((c) => c.path));
-    const motivo = e instanceof ErroreBozza ? e.message : messaggioErrore(e);
-    return { allegati: remotiAllegati, nonRiusciti: [...nonRiusciti, ...copiati.map((c) => ({ nome: c.nome, motivo }))] };
+  let registrati = 0;
+  // La RPC è tutto o niente. I «riservati» vanno a parte: a chi non vede i costi li rifiuta, e gli altri devono entrare.
+  for (const gruppo of [copiati.filter((c) => c.ambito !== "riservato"), copiati.filter((c) => c.ambito === "riservato")]) {
+    if (!gruppo.length) continue;
+    try {
+      await chiama<number>(db, "commessa_bozza_allega", { p_bozza_id: bozza.id, p_allegati: gruppo });
+      registrati += gruppo.length;
+    } catch (e) {
+      // Senza la riga i file copiati sarebbero orfani: si tolgono.
+      await db.storage.from(BUCKET_ALLEGATI_COMMESSA).remove(gruppo.map((c) => c.path));
+      const motivo = e instanceof ErroreBozza ? e.message : messaggioErrore(e);
+      nonRiusciti.push(...gruppo.map((c) => ({ nome: c.nome, motivo })));
+    }
   }
-  return { allegati: copiati.length + remotiAllegati, nonRiusciti };
+  return { allegati: registrati + remotiAllegati, nonRiusciti };
 }
 
 /** Gli allegati delle email letti dal popup: li copia e li registra `silvio-commessa` (modo «allega»). */
@@ -388,7 +397,7 @@ async function allegaDocumentiRemoti(
   if (!db.functions || !bozza.company_id) return tutti("non si è potuto copiare tra i documenti della commessa");
   try {
     const { data, error } = await db.functions.invoke("silvio-commessa", {
-      body: { modo: "allega", company_id: bozza.company_id, bozza_id: bozza.id, documenti: fonti.map((f) => ({ documento: f.documento, nome: f.nome })) },
+      body: { modo: "allega", company_id: bozza.company_id, bozza_id: bozza.id, documenti: fonti.map((f) => ({ documento: f.documento, nome: f.nome, tipo: f.tipo ?? null })) },
     });
     if (error) return tutti(erroreLeggibile(error, "non si è potuto copiare tra i documenti della commessa"));
     const r = (data ?? {}) as { allegati?: number; non_riusciti?: { nome: string; motivo: string }[] };

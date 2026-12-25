@@ -12,6 +12,7 @@ export const VOCE_MENU_COMPATTA = "h-8 text-[13px] [&>svg]:size-4";
 export const VOCE_MENU = "menu-voce flex items-center gap-3 rounded-lg px-3 py-1.5 text-[13px]";
 export const VOCE_MENU_ATTIVA = "menu-voce-attiva";
 /** Conteggio accanto a una voce: pieno, tondo, uguale per tutte. */
-export const VOCE_MENU_CONTEGGIO = "h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums";
-/** 240px: quanto serve ai nomi lunghi col testo a 13px (la misura di serie, 216px, è per il testo piccolo). */
-export const LARGHEZZA_MENU = { "--sidebar-width": "15rem" } as CSSProperties;
+export const VOCE_MENU_CONTEGGIO = "menu-conteggio h-5 min-w-5 justify-center rounded-full px-1.5 text-[11px] font-bold tabular-nums";
+/** 240px: quanto serve ai nomi lunghi col testo a 13px (la misura di serie, 216px, è per il testo piccolo).
+ *  64px da stretto: le icone, a 24px dal bordo, stanno in mezzo e non si spostano quando il menu si allarga. */
+export const LARGHEZZA_MENU = { "--sidebar-width": "15rem", "--sidebar-width-icon": "4rem" } as CSSProperties;

@@ -60,7 +60,7 @@ export function CampaignRecipientsDialog({ companyId, campaign, onClose }: Props
               disabled={save.isPending || (!!c.exclusion && !selected.has(c.id)) || (!selected.has(c.id) && selected.size >= 500)}
               onCheckedChange={value => setSelected(previous => { const next = new Set(previous); if (value === true) next.add(c.id); else next.delete(c.id); return next; })} />
             <span><span className="font-medium">{c.nome || t("Senza nome")}</span><span className="block text-muted-foreground">{c.telefono || t("Senza telefono")}</span>
-              {c.exclusion && <span className="block text-amber-700">{c.exclusion}</span>}</span>
+              {c.exclusion && <span className="block text-orange-700">{c.exclusion}</span>}</span>
           </label>) : <p className="p-4 text-sm text-muted-foreground">{t("Nessun contatto trovato. Prova un'altra ricerca.")}</p>}
         </div>}
       <div className="flex justify-between items-center"><Button variant="outline" disabled={!page || contacts.isFetching || save.isPending} onClick={() => setPage(p => p - 1)}>{t("Precedenti")}</Button>

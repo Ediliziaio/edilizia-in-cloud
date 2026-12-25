@@ -63,7 +63,7 @@ function ConfidenceBadge({ value }: { value: number }) {
     value >= 0.9
       ? "border-green-400 text-green-600"
       : value >= 0.7
-        ? "border-amber-400 text-amber-600"
+        ? "border-allerta-400 text-allerta-600"
         : "border-red-400 text-red-600";
   const hint =
     value >= 0.9
@@ -128,7 +128,7 @@ function rowBg(v: ComputoVoceLocal): string {
   if (!v._isIncluded) return "";
   const conf = v.confidence ?? 1;
   if (conf < 0.5) return "bg-red-50/60 dark:bg-red-950/10";
-  if (conf < 0.75) return "bg-amber-50/40 dark:bg-amber-950/10";
+  if (conf < 0.75) return "bg-allerta-50/40 dark:bg-allerta-950/10";
   return "";
 }
 
@@ -281,7 +281,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
       <div className="rounded-lg border bg-slate-50/70 p-3 space-y-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-2">
-            <div className={`mt-0.5 rounded-md p-1.5 ${reviewSummary.hasBlockingIssues ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>
+            <div className={`mt-0.5 rounded-md p-1.5 ${reviewSummary.hasBlockingIssues ? "bg-allerta-100 text-allerta-700" : "bg-emerald-100 text-emerald-700"}`}>
               {reviewSummary.hasBlockingIssues ? <AlertTriangle className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
             </div>
             <div>
@@ -343,7 +343,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
             </Button>
           ))}
           {reviewSummary.zeroPriceCount > 0 && (
-            <Badge variant="outline" className="ml-auto border-amber-300 bg-amber-50 text-amber-700">{t("{zeroPriceCount} prezzi a zero", { zeroPriceCount: String(reviewSummary.zeroPriceCount ?? "") })}</Badge>
+            <Badge variant="outline" className="ml-auto border-allerta-300 bg-allerta-50 text-allerta-700">{t("{zeroPriceCount} prezzi a zero", { zeroPriceCount: String(reviewSummary.zeroPriceCount ?? "") })}</Badge>
           )}
           {reviewSummary.zeroQuantityCount > 0 && (
             <Badge variant="outline" className="border-rose-300 bg-rose-50 text-rose-700">{t("{zeroQuantityCount} quantità da correggere", { zeroQuantityCount: String(reviewSummary.zeroQuantityCount ?? "") })}</Badge>
@@ -381,7 +381,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
               </Badge>
             ) : null}
             {matchStats.unmatched > 0 ? (
-              <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50">{t("{unmatched} da abbinare", { unmatched: String(matchStats.unmatched ?? "") })}</Badge>
+              <Badge variant="outline" className="border-allerta-300 text-allerta-700 bg-allerta-50">{t("{unmatched} da abbinare", { unmatched: String(matchStats.unmatched ?? "") })}</Badge>
             ) : null}
           </div>
         ) : null}
@@ -541,7 +541,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
                                 className={`rounded px-1 py-0.5 text-[9px] ${
                                   issue.type === "blocking"
                                     ? "bg-rose-50 text-rose-700"
-                                    : "bg-amber-50 text-amber-700"
+                                    : "bg-allerta-50 text-allerta-700"
                                 }`}
                                 title={issue.message}
                               >
@@ -597,7 +597,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
                             <div className="grid w-full grid-cols-2 gap-1">
                               <button
                                 type="button"
-                                className="min-w-0 truncate rounded border border-amber-300 bg-amber-50 px-1 py-0.5 text-[10px] text-amber-700 hover:bg-amber-100"
+                                className="min-w-0 truncate rounded border border-allerta-300 bg-allerta-50 px-1 py-0.5 text-[10px] text-allerta-700 hover:bg-allerta-100"
                                 onClick={() => onMatchClick?.(v.id, v.descrizione_breve)}
                                 aria-label={t("Abbina prodotto dal listino: {descrizione_breve}", { descrizione_breve: String(v.descrizione_breve ?? "") })}
                                 disabled={!onMatchClick}

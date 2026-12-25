@@ -80,12 +80,12 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
   if (!canEditOrders) return null;
   const esito = prova?.esito;
   /** La scelta che decide tutto sta per prima: un foglio di soli trasporti è un altro documento. */
-  const tipo = <TipoRapportino rendiconto trasporti tipo={trasporti ? "trasporti" : "lavori"}
+  const tipo = <TipoRapportino riquadri rendiconto trasporti tipo={trasporti ? "trasporti" : "lavori"}
     onChange={(v) => setTrasporti(v === "trasporti")} />;
   const scelta = (
     <div className="space-y-1.5">
       <Label>{t("Commessa")}</Label>
-      <CommessaCombobox value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} className="w-full" />
+      <CommessaCombobox obbligatoria conDettagli value={commessa} onChange={setCommessa} nessunaLabel={t("Scegli la commessa")} ariaLabel={t("Scegli la commessa")} className="w-full" />
     </div>
   );
 

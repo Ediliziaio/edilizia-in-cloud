@@ -375,7 +375,7 @@ export function ContactListsView({ onApplyDynamic }: { onApplyDynamic?: (filters
           { label: t("Automatiche"), valore: listeAutomatiche, tono: "text-[color:var(--blu)]" },
         ]} />
       ) : (
-        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={List}>
+        <OperationalSummary label={t("Riepilogo")} title={t("Riepilogo")} icon={List}>
           <OperationalSummaryMetric label={t("Liste")} value={lists.length} tone="blue" icon={List} isLoading={isLoading} />
           <OperationalSummaryMetric label={t("Automatiche")} hint={t("Si aggiorna da sola")} value={listeAutomatiche} tone="blue" icon={RefreshCw} isLoading={isLoading} />
         </OperationalSummary>

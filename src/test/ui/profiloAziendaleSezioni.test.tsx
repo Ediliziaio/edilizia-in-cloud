@@ -162,8 +162,8 @@ describe("Profilo aziendale: indice, àncore e «Salva» in vista", () => {
 
   it("«Salva dati aziendali» sta nella barra che resta in vista, insieme all'indice, e salva davvero", async () => {
     apri(); await caricata();
-    const barra = screen.getByRole("navigation", { name: "Sezioni del profilo aziendale" }).parentElement as HTMLElement;
-    expect(barra.className).toContain("sticky");
+    const barra = screen.getByRole("navigation", { name: "Sezioni del profilo aziendale" }).closest(".eic-barra-fissa") as HTMLElement;
+    expect(barra).not.toBeNull();
     const salva = within(barra).getByRole("button", { name: "Salva dati aziendali" });
     expect(salva).toBeDisabled();
     expect(within(barra).getByRole("status")).toHaveTextContent("Nessuna modifica da salvare");

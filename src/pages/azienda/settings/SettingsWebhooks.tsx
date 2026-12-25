@@ -289,7 +289,7 @@ function WebhookFormDialog({
               {t("Se la imposti, ogni avviso porta una firma (intestazione X-Webhook-Signature) con cui l'altro programma controlla che arriva da noi.")}
               {webhook ? ` ${t("La chiave salvata non si vede più.")}` : ""}
             </p>
-            {secret && <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{t("Copiala adesso nell'altro programma: dopo il salvataggio non si vede più.")}</p>}
+            {secret && <p className="text-xs font-medium text-orange-700 dark:text-orange-400">{t("Copiala adesso nell'altro programma: dopo il salvataggio non si vede più.")}</p>}
           </div>
 
           <Separator />
@@ -465,7 +465,7 @@ function DeliveriesSheet({
               <p className={cn(
                 "text-lg font-bold tabular-nums",
                 stats.successRate != null && stats.successRate >= 95 ? "text-emerald-600"
-                : stats.successRate != null && stats.successRate >= 80 ? "text-amber-600"
+                : stats.successRate != null && stats.successRate >= 80 ? "text-orange-600"
                 : "text-destructive"
               )}>
                 {stats.successRate != null ? `${stats.successRate}%` : "—"}
@@ -690,17 +690,17 @@ export default function SettingsWebhooks() {
   const activeCount = webhooks.filter((w) => w.is_active).length;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <section className="space-y-4" aria-labelledby="webhook-in-uscita">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 max-w-2xl">
+        <div className="min-w-0">
           <h2 id="webhook-in-uscita" className="text-lg font-semibold">{t("Avvisa un altro programma")}</h2>
           <p className="text-sm text-muted-foreground">
             {t("Quando qui succede qualcosa (un contatto nuovo, una commessa conclusa, un pagamento) il gestionale lo comunica da solo all'indirizzo che scegli.")}
             {webhooks.length > 0 && <> <span className="whitespace-nowrap font-medium text-foreground">{t("Attivi: {n} su {tot}", { n: activeCount, tot: webhooks.length })}</span></>}
           </p>
         </div>
-        <NuovoInTestata dati={{ etichetta: t("Crea Webhook"), onClick: openCreate, disabled: !canManageWebhooks || isLoading || isError }}>
+        <NuovoInTestata sempre dati={{ etichetta: t("Crea Webhook"), onClick: openCreate, disabled: !canManageWebhooks || isLoading || isError }}>
           <Button onClick={openCreate} className="h-9 shrink-0 self-start" size="sm" disabled={!canManageWebhooks || isLoading || isError}>
             <Plus className="h-4 w-4 mr-2" />{t("Crea Webhook")}
           </Button>
@@ -728,7 +728,7 @@ export default function SettingsWebhooks() {
             <p className="text-muted-foreground text-sm mb-4 text-center max-w-md">
               {t("Crea un webhook e scegli gli eventi da inviare automaticamente al tuo servizio.")}
             </p>
-            <Button onClick={openCreate} disabled={!canManageWebhooks}><Plus className="h-4 w-4 mr-2" />{t("Crea il primo webhook")}</Button>
+            <Button variant="outline" onClick={openCreate} disabled={!canManageWebhooks}><Plus className="h-4 w-4 mr-2" />{t("Crea il primo webhook")}</Button>
           </CardContent>
         </Card>
       ) : (
@@ -765,7 +765,7 @@ export default function SettingsWebhooks() {
                             <Badge variant="outline" className="text-[10px] text-muted-foreground">{t("In pausa")}</Badge>
                           )}
                           {hasFailures && (
-                            <Badge variant="outline" className="text-[10px] border-amber-300 text-amber-700 bg-amber-50">{t("{n} errori", { n: String(w.consecutive_failures ?? "") })}</Badge>
+                            <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-700 bg-orange-50">{t("{n} errori", { n: String(w.consecutive_failures ?? "") })}</Badge>
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground truncate font-mono">{w.url}</p>

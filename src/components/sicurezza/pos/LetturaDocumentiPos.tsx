@@ -255,13 +255,13 @@ function Risultati({ companyId, posId, psc, lettura, onInserisci, nuova, chiudi 
     <div className="min-h-0 space-y-4 overflow-y-auto border-y px-4 py-4 sm:px-6">
       <Documenti lettura={lettura} />
       {!!lettura.avvisi.length && <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">{lettura.avvisi.map(a => <li key={a}>{a}</li>)}</ul>}
-      {lettura.fonti.psc && !pscAllineato && <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+      {lettura.fonti.psc && !pscAllineato && <p className="rounded-md border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-2 text-xs text-orange-800 dark:text-orange-300">
         {t("Il PSC del POS non è più quello letto: le indicazioni di emergenza non si possono inserire. Avvia una nuova lettura.")}
       </p>}
 
       {!!risultato.conflitti.length && <section aria-label={t("Decisioni da prendere")} className="space-y-2">
         <h3 className="text-sm font-semibold">{t("Decisioni da prendere")}</h3>
-        {risultato.conflitti.map(c => <fieldset key={c.campo} className="space-y-2 rounded-lg border border-amber-300 p-3">
+        {risultato.conflitti.map(c => <fieldset key={c.campo} className="space-y-2 rounded-lg border border-orange-300 dark:border-orange-500/30 p-3">
           <legend className="px-1 text-sm font-medium">{t("{valore}: PSC e contratto non coincidono", { valore: t(CAMPI_LETTORE[c.campo]) })}</legend>
           {c.descrizione && <p className="text-xs text-muted-foreground">{c.descrizione}</p>}
           <RadioGroup value={decisioni[c.campo] ?? ""} onValueChange={v => scegli(c.campo, v as SceltaConflitto)} aria-label={t("Quale indicazione vale per {valore}", { valore: t(CAMPI_LETTORE[c.campo]) })}>

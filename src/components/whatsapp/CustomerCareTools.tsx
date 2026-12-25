@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { replies, type Topic } from "../../../shared/whatsapp/customerCare";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   care,
   field,
@@ -24,7 +25,7 @@ const changes: Record<string, string> = {
 };
 const categories = Object.keys(replies).map((v) => (
   <option key={v} value={v}>
-    {v}
+    {v[0].toUpperCase() + v.slice(1)}
   </option>
 ));
 export function CaseTools({
@@ -38,6 +39,7 @@ export function CaseTools({
   admin: boolean;
   refresh: () => unknown;
 }) {
+  const confirm = useConfirm();
   const ref = { ticket: row.ticket, last: row.last_id };
   const [order, setOrder] = useState(""),
     [call, setCall] = useState(""),
@@ -72,10 +74,10 @@ export function CaseTools({
   });
   const c = context.data;
   return (
-    <div className="rounded-lg border p-3 space-y-4">
+    <div className="space-y-4 border-t pt-3">
       <div className="flex flex-wrap gap-2 items-end">
         <label>
-          Categoria del ticket
+          Argomento
           <select
             className={field}
             value={topic}
@@ -89,7 +91,7 @@ export function CaseTools({
           disabled={save.isPending || topic === row.subject}
           onClick={() => save.mutate({ op: "correct", args: { topic } })}
         >
-          Correggi categoria
+          Correggi argomento
         </button>
       </div>
       {history.isError && (
@@ -192,11 +194,13 @@ export function CaseTools({
                 <button
                   className={action}
                   disabled={save.isPending || (!call && !order)}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
-                      window.confirm(
-                        "Hai verificato cliente e pratica? Il collegamento sarà annotato senza unire o chiudere ticket.",
-                      )
+                      await confirm({
+                        title: "Hai verificato cliente e pratica?",
+                        description: "Il collegamento viene annotato: nessuna richiesta viene unita o chiusa.",
+                        confirmLabel: "Registra collegamento",
+                      })
                     )
                       save.mutate({
                         op: "link",
@@ -264,15 +268,13 @@ export function CaseTools({
                           className={action}
                           key={slot}
                           disabled={save.isPending}
-                          onClick={() => {
+                          onClick={async () => {
                             if (
-                              window.confirm(
-                                "Salvare la preferenza per " +
-                                  day +
-                                  " alle " +
-                                  slot +
-                                  " senza prenotare?",
-                              )
+                              await confirm({
+                                title: `Salvare la preferenza per il ${day.split("-").reverse().join("/")} alle ${slot}?`,
+                                description: "Resta un appunto: non prenota e non avvisa il cliente.",
+                                confirmLabel: "Salva preferenza",
+                              })
                             )
                               save.mutate({
                                 op: "preference",
@@ -308,6 +310,7 @@ export function CaseTools({
   );
 }
 export function Library({ line, admin }: { line: string; admin: boolean }) {
+  const confirm = useConfirm();
   const [show, setShow] = useState(false),
     [filter, setFilter] = useState("");
   const q = useQuery({
@@ -324,9 +327,9 @@ export function Library({ line, admin }: { line: string; admin: boolean }) {
   return (
     <details
       onToggle={(e) => setShow(e.currentTarget.open)}
-      className="border-t pt-3"
+      className="p-3"
     >
-      <summary className="font-semibold cursor-pointer py-3">
+      <summary className="cursor-pointer py-1 font-semibold">
         Risposte dell’ufficio · solo uso manuale
       </summary>
       <p>
@@ -432,8 +435,8 @@ export function Library({ line, admin }: { line: string; admin: boolean }) {
                 <button
                   className={action}
                   disabled={save.isPending}
-                  onClick={() => {
-                    if (window.confirm("Ritirare questa versione?"))
+                  onClick={async () => {
+                    if (await confirm({ title: "Ritirare questa risposta?", description: "Nessuno potrà più usarla.", confirmLabel: "Ritira", variant: "destructive" }))
                       save.mutate({ op: "retire", args: { id: a.id } });
                   }}
                 >

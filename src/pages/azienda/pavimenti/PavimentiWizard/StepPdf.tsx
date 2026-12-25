@@ -140,7 +140,8 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
     {
       ok: !!(progetto.cantiere_indirizzo || progetto.cantiere_citta),
       label: t("Indirizzo dei lavori"),
-      hint: !(progetto.cantiere_indirizzo || progetto.cantiere_citta) ? t("Aggiungilo nello step Cliente") : undefined,
+      hint: !(progetto.cantiere_indirizzo || progetto.cantiere_citta) ? t("Facoltativo: se resta vuoto, nel PDF non esce.") : undefined,
+      opzionale: true,
     },
     {
       ok: !computoVuoto,
@@ -155,7 +156,8 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
     {
       ok: haPresentazioneImpresa,
       label: t("Presentazione impresa (chi siamo / USP)"),
-      hint: haPresentazioneImpresa ? undefined : t("Configurala nel template per un PDF più convincente"),
+      hint: haPresentazioneImpresa ? undefined : t("Facoltativo"),
+      opzionale: true,
     },
     {
       ok: media.length > 0,
@@ -164,11 +166,10 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
       opzionale: true,
     },
   ];
-  const erroriCount = checks.filter((c) => !c.ok).length;
+  const erroriCount = checks.filter((c) => !c.ok && !c.opzionale).length;
   // Telefono: al posto della checklist, una riga con quello che manca davvero.
   const mancano: { etichetta: string; passo: PassoDaCompletare }[] = [];
   if (!(progetto.cliente_nome || progetto.cliente_cognome)) mancano.push({ etichetta: "cliente", passo: "cliente" });
-  if (!(progetto.cantiere_indirizzo || progetto.cantiere_citta)) mancano.push({ etichetta: "indirizzo dei lavori", passo: "cliente" });
   if (computoVuoto) mancano.push({ etichetta: "voci del computo", passo: "computo" });
   else if (totali.totale <= 0) mancano.push({ etichetta: "prezzi del computo", passo: "computo" });
 
@@ -291,8 +292,8 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
       </Card>
 
       {isMobile && mancano.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+        <div className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-500" />
           <p>
             {t("Da completare:")}{" "}
             {mancano.map((m, i) => (
@@ -375,7 +376,7 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
       )}
 
       {/* Checklist */}
-      <Card className={cn(computoVuoto ? "border-amber-200" : "", "max-md:hidden")}>
+      <Card className={cn(computoVuoto ? "border-orange-200" : "", "max-md:hidden")}>
         <CardContent className="space-y-2 p-4">
           <div className="flex items-center gap-2">
             <Check className="h-4 w-4 text-orange-600" />
@@ -387,12 +388,12 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
                 {c.ok ? (
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 ) : c.opzionale ? (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-400" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                 ) : (
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
                 )}
                 <div className="flex-1">
-                  <span className={c.ok ? "text-foreground" : c.opzionale ? "text-muted-foreground" : "font-medium text-amber-700"}>{c.label}</span>
+                  <span className={c.ok ? "text-foreground" : c.opzionale ? "text-muted-foreground" : "font-medium text-orange-700"}>{c.label}</span>
                   {c.hint && <span className="ml-1 text-muted-foreground">— {c.hint}</span>}
                 </div>
               </div>
@@ -414,11 +415,11 @@ export default function StepPdf({ progetto, computo, media, onIndietro, onVaiAlP
 
           {computoVuoto ? (
             // AVVISO CHIARO — mai disabilitazione silenziosa.
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-              <div className="flex-1 text-[11px] text-amber-800">
+            <div className="flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
+              <div className="flex-1 text-[11px] text-orange-800">
                 <p className="font-medium">{t("Il computo è vuoto: non c'è ancora nulla da mettere nel preventivo.")}</p>
-                <p className="text-amber-700/80">{t("Torna allo step Computo e aggiungi almeno una voce per generare il PDF.")}</p>
+                <p className="text-orange-700/80">{t("Torna allo step Computo e aggiungi almeno una voce per generare il PDF.")}</p>
               </div>
             </div>
           ) : (

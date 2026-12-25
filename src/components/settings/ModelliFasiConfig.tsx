@@ -70,7 +70,7 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
         id="modelli"
         titolo={t("Modelli di fasi")}
         descrizione={t("Li trovi nella commessa, in Lavorazioni → Aggiungi fasi. Cambiare un modello non tocca le commesse già avviate.")}
-        azione={puoAgire ? <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaVuota()) }}>
+        azione={puoAgire ? <NuovoInTestata sempre dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaVuota()) }}>
           <Button size="sm" onClick={() => setBozza(bozzaVuota())}><Plus className="mr-1 h-4 w-4" />{t("Nuovo modello")}</Button>
         </NuovoInTestata> : undefined}
         evidenziata={evidenziata}

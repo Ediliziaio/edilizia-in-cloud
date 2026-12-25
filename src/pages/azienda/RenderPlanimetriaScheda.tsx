@@ -337,11 +337,10 @@ export default function RenderPlanimetriaScheda() {
             {storico && puoRipristinare && <Button size="sm" variant={confermaRipristino ? "default" : "outline"} className="gap-2" disabled={ripristino.isPending}
               onClick={() => void ripristina()}><History className="h-4 w-4"/>{confermaRipristino ? t("Conferma: torna alla versione {n}", { n: data.versione.numero }) : t("Ripristina questa versione")}</Button>}
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><Download className="h-4 w-4"/>{t("Esporta")}</Button>
-            {puoChat && <Button size="sm" className="gap-2 bg-blue-700 text-white hover:bg-blue-800" onClick={()=>chatAperta ? chiudiSilvio() : apriSilvio()} aria-pressed={chatAperta}><Sparkles className="h-4 w-4"/>{t("Chiedi a Silvio")}</Button>}
-            <DropdownMenu>
+            {puoChat && <Button size="sm" variant={chatAperta ? "secondary" : "outline"} className="gap-2" onClick={()=>chatAperta ? chiudiSilvio() : apriSilvio()} aria-pressed={chatAperta}><Sparkles className="h-4 w-4"/>{t("Chiedi a Silvio")}</Button>}
+            {(!sola || (permessi.canViewSopralluoghi && data.riga.survey_id) || (permessi.canViewOrders && data.riga.order_id)) && <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni della planimetria")}><Ellipsis className="h-5 w-5"/></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={()=>primaDi("3d",()=>setProspetti(true))}><Building2 className="mr-2 h-4 w-4"/>{t("Prospetti e sezioni")}</DropdownMenuItem>
                 {permessi.canViewSopralluoghi && data.riga.survey_id && <DropdownMenuItem asChild>
                   <Link to={`/azienda/sopralluoghi/${data.riga.survey_id}`}><ClipboardList className="mr-2 h-4 w-4" />{t("Apri il sopralluogo")}</Link>
                 </DropdownMenuItem>}
@@ -350,7 +349,7 @@ export default function RenderPlanimetriaScheda() {
                 </DropdownMenuItem>}
                 {!sola && <DropdownMenuItem onSelect={()=>setGestisciCollegamenti({})}>{t("Associa scheda")}</DropdownMenuItem>}
               </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu>}
           </>}
         />
         <nav className="flex gap-1 overflow-x-auto border-b" aria-label={t("Sezioni del progetto")}>
@@ -435,6 +434,7 @@ export default function RenderPlanimetriaScheda() {
         </label>}
         {scheda === "pianta" && <AccessoAbachiPianta documento={documento} livelloId={livello.id} ambito={ambitoGeometria}
           nomeContesto={`${livello.nome} · ${ambitoGeometria === "fatto" ? "Stato di fatto" : nomeAmbito}`} />}
+        {scheda === "pianta" && <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" onClick={()=>primaDi("3d",()=>setProspetti(true))}><Building2 className="size-4"/>{t("Prospetti e sezioni")}</Button>}
         {(puoRenderLocale || !storico) && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={!!bozzaInterni}>
             <ImageIcon className="size-4" />{t("Render e video")}<ChevronDown className="size-4 opacity-60" />
@@ -578,7 +578,7 @@ export default function RenderPlanimetriaScheda() {
           <MaterialiProgetto key={ambito+":"+data.versione.numero} documento={documento} ambito={ambito} planimetriaId={id} versione={data.versione.numero} solaLettura={!!sola} />
         </div>
         {!storico && <CollegamentiProgetto riga={data.riga} mappa={collegamenti.data} onAssocia={tipo=>setGestisciCollegamenti({tipo})} />}
-        {controlliDalDocumento(documento).length > 0 && <section aria-label={t("Controlli dal documento originale")} className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        {controlliDalDocumento(documento).length > 0 && <section aria-label={t("Controlli dal documento originale")} className="rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950">
           <h2 className="mb-2 font-semibold">{t("Controlli dal documento originale")}</h2>
           <ul className="list-disc space-y-1 pl-5">{controlliDalDocumento(documento).map((s,i)=><li key={i}>{s}</li>)}</ul>
         </section>}
@@ -755,7 +755,7 @@ export default function RenderPlanimetriaScheda() {
                 <img loading="lazy" src={r.result_urls![0]} alt={t("Render di {nome}", { nome: r.planimetria?.locale_nome ?? t("una stanza") })} className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-[1.02]" />
                 <div className="flex items-center gap-1.5 px-2 py-1.5 text-xs">
                   <ImageIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1"><span className="block truncate">{r.planimetria?.locale_nome ?? t("Stanza")} · {documento.livelli.find(l=>l.id===r.planimetria?.livello_id)?.nome ?? t("Piano non disponibile")}</span>{r.planimetria?.versione !== data.versione.numero ? <span className="text-[10px] text-amber-700">{t("Versione")} {r.planimetria?.versione}</span> : (r.planimetria?.materiali_ambito ?? r.planimetria?.ambito) !== ambito ? <span className="text-[10px] text-muted-foreground">{t("Altro stato della pianta")}</span> : null}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate">{r.planimetria?.locale_nome ?? t("Stanza")} · {documento.livelli.find(l=>l.id===r.planimetria?.livello_id)?.nome ?? t("Piano non disponibile")}</span>{r.planimetria?.versione !== data.versione.numero ? <span className="text-[10px] text-orange-700">{t("Versione")} {r.planimetria?.versione}</span> : (r.planimetria?.materiali_ambito ?? r.planimetria?.ambito) !== ambito ? <span className="text-[10px] text-muted-foreground">{t("Altro stato della pianta")}</span> : null}</span>
                   {r.planimetria?.partenza === "vista_3d" && <span className="ml-auto shrink-0 text-muted-foreground">{t("dal 3D")}</span>}
                 </div>
               </Link>

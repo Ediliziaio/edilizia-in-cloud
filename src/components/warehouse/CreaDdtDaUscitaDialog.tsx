@@ -89,7 +89,7 @@ function Modulo({
         uscitaId: uscita.id,
         ddtExtra: datiTrasportoDdt({ causale, porto, colli, aspetto, peso }),
       });
-      toast.success(t("DDT {numero_ddt} creato dall'uscita {numero}", { numero_ddt: String(res.numero_ddt ?? ""), numero: String(uscita.numero ?? "") }));
+      toast.success(t("Bolla {numero_ddt} creata dall'uscita {numero}", { numero_ddt: String(res.numero_ddt ?? ""), numero: String(uscita.numero ?? "") }));
       onCreato?.();
       onOpenChange(false);
       if (res.documento_id) {
@@ -97,7 +97,7 @@ function Modulo({
         else void generaPdf(res.documento_id);
       }
     } catch (e) {
-      toast.error(t("DDT non creato"), { description: messaggioErrore(e) });
+      toast.error(t("Bolla non creata"), { description: messaggioErrore(e) });
     }
   };
 
@@ -105,13 +105,13 @@ function Modulo({
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Truck className="h-5 w-5 text-muted-foreground" /> {t("DDT dell'uscita {numero}", { numero: String(uscita.numero ?? "") })}
+          <Truck className="h-5 w-5 text-muted-foreground" /> {t("Bolla dell'uscita {numero}", { numero: String(uscita.numero ?? "") })}
         </DialogTitle>
         <DialogDescription>
           {appenaRegistrata && <>{t("Uscita registrata, la giacenza è già scalata.")} </>}
-          {t("Per {destinatario}. Il DDT nasce in bozza: lo controlli nell'editor prima di emetterlo.", { destinatario: String(uscita.destinatario ?? "") })}
+          {t("Per {destinatario}. La bolla nasce in bozza: la controlli nell'editor prima di emetterla.", { destinatario: String(uscita.destinatario ?? "") })}
           {/* Chi sceglie «Più tardi» deve sapere dove ritrovarla (26/11/2026). */}
-          {appenaRegistrata && <> {t("Più tardi: Magazzino → Arrivi e uscite → Uscite, filtro «Senza DDT».")}</>}
+          {appenaRegistrata && <> {t("Più tardi: Magazzino → Arrivi e uscite → Uscite, filtro «Senza bolla».")}</>}
         </DialogDescription>
       </DialogHeader>
 
@@ -161,7 +161,7 @@ function Modulo({
         </Button>
         <Button className={cn(BOTTONE_NUOVO, "h-9 text-sm")} onClick={conferma} disabled={crea.isPending}>
           {crea.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-          {t("Crea il DDT")}
+          {t("Crea la bolla")}
         </Button>
       </DialogFooter>
     </DialogContent>

@@ -111,7 +111,7 @@ export function CategoriaMovimento({
         </span>
       )}
       {daConfermare && (
-        <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-px text-[10px] font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800">
+        <span className="shrink-0 rounded-full bg-orange-50 px-1.5 py-px text-[10px] font-medium text-orange-800 ring-1 ring-inset ring-orange-200 dark:bg-orange-950 dark:text-orange-200 dark:ring-orange-800">
           {t("da confermare")}
         </span>
       )}

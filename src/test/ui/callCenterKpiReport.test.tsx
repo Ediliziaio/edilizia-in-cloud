@@ -50,40 +50,39 @@ const fermo = operatore({ operatore_id: "c", nome_operatore: "Carla Ferma", lead
 
 /** La scheda che contiene un titolo. */
 function scheda(titolo: string) {
-  return screen.getByText(titolo).closest("div.rounded-lg, div[class*='shadow-sm']") as HTMLElement;
+  return screen.getByText(titolo).closest(".dato") as HTMLElement;
 }
 
 describe("callCenterKpi a schermo: schede del report", () => {
   it("senza appuntamenti lo show-up è «—», senza rosso", () => {
     render(<CallCenterKPISection kpi={fermo} isLoading={false} />);
-    const showUp = scheda("Show-Up Rate");
+    const showUp = scheda("Si sono presentati");
     expect(within(showUp).getByText("—")).toBeInTheDocument();
     expect(within(showUp).queryByText("0%")).toBeNull();
-    expect(showUp.className).not.toContain("red");
-    expect(showUp.className).toContain("blue");
+    expect(showUp).not.toHaveAttribute("data-tono");
 
-    const contatto = scheda("Contatto sui lead lavorati");
+    const contatto = scheda("Hanno risposto");
     expect(within(contatto).getByText("—")).toBeInTheDocument();
-    expect(contatto.className).not.toContain("red");
+    expect(contatto).not.toHaveAttribute("data-tono");
 
     // Zero lavorati su 5 assegnati è uno zero vero: resta rosso.
-    const lavorati = scheda("Lead Lavorati");
+    const lavorati = scheda("Contatti chiamati");
     expect(within(lavorati).getByText("0%")).toBeInTheDocument();
-    expect(lavorati.className).toContain("red");
+    expect(lavorati).toHaveAttribute("data-tono", "urgente");
   });
 
-  it("il contatto dice su cosa è calcolato e dà anche quello sui lead", () => {
+  it("chi ha risposto dice su cosa è calcolato", () => {
     render(<CallCenterKPISection kpi={anna} isLoading={false} />);
-    const contatto = scheda("Contatto sui lead lavorati");
+    const contatto = scheda("Hanno risposto");
     expect(within(contatto).getByText("50%")).toBeInTheDocument();
-    expect(within(contatto).getByText(/90 contattati su 180 lavorati · 45% dei lead assegnati/)).toBeInTheDocument();
+    expect(within(contatto).getByText("90 su 180 chiamati")).toBeInTheDocument();
     expect(screen.queryByText("Tasso di Contatto")).toBeNull();
   });
 
   it("le schede del team mostrano i tassi sui totali", () => {
     render(<CallCenterKPISection kpi={aggregaKpiTeam([anna, bruno])} isLoading={false} />);
-    expect(within(scheda("Show-Up Rate")).getByText("75%")).toBeInTheDocument(); // 24 su 32, non (80+0)/2
-    expect(within(scheda("Contatto sui lead lavorati")).getByText("50,5%")).toBeInTheDocument();
+    expect(within(scheda("Si sono presentati")).getByText("75%")).toBeInTheDocument(); // 24 su 32, non (80+0)/2
+    expect(within(scheda("Hanno risposto")).getByText("50,5%")).toBeInTheDocument();
   });
 });
 
@@ -93,7 +92,7 @@ describe("callCenterKpi a schermo: classifica operatori", () => {
     const team = screen.getByText("Totale team").closest("tr") as HTMLElement;
     const celle = within(team).getAllByRole("cell").map((c) => c.textContent);
     expect(celle[2]).toBe("209"); // lead sommati
-    expect(celle[4]).toBe("50.5%"); // 92 contattati su 182 lavorati; la media dei tassi darebbe 75%
+    expect(celle[4]).toBe("50,5%"); // 92 contattati su 182 lavorati; la media dei tassi darebbe 75%
     expect(celle[10]).toBe("75%"); // show-up 24 su 32
     expect(screen.queryByText("Media Team")).toBeNull();
 
@@ -136,7 +135,7 @@ describe("callCenterKpi a schermo: insight, trend e campagne", () => {
     const testo = container.textContent ?? "";
     expect(testo).not.toContain("(0%)"); // «Lead chiamati 0 (0%)» senza lead era falso
     expect(testo).not.toContain("0 min");
-    expect(testo).toContain("Speed to lead—");
-    expect(testo).toContain("% App. su lead—");
+    expect(testo).toContain("Tempo alla prima chiamata —");
+    expect(testo).toContain("% appuntamenti —");
   });
 });

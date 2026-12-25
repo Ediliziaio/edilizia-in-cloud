@@ -62,6 +62,6 @@ export async function confermaConsegneFattura(ddtIds: string[], _db?: unknown): 
   return {
     confermate: 0,
     righe: 0,
-    saltate: [...new Set(ddtIds)].map(numero => ({ numero, motivo: "apri il DDT e verifica le righe prima di confermare la ricezione" })),
+    saltate: [...new Set(ddtIds)].map(numero => ({ numero, motivo: "apri la bolla e verifica le righe prima di confermare la ricezione" })),
   };
 }

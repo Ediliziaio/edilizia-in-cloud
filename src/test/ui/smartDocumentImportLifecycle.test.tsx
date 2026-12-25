@@ -77,6 +77,12 @@ it("il 409 del server richiede riconciliazione e non propone Riprova la lettura"
   expect(await screen.findByText(/L'invio è già stato avviato/)).toBeInTheDocument();
   expect(screen.queryByRole("button", {name: "Riprova la lettura"})).not.toBeInTheDocument();
   expect(mocks.invoke).toHaveBeenCalledTimes(1);
+  expect(mocks.invoke.mock.calls[0][1].body).not.toHaveProperty("ripeti_esito_incerto");
+  // Ripetere si può, ma lo decide la persona sapendo che può costare di nuovo.
+  expect(screen.getByText(/potresti consumare credito AI due volte/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name: "Ripeti comunque la lettura"}));
+  await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+  expect(mocks.invoke.mock.calls[1][1].body.ripeti_esito_incerto).toBe(true);
 });
 
 const segmenti = {

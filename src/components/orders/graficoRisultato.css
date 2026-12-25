@@ -65,7 +65,8 @@ button.ce-barra:focus-visible {outline:2px solid #2563eb}
   .dark .ce-documenti {--ce-subtle:#a8b7cc}
 }
 
-.ce-foglio {max-height:72dvh;scroll-padding-top:52px;isolation:isolate}
+/* Le voci chiuse ci stanno tutte: si scorre dentro solo quando se ne aprono. */
+.ce-foglio {max-height:max(72dvh,52rem);scroll-padding-top:52px;isolation:isolate}
 /* Sopra le intestazioni fisse (z-10) delle tabelle che si aprono dentro le righe. */
 .ce-foglio>table>thead {position:sticky;top:0;z-index:20;background:var(--ce-paper,#fff)}
 .ce-foglio>table>thead th:first-child,.ce-foglio>table>tbody>tr>th:first-child:not([colspan]){
@@ -79,7 +80,7 @@ button.ce-barra:focus-visible {outline:2px solid #2563eb}
 .ce-scarto-riga {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px 6px;max-width:100%;white-space:normal;overflow-wrap:anywhere;color:var(--ce-subtle,#526784);font-size:11px}
 .ce-scarto-barra{flex:0 1 32%;min-width:0;max-width:44px;height:4px;border-radius:4px;background:#94a3b833}
 .ce-scarto-barra i{display:block;height:100%;border-radius:4px}
-.dark .ce-foglio{--ce-paper:#101826;--ce-head:#1c293e;--ce-subtle:#b9c9de}
+.dark .ce-foglio{--ce-paper:hsl(var(--card));--ce-head:hsl(var(--muted));--ce-subtle:#b9c9de}
 /* 860 e non 940 (22/12/2026): a 1280 il foglio ne ha 890 e «Δ budget» restava tagliato a destra. */
 @media(min-width:768px){.ce-foglio>table{min-width:860px}}
 

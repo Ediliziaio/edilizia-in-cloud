@@ -269,7 +269,7 @@ export default function PlanDetail() {
       ]}>
       <NumeriPagina titolo="Piano" icona={Package} numeri={[
         { nome: "Stato", valore: plan.is_active ? "Attivo" : "Disattivo", tono: plan.is_active ? "buono" : undefined },
-        { nome: "Aziende", valore: companyCount ?? 0 },
+        { nome: "Aziende", valore: companyCount ?? "—", spiega: companyCount == null ? "Dato non disponibile: la lettura non è riuscita o è in corso" : "Aziende che hanno questo piano adesso", to: "/admin/aziende" },
         { nome: "Al mese", valore: plan.price_monthly === 0 ? "Gratis" : formatCurrency(plan.price_monthly) },
         { nome: "All'anno", valore: formatCurrency(plan.price_yearly) },
         { nome: "Prova", valore: (plan.trial_days ?? 0) === 0 ? "Illimitata" : `${plan.trial_days} giorni` },
@@ -291,10 +291,10 @@ export default function PlanDetail() {
       <Card><CardContent className="p-3">
         <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
           <dt className="text-muted-foreground">Descrizione</dt><dd>{plan.description || "Nessuna descrizione"}</dd>
-          <dt className="text-muted-foreground">Slug</dt><dd>{plan.slug}</dd>
+          <dt className="text-muted-foreground">Codice interno</dt><dd>{plan.slug}</dd>
           <dt className="text-muted-foreground">Moduli inclusi</dt>
           <dd>{includedModules.length === 0
-            ? "Nessun modulo core incluso: il gestionale operativo è nascosto al cliente. Il piano vive di CRM/Marketing e delle funzioni qui sotto."
+            ? "Nessuno: il gestionale operativo è nascosto al cliente. Il piano dà vendite, marketing e le funzioni qui sotto."
             : ALL_MODULES.filter((mod) => includedModules.includes(mod.key)).map((mod) => mod.label).join(", ")}</dd>
           {includedModules.length > 0 && esclusi.length > 0 && <><dt className="text-muted-foreground">Moduli esclusi</dt><dd className="text-muted-foreground">{esclusi.map((mod) => mod.label).join(", ")}</dd></>}
           {planFeatures.length > 0 && <><dt className="text-muted-foreground" title="Caratteristiche mostrate nella pagina prezzi">Nella pagina prezzi</dt><dd><ul className="grid list-inside list-disc gap-x-4 sm:grid-cols-2 xl:grid-cols-3">{planFeatures.map((f, i) => <li key={i}>{f}</li>)}</ul></dd></>}
@@ -312,8 +312,8 @@ export default function PlanDetail() {
       {features.length > 0 && (
         <Card className="overflow-hidden"><CardContent className="p-0">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2">
-            <h2 className="text-sm font-semibold" title="Lista derivata dall'array plans_included su platform_feature_flags. La tabella sopra è la sorgente autoritativa; questa serve solo per riferimento.">
-              Funzioni dal vecchio elenco <span className="font-normal text-muted-foreground">· plans_included, solo per riferimento: vale la tabella sopra</span>
+            <h2 className="text-sm font-semibold" title="Vale la tabella sopra: questo elenco resta solo come riferimento">
+              Funzioni dal vecchio elenco <span className="font-normal text-muted-foreground">· solo per riferimento: vale la tabella sopra</span>
             </h2>
             <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate(`/admin/feature-flags`)}>Catalogo</Button>
           </div>
@@ -324,7 +324,7 @@ export default function PlanDetail() {
             <TableBody>
               {features.map((f) => (
                 <TableRow key={f.id} className="whitespace-nowrap">
-                  <TableCell className="max-w-64 truncate font-medium" title={f.name}>{f.name}{f.is_beta && <span className="font-normal text-orange-700 dark:text-orange-300"> · beta</span>}</TableCell>
+                  <TableCell className="max-w-64 truncate font-medium" title={f.name}>{f.name}{f.is_beta && <span className="font-normal text-orange-700 dark:text-orange-300"> · in prova</span>}</TableCell>
                   <TableCell className="max-w-56 truncate text-muted-foreground" title={f.key}>{f.key}</TableCell>
                   <TableCell className="max-w-[30rem] truncate text-muted-foreground" title={f.description ?? undefined}>{f.description || "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{f.price_per_month != null ? formatCurrency(f.price_per_month) : "—"}</TableCell>
@@ -341,7 +341,8 @@ export default function PlanDetail() {
             <AlertDialogTitle>Disattivare il piano «{plan.name}»?</AlertDialogTitle>
             <AlertDialogDescription>
               Non si potrà più scegliere per le aziende nuove né per i cambi di piano.
-              {(companyCount ?? 0) > 0
+              {companyCount == null ? " Quante aziende lo usano non è stato letto: chi ce l'ha resta su questo piano finché non lo sposti."
+                : companyCount > 0
                 ? ` Le ${companyCount} aziende che lo usano oggi restano su questo piano finché non le sposti.`
                 : " Nessuna azienda lo usa oggi."}
             </AlertDialogDescription>
@@ -360,8 +361,8 @@ export default function PlanDetail() {
           <AlertDialogHeader>
             <AlertDialogTitle>Duplicare il piano "{plan.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              Sarà creata una copia disattiva con slug univoco e le stesse funzionalità. Potrai
-              rinominarla e modificarla prima di attivarla. Gli ID Stripe non vengono copiati.
+              Sarà creata una copia disattiva con le stesse funzioni. Potrai
+              rinominarla e modificarla prima di attivarla. Il collegamento a Stripe non si copia.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

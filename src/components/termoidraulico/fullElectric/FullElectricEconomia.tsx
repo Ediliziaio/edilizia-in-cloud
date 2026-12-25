@@ -143,7 +143,7 @@ export function FullElectricEconomia({ dati, onChange, prezzoIvaInclusa, ivaPct 
             {tr("Con questi numeri: {autoconsumo} dal tetto, {dallaRete} dalla rete, {immessa} venduti. Bolletta di domani {domani} contro {oggi} di oggi.", { autoconsumo: kwh(r.energia.autoconsumo), dallaRete: kwh(r.energia.dallaRete), immessa: kwh(r.energia.immessa), domani: euro(r.bollette.domani.totale), oggi: euro(r.bollette.oggi.totale) })}
           </p>
           {senzaProduzione || oltreIConsumi ? (
-            <p className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-900">
+            <p className="flex items-start gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-2 text-[11px] text-orange-900">
               <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {senzaProduzione
                 ? tr("C'è il fotovoltaico ma la produzione è a zero: il PDF mostrerebbe un tetto che non produce.")

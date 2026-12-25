@@ -36,7 +36,7 @@ import type { OrderControlCheck } from "@/lib/orders/controlWorkflow";
 import { CostiSostenuti } from "./CostiSostenuti";
 import { OrdiniTardivi } from "./OrdiniTardivi";
 import { oltreFine, verificheMargine } from "@/lib/orders/verificheMargine";
-import { formatCurrency, percentualeSincera } from "@/lib/formatters";
+import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { AvvisiStruttura } from "@/components/costi/MesiStruttura";
@@ -94,7 +94,6 @@ interface OrderEconomicsSummaryProps {
 }
 
 /** Percentuale it-IT a 1 decimale: 36,1 (virgola, non punto). */
-const pct1 = percentualeSincera;
 
 export function OrderEconomicsSummary({
   aperturaConto,
@@ -411,6 +410,9 @@ export function OrderEconomicsSummary({
     consegneAperte: !!daFatturare && (daFatturare.importo > 0 || daFatturare.importoFuori > 0 || daFatturare.righeSenzaValore > 0),
     cassa: !cassaIncerta && permessi.canViewOrderAmounts && permessi.canViewOrderPayables && quadro ? totaliQuadro(quadro) : null,
     fatturato: quadro?.crediti_misura?.fatturato,
+    // Gli importi lordi arrivano solo dalla pagina della commessa: senza, meglio niente che un netto scambiato per lordo.
+    incassi: cassaIncerta || !permessi.canViewOrderAmounts || cashCollected == null || cashTotal == null ? null
+      : { incassato: cashCollected, manca: Math.max(0, cashTotal - cashCollected), a: `/azienda/ordini/${orderId}?tab=finanza&vista_economia=pagamenti` },
   };
 
   // Finché una qualsiasi fonte di costo è in caricamento (articoli dal genitore,
@@ -452,9 +454,7 @@ export function OrderEconomicsSummary({
     <Card id="section-conto-economico" className="scroll-mt-24 rounded-2xl shadow-none">
       <CardHeader className="space-y-0 p-3 sm:px-4">
         <TestataSezione dettoSopra icona={!confronto ? <AlertTriangle /> : confronto.margine >= 0 ? <TrendingUp /> : <TrendingDown />} titolo={t("Conto economico")}
-          avvisi={<span className={cn("text-xs font-semibold tabular-nums", marginColor)}>
-            {confronto ? t("Margine su SAL {percentuale}%", { percentuale: pct1(confronto.pct) }) : t("Margine da verificare")}
-          </span>}
+          avvisi={!confronto && <span className={cn("text-xs font-semibold tabular-nums", marginColor)}>{t("Margine da verificare")}</span>}
           azioni={<Button type="button" variant="outline" size="sm" className="max-sm:hidden" onClick={() => void scaricaConto()} disabled={preparando || structure.isFetching || preventivo.isFetching || impegniOda.isLoading}
             title={t("Conto per voce, fasi, incassi e pagamenti: da stampare o salvare in PDF")}>
             {preparando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{t("Scarica conto economico")}

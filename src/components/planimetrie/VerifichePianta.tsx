@@ -50,7 +50,7 @@ export function VerifichePianta({ documento, titolo, ambito, nomeStato, modifica
       <Button size="sm" variant="outline" onClick={() => primaDi("pdf", () => undefined)}><Download className="mr-1.5 h-4 w-4" />{t("Relazione PDF")}</Button>
     </div>
     <Card><CardContent className="space-y-2 p-4 text-sm">
-      <p className="flex items-center gap-2 font-medium text-amber-800"><TriangleAlert className="h-4 w-4" />{t("Verifiche in attesa del controllo del disegno")}</p>
+      <p className="flex items-center gap-2 font-medium text-orange-800"><TriangleAlert className="h-4 w-4" />{t("Verifiche in attesa del controllo del disegno")}</p>
       {avanzamento}
       {approfondimenti}
       <ElencoControlli controllo={controllo} modifica={modifica}/>
@@ -97,7 +97,7 @@ export function VerifichePianta({ documento, titolo, ambito, nomeStato, modifica
           <p className="text-xs text-muted-foreground">{notaAmbito}</p>
           <div className="flex flex-wrap gap-4 text-sm">
             <span className="flex items-center gap-1.5 text-emerald-700"><CheckCircle2 className="h-4 w-4" />{t("{n} conformi", { n: r.ok })}</span>
-            <span className="flex items-center gap-1.5 text-amber-700"><TriangleAlert className="h-4 w-4" />{t("{n} da verificare", { n: r.attenzione })}</span>
+            <span className="flex items-center gap-1.5 text-orange-700"><TriangleAlert className="h-4 w-4" />{t("{n} da verificare", { n: r.attenzione })}</span>
             <span className="flex items-center gap-1.5 text-red-700"><ShieldAlert className="h-4 w-4" />{t("{n} non conformi", { n: r.nonConformi })}</span>
           </div>
           {mostrate.length > 0 && (
@@ -105,7 +105,7 @@ export function VerifichePianta({ documento, titolo, ambito, nomeStato, modifica
               {mostrate.map((v, i) => (
                 <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
                   <span>
-                    <span className={v.esito === "ok" ? "text-emerald-700" : v.esito === "attenzione" ? "text-amber-700" : "text-red-700"}>●</span>{" "}
+                    <span className={v.esito === "ok" ? "text-emerald-700" : v.esito === "attenzione" ? "text-orange-700" : "text-red-700"}>●</span>{" "}
                     <span className="font-medium">{v.oggetto}</span> <span className="text-xs text-muted-foreground">· {NOMI[v.codice]} · {v.livello}</span>
                     <span className="block text-xs text-muted-foreground">{v.messaggio}</span>
                   </span>

@@ -144,10 +144,10 @@ type DDTSortKey =
 const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: "tutti", label: "Tutti" },
   { key: "da_registrare", label: "Da registrare" },
-  { key: "atteso", label: "Attesi" },
+  { key: "atteso", label: "In arrivo" },
   { key: "parziale", label: "Parziali" },
   { key: "ricevuto", label: "Ricevuti da verificare" },
-  { key: "verificato", label: "Verificati" },
+  { key: "verificato", label: "Verificate" },
   { key: "non_conforme", label: "Non conformi" },
 ];
 
@@ -283,11 +283,11 @@ function DocumentoDDTCollegato({ id, canCreate }: { id: string; canCreate: boole
       <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-3 sm:p-4">
         <div className="flex min-w-0 items-start gap-2">
           <Button asChild variant="ghost" size="icon" className="shrink-0">
-            <Link aria-label={t("Tutti i DDT")} to="/azienda/ordini?tab=ddt"><ArrowLeft className="size-4" aria-hidden="true" /></Link>
+            <Link aria-label={t("Tutte le bolle")} to="/azienda/ordini?tab=ddt"><ArrowLeft className="size-4" aria-hidden="true" /></Link>
           </Button>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 id="bolla-collegata" className="text-lg font-bold sm:text-xl">{t("DDT in ingresso")}</h1>
+              <h1 id="bolla-collegata" className="text-lg font-bold sm:text-xl">{t("Bolle in ingresso")}</h1>
               {stato && <StatoDocumentoInIngresso stato={stato} />}
             </div>
             {documento && <p className="text-xs text-muted-foreground">
@@ -416,6 +416,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const [confermaBloccoOpen, setConfermaBloccoOpen] = useState(false);
   const movement = usePipelineTransition({ kind: "ddt", enabled: canCreate });
   const ingresso = useDocumentiInIngresso(canCreate, undefined, invioSelezionato);
+  const [unaSettimanaFa] = useState(() => Date.now() - 7 * 86_400_000);
 
   const [sort, setSort] = useState<{
     key: DDTSortKey;
@@ -546,7 +547,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
 
   // Colonne a scelta (07/12/2026): l'ordinamento resta quello delle teste di prima.
   const colonneDdt = useColonneTabella("ddt_ricevuti", [
-    { chiave: "numero", etichetta: t("N° DDT"), fissa: true, ancorata: "inizio" },
+    { chiave: "numero", etichetta: t("N° bolla"), fissa: true, ancorata: "inizio" },
     { chiave: "stato", etichetta: t("Stato") },
     { chiave: "data", etichetta: t("Data") },
     { chiave: "fornitore", etichetta: t("Fornitore") },
@@ -629,6 +630,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const daConfermare = baseFiltered.filter((d) => conMerceDaConfermare(d.id)).length;
   const nonTornano = baseFiltered.filter((d) => bolleNonTornano.has(d.id)).length;
   const mai_fatturate = baseFiltered.filter((d) => nonFatturate.data?.has(d.id)).length;
+  // Lette e mai confermate: finché restano qui la merce non risulta arrivata. Si contano senza filtri.
+  const ferme = ingresso.documenti.filter(j => j.status === "review" && Date.parse(j.created_at) < unaSettimanaFa).length;
   const pendingDaVerificare = pendingBase.filter(j => ["review", "da_leggere", "error"].includes(j.status));
   // I filtri sulle bolle registrate (merce da confermare, controlli con la fattura) non
   // riguardano i documenti ancora da leggere: con quei filtri l'elenco li nasconde.
@@ -669,7 +672,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       values: { fornitore: fornitoreNomeDi(d) ?? "", commessa: commessaCodiceDi(d) ?? "", oda: d.purchase_orders?.oda_number ?? "", data: d.data_ricezione ?? "", stato: metaStatoDDT(d.stato, arrivoDi(d)).label, quantita: riepilogoQuantitaDDT(d) },
     }];
   }), canCreate && view === "elenco", {
-    filename: "ddt", columns: [{ key: "documento", label: "N° DDT" }, { key: "fornitore", label: "Fornitore" }, { key: "commessa", label: "Commessa" }, { key: "oda", label: "OdA" }, { key: "data", label: "Data" }, { key: "stato", label: "Stato" }, { key: "quantita", label: "Quantità" }],
+    filename: "ddt", columns: [{ key: "documento", label: "N° bolla" }, { key: "fornitore", label: "Fornitore" }, { key: "commessa", label: "Commessa" }, { key: "oda", label: "OdA" }, { key: "data", label: "Data" }, { key: "stato", label: "Stato" }, { key: "quantita", label: "Quantità" }],
   });
 
   // Export
@@ -700,7 +703,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
 
   const exportColumns = useMemo(
     () => [
-      { key: "numero_ddt", label: "N° DDT" },
+      { key: "numero_ddt", label: "N° bolla" },
       { key: "data", label: "Data" },
       { key: "oda", label: "N° OdA" },
       { key: "supplier", label: "Fornitore" },
@@ -722,7 +725,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const exportCSV = () => {
     const rows = buildExportRows();
     if (rows.length === 0) {
-      toast({ title: t("Nessun DDT da esportare"), variant: "destructive" });
+      toast({ title: t("Nessuna bolla da esportare"), variant: "destructive" });
       return;
     }
     exportToCSV(
@@ -730,13 +733,13 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       exportColumns,
       `ddt-${format(new Date(), "yyyy-MM-dd")}.csv`,
     );
-    toast({ title: t("CSV esportato — {n} DDT", { n: rows.length }) });
+    toast({ title: t("CSV esportato — {n} bolle", { n: rows.length }) });
   };
 
   const exportXLSX = async () => {
     const rows = buildExportRows();
     if (rows.length === 0) {
-      toast({ title: t("Nessun DDT da esportare"), variant: "destructive" });
+      toast({ title: t("Nessuna bolla da esportare"), variant: "destructive" });
       return;
     }
     await exportToXLSX(
@@ -744,13 +747,13 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       exportColumns,
       `ddt-${format(new Date(), "yyyy-MM-dd")}.xlsx`,
     );
-    toast({ title: t("Excel esportato — {n} DDT", { n: rows.length }) });
+    toast({ title: t("Excel esportato — {n} bolle", { n: rows.length }) });
   };
 
   const exportPDF = async () => {
     const rows = buildExportRows();
     if (rows.length === 0) {
-      toast({ title: t("Nessun DDT da esportare"), variant: "destructive" });
+      toast({ title: t("Nessuna bolla da esportare"), variant: "destructive" });
       return;
     }
     try {
@@ -763,16 +766,16 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         format: "a4",
       });
       doc.setFontSize(14);
-      doc.text("DDT Fornitori", 40, 40);
+      doc.text("Bolle / DDT fornitori", 40, 40);
       doc.setFontSize(9);
       doc.text(
-        `Esportato il ${format(new Date(), "dd/MM/yyyy HH:mm")} — ${rows.length} DDT`,
+        `Esportato il ${format(new Date(), "dd/MM/yyyy HH:mm")} — ${rows.length} bolle`,
         40,
         56,
       );
 
       const cols = [
-        { key: "numero_ddt", label: "N° DDT", w: 70 },
+        { key: "numero_ddt", label: "N° bolla", w: 70 },
         { key: "data", label: "Data", w: 60 },
         { key: "supplier", label: "Fornitore", w: 140 },
         { key: "oda", label: "OdA", w: 60 },
@@ -837,7 +840,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       });
 
       doc.save(`ddt-${format(new Date(), "yyyy-MM-dd")}.pdf`);
-      toast({ title: t("PDF esportato — {n} DDT", { n: rows.length }) });
+      toast({ title: t("PDF esportato — {n} bolle", { n: rows.length }) });
     } catch (e) {
       toast({
         title: t("Errore export PDF"),
@@ -850,7 +853,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const columns = [
     {
       id: "atteso",
-      label: t("Attesi"),
+      label: t("In arrivo"),
       hint: t("Merce ancora da ricevere"),
       accent: "border-t-sky-500",
     },
@@ -868,7 +871,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
     },
     {
       id: "verificato",
-      label: t("Verificati"),
+      label: t("Verificate"),
       hint: t("Controllo completato senza danni segnalati"),
       accent: "border-t-emerald-500",
     },
@@ -942,7 +945,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta» nel «⋯», comandi da 32px,
           niente frase sotto il titolo. */}
       <TestataScheda
-        icona={FileCheck} titolo={t("DDT fornitori")}
+        icona={FileCheck} titolo={t("Bolle / DDT fornitori")}
         azioni={canCreate && <>
           {(pendingBase.length > 0 || ingresso.invii.length > 0 || !!invioSelezionato) && (
             <Button
@@ -962,15 +965,15 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           </Button>
         </>}
         altre={telefono ? undefined : [
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV, disabled: nienteEsportazione },
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: nienteEsportazione },
-          { gruppo: t("DDT filtrati ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: nienteEsportazione },
+          { gruppo: t("Bolle filtrate ({n})", { n: filtered.length }), etichetta: "CSV", icona: FileText, onSelect: exportCSV, disabled: nienteEsportazione },
+          { gruppo: t("Bolle filtrate ({n})", { n: filtered.length }), etichetta: "Excel", icona: FileSpreadsheet, onSelect: exportXLSX, disabled: nienteEsportazione },
+          { gruppo: t("Bolle filtrate ({n})", { n: filtered.length }), etichetta: "PDF", icona: FileText, onSelect: exportPDF, disabled: nienteEsportazione },
         ]}
-        nuovo={{ etichetta: t("Nuovo DDT"), onClick: () => { if (canCreate) setNewOpen(true); }, disabled: !canCreate }}
+        nuovo={{ etichetta: t("Nuova bolla"), onClick: () => { if (canCreate) setNewOpen(true); }, disabled: !canCreate }}
       />
 
-      <OperationalSummary compatto fascia label={t("Riepilogo DDT")} title={t("Ricezioni e controlli")} icon={Truck} error={isError}>
-        {([{ key: "atteso", label: t("Attesi") }, { key: "parziale", label: t("Ricezioni parziali") }, { key: "ricevuto", label: t("Da verificare") }, { key: "non_conforme", label: t("Non conformi") }] as const).map(item => {
+      <OperationalSummary label={t("Riepilogo bolle")} title={t("Ricezioni e controlli")} icon={Truck} error={isError}>
+        {([{ key: "atteso", label: t("In arrivo") }, { key: "parziale", label: t("Ricezioni parziali") }, { key: "ricevuto", label: t("Da verificare") }, { key: "non_conforme", label: t("Non conformi") }] as const).map(item => {
           const registrati = baseFiltered.filter(ddt => faseVista(ddt) === item.key).length;
           const totale = registrati + (item.key === "ricevuto" ? pendingDaVerificare.length : 0);
           return <OperationalSummaryMetric key={item.key} label={item.label} value={totale} isLoading={isLoading}
@@ -980,8 +983,14 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         })}
       </OperationalSummary>
 
+      {ferme > 0 && tab !== "da_registrare" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>{t("Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.", { n: ferme })}</span>
+          <Button variant="outline" size="sm" onClick={() => update({ commessa: null, fornitore: null, periodo: null, da: null, a: null, cerca: null, focus: null, invio: null, stato: "da_registrare", ambito: "all" })}>{t("Controlla e conferma")}</Button>
+        </div>
+      )}
       {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-orange-800">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
-      <BarraElenco label={t("Filtri DDT")}
+      <BarraElenco label={t("Filtri bolle")}
         destra={<>
           {!telefono && view === "elenco" && <SceltaColonne colonne={colonneDdt} compatto />}
           {!telefono && <OperationalViewSwitch
@@ -992,22 +1001,22 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         <div className={RICERCA_ELENCO}>
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
-              aria-label={t("Cerca DDT")}
-              placeholder={t("Cerca DDT, articoli, note o riferimenti…")}
+              aria-label={t("Cerca bolle")}
+              placeholder={t("Cerca bolle, articoli, note o riferimenti…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-9 text-xs max-sm:h-9 max-sm:text-sm"
             />
-          </div><Select value={tab} onValueChange={value => setTab(value as FilterKey)}><SelectTrigger aria-label={t("Stato DDT")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{FILTERS.map(f => <SelectItem key={f.key} value={f.key}>{f.key === "tutti" ? t("Tutti gli stati") : f.label}</SelectItem>)}</SelectContent></Select><OperationalExtraFilters count={Number(filterOrder !== "all") + Number(filterSupplier !== "all") + Number(filterPeriodo !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          </div><Select value={tab} onValueChange={value => setTab(value as FilterKey)}><SelectTrigger aria-label={t("Stato bolla")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger><SelectContent>{FILTERS.map(f => <SelectItem key={f.key} value={f.key}>{f.key === "tutti" ? t("Tutti gli stati") : f.label}</SelectItem>)}</SelectContent></Select><OperationalExtraFilters count={Number(filterOrder !== "all") + Number(filterSupplier !== "all") + Number(filterPeriodo !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
-            {t("Apri un DDT per registrare la ricezione, verificare la merce o consultare gli allegati. I documenti con danni sono raccolti tra le non conformità.")}
+            {t("Apri una bolla per registrare la ricezione, verificare la merce o consultare gli allegati. I documenti con danni sono raccolti tra le non conformità.")}
           </OperationalHelp>
 
           <Select value={filterOrder} onValueChange={setFilterOrder}>
             <SelectTrigger
-              aria-label={t("Commessa DDT")}
+              aria-label={t("Commessa della bolla")}
               className="h-8 w-[165px] text-xs"
             >
               <SelectValue />
@@ -1024,7 +1033,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           </Select>
           <Select value={filterSupplier} onValueChange={setFilterSupplier}>
             <SelectTrigger
-              aria-label={t("Fornitore DDT")}
+              aria-label={t("Fornitore della bolla")}
               className="h-8 w-[165px] text-xs"
             >
               <SelectValue />
@@ -1049,7 +1058,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
 
           <Select value={filterPeriodo} onValueChange={setFilterPeriodo}>
             <SelectTrigger
-              aria-label={t("Data ricezione DDT")}
+              aria-label={t("Data di ricezione della bolla")}
               className="h-8 w-[190px] shrink-0 text-xs"
             >
               <SelectValue />
@@ -1066,7 +1075,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <OperationalArchive
-            label="DDT"
+            label={t("Bolla")}
             scope={archive.scope}
             onChange={(v) =>
               archive.setScope(v, ["ddt_stato", "ddt_focus", "ddt_pagina"])
@@ -1112,7 +1121,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               type="button"
               variant={focus === "non_tornano" ? "secondary" : "outline"}
               size="sm"
-              className="h-7 border-orange-200 text-xs text-orange-800"
+              className="h-7 segno-avviso border-orange-200 text-xs text-orange-800"
               aria-pressed={focus === "non_tornano"}
               title={t("Righe dove la fattura dice una quantità o un prezzo diverso dalla bolla o dall'ordine")}
               onClick={() => update({ focus: focus === "non_tornano" ? null : "non_tornano", stato: null, invio: null })}
@@ -1142,7 +1151,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               {t("Conferma in blocco")}
             </Button>
           )}
-          <span>{t("Le esportazioni includono i DDT registrati filtrati.")}</span>
+          <span>{t("Le esportazioni includono le bolle registrate filtrate.")}</span>
         </div>
       </div></OperationalExtraFilters>
       </BarraElenco>
@@ -1199,8 +1208,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
       {isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
           {t(errorePermessi
-            ? searchAccessState === "denied" ? "Non hai i permessi per cercare nei contenuti dei DDT." : "Impossibile verificare i permessi di ricerca."
-            : "Impossibile caricare i DDT.")}{" "}
+            ? searchAccessState === "denied" ? "Non hai i permessi per cercare nei contenuti delle bolle." : "Impossibile verificare i permessi di ricerca."
+            : "Impossibile caricare le bolle.")}{" "}
           {errorePermessi ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>{t("Cancella ricerca")}</Button>
             : <Button variant="outline" size="sm" onClick={() => void refetch()}>{t("Riprova")}</Button>}
         </div>
@@ -1265,7 +1274,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
             </OperationalTable>
           )}
           <OperationalBoard
-            label={t("Pipeline DDT")}
+            label={t("Pipeline bolle")}
             onOpen={(ddt) => navigate(`/azienda/ddt/${ddt.id}`)}
             onMove={canCreate ? moveDocument : undefined}
             disabled={movement.saving}
@@ -1279,7 +1288,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
           {selection.toolbar}
           {selection.confirmation}
           {telefono ? (
-            <ul aria-label={t("Elenco DDT")} className="divide-y overflow-hidden rounded-lg border bg-card">
+            <ul aria-label={t("Elenco bolle")} className="divide-y overflow-hidden rounded-lg border bg-card">
               {visibleRows.map((row) => {
                 if (row.tipo === "documento") {
                   const j = row.documento;
@@ -1308,7 +1317,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{fornitore}</span>
                         <span className="block truncate text-xs text-muted-foreground">
-                          {conSigla("DDT", ddt.numero_ddt)}{ddt.data_ricezione ? ` · ${new Date(ddt.data_ricezione).toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" })}` : ""}{ddt.has_damages ? ` ${t("· con danni")}` : ""}
+                          {conSigla(t("Bolla"), ddt.numero_ddt)}{ddt.data_ricezione ? ` · ${new Date(ddt.data_ricezione).toLocaleDateString(intlCampo(), { day: "2-digit", month: "2-digit", year: "2-digit" })}` : ""}{ddt.has_damages ? ` ${t("· con danni")}` : ""}
                         </span>
                         {segnaleControlli(ddt.id)}
                       </span>
@@ -1320,12 +1329,12 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
             </ul>
           ) : (
           <>
-          <OperationalTable label={t("Elenco DDT")}>
+          <OperationalTable label={t("Elenco bolle")}>
             <thead>
               <tr className="border-b bg-muted/50">
                 {selection.enabled && <th scope="col">{selection.header}</th>}
                 {inOrdine(chiaviDdt, {
-                  numero: <SortableTh label={t("N° DDT")} active={sort.key === "numero"} direction={sort.direction} onClick={() => handleSort("numero")} />,
+                  numero: <SortableTh label={t("N° bolla")} active={sort.key === "numero"} direction={sort.direction} onClick={() => handleSort("numero")} />,
                   stato: <SortableTh label={t("Stato")} active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")} />,
                   data: <SortableTh label={t("Data")} active={sort.key === "data"} direction={sort.direction} onClick={() => handleSort("data")} />,
                   fornitore: <SortableTh label={t("Fornitore")} active={sort.key === "fornitore"} direction={sort.direction} onClick={() => handleSort("fornitore")} />,
@@ -1392,7 +1401,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
                               size="sm"
                               className="h-auto gap-1 px-1"
                               disabled={movement.saving}
-                              aria-label={t("Gestisci stato DDT {numero}: {stato}", { numero: ddt.numero_ddt, stato: t(metaStatoDDT(ddt.stato, arrivoDi(ddt)).label) })}
+                              aria-label={t("Gestisci stato bolla {numero}: {stato}", { numero: ddt.numero_ddt, stato: t(metaStatoDDT(ddt.stato, arrivoDi(ddt)).label) })}
                             >
                               <DDTStatusBadge stato={ddt.stato} arrivo={arrivoDi(ddt)} size="sm" />
                               <ChevronDown className="h-3 w-3" />
@@ -1550,7 +1559,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
             page={page}
             total={rows.length}
             onChange={(v) => update({ pagina: String(v) })}
-            label={t("Pagine DDT")}
+            label={t("Pagine bolle")}
           />
         </>
       )}
@@ -1608,13 +1617,13 @@ function EmptyState({
       </div>
       <p className="text-muted-foreground font-medium">
         {hasFilter
-          ? t("Nessun DDT corrisponde ai filtri")
-          : t("Nessun DDT registrato")}
+          ? t("Nessuna bolla corrisponde ai filtri")
+          : t("Nessuna bolla registrata")}
       </p>
       <p className="text-sm text-muted-foreground max-w-md mx-auto">
         {hasFilter
-          ? t("Prova a cambiare i filtri o la ricerca per trovare il DDT.")
-          : t("Registra il primo DDT per tracciare le ricezioni merce con allegati, dati corriere e verifica qualità.")}
+          ? t("Prova a cambiare i filtri o la ricerca per trovare la bolla.")
+          : t("Registra la prima bolla per tracciare le ricezioni merce con allegati, dati corriere e verifica qualità.")}
       </p>
       {onTogliFiltro && (
         <Button type="button" variant="outline" size="sm" onClick={onTogliFiltro}>
@@ -1627,7 +1636,7 @@ function EmptyState({
           variant="outline"
           className="mt-2"
         >
-          <Plus className="h-4 w-4" /> {t("Registra primo DDT")}
+          <Plus className="h-4 w-4" /> {t("Registra la prima bolla")}
         </Button>
       )}
     </div>

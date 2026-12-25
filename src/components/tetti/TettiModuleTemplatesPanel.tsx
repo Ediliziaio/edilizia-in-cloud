@@ -116,7 +116,7 @@ function LocalModuleEditor({ companyId, moduleId, base, onDirtyChange }: {
   const current = upgraded ?? initial.template;
   const canUpgrade = FULL_TETTI_MODULES.includes(moduleId) && !isFullTettiTemplate(current);
   return <div data-tetti-module-editor>
-    {canUpgrade && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
+    {canUpgrade && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm">
       <p className="max-w-2xl">{t("Questa è la tua copia precedente. Puoi preparare l'edizione completa con le pagine del modello originale: i contenuti personalizzati vengono conservati.")} {dirty && t("Salva prima le modifiche e riapri il modulo per aggiornare la copia salvata.")}</p>
       <Button variant="outline" disabled={dirty} onClick={() => setUpgraded(upgradeTettiModuleTemplate(current, base, moduleId))}>{t("Prepara edizione completa")}</Button>
     </div>}

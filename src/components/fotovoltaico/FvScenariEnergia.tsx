@@ -555,7 +555,7 @@ export function FvScenariEnergia({
               </label>
             </div>
             {piano.modulo.stimato && (
-              <p className="mt-2 text-sm text-amber-800">
+              <p className="mt-2 text-sm text-orange-800">
                 {t("Dimensioni da verificare: controlla entrambi i lati nella scheda del modulo.")}{" "}
                 <button
                   type="button"
@@ -581,17 +581,17 @@ export function FvScenariEnergia({
               {t("Calcola disposizione pannelli")}
             </Button>
             {!(watt > 0) && (
-              <p role="status" className="mt-2 text-sm text-amber-800">
+              <p role="status" className="mt-2 text-sm text-orange-800">
                 {t("Seleziona un modulo con potenza Wp dal catalogo per calcolare la disposizione.")}
               </p>
             )}
             {valida && !confronto && (
-              <p role="status" className="mt-2 text-sm text-amber-800">
+              <p role="status" className="mt-2 text-sm text-orange-800">
                 {t("Completa consumo annuo, stima di produzione e profilo orario per ottenere una potenza consigliata.")}
               </p>
             )}
             {capacita && !valida && (
-              <p role="status" className="mt-2 text-sm text-amber-800">
+              <p role="status" className="mt-2 text-sm text-orange-800">
                 {t("Geometria o modulo cambiati: ricalcola la capienza. Il layout attuale resta da verificare.")}
               </p>
             )}
@@ -617,7 +617,7 @@ export function FvScenariEnergia({
             )}
             {schede}
             {!!pannelliDaRivedere(piano).length && (
-              <p role="alert" className="mt-3 text-sm text-amber-800">
+              <p role="alert" className="mt-3 text-sm text-orange-800">
                 {t("Controlla i pannelli evidenziati nell’editor prima di confermare il preventivo.")}
               </p>
             )}
@@ -626,7 +626,7 @@ export function FvScenariEnergia({
         : (
           <div>
             <p className="mt-3 text-sm text-slate-600">{t("Disegna le falde in Impianto · Posa sul tetto per verificare lo spazio disponibile. Prima del disegno puoi confrontare le taglie usando consumi, orari e catalogo.")}</p>
-            {schede || <p role="status" className="mt-3 text-sm text-amber-800">{t("Completa consumo annuo, modello di pannello e stima solare per ottenere le proposte.")}</p>}
+            {schede || <p role="status" className="mt-3 text-sm text-orange-800">{t("Completa consumo annuo, modello di pannello e stima solare per ottenere le proposte.")}</p>}
           </div>
         )}
       {errore && (

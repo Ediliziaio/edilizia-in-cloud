@@ -123,7 +123,7 @@ export default function ComputoCronoprogramma({ bozza, companyId, disabilitato, 
       <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
         <div className="space-y-1"><Label htmlFor="crono-inizio" className="text-xs">{t("Inizio lavori")}</Label>
           <Input id="crono-inizio" className="h-9" maxLength={20} placeholder={t("gg/mm/aaaa")} value={crono.dataInizio} aria-invalid={dataNonValida} onChange={e => cambia({ dataInizio: e.target.value })} />
-          {dataNonValida && <p className="text-[11px] text-amber-700">{t("Scrivi la data come 15/03/2027.")}</p>}</div>
+          {dataNonValida && <p className="text-[11px] text-allerta-700">{t("Scrivi la data come 15/03/2027.")}</p>}</div>
         <div className="space-y-1"><Label htmlFor="crono-nota" className="text-xs">{t("Nota sotto il cronoprogramma")}</Label>
           <Input id="crono-nota" className="h-9" maxLength={1000} value={crono.nota} onChange={e => cambia({ nota: e.target.value })} /></div>
       </div>

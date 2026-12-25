@@ -32,7 +32,8 @@ import { useModuliVendita, type ModuloVendutaSlug } from "@/lib/moduli-vendita";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
+import type { CompanySector } from "@/types/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -118,6 +119,18 @@ const VERTICAL_KEY_TO_MODULE_SLUG: Record<string, ModuloVendutaSlug> = {
   facciatisti: "ristrutturazione",
 };
 
+/** Il settore scritto quando l'azienda è stata creata: si propone quello, così di solito basta confermare. */
+const SETTORE_GIA_SCRITTO: Partial<Record<CompanySector, string>> = {
+  serramenti: "serramentisti",
+  infissi: "serramentisti",
+  bagni: "bagnisti",
+  tetti: "tettisti",
+  fotovoltaico: "fotovoltaico",
+  ristrutturazioni: "ristrutturatori_interni",
+};
+
+const GRIGLIA = "grid grid-cols-2 gap-2 lg:grid-cols-3 sm:gap-3";
+
 export default function OnboardingVertical() {
   const t = useT();
   const navigate = useNavigate();
@@ -126,12 +139,21 @@ export default function OnboardingVertical() {
   // un link o da una versione vecchia dell'app vede perché non può salvarlo,
   // e il database comunque rifiuterebbe la modifica.
   const puoScegliere = isImpersonating || puoScegliereSettore(role, userRoles);
-  const { data: verticals = [], isLoading, isError, isRefetching, refetch } = useAllBusinessVerticals();
+  const { data: catalogo = [], isLoading, isError, isRefetching, refetch } = useAllBusinessVerticals();
   const { moduli } = useModuliVendita();
-  const [selected, setSelected] = useState<string | null>(null); // vertical_key
+  const [scelto, setSelected] = useState<string | null>(null); // vertical_key
+  const proposto = SETTORE_GIA_SCRITTO[effectiveCompany?.sector ?? "altro"] ?? null;
+  // Il settore proposto sta per primo: in fondo all'elenco, sul telefono, si confermava senza vederlo.
+  const verticals = useMemo(
+    () => [...catalogo].sort((x, y) => Number(y.vertical_key === proposto) - Number(x.vertical_key === proposto)),
+    [catalogo, proposto],
+  );
+  const selected = scelto ?? (verticals.some((v) => v.vertical_key === proposto) ? proposto : null);
   // Dopo save di un verticale con catalogo pronto (serramenti) proponiamo l'install.
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   const [savedLegacy, setSavedLegacy] = useState<string | null>(null);
+  // Si arriva dove c'è la guida «Primi passi», non nel Cruscotto ancora vuoto.
+  const entra = () => navigate(COMPANY_APP_HOME, { replace: true });
 
   const companyId = effectiveCompany?.id ?? null;
 
@@ -173,7 +195,7 @@ export default function OnboardingVertical() {
         setSavedLegacy(legacy);
         setInstallDialogOpen(true);
       } else {
-        navigate("/azienda", { replace: true });
+        entra();
       }
     },
     onError: (err: Error) => {
@@ -209,7 +231,7 @@ export default function OnboardingVertical() {
         description: t("{cats} categorie, {fams} famiglie create.", { cats: String(cats ?? ""), fams: String(fams ?? "") }),
       });
       setInstallDialogOpen(false);
-      navigate("/azienda", { replace: true });
+      entra();
     },
     onError: (err: Error) => {
       captureVelocityError("onboarding.vertical.install_catalog", err, { companyId });
@@ -233,7 +255,7 @@ export default function OnboardingVertical() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button onClick={() => navigate("/azienda", { replace: true })}>{t("Vai alla tua area")}</Button>
+            <Button onClick={entra}>{t("Vai alla tua area")}</Button>
           </CardContent>
         </Card>
       </div>
@@ -241,19 +263,18 @@ export default function OnboardingVertical() {
   }
 
   return (
-    <div className="min-h-screen bg-muted/30 py-6 sm:py-10 px-3 sm:px-4">
-      <div className="mx-auto max-w-5xl">
-        <header className="mb-6 sm:mb-8 text-center">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t("Quale è il tuo settore?")}</h1>
-          <p className="text-sm sm:text-base text-muted-foreground mt-2">
-            {t("Scegli il settore principale della tua azienda. Potrai raffinare in seguito dalle impostazioni.")}
+    <div className="mx-auto max-w-5xl px-1 pt-2 sm:px-4 sm:pt-6">
+        <header className="mb-4">
+          <h1 className="text-xl font-bold tracking-tight text-[color:var(--testo-titolo)] sm:text-2xl">{t("Di cosa si occupa la tua azienda?")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("Scegli il lavoro principale: prepariamo gli strumenti adatti. Si cambia quando vuoi dalle impostazioni.")}
           </p>
         </header>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <Skeleton key={i} className="h-[120px] w-full rounded-xl" />
+          <div className={GRIGLIA}>
+            {Array.from({ length: 15 }).map((_, i) => (
+              <Skeleton key={i} className="h-16 w-full rounded-xl" />
             ))}
           </div>
         ) : isError ? (
@@ -276,67 +297,51 @@ export default function OnboardingVertical() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {verticals.map((v) => {
+          <div role="radiogroup" aria-label={t("Settore")} className={GRIGLIA}>
+            {verticals.map((v, i) => {
               const Icon = ICON_MAP[v.icon ?? ""] ?? Building;
               const isSelected = selected === v.vertical_key;
-              const color = v.color ?? null;
               return (
-                <Card
+                <button
                   key={v.vertical_key}
-                  role="button"
-                  aria-pressed={isSelected}
-                  aria-label={v.display_name}
-                  tabIndex={0}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  tabIndex={isSelected || (!selected && i === 0) ? 0 : -1}
                   onClick={() => setSelected(v.vertical_key)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelected(v.vertical_key);
-                    }
+                    const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                    if (!passo) return;
+                    e.preventDefault();
+                    const j = (i + passo + verticals.length) % verticals.length;
+                    setSelected(verticals[j].vertical_key);
+                    (e.currentTarget.parentElement?.children[j] as HTMLElement | undefined)?.focus();
                   }}
                   className={cn(
-                    "transition-all border-2 cursor-pointer relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                    isSelected ? "border-primary ring-2 ring-primary/20 shadow-md" : "hover:border-primary/50 hover:shadow-sm",
+                    "flex h-16 items-center gap-2.5 rounded-xl border bg-card px-3 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                    isSelected ? "border-primary ring-1 ring-primary" : "hover:border-primary/50",
                   )}
                 >
-                  {isSelected && (
-                    <Badge className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 gap-1 bg-primary text-primary-foreground text-[10px] sm:text-xs">
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                      {t("Selezionato")}
-                    </Badge>
-                  )}
-                  <CardHeader className="space-y-2 sm:space-y-3 p-4 sm:p-6">
-                    <div
-                      className={cn(
-                        "inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-                        isSelected ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : !color && "bg-muted text-foreground",
-                      )}
-                      style={!isSelected && color ? { backgroundColor: `${color}1a`, color } : undefined}
-                    >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </div>
-                    <CardTitle className="text-base sm:text-lg">{v.display_name}</CardTitle>
-                    {v.description && (
-                      <CardDescription className="text-xs sm:text-sm">{v.description}</CardDescription>
-                    )}
-                  </CardHeader>
-                  <CardContent className="pt-0" />
-                </Card>
+                  <span aria-hidden="true" className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-foreground/80")}>
+                    {isSelected ? <Check className="h-[18px] w-[18px]" /> : <Icon className="h-[18px] w-[18px]" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-[13px] font-semibold leading-tight sm:line-clamp-1 sm:text-sm">{v.display_name}</span>
+                    {v.description && <span className="line-clamp-1 text-xs text-muted-foreground max-sm:hidden" title={v.description}>{v.description}</span>}
+                  </span>
+                </button>
               );
             })}
           </div>
         )}
 
+        {/* Sempre in vista: con quindici settori, da telefono la conferma stava in fondo a sei schermate. */}
+        <div className="sticky bottom-0 z-10 -mx-1 mt-3 border-t bg-background/95 px-1 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:backdrop-blur-none">
         {selectedModule && !selectedModule.isLoading && (
           <div
             className={cn(
-              "mt-6 rounded-xl border p-4 flex items-start gap-3 text-sm",
-              selectedModule.stato === "attivo"
-                ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/40 dark:bg-emerald-950/20"
-                : selectedModule.stato === "coming_soon"
-                  ? "border-blue-200 bg-blue-50/60 dark:border-blue-900/40 dark:bg-blue-950/20"
-                  : "border-amber-200 bg-amber-50/60 dark:border-amber-900/40 dark:bg-amber-950/20",
+              "mb-3 flex items-start gap-2 text-xs sm:text-sm",
+              "text-muted-foreground",
             )}
           >
             <span className="mt-0.5 shrink-0">
@@ -345,7 +350,7 @@ export default function OnboardingVertical() {
               ) : selectedModule.stato === "coming_soon" ? (
                 <Clock className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               ) : (
-                <Lock className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <Lock className="h-4 w-4 text-orange-600 dark:text-orange-300" aria-hidden="true" />
               )}
             </span>
             <p className="leading-relaxed">
@@ -370,7 +375,7 @@ export default function OnboardingVertical() {
           </div>
         )}
 
-        <footer className="mt-6 sm:mt-8 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-3">
+        <footer className="flex items-center justify-end gap-2 sm:gap-3">
           <Button
             variant="ghost"
             onClick={() => {
@@ -378,14 +383,14 @@ export default function OnboardingVertical() {
               saveVertical.mutate("edili_generaliste");
             }}
             disabled={saveVertical.isPending}
-            className="h-10 w-full sm:w-auto"
+            className="h-11 max-sm:flex-1 sm:h-10"
           >
             {t("Salta per ora")}
           </Button>
           <Button
             onClick={() => selected && saveVertical.mutate(selected)}
             disabled={!canSubmit}
-            className="h-10 w-full sm:w-auto"
+            className="h-11 max-sm:flex-1 sm:h-10"
           >
             {saveVertical.isPending ? (
               <>
@@ -397,14 +402,16 @@ export default function OnboardingVertical() {
             )}
           </Button>
         </footer>
-      </div>
+        </div>
 
       {/* Dialog post-save: proposta installazione catalogo serramenti */}
       <Dialog
         open={installDialogOpen}
         onOpenChange={(open) => {
-          if (installCatalog.isPending) return;
-          setInstallDialogOpen(open);
+          if (installCatalog.isPending || open) return;
+          // Il settore è già salvato: chiudere vuol dire partire da zero, non restare fermi qui.
+          setInstallDialogOpen(false);
+          entra();
         }}
       >
         <DialogContent className="w-[96vw] sm:w-full sm:max-w-md max-h-[90vh] overflow-y-auto">
@@ -419,7 +426,7 @@ export default function OnboardingVertical() {
               variant="ghost"
               onClick={() => {
                 setInstallDialogOpen(false);
-                navigate("/azienda", { replace: true });
+                entra();
               }}
               disabled={installCatalog.isPending}
               className="h-10 w-full sm:w-auto"

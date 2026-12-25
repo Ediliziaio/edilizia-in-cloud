@@ -103,7 +103,7 @@ export default function ListinoManutenzione({ slotAzioni }: {
           role="alert"
           aria-live="polite"
         >
-          <ShieldAlert className="h-12 w-12 text-amber-500" aria-hidden="true" />
+          <ShieldAlert className="h-12 w-12 text-orange-500" aria-hidden="true" />
           <div>
             <p className="font-medium">{tr("Accesso riservato")}</p>
             <p className="text-sm text-muted-foreground mt-1">

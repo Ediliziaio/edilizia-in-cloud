@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -15,6 +14,7 @@ import {
   type GoogleLevel,
   type GoogleRow,
 } from "@/lib/googleAdsReportModel";
+import { TONI_CAMPAGNE, tonoCosto } from "@/components/reporting/shared/PezziCampagne";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -47,7 +47,7 @@ const COLONNE: Colonna[] = [
   { key: "quality_score", label: "Punteggio qualità", aiuto: "Da 1 a 10: sotto 5 si paga di più ogni clic", livelli: ["keyword"], align: "right", format: (r) => (r.quality_score ? `${r.quality_score}/10` : "—") },
   { key: "ad_strength", label: "Efficacia", aiuto: "Giudizio di Google sull'annuncio adattabile", livelli: ["ad"], format: (r) => EFFICACIA_ANNUNCIO[r.ad_strength ?? ""]?.testo ?? "—" },
   { key: "spend", label: "Spesa", align: "right", format: (r) => fmtEur(r.spend) },
-  { key: "impressions", label: "Impressioni", align: "right", format: (r) => fmtNum(r.impressions) },
+  { key: "impressions", label: "Visualizzazioni", align: "right", format: (r) => fmtNum(r.impressions) },
   { key: "clicks", label: "Clic", align: "right", format: (r) => fmtNum(r.clicks) },
   { key: "ctr", label: "CTR", align: "right", format: (r) => (r.impressions > 0 ? fmtPct(r.ctr) : "—") },
   { key: "cpc", label: "CPC", aiuto: "Costo medio per clic", align: "right", format: (r) => (r.clicks > 0 ? fmtEur(r.cpc) : "—") },
@@ -80,13 +80,6 @@ const UNITA: Record<GoogleLevel, string> = {
   search_term: "termini di ricerca",
 };
 
-const toni = {
-  verde: "bg-emerald-100 text-emerald-700 hover:bg-emerald-100",
-  grigio: "bg-slate-100 text-slate-600 hover:bg-slate-100",
-  giallo: "bg-amber-100 text-amber-700 hover:bg-amber-100",
-  rosso: "bg-red-100 text-red-700 hover:bg-red-100",
-};
-
 function Stato({ r, level }: { r: GoogleRow; level: GoogleLevel }) {
   const t = useT();
   // Per le campagne lo stato "primario" dice se stanno davvero girando
@@ -94,14 +87,7 @@ function Stato({ r, level }: { r: GoogleRow; level: GoogleLevel }) {
   const chiave = level === "campaign" && r.status === "ENABLED" && r.primary_status ? r.primary_status : r.status ?? "";
   const s = STATO_GOOGLE[chiave];
   if (!chiave) return <span className="text-xs text-muted-foreground">—</span>;
-  return <Badge className={cn("text-xs font-medium whitespace-nowrap", toni[s?.tono ?? "grigio"])}>{s ? t(s.testo) : chiave}</Badge>;
-}
-
-function tonoCosto(v: number, media: number) {
-  if (!(v > 0) || !(media > 0)) return "";
-  if (v < media * 0.8) return "text-emerald-700 font-medium";
-  if (v > media * 1.3) return "text-red-600 font-medium";
-  return "";
+  return <Badge className={cn("text-xs font-medium whitespace-nowrap", TONI_CAMPAGNE[s?.tono ?? "grigio"])}>{s ? t(s.testo) : chiave}</Badge>;
 }
 
 export default function GoogleAdsTable({ report }: { report: Report }) {
@@ -156,7 +142,7 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
       })();
       return (
         <div className="min-w-[260px] max-w-[420px]">
-          <p className="truncate font-medium text-blue-700" title={(r.headlines ?? []).join("\n")}>{titolo}</p>
+          <p className="truncate font-medium text-blue-700 dark:text-blue-300" title={(r.headlines ?? []).join("\n")}>{titolo}</p>
           {dominio && (
             <a href={r.final_url!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-emerald-700 hover:underline">
               {dominio} <ExternalLink className="h-3 w-3" />
@@ -198,13 +184,13 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
     if (c.key === "status") return <Stato r={r} level={level} />;
     if (c.key === "ad_strength") {
       const e = EFFICACIA_ANNUNCIO[r.ad_strength ?? ""];
-      return e && e.testo !== "—" ? <Badge className={cn("text-xs", toni[e.tono])}>{tr(e.testo)}</Badge> : <span className="text-xs text-muted-foreground">—</span>;
+      return e && e.testo !== "—" ? <Badge className={cn("text-xs", TONI_CAMPAGNE[e.tono])}>{tr(e.testo)}</Badge> : <span className="text-xs text-muted-foreground">—</span>;
     }
     const tono =
       c.key === "cpa" && r.conversions > 0 ? tonoCosto(r.cpa, mediaCpa)
         : c.key === "costo_vinta" && (r.vinte ?? 0) > 0 ? tonoCosto(r.costo_vinta ?? 0, mediaVinta)
           : c.key === "quality_score" && r.quality_score ? (r.quality_score <= 4 ? "text-red-600 font-medium" : r.quality_score >= 8 ? "text-emerald-700 font-medium" : "")
-            : c.key === "lost_budget_is" && (r.lost_budget_is ?? 0) > 0.2 ? "text-amber-700 font-medium"
+            : c.key === "lost_budget_is" && (r.lost_budget_is ?? 0) > 0.2 ? "font-medium text-orange-700 dark:text-orange-300"
               : "";
     // Tipo di campagna e corrispondenza sono etichette italiane del modello: si traducono a schermo.
     const testo = c.key === "channel" || c.key === "match_type" ? tr(c.format(r)) : c.format(r);
@@ -213,7 +199,7 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <Card className="overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <div className="flex flex-wrap items-center gap-1 border-b px-3 pt-3">
           {LIVELLI.map((l) => (
             <button
@@ -258,7 +244,7 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
         )}
 
         {level === "search_term" && (
-          <p className="border-b bg-amber-50/60 px-4 py-2 text-xs text-amber-900">
+          <p className="border-b bg-orange-50 px-4 py-2 text-xs text-orange-900 dark:bg-orange-500/10 dark:text-orange-200">
             {tr("Cosa hanno cercato davvero le persone prima di cliccare. Le ricerche che costano senza portare contatti (es. «lavoro», «fai da te», «usato») vanno aggiunte come parole chiave negative in Google Ads.")}
           </p>
         )}
@@ -362,7 +348,7 @@ export default function GoogleAdsTable({ report }: { report: Report }) {
             )}
           </table>
         </div>
-      </Card>
+      </div>
     </TooltipProvider>
   );
 }

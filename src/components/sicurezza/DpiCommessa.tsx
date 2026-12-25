@@ -188,13 +188,13 @@ export function DpiCommessa({
             {quadro.campo_senza_dipendente > 0 && (
               <p
                 role="alert"
-                className="rounded border border-amber-300 p-2 text-sm"
+                className="rounded border border-orange-300 dark:border-orange-500/30 p-2 text-sm"
               >{t("{campo_senza_dipendente} addetti Campo senza collegamento al registro dipendenti: le loro consegne non sono verificabili qui.", { campo_senza_dipendente: String(quadro.campo_senza_dipendente ?? "") })}</p>
             )}
             {!!quadro.esterni_legacy && (
               <p
                 role="alert"
-                className="rounded border border-amber-300 p-2 text-sm"
+                className="rounded border border-orange-300 dark:border-orange-500/30 p-2 text-sm"
               >{t("{esterni_legacy} anagrafiche storiche di subappaltatori tra le assegnazioni: escluse dal registro interno. Riconciliale con il fascicolo dell’impresa esterna.", { esterni_legacy: String(quadro.esterni_legacy ?? "") })}</p>
             )}
             {!quadro.addetti.length ? (
@@ -218,7 +218,7 @@ export function DpiCommessa({
                     </p>
                   )}
                   {!a.consegne.length ? (
-                    <p className="mt-2 text-sm text-amber-800">
+                    <p className="mt-2 text-sm text-orange-800 dark:text-orange-300">
                       {t("Nessuna consegna registrata per questo addetto.")}
                     </p>
                   ) : (

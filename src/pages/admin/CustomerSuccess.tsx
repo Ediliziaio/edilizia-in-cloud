@@ -1,6 +1,10 @@
 import { progressForCompany } from "@/lib/customer-os/csQuality";
 import { isDemoCompanyId } from "@/lib/constants/demoCompany";
 import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { formatDistanceToNow } from "date-fns";
+import { it } from "date-fns/locale";
+import { PianificaRichiamo } from "@/components/admin/company/PianificaRichiamo";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
@@ -86,7 +90,7 @@ const AUTO_CHECK_KEYS = [
   { value: "has_company_profile", label: "Profilo azienda completo", hint: "companies.vat_number + name valorizzati" },
   { value: "has_first_customer", label: "Ha almeno un cliente", hint: "customers.count > 0" },
   { value: "has_first_order", label: "Ha creato la prima commessa", hint: "orders.count > 0" },
-  { value: "has_team_member", label: "Ha invitato il team", hint: "profiles.count > 1" },
+  { value: "has_team_member", label: "Ha invitato il team", hint: "dipendente attivo o altro utente con permessi" },
   { value: "has_first_quote", label: "Ha creato un preventivo", hint: "quotes.count > 0" },
   { value: "has_billing_config", label: "Ha configurato la fatturazione", hint: "companies.billing_mode_set_at valorizzato" },
   { value: "has_logo", label: "Ha caricato il logo", hint: "companies.logo_url IS NOT NULL" },
@@ -95,6 +99,7 @@ const AUTO_CHECK_KEYS = [
   { value: "has_invoice", label: "Ha emesso la prima fattura", hint: "invoices.count > 0" },
   { value: "has_supplier", label: "Ha almeno un fornitore", hint: "suppliers.count > 0" },
   { value: "has_appointment", label: "Ha creato un appuntamento", hint: "appointments.count > 0" },
+  { value: "has_first_report", label: "Ha un rapportino di cantiere", hint: "campo_rapportini.count > 0" },
 ] as const;
 
 // Alias legacy → chiave canonica (step salvati prima dell'allineamento col motore)
@@ -115,7 +120,7 @@ export default function AdminOnboardingConfig() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
-  const [showProgress, setShowProgress] = useState(false);
+  const [showProgress, setShowProgress] = useState(true);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [showNewTemplate, setShowNewTemplate] = useState(false);
   const [editTemplate, setEditTemplate] = useState<Template | null>(null);
@@ -348,9 +353,9 @@ export default function AdminOnboardingConfig() {
       setShowNewTemplate(false);
       setDuplicateSource(null);
       setSelectedTemplateId(newId);
-      toast.success("Template creato");
+      toast.success("Modello creato");
     },
-    onError: (err: Error) => toast.error(err.message || "Errore creazione template"),
+    onError: (err: Error) => toast.error(err.message || "Modello non creato"),
   });
 
   const updateTemplate = useMutation({
@@ -367,7 +372,7 @@ export default function AdminOnboardingConfig() {
       // create/update/delete/set-default del template
       queryClient.invalidateQueries({ queryKey: ["admin-onboarding-template-stats"] });
       setEditTemplate(null);
-      toast.success("Template aggiornato");
+      toast.success("Modello aggiornato");
     },
     onError: (err: Error) => toast.error(err.message || "Errore aggiornamento"),
   });
@@ -387,7 +392,7 @@ export default function AdminOnboardingConfig() {
       queryClient.invalidateQueries({ queryKey: ["admin-onboarding-template-stats"] });
       if (selectedTemplateId === deleteTemplateTarget?.id) setSelectedTemplateId(null);
       setDeleteTemplateTarget(null);
-      toast.success("Template eliminato");
+      toast.success("Modello eliminato");
     },
     onError: (err: Error) => toast.error(err.message || "Errore eliminazione"),
   });
@@ -411,14 +416,14 @@ export default function AdminOnboardingConfig() {
       // anche le stats (assegnati/completati): prima restavano stantie dopo
       // create/update/delete/set-default del template
       queryClient.invalidateQueries({ queryKey: ["admin-onboarding-template-stats"] });
-      toast.success("Template predefinito aggiornato");
+      toast.success("Modello predefinito aggiornato");
     },
     onError: (err: Error) => toast.error(err.message || "Errore"),
   });
 
   const addStep = useMutation({
     mutationFn: async (payload: Omit<Step, "id" | "template_id">) => {
-      if (!selectedTemplateId) throw new Error("Nessun template selezionato");
+      if (!selectedTemplateId) throw new Error("Nessun modello selezionato");
       const { error } = await supabase
         .from("onboarding_steps" as never)
         .insert({
@@ -433,9 +438,9 @@ export default function AdminOnboardingConfig() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.onboardingSteps(selectedTemplateId) });
-      toast.success("Step aggiunto");
+      toast.success("Passo aggiunto");
     },
-    onError: (err: Error) => toast.error(err.message || "Errore aggiunta step"),
+    onError: (err: Error) => toast.error(err.message || "Passo non aggiunto"),
   });
 
   const updateStep = useMutation({
@@ -454,7 +459,7 @@ export default function AdminOnboardingConfig() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.onboardingSteps(selectedTemplateId) });
       setEditStep(null);
-      toast.success("Step aggiornato");
+      toast.success("Passo aggiornato");
     },
     onError: (err: Error) => toast.error(err.message || "Errore aggiornamento"),
   });
@@ -470,7 +475,7 @@ export default function AdminOnboardingConfig() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.onboardingSteps(selectedTemplateId) });
       setDeleteStepTarget(null);
-      toast.success("Step eliminato");
+      toast.success("Passo eliminato");
     },
     onError: (err: Error) => toast.error(err.message || "Errore eliminazione"),
   });
@@ -519,7 +524,7 @@ export default function AdminOnboardingConfig() {
       <ComandiPagina nuovo={{ etichetta: "Nuovo modello", breve: "Nuovo", onClick: () => setShowNewTemplate(true) }} />
       <AccantoPagina>
         <VisteElenco<string> label="Sezioni avvio clienti" valore={showProgress ? "avanzamento" : "modelli"} onCambia={(id) => setShowProgress(id === "avanzamento")}
-          viste={[{ id: "modelli", nome: "Modelli" }, { id: "avanzamento", nome: "Avanzamento aziende" }]} />
+          viste={[{ id: "avanzamento", nome: "Aziende" }, { id: "modelli", nome: "Modelli" }]} />
       </AccantoPagina>
 
       <NumeriPagina titolo="Avvio" inAttesa={loadingTemplates} numeri={[
@@ -537,12 +542,13 @@ export default function AdminOnboardingConfig() {
           ) : !progress.data ? <Skeleton className="m-3 h-24" /> : !progress.data.length ? (
             <StatoVuoto icona={ListChecks} titolo="Nessuna azienda con un percorso di avvio" />
           ) : (
-            <ElencoTabella nome="Avanzamento aziende" righe={progress.data} chiave={(r) => r.company_id} colonne={[
-              { titolo: "Azienda", cella: (r) => r.name, classe: "max-w-64 truncate", suggerimento: (r) => r.name },
-              { titolo: "Modello", cella: (r) => templates.find(t => t.id === r.template_id)?.name ?? "—", classe: "max-w-56 truncate" },
+            <ElencoTabella nome="Avanzamento aziende" righe={progress.data} chiave={(r) => r.company_id} comandi={(r) => <PianificaRichiamo azienda={r.company_id} nome={r.name} motivo={r.pending && `Avvio da completare: ${r.pending}`} />} colonne={[
+              { titolo: "Azienda", cella: (r) => <Link to={`/admin/aziende/${r.company_id}?tab=onboarding`} className="hover:underline">{r.name}</Link>, classe: "max-w-64 truncate", suggerimento: (r) => r.name },
+              ...(templates.length > 1 ? [{ titolo: "Modello", cella: (r: NonNullable<typeof progress.data>[number]) => templates.find(t => t.id === r.template_id)?.name ?? "—", classe: "max-w-56 truncate" }] : []),
+              { titolo: "Iniziato", numero: true, cella: (r) => r.started_at ? formatDistanceToNow(new Date(r.started_at), { addSuffix: true, locale: it }) : "—" },
               { titolo: "Obbligatori", numero: true, cella: (r) => r.total ? (r.total - r.remaining) + "/" + r.total : "—" },
               { titolo: "Stato", telefono: "destra", cella: (r) => <Stato tono={r.stalled ? "attenzione" : r.ready ? "buono" : "neutro"}>{r.label}</Stato> },
-              { titolo: "Da completare", telefono: "intera", cella: (r) => <TestoLungo testo={r.pending} className="text-xs text-muted-foreground md:max-w-sm xl:max-w-2xl" /> },
+              { titolo: "Da completare", telefono: "intera", cella: (r) => <TestoLungo testo={r.pending} className="text-xs text-muted-foreground md:max-w-40 xl:max-w-64 2xl:max-w-2xl" /> },
             ]} />
           )}
         </Riquadro>
@@ -682,12 +688,11 @@ export default function AdminOnboardingConfig() {
           <AlertDialogHeader>
             <AlertDialogTitle>Eliminare "{deleteTemplateTarget?.name}"?</AlertDialogTitle>
             <AlertDialogDescription>
-              Il template e tutti i suoi step verranno rimossi definitivamente.
+              Il modello e tutti i suoi passi vengono eliminati per sempre.
               {deleteTemplateTarget && statsById.get(deleteTemplateTarget.id)?.assigned ? (
-                <> <strong>{statsById.get(deleteTemplateTarget.id)?.assigned}</strong> aziende stanno usando questo template.</>
+                <> <strong>{statsById.get(deleteTemplateTarget.id)?.assigned}</strong> aziende lo stanno seguendo.</>
               ) : null}
-              {" "}Operazione irreversibile.
-            </AlertDialogDescription>
+                          </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
@@ -695,7 +700,7 @@ export default function AdminOnboardingConfig() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => deleteTemplateTarget && deleteTemplate.mutate(deleteTemplateTarget.id)}
             >
-              Elimina template
+              Elimina modello
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -708,10 +713,9 @@ export default function AdminOnboardingConfig() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Eliminare step "{deleteStepTarget?.title}"?</AlertDialogTitle>
+            <AlertDialogTitle>Eliminare il passo «{deleteStepTarget?.title}»?</AlertDialogTitle>
             <AlertDialogDescription>
-              Lo step verrà rimosso dal template. Completamenti storici delle aziende
-              che l'avevano già superato restano nel log.
+              Le aziende che seguono questo modello non lo vedranno più.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -720,7 +724,7 @@ export default function AdminOnboardingConfig() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => deleteStepTarget && deleteStep.mutate(deleteStepTarget.id)}
             >
-              Elimina step
+              Elimina passo
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

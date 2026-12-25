@@ -200,7 +200,7 @@ function CompanyWhatsappLocaleWorkspace(
             key={companyId}
             companyId={companyId}
             canSchedule={queueAllowed} access={{quotes:p.canEditPreventivi,activities:p.canViewMarketingActivities,appointments:p.canViewMarketingAppointments,readOnly:p.solaLettura}}
-            canViewOpportunities={p.canViewMarketingOpportunities} canViewContacts={p.canViewMarketingContacts} initialLine={params.get("line") ?? ""} canSend={canSend}
+            canViewOpportunities={p.canViewMarketingOpportunities} canViewContacts={p.canViewMarketingContacts} canViewOrders={p.canViewOrders} initialLine={params.get("line") ?? ""} canSend={canSend}
           />
         )
         : tab === "attivita"

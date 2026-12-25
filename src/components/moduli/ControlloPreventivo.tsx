@@ -249,12 +249,12 @@ export function ControlloPreventivo(p: Dati) {
             <RiepilogoCommerciale dati={p.commerciale} totale={p.total}/>
             {p.disabled && <p>{p.disabledReason}</p>}
             {note.map((n) => (
-              <p key={n} className="text-amber-800">
+              <p key={n} className="text-orange-800">
                 {t(n)}
               </p>
             ))}
             {p.demo && (
-              <div className="space-y-2 rounded-lg border border-amber-300 p-3">
+              <div className="space-y-2 rounded-lg border border-orange-300 p-3">
                 <b>{t("Prova locale · Demo Azienda 2")}</b>
                 <p>
                   {t(

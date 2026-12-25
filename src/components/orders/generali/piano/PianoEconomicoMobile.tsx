@@ -99,7 +99,7 @@ export function PianoEconomicoMobile({ riepilogo, puoModificare }: PropsScheda) 
         value={inVista.id} onChange={e => scriviParametro("versione-piano", e.target.value)}>
         {n.versioni.map(v => <option key={v.id} value={v.id}>{t("Versione {numero} · {stato}", { numero: v.numero, stato: t(statiVersione[v.stato]) })}</option>)}
       </UniformSelect> : <p className="text-xs text-muted-foreground">{t("Versione {numero} · {stato}", { numero: inVista.numero, stato: t(statiVersione[inVista.stato]) })}</p>}
-      {parziale && <p role="status" className="rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+      {parziale && <p role="status" className="rounded-md bg-orange-50 px-2.5 py-2 text-xs text-orange-900 dark:bg-orange-950 dark:text-orange-200">
         {t("Budget incompleto · le stime di costi e margine sono parziali.")}
       </p>}
       {piano.chiusa && <p className="text-xs text-muted-foreground">{t("Operazione chiusa · valori finali dal registrato.")}</p>}
@@ -294,7 +294,7 @@ function AliquotaMobile({ riga, dove }: { riga: RigaConfronto; dove: NonNullable
     </UniformSelect>
     {aliquota === null && proposta !== null && riga.ivaMancante && <Button type="button" size="sm" variant="outline" className="h-9 text-xs" disabled={modifica.isPending}
       onClick={() => salva(proposta)}>{t("Usa {aliquota}", { aliquota: `${proposta}%` })}</Button>}
-    {riga.ivaMancante && <span className="text-[11px] text-amber-800 dark:text-amber-300">{t("Senza aliquota: lordo = netto")}</span>}
+    {riga.ivaMancante && <span className="text-[11px] text-orange-800 dark:text-orange-300">{t("Senza aliquota: lordo = netto")}</span>}
   </div>;
 }
 

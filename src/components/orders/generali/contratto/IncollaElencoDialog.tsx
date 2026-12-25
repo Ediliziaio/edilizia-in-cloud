@@ -78,7 +78,7 @@ function Incolla({ generaleId, chiudi }: { generaleId: string; chiudi: () => voi
         <div className="space-y-3">
           <p className="text-sm">
             {t(letto.righe.length === 1 ? "{n} voce pronta" : "{n} voci pronte", { n: letto.righe.length })}
-            {letto.scartate.length > 0 && <>, <span className="text-amber-700 dark:text-amber-400">{t("{n} righe lasciate fuori", { n: letto.scartate.length })}</span></>}
+            {letto.scartate.length > 0 && <>, <span className="text-orange-700 dark:text-orange-400">{t("{n} righe lasciate fuori", { n: letto.scartate.length })}</span></>}
             {letto.intestazione && <span className="text-muted-foreground"> {t("· la prima riga è l'intestazione")}</span>}
           </p>
           {manca && <p role="alert" className="text-sm text-destructive">{t("Indica quale colonna è la descrizione e quale il prezzo.")}</p>}

@@ -146,7 +146,7 @@ export function ConversazioniTab({ agentIdFilter }: ConversazioniTabProps = {}) 
           {/* Audit AI 2026-06: senza il webhook eventi del provider vocale i
               dati non arrivano MAI — dirlo evita di scambiare il vuoto per
               "nessuna attività". */}
-          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 max-md:mt-1.5 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:text-[11px]">
+          <p className="mt-3 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs text-orange-800 max-md:mt-1.5 max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:text-[11px]">
             {t("Qui compaiono le chiamate effettive ricevute dal backend. Le prove vocali e le simulazioni sono separate dallo storico reale.")}
           </p>
         </div>

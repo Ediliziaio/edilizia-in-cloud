@@ -37,4 +37,12 @@ describe("App.tsx: il gate della bolla usa il controllo", () => {
     // La bolla resta il ritorno finale: le altre pagine pubbliche (home, landing, checkout) la mostrano.
     expect(gate).toContain("return <WhatsAppFab />;");
   });
+
+  it("è un'area di lavoro, non il sito: niente bolla (sul telefono copriva «Menu») e niente statistiche del sito", () => {
+    for (const elenco of ["PRIVATE_APP_PREFIXES", "PRIVATE_ANALYTICS_PREFIXES"]) {
+      const regola = new RegExp(new RegExp(`const ${elenco} =\\s*/(.*)/;`).exec(sorgente)![1]);
+      for (const area of ["/azienda", "/admin/aziende", "/commercialista/clienti", "/agenzia", "/agenzia/lead"]) expect(regola.test(area), `${elenco} ${area}`).toBe(true);
+      expect(regola.test("/")).toBe(false);
+    }
+  });
 });

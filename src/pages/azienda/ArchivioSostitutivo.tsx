@@ -1,3 +1,4 @@
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { confrontaRicevute } from "@/lib/contabilita/confrontaRicevute";
 import { useState } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
@@ -218,7 +219,7 @@ function ArchiveContent() {
           {t("La presenza di una fattura, un XML o un hash non prova l’avvenuta conservazione. Servono le ricevute del servizio effettivo; nessun documento viene marcato automaticamente «conservato».")}
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <FasciaNumeri>
         <FiscalMetric
           label={t("Documenti presenti")}
           value={canReadSources ? available.length : "Accesso non disponibile"}
@@ -265,7 +266,7 @@ function ArchiveContent() {
           active={xml === "mancante"}
           warning={canReadSources && missingXml > 0}
         />
-      </div>
+      </FasciaNumeri>
       {showUpload && manual.canUpload && (
         <ArchivioUploader
           key={p.anno}

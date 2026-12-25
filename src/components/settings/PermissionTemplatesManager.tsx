@@ -246,7 +246,7 @@ export function PermissionTemplatesManager() {
     Object.values(perms).filter(Boolean).length;
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
@@ -267,7 +267,7 @@ export function PermissionTemplatesManager() {
         </p>
       )}
 
-      <div className="grid gap-3">
+      <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         {templates?.map((template) => (
           <Card key={template.id} className="hover:shadow-sm transition-shadow">
             <CardContent className="flex items-center justify-between p-4">
@@ -363,7 +363,7 @@ export function PermissionTemplatesManager() {
                   <span className="text-sm">
                     {t(section.label)}
                     {(bloccato(section.viewKey) || (section.editKey && bloccato(section.editKey))) && (
-                      <span className="block text-[11px] text-amber-600">{t(SOLA_LETTURA_BLOCKED_NOTE)}</span>
+                      <span className="block text-[11px] text-orange-600">{t(SOLA_LETTURA_BLOCKED_NOTE)}</span>
                     )}
                   </span>
                   <div className="flex items-center gap-3">

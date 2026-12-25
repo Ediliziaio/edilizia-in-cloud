@@ -5,11 +5,13 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { leggiSchedeFiscali, schedaPerConfronto } from "../../supabase/functions/_shared/schedaFiscale";
 import type { ContestoControlliPa } from "../../supabase/functions/_shared/controlliFatturaSdi";
 
 interface Documento {
   id?: string;
   ordine_id?: string | null;
+  anagrafica_id?: string | null;
   ufficio_pa_id?: string | null;
 }
 
@@ -24,8 +26,7 @@ export async function leggiContestoControlliPa(doc: Documento): Promise<Contesto
   if (doc.ordine_id) {
     const { data: ordine } = await supabase.from("orders").select("id, order_code, customer_id, company_id").eq("id", doc.ordine_id).maybeSingle();
     if (ordine?.customer_id) {
-      const { data: ana } = await supabase.from("anagrafiche_native").select("id, ragione_sociale")
-        .eq("company_id", ordine.company_id).eq("cliente_id", ordine.customer_id).maybeSingle();
+      const ana = schedaPerConfronto(await leggiSchedeFiscali(supabase, ordine.company_id, ordine.customer_id).catch((): never[] => []), doc.anagrafica_id);
       contesto.commessa = { id: ordine.id, codice: ordine.order_code, anagrafica_id: ana?.id ?? null, cliente: ana?.ragione_sociale ?? null };
     }
   }
@@ -39,7 +40,7 @@ export async function leggiContestoControlliPa(doc: Documento): Promise<Contesto
 
 export function useContestoControlliPa(doc: Documento | undefined): ContestoControlliPa {
   const { data } = useQuery({
-    queryKey: ["contesto-controlli-pa", doc?.id ?? null, doc?.ordine_id ?? null, doc?.ufficio_pa_id ?? null],
+    queryKey: ["contesto-controlli-pa", doc?.id ?? null, doc?.ordine_id ?? null, doc?.anagrafica_id ?? null, doc?.ufficio_pa_id ?? null],
     enabled: !!doc?.id,
     queryFn: () => leggiContestoControlliPa(doc!),
     staleTime: 30_000,

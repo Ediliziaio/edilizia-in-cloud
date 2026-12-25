@@ -101,7 +101,7 @@ describe("migrazione listino_scrittura_col_permesso", () => {
 describe("le pagine non offrono modifiche che il database rifiuta", () => {
   it("Tariffe: nuova voce, import, modifica, archivia ed elimina solo a chi può modificare", () => {
     const pagina = leggi("src/pages/azienda/settings/SettingsTariffe.tsx");
-    expect(pagina).toMatch(/\{isAdmin && \(\s*<Button\s+size="sm"\s+onClick=\{openNew\}/);
+    expect(pagina).toMatch(/\{isAdmin && \(\s*<NuovoInTestata sempre dati=\{\{ etichetta: tr\("Nuova voce"\), onClick: openNew \}\}>/);
     expect(pagina).toMatch(/\{isAdmin && \(\s*<>\s*<DropdownMenuLabel>Aggiungi in blocco<\/DropdownMenuLabel>/);
     expect(pagina).toMatch(/const rowClick = \(t: Tariffa\) => \(e: React\.MouseEvent\) => \{\s*if \(!isAdmin\) return;/);
     expect(pagina).toContain("disabled={!isAdmin}");

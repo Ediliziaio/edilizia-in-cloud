@@ -61,7 +61,7 @@ function Editor({ azienda, id, iniziale, telefono, account, attivo }: {
   }
   return <section className="mt-3 space-y-2 rounded-lg border p-3 text-sm">
     <h3 className="text-sm font-semibold text-foreground">WhatsApp operativo</h3>
-    <p className="text-xs text-muted-foreground">{!attivo ? "Dipendente non attivo" : account ? "Account collegato" : "Può inviare DDT e rapportini anche senza account."}</p>
+    <p className="text-xs text-muted-foreground">{!attivo ? "Dipendente non attivo" : account ? "Account collegato" : "Può inviare bolle e rapportini anche senza account."}</p>
     <div className="flex flex-wrap gap-2">
       <Input type="tel" className="min-w-36 flex-1" aria-label="Numero WhatsApp operativo" placeholder="+39 333 1234567"
         value={input} disabled={busy} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} onChange={e => cambia(e.target.value)} />

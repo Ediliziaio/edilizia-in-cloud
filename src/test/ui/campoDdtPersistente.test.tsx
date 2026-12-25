@@ -99,7 +99,7 @@ it("il preflight avvisa anche offline: annullare conserva le foto, inviare comun
   m.qualita.mockResolvedValue([{file: foto, messaggio: "Contrasto molto basso"}]);
   const conferma = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   apri();
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {target: {files: [foto]}});
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {target: {files: [foto]}});
   await screen.findByText("1. scura.jpg");
   fireEvent.click(screen.getByRole("button", {name: "Salva la bolla sul telefono"}));
   await waitFor(() => expect(conferma).toHaveBeenCalledTimes(1));
@@ -122,7 +122,7 @@ it("salva tutte le foto dello stesso DDT prima di avviare la rete, senza richied
     new File(["foto1"], "fronte.heic", { type: "image/heic" }),
     new File(["foto2"], "retro.png", { type: "image/png" }),
   ];
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {
     target: { files },
   });
   await screen.findByText("1. fronte.heic");
@@ -147,7 +147,7 @@ it("salva tutte le foto dello stesso DDT prima di avviare la rete, senza richied
 });
 it("riordina, ruota e sostituisce pagine della stessa bolla prima di accodarla", async () => {
   apri();
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), { target: { files: [
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), { target: { files: [
     new File(["fronte"], "fronte.png", { type: "image/png" }),
     new File(["retro"], "retro.png", { type: "image/png" }),
   ] } });
@@ -176,7 +176,7 @@ it("riordina, ruota e sostituisce pagine della stessa bolla prima di accodarla",
 it("un errore di IndexedDB conserva le foto e non dichiara un invio riuscito", async () => {
   m.enqueue.mockRejectedValue(new Error("quota esaurita"));
   apri();
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {
     target: {
       files: [new File(["foto"], "bolla.jpg", { type: "image/jpeg" })],
     },
@@ -198,7 +198,7 @@ it("rifiuta un formato non supportato prima di salvare e non accetta cantieri es
   expect(screen.getByRole("combobox", { name: "Cantiere" })).toHaveValue(
     "",
   );
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {
     target: {
       files: [
         new File(["exe"], "programma.exe", {
@@ -224,7 +224,7 @@ const dueCantieri = () => {
   ];
 };
 const caricaBolla = async () => {
-  changeFormControl(screen.getByLabelText("Scegli le pagine del DDT"), {
+  changeFormControl(screen.getByLabelText("Scegli le pagine della bolla"), {
     target: {
       files: [new File(["foto"], "bolla.jpg", { type: "image/jpeg" })],
     },

@@ -11,12 +11,16 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase:{from: (table: strin
 afterEach(() => {cleanup();db.calls=[];db.fail=false;});
 const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{ui}</QueryClientProvider>);
 describe("automation builder navigation and truthful stats", () => {
-  it("conditions tab excludes email/actions and platform-only items", () => {
-    wrap(<ActionCatalogList search="" onlyConditions onSelect={vi.fn()} onDragStart={vi.fn()}/>);
-    fireEvent.click(screen.getByRole("button",{name:/Logica & Flusso/}));
-    expect(screen.getByRole("button",{name:/SE condizione /})).toBeInTheDocument();
-    expect(screen.queryByRole("button",{name:/Invia email/})).not.toBeInTheDocument();
+  it("un elenco solo per messaggi e condizioni, senza i passi della piattaforma, cercabile per scopo", () => {
+    const scelto=vi.fn();const elenco=(search:string,isAdmin=false)=><QueryClientProvider client={new QueryClient()}><ActionCatalogList search={search} isAdmin={isAdmin} onSelect={scelto} onDragStart={vi.fn()}/></QueryClientProvider>;
+    const vista=render(elenco(""));
+    expect(screen.getByRole("button",{name:/Se… allora…/})).toBeInTheDocument();
+    expect(screen.getByRole("button",{name:/Invia email/})).toBeInTheDocument();
     expect(screen.queryByRole("button",{name:/Piattaforma/})).not.toBeInTheDocument();
+    vista.rerender(elenco("sollecito"));fireEvent.click(screen.getByRole("button",{name:/Invia email/}));
+    expect(scelto).toHaveBeenCalledWith(expect.objectContaining({id:"invia_email"}));
+    vista.rerender(elenco("zzzz"));expect(screen.getByText(/Nessun risultato/)).toBeInTheDocument();
+    vista.rerender(elenco("",true));expect(screen.getByRole("button",{name:/Piattaforma/})).toBeInTheDocument();
   });
   it("finds steps by catalog label or ID, excludes scaffolding and focuses the actual node", () => {
     const focus=vi.fn();render(<WorkflowNodeSearch nodes={[{id:"real-id",type:"action",position:{x:0,y:0},data:{label:"Appuntamento",itemId:"crea_task"}},{id:"end",type:"end",position:{x:0,y:0},data:{}},{id:"placeholder",type:"trigger",position:{x:0,y:0},data:{isEmpty:true}}]} onFocusNode={focus}/>);

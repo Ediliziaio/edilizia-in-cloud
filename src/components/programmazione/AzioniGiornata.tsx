@@ -24,7 +24,7 @@ export function NumeriGiornata({ g, persone, apri }: {
   const disponibili = persone.filter((x) => !x.assenza && (x.ruolo !== "altro" || assegnati.has(x.id)));
   const mezzi = new Set(g.interventi.flatMap((i) => i.mezzi)).size;
   return <>
-    <Conto n={<>{disponibili.filter((x) => assegnati.has(x.id)).length} su {disponibili.length}</>} nome={<span>persone<span className="max-lg:sr-only"> assegnate</span></span>} onClick={() => apri("persone")} />
+    <Conto n={<>{disponibili.filter((x) => assegnati.has(x.id)).length} su {disponibili.length}</>} nome={<span>persone<span className="max-[1399px]:sr-only"> assegnate</span></span>} onClick={() => apri("persone")} />
     <Conto n={g.interventi.length} nome={g.interventi.length === 1 ? "lavoro" : "lavori"} onClick={() => apri("lavagna")} />
     {mezzi > 0 && <span className="max-sm:hidden"><Conto n={mezzi} nome={mezzi === 1 ? "mezzo" : "mezzi"} /></span>}
   </>;
@@ -47,7 +47,7 @@ export function PreparaGiornata({ voci }: { voci: VocePrepara[] }) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-card px-2.5 text-xs font-medium text-slate-700 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-          <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />Prepara<span className="-ml-0.5 max-sm:sr-only"> la giornata</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />Prepara<span className="-ml-0.5 max-[1399px]:sr-only"> la giornata</span><ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" collisionPadding={8} className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto" onCloseAutoFocus={(e) => {

@@ -43,7 +43,7 @@ const DA_RICHIESTE = new Set<string>(["ferie", "permesso", "rol"]);
 const EMPTY: Partial<HrAssenza> = { tipo: "malattia" };
 const AZIONE = "h-8 w-8 max-sm:h-11 max-sm:w-11";
 const CLASSE_STATO: Record<RichiestaStato, string> = {
-  in_attesa: "bg-amber-100 text-amber-700 border-amber-200",
+  in_attesa: "bg-orange-100 text-orange-700 border-orange-200",
   approvata: "bg-emerald-100 text-emerald-700 border-emerald-200",
   rifiutata: "bg-red-100 text-red-700 border-red-200",
   annullata: "bg-muted text-muted-foreground border-transparent",

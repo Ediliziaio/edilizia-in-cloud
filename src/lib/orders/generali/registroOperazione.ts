@@ -15,7 +15,7 @@ export type PeriodoRegistro = { dal: string; al: string };
 export type PagineRegistro = Partial<Record<RegistroOperazione, number>>;
 
 export const CATEGORIE_PRIORITA = [
-  ["tutte", "Tutte"], ["fasi", "Fasi"], ["materiali", "Materiali"], ["ordini", "Consegne"], ["ddt", "DDT"], ["rapportini", "Rapportini"], ["cassa", "Cassa"],
+  ["tutte", "Tutte"], ["fasi", "Fasi"], ["materiali", "Materiali"], ["ordini", "Consegne"], ["ddt", "Bolle"], ["rapportini", "Rapportini"], ["cassa", "Cassa"],
 ] as const;
 export type CategoriaPriorita = (typeof CATEGORIE_PRIORITA)[number][0];
 

@@ -454,7 +454,7 @@ export const ETICHETTE_SCOLLEGAMENTO: ReadonlyArray<[string, string]> = [
   ["costi", "costi"],
   ["costi_ripartiti", "costi ripartiti"],
   ["ordini_acquisto", "ordini d\u2019acquisto"],
-  ["ddt", "DDT"],
+  ["ddt", "bolle"],
   ["materiali_magazzino", "materiali di magazzino"],
   ["movimenti_magazzino", "movimenti di magazzino"],
   ["prima_nota", "movimenti di prima nota"],

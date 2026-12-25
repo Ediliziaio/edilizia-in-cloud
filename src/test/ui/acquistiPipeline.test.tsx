@@ -219,7 +219,7 @@ describe("Commesse › Acquisti: la pipeline", () => {
     expect(within(table).getByRole("columnheader", {name:"Stato"})).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("button", { name: /^Gestisci stato ordine ODA-1:/ }), { key: "Enter", code: "Enter" });
     expect(await screen.findByRole("menuitem", { name: "Ordine inviato" })).toHaveAttribute("aria-disabled", "true");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Ricezioni e DDT" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ricezioni e bolle" }));
     expect(screen.getByTestId("dove")).toHaveTextContent("/azienda/ordini-acquisto/1");
   });
 

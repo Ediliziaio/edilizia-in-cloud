@@ -85,7 +85,7 @@ export function WindowAbacoPanel({
             key={n}
             className={
               i
-                ? "rounded-lg bg-amber-50 p-2 text-[11px] text-amber-900"
+                ? "rounded-lg bg-orange-50 p-2 text-[11px] text-orange-900"
                 : "text-[11px] leading-relaxed text-slate-500"
             }
           >
