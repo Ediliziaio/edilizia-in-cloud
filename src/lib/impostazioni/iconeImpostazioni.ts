@@ -27,3 +27,7 @@ export function iconaDellaSezione(sezione: string | null | undefined): LucideIco
   const gruppo = gruppoDellaSezione(sezione);
   return (gruppo && DEI_GRUPPI[gruppo.id]) ?? (sezione && PER_SEZIONE[sezione]) ?? Settings;
 }
+
+/** Le icone dei cinque gruppi del menu (`buildSettingsGroups`). */
+const PER_GRUPPO: Record<string, LucideIcon> = { "Azienda e persone": Building2, Cantieri: HardHat, "Preventivi e vendite": FileText, Soldi: Wallet, Avanzate: SlidersHorizontal };
+export const iconaDelGruppo = (nome: string): LucideIcon => PER_GRUPPO[nome] ?? Settings;

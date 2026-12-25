@@ -47,6 +47,11 @@ function useSidebar() {
   return context;
 }
 
+/** Come `useSidebar`, per chi può stare anche fuori da una barra laterale: lì vale null. */
+function useSidebarFacoltativa() {
+  return React.useContext(SidebarContext);
+}
+
 const SidebarProvider = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
@@ -649,4 +654,5 @@ export {
   SidebarSeparator,
   SidebarTrigger,
   useSidebar,
+  useSidebarFacoltativa,
 };

@@ -54,6 +54,8 @@ export interface VoceRicercabile {
   url: string;
   /** Il nome del gruppo nel menu («Preventivi & Listino»…). */
   group: string;
+  /** Dove sta, da mostrare sotto il nome: il gruppo e, per ciò che è dentro una pagina, la pagina («Soldi», «Fatturazione»). */
+  percorso: string[];
   description?: string;
   keywords?: string[];
   /** L'indirizzo (`to`) della voce del menu a cui appartiene; null se non ne ha (pagine fuori da Impostazioni). */
@@ -151,6 +153,7 @@ export const SETTINGS_INDEX: VoceIndice[] = [
   // ── Fatturazione ──
   { title: "Fatturazione", url: `${BASE}/fatturazione`, keywords: ["fatturazione", "iva", "documenti", "fattura", "fatture", "fattura elettronica", "provider", "fatture in cloud", "fattura24", "gestionale", "collega gestionale", "programma di fatturazione", "come fatturi"] },
   { title: "Fatturazione · Dati fiscali (regime, REA, DURC)", url: `${BASE}/fatturazione?tab=nativa&sezione=fiscale`, parent: "fatturazione", keywords: ["regime fiscale", "forfettario", "regime forfettario", "durc", "rea", "capitale sociale", "registro imprese", "società in liquidazione"], desktopOnly: true, soloFatturazioneNativa: true },
+  { title: "Banca", url: `${BASE}/banca`, keywords: ["banca", "conto corrente", "conti correnti", "iban", "conto", "movimenti", "estratto conto", "collega la banca", "open banking"] },
   { title: "Fatturazione · Conto corrente e IBAN", url: `${BASE}/fatturazione?tab=nativa&sezione=pagamenti`, parent: "fatturazione", keywords: ["iban", "conto corrente", "banca", "bic", "intestatario", "coordinate bancarie", "metodo di pagamento"], desktopOnly: true, soloFatturazioneNativa: true },
   { title: "Fatturazione · Numerazione delle fatture", url: `${BASE}/fatturazione?tab=nativa&sezione=numeratori`, parent: "fatturazione", keywords: ["numero fattura", "prefisso fattura", "numerazione fatture", "prossimo numero", "note di credito", "ddt", "serie"], desktopOnly: true, soloFatturazioneNativa: true },
   { title: "Fatturazione · Aspetto delle fatture", url: `${BASE}/fatturazione?tab=nativa&sezione=pdf`, parent: "fatturazione", description: "Il logo e il colore che escono sulle fatture", keywords: ["logo", "logo fattura", "colore", "colore fattura", "aspetto delle fatture", "anteprima fattura", "intestazione", "carta intestata"], desktopOnly: true, soloFatturazioneNativa: true },
@@ -197,7 +200,7 @@ export const SETTINGS_INDEX: VoceIndice[] = [
   { title: "Telefonia", url: `${BASE}/numeri-telefono`, keywords: ["telefono", "numero", "telefonia", "sistema telefonico", "centralino", "voce", "telnyx", "chiamate", "numeri aziendali", "numero per gli agenti ai", "centralino ai", "prefisso", "sms", "acquista numero", "dati normativi", "numero italiano"] },
   { title: "Telefonia · Dati normativi", url: `${BASE}/numeri-telefono#dati-normativi`, parent: "numeri-telefono", description: "I dati dell'azienda da far approvare prima di comprare un numero italiano", keywords: ["dati normativi", "numero italiano", "acquista numero", "approvazione dati", "documenti per il numero"] },
   // Il bot di WhatsApp si governa dai numeri, non dalla pagina «classica»: la voce porta lì.
-  { title: "WhatsApp (numeri, bot, modelli)", url: "/azienda/whatsapp", group: "Comunicazioni e collegamenti", description: "I numeri WhatsApp dell'azienda, il bot e i messaggi di massa", keywords: ["whatsapp", "numeri whatsapp", "bot", "bot whatsapp", "silvio", "rapportini whatsapp", "modelli", "invii di massa", "broadcast"], fuori: { permesso: "canViewMarketingWhatsapp", funzione: "whatsapp" } },
+  { title: "WhatsApp (numeri, bot, modelli)", url: "/azienda/whatsapp", group: "Avanzate", description: "I numeri WhatsApp dell'azienda, il bot e i messaggi di massa", keywords: ["whatsapp", "numeri whatsapp", "bot", "bot whatsapp", "silvio", "rapportini whatsapp", "modelli", "invii di massa", "broadcast"], fuori: { permesso: "canViewMarketingWhatsapp", funzione: "whatsapp" } },
 
   // ── AI e avvisi ──
   { title: "Assistente AI", url: `${BASE}/ai-memoria`, keywords: ["ai", "memoria", "personas", "silvio", "ricordo", "ricordi", "preferenza", "decisione", "assistente", "assistenti", "assistente ai", "intelligenza artificiale", "chat", "chat con l'ai", "cosa ricorda l'ai", "cosa sa l'assistente", "chat con l'assistente", "cfo", "capocantiere"] },
@@ -371,6 +374,7 @@ export function vociRicercabili(
       title: item.label,
       url: item.to,
       group: gruppo,
+      percorso: [gruppo, item.label],
       description: dellIndice?.description ?? descrizioneDellaSezione(sezioneDaPercorso(item.to)),
       keywords: dellIndice?.keywords,
       madre: item.to,
@@ -387,7 +391,7 @@ export function vociRicercabili(
       const { permesso, funzione } = voce.fuori;
       if (!(permissions.isAdmin || permissions[permesso])) continue;
       if (!requisitoSoddisfatto({ funzioni: [funzione] }, piano)) continue;
-      risultato.push({ title: voce.title, url: voce.url, group: voce.group ?? "Impostazioni", description: voce.description, keywords: voce.keywords, madre: null });
+      risultato.push({ title: voce.title, url: voce.url, group: voce.group ?? "Impostazioni", percorso: [voce.group ?? "Impostazioni"], description: voce.description, keywords: voce.keywords, madre: null });
       continue;
     }
     if (!impostazioneAccessibile(voce.url, permissions, piano, isMobile)) continue;
@@ -396,6 +400,7 @@ export function vociRicercabili(
       title: voce.title,
       url: voce.url,
       group: madre?.gruppo ?? voce.group ?? "Impostazioni",
+      percorso: madre ? [madre.gruppo, madre.item.label] : [voce.group ?? "Impostazioni"],
       description: voce.description,
       keywords: voce.keywords,
       madre: madre?.item.to ?? null,

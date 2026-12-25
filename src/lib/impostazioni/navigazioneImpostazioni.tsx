@@ -107,9 +107,12 @@ export interface SettingsNavGroup {
   items: SettingsNavItem[];
 }
 
+/** Il gruppo di ciò che si tocca di rado: chiude il menu e raccoglie le voci non ancora classificate. */
+export const GRUPPO_AVANZATE = "Avanzate";
+
 /** Costruisce i gruppi della sidebar impostazioni in base ai permessi.
- *  Il primo gruppo "Il mio account" è sempre visibile a tutti i ruoli.
- *  I gruppi aziendali sono visibili solo se l'utente ha i permessi necessari. */
+ *  Cinque gruppi (25/12/2026): nel menu si aprono sul posto, nella pagina iniziale sono tutti in vista.
+ *  «Il mio profilo» e «Notifiche» li vede chiunque, le altre voci chi ha il permesso. */
 export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, piano: StatoPiano, isMobile: boolean): SettingsNavGroup[] {
   // Una voce per argomento: dentro, le schede delle pagine (vedi SettingsLayout).
   const voceGruppo = (id: GruppoImpostazioni["id"], icon: React.ReactNode): SettingsNavItem => {
@@ -269,15 +272,11 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
     return [gruppo?.schede[0].sezione ?? sezioneDaPercorso(voce.to), voce];
   }));
   const ordine: Array<{ label: string; sezioni: string[] }> = [
-    { label: "Il mio account", sezioni: ["mio-profilo", "notifiche"] },
-    { label: "Azienda", sezioni: ["profilo", "sedi", "documenti-azienda", "branding"] },
-    { label: "Persone e sicurezza", sezioni: ["persone", "sicurezza-privacy"] },
-    { label: "Cantieri", sezioni: ["stati-ordine", "modelli-fasi", "programmazione-operativa", "rapportini-cantiere", "calendari-lavori", "commesse-generali", "acquisti-materiali", "cartelle-documenti", "qr-codici"] },
-    { label: "Vendite e documenti", sezioni: ["sequenze", "motivi-perdita", "listino", "template-preventivi", "modelli-pdf", "contratti-e-condizioni", "condizioni-firma", "modelli-pagamento", "sopralluoghi", "finanziamenti", "fornitori", "catalogo-render", "tag"] },
-    { label: "Comunicazioni e collegamenti", sezioni: ["ai-memoria", "integrazioni", "dominio-email", "numeri-telefono", "calendari", "form-builder", "lead-forms"] },
-    { label: "Amministrazione", sezioni: ["fatturazione", "banca", "categorie-costi", "automazioni-finanza", "abbonamento"] },
-    { label: "Automazioni", sezioni: ["automazioni"] },
-    { label: "Avanzate", sezioni: ["campi-personalizzati", "api", "webhook", "esporta-dati"] },
+    { label: "Azienda e persone", sezioni: ["profilo", "sedi", "persone", "branding", "documenti-azienda", "sicurezza-privacy", "mio-profilo", "notifiche", "ai-memoria", "abbonamento"] },
+    { label: "Cantieri", sezioni: ["stati-ordine", "commesse-generali", "modelli-fasi", "rapportini-cantiere", "programmazione-operativa", "calendari-lavori", "acquisti-materiali", "cartelle-documenti", "sopralluoghi", "qr-codici"] },
+    { label: "Preventivi e vendite", sezioni: ["listino", "template-preventivi", "contratti-e-condizioni", "condizioni-firma", "modelli-pdf", "sequenze", "motivi-perdita", "finanziamenti", "calendari", "form-builder", "lead-forms"] },
+    { label: "Soldi", sezioni: ["fatturazione", "banca", "modelli-pagamento", "categorie-costi", "fornitori", "automazioni-finanza"] },
+    { label: GRUPPO_AVANZATE, sezioni: ["automazioni", "integrazioni", "dominio-email", "numeri-telefono", "tag", "campi-personalizzati", "catalogo-render", "da-approvare", "api", "webhook", "esporta-dati"] },
   ];
   const assegnate = new Set<string>();
   const riordinati = ordine.map(({ label, sezioni }) => ({
@@ -291,7 +290,7 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
   }));
   // Una voce aggiunta in futuro non deve sparire se manca dalla classificazione.
   const altre = voci.filter((voce) => !assegnate.has(voce.to));
-  if (altre.length) riordinati.push({ label: "Altre impostazioni", items: altre });
+  riordinati[riordinati.length - 1].items.push(...altre);
   return riordinati.map((gruppo) => ({
     ...gruppo,
     // Le impostazioni seguono il piano (21/09/2026): una voce resta solo se
@@ -302,4 +301,9 @@ export function buildSettingsGroups(isAdmin: boolean, permissions: Permissions, 
       visible: voce.visible && impostazioneNelPiano(voce.to, piano) && !(voce.desktopOnly && isMobile),
     })),
   }));
+}
+
+/** La voce del menu della pagina aperta (le pagine con le schede restano sulla voce del loro gruppo). */
+export function voceAperta(voce: SettingsNavItem, pathname: string): boolean {
+  return voce.attivoSu?.(pathname) ?? sezioneDaPercorso(voce.to) === sezioneDaPercorso(pathname);
 }

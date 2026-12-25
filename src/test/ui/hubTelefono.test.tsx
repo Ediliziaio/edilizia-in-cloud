@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import SettingsMobileHub from "@/pages/azienda/settings/SettingsMobileHub";
 
 const state = vi.hoisted(() => ({
@@ -25,7 +26,11 @@ afterEach(() => {
   state.permessi = { isAdmin: true, isLoading: false };
 });
 
-const apri = () => render(<MemoryRouter><SettingsMobileHub /></MemoryRouter>);
+const apri = () => {
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><SettingsMobileHub /></MemoryRouter></QueryClientProvider>);
+  // I gruppi da telefono si aprono con un tocco.
+  if (state.mobile) screen.getAllByRole("button", { expanded: false }).forEach((b) => fireEvent.click(b));
+};
 const cerca = (testo: string) => fireEvent.change(screen.getByLabelText("Cerca un'impostazione"), { target: { value: testo } });
 const voci = () => screen.queryAllByRole("link").map((l) => l.textContent ?? "");
 
@@ -69,7 +74,7 @@ describe("hub da telefono: cosa si vede", () => {
     apri();
     expect(screen.queryAllByRole("heading", { level: 3 })).toHaveLength(0);
     const gruppi = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(gruppi).toEqual(expect.arrayContaining(["Il mio account", "Azienda", "Account corrente"]));
+    expect(gruppi).toEqual(["Azienda e persone", "Cantieri", "Preventivi e vendite", "Soldi", "Avanzate"]);
   });
 
   it("Piano abbonamento apre Crediti anche da telefono, senza una seconda voce", () => {
@@ -85,9 +90,9 @@ describe("hub da telefono: la ricerca", () => {
     cerca("password");
     const link = screen.getByRole("link", { name: /Sicurezza profilo/ });
     expect(link).toHaveAttribute("href", "/azienda/impostazioni/mio-profilo?tab=sicurezza");
-    expect(screen.getByRole("heading", { level: 2, name: "Risultati" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Risultati della ricerca" })).toBeInTheDocument();
     // la griglia dei gruppi lascia il posto ai risultati
-    expect(screen.queryByText("Azienda")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cantieri" })).toBeNull();
   });
 
   it("«logo» trova il logo del Profilo aziendale; Marchio e colori, nascosto da telefono, no", () => {
@@ -126,6 +131,6 @@ describe("hub da telefono: la ricerca", () => {
     apri();
     cerca("logo");
     cerca("");
-    expect(screen.getByText("Azienda")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cantieri" })).toBeInTheDocument();
   });
 });

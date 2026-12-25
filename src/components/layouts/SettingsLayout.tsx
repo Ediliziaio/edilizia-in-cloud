@@ -4,6 +4,7 @@ import "@/styles/impostazioni.css";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
 import { Settings } from "lucide-react";
+import { useSidebarFacoltativa } from "@/components/ui/sidebar";
 import { TestataConSezioni } from "@/components/orders/TestataScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -36,6 +37,9 @@ export function SettingsLayout() {
   const naviga = useNavigate();
   const telefono = useIsMobile();
   const permissions = usePermissions();
+  // Una ricerca sola: col menu di sinistra in vista è la sua, altrimenti (tablet, menu ridotto) sta in testata.
+  const barra = useSidebarFacoltativa();
+  const ricercaNelMenu = Boolean(barra && !barra.isMobile && barra.state === "expanded");
   const { stato: piano } = useStatoPiano();
   // Pagine raggruppate (Listino, Modelli preventivi e contratti, Firma e condizioni): titolo
   // del gruppo e schede per passare da una pagina all'altra. Le schede fuori
@@ -86,11 +90,11 @@ export function SettingsLayout() {
   );
 
   const pagina = <div className="settings-content min-w-0 flex-1 space-y-3">{contenuto}</div>;
-  // Da computer e tablet la testata di tutte le altre pagine (25/12/2026): icona, titolo, comandi della pagina e, sempre
-  // all'estrema destra, la ricerca. La fascia bianca squadrata di prima non c'è più.
+  // Da computer e tablet la testata di tutte le altre pagine (25/12/2026): icona, titolo, comandi della pagina e, dove il
+  // menu non è in vista, la ricerca all'estrema destra. La fascia bianca squadrata di prima non c'è più.
   return (
     <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
-      <TestataConSezioni pagina titolo={t(title)} icona={iconaDellaSezione(sezione)} inFondo={<SettingsSearch />}>
+      <TestataConSezioni pagina titolo={t(title)} icona={iconaDellaSezione(sezione)} inFondo={ricercaNelMenu ? undefined : <SettingsSearch />}>
         <p className="sr-only">{t(description)}</p>
         {schede.length > 1
           ? <BarraGruppo label={t("Schede di {titolo}", { titolo: t(title) })} voci={schede.map((s) => ({ to: s.to, label: t(s.etichetta), attiva: s === schedaAttiva }))}>{pagina}</BarraGruppo>

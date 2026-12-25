@@ -106,7 +106,8 @@ export function GovernanceThresholdsCard({
     setBaseline(JSON.stringify(f));
   }, [cfg]);
 
-  const dirty = useMemo(() => JSON.stringify(form) !== baseline, [form, baseline]);
+  // Finché le soglie non sono arrivate non c'è niente da salvare.
+  const dirty = useMemo(() => baseline !== "" && JSON.stringify(form) !== baseline, [form, baseline]);
 
   // Normalizzazione "live" per le preview (clampa come farà il save).
   const normalized = useMemo(() => formToCfg(form), [form]);

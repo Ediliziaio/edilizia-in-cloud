@@ -2600,6 +2600,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/settings/SettingsCatalogoRender.tsx",
   ],
   "Impostazioni — 3": [
+    "src/components/impostazioni/CampoRicercaImpostazioni.tsx",
+    "src/components/impostazioni/CosaManca.tsx",
+    "src/components/impostazioni/MenuImpostazioni.tsx",
+    "src/components/impostazioni/RisultatiImpostazioni.tsx",
     "src/pages/azienda/settings/SettingsCommesseGenerali.tsx",
     "src/pages/azienda/settings/SettingsCostCategories.tsx",
     "src/pages/azienda/settings/SettingsCredits.tsx",
