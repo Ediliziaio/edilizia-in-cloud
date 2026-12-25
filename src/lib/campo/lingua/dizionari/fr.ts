@@ -80995,5 +80995,10 @@ const dizionario: Dizionario = {
   "Lead tiepido": "Prospect tiède",
   "Chiudi la colonna": "Fermer la colonne",
   "Apri la colonna": "Ouvrir la colonne",
+  "Nessun contatto registrato": "Aucun échange enregistré",
+  "Ferma da {n} giorni": "À l’arrêt depuis {n} jours",
+  "Campi non disponibili": "Champs indisponibles",
+  "Aggiungi importo": "Ajouter le montant",
+  "Passa a {fase}": "Passer à {fase}",
 };
 export default dizionario;

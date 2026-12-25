@@ -19,6 +19,9 @@ import { useIsPlatformCrm } from "@/hooks/useIsPlatformCrm";
 import { ServizioAedixFields } from "./ServizioAedixFields";
 import { ConvertiClienteServizioDialog } from "./ConvertiClienteServizioDialog";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogHeader, DialogFooter } from "@/components/ui/dialog";
+import { SintesiTrattativa, dividiFasi, type VoceSintesi } from "./SintesiTrattativa";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { formatTreasuryCurrency } from "@/lib/treasury";
 import { NewPreventivoMenu } from "@/components/marketing/preventivi/NewPreventivoMenu";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -40,8 +43,8 @@ import { Badge } from "@/components/ui/badge";
 import {
   Loader2, Trash2, StickyNote, FileText, CalendarDays, Activity,
   Settings2, User, Mail, Phone, UserPlus, DatabaseZap, RefreshCw, Folder,
-  Target, AlertTriangle, ChevronDown, Trophy, MessageCircle, ExternalLink, History, Printer,
-  ClipboardCheck, Building2, Handshake, ListChecks, MapPin,
+  Pencil, ChevronDown, Trophy, MessageCircle, ExternalLink, History, Printer,
+  ClipboardCheck, Handshake, ListChecks, MapPin,
 } from "lucide-react";
 import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
 import { serializeFieldValue } from "@/lib/custom-fields/values";
@@ -71,7 +74,7 @@ import { EsitoOpportunita, type ModalitaEsito } from "./EsitoOpportunita";
 import { oraRoma, richiamo, regolaCampo, visibili } from "./regolePopup";
 import { ModelloOpportunita } from "./ModelloOpportunita";
 import { RIQUADRO, TITOLO_SEZIONE } from "./stileSezioni";
-import { Clock3, Copy, PhoneOutgoing } from "lucide-react";
+import { Clock3, Copy, MessageSquare, PhoneOutgoing } from "lucide-react";
 import { getAddedTags, getRemovedTags, normalizeTagList } from "@/lib/marketingTags";
 import { useSoftphoneOptional } from "@/components/telephony/SoftphoneProvider";
 import { NotaModificabile } from "@/components/marketing/NotaModificabile";
@@ -121,6 +124,7 @@ export function OpportunityDetailDialog(props: Props) {
 
 function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab, canEdit = true }: Props) {
   const tr = useT();
+  const telefono = useIsMobile(640);
   const navigate = useNavigate();
   // Rotte relative al contesto: dall'hub admin si resta su /admin/marketing
   // (prima si finiva su /azienda/* perdendo il PlatformCompanyProvider).
@@ -952,10 +956,10 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
   });
 
   const sidebarTabs: { key: Tab; label: string; mobileLabel?: string; icon: React.ReactNode; enabled: boolean }[] = [
-    { key: "details", label: tr("Dettagli dell'opportunità"), mobileLabel: tr("Dettagli"), icon: <FileText className="h-4 w-4" />, enabled: true },
+    { key: "details", label: tr("Dettagli dell'opportunità"), mobileLabel: tr("Riepilogo"), icon: <FileText className="h-4 w-4" />, enabled: true },
     { key: "notes", label: totaleNote ? tr("Appunti ({n})", { n: totaleNote }) : tr("Appunti"), mobileLabel: totaleNote ? tr("Appunti {n}", { n: totaleNote }) : tr("Appunti"), icon: <StickyNote className="h-4 w-4" />, enabled: true },
     { key: "appointments", label: tr("Prenota/aggiorna appuntamento"), mobileLabel: tr("Appuntamento"), icon: <CalendarDays className="h-4 w-4" />, enabled: vedeAgenda },
-    { key: "registro", label: tr("Registro attività"), mobileLabel: tr("Registro"), icon: <History className="h-4 w-4" />, enabled: true },
+    { key: "registro", label: tr("Registro attività"), mobileLabel: tr("Cronologia"), icon: <History className="h-4 w-4" />, enabled: true },
     { key: "activities", label: tr("Attività"), icon: <Activity className="h-4 w-4" />, enabled: vedeAttivita },
     { key: "documents", label: tr("Documenti"), icon: <Folder className="h-4 w-4" />, enabled: true },
     // Nel CRM di piattaforma non si fanno preventivi con i preventivatori: niente scheda.
@@ -1003,10 +1007,12 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
     {!azione && impegni[0] && <Button variant="outline" size="sm" className={cn(bottoneFascia, inRitardo ? "text-destructive dark:text-red-400" : "text-primary")} onClick={()=>setTab(impegni[0].tab)}>
       {tr("Apri")}{impegni[0].data && " · "+impegni[0].data.split("-").reverse().join("/")}
     </Button>}
-    {registra && <>
-      {richiamo(azione)&&<Button size="sm" variant="ghost" className={cn(bottoneFascia,"text-emerald-700 dark:text-emerald-300")} onClick={()=>apriEsito("complete")}>{tr("Fatto")}</Button>}
-      <Button size="sm" variant="outline" className={bottoneFascia} onClick={()=>apriEsito("schedule")}>{tr(richiamo(azione)?"Sposta":"Pianifica richiamo")}</Button>
-      <Button size="sm" variant="outline" className={cn(bottoneFascia,"text-primary")} onClick={()=>apriEsito("log")}>{tr("Registra esito")}</Button>
+    {tab==="details" && canEditOpportunity && !richiamo(corrente.next_action || "") && <Button size="sm" variant="ghost" className={cn(bottoneFascia,"text-muted-foreground max-sm:px-2")} aria-label={tr("Modifica")} aria-expanded={prossimaAperta} disabled={isSaving} onClick={()=>setProssimaAperta(v=>!v)}><Pencil className="!h-3.5 !w-3.5"/><span className="max-sm:hidden">{tr("Modifica")}</span></Button>}
+    {/* Mentre legge il richiamo i pulsanti ci sono già, spenti: comparendo dopo spostavano la scheda. */}
+    {canEditOpportunity && !!user?.id && !viewAsUserId && contattoStabile && !promemoria.isError && <>
+      {richiamo(azione)&&<Button size="sm" variant="ghost" disabled={!registra} className={cn(bottoneFascia,"text-emerald-700 dark:text-emerald-300")} onClick={()=>apriEsito("complete")}>{tr("Fatto")}</Button>}
+      <Button size="sm" variant="outline" disabled={!registra} className={bottoneFascia} onClick={()=>apriEsito("schedule")}>{tr(richiamo(azione)?"Sposta":"Pianifica richiamo")}</Button>
+      <Button size="sm" variant="outline" disabled={!registra} className={cn(bottoneFascia,"text-primary")} onClick={()=>apriEsito("log")}>{tr("Registra esito")}</Button>
     </>}
     {altriImpegni.length>0 && <div className="flex flex-wrap gap-x-4 gap-y-1 w-full pl-6">
       {altriImpegni.map(i=><button type="button" key={i.tab} className={cn("tap-compact text-xs text-left break-words hover:underline",
@@ -1015,17 +1021,109 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
       </button>)}
     </div>}
     {promemoria.isError && <Button variant="outline" size="sm" className={bottoneFascia} onClick={()=>void promemoria.refetch()}>{tr("Richiamo non verificato · Riprova")}</Button>}
+    {tab==="details" && prossimaAperta && <div className="grid w-full gap-2 pb-1 sm:grid-cols-[1fr_170px]">
+      <Textarea aria-label={tr("Prossima azione")} placeholder={tr("Es: Inviare preventivo, Chiamare per follow-up...")}
+        disabled={!canEditOpportunity || isSaving} value={azione} onChange={e => setAzione(e.target.value)} className="min-h-9 h-16 resize-none bg-background text-sm sm:h-9" />
+      <Input type="date" aria-label={tr("Data")} disabled={!canEditOpportunity || isSaving} value={dataAzione}
+        onChange={e => setDataAzione(e.target.value)} className="h-10 bg-background text-sm sm:h-9" />
+    </div>}
   </div>;
+  // Fase e stato si cambiano dalla sintesi in alto e restano una modifica da salvare con «Aggiorna».
+  const cambiaFase = (newStageId: string) => {
+    // Auto-update status based on stage's auto_status
+    const targetStage = fasiDisponibili.find((s) => s.id === newStageId);
+    const statoDellaFase = inferOpportunityStatusFromStage(targetStage, "open");
+    // Una fase persa/abbandonata chiede subito il motivo, come il menu Stato.
+    if (statoDellaFase === "lost" || statoDellaFase === "abandoned") {
+      if (!canEditOpportunity) return toast.error(tr("Serve il permesso di modifica per indicare il motivo della perdita."));
+      setFaseInAttesa(newStageId);
+      apriMotivoPerdita(statoDellaFase);
+    } else {
+      setStageId(newStageId);
+      setStatus(statoDellaFase);
+    }
+  };
+  const { percorso, vinte, perse } = dividiFasi(fasiDisponibili);
+  const segnaVinta = () => {
+    setStatus("won");
+    if (vinte[0] && canMoveOpportunity) setStageId(vinte[0].id);
+    toast.info(tr("Premi Aggiorna per confermare la vittoria."));
+  };
+  const segnaPersa = () => {
+    if (perse[0] && canMoveOpportunity) cambiaFase(perse[0].id);
+    else apriMotivoPerdita("lost");
+  };
+  // Riaprendo si torna a una fase del percorso: quella attuale, o quella con cui la scheda è stata aperta.
+  const faseRiapertura = [stageId, iniziale.stage_id].find((id) => percorso.some((f) => f.id === id));
+  const riapri = () => {
+    if (!faseRiapertura) return;
+    if (canMoveOpportunity) setStageId(faseRiapertura);
+    setStatus("open");
+  };
+  const ESITI_CHIAMATA: Record<string, string> = { answered: tr("Risposto"), busy: tr("Occupato"), no_answer: tr("Non risponde"), wrong_number: tr("Numero errato"), callback: tr("Da richiamare") };
+  const quando = (data: string) => {
+    const giorno = oraRoma(new Date(data).getTime())[0];
+    const giorni = Math.round((Date.parse(oggi) - Date.parse(giorno)) / 86400000);
+    return giorni === 0 ? tr("oggi") : giorni === 1 ? tr("ieri") : giorni > 1 && giorni < 15 ? tr("{n} giorni fa", { n: giorni }) : giorno.split("-").reverse().join("/");
+  };
+  // Una chiamata è un contatto vero; il resto (messaggi, moduli, passaggi) si chiama «attività».
+  const ultimaChiamata = telefonate?.ultima;
+  const ultimaAttivita: string | null = opportunity.last_activity_at ?? null;
+  const contaLaChiamata = !!ultimaChiamata && (!ultimaAttivita || Date.parse(ultimaChiamata) >= Date.parse(ultimaAttivita) - 60000);
+  const propostaScaduta = !!propostaAperta?.expires_at && propostaAperta.expires_at.slice(0, 10) < oggi;
+  const vociSintesi: VoceSintesi[] = [
+    contaLaChiamata
+      ? { chiave: "contatto", icona: <Phone />, etichetta: tr("Ultimo contatto"), testo: [quando(ultimaChiamata!), ESITI_CHIAMATA[telefonate?.storico?.[0]?.outcome || ""] || tr("Chiamata")].join(" · "), apri: () => setTab("registro") }
+      : { chiave: "contatto", icona: <History />, etichetta: ultimaAttivita ? tr("Ultima attività") : tr("Ultimo contatto"), testo: ultimaAttivita ? quando(ultimaAttivita) : tr("Nessun contatto registrato"), spenta: !ultimaAttivita, apri: () => setTab("registro") },
+    ...(vedePreventivi && contattoStabile ? [catena?.preventivoAccettato
+      ? { chiave: "preventivo", icona: <FileText />, etichetta: tr("Preventivo"), testo: [catena.preventivoAccettato.quote_number, tr("Accettato")].filter(Boolean).join(" · "), apri: () => setTab("quotes") }
+      : propostaAperta
+        ? { chiave: "preventivo", icona: <FileText />, etichetta: tr("Preventivo"), attenzione: propostaScaduta,
+            testo: [propostaAperta.quote_number, propostaAperta.viewed_at ? tr("Visto") : propostaAperta.sent_at ? tr("Inviato") : tr("Bozza"),
+              propostaAperta.expires_at && tr("Scade {data}", { data: propostaAperta.expires_at.slice(0, 10).split("-").reverse().join("/") })].filter(Boolean).join(" · "), apri: () => setTab("quotes") }
+        : { chiave: "preventivo", icona: <FileText />, etichetta: tr("Preventivo"), testo: tr("Nessun preventivo"), spenta: true, apri: () => setTab("quotes") }] : []),
+    ...(prossimo ? [{ chiave: "appuntamento", icona: <CalendarDays />, etichetta: tr("Appuntamento"),
+      testo: [prossimo.appointment_date.split("-").reverse().join("/"), prossimo.appointment_time?.slice(0, 5)].filter(Boolean).join(" · "), apri: () => setTab("appointments") }] : []),
+  ];
+  const importo = Number(value);
+  // Senza importo la cifra in alto diventa un invito che porta dritto al campo.
+  const scriviImporto = () => {
+    setTab("details");
+    setTimeout(() => { const campo = document.getElementById("valore-opportunita"); campo?.scrollIntoView({ block: "center" }); campo?.focus({ preventScroll: true }); }, 80);
+  };
+  const sintesi = <SintesiTrattativa telefono={telefono} valore={!canSeeValue ? null : importo > 0 ? formatTreasuryCurrency(importo, "—").replace(/,00(?=\D*$)/, "") : ""}
+    onImporto={canEditOpportunity && !isSaving ? scriviImporto : undefined}
+    fasi={fasiDisponibili.map((f) => ({ id: f.id, name: f.name, auto_status: f.auto_status }))} faseId={stageId} stato={status}
+    puoSpostare={canMoveOpportunity && !isSaving} puoChiudere={canEditOpportunity && !isSaving} puoRiaprire={canEditOpportunity && !isSaving && !!faseRiapertura}
+    onFase={cambiaFase} onVinta={segnaVinta} onPersa={segnaPersa} onRiapri={riapri} voci={vociSintesi} />;
   const copiaNumero = <button className="ml-auto shrink-0 whitespace-nowrap text-primary flex items-center gap-1 text-xs" onClick={async()=>{
     try{await navigator.clipboard.writeText(contactPhone);toast.success(tr("Numero copiato"))}
     catch{toast.error(tr("Seleziona il numero e copialo manualmente."))}
   }}><Copy className="w-3 h-3"/>{tr("Copia")}</button>;
-  const azioni = contattoStabile && <div className={cn("grid gap-1.5 [&>button]:px-2 [&>button]:text-xs",contactPhone && puoChiamare && centralino?"grid-cols-2":"grid-cols-[1fr_1.25fr_0.7fr]")}>
-    {contactPhone && puoChiamare && centralino && <Button size="sm" variant="outline" disabled={softphone?.status!=="idle"} onClick={()=>softphone?.startCall(contactPhone,{name:fullName,contactId:opportunity.contact_id})}><Phone className="h-4 w-4"/>{tr("Chiama")}</Button>}
-    {canEditOpportunity && !viewAsUserId && contactEmail && <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"email"})}><Mail className="h-4 w-4"/>{tr("Email")}</Button>}
-    {canEditOpportunity && !viewAsUserId && contactPhone && <><Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"whatsapp"})}><MessageCircle className="h-4 w-4"/>WhatsApp</Button>
-    <Button size="sm" variant="outline" onClick={()=>setQuickSend({open:true,channel:"sms"})}>SMS</Button></>}
-    {registra && <Button size="sm" variant="outline" className={cn("col-span-full w-full text-primary",(tab==="details"||tab==="activities"||tab==="notes")&&"max-lg:hidden")} onClick={()=>apriEsito("log")}><PhoneOutgoing className="h-4 w-4"/>{tr("Registra chiamata")}</Button>}
+  const daCentralino = !!contactPhone && puoChiamare && !!centralino;
+  // Dal telefono si chiama con il telefono. Da computer resta solo il centralino: un «tel:» lì non chiama nessuno.
+  const daTelefono = telefono && !!contactPhone && !viewAsUserId && !daCentralino;
+  const puoScrivere = canEditOpportunity && !viewAsUserId;
+  const puoPreventivare = vedePreventivi && (permissions.isAdmin || permissions.canEditPreventivi) && contattoStabile && canEditOpportunity;
+  const nuovoPreventivo = (classe: string) => puoPreventivare && <NewPreventivoMenu secondario
+    opportunityId={opportunity.id}
+    contactId={opportunity.contact_id ?? null}
+    size="sm"
+    label={tr("Preventivo")}
+    className={classe}
+  />;
+  const tasto = telefono ? "h-14 min-w-0 flex-auto flex-col gap-1 px-1 text-[11px] font-medium [&_svg]:!mr-0 [&_svg]:!size-[18px] [&_svg]:text-primary" : "flex-auto px-2 text-xs";
+  const azioni = <div className={cn("flex", telefono ? "gap-1" : "flex-wrap gap-1.5")}>
+    {contattoStabile && <>
+      {daCentralino && <Button size="sm" variant="outline" className={tasto} disabled={softphone?.status!=="idle"} onClick={()=>softphone?.startCall(contactPhone,{name:fullName,contactId:opportunity.contact_id})}><Phone className="h-4 w-4"/>{tr("Chiama")}</Button>}
+      {daTelefono && <Button size="sm" variant="outline" className={tasto} asChild><a href={`tel:${contactPhone.replace(/[^+\d]/g,"")}`}><Phone className="h-4 w-4"/>{tr("Chiama")}</a></Button>}
+      {puoScrivere && contactPhone && <Button size="sm" variant="outline" className={tasto} onClick={()=>setQuickSend({open:true,channel:"whatsapp"})}><MessageCircle className="h-4 w-4"/>WhatsApp</Button>}
+      {puoScrivere && contactEmail && <Button size="sm" variant="outline" className={tasto} onClick={()=>setQuickSend({open:true,channel:"email"})}><Mail className="h-4 w-4"/>{tr("Email")}</Button>}
+      {puoScrivere && contactPhone && <Button size="sm" variant="outline" className={tasto} onClick={()=>setQuickSend({open:true,channel:"sms"})}>{telefono && <MessageSquare className="h-4 w-4"/>}SMS</Button>}
+    </>}
+    {telefono && vedeAgenda && <Button size="sm" variant="outline" className={tasto} aria-label={tr("Appuntamento")} onClick={()=>setTab("appointments")}><CalendarDays className="h-4 w-4"/>{tr("Agenda")}</Button>}
+    {telefono && nuovoPreventivo(tasto)}
+    {!telefono && registra && <Button size="sm" variant="outline" className={cn("w-full text-primary",(tab==="details"||tab==="activities"||tab==="notes")&&"max-lg:hidden")} onClick={()=>apriEsito("log")}><PhoneOutgoing className="h-4 w-4"/>{tr("Registra chiamata")}</Button>}
   </div>;
 
   return (
@@ -1036,10 +1134,12 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
           stringeva e si allungava a ogni sezione — Note e Attività corte,
           Dettagli lunga — e la barra laterale saltava. Ora ogni sezione scorre
           dentro lo stesso riquadro. Su telefono resta a tutto schermo. */}
-      <DialogContent className="w-screen h-[100dvh] [overflow-wrap:anywhere] max-w-none max-h-[100dvh] rounded-none sm:w-[96vw] sm:max-w-[1190px] overflow-hidden sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden">
+      <DialogContent className="w-screen h-[100dvh] outline-none [overflow-wrap:anywhere] max-w-none max-h-[100dvh] rounded-none sm:w-[96vw] sm:max-w-[1190px] overflow-hidden sm:h-[min(88vh,880px)] sm:max-h-[92vh] sm:rounded-lg flex flex-col p-0 gap-0 [&>button]:hidden"
+        // All'apertura nessun pulsante evidenziato: il primo sarebbe «Appuntamento», che non c'entra.
+        onOpenAutoFocus={(e) => { e.preventDefault(); (e.target as HTMLElement).focus({ preventScroll: true }); }}>
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-background px-3 sm:px-5 pt-3 sm:pt-4 pb-2 sm:pb-3 border-b sm:border-b-0">
-          <div className="flex flex-wrap items-start gap-2 pr-1">
+        <div className="sticky top-0 z-10 bg-background px-3 sm:px-5 pt-2 sm:pt-3 pb-1.5 sm:pb-3">
+          <div className="flex items-start gap-2 max-sm:items-center">
             <button
               type="button"
               onClick={chiudi}
@@ -1054,35 +1154,31 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   {name || fullName}
                 </DialogTitle>
                 <Badge variant="outline" className={cn("shrink-0", COLORE_STATO[status])}>{tr(STATUS_OPTIONS.find(s=>s.value===status)?.label ?? status)}</Badge>
-                {/* SALES OS: Badge opportunità ferma */}
+                {/* SALES OS: opportunità ferma, detto a parole */}
                 {(() => {
                   const stageTouchedAt = opportunity.stage_changed_at || opportunity.updated_at;
                   const daysSince = stageTouchedAt
                     ? Math.floor((nowMs - new Date(stageTouchedAt).getTime()) / 86400000)
                     : 0;
                   return daysSince >= 14 && opportunity.status === "open" ? (
-                    <Badge variant="destructive" className="text-[10px] sm:text-xs h-5 px-1.5 shrink-0">{tr("⚠ {n}gg", { n: daysSince ?? "" })}</Badge>
+                    <span className="shrink-0 text-xs font-semibold text-orange-700 dark:text-orange-300">
+                      <span className="max-sm:hidden">{tr("Ferma da {n} giorni", { n: daysSince })}</span>
+                      <span className="sm:hidden" title={tr("Ferma da {n} giorni", { n: daysSince })}>{tr("{n} gg", { n: daysSince })}</span>
+                    </span>
                   ) : null;
                 })()}
               </div>
-              <DialogDescription className="hidden sm:block text-xs text-muted-foreground mt-0.5">
-                {[fullName+cityPart,pipelineName,source,canSeeValue&&value?Number(value).toLocaleString("it-IT",{style:"currency",currency:"EUR"}):""].filter(Boolean).join(" · ")}
+              <DialogDescription className="truncate text-xs text-muted-foreground mt-0.5">
+                {[fullName===name.trim()?"":fullName,contactCity,nomiStaff.get(assignedTo),pipelineName,source].filter(Boolean).join(" · ")}
               </DialogDescription>
             </div>
-            <div className="flex gap-2 items-center max-sm:w-full">
-                {vedeAgenda && <Button size="sm" variant="outline" onClick={()=>setTab("appointments")}><CalendarDays className="w-4 h-4"/>{tr("Appuntamento")}</Button>}
-                {/* Crea preventivo direttamente dal deal — link contatto/opportunità preservato.
-                    Non nel CRM di piattaforma: lì si vendono servizi, non preventivi di cantiere. */}
-                {vedePreventivi && (permissions.isAdmin || permissions.canEditPreventivi) && contattoStabile && canEditOpportunity && (
-                  <NewPreventivoMenu
-                    opportunityId={opportunity.id}
-                    contactId={opportunity.contact_id ?? null}
-                    size="sm"
-                    label={tr("Preventivo")}
-                    className="max-sm:flex-1 max-sm:shadow-none max-sm:hover:translate-y-0"
-                  />
-                )}
-              </div>
+            {/* Da telefono queste due stanno nella riga di icone, con Chiama e WhatsApp. */}
+            <div className="flex gap-2 items-center max-sm:hidden">
+              {vedeAgenda && <Button size="sm" variant="outline" onClick={()=>setTab("appointments")}><CalendarDays className="w-4 h-4"/>{tr("Appuntamento")}</Button>}
+              {/* Crea preventivo direttamente dal deal — link contatto/opportunità preservato.
+                  Non nel CRM di piattaforma: lì si vendono servizi, non preventivi di cantiere. */}
+              {nuovoPreventivo("")}
+            </div>
             {/* Solo da computer: sul telefono non serve e ruba spazio. Solo l'icona, il nome sta nel suggerimento. */}
             <Button
               type="button"
@@ -1104,6 +1200,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
+          {!telefono && <div className="mt-2.5">{sintesi}</div>}
         </div>
 
         <Separator />
@@ -1121,7 +1218,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   // Mobile: tre schede a tutta larghezza (Dettagli, Registro,
                   // Appunti); le altre sette scorrevano di lato fuori schermo.
                   className={`shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-2 lg:px-4 py-2.5 text-xs whitespace-nowrap transition-colors text-left rounded-lg sm:rounded-none tap-compact max-sm:flex-1 max-sm:justify-center max-sm:py-2 ${
-                    MOBILE_TABS.has(t.key) ? "" : "max-sm:hidden"
+                    MOBILE_TABS.has(t.key) || tab === t.key ? "" : "max-sm:hidden"
                   } ${
                     tab === t.key
                       ? "text-primary font-medium border-b-2 border-primary max-sm:bg-primary/10"
@@ -1141,16 +1238,18 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
           {/* Content */}
           <div className="flex flex-1 min-h-0">
           <ScrollArea key={tab} className={cn("flex-1 min-w-0",tab==="details" && "sm:bg-muted/30",tab==="appointments" && contattoStabile && !!companyId && "hidden")}>
-            <div className="px-4 pt-3 lg:hidden">
-              {contactPhone && <div className="flex items-center text-sm mb-2 gap-2"><Phone className="h-4 w-4 shrink-0"/><span className="min-w-0">{contactPhone}</span>{copiaNumero}</div>}
-              {azioni}
-              {tab==="details" && <div className="mt-2">{prossimaVisita}</div>}
+            <div className="space-y-2.5 px-4 pt-3 sm:px-5 lg:hidden">
+              {telefono && tab==="details" && sintesi}
+              {telefono ? azioni : <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {contactPhone && <div className="flex items-center gap-2 text-sm"><Phone className="h-4 w-4 shrink-0"/><span className="min-w-0">{contactPhone}</span>{copiaNumero}</div>}
+                <div className="min-w-0 flex-1">{azioni}</div>
+              </div>}
             </div>
             {recuperabile && !modificata && <div className="mx-4 mt-3 rounded-lg border p-3 flex flex-wrap items-center gap-2 text-sm">{tr("Bozza disponibile in questa scheda del browser")}
               <Button size="sm" onClick={recuperaBozza}>{tr("Ripristina")}</Button>
               <Button size="sm" variant="outline" onClick={eliminaBozza}>{tr("Elimina bozza")}</Button>
             </div>}
-            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg bg-amber-50 text-amber-900">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
+            {duplicati.data && tab==="details" && <p role="status" className="mx-4 mt-3 p-2 text-sm rounded-lg border border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200">{tr("Possibile duplicato. Un altro contatto usa questo telefono o questa email. Controlla prima di salvare.")}</p>}
             {(tab==="details"||tab==="activities"||tab==="notes")&&<div className="px-4 sm:px-5 pt-3 sm:pt-4 -mb-1 sm:-mb-2">{banner}</div>}
             <div className="p-4 sm:p-5" ref={element => { if (element) element.inert = isSaving; }}>
               {tab === "details" && (
@@ -1334,18 +1433,49 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                   {/* Opportunità Dettagli */}
                   <div className="contents">
                     <div className="contents">
+                      {/* Catena commerciale: commessa nata dal deal, o vittoria da confermare */}
+                      {catena?.commessa && (
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/azienda/ordini/${catena.commessa!.id}`)}
+                          className="w-full flex items-center justify-between gap-2 rounded-md border border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40 px-2.5 py-2 text-xs text-green-800 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-950/70 transition-colors"
+                        >
+                          <span>
+                            {tr("Da questo deal è nata la commessa")}{" "}
+                            <span className="font-semibold">{catena.commessa.order_code ?? "—"}</span>
+                          </span>
+                          <span className="underline shrink-0">{tr("Apri")}</span>
+                        </button>
+                      )}
+                      {vedePreventivi && !catena?.commessa && catena?.preventivoAccettato && status === "open" && (
+                        <div className="flex items-center justify-between gap-2 rounded-md border border-orange-200 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40 px-2.5 py-2 text-xs text-orange-800 dark:text-orange-300">
+                          <span>
+                            {tr("Il preventivo {numero} è stato accettato: questo deal è ancora aperto.", { numero: catena.preventivoAccettato.quote_number ?? "" })}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-6 text-xs shrink-0"
+                            disabled={isSaving || !canEditOpportunity}
+                            onClick={segnaVinta}
+                          >
+                            {tr("Segna come vinta")}
+                          </Button>
+                        </div>
+                      )}
+
                       <section className={cn("order-1 space-y-2.5 sm:space-y-3", RIQUADRO)}>
                       <div className="flex min-h-7 items-center justify-between gap-2">
                         <h3 className={TITOLO_SEZIONE}><Handshake className="h-4 w-4 shrink-0 text-primary"/>{tr("Trattativa")}</h3>
                         {puoGestire && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground tap-compact" disabled={definizioni.isLoading||definizioni.isError} onClick={()=>setModello(true)}><Settings2 className="h-3.5 w-3.5"/>{tr("Modelli e campi")}</Button>}
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {/* Fase: si cambia dalla sintesi in alto. Qui i dati che si correggono, quattro per riga. */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2.5">
                       <div className="space-y-1 col-span-2">
                         <Label className="text-xs text-muted-foreground">{tr("Nome opportunità")}</Label>
                         <Input disabled={!canEditOpportunity} value={name} onChange={(e) => setName(e.target.value)} className="h-10 sm:h-9 text-sm" />
                       </div>
-
-
                         {/* Mobile no: la sequenza (pipeline) si cambia dal computer. */}
                         <div className="space-y-1 max-sm:hidden">
                           <Label className="text-xs text-muted-foreground">{tr("Sequenza")}</Label>
@@ -1381,32 +1511,6 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                           )}
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Fase")}</Label>
-                          <Select disabled={!canMoveOpportunity} value={stageId} onValueChange={(newStageId) => {
-
-                            // Auto-update status based on stage's auto_status
-                            const targetStage = fasiDisponibili.find((s) => s.id === newStageId);
-                            const statoDellaFase = inferOpportunityStatusFromStage(targetStage, "open");
-                            // Una fase persa/abbandonata chiede subito il motivo, come il menu Stato.
-                            if (statoDellaFase === "lost" || statoDellaFase === "abandoned") {
-                              if (!canEditOpportunity) return toast.error(tr("Serve il permesso di modifica per indicare il motivo della perdita."));
-                              setFaseInAttesa(newStageId);
-                              apriMotivoPerdita(statoDellaFase);
-                            } else {
-                              setStageId(newStageId);
-                              setStatus(statoDellaFase);
-                            }
-                          }}>
-                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              {fasiDisponibili.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
-
-                      {/* Stato e valore affiancati anche su telefono: due campi corti. */}
-
-                        <div className="space-y-1">
                           <Label className="text-xs text-muted-foreground">{tr("Stato")}</Label>
                           <Select disabled={!canEditOpportunity} value={status} onValueChange={handleStatusChange}>
                             <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue /></SelectTrigger>
@@ -1418,8 +1522,59 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                           </Select>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground"><span className="max-sm:hidden">{tr("Valore dell'opportunità (€)")}</span><span className="sm:hidden">{tr("Valore €")}</span></Label>
-                          {canSeeValue ? <Input value={value} disabled={!canEditOpportunity} onChange={(e) => setValue(e.target.value)} type="number" inputMode="decimal" className="h-10 sm:h-9 text-sm" /> : <p className="text-sm">{tr("Valore riservato")}</p>}
+                          <Label className="text-xs text-muted-foreground">{tr("Valore €")}</Label>
+                          {canSeeValue ? <Input id="valore-opportunita" value={value} disabled={!canEditOpportunity} onChange={(e) => setValue(e.target.value)} type="number" inputMode="decimal" className="h-10 sm:h-9 text-sm" /> : <p className="text-sm">{tr("Valore riservato")}</p>}
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">
+                            {tr("Chiusura prevista")}
+                          </Label>
+                          <Input type="date" disabled={!canEditOpportunity} value={scadenza} onChange={e => setScadenza(e.target.value)} className="h-10 sm:h-9 text-sm" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">
+                            {tr("Probabilità %")}
+                          </Label>
+                          <Input type="number" min="0" max="100" placeholder={tr("Auto da stage")} disabled={!canEditOpportunity}
+                            value={probabilita} onChange={e => setProbabilita(e.target.value)} className="h-10 sm:h-9 text-sm" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">{tr("Venditore")}</Label>
+                          <Select disabled={!canAssignOpportunity} value={salespeople.some((s: any) => s.id === assignedTo) ? assignedTo : "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
+                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Non assegnato")} /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{tr("Non assegnato")}</SelectItem>
+                              {salespeople.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">{tr("Call Center")}</Label>
+                          <Select disabled={!canAssignOpportunity} value={callCenterUsers.some((s: any) => s.id === callCenterId) ? callCenterId : "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
+                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{tr("Nessuno")}</SelectItem>
+                              {callCenterUsers.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">{tr("Follower")}</Label>
+                          <Select disabled={!canAssignOpportunity} value={staff.some((s: any) => s.id === followerId) ? followerId : "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
+                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">{tr("Nessuno")}</SelectItem>
+                              {staff.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">{tr("Nome dell'azienda")}</Label>
+                          <Input disabled={!canEditOpportunity} value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-9 text-sm" />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs text-muted-foreground">{tr("Fonte dell'opportunità")}</Label>
+                          <Input disabled={!canEditOpportunity} value={source} onChange={(e) => setSource(e.target.value)} className="h-10 sm:h-9 text-sm" />
                         </div>
                       </div>
 
@@ -1447,38 +1602,82 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Venditore")}</Label>
-                          <Select disabled={!canAssignOpportunity} value={salespeople.some((s: any) => s.id === assignedTo) ? assignedTo : "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
-                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Non assegnato")} /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">{tr("Non assegnato")}</SelectItem>
-                              {salespeople.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Follower")}</Label>
-                          <Select disabled={!canAssignOpportunity} value={staff.some((s: any) => s.id === followerId) ? followerId : "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
-                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">{tr("Nessuno")}</SelectItem>
-                              {staff.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Call Center")}</Label>
-                          <Select disabled={!canAssignOpportunity} value={callCenterUsers.some((s: any) => s.id === callCenterId) ? callCenterId : "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
-                            <SelectTrigger className={SELECT_TRIGGER_CLS}><SelectValue placeholder={tr("Nessuno")} /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">{tr("Nessuno")}</SelectItem>
-                              {callCenterUsers.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">{tr("Etichette")}</Label>
+                        <fieldset disabled={!canEditOpportunity}><TagSelector selectedTags={oppTags} onTagsChange={v => { if (canEditOpportunity) setOppTags(v); }} /></fieldset>
                       </div>
+
+                      <div className="space-y-1 lg:hidden">
+                        <Label className="text-xs text-muted-foreground">{tr("Appunti")}</Label>
+                        {/* Un posto solo (23/09/2026): gli appunti della sezione
+                            «Appunti». Qui se ne vede l'ultimo e un clic porta a
+                            tutti. Anche quello che scrivono i flussi automatici
+                            nel campo della scheda finisce lì, spostato dal
+                            trigger nota_scheda_nel_registro. «Registro» resta
+                            al registro attività, che è un'altra cosa. */}
+                        {ultimaNotaRegistro ? (
+                          <button
+                            type="button"
+                            onClick={() => setTab("notes")}
+                            className="block w-full text-left text-[11px] text-muted-foreground hover:text-primary transition-colors"
+                          >
+                            <span className="font-medium">{tr("Appunti: {n}", { n: notes.length })}</span>
+                            {` ${tr("· l'ultimo del")} `}
+                            {format(new Date(ultimaNotaRegistro.created_at), "d MMM yyyy", { locale: dateFnsCampo() })}
+                            {": "}
+                            <span className="italic">
+                              «{String(ultimaNotaRegistro.content ?? "").slice(0, 90)}{String(ultimaNotaRegistro.content ?? "").length > 90 ? "…" : ""}»
+                            </span>
+                            <span className="text-primary"> {tr("· vedi tutti")}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setTab("notes")}
+                            className="block w-full text-left text-[11px] text-muted-foreground hover:text-primary transition-colors"
+                          >
+                            {tr("Nessun appunto ·")} <span className="text-primary">{tr("scrivine uno")}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* CRM di piattaforma: il servizio venduto e il passaggio da
+                          trattativa vinta a relazione ricorrente. */}
+                      {isPlatformCrm && (
+                        <>
+                          <ServizioAedixFields
+                            productLineId={productLineId}
+                            packageId={packageId}
+                            disabled={!canEditOpportunity}
+                            onChange={({ productLineId: pl, packageId: pk }) => { setProductLineId(pl); setPackageId(pk); }}
+                          />
+
+                          {clienteServizio ? (
+                            <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40 px-2.5 py-2 text-xs text-emerald-800 dark:text-emerald-300">
+                              <span>
+                                {tr("Da questo deal è nato il cliente-servizio")}{" "}
+                                <span className="font-semibold">{clienteServizio.cliente_nome}</span>
+                                {clienteServizio.stato !== "attivo" && ` (${clienteServizio.stato})`}
+                              </span>
+                              <a href="/admin/marketing/clienti-servizio" className="underline shrink-0">{tr("Apri")}</a>
+                            </div>
+                          ) : opportunity.status === "won" ? (
+                            <div className="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40 px-2.5 py-2 text-xs text-sky-800 dark:text-sky-300">
+                              <span>{tr("Trattativa vinta: manca la relazione ricorrente con i suoi incassi.")}</span>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-6 text-xs shrink-0"
+                                disabled={!canEditOpportunity}
+                                onClick={() => setConvertiOpen(true)}
+                              >
+                                {tr("Crea cliente-servizio")}
+                              </Button>
+                            </div>
+                          ) : null}
+                        </>
+                      )}
 
                       </section>
 
@@ -1544,197 +1743,8 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                             onChange={v => setModifiche(prev => ({...prev, [c.id]:serializeFieldValue(v)}))} />)}
                       </div>
                       </div>)}
-                      <details className={cn("order-5 group/azienda space-y-3", RIQUADRO)} open={!!(iniziale.company_name || iniziale.source || iniziale.tags?.length) || undefined}><summary className={cn("cursor-pointer list-none [&::-webkit-details-marker]:hidden", TITOLO_SEZIONE)}><Building2 className="h-4 w-4 shrink-0 text-primary"/><span className="min-w-0 flex-1">{tr("Azienda, provenienza e appunti")}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/azienda:rotate-180"/></summary>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Nome dell'azienda")}</Label>
-                          <Input disabled={!canEditOpportunity} value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-10 sm:h-9 text-sm" />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground">{tr("Fonte dell'opportunità")}</Label>
-                          <Input disabled={!canEditOpportunity} value={source} onChange={(e) => setSource(e.target.value)} className="h-10 sm:h-9 text-sm" />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">{tr("Etichette")}</Label>
-                        <fieldset disabled={!canEditOpportunity}><TagSelector selectedTags={oppTags} onTagsChange={v => { if (canEditOpportunity) setOppTags(v); }} /></fieldset>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">{tr("Appunti")}</Label>
-                        {/* Un posto solo (23/09/2026): gli appunti della sezione
-                            «Appunti». Qui se ne vede l'ultimo e un clic porta a
-                            tutti. Anche quello che scrivono i flussi automatici
-                            nel campo della scheda finisce lì, spostato dal
-                            trigger nota_scheda_nel_registro. «Registro» resta
-                            al registro attività, che è un'altra cosa. */}
-                        {ultimaNotaRegistro ? (
-                          <button
-                            type="button"
-                            onClick={() => setTab("notes")}
-                            className="block w-full text-left text-[11px] text-muted-foreground hover:text-primary transition-colors"
-                          >
-                            <span className="font-medium">{tr("Appunti: {n}", { n: notes.length })}</span>
-                            {` ${tr("· l'ultimo del")} `}
-                            {format(new Date(ultimaNotaRegistro.created_at), "d MMM yyyy", { locale: dateFnsCampo() })}
-                            {": "}
-                            <span className="italic">
-                              «{String(ultimaNotaRegistro.content ?? "").slice(0, 90)}{String(ultimaNotaRegistro.content ?? "").length > 90 ? "…" : ""}»
-                            </span>
-                            <span className="text-primary"> {tr("· vedi tutti")}</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setTab("notes")}
-                            className="block w-full text-left text-[11px] text-muted-foreground hover:text-primary transition-colors"
-                          >
-                            {tr("Nessun appunto ·")} <span className="text-primary">{tr("scrivine uno")}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      </details>
                     </div>
                   </div>
-
-
-
-                  {/* SALES OS: Avanzamento Commerciale — telefono e tablet: subito
-                      dopo l'opportunità, nello stesso riquadro delle altre sezioni. */}
-                  <section className={cn("order-2 space-y-2.5 sm:space-y-3", RIQUADRO)}>
-                      <h3 className={TITOLO_SEZIONE}>
-                        <Target className="h-4 w-4 shrink-0 text-primary" />
-                        {tr("Avanzamento Commerciale")}
-                      </h3>
-
-                      {/* Riga 1: Data chiusura prevista + Probabilità (anche su mobile affiancate) */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground flex h-4 items-center gap-1">
-                            <span className="max-sm:hidden">{tr("Data chiusura prevista")}</span>
-                            <span className="sm:hidden">{tr("Chiusura prevista")}</span>
-                            {!opportunity.expected_close_date && (
-                              <span className="text-destructive">*</span>
-                            )}
-                          </Label>
-                          <Input type="date" disabled={!canEditOpportunity} value={scadenza} onChange={e => setScadenza(e.target.value)} className="h-10 sm:h-9 text-sm" />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs text-muted-foreground flex h-4 items-center">
-                            {tr("Probabilità %")}
-                          </Label>
-                          <Input type="number" min="0" max="100" placeholder={tr("Auto da stage")} disabled={!canEditOpportunity}
-                            value={probabilita} onChange={e => setProbabilita(e.target.value)} className="h-10 sm:h-9 text-sm" />
-                        </div>
-                      </div>
-
-                      {/* Catena commerciale: commessa nata dal deal, o vittoria da confermare */}
-                      {catena?.commessa && (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/azienda/ordini/${catena.commessa!.id}`)}
-                          className="w-full flex items-center justify-between gap-2 rounded-md border border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/40 px-2.5 py-2 text-xs text-green-800 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-950/70 transition-colors"
-                        >
-                          <span>
-                            {tr("Da questo deal è nata la commessa")}{" "}
-                            <span className="font-semibold">{catena.commessa.order_code ?? "—"}</span>
-                          </span>
-                          <span className="underline shrink-0">{tr("Apri")}</span>
-                        </button>
-                      )}
-                      {vedePreventivi && !catena?.commessa && catena?.preventivoAccettato && status === "open" && (
-                        <div className="flex items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40 px-2.5 py-2 text-xs text-amber-800 dark:text-amber-300">
-                          <span>
-                            {tr("Il preventivo {numero} è stato accettato: questo deal è ancora aperto.", { numero: catena.preventivoAccettato.quote_number ?? "" })}
-                          </span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-6 text-xs shrink-0"
-                            disabled={isSaving || !canEditOpportunity}
-                            onClick={() => {
-                              const faseVinta = fasiDisponibili?.find((st) => st.auto_status === "won");
-                              setStatus("won");
-                              if (faseVinta && canMoveOpportunity) setStageId(faseVinta.id);
-                              toast.info(tr("Premi Aggiorna per confermare la vittoria."));
-                            }}
-                          >
-                            {tr("Segna come vinta")}
-                          </Button>
-                        </div>
-                      )}
-
-                      {/* CRM di piattaforma: il servizio venduto e il passaggio da
-                          trattativa vinta a relazione ricorrente. */}
-                      {isPlatformCrm && (
-                        <>
-                          <ServizioAedixFields
-                            productLineId={productLineId}
-                            packageId={packageId}
-                            disabled={!canEditOpportunity}
-                            onChange={({ productLineId: pl, packageId: pk }) => { setProductLineId(pl); setPackageId(pk); }}
-                          />
-
-                          {clienteServizio ? (
-                            <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40 px-2.5 py-2 text-xs text-emerald-800 dark:text-emerald-300">
-                              <span>
-                                {tr("Da questo deal è nato il cliente-servizio")}{" "}
-                                <span className="font-semibold">{clienteServizio.cliente_nome}</span>
-                                {clienteServizio.stato !== "attivo" && ` (${clienteServizio.stato})`}
-                              </span>
-                              <a href="/admin/marketing/clienti-servizio" className="underline shrink-0">{tr("Apri")}</a>
-                            </div>
-                          ) : opportunity.status === "won" ? (
-                            <div className="flex items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40 px-2.5 py-2 text-xs text-sky-800 dark:text-sky-300">
-                              <span>{tr("Trattativa vinta: manca la relazione ricorrente con i suoi incassi.")}</span>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="h-6 text-xs shrink-0"
-                                disabled={!canEditOpportunity}
-                                onClick={() => setConvertiOpen(true)}
-                              >
-                                {tr("Crea cliente-servizio")}
-                              </Button>
-                            </div>
-                          ) : null}
-                        </>
-                      )}
-
-                  <div className="border-t pt-2.5" hidden={richiamo(corrente.next_action || "")}>
-                    {/* Prossima azione + data: una riga sola, si apre al tocco */}
-                    <div className="space-y-1">
-                      <button
-                        type="button"
-                        onClick={() => setProssimaAperta((v) => !v)}
-                        className="flex w-full items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        <AlertTriangle className="h-3 w-3 shrink-0 text-yellow-500" />
-                        <span className="shrink-0">{tr("Prossima azione")}</span>
-                        <span className="min-w-0 flex-1 truncate text-foreground">
-                          {azione || <span className="text-muted-foreground">{tr("da aggiungere")}</span>}
-                          {dataAzione ? ` · ${dataAzione.split("-").reverse().join("/")}` : ""}
-                        </span>
-                        <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${prossimaAperta ? "rotate-180" : ""}`} />
-                      </button>
-                      {prossimaAperta && (
-                        <>
-                          <Textarea
-                            placeholder={tr("Es: Inviare preventivo, Chiamare per follow-up...")}
-                            disabled={!canEditOpportunity} value={azione} onChange={e => setAzione(e.target.value)}
-                            className="text-sm min-h-[60px] resize-none" />
-                          <Input type="date" disabled={!canEditOpportunity} value={dataAzione}
-                            onChange={e => setDataAzione(e.target.value)} className="mt-1 h-10 sm:h-9 text-sm" />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  </section>
                 </div>
               )}
 
@@ -1780,7 +1790,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
                           puoModificare={canEditContact && puoModificareNota(note, chiModificaNote)}
                           intestazione={
                             <div className="flex items-center gap-2 mb-1">
-                            <button type="button" className="text-sm text-amber-700" title="Evidenza personale su questo dispositivo" aria-pressed={preferiti.includes(note.id)} aria-label="Appunto in evidenza" onClick={()=>evidenzia(note.id)}>{preferiti.includes(note.id)?"★":"☆"}</button>
+                            <button type="button" className="text-sm text-primary" title="Evidenza personale su questo dispositivo" aria-pressed={preferiti.includes(note.id)} aria-label="Appunto in evidenza" onClick={()=>evidenzia(note.id)}>{preferiti.includes(note.id)?"★":"☆"}</button>
                             {fonteNota(note) && <Badge variant="outline">{fonteNota(note)==="chiamata"?"Chiamata":"Richiamo"}</Badge>}
                             {note.opportunity_id === opportunity.id ? (
                               <Badge variant="secondary" className="text-[9px] h-4 px-1.5">{tr("Opportunità")}</Badge>
@@ -1891,14 +1901,13 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
             {!!telefonate?.totale && <div className="rounded-xl border bg-background p-4 text-xs space-y-2">
               <h3 className="font-semibold text-sm">{tr("Chiamate del contatto")}</h3>
               <p>{telefonate.totale} {tr("tentativi")} · {telefonate.risposte} {tr("risposte")}</p>
-              {!!telefonate.senzaRisposta && <p>{telefonate.senzaRisposta} senza risposta</p>}
+              {!!telefonate.senzaRisposta && <p>{tr("Non risponde")} · {telefonate.senzaRisposta}</p>}
               {!!telefonate.storico?.length && <details>
                 <summary className="cursor-pointer font-medium">Ultime chiamate del contatto</summary>
                 {telefonate.storico.map(c=>{
                   const nota=pertinenti.find(n=>n.id===c.id);
-                  const esiti:Record<string,string>={answered:"Risposto",busy:"Occupato",no_answer:"Non risponde",wrong_number:"Numero errato",callback:"Da richiamare"};
                   return <div key={c.id} className="mt-2 border-t pt-2">
-                    <strong>{esiti[c.outcome||""]||"Chiamata"}</strong>
+                    <strong>{ESITI_CHIAMATA[c.outcome||""]||tr("Chiamata")}</strong>
                     <p>{c.started_at && format(new Date(c.started_at),"dd/MM HH:mm")} · {nomiStaff.get(c.user_id||"")||"Operatore non disponibile"}</p>
                     {nota && <p className="whitespace-pre-wrap break-words">{nota.content}</p>}
                   </div>
@@ -1907,7 +1916,6 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
               {telefonate.ultima && <p>{tr("Ultima chiamata")} · {format(new Date(telefonate.ultima),"dd/MM HH:mm")}</p>}
               {telefonate.risposta && <p>{tr("Ultima risposta")} · {format(new Date(telefonate.risposta),"dd/MM HH:mm")}</p>}
             </div>}
-            {vedePreventivi && contattoStabile && <Button variant="outline" className="w-full text-blue-700 border-blue-200 dark:text-blue-200" onClick={()=>setTab("quotes")}><FileText className="w-4 h-4"/>{catena?.preventivoAccettato?.quote_number || tr("Preventivi collegati")}</Button>}
           </aside>
           </div>
         </div>
@@ -1934,6 +1942,7 @@ function SchedaOpportunita({ opportunity, open, onOpenChange, stages, initialTab
           {(definizioni.isError || lettura.isError) && <div role="alert" className="text-xs">Campi non disponibili <Button size="sm" onClick={() => {void definizioni.refetch();void lettura.refetch();}}>Riprova</Button></div>}
           {errore && <p role="alert" className="text-xs text-destructive">{errore}</p>}
           <div className="flex items-center gap-1.5 sm:gap-2 ml-auto max-sm:ml-0 max-sm:flex-1">
+            {modificata && !errore && <span role="status" className="text-xs font-semibold text-orange-700 dark:text-orange-300 max-sm:hidden">{tr("Modifiche da salvare")}</span>}
             <Button variant="ghost" size="icon" onClick={handleDelete} disabled={isSaving || deleteOpp.isPending || !canDeleteOpportunity} className="h-10 w-10 sm:h-9 sm:w-9 text-destructive hover:text-destructive shrink-0" aria-label={tr("Elimina opportunità")}>
               <Trash2 className="h-4 w-4" />
             </Button>

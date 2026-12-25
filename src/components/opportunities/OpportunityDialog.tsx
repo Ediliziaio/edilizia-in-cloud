@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, User, UserPlus, Settings2, DatabaseZap, Briefcase, Users, Headset, Plus } from "lucide-react";
+import { Loader2, User, UserPlus, Settings2, DatabaseZap, Plus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { TagSelector } from "@/components/marketing/TagSelector";
 import { CustomFieldInput } from "@/components/shared/CustomFieldInput";
@@ -50,6 +50,7 @@ type ContactSearchResult = {
   phone: string | null;
   city: string | null;
   company_name: string | null;
+  deleted_at?: string | null;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -61,6 +62,8 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // Il contatto che esiste già con la stessa email o telefono: si mostra e si può usare, senza ricercarlo.
+  const [doppione, setDoppione] = useState<ContactSearchResult | null>(null);
   const queryClient = useQueryClient();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -203,6 +206,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
   const resetForm = () => {
     setCreata(null);
     setSubmitError(null);
+    setDoppione(null);
     setSelectedContactId("");
     setContactSearch("");
     setShowNewContact(false);
@@ -255,7 +259,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       checks.push(
         supabase
           .from("marketing_contacts")
-          .select("id, first_name, last_name, email, phone, city, company_name")
+          .select("id, first_name, last_name, email, phone, city, company_name, deleted_at")
           .eq("company_id", companyId!)
           .eq("email", email)
           .limit(1) as unknown as ContactCheck
@@ -265,7 +269,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       checks.push(
         supabase
           .from("marketing_contacts")
-          .select("id, first_name, last_name, email, phone, city, company_name")
+          .select("id, first_name, last_name, email, phone, city, company_name, deleted_at")
           .eq("company_id", companyId!)
           .eq("phone", phone)
           .limit(1) as unknown as ContactCheck
@@ -331,7 +335,9 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
       }
       const duplicate = await findDuplicateContact(email, phone);
       if (duplicate) {
-        toast.error(t("Contatto già presente"), { description: t("Seleziona il contatto esistente per evitare duplicati nel CRM.") });
+        // Un contatto nel cestino blocca il doppione ma non si propone.
+        if (!duplicate.deleted_at) setDoppione(duplicate);
+        else toast.error(t("Contatto già presente"), { description: t("Seleziona il contatto esistente per evitare duplicati nel CRM.") });
         return;
       }
       const firstName = newContactFirstName.trim();
@@ -466,6 +472,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
     submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
+    setDoppione(null);
     try {
       await submitOpportunity();
     } catch {
@@ -482,26 +489,27 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (submittingRef.current) return; if (!v) resetForm(); onOpenChange(v); }}>
-      <DialogContent className="max-w-2xl max-h-[92vh] flex flex-col p-0 gap-0">
+      <DialogContent className="max-w-3xl max-h-[92vh] flex flex-col p-0 gap-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none">
         {/* Header */}
-        <div className="border-b px-4 py-4 sm:px-6">
-          <DialogTitle className="text-lg font-bold">{t("Nuova opportunità")}</DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">{t("Scegli il contatto e compila i dettagli dell'opportunità.")}</DialogDescription>
+        <div className="border-b px-4 py-3 pr-12 sm:px-5">
+          <DialogTitle className="text-base font-semibold sm:text-lg">{t("Nuova opportunità")}</DialogTitle>
+          <DialogDescription className="truncate text-xs text-muted-foreground">{t("Sequenza")}: <span className="font-medium text-foreground">{pipelineName || "Pipeline"}</span></DialogDescription>
         </div>
 
         {/* Body */}
         <div className="flex flex-1 min-h-0">
           <ScrollArea className="flex-1">
-            <fieldset disabled={submitting || !!creata} aria-busy={submitting} className="space-y-6 p-4 sm:p-5">
+            <fieldset disabled={submitting || !!creata} aria-busy={submitting} className="space-y-4 p-4 sm:px-5">
               {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
               {/* Section 1: Contatto Dettagli */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-foreground border-b pb-2">{t("Dettagli contatto")}</h3>
+              <div className="space-y-2.5">
+                <h3 className="text-sm font-semibold text-foreground">{t("Dettagli contatto")}</h3>
 
                 {/* Contact combobox */}
-                <div className="space-y-1.5">
+                <div className={selectedContactId && selectedContact ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : ""}>
+                <div className={selectedContactId && selectedContact ? "space-y-1 max-sm:col-span-2" : "space-y-1"}>
                   <Label htmlFor={`${fieldId}-contact`} className="text-xs font-medium">
-                    {t("Nome del contatto primario")} <span className="text-red-500">*</span>
+                    {t("Nome del contatto primario")} <span className="text-destructive">*</span>
                   </Label>
                   {!showNewContact && (
                   <div className="flex gap-2">
@@ -520,7 +528,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                       }}
                       onFocus={() => setShowDropdown(true)}
                       onBlur={() => setTimeout(() => setShowDropdown(false), 300)}
-                      className="h-9 text-sm"
+                      className="h-10 text-sm sm:h-9"
                     />
                     {showDropdown && !showNewContact && (
                       <div className="absolute z-50 w-full mt-1 border rounded-lg bg-popover shadow-lg max-h-[220px] overflow-y-auto">
@@ -572,7 +580,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                       type="button"
                       variant="outline"
                       size="icon"
-                      className="h-9 w-9 shrink-0"
+                      className="h-10 w-10 shrink-0 sm:h-9 sm:w-9"
                       onClick={apriNuovoContatto}
                       title={t("Crea un nuovo contatto")}
                       aria-label={t("Crea un nuovo contatto")}
@@ -583,34 +591,16 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                   </div>
                   )}
                 </div>
-
-                {/* New contact inline form */}
-                {showNewContact && (
-                  <div className="space-y-2 p-3 rounded-lg border border-dashed bg-muted/30">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold flex items-center gap-1.5"><UserPlus className="h-3.5 w-3.5" /> {t("Nuovo contatto")}</Label>
-                      <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowNewContact(false)}>{t("Cerca un contatto esistente")}</button>
-                    </div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <Input aria-label={t("Nome *")} placeholder={t("Nome *")} value={newContactFirstName} onChange={(e) => setNewContactFirstName(e.target.value)} className="h-8 text-sm" autoFocus />
-                      <Input aria-label={t("Cognome")} placeholder={t("Cognome")} value={newContactLastName} onChange={(e) => setNewContactLastName(e.target.value)} className="h-8 text-sm" />
-                      <Input aria-label="Email" placeholder="Email" value={newContactEmail} onChange={(e) => setNewContactEmail(e.target.value)} className="h-8 text-sm" type="email" />
-                      <Input aria-label={t("Telefono")} placeholder={t("Telefono")} value={newContactPhone} onChange={(e) => setNewContactPhone(e.target.value)} className="h-8 text-sm" type="tel" />
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">{t("Email o telefono: ne basta uno.")}</p>
-                  </div>
-                )}
-
                 {/* Email + Phone (shown after selecting existing contact) */}
                 {selectedContactId && selectedContact && (
-                  <div className="grid grid-cols-2 gap-3">
+                  <>
                     <div className="space-y-1">
                       <Label htmlFor={`${fieldId}-primary-email`} className="text-xs font-medium">{t("Email primaria")}</Label>
                       <Input id={`${fieldId}-primary-email`}
                         value={newContactEmail}
                         onChange={(e) => setNewContactEmail(e.target.value)}
                         placeholder={t("Inserisci email")}
-                        className="h-9 text-sm"
+                        className="h-10 text-sm sm:h-9"
                         type="email"
                       />
                     </div>
@@ -620,41 +610,58 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                         value={newContactPhone}
                         onChange={(e) => setNewContactPhone(e.target.value)}
                         placeholder={t("Telefono")}
-                        className="h-9 text-sm"
+                        className="h-10 text-sm sm:h-9"
                         type="tel"
                       />
                     </div>
+                  </>
+                )}
+                </div>
+
+                {/* New contact inline form */}
+                {showNewContact && (
+                  <div className="space-y-2 p-3 rounded-lg border border-dashed bg-muted/30">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold flex items-center gap-1.5"><UserPlus className="h-3.5 w-3.5" /> {t("Nuovo contatto")}</Label>
+                      <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowNewContact(false)}>{t("Cerca un contatto esistente")}</button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <Input aria-label={t("Nome *")} placeholder={t("Nome *")} value={newContactFirstName} onChange={(e) => setNewContactFirstName(e.target.value)} className="h-10 text-sm sm:h-9" autoFocus />
+                      <Input aria-label={t("Cognome")} placeholder={t("Cognome")} value={newContactLastName} onChange={(e) => setNewContactLastName(e.target.value)} className="h-10 text-sm sm:h-9" />
+                      <Input aria-label="Email" placeholder="Email" value={newContactEmail} onChange={(e) => setNewContactEmail(e.target.value)} className="h-10 text-sm sm:h-9" type="email" />
+                      <Input aria-label={t("Telefono")} placeholder={t("Telefono")} value={newContactPhone} onChange={(e) => setNewContactPhone(e.target.value)} className="h-10 text-sm sm:h-9" type="tel" />
+                    </div>
+                    {doppione ? (
+                      <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-xs text-orange-800 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
+                        <span className="min-w-0 flex-1 basis-[180px] break-words">
+                          {t("Contatto già presente")}: <strong>{`${doppione.first_name ?? ""} ${doppione.last_name ?? ""}`.trim() || doppione.email || doppione.phone}</strong>
+                          {[doppione.phone, doppione.email].filter(Boolean).map((v) => ` · ${v}`).join("")}
+                        </span>
+                        <Button type="button" size="sm" variant="outline" className="h-8 sm:h-7" onClick={() => { handleSelectContact(doppione); setDoppione(null); }}>{t("Usa questo")}</Button>
+                      </div>
+                    ) : <p className="text-[11px] text-muted-foreground">{t("Email o telefono: ne basta uno.")}</p>}
                   </div>
                 )}
+
               </div>
 
               {/* Section 2: Opportunità Dettagli */}
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-foreground border-b pb-2">{t("Dettagli opportunità")}</h3>
+              <div className="space-y-2.5">
+                <h3 className="text-sm font-semibold text-foreground">{t("Dettagli opportunità")}</h3>
 
-                <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 sm:grid-cols-4">
+                  <div className="col-span-2 space-y-1">
                   <Label htmlFor={`${fieldId}-name`} className="text-xs font-medium">
-                    {t("Nome opportunità")} <span className="text-red-500">*</span>
+                    {t("Nome opportunità")} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id={`${fieldId}-name`}
                     value={oppName}
                     onChange={(e) => { setOppName(e.target.value); setNameManuallySet(true); }}
                     placeholder={t("Auto: nome e cognome del contatto")}
-                    className="h-9 text-sm"
+                    className="h-10 text-sm sm:h-9"
                   />
                 </div>
-
-                {/* Pipeline + Stage */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-pipeline`} className="text-xs font-medium">{t("Sequenza")}</Label>
-                    <Input id={`${fieldId}-pipeline`}
-                      value={pipelineName || "Pipeline"}
-                      readOnly
-                      className="h-9 text-sm bg-muted cursor-not-allowed"
-                    />
-                  </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${fieldId}-stage`} className="text-xs font-medium">{t("Fase")}</Label>
                     <Select value={stageId} onValueChange={(v) => {
@@ -662,37 +669,83 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                       const stage = stages.find((s) => s.id === v);
                       setStatus(inferOpportunityStatusFromStage(stage, "open"));
                     }}>
-                      <SelectTrigger id={`${fieldId}-stage`} className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                      <SelectTrigger id={`${fieldId}-stage`} className="h-10 text-sm sm:h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {stages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
-                </div>
-
-                {/* Status + Value */}
-                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor={`${fieldId}-value`} className="text-xs font-medium">{t("Valore")}</Label>
+                    {canSeeValue?<div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">€</span>
+                      <Input id={`${fieldId}-value`}
+                        value={value}
+                        onChange={(e) => setValue(e.target.value)}
+                        placeholder="0"
+                        className="h-10 text-sm sm:h-9 pl-7"
+                        type="number" min="0" inputMode="decimal"
+                      />
+                    </div>:<p className="text-sm">{t("Valore riservato")}</p>}
+                  </div>
                   <div className="space-y-1">
                     <Label htmlFor={`${fieldId}-status`} className="text-xs font-medium">{t("Stato")}</Label>
                     <Select value={status} onValueChange={setStatus}>
-                      <SelectTrigger id={`${fieldId}-status`} className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                      <SelectTrigger id={`${fieldId}-status`} className="h-10 text-sm sm:h-9"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {statusOptions.map((s) => <SelectItem key={s.value} value={s.value}>{t(s.label)}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-value`} className="text-xs font-medium">{t("Valore dell'opportunità")}</Label>
-                    {canSeeValue?<div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">EUR</span>
-                      <Input id={`${fieldId}-value`}
-                        value={value}
-                        onChange={(e) => setValue(e.target.value)}
-                        placeholder="0"
-                        className="h-9 text-sm pl-10"
-                        type="number"
-                      />
-                    </div>:<p className="text-sm">{t("Valore riservato")}</p>}
+                    <Label htmlFor={`${fieldId}-owner`} className="text-xs font-medium">{t("Venditore")}</Label>
+                    <Select value={assignedTo || "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
+                      <SelectTrigger id={`${fieldId}-owner`} className="h-10 text-sm sm:h-9"><SelectValue placeholder={t("Non assegnato")} /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("Non assegnato")}</SelectItem>
+                        {salespeople.length > 0 && salespeople[0]?.source === "all" && (
+                          <div className="px-2 py-1 text-[10px] text-orange-700 dark:text-orange-300 font-medium">{t("⚠ Nessun venditore configurato — mostro tutto lo staff")}</div>
+                        )}
+                        {salespeople.map((s: { id: string; name: string; source?: string }) => (
+                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`${fieldId}-callcenter`} className="text-xs font-medium">{t("Call Center")}</Label>
+                    <Select value={callCenterId || "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
+                      <SelectTrigger id={`${fieldId}-callcenter`} className="h-10 text-sm sm:h-9"><SelectValue placeholder={t("Nessuno")} /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                        {callCenterUsers.length > 0 && callCenterUsers[0]?.source === "all" && (
+                          <div className="px-2 py-1 text-[10px] text-orange-700 dark:text-orange-300 font-medium">{t("⚠ Nessun call center configurato — mostro tutto lo staff")}</div>
+                        )}
+                        {callCenterUsers.map((s: { id: string; name: string; source?: string }) => (
+                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`${fieldId}-follower`} className="text-xs font-medium">{t("Follower")}</Label>
+                    <Select value={followerId || "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
+                      <SelectTrigger id={`${fieldId}-follower`} className="h-10 text-sm sm:h-9"><SelectValue placeholder={t("Nessuno")} /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">{t("Nessuno")}</SelectItem>
+                        {staff.map((s: { id: string; name: string }) => (
+                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor={`${fieldId}-source`} className="text-xs font-medium">{t("Fonte")}</Label>
+                    <Input id={`${fieldId}-source`} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t("es. Passaparola")} className="h-10 text-sm sm:h-9" />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label htmlFor={`${fieldId}-company`} className="text-xs font-medium">{t("Azienda")}</Label>
+                    <Input id={`${fieldId}-company`} value={oppCompanyName} onChange={(e) => setOppCompanyName(e.target.value)} placeholder={t("Nome azienda")} className="h-10 text-sm sm:h-9" />
                   </div>
                 </div>
 
@@ -707,65 +760,6 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                   />
                 )}
 
-                {/* Owner + Follower + Call Center — su mobile impilati (grid-cols-3
-                    schiacciava i select troncando "Non assegnato" in "Non…"). */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-owner`} className="flex items-center gap-1 text-xs font-medium"><Briefcase className="h-3.5 w-3.5 text-muted-foreground" /> {t("Venditore")}</Label>
-                    <Select value={assignedTo || "none"} onValueChange={(v) => setAssignedTo(v === "none" ? "" : v)}>
-                      <SelectTrigger id={`${fieldId}-owner`} className="h-9 text-sm"><SelectValue placeholder={t("Non assegnato")} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t("Non assegnato")}</SelectItem>
-                        {salespeople.length > 0 && salespeople[0]?.source === "all" && (
-                          <div className="px-2 py-1 text-[10px] text-amber-600 font-medium">{t("⚠ Nessun venditore configurato — mostro tutto lo staff")}</div>
-                        )}
-                        {salespeople.map((s: { id: string; name: string; source?: string }) => (
-                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-follower`} className="flex items-center gap-1 text-xs font-medium"><Users className="h-3.5 w-3.5 text-muted-foreground" /> {t("Follower")}</Label>
-                    <Select value={followerId || "none"} onValueChange={(v) => setFollowerId(v === "none" ? "" : v)}>
-                      <SelectTrigger id={`${fieldId}-follower`} className="h-9 text-sm"><SelectValue placeholder={t("Nessuno")} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                        {staff.map((s: { id: string; name: string }) => (
-                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-callcenter`} className="flex items-center gap-1 text-xs font-medium"><Headset className="h-3.5 w-3.5 text-muted-foreground" /> {t("Call Center")}</Label>
-                    <Select value={callCenterId || "none"} onValueChange={(v) => setCallCenterId(v === "none" ? "" : v)}>
-                      <SelectTrigger id={`${fieldId}-callcenter`} className="h-9 text-sm"><SelectValue placeholder={t("Nessuno")} /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t("Nessuno")}</SelectItem>
-                        {callCenterUsers.length > 0 && callCenterUsers[0]?.source === "all" && (
-                          <div className="px-2 py-1 text-[10px] text-amber-600 font-medium">{t("⚠ Nessun call center configurato — mostro tutto lo staff")}</div>
-                        )}
-                        {callCenterUsers.map((s: { id: string; name: string; source?: string }) => (
-                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                {/* Company + Source */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-company`} className="text-xs font-medium">{t("Nome dell'azienda")}</Label>
-                    <Input id={`${fieldId}-company`} value={oppCompanyName} onChange={(e) => setOppCompanyName(e.target.value)} placeholder={t("Nome azienda")} className="h-9 text-sm" />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`${fieldId}-source`} className="text-xs font-medium">{t("Fonte dell'opportunità")}</Label>
-                    <Input id={`${fieldId}-source`} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t("es. Passaparola")} className="h-9 text-sm" />
-                  </div>
-                </div>
-
                 {/* Tags */}
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium">{t("Etichette")}</Label>
@@ -777,10 +771,10 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
                     radio/multiselect/checkbox/email/phone/url/time/currency/
                     percent/textarea). Prima il render gestiva solo select
                     e textbox generica, ignorando 11 tipi. */}
-                {definizioni.isError && <p role="alert">Campi non disponibili <Button onClick={() => void definizioni.refetch()}>Riprova</Button></p>}
+                {definizioni.isError && <p role="alert" className="text-sm">{t("Campi non disponibili")} <Button size="sm" variant="outline" onClick={() => void definizioni.refetch()}>{t("Riprova")}</Button></p>}
                 {customFields && customFields.length > 0 && (
-                  <div className="space-y-3 pt-2 border-t">
-                    <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{t("Campi personalizzati dell'opportunità")}</Label>
+                  <div className="grid gap-x-3 gap-y-2.5 border-t pt-3 sm:grid-cols-2">
+                    <Label className="text-sm font-semibold sm:col-span-2">{t("Campi personalizzati dell'opportunità")}</Label>
                     {customFields.map((field) => (
                       <CustomFieldInput
                         key={field.id}
@@ -804,7 +798,7 @@ export function OpportunityDialog({ open, onOpenChange, pipelineId, pipelineName
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t px-4 py-3 sm:px-6">
+        <div className="flex items-center justify-between border-t gap-2 px-4 py-2.5 sm:px-5">
           <button
             disabled={submitting}
             className="text-xs text-primary hover:underline flex items-center gap-1"

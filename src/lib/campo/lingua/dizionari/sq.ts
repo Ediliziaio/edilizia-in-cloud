@@ -81257,5 +81257,10 @@ const dizionario: Dizionario = {
   "Lead tiepido": "Lead i vakët",
   "Chiudi la colonna": "Mbyll kolonën",
   "Apri la colonna": "Hap kolonën",
+  "Nessun contatto registrato": "Asnjë kontakt i regjistruar",
+  "Ferma da {n} giorni": "E ndalur prej {n} ditësh",
+  "Campi non disponibili": "Fushat nuk janë të disponueshme",
+  "Aggiungi importo": "Shto shumën",
+  "Passa a {fase}": "Kalo te {fase}",
 };
 export default dizionario;

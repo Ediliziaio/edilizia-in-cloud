@@ -80995,5 +80995,10 @@ const dizionario: Dizionario = {
   "Lead tiepido": "Lead templado",
   "Chiudi la colonna": "Cerrar la columna",
   "Apri la colonna": "Abrir la columna",
+  "Nessun contatto registrato": "Ningún contacto registrado",
+  "Ferma da {n} giorni": "Parada desde hace {n} días",
+  "Campi non disponibili": "Campos no disponibles",
+  "Aggiungi importo": "Añadir importe",
+  "Passa a {fase}": "Pasar a {fase}",
 };
 export default dizionario;

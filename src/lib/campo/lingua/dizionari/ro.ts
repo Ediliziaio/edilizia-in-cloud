@@ -81277,5 +81277,10 @@ const dizionario: Dizionario = {
   "Lead tiepido": "Lead călduț",
   "Chiudi la colonna": "Închide coloana",
   "Apri la colonna": "Deschide coloana",
+  "Nessun contatto registrato": "Niciun contact înregistrat",
+  "Ferma da {n} giorni": "Blocată de {n} zile",
+  "Campi non disponibili": "Câmpuri indisponibile",
+  "Aggiungi importo": "Adaugă suma",
+  "Passa a {fase}": "Treci la {fase}",
 };
 export default dizionario;

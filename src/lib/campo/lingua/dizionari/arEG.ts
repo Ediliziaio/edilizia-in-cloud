@@ -80995,5 +80995,10 @@ const dizionario: Dizionario = {
   "Lead tiepido": "عميل محتمل متوسط",
   "Chiudi la colonna": "اقفل العمود",
   "Apri la colonna": "افتح العمود",
+  "Nessun contatto registrato": "مفيش تواصل متسجل",
+  "Ferma da {n} giorni": "واقفة من {n} يوم",
+  "Campi non disponibili": "الخانات مش متاحة",
+  "Aggiungi importo": "ضيف المبلغ",
+  "Passa a {fase}": "انقل إلى {fase}",
 };
 export default dizionario;

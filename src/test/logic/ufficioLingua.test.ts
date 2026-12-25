@@ -2042,6 +2042,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/opportunities/OpportunityStatsStrip.tsx",
     "src/components/opportunities/PipelineSelector.tsx",
     "src/components/opportunities/ServizioAedixFields.tsx",
+    "src/components/opportunities/SintesiTrattativa.tsx",
     "src/pages/azienda/CommittenteDetail.tsx",
     "src/pages/azienda/CompanyCustomerDetail.tsx",
     "src/pages/azienda/CreateCustomer.tsx",
