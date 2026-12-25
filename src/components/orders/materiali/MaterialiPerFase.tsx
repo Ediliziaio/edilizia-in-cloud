@@ -800,8 +800,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const { suppliers } = useOperationalSuppliers();
   const [selezione, setSelezione] = useState<Set<string>>(new Set());
   const [vista, setVista] = useState<VistaArticoli>("fasi");
-  // Da computer le fasi stanno in colonna a sinistra: con cento fasi una tendina non basta (25/12/2026).
-  const navigazioneInRiga = useSottoLarghezza(1024);
+  // Da 1280 px, come nelle Lavorazioni, le fasi stanno in colonna a sinistra: con cento fasi una tendina non basta (25/12/2026).
+  const navigazioneInRiga = useSottoLarghezza(1280);
   const [gruppo, setGruppo] = useState(faseIniziale ?? "_tutti");
   const [cercaArticoli, setCercaArticoli] = useState(ricercaIniziale);
   /** Aperta/chiusa scelta a mano; le altre seguono la regola (chiuse se tutto è arrivato). */
@@ -1110,7 +1110,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             </>} />
           <MaterialiDaRegolarizzare orderId={orderId} />
 
-        <div className={cn("grid min-w-0 gap-3", !navigazioneInRiga && "grid-cols-[12.5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]")}>
+        <div className={cn("grid min-w-0 gap-3", !navigazioneInRiga && "grid-cols-[15rem_minmax(0,1fr)]")}>
           {!navigazioneInRiga && navigazione}
           {/* Niente riquadro dentro il riquadro: i pixel vanno alla tabella. */}
           <div className="min-w-0 space-y-3">

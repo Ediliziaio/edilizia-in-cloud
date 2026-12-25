@@ -291,6 +291,9 @@ describe("Materiali per fase nella commessa", () => {
   });
 
   describe("la colonna delle fasi", () => {
+    const larga = window.innerWidth;
+    beforeEach(() => { window.innerWidth = 1440; });
+    afterEach(() => { window.innerWidth = larga; });
     const fasi = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, nome: `Fase numero ${i}`, posizione: i, validazione: null as null,
       materiali: [materiale(`m${i}`, i ? { scala: { stato: "consegnato", dettaglio: null, ordini: [], unitaDaVerificare: null, allineaA: null } } : {})] }));
     const colonna = () => within(screen.getByRole("navigation", { name: "Fasi degli articoli" }));
@@ -309,6 +312,13 @@ describe("Materiali per fase nella commessa", () => {
       fireEvent.change(colonna().getByRole("searchbox"), { target: { value: "inesistente" } });
       expect(colonna().getByText("Nessuna fase con questo nome.")).toBeInTheDocument();
       expect(colonna().getByRole("button", { name: /^Fase numero 7 ?1$/ })).toBeInTheDocument();
+    });
+
+    it("sotto i 1280 px la colonna lascia il posto alla tendina, come nelle Lavorazioni", async () => {
+      window.innerWidth = 1279;
+      stato.fasi = fasi(100);
+      await disegna();
+      expect(screen.queryByRole("navigation", { name: "Fasi degli articoli" })).not.toBeInTheDocument();
     });
 
     it("con poche fasi niente campo di ricerca; il puntino dice cosa resta da ordinare", async () => {

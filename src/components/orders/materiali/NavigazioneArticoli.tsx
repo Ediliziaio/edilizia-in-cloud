@@ -58,7 +58,7 @@ export function NavigazioneArticoli({ vista, onVista, gruppi, scelto, onGruppo, 
     {!inRiga && <nav className="flex min-h-0 flex-col gap-1 max-lg:hidden" aria-label={vista === "fasi" ? t("Fasi degli articoli") : vista === "fornitori" ? t("Fornitori degli articoli") : t("Disponibilità degli articoli")}>
       {conCerca && <div className="flex shrink-0 [&>div]:min-w-0"><CercaSezione valore={cerca} onCambia={setCerca} etichetta={cosaCercare} suggerimento={cosaCercare} /></div>}
       {voce(tutti)}
-      <div className="max-h-[65dvh] min-h-0 space-y-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
+      <div className="max-h-[70vh] min-h-0 space-y-0.5 overflow-y-auto overscroll-contain [scrollbar-width:thin]">
         {inElenco.map(voce)}
         {trovati.length === 0 && termini.length > 0 && <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{vista === "fornitori" ? t("Nessun fornitore trovato.") : t("Nessuna fase con questo nome.")}</p>}
       </div>
