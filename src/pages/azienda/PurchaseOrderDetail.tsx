@@ -5,8 +5,7 @@ import { ConversazioniDocumentoDialog } from "@/components/conversazioni/Convers
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CLASSE_DIALOG_CONFRONTO } from "@/components/acquisti/RiepilogoConfronto";
 import { OriginaliOrdineConfronto } from "@/components/acquisti/OriginaliOrdineConfronto";
-import { FornituraOrdineCard } from "@/components/acquisti/FornituraOrdineCard";
-import { progressoOrdine } from "@/lib/ddt/controlloOrdini";
+import { OrdineInBreve, type FatturatoOrdine } from "@/components/acquisti/OrdineInBreve";
 import {riepilogoQuantitaDDT, type DocumentoQuantitaDDT} from "@/lib/ddt/riepilogoConsegne";
 import { cn } from "@/lib/utils";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -69,6 +68,7 @@ import { NewDDTDialog } from "@/components/ddt/NewDDTDialog";
 import { DDTStatusBadge, metaStatoDDT } from "@/components/ddt/DDTStatusBadge";
 import { arrivoBolla, inAttesaDiArrivo, type ArrivoBolla } from "@/lib/ddt/arrivoBolla";
 import { leggiQuoteRicezioni } from "@/lib/ddt/quoteRicezioni";
+import { useContabilitaOda } from "@/hooks/useContabilitaOda";
 import { OdaAccountingCard } from "@/components/orders/OdaAccountingCard";
 import { OdaImpattoCommessaCard } from "@/components/orders/OdaImpattoCommessaCard";
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
@@ -82,6 +82,7 @@ import { recapitiFornitore } from "@/lib/documentiOperativi/fornitore";
 import { nomeFileDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 import { scaricaBlob } from "@/components/orders/generali/vendita/scarica";
 import { useQueryClient } from "@tanstack/react-query";
+import { contabilitaOda } from "@/lib/orders/odaContabilita";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -195,6 +196,7 @@ function ContenutoPurchaseOrderDetail() {
       return data;
     },
   });
+  const contabilita = useContabilitaOda(odaId ?? "", order?.status ?? "bozza", permissions.canViewCosts);
   const ddtOrdine = useQuery({
     queryKey: ["ddt-ricezione", odaId],
     queryFn: async () => {
@@ -440,11 +442,6 @@ function ContenutoPurchaseOrderDetail() {
   ];
 
   const apriConfrontoDdt = (id: string) => navigate(`/azienda/ddt/${id}?confronto=ordini&oda=${encodeURIComponent(order.id)}`);
-  const apriDdt: (() => void) | undefined = ddtOrdine.isError ? () => void ddtOrdine.refetch()
-    : ddtOrdine.isLoading ? undefined
-    : ddtList.length === 1 ? () => apriConfrontoDdt(ddtList[0].id)
-    : ddtList.length > 1 ? () => sezioneDdt.current?.scrollIntoView({ block: "start" })
-    : puoRegistrareDDT && order.status !== "annullato" ? () => setDdtDialogOpen(true) : undefined;
   const mostraAzioneDdt = !ddtOrdine.isLoading && (ddtOrdine.isError || ddtList.length > 0 || (puoRegistrareDDT && order.status !== "annullato"));
   const apriSezione = (id: string) => document.getElementById(id)?.scrollIntoView({ block: "start" });
   const rdo = richiestaOrigine ? `/azienda/richieste-offerta/${richiestaOrigine.id}` : null;
@@ -456,6 +453,11 @@ function ContenutoPurchaseOrderDetail() {
     : arrivoPossibile ? { etichetta: t("Arrivata merce"), icona: PackageCheck, onClick: () => setArrivoOpen((a) => !a) }
     : primoStato ? { etichetta: infoOrigine.azione, icona: Check, disabled: updateStatus.isPending, onClick: () => void handleStatusChange(primoStato) } : undefined;
   const mostraContabilita = permissions.canViewCosts && order.status !== "bozza" && order.status !== "annullato";
+  const fattureOrdine = contabilita.data?.fatture ?? [];
+  const fatturato: FatturatoOrdine = contabilita.isError ? { lettura: "errore" }
+    : !contabilita.data ? { lettura: "caricamento" }
+    : contabilita.data.daVerificare ? { lettura: "verifica" }
+    : { lettura: "pronto", conto: contabilitaOda(Number(order.total), fattureOrdine, []) };
 
   return (
     <div className="riquadri-commessa space-y-3">
@@ -563,6 +565,31 @@ function ContenutoPurchaseOrderDetail() {
 
       {isEditable && <p role="status" className="rounded-lg border bg-blue-50 px-3 py-2 text-sm text-blue-900">{t("Modifica ordine: le righe si salvano quando esci dal campo. Salva o annulla le sezioni aperte prima di tornare all’ordine.")}</p>}
       {!senzaPrezzi && (editingDetails || editingNotesId === order.id) && <p role="status" className="rounded-lg border border-orange-200 bg-card px-3 py-2 text-xs">{t("Salva o annulla le modifiche aperte prima di preparare il PDF o l’email.")}</p>}
+
+      {!isEditable && (
+        <OrdineInBreve
+          righe={items} caricamentoRighe={isItemsLoading} seguito={order.status !== "bozza" && order.status !== "annullato"}
+          totale={senzaPrezzi ? undefined : totaliRighe.totale} importoDaConfermare={importiInAttesa}
+          fatturato={mostraContabilita ? fatturato : undefined}
+          richiesta={rdo ? { testo: richiestaOrigine?.rfq_number || t("Apri la richiesta"), apri: () => navigate(rdo) }
+            : origineOrdine.isError ? { testo: t("Lettura non disponibile") } : undefined}
+          originale={order.attachment_url ? { testo: t("Apri l’originale"), apri: () => setOriginaleFornitoreAperto(true) }
+            : rdo && richiestaOrigine?.supplier_id_aggiudicato && permissions.canViewCosts
+              ? { testo: t("Apri l’originale"), apri: () => navigate(`${rdo}?originale=aggiudicata`) }
+              : { testo: t("non allegato") }}
+          bolle={ddtOrdine.isLoading ? { testo: t("Caricamento…") }
+            : ddtOrdine.isError ? { testo: t("Non lette: riprova"), apri: () => void ddtOrdine.refetch() }
+            : ddtList.length === 1 ? { testo: ddtList[0].numero_ddt || t("Apri la bolla"), apri: () => navigate(`/azienda/ddt/${ddtList[0].id}`) }
+            : ddtList.length > 1 ? { testo: t("{n} bolle", { n: ddtList.length }), apri: () => sezioneDdt.current?.scrollIntoView({ block: "start" }) }
+            : puoRegistrareDDT && order.status !== "annullato" && order.status !== "bozza" ? { testo: t("Registra bolla"), aggiungi: true, apri: () => setDdtDialogOpen(true) }
+            : { testo: t("nessuna") }}
+          fatture={!mostraContabilita || contabilita.isLoading || contabilita.isError ? undefined
+            : fattureOrdine.length === 1 ? { testo: t("n. {numero}", { numero: fattureOrdine[0].numero_fattura ?? "—" }), apri: () => navigate(`/azienda/documenti/fatture-ricevute?fattura=${encodeURIComponent(fattureOrdine[0].id)}`) }
+            : fattureOrdine.length > 1 ? { testo: t("{n} documenti", { n: fattureOrdine.length }), apri: () => apriSezione("contabilita-fornitura-oda") }
+            : { testo: t("nessuna") }}
+        />
+      )}
+      <AttivitaAcquistoCard attivita={attivitaOda({status:order.status,prezziPendenti:totaliRighe.daConfermare,righe:items.length,email:documentoInvio.destinatario.email,consegna:order.expected_delivery_date,conferma:!!order.attachment_url})}/>
 
       {/* Da 1280 px la colonna di destra sta accanto a tutto: DDT e contabilità salgono sotto le note
           invece di aspettare che finisca. Sul telefono i riquadri restano in quest'ordine.
@@ -791,7 +818,7 @@ function ContenutoPurchaseOrderDetail() {
       )}
 
 
-          <OdaDettagliCard key={`dettagli-${order.id}`} documento={documentoInvio} orderId={order.order_id} internalNotes={order.internal_notes} condizioniFornitore={condizioniFornitore} paymentMethod={order.payment_method || supplier?.payment_method} canEdit={isEditable} aliquotaFornitore={supplier?.vat_rate} onImpostaIvaRighe={aliquota=>impostaIvaRighe.mutateAsync(aliquota)} onEditingChange={editing=>setEditingDetailsId(editing ? order.id : null)} onSave={patch=>update.mutateAsync({id:order.id,updates:patch})} />
+          <OdaDettagliCard key={`dettagli-${order.id}`} documento={documentoInvio} fornitore={{ nome: supplier?.name, email: emailPerOrdini(supplier) }} orderId={order.order_id} internalNotes={order.internal_notes} condizioniFornitore={condizioniFornitore} paymentMethod={order.payment_method || supplier?.payment_method} canEdit={isEditable} aliquotaFornitore={supplier?.vat_rate} onImpostaIvaRighe={aliquota=>impostaIvaRighe.mutateAsync(aliquota)} onEditingChange={editing=>setEditingDetailsId(editing ? order.id : null)} onSave={patch=>update.mutateAsync({id:order.id,updates:patch})} />
 
           <OdaNoteCard canEdit={isEditable} key={`note-${order.id}`} onEditingChange={editing=>setEditingNotesId(editing ? order.id : null)} notes={noteOrdine(order.notes)} onSave={notes => update.mutateAsync({id:order.id,updates:{notes}})} />
         </div>
@@ -837,52 +864,9 @@ function ContenutoPurchaseOrderDetail() {
             </div>
           </QuoteCard>
 
-          {/* Progresso Ricezione */}
-          {order.status !== "bozza" && order.status !== "annullato" && items.length > 0 && (() => {
-            const avanzamento = progressoOrdine(items);
-            const pct = avanzamento.percentuale;
-            return (
-              <QuoteCard noHeader compact>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-slate-500 flex items-center gap-1.5">
-                      <Package className="h-3.5 w-3.5 text-orange-500" /> {t("Ricezione merce")}
-                    </span>
-                    <span className="font-semibold text-slate-900 tabular-nums">{avanzamento.totali === 1 ? `${pct}%` : t("{complete}/{totali} articoli completi ({pct}%)", { complete: String(avanzamento.complete ?? ""), totali: String(avanzamento.totali ?? ""), pct: String(pct ?? "") })}</span>
-                  </div>
-                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        pct === 100 ? "bg-emerald-500" : pct > 0 ? "bg-orange-500" : "bg-slate-300"
-                      }`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              </QuoteCard>
-            );
-          })()}
-
-          <FornituraOrdineCard
-            compatto
-        righe={items} caricamentoRighe={isItemsLoading}
-        mostraRiepilogoQuantita={isItemsLoading || items.length > 1}
-        mostraDdt={false}
-        richiesta={richiestaOrigine} caricamentoRichiesta={origineOrdine.isLoading} erroreRichiesta={origineOrdine.isError}
-        ddt={ddtList.length} caricamentoDdt={ddtOrdine.isLoading} erroreDdt={ddtOrdine.isError}
-        apriDdt={apriDdt}
-        apriRichiesta={rdo ? () => navigate(rdo) : undefined}
-        apriOriginale={order.attachment_url ? () => setOriginaleFornitoreAperto(true)
-          : rdo && richiestaOrigine?.supplier_id_aggiudicato && permissions.canViewCosts
-            ? () => navigate(`${rdo}?originale=aggiudicata`) : undefined}
-        apriContabilita={mostraContabilita ? () => apriSezione("contabilita-fornitura-oda") : undefined}
-      />
         </div>
 
       <div className="min-w-0 space-y-3">
-      <AttivitaAcquistoCard attivita={attivitaOda({status:order.status,prezziPendenti:totaliRighe.daConfermare,righe:items.length,email:documentoInvio.destinatario.email,consegna:order.expected_delivery_date,conferma:!!order.attachment_url})}/>
-
-
       <section id="ddt-ricezione-oda" aria-label={t("Ricezione, documenti e contabilità")} className={cn("grid min-w-0 gap-3 [&>*]:min-w-0", (order.attachment_url || infoOrigine.vuoleDocumento || permissions.canViewMargins) && "md:grid-cols-2")}>
         <div className="min-w-0 space-y-3">
           <section ref={sezioneDdt} aria-label={t("DDT collegati all’ordine")} className="scroll-mt-4">
@@ -984,7 +968,7 @@ function ContenutoPurchaseOrderDetail() {
           {/* Costo + fattura generati da questo ordine */}
           {mostraContabilita && (
             <div id="contabilita-fornitura-oda" className="scroll-mt-4">
-              <OdaAccountingCard odaId={order.id} totaleOrdine={Number(order.total)} stato={order.status} righe={items} />
+              <OdaAccountingCard odaId={order.id} totaleOrdine={Number(order.total)} stato={order.status} righe={items} mostraQuantita={false} />
             </div>
           )}
 

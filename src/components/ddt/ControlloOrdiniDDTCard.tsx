@@ -204,6 +204,8 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
     {label:tTesto("Da completare"),valore:progresso.daCompletare,tono:"ambra",attivo:filtroRighe==="aperte",onClick:()=>setFiltroRighe(filtroRighe==="aperte"?"tutte":"aperte")},
     {label:tTesto("DDT collegati"),valore:controllo.data?.bolle.length??0,onClick:()=>setFiltroRighe("tutte")},
   ]}/>;
+  // Con un ordine solo il suo numero è già scritto sopra: la colonna spingeva «Mancano» fuori dalla scheda.
+  const piuOrdini = new Set(risultati.map((r) => r.purchase_order_id)).size > 1;
   const tabella = (
     <div className="overflow-x-auto rounded-lg border">
       {/* Sul telefono tre colonne (articolo, quanto manca, stato): ordinati, ricevuti e «in questo DDT» stanno da computer. */}
@@ -214,7 +216,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
         <thead className="h-9 bg-slate-50 text-[11px] text-slate-600">
           <tr>
             {[
-              { titolo: tTesto("Ordine"), soloLargo: true },
+              ...(piuOrdini ? [{ titolo: tTesto("Ordine"), soloLargo: true }] : []),
               { titolo: tTesto("Articolo") },
               { titolo: tTesto("U.M."), soloLargo: true },
               { titolo: tTesto("Ordinati"), destra: true, soloLargo: true },
@@ -223,10 +225,10 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
               { titolo: tTesto("Accettati"), destra: true, soloLargo: true },
               { titolo: tTesto("Mancano"), destra: true },
               { titolo: tTesto("Stato"), destra: true },
-            ].map((c) => (
+            ].map((c: { titolo: string; destra?: boolean; soloLargo?: boolean }) => (
               <th
                 key={c.titolo}
-                className={`px-3 py-2 font-medium ${c.destra ? "text-right" : "text-left"} ${c.soloLargo ? "max-sm:hidden" : ""}`}
+                className={`px-2 first:pl-3 last:pr-3 py-2 font-medium ${c.destra ? "text-right" : "text-left"} ${c.soloLargo ? "max-sm:hidden" : ""}`}
               >
                 {c.titolo}
               </th>
@@ -236,15 +238,15 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
         <tbody>
           {risultati.filter(r=>(ordineCollegato==="tutti"||r.purchase_order_id===ordineCollegato)&&(filtroRighe==="tutte"||filtroRighe==="complete"&&r.stato==="completa"||filtroRighe==="aperte"&&r.stato!=="completa")).map((r) => (
             <tr key={r.id} className="h-11 border-t hover:bg-slate-50/60">
-              <td className="px-3 max-sm:hidden">
+              {piuOrdini && <td className="px-2 first:pl-3 last:pr-3 max-sm:hidden">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
                   className="text-xs text-blue-700 hover:underline"
                 >
                   {r.oda_number}
                 </Link>
-              </td>
-              <td className="px-3 py-2">
+              </td>}
+              <td className="px-2 first:pl-3 last:pr-3 py-2">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
                   className="text-xs text-blue-700 hover:underline sm:hidden"
@@ -259,27 +261,27 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 </span>
                 {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800 sm:hidden">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
-              <td className={`px-3 text-xs max-sm:hidden ${r.unitaDaVerificare || !r.unit_of_measure ? "text-orange-800" : "text-muted-foreground"}`}
+              <td className={`px-2 first:pl-3 last:pr-3 text-xs max-sm:hidden ${r.unitaDaVerificare || !r.unit_of_measure ? "text-orange-800" : "text-muted-foreground"}`}
                 title={r.unitaDaVerificare ? tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.") : undefined}>
                 {r.unit_of_measure || tTesto("Unità da verificare")}{r.unitaDaVerificare && r.unit_of_measure ? " · " + tTesto("Da verificare") : ""}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity_received ?? 0))}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">{numero(r.inBolla)}</td>
-              <td className="px-3 text-right tabular-nums text-muted-foreground max-sm:hidden"
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">{numero(r.inBolla)}</td>
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums text-muted-foreground max-sm:hidden"
                 title={tTesto("Accettati da questo DDT: {accettataQui}", { accettataQui: String(numero(r.accettataQui) ?? "") })}>
                 {numero(r.accettataQui)}
               </td>
               <td
-                className={`px-3 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
+                className={`px-2 first:pl-3 last:pr-3 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
               >
                 {numero(r.daRicevere)}
               </td>
-              <td className="px-3 text-right">
+              <td className="px-2 first:pl-3 last:pr-3 text-right">
                 <span
                   className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-800"}`}
                 >
