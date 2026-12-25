@@ -19,8 +19,10 @@ export function aiOcrComplete(options: AiRouterCompleteOptions): Promise<AiRoute
   return aiRouterComplete({
     ...options,
     forceModel: MODELLO_OCR,
-    // Con `modelloUnico` resta Haiku, e un budget quasi finito non ferma la lettura.
-    disableModelFallback: !options.modelloUnico,
+    disableModelFallback: true,
+    // Haiku è già il modello economico: col budget del piano quasi finito si continua a leggere (25/12/2026).
+    // Il tetto vero, il credito e la carta fermano come sempre.
+    modelloUnico: true,
     ...(options.idempotencyKey ? { idempotencyKey: chiaveModelloOcr(options.idempotencyKey) } : {}),
     ...(options.cacheKey ? { cacheKey: chiaveModelloOcr(options.cacheKey) } : {}),
   });

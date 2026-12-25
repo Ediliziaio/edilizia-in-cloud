@@ -72,6 +72,11 @@ describe("router performance controls (fake provider, no paid calls)", () => {
     expect((await prova(null, { modelloUnico: true })).modelli).toEqual(["openai/gpt-4o"]);
     expect((await prova(quasiFinito, { modelloUnico: true })).modelli).toEqual(["openai/gpt-4o-mini"]);
     expect((await prova(quasiFinito, { modelloUnico: true, forceModel: "anthropic/claude-haiku-5.5" })).modelli).toEqual(["anthropic/claude-haiku-5.5"]);
+    // Come chiama `aiOcrComplete`, cioè tutti i lettori di documenti: resta Haiku.
+    const lettore = { modelloUnico: true, disableModelFallback: true, forceModel: "anthropic/claude-haiku-5.5" };
+    expect((await prova(quasiFinito, lettore)).modelli).toEqual(["anthropic/claude-haiku-5.5"]);
+    expect((await prova({ ...quasiFinito, on_soft_cap: "block" }, lettore)).modelli).toEqual([]);
+    expect((await prova({ effective_cap_status: "hard_cap", on_soft_cap: "downgrade_models" }, lettore)).modelli).toEqual([]);
     const fermo = await prova(quasiFinito, { disableModelFallback: true });
     expect(fermo.modelli).toEqual([]);
     expect(erroreAiPerUtente(fermo.errore)).toMatchObject({ status: 402, body: { code: "insufficient_credits", motivo: "budget_piano" } });

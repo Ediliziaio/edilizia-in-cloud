@@ -218,7 +218,6 @@ Deno.serve(async (req) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       supabase: supabaseAdmin as any,
       taskKey: TASK,
-      modelloUnico: true,
       messages: [
         { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
         {
