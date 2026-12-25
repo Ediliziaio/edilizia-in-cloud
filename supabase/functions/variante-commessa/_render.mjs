@@ -863,6 +863,7 @@ var paroleVicine = (testo) => testo.split(IMPORTI_E_TRATTI).map((pezzo) => {
 });
 function frasiSpostate(salvato, inviato) {
   const prima = paroleVicine(salvato), ora = paroleVicine(inviato);
+  if (prima.length < 3) return false;
   const unaVolta = (parola, elenco) => elenco.includes(parola) && elenco.indexOf(parola) === elenco.lastIndexOf(parola);
   const posti = prima.filter((parola) => parola && unaVolta(parola, prima) && unaVolta(parola, ora)).map((parola) => ora.indexOf(parola));
   return posti.some((posto, i) => i > 0 && posto < posti[i - 1]);

@@ -401,9 +401,9 @@
   .task-create-chi { grid-row: 1 / span 2; grid-column: 2; padding-inline-start: 1.25rem; border-inline-start: 1px solid var(--task-line); }
 }
 
-.task-grid-pinned tr > .task-grid-title { position: sticky; inset-inline-start: 0; z-index: 2; background: hsl(var(--card)); box-shadow: 1px 0 hsl(var(--border)); }
+.task-grid-pinned tr > .task-grid-title { position: sticky; inset-inline-start: 0; z-index: 2; background: var(--vetro, hsl(var(--card))); box-shadow: 1px 0 hsl(var(--border)); }
 /* Nella testata il titolo sta sopra sia alle righe sia alle altre colonne che gli scorrono sotto. */
-.task-grid-pinned thead tr > .task-grid-title { z-index: 20; background: hsl(var(--muted)); }
+.task-grid-pinned thead tr > .task-grid-title { z-index: 20; background: linear-gradient(var(--testata-tabella, hsl(var(--muted))) 0 0), var(--vetro, hsl(var(--card))); }
 
 .task-direct-edit > div > .divide-y > section {
   border-radius: 0;

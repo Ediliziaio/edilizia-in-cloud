@@ -64,7 +64,7 @@ it("preserva la modifica del collega e ritenta con lo stesso identificativo dopo
     />,
   );
   fireEvent.click(screen.getByText(/Controlla date/));
-  await screen.findByText(/Già preparate · 2027-03-30/);
+  await screen.findByText(/Già preparate · mar 30 mar/);
   expect(salva).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText(/Conferma nuove/));
   await screen.findByText(/Salvataggio non confermato/);

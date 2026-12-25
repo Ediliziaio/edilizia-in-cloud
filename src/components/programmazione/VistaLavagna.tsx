@@ -8,20 +8,20 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
-import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, MapPin, MoreHorizontal, Package, Plus, ShoppingCart, StickyNote, Trash2, Truck, Users, X } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Copy, Crown, Eye, GripVertical, HardHat, LayoutGrid, MapPin, Package, Plus, Rows3, ShoppingCart, StickyNote, Truck, Users, X } from "lucide-react";
 import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
-import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
+import { weatherCodeToLabel } from "@/hooks/useWeatherForecast";
 import { cn } from "@/lib/utils";
 import { oggiRoma } from "@/hooks/useOperai";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useGiornatePreparate, useProposteGiorni, type FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
 import { coloreIntervento, TONO_SERA } from "@/components/programmazione/aspetto";
+import { fattoDelLavoro, MenuLavoro, statoLavoro, testoAvviso, tipoLavoro, type AzioniCarta, type InfoCarta, type PropsCarta } from "@/components/programmazione/lavoroComune";
+import { TabellaLavori } from "@/components/programmazione/TabellaLavori";
+import { useViewPreference } from "@/hooks/useViewPreference";
 import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
 import { MAX_NOTA } from "@/lib/programmazione/limitiTesto";
 import { Avatar, Trascinabile, ZONA_GIORNO, type Trascinato } from "@/components/programmazione/trascina";
-import { etichettaAnche } from "@/lib/programmazione/copie";
-import { cantiereInCorso, esitoSera, giornoBreve, giornoDellaCommessa, giorniLavorativiDopo, spostaGiorno, testoGiornoCantiere, type Avviso, type CommessaGiorno, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno, type Risorsa } from "@/lib/programmazione/giornata";
+import { cantiereInCorso, esitoSera, giornoDellaCommessa, spostaGiorno, testoGiornoCantiere, type Avviso, type EsternoGiorno, type Giornata, type Intervento, type MerceGiorno, type MezzoGiorno, type Risorsa } from "@/lib/programmazione/giornata";
 
 const GIORNI_VISIBILI = 14;
 
@@ -134,76 +134,6 @@ export function BinarioGiorni({ visibile=true, giorno, onGiorno, companyId, nelD
   );
 }
 
-/** Quello che la carta sa del cantiere oltre all'intervento: lo calcola la pagina. */
-export interface InfoCarta {
-  commessa?: CommessaGiorno;
-  /** La commessa è stata chiusa o annullata dopo averla messa in giornata. */
-  chiusa?: boolean;
-  meteo?: WeatherDay;
-  /** Capocantiere della commessa (hr_profili.id). */
-  capoCommessa: string | null;
-  fineLavori: string | null;
-  /** Commissioni «prima/dopo» della stessa squadra, mostrate dentro la carta. */
-  allegati: Intervento[];
-  /** Capo da proporre quando manca (squadra o capocantiere). */
-  capoProposto: string | null;
-  /** I prossimi 40 giorni di lavoro (senza feste né chiusure): quelli su cui si ripete la scheda. */
-  prossimi?: readonly string[];
-}
-
-export interface AzioniCarta {
-  onFisso: (quanti: number | "fine") => void;
-  onSalvaSquadra: () => void;
-  onRendiCapo?: (hr: string) => void;
-  puoRendereCapo: boolean;
-  onStacca: (id: string) => void;
-}
-
-interface PropsCarta {
-  i: Intervento;
-  giorno: string;
-  info: InfoCarta;
-  extra: AzioniCarta;
-  modificabile: boolean;
-  personaDi: Map<string, PersonaGiorno>;
-  mezzoDi: Map<string, MezzoGiorno>;
-  esternoDi: Map<string, EsternoGiorno>;
-  fasi: FaseGiorno[];
-  avvisi: Avviso[];
-  /** Ordini ai fornitori della commessa che arrivano quel giorno. */
-  merce: MerceGiorno[];
-  assenti: Set<string>;
-  senzaDocumenti: Set<string>;
-  /** Chi ha aperto il programma pubblicato (hr_profilo → quando). */
-  visti: Record<string, string>;
-  scelto: Trascinato | null;
-  onScegli: (d: Trascinato) => void;
-  attiva: boolean;
-  onTocca: () => void;
-  onCambia: (patch: Partial<Intervento>) => void;
-  onTogli: () => void;
-  onDuplica: () => void;
-  onDettagli: () => void;
-  onTogliRisorsa: (r: Risorsa) => void;
-  appenaAggiunto: boolean;
-}
-
-function testoAvviso(a: Avviso, personaDi: Map<string, PersonaGiorno>): string {
-  const nome = (id: string) => personaDi.get(id)?.nome ?? "Una persona";
-  switch (a.tipo) {
-    case "assente": return `${nome(a.personaId)} è ${personaDi.get(a.personaId)?.assenza?.toLowerCase() ?? "assente"}`;
-    case "documenti": return `${nome(a.personaId)} ha documenti scaduti`;
-    case "da_completare": return `${nome(a.personaId)}: scheda da completare (contratto, documenti di sicurezza, idoneità e formazione da verificare)`;
-    case "mancano": return `Mancano ${a.mancano} ${a.mancano === 1 ? "persona" : "persone"}`;
-    case "abilitazione": return `Serve un'abilitazione: ${a.manca}`;
-    case "senza_capo": return "Manca chi comanda la squadra";
-    case "doppio_persona": return a.presunto ? `${nome(a.personaId)} forse è in due posti: manca un'ora di fine` : `${nome(a.personaId)} è in due posti`;
-    case "doppio_mezzo": return a.presunto ? "Un mezzo forse è in due posti: manca un'ora di fine" : "Un mezzo è in due posti";
-    case "orario": return a.errore === "fine_prima" ? "La fine viene prima dell'inizio" : "Manca l'ora di inizio";
-    case "vuoto": return "Nessuno assegnato";
-  }
-}
-
 /** Barra dell'avanzamento: quanto è fatto contro quanto tempo è passato (il segno verticale). */
 function Avanzamento({ fatto, giorno }: { fatto: number | null; giorno: ReturnType<typeof giornoDellaCommessa> }) {
   const tempo = giorno?.di ? Math.min(100, Math.max(0, ((giorno.n - 1) / giorno.di) * 100)) : null;
@@ -246,21 +176,11 @@ const ORARIO_VUOTO = "text-transparent focus:text-slate-700 dark:text-transparen
 const SEGNAPOSTO = "pointer-events-none absolute right-0 w-[2.8rem] max-sm:w-[3.6rem] text-xs text-slate-400 underline decoration-dotted underline-offset-2 peer-focus:hidden";
 
 function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoDi, esternoDi, fasi, avvisi, merce, assenti, senzaDocumenti, visti, scelto, onScegli, attiva, onTocca, onCambia, onTogli, onDuplica, onDettagli, onTogliRisorsa, appenaAggiunto }: PropsCarta) {
-  const problema = avvisi.some(a=>a.tipo==="assente"||a.tipo==="orario"||((a.tipo==="doppio_mezzo"||a.tipo==="doppio_persona")&&!a.presunto)) ||
-    i.persone.some(id=>!!personaDi.get(id)?.fuoriElenco) ||
-    i.mezzi.some(id=>!mezzoDi.has(id)||!!mezzoDi.get(id)?.fuoriElenco||!!mezzoDi.get(id)?.stato&&mezzoDi.get(id)?.stato!=="in_servizio");
-  const stato = problema ? ["Problema","bg-red-50 text-red-800"] :
-    !i.persone.length&&!i.esterni?.length ? ["Da programmare","bg-slate-100 text-slate-700"] :
-    avvisi.length||!i.inizio||!i.fine||(!i.capoId&&i.persone.length>1) ? ["Da completare","bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200"] :
-    ["Organizzato","bg-emerald-50 text-emerald-800"];
+  const stato = statoLavoro({ i, avvisi, personaDi, mezzoDi });
   const colore = coloreIntervento(i);
   const cantiere = cantiereInCorso(i, info.commessa);
   const giornoCantiere = giornoDellaCommessa(giorno, cantiere);
-  // Quanto è fatto: l'avanzamento della commessa, altrimenti la media delle sue lavorazioni.
-  const avanzamento = cantiere?.avanzamento != null && cantiere.avanzamento > 0
-    ? cantiere.avanzamento
-    : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : cantiere?.avanzamento ?? null;
-  const capoDiverso = !!i.capoId && !!i.orderId && i.tipo === "commessa" && i.capoId !== info.capoCommessa && !personaDi.get(i.capoId)?.fuoriElenco;
+  const avanzamento = fattoDelLavoro(cantiere, fasi);
   const [nota, setNota] = useState(i.note ?? "");
   const [scriviNota, setScriviNota] = useState(false);
   // La nota cambia da fuori (un altro utente, un ricaricamento): si riallinea durante il render.
@@ -276,25 +196,12 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   const aperte = fasi.filter((f) => f.stato !== "completata" || f.id === i.faseId);
   const vuota = i.persone.length === 0 && mezzi.length === 0 && esterni.length === 0;
   const seri = avvisi.filter((a) => a.tipo !== "vuoto");
-  const prossimi = info.prossimi ?? giorniLavorativiDopo(giorno, 40);
-  const tipo = i.tipo === "sopralluogo" ? "Sopralluogo" : i.tipo === "manutenzione" ? "Assistenza" : i.tipo === "commissione" ? "Commissione" : i.tipo === "altro" ? "Lavoro" : null;
+  const tipo = tipoLavoro(i);
   const salvaNota = () => {
     const pulita = nota.trim();
     if (pulita !== (i.note ?? "").trim()) onCambia({ note: pulita || null });
     if (!pulita) setScriviNota(false);
   };
-  // Sul telefono un sottomenu a fianco esce dallo schermo: le stesse voci stanno nel menu.
-  const telefono = useIsMobile();
-  const vociRipeti = <>
-    <DropdownMenuItem onSelect={() => extra.onFisso(1)}>{etichettaAnche(prossimi[0], oggiRoma())}</DropdownMenuItem>
-    {[5, 10].map((n) => prossimi[n - 1] && <DropdownMenuItem key={n} onSelect={() => extra.onFisso(n)}>Per {n} giorni, fino a {giornoBreve(prossimi[n - 1])}</DropdownMenuItem>)}
-    {info.fineLavori && info.fineLavori > giorno && (
-      <DropdownMenuItem onSelect={() => extra.onFisso("fine")}>
-        Fino a fine lavori ({info.fineLavori.slice(8, 10)}/{info.fineLavori.slice(5, 7)}{prossimi.length >= 40 && prossimi[39] <= info.fineLavori ? ", max 40 giorni" : ""})
-      </DropdownMenuItem>
-    )}
-  </>;
-
   return (
     <article ref={setNodeRef} aria-label={i.titolo} className={cn("flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md", isOver && "ring-2 ring-orange-400", appenaAggiunto ? "border-orange-300" : "border-slate-200")}>
       <div className="h-1" style={{ backgroundColor: colore }} aria-hidden="true" />
@@ -322,34 +229,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
           </span>
         )}
         {modificabile && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={`Azioni ${i.titolo}`} className="-mr-2 shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><MoreHorizontal className="h-4 w-4" /></button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onDuplica}><Plus className="mr-2 h-4 w-4" /> Un altro lavoro qui</DropdownMenuItem>
-              {telefono ? <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="flex items-center font-medium text-slate-500"><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuLabel>
-                {vociRipeti}
-                <DropdownMenuSeparator />
-              </> : (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei giorni dopo</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>{vociRipeti}</DropdownMenuSubContent>
-                </DropdownMenuSub>
-              )}
-              {i.orderId && <DropdownMenuItem asChild><a href={`/azienda/ordini/${i.orderId}`} target="_blank" rel="noreferrer"><HardHat className="mr-2 h-4 w-4" /> Apri la commessa</a></DropdownMenuItem>}
-              {capoDiverso && extra.onRendiCapo && (
-                <DropdownMenuItem disabled={!extra.puoRendereCapo} onSelect={() => extra.onRendiCapo!(i.capoId!)}>
-                  <Crown className="mr-2 h-4 w-4" /> Rendi {personaDi.get(i.capoId!)?.nome ?? ""} capocantiere della commessa
-                </DropdownMenuItem>
-              )}
-              {i.persone.length >= 2 && <DropdownMenuItem onSelect={extra.onSalvaSquadra}><Users className="mr-2 h-4 w-4" /> Salva queste persone come squadra…</DropdownMenuItem>}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-rose-600" onSelect={onTogli}><Trash2 className="mr-2 h-4 w-4" /> Togli dalla giornata</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MenuLavoro i={i} giorno={giorno} info={info} extra={extra} personaDi={personaDi} onDuplica={onDuplica} onTogli={onTogli} />
         )}
       </header>
 
@@ -567,7 +447,7 @@ function CartaCantiere({ i, giorno, info, extra, modificabile, personaDi, mezzoD
   );
 }
 
-export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, riepilogo, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
+export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile, aggiungi, onAggiungi, avvisiDi, fasiDi, merceDi, infoDi, extraDi, appenaAggiunto, partenze, ...resto }: Omit<PropsCarta, "i" | "giorno" | "info" | "extra" | "fasi" | "avvisi" | "merce" | "onTocca" | "onCambia" | "onTogli" | "onDuplica" | "onDettagli" | "onTogliRisorsa" | "appenaAggiunto"> & {
   conNote?: boolean;
   giorno: string;
   interventi: Intervento[];
@@ -581,7 +461,6 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
   infoDi: (i: Intervento) => InfoCarta;
   extraDi: (i: Intervento) => AzioniCarta;
   appenaAggiunto: string | null;
-  riepilogo: ReactNode;
   /** Scorciatoie per un giorno vuoto (copia il giorno prima, riparti dalle squadre). */
   partenze?: ReactNode;
   azioni: {
@@ -594,23 +473,36 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
   };
 }) {
   const { azioni, ...carta } = resto;
+  const [forma, setForma] = useViewPreference<"schede" | "tabella">("programmazione-lavori", "schede", ["schede", "tabella"]);
   const [soloScoperti, setSoloScoperti] = useState(false);
   const scoperti = interventi.filter((i) => i.persone.length === 0 && !(i.esterni?.length));
   const mostrati = soloScoperti ? scoperti : interventi;
+  const propsDi = (i: Intervento): PropsCarta => ({
+    ...carta, i, giorno, modificabile, info: infoDi(i), extra: extraDi(i), fasi: fasiDi(i), avvisi: avvisiDi(i.id), merce: merceDi(i), appenaAggiunto: appenaAggiunto === i.id,
+    onTocca: () => azioni.onTocca(i.id), onCambia: (patch) => azioni.onCambia(i.id, patch), onTogli: () => azioni.onTogli(i.id),
+    onDuplica: () => azioni.onDuplica(i), onDettagli: () => azioni.onDettagli(i.id), onTogliRisorsa: (r) => azioni.onTogliRisorsa(i.id, r),
+  });
   return (
     <section id="programma-schede" aria-label="Lavagna del giorno" className="order-3 min-w-0 rounded-2xl md:order-none border border-slate-200 bg-white p-2.5 sm:p-3">
-      <div className="mb-2.5 flex items-center justify-between gap-3">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 pl-1">
           <h2 className="text-sm font-semibold text-slate-950">{conNote ? "Lavori della giornata" : <><span className="sr-only">{titoloGiorno(giorno)}:</span> Lavori</>}</h2>
-          <div className="text-xs text-slate-500">{riepilogo}</div>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
           {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
             <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
               className={cn("h-8 rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset", soloScoperti ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40" : "bg-card text-orange-700 ring-orange-200 hover:bg-orange-50 dark:text-orange-300 dark:ring-orange-500/40")}>
               {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
             </button>
           )}
+          {interventi.length > 0 && <div role="group" aria-label="Forma dell'elenco" className="flex items-center gap-0.5 rounded-lg border bg-card p-0.5">
+            {([["schede", "Schede", LayoutGrid], ["tabella", "Tabella", Rows3]] as const).map(([id, nome, Icona]) => (
+              <button key={id} type="button" aria-pressed={forma === id} aria-label={`Lavori in ${nome.toLowerCase()}`} title={`Lavori in ${nome.toLowerCase()}`} onClick={() => setForma(id)}
+                className={cn("inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", forma === id ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-slate-600 hover:bg-slate-500/10")}>
+                <Icona className="h-3.5 w-3.5" aria-hidden="true" /><span className="max-sm:sr-only">{nome}</span>
+              </button>
+            ))}
+          </div>}
           {aggiungi}
         </div>
       </div>
@@ -618,13 +510,11 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
           {[0, 1, 2].map((n) => <div key={n} className="h-64 animate-pulse rounded-2xl bg-slate-50" />)}
         </div>
+      ) : forma === "tabella" && interventi.length > 0 ? (
+        <TabellaLavori lavori={mostrati.map(propsDi)} />
       ) : (
         <div className="grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))]">
-          {mostrati.map((i) => (
-            <CartaCantiere key={i.id} i={i} giorno={giorno} info={infoDi(i)} extra={extraDi(i)} modificabile={modificabile} fasi={fasiDi(i)} avvisi={avvisiDi(i.id)} merce={merceDi(i)} appenaAggiunto={appenaAggiunto === i.id} {...carta}
-              onTocca={() => azioni.onTocca(i.id)} onCambia={(patch) => azioni.onCambia(i.id, patch)} onTogli={() => azioni.onTogli(i.id)}
-              onDuplica={() => azioni.onDuplica(i)} onDettagli={() => azioni.onDettagli(i.id)} onTogliRisorsa={(r) => azioni.onTogliRisorsa(i.id, r)} />
-          ))}
+          {mostrati.map((i) => <CartaCantiere key={i.id} {...propsDi(i)} />)}
           {modificabile && interventi.length === 0 && partenze && (
             <div className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
               <div>

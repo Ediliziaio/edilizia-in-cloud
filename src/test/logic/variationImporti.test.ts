@@ -51,6 +51,9 @@ describe("gli importi di una bozza", () => {
     const scrivi = (description: string) => conImportiSalvati({ ...vista, description }, salvata).description;
     expect(scrivi("Fornitura di tre porte — e montaggio —.")).toBe("Fornitura di tre porte 900 € e montaggio 500 €.");
     expect(scrivi("— per le porte, — per la posa.")).toBe("900 € per le porte, 500 € per la posa.");
+    // Un importo solo segue la frase dovunque la si metta.
+    const unoSolo = bozza({ description: "Fornitura 900 €, trasporto compreso." });
+    expect(conImportiSalvati({ ...ricevuta(unoSolo), description: "Trasporto compreso, — per la fornitura." }, unoSolo).description).toBe("Trasporto compreso, 900 € per la fornitura.");
   });
   it("una voce col solo prezzo, che gli arriva vuota, non sparisce quando salva", () => {
     const sola = { id: "c", description: "", quantity: "1", unit: "cad", price: "120" }, salvata = bozza({ lines: [...bozza().lines, sola] });
