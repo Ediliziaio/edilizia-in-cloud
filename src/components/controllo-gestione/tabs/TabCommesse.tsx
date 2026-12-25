@@ -35,8 +35,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
+import { tabellaCommesse } from "@/lib/controlloGestione/esportaTutto";
 import {
   mesiApertura, margineAlMese, mesiSostenibili, mesiRitardo, costoRitardo, fmtMesi,
 } from "@/lib/controlloGestione/tempoCommessa";
@@ -217,7 +217,7 @@ export function TabCommesse({ anno }: Props) {
       )}
       {/* KPI bar */}
       <p className="text-xs text-muted-foreground">
-        {t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
+        {(kpi.n_anno ?? kpi.n_commesse) === 1 ? t("1 commessa aperta nel {anno}", { anno }) : t("{n} commesse aperte nel {anno}", { n: kpi.n_anno ?? kpi.n_commesse, anno })}
         {(kpi.n_pregresso ?? 0) > 0 && <>{" "}{t("+ {n} degli anni prima ancora da chiudere", { n: kpi.n_pregresso ?? 0 })}</>}.{" "}{t("Clicca una riga per aprirla.")}
       </p>
       <StrisciaNumeri>
@@ -366,56 +366,15 @@ export function TabCommesse({ anno }: Props) {
               {t("Margine a fine lavori = preventivo − costi ÷ avanzamento, dal 20% di avanzamento in su. Tempo: margine al mese contro la quota di struttura.")}
             </p>
           </div>
-          <ExportButton
-            onExport={async () => {
-              await exportXlsx({
-                filename: `commesse_${anno}.xlsx`,
-                brand: { title: "Marginalità Commesse", subtitle: `Esercizio ${anno}` },
-                sheets: [{
-                  name: `Commesse ${anno}`,
-                  columns: [
-                    { header: "Codice", key: "order_code", width: 12 },
-                    { header: "Descrizione", key: "description", width: 35 },
-                    { header: "Cliente", key: "cliente", width: 25 },
-                    { header: "Stato", key: "status", width: 12 },
-                    { header: "% avanz.", key: "pct_disp", width: 10 },
-                    { header: "Preventivo", key: "preventivo", width: 14, type: "number" },
-                    { header: "Consuntivo", key: "consuntivo", width: 14, type: "number" },
-                    { header: "Manodopera €", key: "costo_manodopera", width: 14, type: "number" },
-                    { header: "Ore manodopera", key: "ore_manodopera", width: 14, type: "number" },
-                    { header: "Incid. manodopera %", key: "incid_mo", width: 16 },
-                    { header: "Contratto − costi ora", key: "margine_export", width: 16, type: "number" },
-                    { header: "Costo atteso", key: "costo_atteso", width: 14, type: "number" },
-                    { header: "Margine fine", key: "margine_atteso", width: 14, type: "number" },
-                    { header: "Margine fine %", key: "margine_atteso_perc", width: 12 },
-                    { header: "Mesi apertura", key: "mesi_apertura", width: 12 },
-                    { header: "Margine €/mese", key: "margine_mese", width: 14, type: "number" },
-                    { header: "Costo ritardo €", key: "costo_ritardo", width: 14, type: "number" },
-                    { header: "Semaforo", key: "semaforo", width: 10 },
-                  ],
-                  rows: righe.map((r) => {
-                    const mesi = oggi ? mesiApertura(r.work_start, r.work_end, oggi) : null;
-                    const alMese = mesi !== null ? margineAlMese(r.margine, mesi) : null;
-                    const rit = costoRitardo(
-                      oggi ? mesiRitardo(promesse?.get(r.id) ?? null, r.work_end, oggi) : 0,
-                      quotaStruttura,
-                    );
-                    return {
-                      ...r,
-                      margine_export: r.dati_economici_completi ? r.margine : null,
-                      pct_disp: percIt(r.pct_avanzamento * 100, 0),
-                      incid_mo: r.consuntivo > 0
-                        ? percIt((r.costo_manodopera / r.consuntivo) * 100, 0)
-                        : "—",
-                      mesi_apertura: mesi !== null ? fmtMesi(mesi) : "—",
-                      margine_mese: alMese !== null ? Math.round(alMese) : null,
-                      costo_ritardo: rit !== null ? Math.round(rit) : null,
-                    };
-                  }),
-                }],
-              });
-            }}
-          />
+          <EsportaMenu anno={anno} sezioni={[]} titolo="Marginalità per cantiere" tabelleExtra={() => {
+            const mesi = (r: CommessaRiga) => (oggi ? mesiApertura(r.work_start, r.work_end, oggi) : null);
+            return [tabellaCommesse(righe, `Marginalità per cantiere ${anno}`, [
+              { colonna: "Ore di manodopera", valore: (r) => r.ore_manodopera },
+              { colonna: "Mesi di apertura", valore: mesi },
+              { colonna: "Margine al mese (€)", valore: (r) => { const m = mesi(r); return m === null || !r.dati_economici_completi ? null : margineAlMese(r.margine, m); } },
+              { colonna: "Costo del ritardo (€)", valore: (r) => costoRitardo(oggi ? mesiRitardo(promesse?.get(r.id) ?? null, r.work_end, oggi) : 0, quotaStruttura) },
+            ])];
+          }} />
         </CardHeader>
         <CardContent>
           {righe.length === 0 ? (

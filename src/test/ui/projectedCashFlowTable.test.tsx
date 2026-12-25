@@ -16,8 +16,7 @@ vi.mock('@/components/controllo-gestione/ClassificaMovimentiDialog', () => ({
   ClassificaMovimentiDialog: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="Classifica i movimenti nelle categorie" /> : null),
 }));
 vi.mock('@/components/controllo-gestione/CashFlowManualiEditor', () => ({ CashFlowManualiEditor: (): null => null }));
-vi.mock('@/components/controllo-gestione/ui/ExportButton', () => ({ ExportButton: ({ onExport }: { onExport: () => void }) => <button onClick={onExport}>Esporta</button> }));
-vi.mock('@/lib/controlloGestione/exportXlsx', () => ({ exportXlsx: state.exported }));
+vi.mock('@/components/controllo-gestione/ui/EsportaMenu', () => ({ EsportaMenu: ({ tabelleExtra }: { tabelleExtra: () => unknown[] }) => <button onClick={() => state.exported(tabelleExtra()[0])}>Scarica</button> }));
 import { TabCashFlow } from '@/components/controllo-gestione/tabs/TabCashFlow';
 
 const dati = (): DatiRendicontoCassa => ({
@@ -111,7 +110,11 @@ describe('rendiconto di cassa', () => {
     apri();
     const link = screen.getByRole('link', { name: /Apri il previsionale completo/ });
     expect(link).toHaveAttribute('href', '/azienda/previsionale');
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Ipotesi/ }));
     fireEvent.click(screen.getByRole('switch', { name: 'Includi incassi scaduti' }));
+    // Chiuse le ipotesi, il pulsante dice ancora quali sono accese.
+    expect(screen.getByText('stime, incassi scaduti')).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/azienda/previsionale?incassi-scaduti=1');
     const riga = screen.getByText('Da clienti (fatture e rate delle commesse)').closest('tr')!;
     // L'incasso scaduto cade oggi (ottobre).
@@ -120,12 +123,13 @@ describe('rendiconto di cassa', () => {
 
   it('esporta la tabella completa', () => {
     apri();
-    fireEvent.click(screen.getByRole('button', { name: 'Esporta' }));
-    const sheet = state.exported.mock.calls[0][0].sheets[0];
-    expect(sheet.columns).toHaveLength(14);
-    const voci = sheet.rows.map((r: { voce: string }) => r.voce.trim());
-    expect(voci).toContain('FLUSSO NETTO DEL MESE');
-    expect(sheet.rows.find((r: { voce: string }) => r.voce === 'Totale incassi')).toMatchObject({ m1: 60626, m11: 5000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Scarica' }));
+    const tabella = state.exported.mock.calls[0][0];
+    expect(tabella.colonne).toHaveLength(14);
+    const righe = tabella.righe as (string | number)[][];
+    expect(righe.map((r) => String(r[0]).trim())).toContain('FLUSSO NETTO DEL MESE');
+    const incassi = righe.find((r) => r[0] === 'Totale incassi')!;
+    expect([incassi[1], incassi[11]]).toEqual([60626, 5000]);
   });
 
   it('un anno passato è tutto consuntivo, senza interruttori', () => {
@@ -201,11 +205,11 @@ describe('cash flow per le categorie del catalogo', () => {
   it("l'Excel segue la vista per categorie", async () => {
     state.catalogo = catalogo;
     apri();
-    fireEvent.click(screen.getByRole('button', { name: 'Esporta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Scarica' }));
     await waitFor(() => expect(state.exported).toHaveBeenCalled());
-    const foglio = state.exported.mock.calls[0][0].sheets[0];
-    expect(foglio.columns[0].header).toBe('Categoria');
-    expect(foglio.rows.some((r: { voce: string }) => r.voce === '  01 Incassi clienti')).toBe(true);
+    const tabella = state.exported.mock.calls[0][0];
+    expect(tabella.colonne[0]).toBe('Categoria');
+    expect(tabella.righe.some((r: string[]) => r[0] === '  01 Incassi clienti')).toBe(true);
   });
 
   it("accanto al totale c'è l'anno prima, con la variazione", () => {

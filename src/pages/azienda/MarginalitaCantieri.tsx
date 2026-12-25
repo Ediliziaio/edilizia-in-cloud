@@ -16,7 +16,7 @@ import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { formatCurrency } from "@/lib/formatters";
-import { escapeCsvCell } from "@/lib/csvExport";
+import { scaricaCsv, scaricaXlsx } from "@/lib/controlloGestione/esportaTutto";
 import { SedeFilterBar } from "@/components/sedi/SedeFilterBar";
 import { SedeMargineCard } from "@/components/sedi/SedeMargineCard";
 import { useSediAnalytics } from "@/hooks/useSediAnalytics";
@@ -24,6 +24,7 @@ import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructu
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
 import { calculateOrderStructureImpact } from "@/lib/controlloGestione/strutturaCommessa";
 import { useSedeFilter } from "@/store/sedeFilterStore";
+import { toast } from "sonner";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -750,33 +751,34 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     }));
   };
 
-  const exportFilteredCsv = () => {
-    const headers = [
-      "Ordine",
+  /** I cantieri filtrati, coi numeri veri: gli stessi per Excel e CSV. */
+  const scaricaVista = (formato: "xlsx" | "csv") => {
+    const colonne = [
+      "Commessa",
       "Cliente",
-      "Preventivo",
-      "Consuntivo",
-      "Contratto − costi registrati",
+      "Preventivo (€)",
+      "Consuntivo (€)",
+      "Contratto − costi registrati (€)",
       "Contratto − costi registrati %",
       "Metodo struttura",
-      "Quota struttura euro",
+      "Quota struttura (€)",
       "Quota struttura %",
       "Target dopo struttura %",
       "Margine dopo struttura %",
-      "Margine dopo struttura euro",
-      "Acquisti ODA",
-      "Materiali da scorta",
+      "Margine dopo struttura (€)",
+      "Acquisti (€)",
+      "Materiali da scorta (€)",
       "Prelievi da valorizzare",
-      "Mezzi stimati fuori consuntivo",
+      "Mezzi stimati fuori consuntivo (€)",
       "Mezzi assegnati",
       "Mezzi senza costo configurato",
-      "Margine con i mezzi euro",
-      "Costo errori e anomalie",
+      "Margine con i mezzi (€)",
+      "Costo errori e anomalie (€)",
       "Anomalie aperte",
       "Motivo rischio",
       "Azione",
     ];
-    const rowsCsv = filtered.map((row) => {
+    const righe = filtered.map((row) => {
       const preventivoTotale = safeNumber(row.preventivo_totale);
       const adjusted = getAdjustedMargin(row);
       const decision = getMarginDecision(row);
@@ -785,39 +787,33 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       return [
         row.order_code ?? "",
         row.cliente_nome ?? "",
-        preventivoTotale.toFixed(2),
-        safeNumber(row.consuntivo).toFixed(2),
-        reliable ? safeNumber(row.margine).toFixed(2) : "",
-        reliable ? safeNumber(row.margine_perc).toFixed(1) : "",
+        preventivoTotale,
+        safeNumber(row.consuntivo),
+        reliable ? safeNumber(row.margine) : null,
+        reliable ? safeNumber(row.margine_perc) : null,
         adjusted.source === "automatic" ? "Automatica per tempo" : adjusted.source === "fallback" ? "Percentuale aziendale" : "Non calcolabile",
-        adjusted.source === "none" ? "" : adjusted.structureAmount.toFixed(2),
-        adjusted.source === "none" ? "" : adjusted.structurePct.toFixed(1),
-        targetMarginPct.toFixed(1),
-        reliable && adjusted.source !== "none" ? adjusted.adjustedMarginPct.toFixed(1) : "",
-        reliable && adjusted.source !== "none" ? adjusted.adjustedMargin.toFixed(2) : "",
-        safeNumber(row.costo_acquisti).toFixed(2),
-        safeNumber(row.costo_materiali_magazzino).toFixed(2),
-        String(safeNumber(row.movimenti_magazzino_senza_costo)),
-        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? "" : safeNumber(vehicleEstimateByOrder.get(row.id)?.costo_mezzi_stimato).toFixed(2),
-        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? "" : String(safeNumber(vehicleEstimateByOrder.get(row.id)?.mezzi_usati)),
-        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? "" : String(safeNumber(vehicleEstimateByOrder.get(row.id)?.mezzi_senza_costo)),
-        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates || !reliable ? "" : (safeNumber(row.margine) - quotaMezzi(row.id)).toFixed(2),
-        safeNumber(row.costo_errori).toFixed(2),
-        anomaliesError || isFetchingAnomalies ? "" : String(anomaly?.openCount ?? 0),
+        adjusted.source === "none" ? null : adjusted.structureAmount,
+        adjusted.source === "none" ? null : adjusted.structurePct,
+        targetMarginPct,
+        reliable && adjusted.source !== "none" ? adjusted.adjustedMarginPct : null,
+        reliable && adjusted.source !== "none" ? adjusted.adjustedMargin : null,
+        safeNumber(row.costo_acquisti),
+        safeNumber(row.costo_materiali_magazzino),
+        safeNumber(row.movimenti_magazzino_senza_costo),
+        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? null : safeNumber(vehicleEstimateByOrder.get(row.id)?.costo_mezzi_stimato),
+        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? null : safeNumber(vehicleEstimateByOrder.get(row.id)?.mezzi_usati),
+        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? null : safeNumber(vehicleEstimateByOrder.get(row.id)?.mezzi_senza_costo),
+        vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates || !reliable ? null : (safeNumber(row.margine) - quotaMezzi(row.id)),
+        safeNumber(row.costo_errori),
+        anomaliesError || isFetchingAnomalies ? null : anomaly?.openCount ?? 0,
         decision.label,
         decision.detail,
       ];
     });
-    const csv = [headers, ...rowsCsv]
-      .map((row) => row.map((cell) => escapeCsvCell(cell, ";")).join(";"))
-      .join("\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `marginalita-cantieri-${format(new Date(), "yyyy-MM-dd")}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const vista = [{ chiave: "cantieri", titolo: "Marginalità cantieri", dati: null as unknown, tabelle: [{ titolo: "Marginalità cantieri", colonne, righe: righe.map((x) => x.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))) }] }];
+    const intestazione = { titolo: "Marginalità cantieri", anno: annoFilter === "tutti" ? format(new Date(), "yyyy-MM-dd") : annoFilter };
+    void (formato === "xlsx" ? scaricaXlsx(vista, intestazione) : scaricaCsv(vista, intestazione))
+      .catch(() => toast.error(t("Esportazione non riuscita")));
   };
 
   // ── KPI aggregati (su filtered) ──────────────────────────────
@@ -975,7 +971,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <span className="hidden sm:inline">{t("Aggiorna dati")}</span>
           </Button>
         }
-        altre={[{ gruppo: t("Esporta"), soloComputer: true, etichetta: t("Esporta vista CSV"), icona: FileDown, onSelect: exportFilteredCsv, disabled: isLoading || !!error || filtered.length === 0 }]}
+        altre={([["xlsx", t("Scarica in Excel")], ["csv", t("Scarica in CSV")]] as const).map(([formato, etichetta]) => ({
+          gruppo: t("Esporta"), soloComputer: true, etichetta, icona: FileDown, onSelect: () => scaricaVista(formato), disabled: isLoading || !!error || filtered.length === 0,
+        }))}
       />
 
       {(structure.error || marginSettingsError) && <div role="alert" className="rounded-lg border bg-card px-4 py-3 text-sm text-foreground">
