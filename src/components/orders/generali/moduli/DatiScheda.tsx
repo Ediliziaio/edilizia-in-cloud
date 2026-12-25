@@ -69,13 +69,13 @@ function Riquadro({ titolo, descrizione, children, cambiato }: {
 }) {
   const t = useT();
   return (
-    <section aria-label={titolo} className={cn("generale-panel generale-dati-card", cambiato && "ring-1 ring-amber-300 dark:ring-amber-500/40")}>
+    <section aria-label={titolo} className={cn("generale-panel generale-dati-card", cambiato && "ring-1 ring-orange-300 dark:ring-orange-500/40")}>
       <div className="generale-dati-card-header">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">{titolo}</h3>
           {descrizione && <p className="text-xs text-muted-foreground">{descrizione}</p>}
         </div>
-        {cambiato && <span className="text-xs text-amber-800 dark:text-amber-200">{t("Modificato")}</span>}
+        {cambiato && <span className="text-xs text-orange-800 dark:text-orange-200">{t("Modificato")}</span>}
       </div>
       <div className="generale-dati-campi">{children}</div>
     </section>
@@ -299,8 +299,8 @@ function ModuloDati({ riepilogo, puoModificare }: PropsScheda) {
       )}
       {puoModificare && modifiche > 0 && (
         <div role="region" aria-label={t("Modifiche da salvare")}
-          className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 shadow-md dark:border-amber-500/40 dark:bg-amber-950">
-          <span className="text-sm font-medium text-amber-900 dark:text-amber-100">
+          className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 shadow-md dark:border-orange-500/40 dark:bg-orange-950">
+          <span className="text-sm font-medium text-orange-900 dark:text-orange-100">
             {modifiche === 1 ? t("1 riquadro modificato") : t("{n} riquadri modificati", { n: modifiche })}
           </span>
           <div className="flex gap-2">

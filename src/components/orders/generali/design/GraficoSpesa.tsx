@@ -249,13 +249,13 @@ export function GraficoSpesa({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
               <span className="h-0 w-5 border-t-2 border-dashed border-slate-400" aria-hidden="true" /> {tr(d.piano)}
             </span>
             {stimeMancanti && (
-              <span className="text-amber-700">
+              <span className="text-orange-700">
                 {tr(serie.vociSenzaImporto === 1 ? "Il piano non conta ancora 1 voce senza stima" : "Il piano non conta ancora {n} voci senza stima", { n: serie.vociSenzaImporto })}
                 {misura === "margine" ? tr(": il margine previsto è più alto del vero.") : "."}
               </span>
             )}
             {misura !== "costi" && serie.ricaviSenzaMese > 0 && (
-              <span className="text-amber-700">
+              <span className="text-orange-700">
                 {tr(serie.ricaviSenzaMese === 1 ? "1 ricavo del piano senza mese: non entra nella linea." : "{n} ricavi del piano senza mese: non entrano nella linea.", { n: serie.ricaviSenzaMese })}
               </span>
             )}

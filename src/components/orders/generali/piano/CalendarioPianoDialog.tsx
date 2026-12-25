@@ -166,7 +166,7 @@ function Modulo({ onOpenChange, generaleId, versioneId, modello, voci }: Omit<Pr
                     <p className="font-medium leading-tight">{tr(g.nome)}</p>
                     <p className="text-xs text-muted-foreground">
                       {g.voci === 1 ? tr("1 voce") : tr("{n} voci", { n: g.voci })}
-                      {g.senzaMese > 0 && <span className="text-amber-700 dark:text-amber-400"> · {tr("{n} senza mese", { n: g.senzaMese })}</span>}
+                      {g.senzaMese > 0 && <span className="text-orange-700 dark:text-orange-400"> · {tr("{n} senza mese", { n: g.senzaMese })}</span>}
                     </p>
                   </td>
                   <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{g.importo > 0 ? euro(g.importo) : "—"}</td>

@@ -133,7 +133,7 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
             <tfoot><tr className="border-t font-semibold"><td>Totale voci</td><td className="text-right">{euro(sommaVoci / 100)}</td></tr></tfoot>
           </table>}
           {quote.size > 0 && sommaVoci !== Math.round(ultimo.cumulativo * 100) &&
-            <p role="status" className="text-amber-700">Verifica il dettaglio. Il cumulato del SAL è {euro(ultimo.cumulativo)}.</p>}
+            <p role="status" className="text-orange-700">Verifica il dettaglio. Il cumulato del SAL è {euro(ultimo.cumulativo)}.</p>}
           {!telefono && <Link className="inline-flex items-center gap-1 text-primary" to={link("sal")}>Verifica SAL e fatturazione <ArrowRight className="size-4" /></Link>}
         </div>
       </details>}
@@ -153,7 +153,7 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
       {scadenze.length > 0 && (
         <ul className="space-y-1 border-t px-4 py-2.5">
           {scadenze.map((s) => (
-            <li key={s.id} className={cn("flex items-start gap-2 text-sm", s.tono === "attenzione" && "text-amber-800 dark:text-amber-300")}>
+            <li key={s.id} className={cn("flex items-start gap-2 text-sm", s.tono === "attenzione" && "text-orange-800 dark:text-orange-300")}>
               {s.tono === "attenzione" ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
               {telefono ? <span>{s.testo}</span> : <Link to={link(s.id === "sal-bozza" ? "sal" : undefined)} className="hover:underline">{s.testo}</Link>}
             </li>

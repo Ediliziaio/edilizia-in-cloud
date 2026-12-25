@@ -142,10 +142,10 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
   const nota = t("Aggiornamento automatico il 30, a febbraio l’ultimo giorno. Il mese in corso è provvisorio.");
 
   return (
-    <section className="generale-panel px-3 py-2.5 sm:px-4 sm:py-3" aria-labelledby="utile-mensile-titolo">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+    <section className="generale-panel generale-tinta generale-tinta--blu px-3 pb-2.5 sm:px-4 sm:pb-3" aria-labelledby="utile-mensile-titolo">
+      <header className="generale-tinta-testa -mx-3 mb-2.5 flex-wrap justify-between sm:-mx-4">
         <h2 id="utile-mensile-titolo" className="flex items-center gap-2 text-sm font-semibold">
-          <TrendingUp className="size-4 text-primary" aria-hidden="true" /> {t("Utile mese per mese")}
+          <span className="generale-section-icon"><TrendingUp aria-hidden="true" /></span> {t("Utile mese per mese")}
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
           <span>
@@ -168,7 +168,7 @@ export function GraficoUtileMensile({ riepilogo, conSchedaPiano }: {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={serie.punti} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 3" />
-            <XAxis dataKey="mese" ticks={tacche} tickFormatter={meseCorto} interval={0} tickLine={false}
+            <XAxis dataKey="mese" ticks={tacche} tickFormatter={meseCorto} interval="preserveStart" minTickGap={6} tickLine={false}
               axisLine={{ stroke: "hsl(var(--border))" }} fontSize={10} padding={{ left: 10, right: 10 }} />
             <YAxis tickFormatter={asseEuro} tickLine={false} axisLine={false} fontSize={10} width={telefono ? 40 : 52}
               domain={dominio} />

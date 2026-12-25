@@ -39,6 +39,6 @@ export function SaldiPiano({ dati, noto, lordo, attesa, costi, ricavi }: {
         {g.righe === dati.ricavi && !!dati.anticipi && <div className="flex justify-between gap-3 p-2">{t("Caparre e acconti")}<span>{euro(dati.anticipi)}</span></div>}
       </div>)}
     </details>}
-    {lordo && gruppi.some(g => g.righe.some(r => r.ivaMancante)) && <p className="mt-2 text-xs text-amber-800">{t("Le stime senza aliquota restano nette.")}</p>}
+    {lordo && gruppi.some(g => g.righe.some(r => r.ivaMancante)) && <p className="mt-2 text-xs text-orange-800">{t("Le stime senza aliquota restano nette.")}</p>}
   </section>;
 }

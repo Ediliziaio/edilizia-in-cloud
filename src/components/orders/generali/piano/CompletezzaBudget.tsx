@@ -69,14 +69,14 @@ export function CompletezzaBudget({
   return (
     <section
       aria-labelledby="budget-da-completare"
-      className="overflow-hidden rounded-lg border border-amber-300 bg-amber-50 text-[13px] text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100"
+      className="overflow-hidden rounded-lg border border-orange-300 bg-orange-50 text-[13px] text-orange-950 dark:border-orange-500/40 dark:bg-orange-950/30 dark:text-orange-100"
     >
-      {!unico && <header className="flex flex-wrap items-baseline gap-x-2 border-b border-amber-200 px-4 py-2 dark:border-amber-500/30">
+      {!unico && <header className="flex flex-wrap items-baseline gap-x-2 border-b border-orange-200 px-4 py-2 dark:border-orange-500/30">
         <AlertTriangle className="h-4 w-4 shrink-0 self-center" aria-hidden="true" />
         <h3 id="budget-da-completare" className="font-semibold">{titolo}</h3>
-        {!c.completo && <span className="text-xs text-amber-800 dark:text-amber-200/80">{t("L'approvazione si sblocca quando non manca niente.")}</span>}
+        {!c.completo && <span className="text-xs text-orange-800 dark:text-orange-200/80">{t("L'approvazione si sblocca quando non manca niente.")}</span>}
       </header>}
-      <ul className="divide-y divide-amber-200 dark:divide-amber-500/30">
+      <ul className="divide-y divide-orange-200 dark:divide-orange-500/30">
         {spesoSenzaPrevisto.length > 0 && (
           <li className={riga}>
             <ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -128,7 +128,7 @@ export function CompletezzaBudget({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 border-amber-300 bg-transparent hover:bg-amber-100 dark:border-amber-500/40"
+                className="h-8 border-orange-300 bg-transparent hover:bg-orange-100 dark:border-orange-500/40"
                 aria-expanded={stimeAperte}
                 aria-controls="voci-senza-stima"
                 onClick={() => setStimeAperte((x) => !x)}
@@ -138,17 +138,17 @@ export function CompletezzaBudget({
               </Button>
             </div>
             {stimeAperte && (
-              <div id="voci-senza-stima" className="border-t border-amber-200 px-4 pb-2 pt-1 dark:border-amber-500/30">
+              <div id="voci-senza-stima" className="border-t border-orange-200 px-4 pb-2 pt-1 dark:border-orange-500/30">
                 <p className="py-1 text-xs">{t("Il previsto si scrive nella tabella, nel gruppo della voce. Una voce che per questa operazione non serve si toglie dal piano.")}</p>
                 <ul className="grid gap-x-6 sm:grid-cols-2">
                   {c.mancanti.map((v) => (
-                    <li key={v.descrizione + v.id} className="flex items-center justify-between gap-2 border-t border-amber-200/70 py-1 dark:border-amber-500/20">
+                    <li key={v.descrizione + v.id} className="flex items-center justify-between gap-2 border-t border-orange-200/70 py-1 dark:border-orange-500/20">
                       <span className="min-w-0 truncate" dir="auto" title={v.descrizione}>{v.descrizione}</span>
                       {modificabile && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 shrink-0 px-2 text-xs hover:bg-amber-100"
+                          className="h-7 shrink-0 px-2 text-xs hover:bg-orange-100"
                           disabled={elimina.isPending}
                           onClick={() =>
                             elimina.mutate(v.id, {

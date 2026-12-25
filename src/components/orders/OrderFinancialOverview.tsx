@@ -17,6 +17,10 @@ import type { VarianteDatata } from "@/lib/commissions";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { PannelloNumeri, NotaRiquadro, RiquadroNumero, usePannelloRidotto, type ColoreCerchio, type DatiCerchio, type Vuoto } from "@/components/orders/RiquadroNumero";
 
+/** «Con IVA / Senza IVA» in Economia: resta com'era l'ultima volta su questo dispositivo. */
+const CHIAVE_IVA = "commessa-numeri-con-iva";
+const leggiConIva = () => { try { return localStorage.getItem(CHIAVE_IVA) === "1"; } catch { return false; } };
+
 interface Props {
   onOpenStatement?: () => void;
   /** Porta dove si scrive l'importo della commessa. Assente per chi non può modificarla. */
@@ -78,6 +82,9 @@ export function OrderFinancialOverview(props: Props) {
   const t = useT();
   const { totalAmount, vatRate, items, canViewAmounts, canViewMargins } = props;
   const [cassa, setCassa] = useState(false);
+  const [ivaScelta, setIvaScelta] = useState(leggiConIva);
+  const cambiaIva = (v: boolean) => { setIvaScelta(v); try { localStorage.setItem(CHIAVE_IVA, v ? "1" : "0"); } catch { /* senza memoria vale per questa pagina */ } };
+  const conIva = ivaScelta && canViewAmounts;
   const mostraCassa = canViewAmounts && (cassa || !canViewMargins);
   const canViewCosts = props.canViewCosts ?? canViewMargins;
   const { actual, quality, isPending, isError } = useOrderEconomicsBase(props.orderId, totalAmount, items, canViewMargins);
@@ -110,6 +117,12 @@ export function OrderFinancialOverview(props: Props) {
   const etichettaIva = props.totalePattuitoConIvaMista == null
     ? t("IVA {aliquota}%", { aliquota: vatRate.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }) })
     : t("IVA mista 10% e 22%");
+  // Con IVA cambiano solo gli importi del cliente: contratto e SAL. Costi e margini restano senza, come nei conti.
+  // Con l'IVA mista l'aliquota di un SAL non si sa: resta senza IVA e lo dice.
+  const ivaMista = props.totalePattuitoConIvaMista != null;
+  const contrattoConIva = !ivaMista ? calculateGrossFromNet(ricavo, vatRate).grossAmount : Math.abs(ricavo - totalAmount) < 0.01 ? grossAmount : null;
+  const contrattoLordo = conIva && contrattoConIva != null;
+  const salLordo = conIva && !ivaMista && props.salConfermato != null;
   const payments = paymentOverview(props.cashTotalGross, props.collectedGross, props.installments);
   const paymentReady = !props.installmentsLoading && !props.installmentsError;
 
@@ -193,6 +206,8 @@ export function OrderFinancialOverview(props: Props) {
           className="inline-flex min-h-6 items-center gap-0.5 text-xs font-semibold tabular-nums text-[color:var(--blu)] underline-offset-2 hover:underline max-sm:order-last max-sm:px-1">{t("Ordini aperti · imponibile {importo}", {importo:formatCurrency(impegno)})}<ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
         <div className="ml-auto flex shrink-0 items-center gap-2">
         {props.onOpenStatement && canViewAmounts && canViewMargins && canViewCosts && <button type="button" onClick={props.onOpenStatement} aria-haspopup="dialog" title={t("Conto economico")} className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium hover:border-slate-400 max-sm:w-8 max-sm:justify-center max-sm:px-0 dark:border-white/30 dark:bg-transparent"><Table2 className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" /><span className="max-sm:sr-only">{t("Conto economico")}</span></button>}
+        {canViewAmounts && !mostraCassa && <VisteElenco label={t("Importi: con o senza IVA")} valore={conIva ? "con" : "senza"} onCambia={v => cambiaIva(v === "con")}
+          viste={[{ id: "con", nome: t("Con IVA") }, { id: "senza", nome: t("Senza IVA") }]} />}
         {canViewAmounts && canViewMargins && <VisteElenco label={t("La commessa in numeri")} valore={mostraCassa ? "cassa" : "economia"} onCambia={v => setCassa(v === "cassa")}
           viste={[{ id: "economia", nome: t("Economia") }, { id: "cassa", nome: t("Cassa"), avviso: scartoFatture ? t("Da riconciliare") : undefined }]} />}
         {riduci}
@@ -201,9 +216,9 @@ export function OrderFinancialOverview(props: Props) {
       <div role="table" aria-label={mostraCassa ? t("Fatture e cassa") : t("Previsto e reale")} className="numeri-riga grid gap-1.5">
         {!mostraCassa ? <>
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
-          <Etichetta titolo={t("Previsto")} sotto={t("Imponibile")} />
+          <Etichetta titolo={t("Previsto")} sotto={conIva && canViewMargins ? t("Costi e margini senza IVA") : t("Imponibile")} />
           {canViewAmounts && (
-            <Cella icona={FileText} label={t("Contratto")} value={formatCurrency(ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${t("IVA inclusa {importo}", { importo: formatCurrency(grossAmount) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("varianti {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
+            <Cella icona={FileText} label={contrattoLordo ? t("Contratto con IVA") : t("Contratto")} value={formatCurrency(contrattoLordo ? contrattoConIva : ricavo)} vuoto={senzaImporto} hint={senzaImporto ? (props.onSetAmount ? t("Inserisci il totale concordato per il contratto.") : "") : `${contrattoLordo ? t("Imponibile {importo}", { importo: formatCurrency(ricavo) }) : t("IVA inclusa {importo}", { importo: formatCurrency(grossAmount) })} · ${etichettaIva}${Math.abs(actual.approvedVariations) > 0.005 ? ` · ${t("varianti {segno}{importo}", { segno: actual.approvedVariations > 0 ? "+" : "−", importo: formatCurrency(Math.abs(actual.approvedVariations)) })}` : ""}`} onClick={senzaImporto && props.onSetAmount ? props.onSetAmount : props.onOpenPayments} />
           )}
           {canViewMargins && <>
             <Cella icona={Calculator} label={t("Costo previsto")} secondario vuoto={senzaBudget} value={budgetCompleto && numeri.previsto ? formatCurrency(numeri.previsto.costo) : "—"} hint={conQuota(costoSulContratto, previstoHint)}
@@ -231,10 +246,10 @@ export function OrderFinancialOverview(props: Props) {
         </div>
 
         <div role="row" className={`numeri-voci grid gap-1.5 sm:gap-2 ${colonne}`}>
-          <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={t("Imponibile")} />
-          {canViewAmounts && <Cella icona={ClipboardCheck} label={t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
-            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato != null ? formatCurrency(props.salConfermato) : "—"}
-            hint={props.rateSal ? t("Rate SAL · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
+          <Etichetta titolo={props.chiusa ? t("Consuntivo") : t("Reale")} sotto={conIva ? t("Costi e margini senza IVA") : t("Imponibile")} />
+          {canViewAmounts && <Cella icona={ClipboardCheck} label={salLordo ? t("SAL confermato con IVA") : t("Ultimo SAL confermato")} secondario vuoto={senzaSal}
+            cerchio={{ nome: `${t("Ultimo SAL confermato")} · ${delContratto}`, valore: salSulContratto, colore: "blu", avanzamento: true }} value={props.salConfermato == null ? "—" : formatCurrency(salLordo ? calculateGrossFromNet(props.salConfermato, vatRate).grossAmount : props.salConfermato)}
+            hint={conIva && !salLordo && props.salConfermato != null ? t("Imponibile: con l'IVA mista l'aliquota del SAL non è nota") : props.rateSal ? t("Rate SAL · incassato {incassato} · residuo {residuo}", {incassato:formatCurrency(props.rateSal.incassato),residuo:formatCurrency(props.rateSal.residuo)}) : conQuota(salSulContratto, t("Cumulativo approvato o firmato"))} onClick={props.onOpenSal ?? props.onOpenPayments} />}
             <Cella
               icona={ReceiptEuro}
               label={distinzioneDisponibile ? t("Costi registrati") : t("Costi e impegni")}

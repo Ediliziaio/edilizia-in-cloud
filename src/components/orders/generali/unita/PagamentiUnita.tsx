@@ -114,7 +114,7 @@ export function PagamentiUnita({ generaleId, unita: u, gestisci, apriVendita }: 
                     {t("In prima nota")}{m.importoCassa != null && <span className="whitespace-nowrap tabular-nums">{euro(m.importoCassa)}</span>}
                   </Link>
                   : gestisci ? <AllineaIncasso generaleId={generaleId} orderId={u.orderId} movimentoId={m.id} />
-                    : <span className="text-amber-700 dark:text-amber-300">{t("Prima nota da collegare")}</span>}
+                    : <span className="text-orange-700 dark:text-orange-300">{t("Prima nota da collegare")}</span>}
               </td>,
               azioni: <td className="px-3 py-2.5">
                 <div className="flex items-center justify-end gap-1">

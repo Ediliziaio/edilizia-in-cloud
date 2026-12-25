@@ -40,7 +40,7 @@ export function AffittoUnita({ generaleId, u, modifica }: { generaleId: string; 
           <p><span className="font-medium">{t("In affitto")}</span>{a.inquilino && <> · {a.inquilino}</>}{a.canone !== null && <> · <span className="tabular-nums">{t("{importo} al mese", { importo: euroPreciso(a.canone) })}</span></>}</p>
           {(a.dal || a.scadenza) && <p className="text-xs text-muted-foreground">
             {[a.dal && t("dal {data}", { data: dataBreve(a.dal) }), a.scadenza && t("scade il {data}", { data: dataBreve(a.scadenza) })].filter(Boolean).join(" · ")}
-            {giorni !== null && <span className="text-amber-700 dark:text-amber-300"> · {giorni < 0 ? t("già scaduto") : giorni === 0 ? t("scade oggi") : giorni === 1 ? t("manca 1 giorno") : t("mancano {n} giorni", { n: giorni })}</span>}
+            {giorni !== null && <span className="text-orange-700 dark:text-orange-300"> · {giorni < 0 ? t("già scaduto") : giorni === 0 ? t("scade oggi") : giorni === 1 ? t("manca 1 giorno") : t("mancano {n} giorni", { n: giorni })}</span>}
           </p>}
         </div>
         {modifica && <Button type="button" size="sm" variant="outline" className="h-8" onClick={apri}>{t("Modifica")}</Button>}

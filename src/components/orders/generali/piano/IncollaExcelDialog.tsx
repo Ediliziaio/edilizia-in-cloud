@@ -134,12 +134,12 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
                           valore={r.categoria}
                           scelte={categorieDelTipo(r.tipo).map((c) => ({ valore: c.id, nome: tr(c.nome) }))}
                           etichetta={tr("Categoria della riga {riga}", { riga: r.riga })}
-                          className={cn(!r.categoriaSicura && "text-amber-700 dark:text-amber-400")}
+                          className={cn(!r.categoriaSicura && "text-orange-700 dark:text-orange-400")}
                           onSalva={(c) => setScelte((s) => ({ ...s, [r.riga]: c }))}
                         />
                       </td>
                       <td className="px-2 py-1 text-right tabular-nums">{r.importo === null ? "—" : euro(importoPiano(r.importo, base).importo)}</td>
-                      <td className={cn("px-2 py-1", !r.mese && "text-amber-700 dark:text-amber-400")}>{r.mese ? nomeMese(r.mese) : tr("manca")}</td>
+                      <td className={cn("px-2 py-1", !r.mese && "text-orange-700 dark:text-orange-400")}>{r.mese ? nomeMese(r.mese) : tr("manca")}</td>
                       <td className="px-2 py-1 text-right tabular-nums">{r.durataMesi}</td>
                     </tr>
                   ))}
@@ -147,7 +147,7 @@ export function IncollaExcelDialog({ open, onOpenChange, generaleId, versioneId,
               </table>
             </div>
             {righe.some((r) => !r.categoriaSicura) && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-orange-700 dark:text-orange-400">
                 {tr("Le categorie in arancione sono state scelte senza indizi ({altriCosti} / {altriRicavi}): controllale.", { altriCosti: tr(CATEGORIE_PIANO.altri_costi.nome), altriRicavi: tr(CATEGORIE_PIANO.altri_ricavi.nome) })}
               </p>
             )}

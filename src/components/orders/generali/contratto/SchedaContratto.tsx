@@ -81,7 +81,7 @@ export function SchedaContratto({ riepilogo, puoModificare }: PropsScheda) {
               key={s.id}
               className={cn(
                 "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
-                s.tono === "attenzione" ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" : "bg-muted/40",
+                s.tono === "attenzione" ? "border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200" : "bg-muted/40",
               )}
             >
               {s.tono === "attenzione" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />}
@@ -174,7 +174,7 @@ function NumeriContratto({ dati }: { dati: DatiContratto }) {
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
+    <div className="generale-indicators generale-indicators--contratto">
       <NumeroCheSiApre etichetta={tr("Previsto · valore aggiornato")} valore={euro(v.aggiornato)} righe={righeValore} titolo={tr("Da dove viene il valore del contratto")} nota={dati.atti.some((a) => a.importo !== 0) ? tr("con gli atti aggiuntivi") : undefined} />
       <NumeroCheSiApre etichetta={tr("Reale · a SAL")} valore={euro(t.aSal)} righe={emessi.length > 0 ? righeSal : undefined} titolo={tr("I SAL emessi")} nota={emessi.length === 0 ? tr("nessun SAL emesso") : tr("{n} SAL", { n: emessi.length })} />
       <NumeroCheSiApre

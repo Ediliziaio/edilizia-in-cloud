@@ -19,7 +19,7 @@ type StatoCassa = "in_prima_nota" | "da_collegare" | "permuta";
 interface RigaIncassoUnita { u: UnitaGenerale; m: MovimentoUnita; cassa: StatoCassa }
 
 const STATO_CASSA: Record<StatoCassa, { etichetta: string; classe: string; ordine: number }> = {
-  da_collegare: { etichetta: "Prima nota da collegare", classe: "bg-amber-50 text-amber-800 ring-amber-200", ordine: 0 },
+  da_collegare: { etichetta: "Prima nota da collegare", classe: "bg-orange-50 text-orange-800 ring-orange-200", ordine: 0 },
   in_prima_nota: { etichetta: "In prima nota", classe: "bg-emerald-50 text-emerald-800 ring-emerald-200", ordine: 1 },
   permuta: { etichetta: "Permuta", classe: "bg-muted text-muted-foreground ring-border", ordine: 2 },
 };
@@ -56,7 +56,7 @@ export function IncassiUnita({ generaleId, unita, vedeImporti, gestisci, onApri 
         <span>{t("{n} pagamenti", { n: righe.length })}</span>
         {vedeImporti && <span>{t("Incassato")} <strong className="tabular-nums text-foreground">{euro(incassato)}</strong></span>}
         {vedeImporti && permute > 0 && <span>{t("Permute")} <strong className="tabular-nums text-foreground">{euro(permute)}</strong></span>}
-        {daCollegare > 0 && <span className="text-amber-800 dark:text-amber-300">{t("{n} da collegare alla prima nota", { n: daCollegare })}</span>}
+        {daCollegare > 0 && <span className="text-orange-800 dark:text-orange-300">{t("{n} da collegare alla prima nota", { n: daCollegare })}</span>}
       </p>
       <TabellaCommessa nome="incassi_unita" ordinamentoIniziale={{ chiave: "data", crescente: false }}
         etichetta={t("Pagamenti delle unità")} righe={righe} chiave={(r) => `${r.u.orderId}:${r.m.id}`}

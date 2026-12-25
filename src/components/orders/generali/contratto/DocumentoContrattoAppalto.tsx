@@ -34,7 +34,7 @@ function Documento({ riepilogo: r, puoModificare, apriOriginale }: Props) {
   return <section id="contratto-appalto" aria-label={t("Documento del contratto d’appalto")} className="generale-panel scroll-mt-24 overflow-hidden">
     <header className="flex flex-wrap items-start justify-between gap-2 border-b px-4 py-3">
       <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold"><FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />{t("Contratto d’appalto")}</h2>
-      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${principale.documenti.length ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{principale.documenti.length ? t("Originale presente") : t("Originale da caricare")}</span>
+      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${principale.documenti.length ? "bg-emerald-50 text-emerald-800" : "bg-orange-50 text-orange-900"}`}>{principale.documenti.length ? t("Originale presente") : t("Originale da caricare")}</span>
     </header>
     <div className="space-y-2 px-4 py-3">
       <PannelloVoce casella={principale} generaleId={r.generale.id} allegati={dati.allegatiPer.get(r.generale.id) ?? []}

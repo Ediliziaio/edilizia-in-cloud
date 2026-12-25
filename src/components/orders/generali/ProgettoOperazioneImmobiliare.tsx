@@ -57,8 +57,8 @@ export function ProgettoOperazioneImmobiliare({ dati, generaleId }: { dati?: Dat
   const ipotesiId = puoIpotesi ? origine.data : null;
   if (!(fonte && puoPianta) && !ipotesiId) return null;
   const torna = `/azienda/ordini/${generaleId}`;
-  return <section aria-label={t("Progetto della commessa")} className="space-y-2.5 rounded-xl border bg-card p-4">
-    <h3 className="flex items-center gap-2 text-sm font-semibold"><LayoutPanelTop className="h-4 w-4 text-primary"/>{t("Progetto e verifiche")}</h3>
+  return <section aria-label={t("Progetto della commessa")} className="generale-panel generale-tinta generale-tinta--viola space-y-2.5 pb-3 [&>*:not(:first-child)]:mx-4">
+    <h3 className="generale-tinta-testa text-sm font-semibold"><span className="generale-section-icon"><LayoutPanelTop aria-hidden="true"/></span>{t("Progetto e verifiche")}</h3>
     {fonte && puoPianta && <p className="text-sm text-muted-foreground">{info.data?.titolo ?? t("Planimetria della variante")} · {t("Versione {n}", { n: fonte.versione })}</p>}
     {confronto && confronto.piano > 0 && <p className="text-sm" role="status">
       {t("Computo dalla pianta")} <strong className="tabular-nums">{EURO.format(confronto.computo)}</strong> · {t("opere nel business plan")} <strong className="tabular-nums">{EURO.format(confronto.piano)}</strong>
