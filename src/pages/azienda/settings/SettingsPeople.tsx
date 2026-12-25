@@ -160,7 +160,9 @@ export default function SettingsPeople() {
       {/* Su telefono la barra c'è solo se non si è bloccati sulla scheda «Utenti»:
           chi non vede gli utenti ma vede i dipendenti prima restava sulla prima
           scheda senza modo di cambiarla. */}
-      <BarraImpostazioni schede={isMobile && canViewUsers ? undefined : {
+      {/* Dal telefono chi vede gli utenti ha solo l'elenco; su uno schermo appena più largo le schede restano. */}
+      <div className={isMobile && canViewUsers ? "max-sm:hidden" : "contents"}>
+      <BarraImpostazioni schede={{
         label: t("Utenti e permessi"),
         voci: [
           ...(canViewUsers ? [{ id: "utenti", label: t("Utenti") }] : []),
@@ -174,6 +176,7 @@ export default function SettingsPeople() {
         onCambia: handleTabChange,
         menu: { etichetta: t("Altro"), gruppi: [{ voci: schedeAltro.map((x) => ({ id: x.tab, label: x.label })) }], onCambia: handleTabChange },
       }} />
+      </div>
       <p className="text-xs text-muted-foreground">
         {activeTab === "utenti" ? t("Chi può entrare nel gestionale, con quali ruoli e permessi. La stessa persona può avere più ruoli.")
           : ["dipendenti", "subappaltatori", "venditori", "team"].includes(activeTab)
