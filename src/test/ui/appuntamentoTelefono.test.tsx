@@ -17,10 +17,10 @@ vi.mock("@/integrations/supabase/client", () => {
   const catena = (tabella: string) => {
     let scrive = false, uno = false;
     const esito = () => {
-      if (scrive) return { data: { id: "ap1" }, error: null };
-      if (tabella === "marketing_contacts") return w.contattiRotti && !uno ? { data: null, error: new Error("rete") } : { data: uno ? mario : [mario], error: null };
-      if (tabella === "appointments") return { data: uno ? null : [{ id: "altro", title: "Altro", appointment_time: "10:00:00", appointment_end_time: "11:00:00", formatted_address: null, lat: null, lng: null }], error: null };
-      return { data: uno ? null : [], error: null };
+      if (scrive) return { data: { id: "ap1" }, error: null as unknown };
+      if (tabella === "marketing_contacts") return w.contattiRotti && !uno ? { data: null, error: new Error("rete") } : { data: uno ? mario : [mario], error: null as unknown };
+      if (tabella === "appointments") return { data: uno ? null : [{ id: "altro", title: "Altro", appointment_time: "10:00:00", appointment_end_time: "11:00:00", formatted_address: null as unknown, lat: null as unknown, lng: null as unknown }], error: null as unknown };
+      return { data: uno ? null : [], error: null as unknown };
     };
     const b: any = new Proxy({}, { get: (_t, k: string) => {
       if (k === "then") return (ok: any, ko: any) => Promise.resolve(esito()).then(ok, ko);
@@ -33,8 +33,8 @@ vi.mock("@/integrations/supabase/client", () => {
     return b;
   };
   return { supabase: { from: catena, functions: { invoke: async () => ({ data: null as unknown, error: null as unknown }) }, rpc: async (nome: string, dati: unknown) => {
-    if (nome === "commercial_cancel_booking") { w.annulla(dati); return { data: { id: "ap1", outbox_managed: false }, error: null }; }
-    if (nome === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: false }], error: null };
+    if (nome === "commercial_cancel_booking") { w.annulla(dati); return { data: { id: "ap1", outbox_managed: false }, error: null as unknown }; }
+    if (nome === "resolve_company_features") return { data: [{ feature_key: "crm_advanced_access", is_enabled: false }], error: null as unknown };
     return { data: null, error: { code: "PGRST202", message: "Function not found" } };
   } } };
 });

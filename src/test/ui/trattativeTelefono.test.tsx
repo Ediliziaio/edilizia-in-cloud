@@ -35,7 +35,7 @@ const trattativa = { id: "o1", name: "Infissi — Mario Rossi", stage_id: "f1", 
 const Dove = () => { const l = useLocation(); return <output>{l.pathname + l.search}</output>; };
 
 function apri(altro: Record<string, unknown> = {}) {
-  const props = { stages: fasi, opportunities: [trattativa], riepilogo: { totale: 1, per_fase: { f1: { n: 1, valore: 12000 } } }, mobileStageId: null, onMobileStageChange: vi.fn(), selectedIds: new Set(), onSelect: vi.fn(), canEdit: true, pipelineId: "p1", ...altro };
+  const props = { stages: fasi, opportunities: [trattativa], riepilogo: { totale: 1, per_fase: { f1: { n: 1, valore: 12000 } } }, mobileStageId: null as string | null, onMobileStageChange: vi.fn(), selectedIds: new Set(), onSelect: vi.fn(), canEdit: true, pipelineId: "p1", ...altro };
   render(<MemoryRouter initialEntries={["/azienda/marketing/opportunita"]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TooltipProvider><OpportunityListView {...props as any} /><Dove /></TooltipProvider></QueryClientProvider></MemoryRouter>);
   return props;
 }
